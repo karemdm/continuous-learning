@@ -1,0 +1,1 @@
+- Models: the warning of a long training also shows when the chosen GPU is marked slow for the family, not only for the CPU (#693).

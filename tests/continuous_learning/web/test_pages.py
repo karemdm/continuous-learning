@@ -3607,7 +3607,8 @@ def test_the_estimate_comes_from_finished_runs_of_the_same_family_variant_and_de
 
 def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
     panel = read_static("js", "components", "train-panel.js")
-    assert 'family?.devices?.cpu === "slow"' in panel and "pastRate(feed.runs()" in panel
+    assert "family?.devices?.[kind] ===" in panel and "pastRate(feed.runs()" in panel
+    assert "ui.models.train.slow_device" in panel  # a GPU the family marks slow warns too
     assert "drawPace(boxes ? info.state.support : total)" in panel
 
 
