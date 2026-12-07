@@ -1,0 +1,63 @@
+{
+  "component_version": 1,
+  "id": "pe",
+  "kind": "backbone",
+  "name": {"pt": "Perception Encoder Core", "en": "Perception Encoder Core"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/backbone.py",
+  "licence": {"code": "Apache-2.0", "weights": "Apache-2.0", "source": "https://huggingface.co/timm/vit_pe_core_small_patch16_384.fb", "verified": true},
+  "preprocessing": {"decode_mode": "rgb8_exif", "resize": "squash", "interpolation": "bicubic", "size": 384, "sizes": [224, 336, 384], "multiple_of": 16, "mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]},
+  "output": {"token": "map", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "vit-t384",
+      "alias": "pe-t",
+      "label": "ViT-T/16 384",
+      "model": "vit_pe_core_tiny_patch16_384.fb",
+      "dim": 192,
+      "params_m": 6,
+      "default_for": [],
+      "config": {"size": 384},
+      "batch": {"cpu": 16, "mps": 32, "cuda": 64},
+      "weights": {"file": "model.safetensors", "repo": "timm/vit_pe_core_tiny_patch16_384.fb", "revision": "29e4ebb6cc0502b84ba432add45499f4ffa44238", "sha256": "d97f3436c9bf0cf067d92954d868012df87b74d438d153e386a4d2295166c253", "bytes": 24579144, "licence": "Apache-2.0"}
+    },
+    {
+      "id": "vit-s384",
+      "alias": "pe-s",
+      "label": "ViT-S/16 384",
+      "model": "vit_pe_core_small_patch16_384.fb",
+      "dim": 384,
+      "params_m": 24,
+      "default_for": ["cpu", "mps", "cuda"],
+      "config": {"size": 384},
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {"file": "model.safetensors", "repo": "timm/vit_pe_core_small_patch16_384.fb", "revision": "255fa76e26fdf8daa47e0d607da46b7051879045", "sha256": "b07ccd4489dcef7e1d2f3878a8232eb2457ba5b2d2086bd1512def4644cbfdda", "bytes": 95147760, "licence": "Apache-2.0"}
+    },
+    {
+      "id": "vit-b224",
+      "alias": "pe-b",
+      "label": "ViT-B/16 224",
+      "model": "vit_pe_core_base_patch16_224.fb",
+      "dim": 768,
+      "params_m": 93,
+      "default_for": [],
+      "config": {"size": 224},
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {"file": "model.safetensors", "repo": "timm/vit_pe_core_base_patch16_224.fb", "revision": "0f9fb1eea04d135faa1f15af05734fb996fcaf94", "sha256": "802a8c86fed61c32573767f5b64c2476151fdb5c36f1ec0f2c9d0540c075530c", "bytes": 374711304, "licence": "Apache-2.0"}
+    },
+    {
+      "id": "vit-l336",
+      "alias": "pe-l",
+      "label": "ViT-L/14 336",
+      "model": "vit_pe_core_large_patch14_336.fb",
+      "dim": 1024,
+      "params_m": 316,
+      "default_for": [],
+      "config": {"size": 336},
+      "batch": {"cpu": 2, "mps": 4, "cuda": 16},
+      "weights": {"file": "model.safetensors", "repo": "timm/vit_pe_core_large_patch14_336.fb", "revision": "e63206c8e3a0e9b699e40f31080eebd78fd2258e", "sha256": "35edcdb68eb43329192fc1530c246191e8a72f9a3dae01e2c7cccf05338d4cac", "bytes": 1268638488, "licence": "Apache-2.0"}
+    }
+  ]
+}

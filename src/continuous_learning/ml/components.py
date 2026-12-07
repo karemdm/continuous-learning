@@ -215,21 +215,28 @@ class Component:
         """
         return next((item for item in self.variants if kind in item.default_for), self.variants[0])
 
-    def size_of(self, size: int | None) -> int:
+    def size_of(self, size: int | None, variant: Variant | None = None) -> int:
         """Check an input size.
+
+        A variant whose checkpoint is fixed at one resolution says it in its ``config`` (``{"size": 384}``);
+        that size is then the default and the only one allowed for it.
 
         Args:
             size: the size asked for, or None for the default.
+            variant: the variant the size is for, or None for any of the component.
 
         Returns:
             The size.
 
         Raises:
-            ValueError: if it is not one of ``preprocessing.sizes``.
+            ValueError: if it is not one of ``preprocessing.sizes`` (the fixed size of the variant, if any).
         """
-        chosen = int(self.preprocessing["size"]) if size is None else size
-        if chosen not in self.preprocessing["sizes"]:
-            raise ValueError(f"size {chosen} is not one of {self.preprocessing['sizes']}")
+        fixed = variant.config.get("size") if variant is not None else None
+        allowed = [int(fixed)] if fixed is not None else self.preprocessing["sizes"]
+        default = int(fixed) if fixed is not None else int(self.preprocessing["size"])
+        chosen = default if size is None else size
+        if chosen not in allowed:
+            raise ValueError(f"size {chosen} is not one of {allowed}")
         return chosen
 
 

@@ -1,0 +1,1 @@
+- Perception Encoder Core memory family (#433): `cls-memory-pe` learns from examples like `cls-memory-dinov2` on the image tower of PE-Core, in four sizes (ViT-T and ViT-S at 384 px, ViT-B at 224, ViT-L at 336; ViT-S by default), Apache-2.0. A component variant can now fix its input size in its `config`.

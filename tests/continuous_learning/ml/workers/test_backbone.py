@@ -1,7 +1,7 @@
 """One contract for every backbone worker, run end to end through ``run.py``: the fake one always, the real
-ones (DINOv2 ViT-S/14 with its class token, SigLIP 2 ViT-B/16 with its attention pooling, ConvNeXt-T and
-EfficientNet-B0 with their global average, through timm, random weights: nothing is downloaded) when the ML
-Python has torch and timm.
+ones (DINOv2 ViT-S/14 with its class token, SigLIP 2 ViT-B/16 and PE-Core ViT-S/16 with their attention
+pooling, ConvNeXt-T and EfficientNet-B0 with their global average, through timm, random weights: nothing is
+downloaded) when the ML Python has torch and timm.
 
 The ML Python is ``CONTINUOUS_LEARNING_ML_PYTHON`` when set, else the Python running the tests; the real case
 is marked ``ml`` and skipped when that Python lacks torch or timm.
@@ -44,6 +44,7 @@ def has_torch(python):
         pytest.param("dinov2", id="dinov2-random-weights", marks=pytest.mark.ml),
         pytest.param("dinov3", id="dinov3-random-weights", marks=pytest.mark.ml),
         pytest.param("siglip2", id="siglip2-random-weights", marks=pytest.mark.ml),
+        pytest.param("pe", id="pe-random-weights", marks=pytest.mark.ml),
         pytest.param("convnext", id="convnext-random-weights", marks=pytest.mark.ml),
         pytest.param("efficientnet", id="efficientnet-random-weights", marks=pytest.mark.ml),
     ]

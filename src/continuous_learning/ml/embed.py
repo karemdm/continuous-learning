@@ -104,7 +104,7 @@ def choose_extractor(
     if views not in VIEWS:
         raise ValueError(f"views must be one of {VIEWS}, not {views}")
     variant = component.variant(variant_id) if variant_id else component.default_variant(device_kind(device))
-    chosen = component.size_of(size)
+    chosen = component.size_of(size, variant)
     description = extractor_description(component, variant, chosen, views)
     return Extractor(component, variant, chosen, description, extractor_fingerprint(description), views)
 

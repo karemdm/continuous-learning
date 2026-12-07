@@ -167,9 +167,8 @@ def test_a_damaged_manifest_is_listed_not_offered(tmp_path):
 
 def test_a_family_id_seen_twice_is_damaged():
     catalogue = Families(roots=(FAMILIES_DIR, FAMILIES_DIR))
-    assert [item.reason for item in catalogue.damaged] == [
-        "repeats another family"
-    ] * 23  # every in-tree family
+    in_tree = [folder for folder in FAMILIES_DIR.iterdir() if (folder / "manifest.json").is_file()]
+    assert [item.reason for item in catalogue.damaged] == ["repeats another family"] * len(in_tree)
 
 
 def test_list_get_and_requires():
@@ -179,6 +178,7 @@ def test_list_get_and_requires():
         "cls-finetune-timm",
         "cls-memory-dinov2",
         "cls-memory-dinov3",
+        "cls-memory-pe",
         "cls-memory-siglip2",
         "cls-memory-timm",
         "fake-memory",
@@ -344,6 +344,22 @@ def test_the_dinov3_memory_family_records_its_custom_licence_and_is_never_recomm
     assert family.licence["kind"] == "custom" and family.licence["gated"] is False
     assert family.operations == dinov2.operations and family.params == dinov2.params
     assert [item["id"] for item in family.variants] == ["vits16"] and family.worker == dinov2.worker
+
+
+def test_the_pe_memory_family_is_a_ladder_of_fixed_size_towers_on_the_shared_memory_loop():
+    dinov2 = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    family = load_manifest(FAMILIES_DIR / "cls-memory-pe")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("pe",) and family.licence["weights"] == "Apache-2.0"
+    assert family.operations == dinov2.operations and family.params == dinov2.params
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("vit-t384", "pe:vit-t384"),
+        ("vit-s384", "pe:vit-s384"),
+        ("vit-b224", "pe:vit-b224"),
+        ("vit-l336", "pe:vit-l336"),
+    ]
+    assert [item["id"] for item in family.variants if "cpu" in item["default_for"]] == ["vit-s384"]
+    assert family.worker == dinov2.worker
 
 
 def test_a_family_without_a_group_is_other_and_recommended_on_no_device():

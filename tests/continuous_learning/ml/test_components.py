@@ -19,6 +19,7 @@ from continuous_learning.ml.devices import Device, Probe
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
 DINOV3 = COMPONENTS_DIR / "dinov3.json"
+PE = COMPONENTS_DIR / "pe.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
 EFFICIENTNET = COMPONENTS_DIR / "efficientnet.json"
 
@@ -62,6 +63,23 @@ def test_the_in_tree_siglip2_is_one_pinned_base_tower_with_attention_pooling():
     assert component.preprocessing["mean"] == [0.5, 0.5, 0.5] and component.size_of(None) == 224
     with pytest.raises(ValueError):  # the checkpoint has a fixed input size
         component.size_of(448)
+
+
+def test_the_in_tree_pe_is_a_ladder_of_pinned_towers_each_fixed_at_its_own_resolution():
+    component = load_component(PE)
+    assert component.id == "pe" and component.output["token"] == "map" and component.near_duplicates is False
+    small = component.variant("vit-s384")
+    assert all(component.default_variant(kind) is small for kind in ("cpu", "mps", "cuda"))
+    assert small.model == "vit_pe_core_small_patch16_384.fb" and small.dim == 384
+    assert component.preprocessing["mean"] == [0.5, 0.5, 0.5]
+    for variant in component.variants:
+        assert variant.weights is not None and variant.weights.licence == "Apache-2.0"
+        assert len(variant.weights.revision) == 40 and len(variant.weights.sha256) == 64
+        assert component.size_of(None, variant) == variant.config["size"]
+    assert component.size_of(None) == 384 and component.size_of(224) == 224  # no variant: any listed size
+    with pytest.raises(ValueError):  # the checkpoint of a variant has one input size
+        component.size_of(224, small)
+    assert component.size_of(224, component.variant("vit-b224")) == 224
 
 
 def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worker():
