@@ -50,14 +50,16 @@ export function choiceFromSuggestion(suggestion, name) {
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
  * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
  * @param {string} [unit="images"] - what to count for each name: `images`, or `boxes` for an import with boxes.
- * @returns {{images: number, labelled: number, unlabeled: number, ignored: number, created: string[]}} the images
- *   (or boxes) that get a class, the ones imported without a label, the ones ignored, and the names of the classes
+ * @returns {{images: number, labelled: number, unlabeled: number, ignored: number, unassigned: number, created: string[]}}
+ *   the images (or boxes) that get a class, the ones imported without a label, the ones ignored, the ones of a name
+ *   that says "existing class" with no class picked yet (they are none of the others), and the names of the classes
  *   that will be created (once each, ignoring case; a name an existing class has is not created).
  */
 export function summarize(groups, choices, classes, unit = "images") {
   const known = new Set(classes.map((item) => item.name.toLowerCase()));
   const created = new Map();
-  const sum = { images: 0, labelled: 0, unlabeled: 0, ignored: 0 };
+  const ids = new Set(classes.map((item) => item.id));
+  const sum = { images: 0, labelled: 0, unlabeled: 0, ignored: 0, unassigned: 0 };
   for (const group of groups) {
     const choice = choices.get(group.name);
     const amount = group[unit];
@@ -66,6 +68,8 @@ export function summarize(groups, choices, classes, unit = "images") {
       sum.ignored += amount;
     } else if (choice.action === "unlabeled") {
       sum.unlabeled += amount;
+    } else if (choice.action === "existing" && !ids.has(choice.classId)) {
+      sum.unassigned += amount;
     } else {
       sum.labelled += amount;
       const name = choice.newName.trim();

@@ -308,6 +308,9 @@ function openPreview(project, state, first, onStarted, tasks) {
       unlabeled: formatNumber(sum.unlabeled),
       ignored: formatNumber(sum.ignored),
     });
+    if (sum.unassigned > 0) {
+      summary.textContent += ` ${t("ui.labeled.unassigned")}`;
+    }
     purpose.hide(sum.labelled === 0);
     purpose.paint(table.classTotals());
     if (sum.created.length > 0) {
@@ -426,6 +429,10 @@ function openPreview(project, state, first, onStarted, tasks) {
   async function apply() {
     failure.textContent = "";
     const sum = table.summary();
+    if (sum.unassigned > 0) {
+      failure.textContent = t("ui.labeled.unassigned");
+      return false;
+    }
     if (sum.labelled + sum.unlabeled + (options.unclassified === "import" ? current.unclassified : 0) === 0) {
       failure.textContent = t("ui.labeled.nothing");
       return false;

@@ -1099,6 +1099,19 @@ def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it()
 
 
 @needs_node
+def test_a_name_with_no_class_picked_is_not_counted_as_labelled_and_blocks_the_import():
+    expression = (
+        "summarize([{name: 'a', images: 3}, {name: 'b', images: 2}], new Map(["
+        "['a', {action: 'existing', classId: null, newName: 'a'}], "
+        "['b', {action: 'existing', classId: 'c1', newName: 'b'}]]), [{id: 'c1', name: 'Normal'}])"
+    )
+    total = node_json(("components", "labeled-mapping.js"), "summarize", expression)
+    assert (total["labelled"], total["unassigned"], total["ignored"]) == (2, 3, 0)
+    dialog = read_static("js", "components", "labeled-dialog.js")
+    assert "sum.unassigned > 0" in dialog and 'failure.textContent = t("ui.labeled.unassigned")' in dialog
+
+
+@needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
         "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"
