@@ -13,7 +13,7 @@ amorfas) e anomaly (defeitos aprendidos a partir de imagens normais).
 Tudo roda no seu computador, que não envia imagens para lugar nenhum. Funciona com GPU (mais rápido) e também só
 com CPU, em qualquer sistema operacional.
 
-## O que já existe e o que está planejado
+## O que o aplicativo faz
 
 | Funcionalidade | O que você faz | Situação |
 |---|---|---|
@@ -23,6 +23,7 @@ com CPU, em qualquer sistema operacional.
 | Importar e exportar dataset rotulado | Pastas com o nome da classe ou CSV; exporta em pastas de classe ou CSV | disponível |
 | Importar e exportar imagens com boxes | Bounding boxes de COCO, YOLO ou CVAT XML: prévia, mapear os nomes para classes, ensinar com algumas e guardar o resto escondido para medir, relatório com as boxes recusadas; exporta nos mesmos três formatos | disponível para detecção |
 | Aprender e sugerir | O modelo aprende na hora e sugere um rótulo (Provável, Incerta, Não sei) para cada imagem sem rótulo, com os três exemplos mais próximos; a medida vem com n e um intervalo | disponível para classificação |
+| Famílias de classificação | Por exemplos, sem treinar a rede: embeddings do DINOv2, DINOv3, SigLIP 2 ou ConvNeXt / EfficientNet com uma cabeça leve (`cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-timm`); por fine-tuning: EfficientNet-B0 ou DINOv2 ViT-S/14 (`cls-finetune-timm`) e DINOv2 ViT-B/14 com LoRA ou os últimos blocos (`cls-finetune-dinov2`) | disponível para classificação |
 | Próximas imagens | **Mais úteis primeiro**: as imagens menos parecidas com as já rotuladas vêm antes, uma por grupo de quase-cópias, e as reservadas para medir ficam por último | disponível |
 | Revisar | Aceitar, corrigir ou rejeitar sugestões; em caixas: caixas tracejadas com o nível em palavras, fila, controle de poucas e seguras a muitas e arriscadas, aceitar as prováveis a partir de uma amostra de 30 com o limite de erro dito, Desfazer, e caixas rejeitadas que não voltam a ser sugeridas | disponível |
 | Avaliar, Versões e Comparar | Versões do modelo, a medida nas imagens reservadas para medir com n e intervalo (mAP50 para caixas), medir uma versão de novo, os erros de uma versão sobre as imagens, comparar duas versões com bootstrap por grupos pareado, curva de aprendizado | disponível |
@@ -32,10 +33,10 @@ com CPU, em qualquer sistema operacional.
 | Clicar para segmentar | Clique no objeto e o SAM 2.1 (`int-sam21`) propõe a mask: cliques positivos e negativos ou uma caixa, três candidatas para escolher, aceitar ou descartar; a imagem é codificada uma vez e a próxima já fica pronta; botão +/- no celular | disponível para segmentação |
 | Caixas das regiões | Um projeto que já tem um modelo de regiões ganha caixas para as suas manchas, sem rede nova: os pedaços conectados do mapa de cada classe viram caixas (`det-derived-regions`); limiar de região, área mínima e limpeza; a versão guarda a origem e fica marcada como desatualizada quando a origem muda | disponível para detecção |
 | Detecção por exemplo | Acha caixas a partir de poucas desenhadas, sem treino: SAM 2.1 e DINOv2 (`det-matching-ntt`) ou OWLv2 (`det-matching-owlv2`, experimental); limiares e nível Provável calibrados nos exemplos; aprende de novo sozinha depois de imagens novas suficientes. Famílias que faltam são instaladas pelo app, com consentimento | disponível para detecção |
-| Fine-tuning e exportação ONNX | Detecção: fine-tuning de RF-DETR (`det-finetune-rfdetr`) ou D-FINE (`det-finetune-dfine`), ambos experimentais, com todas as caixas e full replay, warm start da versão anterior e exportação do modelo para ONNX | disponível para detecção; planejado para os outros tipos |
+| Fine-tuning e exportação ONNX | Detecção: fine-tuning de RF-DETR (`det-finetune-rfdetr`) ou D-FINE (`det-finetune-dfine`), ambos experimentais, com todas as caixas e full replay, warm start da versão anterior e exportação do modelo para ONNX | disponível para detecção |
 | Regiões por exemplo | A classe de cada pixel a partir de poucas masks, sem treinar a rede: o DINOv2 descreve cada patch e uma cabeça pequena aprende as classes (`sem-memory-dense`); um limiar por classe escolhido nos exemplos; bom para manchas, corrosão e opacidades | disponível para segmentação |
 | Regiões por vizinhança | Os mesmos patches do DINOv2, cada um votado pelos patches rotulados mais parecidos (`sem-matching-patchknn`); nada é treinado e cada mask nova entra no banco; compare com a cabeça densa nas mesmas imagens | disponível para segmentação |
-| Anomaly | Ver [models/](models/README.md); o tipo anomaly já pode ser adicionado (classe reservada Normal), a família ainda não é oferecida | planejado |
+| Anomaly | Defeitos aprendidos a partir de imagens normais: o tipo anomaly, com a classe reservada Normal, mede o quanto cada imagem e região se afasta das normais (`ano-anomalydino`, k-NN de patches do DINOv2); ver [models/](models/README.md) | disponível para anomaly |
 
 ## O ciclo
 
@@ -53,8 +54,7 @@ com CPU, em qualquer sistema operacional.
    com a outra versão e recebe um veredito. **O modelo nunca vira o atual sozinho** (a versão atual é a que você fixou; a mais recente é a última que aprendeu): a decisão é sua, e dá para voltar a
    uma versão anterior.
 
-Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta. Os passos 3 a 5 são planejados; os
-passos 1 e 2 já funcionam.
+Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta.
 
 ## Como ler os resultados
 
