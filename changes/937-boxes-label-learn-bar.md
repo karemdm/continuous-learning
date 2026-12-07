@@ -1,0 +1,1 @@
+- Label (boxes): the header has the Learn button and the "Learn again on its own" bar, as in classification, and the empty-state action finds the button (#937).

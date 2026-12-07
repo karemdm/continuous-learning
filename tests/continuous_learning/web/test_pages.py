@@ -3607,6 +3607,18 @@ def test_evaluate_is_drawn_again_when_the_language_changes():
     assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
 
 
+def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classification():
+    """The boxes screen fills the header slots and its empty state focuses the button (#937)."""
+    boxes = read_static("js", "components", "box-screen.js")
+    assert 'q("#label-learn").append(learn.button)' in boxes
+    assert 'q("#label-auto").append(learn.autoBar)' in boxes
+    assert 'q("#label-learn-card").append(learn.card)' in boxes
+    assert "toTrain: BOX_TYPES.has(project.type)" in boxes  # boxes learn in Models > Train, as in Data
+    assert 'learn.button.querySelector("button")?.focus()' in boxes
+    assert 'document.querySelector("#label-learn button")' not in boxes
+    assert "learn.refreshTexts();" in boxes and "learn.refresh();" in boxes
+
+
 def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     """The dead ends open the Data dialog, which sends the share or the images (#608)."""
     for parts in (
