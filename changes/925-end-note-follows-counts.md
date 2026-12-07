@@ -1,0 +1,1 @@
+- Label: the note at the end of the list (images still not labeled, or all done) is written again when the counts change, so it no longer says images are left after every one was labeled (#925).

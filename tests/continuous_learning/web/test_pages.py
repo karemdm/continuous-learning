@@ -956,6 +956,15 @@ def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the
     ]
 
 
+def test_the_end_of_list_note_of_label_is_written_again_when_the_counts_change():
+    screen = read_static("js", "components", "label-screen.js")
+    assert "let endNote = false;" in screen and "function showEnd() {" in screen
+    refresh = screen[screen.index("async function refreshSummary()") :]
+    refresh = refresh[: refresh.index("learn.refresh();")]
+    assert "if (endNote) {" in refresh and "showEnd();" in refresh
+    assert "endNote = false;" in screen[screen.index("function showNote(") :][:200]
+
+
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
     router = read_static("js", "main.js")
     assert "showLabel(page, () => renderRoute(false), route.scope)" in router
