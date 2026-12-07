@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,7 @@ from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.mask_review import MaskGuess
 from continuous_learning.labeling.shapes import MASK, POLYGON, ShapeInput
-from continuous_learning.ml import segment
+from continuous_learning.ml import finetune, segment
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
@@ -463,3 +464,20 @@ def test_a_version_that_does_not_exist_cannot_be_measured_again(kit):
         segment.submit_measure(
             kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, SEGMENTATION, 9, "cpu"
         )
+
+
+def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unlabelled(kit, monkeypatch):
+    found = kit.populate(teach=6, unlabelled=2)
+    family = kit.families.get("ins-matching-ntt")
+    kit.families.families["ins-matching-ntt"] = replace(family, requires=("numpy",), components=())
+    monkeypatch.setattr(
+        segment, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
+    )
+    done = kit.scheduler.wait(kit.train(family_id="ins-matching-ntt", params={"points_per_side": 8}).id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = list_cards(kit.project_dir)[0]
+    assert (card["family"], card["approach"]) == ("ins-matching-ntt", "matching")
+    assert card["artefact"]["files"][0] == "weights/references.json"
+    record = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type=SEGMENTATION)
+    assert {item["kind"] for item in record.suggestions} <= {"mask"}
+    assert set(read_answers(kit.project_dir, 1)) == set(found["unlabelled"])

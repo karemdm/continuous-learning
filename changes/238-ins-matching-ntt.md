@@ -1,0 +1,1 @@
+- New family `ins-matching-ntt` for polygons and masks: instances by example (SAM 2.1 automatic masks and DINOv2 matching) that keep the masks, sharing the worker of `det-matching-ntt` (#238).

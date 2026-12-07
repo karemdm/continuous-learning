@@ -198,6 +198,7 @@ def test_list_get_and_requires():
         "fake-instance",
         "fake-semantic",
         "ins-derived-boxsam",
+        "ins-matching-ntt",
         "sem-finetune-unet",
         "sem-matching-insid3",
         "sem-matching-patchknn",

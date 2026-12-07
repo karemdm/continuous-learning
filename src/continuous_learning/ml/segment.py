@@ -65,6 +65,7 @@ from continuous_learning.ml.box_levels import LEVEL_RULE, calibration_outcomes, 
 from continuous_learning.ml.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.detect import (
     DINO_ROLE,
+    MATCHING,
     DetectChoice,
     cache_inputs,
     choose,
@@ -724,6 +725,10 @@ def run_train(
         inputs["boxes"] = str(folder / BOXES_FILE)
         inputs.update(cache_inputs(root, choice))
         inputs.pop("cache", None)
+    elif family.approach == MATCHING:  # the SAM embeddings of the support images; the regions keep masks
+        inputs.update(
+            {name: value for name, value in cache_inputs(root, choice).items() if name == "sam_cache"}
+        )
     spec = worker_spec(
         context.job_id,
         family,
@@ -740,8 +745,8 @@ def run_train(
         result = outcome.result
         if cache is not None:
             enforce_ceiling(root, list(by_image))
-        if source is not None:
-            keep_sam_cache(root, choice, [])
+        if source is not None or family.approach == MATCHING:
+            keep_sam_cache(root, choice, list(by_image) if source is None else [])
         if outcome.cancelled or not result.get("trained"):
             shutil.rmtree(folder, ignore_errors=True)
             log.write(state="cancelled", finished=now_iso())
