@@ -1,5 +1,8 @@
 # det-finetune-rfdetr
 
+Experimental (`maturity` in the manifest): offered under "More families", until it is compared with
+`det-matching-ntt` on the same reference boxes.
+
 Fine-tuning for detection: a pretrained RF-DETR detector (a DINOv2 backbone with windowed attention, a
 deformable-attention decoder, no NMS of its own) gets new class heads, one output per class (each started from
 the pretrained class that scores its boxes highest on a few training images), and is trained on every box of

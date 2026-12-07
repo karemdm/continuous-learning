@@ -1,5 +1,8 @@
 # det-finetune-dfine
 
+Experimental (`maturity` in the manifest): offered under "More families", until it is compared with
+`det-finetune-rfdetr` on the same reference images.
+
 Fine-tuning for detection: a pretrained D-FINE detector (an HGNetV2 convolutional backbone, a hybrid encoder and
 a DETR decoder that refines each box side as a distribution, no NMS of its own) gets new class heads, one output
 per class, and is trained on every box of the project (full replay: each version learns from all the boxes a
