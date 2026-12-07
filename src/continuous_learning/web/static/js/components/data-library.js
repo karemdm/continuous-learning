@@ -30,7 +30,7 @@ import { folderDialog } from "./folder-dialog.js";
 import { createImageSearch, searchQuery } from "./image-search.js";
 import { cancelExport, createExportCard, findExports, followExport } from "./export-card.js";
 import { openExportDialog } from "./export-dialog.js";
-import { createImageGrid } from "./image-grid.js";
+import { createImageGrid, describeImage } from "./image-grid.js";
 import { createImportCard } from "./import-card.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createImportReport } from "./import-report.js";
@@ -466,6 +466,7 @@ export async function mountLibrary(root, project, signal) {
       total: () => grid.state().total,
       loadMore: () => grid.loadMore(),
       onClose: (last) => grid.focusIndex(last),
+      describe: (image) => describeImage(image, new Map(classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
       shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay({ projectId: project.id, type: project.type, colorOf: (id) => classes.find((item) => item.id === id)?.color ?? "" }) : null,
     });
   }

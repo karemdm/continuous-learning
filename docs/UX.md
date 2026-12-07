@@ -389,7 +389,7 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   tooltip of **Select all shown**.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
   deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
-- **Lightbox**: the original (the thumbnail shows first), name, "7 of 150", dimensions and size, previous and next
+- **Lightbox** (a modal dialog named by the file name, described by the line under it): the original (the thumbnail shows first), name, "7 of 150", dimensions, what the image is (its class, Kept to measure, the suggestion, or the state of its boxes) and size, previous and next
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
 
