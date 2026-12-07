@@ -304,6 +304,47 @@ def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
     return lines
 
 
+def multipart_count(image: ShapeImage) -> int:
+    """Count the masks of an image that YOLO-seg writes as more than one line.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The number of masks made of several parts: each comes back from a YOLO file as one object per part.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    return sum(
+        1
+        for item in image.shapes
+        if item.kind == MASK and len(mask_to_polygons(shape_mask(item, image.width, image.height), 0.0)) > 1
+    )
+
+
+def overlap_count(image: ShapeImage) -> int:
+    """Count the objects of an image that lose pixels in the PNG of object ids.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The number of objects that share a pixel with a later one, which is painted over them.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    later: Mask | None = None
+    lost = 0
+    for item in reversed(image.shapes):
+        mask = shape_mask(item, image.width, image.height)
+        if later is not None and bool((mask & later).any()):
+            lost += 1
+        later = mask if later is None else later | mask
+    return lost
+
+
 def yolo_label(image: ShapeImage) -> str | None:
     """Build the label file of an image.
 

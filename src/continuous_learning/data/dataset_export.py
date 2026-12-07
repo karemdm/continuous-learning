@@ -714,13 +714,16 @@ def _write_csv(path: Path, rows: Sequence[Sequence[str]], with_reference: bool =
         writer.writerows(rows)
 
 
-def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> JsonObject:
+def _manifest(
+    plan: ExportPlan, written: Sequence[ExportItem], masks: int, losses: JsonObject | None = None
+) -> JsonObject:
     """Build ``manifest.json``.
 
     Args:
         plan: the plan.
         written: the items that were copied.
         masks: the masks copied.
+        losses: what the format of polygons and masks could not keep (see ``_write_shapes``).
 
     Returns:
         The JSON object (no path is in it).
@@ -744,7 +747,7 @@ def _manifest(plan: ExportPlan, written: Sequence[ExportItem], masks: int) -> Js
         "project": {"id": project.id, "name": project.name, "description": project.description},
         "type": plan.options.annotation_type,
         "classes": [_manifest_class(item, per_class, box_counts, plan) for item in classes],
-        "counts": _manifest_counts(plan, written, labeled, masks, box_counts),
+        "counts": _manifest_counts(plan, written, labeled, masks, box_counts, losses),
         "scope": plan.options.scope,
         "layout": plan.options.format or plan.options.layout,
         **({"format": plan.options.format} if plan.options.format else {}),
@@ -814,7 +817,12 @@ def _manifest_class(
 
 
 def _manifest_counts(
-    plan: ExportPlan, written: Sequence[ExportItem], labeled: int, masks: int, box_counts: dict[str, int]
+    plan: ExportPlan,
+    written: Sequence[ExportItem],
+    labeled: int,
+    masks: int,
+    box_counts: dict[str, int],
+    losses: JsonObject | None = None,
 ) -> JsonObject:
     """Build the ``counts`` of ``manifest.json``.
 
@@ -824,10 +832,11 @@ def _manifest_counts(
         labeled: the images with a label.
         masks: the masks copied.
         box_counts: the boxes of each class (boxes only).
+        losses: what the format of polygons and masks cannot keep (see ``_write_shapes``).
 
     Returns:
         ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
-        ``shapes``.
+        ``shapes``, then ``overlapping`` or ``multipart`` when the format lost something.
     """
     counts: JsonObject = {
         "images": len(written),
@@ -837,6 +846,7 @@ def _manifest_counts(
     }
     if plan.options.format:
         counts[_objects_key(plan)] = sum(box_counts.values())
+    counts.update(losses or {})
     return counts
 
 
@@ -939,8 +949,9 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
         if stopped:
             _rollback(written)
             return _result(plan, folder, [], 0, failed, True)
+        losses: JsonObject = {}
         if plan.options.annotation_type in SHAPE_TYPES:
-            _write_shapes(plan, copied, written)
+            losses = _write_shapes(plan, copied, written)
         elif plan.options.format:
             _write_boxes(plan, copied, written)
         else:
@@ -951,11 +962,11 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
             ]
             _write_csv(folder / CSV_FILE, rows, with_reference)
             written.files.append(folder / CSV_FILE)
-        write_json(folder / MANIFEST_FILE, _manifest(plan, copied, masks))
+        write_json(folder / MANIFEST_FILE, _manifest(plan, copied, masks, losses))
     except BaseException:
         _rollback(written)
         raise
-    return _result(plan, folder, copied, masks, failed, False)
+    return _result(plan, folder, copied, masks, failed, False, losses)
 
 
 def _write_text(written: _Written, target: Path, content: str) -> None:
@@ -1044,13 +1055,17 @@ def _write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Writt
         _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
 
 
-def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Written) -> None:
+def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Written) -> JsonObject:
     """Write the annotation files of an export of polygons and masks.
 
     Args:
         plan: the plan (its options say the format).
         copied: the items that were copied (the images left out are not listed).
         written: what the job has created.
+
+    Returns:
+        What the format could not keep, only when above 0: ``overlapping`` (objects that lose pixels under a
+        later one in the PNG of object ids) or ``multipart`` (masks that YOLO-seg writes as several lines).
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -1074,20 +1089,25 @@ def _write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: _Writ
     if plan.options.format == shape_formats.COCO:
         text = shape_formats.coco_text(pictures, classes, plan.project.name)
         _write_text(written, root / shape_formats.COCO_FILE, text)
-        return
+        return {}
     if plan.options.format == shape_formats.CVAT:
         text = shape_formats.cvat_text(pictures, classes, plan.project.name, now_iso())
         _write_text(written, root / shape_formats.CVAT_FILE, text)
-        return
+        return {}
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
         _write_mask_pngs(plan, pictures, written)
-        return
+        if plan.options.format == shape_formats.MASKS and plan.options.output == shape_formats.INSTANCE:
+            overlapping = sum(shape_formats.overlap_count(picture) for picture in pictures)
+            return {"overlapping": overlapping} if overlapping else {}
+        return {}
     for picture in pictures:
         label = shape_formats.yolo_label(picture)
         if label is not None:
             _write_text(written, root / shape_formats.label_path(picture), label)
     _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
     _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+    multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)
+    return {"multipart": multipart} if multipart else {}
 
 
 def _write_mask_pngs(
@@ -1159,6 +1179,7 @@ def _result(
     masks: int,
     failed: Sequence[JsonObject],
     cancelled: bool,
+    losses: JsonObject | None = None,
 ) -> JsonObject:
     """Build the result of the job.
 
@@ -1169,6 +1190,7 @@ def _result(
         masks: the masks copied.
         failed: the images that could not be copied.
         cancelled: True when the job was cancelled.
+        losses: what the format of polygons and masks could not keep (see ``_write_shapes``).
 
     Returns:
         The JSON result (see ``run_export``).
@@ -1187,6 +1209,7 @@ def _result(
     }
     if boxes:
         counts[_objects_key(plan)] = sum(len(item.class_numbers) for item in copied)
+    counts.update(losses or {})
     return {
         "folder": str(folder),
         "layout": plan.options.format or plan.options.layout,
