@@ -527,6 +527,7 @@
   "ui.labeled.summary.other": "{images} images: {labelled} get a class, {unlabeled} are imported without a label and {ignored} are ignored.",
   "ui.labeled.summary_new.one": "1 new class will be created: {names}.",
   "ui.labeled.summary_new.other": "{count} new classes will be created: {names}.",
+  "ui.labeled.unassigned": "Some names have no class yet. Open each one and pick a class, or choose another option.",
   "ui.labeled.purpose.title": "What are these labels for?",
   "ui.labeled.purpose.teach_some.title": "Teach from a few, keep the rest to measure",
   "ui.labeled.purpose.teach_some.help": "Some images of each class become your examples. The other labels stay hidden and are used only to measure how well the model does.",

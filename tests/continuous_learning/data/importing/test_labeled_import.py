@@ -142,6 +142,37 @@ def test_preview_counts_images_and_masks_and_suggests_without_applying_the_prefi
     assert names["MT_Crack"].suggestion.action == EXISTING  # the whole name still matches
 
 
+def test_anomaly_preview_maps_names_to_normal_or_a_defect_class_never_a_new_class(stack, tmp_path, dataset):
+    projects = stack[0]
+    anomaly = projects.create("Tiles anomaly", types=["anomaly"]).id
+    root = dataset.build(
+        tmp_path / "mt", {"MT_Free": 1, "MT_Crack": 1, "Good": 1, "OK": 1, "Scratch": 1}, inner=("Imgs",)
+    )
+    found = scan_folder(check_folder(str(root)), FILE, 2)
+    classes_of = projects.get(anomaly).classes_of("anomaly")
+    normal, defect = classes_of[0], classes_of[1]
+    assert normal.reserved and not defect.reserved
+    preview = build_preview(found.scan, classes_of, False)
+    by_name = {group.name: group.suggestion for group in preview.groups}
+    assert {name: item.action for name, item in by_name.items()} == dict.fromkeys(by_name, EXISTING)
+    for name in ("MT_Free", "Good", "OK"):
+        assert by_name[name].class_id == normal.id
+    for name in ("MT_Crack", "Scratch"):
+        assert by_name[name].class_id == defect.id
+
+
+def test_anomaly_preview_uses_the_defect_class_that_has_the_name_of_the_folder(stack, tmp_path, dataset):
+    projects, _, _, classes, _ = stack
+    anomaly = projects.create("Tiles anomaly", types=["anomaly"]).id
+    crack = classes.add(anomaly, "Crack", annotation_type="anomaly")
+    root = dataset.build(tmp_path / "mt", {"Crack": 1, "Fray": 1}, inner=("Imgs",))
+    found = scan_folder(check_folder(str(root)), FILE, 2)
+    classes_of = projects.get(anomaly).classes_of("anomaly")
+    by_name = {group.name: group.suggestion for group in build_preview(found.scan, classes_of, False).groups}
+    assert by_name["Crack"].class_id == crack.id
+    assert by_name["Fray"].class_id == classes_of[1].id  # the first defect class
+
+
 def test_a_file_near_the_root_is_counted_as_without_class(tmp_path, dataset, make_image):
     root = dataset.build(tmp_path / "ds", {"A": 1, "B": 1})
     make_image(root / "loose.jpg", seed=3)

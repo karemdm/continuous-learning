@@ -527,6 +527,7 @@
   "ui.labeled.summary.other": "{images} imagens: {labelled} recebem uma classe, {unlabeled} entram sem rótulo e {ignored} são ignoradas.",
   "ui.labeled.summary_new.one": "Será criada 1 classe nova: {names}.",
   "ui.labeled.summary_new.other": "Serão criadas {count} classes novas: {names}.",
+  "ui.labeled.unassigned": "Alguns nomes ainda não têm classe. Abra cada um e escolha uma classe, ou escolha outra opção.",
   "ui.labeled.purpose.title": "Para que servem estes rótulos?",
   "ui.labeled.purpose.teach_some.title": "Ensinar com alguns e guardar o resto para medir",
   "ui.labeled.purpose.teach_some.help": "Algumas imagens de cada classe viram seus exemplos. Os outros rótulos ficam escondidos e servem só para medir como o modelo se sai.",

@@ -88,6 +88,7 @@ from continuous_learning.labeling.labels import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes, find
 from continuous_learning.projects.projects import (
+    ANOMALY,
     CLASSIFICATION,
     ProjectClass,
     clean_name,
@@ -108,6 +109,9 @@ REPLACE = "replace"
 SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
 CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
 MISSING_KEPT = 200
+# Words that name the images with no defect (``MT_Free``, ``good``, ``OK``): in an anomaly project a name with
+# one of them is proposed for Normal and every other name for a defect class.
+NORMAL_WORDS = frozenset({"normal", "good", "free", "ok", "nodefect", "defectfree", "healthy", "bom", "boa"})
 
 
 @dataclass(frozen=True)
@@ -349,6 +353,47 @@ def match_class(classes: Sequence[ProjectClass], *names: str) -> ProjectClass | 
     return None
 
 
+def _is_normal_name(*names: str) -> bool:
+    """Tell whether a name says the images have no defect (``Free``, ``good``, ``MT_Free``, ``OK``).
+
+    Args:
+        names: the names to look at (the name found and the one without the shared prefix).
+
+    Returns:
+        True when a name, or one of its words (split at ``_``, ``-``, ``.`` and spaces), is in
+        ``NORMAL_WORDS``.
+    """
+    for name in names:
+        text = normalize_name(name)
+        words = [word for word in text.translate(str.maketrans(SEPARATORS, "    ")).split() if word]
+        if text in NORMAL_WORDS or any(word in NORMAL_WORDS for word in words):
+            return True
+    return False
+
+
+def _suggest_anomaly(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion | None:
+    """Propose the mapping of one name in an anomaly project: Normal or a defect class, never a new class.
+
+    Args:
+        classes: the classes of the anomaly type (Normal first).
+        name: the name as found.
+        label: the name without the shared prefix when it is stripped, else the name.
+
+    Returns:
+        ``existing`` with Normal for a name that says the images have no defect, with the class of that name
+        when there is one, else with the first defect class; None when the project has no class for it
+        (no defect class left).
+    """
+    if _is_normal_name(name, label):
+        normal = next((item for item in classes if item.reserved), None)
+        return None if normal is None else Suggestion(EXISTING, class_id=normal.id)
+    found = match_class(classes, label, name)
+    if found is not None:
+        return Suggestion(EXISTING, class_id=found.id)
+    defect = next((item for item in classes if not item.reserved), None)
+    return None if defect is None else Suggestion(EXISTING, class_id=defect.id)
+
+
 def suggest_class(classes: Sequence[ProjectClass], name: str, label: str) -> Suggestion:
     """Propose the mapping of one name.
 
@@ -358,11 +403,17 @@ def suggest_class(classes: Sequence[ProjectClass], name: str, label: str) -> Sug
         label: the name that would be used for a new class.
 
     Returns:
-        ``unlabeled`` for the name an export gives to images with no class, ``existing`` when the label (or
-        the whole name) matches a class, else ``new`` with the label.
+        ``unlabeled`` for the name an export gives to images with no class; in an anomaly project ``existing``
+        with Normal (a name like ``Free``, ``Good`` or ``OK``) or with a defect class (any other name); in the
+        other types ``existing`` when the label (or the whole name) matches a class, else ``new`` with the
+        label.
     """
     if normalize_name(name) == normalize_name(UNLABELED_NAME):
         return Suggestion(UNLABELED)
+    if classes and all(item.annotation_type == ANOMALY for item in classes):
+        suggestion = _suggest_anomaly(classes, name, label)
+        if suggestion is not None:
+            return suggestion
     found = match_class(classes, label, name)
     if found is not None:
         return Suggestion(EXISTING, class_id=found.id)
