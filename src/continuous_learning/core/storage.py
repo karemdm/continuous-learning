@@ -2,7 +2,9 @@
 
 A write goes to a temporary file in the same folder, is flushed to disk and then moved over the target with
 ``os.replace``, so a reader sees the old file or the new one, never half of it. On Windows an antivirus or a
-sync client can hold the target for a moment; the replace is retried with a growing delay.
+sync client can hold the target for a moment; the replace is retried with a growing delay. The same happens to
+a reader that opens the file while another thread or program is replacing it: Windows answers with a
+``PermissionError`` for that instant, so a read is retried too before the file is called damaged.
 """
 
 import errno
@@ -19,6 +21,10 @@ from continuous_learning.core.errors import DamagedFile, DiskFull, UnsupportedFo
 FORMAT_VERSION = "format_version"
 REPLACE_ATTEMPTS = 6
 REPLACE_DELAY = 0.05  # seconds before the first retry; doubles on each one
+READ_ATTEMPTS = 8
+READ_DELAY = (
+    0.01  # seconds before the first retry of a read refused with a PermissionError; doubles on each one
+)
 
 JsonObject = dict[str, Any]
 # Turns the content of version N into the content of version N + 1.
@@ -94,6 +100,31 @@ def replace_file(source: Path, target: Path) -> None:
             delay *= 2
 
 
+def read_text(path: Path) -> str:
+    """Read a text file, retrying while it is being replaced (Windows refuses the open for that instant).
+
+    Args:
+        path: the file to read.
+
+    Returns:
+        The content, decoded as UTF-8.
+
+    Raises:
+        OSError: if the file cannot be read (a ``PermissionError`` only after every attempt).
+        ValueError: if the content is not UTF-8.
+    """
+    delay = READ_DELAY
+    for attempt in range(READ_ATTEMPTS):
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            if attempt == READ_ATTEMPTS - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+    raise AssertionError("unreachable")  # pragma: no cover (the loop returns or raises)
+
+
 def read_json(
     path: Path, current_version: int, migrations: Mapping[int, Migration] | None = None
 ) -> JsonObject:
@@ -115,7 +146,7 @@ def read_json(
         UnsupportedFormatVersion: if the file is newer than ``current_version`` or a migration is missing.
     """
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text(path))
     except (OSError, ValueError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
         raise DamagedFile(path) from error
     version = data.get(FORMAT_VERSION) if isinstance(data, dict) else None

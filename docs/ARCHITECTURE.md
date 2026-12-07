@@ -127,7 +127,7 @@ the same folders.
 ## 3. Data model on disk
 
 Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file carries `format_version`; writes are
-atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows); migrations only add fields. A backup to
+atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows; a read refused for an instant by a replace is retried too); migrations only add fields. A backup to
 `format-backups/` before a migration is planned, not implemented yet.
 
 Settings come from the environment (`core/config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535), `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`) and `CONTINUOUS_LEARNING_ML_PYTHON` (the Python that runs the ML workers; by default the Python of the server, see section 10) and `CONTINUOUS_LEARNING_TEST_FAMILIES` (`1` makes the screens offer the test families `fake-*`, for trying the app without a network; `GET /api/families` says so in `test_families`); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.

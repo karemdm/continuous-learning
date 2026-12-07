@@ -1,12 +1,49 @@
 import errno
 import json
 import os
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
 from continuous_learning.core import storage
 from continuous_learning.core.errors import DamagedFile, DiskFull, UnsupportedFormatVersion, WriteFailed
+
+RACE_SECONDS = 3
+PAD = "x" * 20000  # a card is some kilobytes: the replace takes a moment
+
+
+def rewrite(target: Path, stop: threading.Event) -> None:
+    """Replace the file again and again, as a card is written while the server reads it."""
+    number = 0
+    while not stop.is_set():
+        number += 1
+        try:
+            storage.write_json(target, {"format_version": 1, "number": number, "pad": PAD})
+        except WriteFailed:
+            pass  # a reader held the file through every retry: not what this test looks at
+
+
+def read_again(target: Path, stop: threading.Event, seen: list[str]) -> None:
+    """Read the file again and again; every failure is noted."""
+    while not stop.is_set():
+        time.sleep(0.0005)
+        try:
+            assert storage.read_json(target, 1)["pad"] == PAD
+        except DamagedFile as error:
+            seen.append(repr(error.__cause__))
+
+
+BUSY: list[PermissionError] = []  # the refusals left for ``busy_then_free``
+READ_TEXT = Path.read_text
+
+
+def busy_then_free(self: Path, *args: object, **kwargs: object) -> str:
+    """Stand in for ``Path.read_text``: refuse as long as ``BUSY`` has refusals, then read."""
+    if BUSY:
+        raise BUSY.pop()
+    return READ_TEXT(self, *args, **kwargs)  # type: ignore[arg-type]
 
 
 def leftovers(folder: Path) -> list[str]:
@@ -213,3 +250,43 @@ def test_sync_provider_reads_os_environ_by_default(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OneDrive", str(tmp_path / "Cloud"))
     assert storage.sync_provider(tmp_path / "Cloud" / "ws") == "OneDrive"
+
+
+def test_a_read_during_a_replace_never_calls_the_file_damaged(tmp_path):
+    target = tmp_path / "card.json"
+    storage.write_json(target, {"format_version": 1, "number": 0, "pad": PAD})
+    stop = threading.Event()
+    seen: list[str] = []
+    threads = [
+        threading.Thread(target=rewrite, args=(target, stop)),
+        threading.Thread(target=read_again, args=(target, stop, seen)),
+    ]
+    for thread in threads:
+        thread.start()
+    stop.wait(RACE_SECONDS)
+    stop.set()
+    for thread in threads:
+        thread.join()
+    assert seen == []  # on Windows the open of a file being replaced is refused for an instant
+
+
+def test_a_read_refused_for_a_moment_is_retried(tmp_path, monkeypatch):
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1, "n": 1})
+    BUSY.clear()
+    BUSY.extend([PermissionError(errno.EACCES, "busy")] * 3)
+    monkeypatch.setattr(Path, "read_text", busy_then_free)
+    monkeypatch.setattr(storage.time, "sleep", lambda seconds: None)
+    assert storage.read_json(target, 1)["n"] == 1 and BUSY == []
+
+
+def test_a_read_refused_every_time_is_a_damaged_file(tmp_path, monkeypatch):
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1})
+    BUSY.clear()
+    BUSY.extend([PermissionError(errno.EACCES, "busy")] * (storage.READ_ATTEMPTS + 5))
+    monkeypatch.setattr(Path, "read_text", busy_then_free)
+    monkeypatch.setattr(storage.time, "sleep", lambda seconds: None)
+    with pytest.raises(DamagedFile):
+        storage.read_json(target, 1)
+    assert len(BUSY) == 5  # it tried 1 times and no more

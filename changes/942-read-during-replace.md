@@ -1,0 +1,1 @@
+- A read of a JSON file of the workspace that meets a replace (a card during a Learn) is retried instead of logged as damaged_file (#942).
