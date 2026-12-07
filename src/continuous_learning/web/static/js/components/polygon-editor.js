@@ -847,6 +847,9 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
       return;
     }
     if (draft === null) {
+      if (mode === "cut" && !startCut(point)) {
+        return;
+      }
       draft = { points: [], cursor: null };
       edgeHover = null;
     }
@@ -855,6 +858,27 @@ export function createPolygonEditor({ host, onCommit, onSelect, onHover, current
     drawHandles();
     drawDraft();
     paintHud();
+  }
+
+  /**
+   * Check, before a cut starts, that it has a polygon to cut: the selected one when the first point is on it, else the
+   * polygon under the first point (it becomes the selected one). Otherwise the HUD says why and nothing is drawn.
+   * @param {number[]} point - the first point of the hole, relative.
+   * @returns {boolean} true when the hole can be drawn.
+   */
+  function startCut(point) {
+    const at = { x: point[0], y: point[1] };
+    const selected = selectedPolygon();
+    if (selected !== null && insideShape(selected, at)) {
+      return true;
+    }
+    const [id = null] = shapesUnder(visible().filter((shape) => shape.kind === "polygon"), at);
+    if (id === null) {
+      say(selected === null ? "ui.shapes.cut.no_target" : "ui.shapes.cut.outside");
+      return false;
+    }
+    select(id);
+    return true;
   }
 
   /**
