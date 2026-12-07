@@ -4234,7 +4234,7 @@ def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_ma
     }
     assert (
         texts["en"]["ui.shapes.convert"] == "Convert to mask"
-        and texts["pt"]["ui.shapes.convert"] == "Converter em mask"
+        and texts["pt"]["ui.shapes.convert"] == "Converter em máscara"
     )
     assert (
         texts["en"]["ui.sam.keep.polygon"] == "Polygon" and texts["pt"]["ui.sam.keep.polygon"] == "Polígono"
