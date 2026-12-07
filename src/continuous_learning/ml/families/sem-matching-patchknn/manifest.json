@@ -1,0 +1,224 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-patchknn",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por vizinhos (DINOv2 + k-NN de patches)",
+    "en": "Regions by neighbours (DINOv2 + patch k-NN)"
+  },
+  "summary": {
+    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com os pedaços rotulados das suas máscaras: os k mais parecidos votam. Não treina nada, nem a rede nem uma cabeça; cada máscara nova entra no banco de pedaços. Bom para regiões sem forma fixa e como comparação com a cabeça densa.",
+    "en": "Gives each piece of the image a class by comparing it with the labelled pieces of your masks: the k most similar ones vote. Nothing is trained, neither the network nor a head; every new mask joins the bank of pieces. Good for regions without a fixed shape and as a comparison with the dense head."
+  },
+  "extra": "ml",
+  "requires": [
+    "torch",
+    "timm"
+  ],
+  "components": [
+    "dinov2"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/facebookresearch/dinov2",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "bank",
+  "variants": [
+    {
+      "id": "vits14",
+      "label": "DINOv2 ViT-S/14",
+      "params_m": 22,
+      "component_variants": [
+        "dinov2:vits14"
+      ],
+      "default_for": [
+        "cpu"
+      ]
+    },
+    {
+      "id": "vitb14",
+      "label": "DINOv2 ViT-B/14",
+      "params_m": 86,
+      "component_variants": [
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer",
+        "enum": [
+          448,
+          672
+        ],
+        "default": 448,
+        "x-label": {
+          "pt": "Tamanho",
+          "en": "Size"
+        },
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê: 448 dá um grid de 32 x 32 pedaços, 672 um de 48 x 48. 672 acha regiões menores e custa cerca do dobro do tempo.",
+          "en": "Side of the image the network sees: 448 gives a grid of 32 x 32 pieces, 672 one of 48 x 48. 672 finds smaller regions and takes about twice the time."
+        }
+      },
+      "k": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 5,
+        "x-label": {
+          "pt": "Vizinhos (k)",
+          "en": "Neighbours (k)"
+        },
+        "x-help": {
+          "pt": "Quantos pedaços rotulados votam na classe de cada pedaço. Poucos seguem de perto os exemplos; muitos suavizam o resultado.",
+          "en": "How many labelled pieces vote for the class of each piece. Few follow the examples closely; many smooth the result."
+        }
+      },
+      "bank_size": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 200000,
+        "default": 50000,
+        "x-label": {
+          "pt": "Tamanho do banco",
+          "en": "Bank size"
+        },
+        "x-help": {
+          "pt": "O máximo de pedaços rotulados guardados. Acima disso fica uma amostra equilibrada entre as classes e o fundo; o banco também respeita um teto de memória.",
+          "en": "The most labelled pieces kept. Above it a sample balanced between the classes and the background stays; the bank also respects a memory ceiling."
+        },
+        "x-advanced": true
+      },
+      "patch_label_threshold": {
+        "type": "number",
+        "minimum": 0.3,
+        "maximum": 0.9,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Parte para rotular um pedaço",
+          "en": "Share to label a piece"
+        },
+        "x-help": {
+          "pt": "Um pedaço aprende uma classe quando ela cobre pelo menos esta parte dele; um pedaço mais misturado fica de fora do treino.",
+          "en": "A piece learns a class when it covers at least this share of it; a more mixed piece is left out of the training."
+        },
+        "x-advanced": true
+      },
+      "refine_edges": {
+        "type": "boolean",
+        "default": false,
+        "x-label": {
+          "pt": "Refinar bordas",
+          "en": "Refine edges"
+        },
+        "x-help": {
+          "pt": "Ajusta a borda das regiões às cores da imagem, num grid quatro vezes mais fino que o dos pedaços.",
+          "en": "Fits the edge of the regions to the colours of the image, on a grid four times finer than the pieces."
+        }
+      },
+      "keep_patches": {
+        "type": "boolean",
+        "default": false,
+        "x-label": {
+          "pt": "Guardar os pedaços",
+          "en": "Keep the pieces"
+        },
+        "x-help": {
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só montar o banco. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "en": "Keeps the description of the pieces of every image, so the next learning only builds the bank again. Takes disk space, up to a ceiling; the oldest go first."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "proven",
+  "group": "dino",
+  "recommended_for": [
+    "cpu",
+    "mps",
+    "cuda"
+  ],
+  "worker": "../../workers/patchknn_regions.py"
+}
