@@ -27,7 +27,7 @@ const FOLDER_KEY = "model_export_folder";
  * @param {Function} onUpdate - called with the job at every reading.
  * @returns {Promise<Object|null>} the finished job, or null when the page was left.
  */
-export function followJob(job, signal, onUpdate = () => undefined) {
+function followJob(job, signal, onUpdate = () => undefined) {
   return pollJob(job.id, onUpdate, signal);
 }
 

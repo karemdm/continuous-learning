@@ -21,7 +21,7 @@ export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
 export const CHECK = "check";
 
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
-export const CLASS_KEY = "class";
+const CLASS_KEY = "class";
 
 /**
  * @typedef {Object} ImageFilter

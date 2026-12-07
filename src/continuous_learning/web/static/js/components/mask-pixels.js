@@ -11,7 +11,7 @@
  */
 
 /** The largest working grid, in pixels: a bigger image is painted on a grid scaled down to this. */
-export const WORK_PIXELS = 4096 * 4096;
+const WORK_PIXELS = 4096 * 4096;
 /** The brush size, pixels of the image (`[` and `]`, the slider and the field). */
 export const SIZE_MIN = 1;
 export const SIZE_MAX = 300;
@@ -21,7 +21,7 @@ const SIZE_STEP = 1.15;
 const SIZE_BIG_STEP = 1.5;
 /** The ring stays between these sizes on screen when the size is changed. */
 export const RING_MIN_PX = 4;
-export const RING_MAX_PX = 400;
+const RING_MAX_PX = 400;
 /** The slider of the size runs from 0 to this, on a log scale. */
 export const SLIDER_STEPS = 1000;
 /** Smooth strokes: 0 (off) to 10. */

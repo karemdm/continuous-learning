@@ -69,7 +69,7 @@ export function rounded(state) {
  * @returns {Object} `{id, kind, class_id, bbox, source}` with `points` and `holes` for a polygon, `area` and `png`
  *   (the stored file) for a mask.
  */
-export function shapeItem(item) {
+function shapeItem(item) {
   const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human" };
   if (item.kind === "polygon") {
     const points = item.points.map((point) => [...point]);
@@ -113,7 +113,7 @@ export function stateFrom(out, shapes = false) {
  * @param {Object} b - another state.
  * @returns {boolean} true when nothing differs.
  */
-export function sameState(a, b) {
+function sameState(a, b) {
   return JSON.stringify([a.boxes, a.complete, a.absent]) === JSON.stringify([b.boxes, b.complete, b.absent]);
 }
 

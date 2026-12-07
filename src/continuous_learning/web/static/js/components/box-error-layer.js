@@ -18,7 +18,7 @@ import { countParts, kindGlyph } from "./box-errors.js";
  * @param {Object} row - the `image` of the answer (`reference`, `model`, `errors`).
  * @returns {Array<{kind: string, side: "model"|"reference", bbox: number[]}>} one entry per box in error.
  */
-export function drawnErrors(row) {
+function drawnErrors(row) {
   const out = [];
   for (const error of row?.errors ?? []) {
     if (error.kind === "missed") {

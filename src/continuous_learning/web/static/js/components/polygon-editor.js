@@ -65,9 +65,9 @@ const VERTEX_REACH_PX = 12;
 /** How near an edge the pointer shows its handle, screen pixels (16 on touch). */
 const EDGE_REACH_PX = 8;
 /** The snap radius, screen pixels (`--snap-radius`; 16 on touch). */
-export const SNAP_PX = 8;
+const SNAP_PX = 8;
 /** A vertex within this many screen pixels of the border of the image goes on the border. */
-export const BORDER_PX = 6;
+const BORDER_PX = 6;
 /** Two clicks this close in time and place are a double click: the second one closes the polygon. */
 const DOUBLE_MS = 400;
 const DOUBLE_PX = 6;

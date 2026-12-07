@@ -16,7 +16,7 @@ const VIAS = ["click", "key", "accept", "correct", "reject", "undo", "batch", "i
  * @param {string|null|undefined} via - the `via` of the change.
  * @returns {string} the translated words ("with a key", "in a batch", ...); "by a person" when not known.
  */
-export function viaText(via) {
+function viaText(via) {
   return t(`ui.label.via.${VIAS.includes(via) ? via : "unknown"}`);
 }
 

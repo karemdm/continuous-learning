@@ -24,14 +24,14 @@ const names = new Map();
  * @param {Array<{state: string}>} all - the jobs of the API.
  * @returns {Array<Object>} the running ones first, then the waiting ones.
  */
-export function activeJobs(all) {
+function activeJobs(all) {
   return all.filter((job) => ACTIVE.includes(job.state)).sort((a, b) => ACTIVE.indexOf(b.state) - ACTIVE.indexOf(a.state));
 }
 
 /**
  * Draw the count on the button and the list in the panel.
  */
-export function drawActivity() {
+function drawActivity() {
   const button = document.getElementById("activity-button");
   const count = document.getElementById("activity-count");
   button.dataset.state = jobs.length > 0 ? "busy" : "idle";
@@ -62,7 +62,7 @@ export function drawActivity() {
  * Read the queue once and draw it.
  * @returns {Promise<void>} resolves when drawn (a failed read leaves what was drawn).
  */
-export async function refreshActivity() {
+async function refreshActivity() {
   try {
     jobs = activeJobs((await api("/api/jobs", { quiet: true })).jobs);
     if (jobs.some((job) => job.project && !names.has(job.project))) {

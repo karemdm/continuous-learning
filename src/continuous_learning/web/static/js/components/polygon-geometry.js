@@ -82,7 +82,7 @@ export function shapeArea(shape) {
  * @param {{x: number, y: number}} point - the point.
  * @returns {boolean} true when the point is inside.
  */
-export function insideRing(points, point) {
+function insideRing(points, point) {
   let inside = false;
   for (let index = 0, previous = points.length - 1; index < points.length; previous = index, index += 1) {
     const [xi, yi] = points[index];
@@ -146,7 +146,7 @@ export function screenDistance(a, b, scale) {
  * @returns {{point: number[], t: number, distance: number}} the nearest point, where it is along the segment (0 at
  *   `a`, 1 at `b`) and its distance in screen pixels.
  */
-export function nearestOnSegment(a, b, point, scale) {
+function nearestOnSegment(a, b, point, scale) {
   const ax = a[0] * scale.width;
   const ay = a[1] * scale.height;
   const dx = b[0] * scale.width - ax;
@@ -329,7 +329,7 @@ export function moveVertices(points, indexes, dx, dy) {
  * @param {number[]} d - its end.
  * @returns {boolean} true when they cross.
  */
-export function segmentsCross(a, b, c, d) {
+function segmentsCross(a, b, c, d) {
   const d1 = turn(c, d, a);
   const d2 = turn(c, d, b);
   const d3 = turn(a, b, c);
@@ -354,7 +354,7 @@ function turn(p, q, r) {
  * @param {number[][]} outer - the ring around it.
  * @returns {boolean} true when `inner` is inside `outer`.
  */
-export function ringInside(inner, outer) {
+function ringInside(inner, outer) {
   if (!inner.every(([x, y]) => insideRing(outer, { x, y }))) {
     return false;
   }

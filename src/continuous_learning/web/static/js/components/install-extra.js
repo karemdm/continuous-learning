@@ -20,9 +20,9 @@ import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 
-export const INSTALL_JOB = "ml_install_extra";
-export const CREATE_JOB = "ml_env_create";
-export const REMOVE_JOB = "ml_uninstall_extra";
+const INSTALL_JOB = "ml_install_extra";
+const CREATE_JOB = "ml_env_create";
+const REMOVE_JOB = "ml_uninstall_extra";
 
 /**
  * Tell whether the ML environment must be made before installing: the Python in use is the server's and cannot
@@ -30,7 +30,7 @@ export const REMOVE_JOB = "ml_uninstall_extra";
  * @param {Object|null} envs - the answer of `GET /api/envs`, or null when it could not be read.
  * @returns {boolean} true when the application should make its own ML environment first.
  */
-export function needsEnv(envs) {
+function needsEnv(envs) {
   return Boolean(envs) && envs.ml.kind === "server" && !envs.ml.can_install;
 }
 
@@ -40,7 +40,7 @@ export function needsEnv(envs) {
  * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
  * @returns {Promise<boolean>} true when the person agreed.
  */
-export function askInstall(family, makeEnv = false) {
+function askInstall(family, makeEnv = false) {
   return new Promise((resolve) => {
     let answered = false;
     openDialog({
@@ -73,7 +73,7 @@ export function askInstall(family, makeEnv = false) {
  * @param {Object} job - the job as the API gives it.
  * @returns {string} "Waiting for the other jobs..." while queued, else "Installing..." with the percent when known.
  */
-export function installProgress(job) {
+function installProgress(job) {
   if (job.state === "queued") {
     return t("ui.models.install.queued");
   }
@@ -179,7 +179,7 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
  * @param {{versions: number, current: number, projects: Array<string>}} impact - the versions that use the extra.
  * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
  */
-export function askRemove(name, extra, families, impact) {
+function askRemove(name, extra, families, impact) {
   return new Promise((resolve) => {
     let answered = false;
     const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));

@@ -48,7 +48,7 @@ const SAME = 1e-6;
  * @param {number[]} b - `[x, y, w, h]`.
  * @returns {boolean} true when no side differs.
  */
-export function sameBox(a, b) {
+function sameBox(a, b) {
   return a.every((value, index) => Math.abs(value - b[index]) < SAME);
 }
 

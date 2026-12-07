@@ -131,7 +131,7 @@ const REASON_TEXT = {
  * @param {string} key - the short key, as `format.coco`.
  * @returns {string} the full key.
  */
-export function textKey(kind, key) {
+function textKey(kind, key) {
   return (kind === "shapes" ? SHAPE_TEXT : BOX_TEXT)[key];
 }
 
@@ -160,7 +160,7 @@ function kindOf(data) {
  * @returns {Object} the fields every request has: the path, the format, the prefix choice, the confirmation of a
  *   system folder, the annotation type and (COCO and CVAT, when typed) the folder of the images.
  */
-export function boxesBody(state) {
+function boxesBody(state) {
   const body = { path: state.path, format: state.format, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed), type: state.type };
   if (state.polygonsAsBoxes) {
     body.polygons_as_boxes = true;
@@ -423,7 +423,7 @@ function notes(data, listed) {
  * @param {Object} data - the preview of polygons and masks.
  * @returns {HTMLElement[]} the notes (each only when it applies).
  */
-export function shapeNotes(data) {
+function shapeNotes(data) {
   const found = [];
   if (data.shapes > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.shapeimport.stored.as_found") }));

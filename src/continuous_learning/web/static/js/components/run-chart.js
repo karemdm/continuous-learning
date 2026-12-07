@@ -72,7 +72,7 @@ function svg(name, attributes = {}) {
  * @param {number|null} [options.best] - the epoch to mark as the best one.
  * @returns {HTMLElement} a figure with the chart and its text alternative.
  */
-export function drawChart({ title, points, epochs, domain, tone, best = null }) {
+function drawChart({ title, points, epochs, domain, tone, best = null }) {
   const layout = chartLayout(points, epochs, domain);
   const last = points[points.length - 1];
   const summary = last ? t("ui.models.chart.summary", { title, epoch: last.epoch, value: formatDecimal(last.value, 3) }) : t("ui.models.chart.empty", { title });

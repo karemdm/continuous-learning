@@ -102,7 +102,7 @@ export function translateDom(root = document) {
  * Choose the first language: the saved one, else the browser language, else the language of the server page.
  * @returns {string} "pt" or "en".
  */
-export function pickInitialLanguage() {
+function pickInitialLanguage() {
   const saved = readSetting(STORAGE_KEY);
   if (LANGUAGES.includes(saved)) {
     return saved;

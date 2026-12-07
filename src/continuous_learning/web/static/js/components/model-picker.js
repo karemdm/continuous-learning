@@ -52,7 +52,7 @@ const VERDICT_TEXT = { no_clear_difference: "ui.models.advice.verdict.no_clear_d
  * @param {Object|null} state - the learn state of the type (`advice` from `GET .../models`).
  * @returns {HTMLElement|null} the line, or null for the other families.
  */
-export function adviceLine(item, state) {
+function adviceLine(item, state) {
   const advice = state?.advice;
   if (!advice || advice.family !== item.id) {
     return null;
@@ -86,7 +86,7 @@ export function stepNumbers() {
 }
 
 /** The ways of learning the network filter offers, in order. */
-export const WAYS = ["all", "memory", "finetune"];
+const WAYS = ["all", "memory", "finetune"];
 
 /**
  * Keep the networks of one way of learning.
@@ -151,7 +151,7 @@ function sizeRange(family) {
  * @param {boolean} [advised] - the rule of the advice recommends this family now.
  * @returns {HTMLElement} the badges (an empty span when there is none).
  */
-export function familyChips(family, kind, advised = false) {
+function familyChips(family, kind, advised = false) {
   const recommended = advised || (family.recommended_for ?? []).includes(kind);
   return el(
     "span",
@@ -167,7 +167,7 @@ export function familyChips(family, kind, advised = false) {
  * @param {Object} family - a family of the catalogue.
  * @returns {string} for example "22 to 86 M parameters · Apache-2.0 · Proven".
  */
-export function familyMeta(family) {
+function familyMeta(family) {
   const warnings = licenceChips(family).filter((chip) => WARNED.has(chip.key)).map((chip) => t(`ui.models.licence.${chip.key}`, chip.params));
   return [sizeRange(family), family.licence?.code ?? "", ...warnings, t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical")].filter(Boolean).join(" · ");
 }

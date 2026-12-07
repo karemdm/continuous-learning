@@ -299,9 +299,9 @@ export function bestEpoch(history) {
 
 /** The groups of networks, in the order shown (`GROUPS` of `ml/families.py`); `other` holds a family that names none
  * and Domain is always last. */
-export const GROUP_ORDER = ["dino", "clip", "distilled", "cnn", "other", "domain"];
+const GROUP_ORDER = ["dino", "clip", "distilled", "cnn", "other", "domain"];
 /** The least networks of a type that are shown under families (the picker is one flat list below that). */
-export const GROUP_MIN_NETWORKS = 6;
+const GROUP_MIN_NETWORKS = 6;
 
 /**
  * Give the group of a network (a family of the catalogue), `other` when it names none.

@@ -23,7 +23,7 @@ import { typePath } from "../shell/types.js";
  * @param {{paired: number, agree: number}} data - the counts of the summary.
  * @returns {string} for example "Your labels agree with the dataset on 83% of 12 images", or "" when none were compared.
  */
-export function agreementText(data) {
+function agreementText(data) {
   if (data.paired === 0) {
     return "";
   }

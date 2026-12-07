@@ -24,7 +24,7 @@ const RING_MIN = 3;
  * @param {number[]} to - the end of the line.
  * @returns {number} the distance (to the start when the two ends are the same point).
  */
-export function lineGap(point, from, to) {
+function lineGap(point, from, to) {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const length = Math.hypot(dx, dy);
@@ -99,7 +99,7 @@ export function simplifyOutline(rings, tolerance, size) {
  * @param {number} y - the height of the scanline.
  * @returns {number[]} the x of every edge that crosses it.
  */
-export function crossings(ring, y) {
+function crossings(ring, y) {
   const found = [];
   for (let index = 0; index < ring.length; index += 1) {
     const [x0, y0] = ring[index];

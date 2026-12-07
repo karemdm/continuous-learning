@@ -18,9 +18,9 @@ import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
 
 /** The worst images listed at first. */
-export const PAGE = 12;
+const PAGE = 12;
 /** The codes of the overlay PNG (`agreement_map`): same class, only the model, only the reference, a different class. */
-export const CODE = { match: 1, extra: 2, missed: 3, wrong: 4 };
+const CODE = { match: 1, extra: 2, missed: 3, wrong: 4 };
 /** The words of the legend, in the order of the codes. */
 const LEGEND = [["match", "ui.evaluate.mask.legend.match"], ["extra", "ui.evaluate.mask.legend.extra"], ["missed", "ui.evaluate.mask.legend.missed"], ["wrong", "ui.evaluate.mask.legend.wrong"]];
 /** The pixels of one period of the two-tone hatch: the coloured line, its companion line, then the gap (as `--hatch-extra`). */

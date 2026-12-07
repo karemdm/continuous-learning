@@ -15,7 +15,7 @@ import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
-export const EXPORT_KIND = "export_dataset";
+const EXPORT_KIND = "export_dataset";
 const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes" };
 const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes" };
 
