@@ -37,6 +37,11 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
         "iopath>=0.1.10",
         "SAM-2 @ git+https://github.com/facebookresearch/sam2@2b90b9f5ceec907a1c18123530e92e794ad901a4",
     ),
+    "mobilesam": (
+        "torch>=2.2",
+        "timm>=1.0",
+        "mobile_sam @ git+https://github.com/ChaoningZhang/MobileSAM@f706ad9c4eb7f219c00d9050e46328518ffb65d2",
+    ),
     "onnx": ("onnx>=1.16", "onnxruntime>=1.17"),
     "rfdetr": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
     "dfine": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),

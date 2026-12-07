@@ -25,3 +25,18 @@ def test_sam21_is_a_valid_segmenter_with_four_pinned_variants():
         assert variant.weights.repo.startswith("facebook/sam2.1-hiera-")
         assert variant.weights.licence == "Apache-2.0" and variant.weights.file.endswith(".pt")
     assert component.default_variant("cpu").id == "tiny" and component.default_variant("cuda").id == "small"
+
+
+def test_mobilesam_is_a_valid_segmenter_with_one_pinned_variant():
+    component = Components().get("mobilesam")
+    assert component.kind == "segmenter" and component.extra == "mobilesam"
+    assert component.requires == ["torch", "mobile_sam"] or tuple(component.requires) == (
+        "torch",
+        "mobile_sam",
+    )
+    assert component.preprocessing["size"] == 1024 and component.preprocessing["resize"] == "pad"
+    assert component.licence["verified"] is True and component.licence["code"] == "Apache-2.0"
+    [variant] = component.variants
+    assert variant.id == "vit_t" and variant.weights.file == "mobile_sam.pt" and variant.params_m == 9.66
+    assert variant.weights.bytes == 40728226 and variant.weights.licence == "MIT"
+    assert component.default_variant("cpu") is variant and component.default_variant("cuda") is variant

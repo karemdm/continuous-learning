@@ -208,6 +208,7 @@ def test_list_get_and_requires():
     with pytest.raises(FamilyNotFound):
         catalogue.get("cls-memory-nothing")
     assert catalogue.requires() == [
+        "mobile_sam",
         "numpy",
         "safetensors",
         "sam2",

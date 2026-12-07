@@ -7,6 +7,7 @@ from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
 from continuous_learning.core.workspace import Workspace
 
+OPTIONS: list[dict] = []
 FAMILY_CALLS: list[tuple] = []
 
 
@@ -178,9 +179,10 @@ def test_bench_of_a_family_prints_its_result(tmp_path, monkeypatch, capsys):
     assert FAMILY_CALLS[0][4:7] == ("det-matching-ntt", "cpu", 20)
 
 
-def measured_clicks(*args):
+def measured_clicks(*args, **options):
     """Stand in for the click-to-segment bench: keep the arguments, give a result."""
     FAMILY_CALLS.append(args)
+    OPTIONS.append(options)
     return {
         "encode_seconds": 1.25,
         "decode_seconds": 0.05,
@@ -196,11 +198,21 @@ def test_bench_of_click_to_segment_prints_the_encoder_and_the_decoder(tmp_path, 
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
     FAMILY_CALLS.clear()
+    OPTIONS.clear()
     monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
     assert main(["bench", "--family", "int-sam21", "--device", "cpu"]) == 0
     out = capsys.readouterr().out
     assert "encoder 1.25 s/image (20 images, generated), decoder 50 ms/click, peak RAM 800 MB" in out
-    assert FAMILY_CALLS[0][3:5] == ("cpu", 20)
+    assert FAMILY_CALLS[0][3:5] == ("cpu", 20) and OPTIONS[0] == {"family": "int-sam21"}
+
+
+def test_bench_of_the_fast_mode_names_its_family(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
+    OPTIONS.clear()
+    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    assert main(["bench", "--family", "int-mobilesam", "--device", "cpu"]) == 0
+    assert OPTIONS[0] == {"family": "int-mobilesam"}
 
 
 def test_the_click_to_segment_line_names_the_clicks_when_measured():

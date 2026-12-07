@@ -1,0 +1,1 @@
+- Click-to-segment has a fast mode: the S tool switches between SAM 2.1 and MobileSAM (`int-mobilesam`, new `mobilesam` extra), with the licence of the weights next to the name, and `bench --family int-mobilesam` measures it (#243).

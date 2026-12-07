@@ -52,6 +52,35 @@ def test_the_state_lists_the_variants_the_missing_modules_and_the_cache(client, 
     assert client.get("/api/ml/sam?precision=f8").json()["code"] == "invalid_request"
 
 
+def test_the_engines_list_both_networks_with_the_licence_of_their_weights(client):
+    engines = client.get("/api/ml/sam/engines").json()
+    assert [item["component"] for item in engines] == ["sam21", "mobilesam"]
+    assert [item["family"] for item in engines] == ["int-sam21", "int-mobilesam"]
+    assert [item["licence"] for item in engines] == ["Apache-2.0", "MIT"]
+    assert [item["default"] for item in engines] == [True, False]
+    assert not any(item["research_only"] for item in engines)
+
+
+def test_the_fast_mode_state_and_every_route_refuse_a_component_that_is_not_a_click_network(
+    client, monkeypatch
+):
+    probe(client, monkeypatch, {"torch": True})
+    state = client.get("/api/ml/sam?component=mobilesam").json()
+    assert state["component"] == "mobilesam" and state["missing"] == ["mobile_sam"]
+    assert [item["id"] for item in state["variants"]] == ["vit_t"]
+    assert client.get("/api/ml/sam?component=dinov2").json()["code"] == "invalid_request"
+    project = client.post("/api/projects", json={"name": "P"}).json()["id"]
+    body = {"component": "dinov2"}
+    assert (
+        client.post(f"/api/projects/{project}/ml/sam/encode", json=body).json()["code"] == "invalid_request"
+    )
+    missing = client.post(f"/api/projects/{project}/ml/sam/encode", json={"component": "mobilesam"})
+    assert (
+        missing.json()["code"] == "component_not_installed"
+        and missing.json()["params"]["extra"] == "mobilesam"
+    )
+
+
 def test_encode_is_refused_before_queueing(client, monkeypatch):
     probe(client, monkeypatch, {"torch": True})
     project = client.post("/api/projects", json={"name": "P"}).json()["id"]

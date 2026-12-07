@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import ImageNotFound, InvalidRequest, SamNotPrepared
 from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.labeling.shapes import MASK_BYTES_MAX, decode_png, mask_to_polygons
-from continuous_learning.ml.bench import INTERACTIVE_FAMILY, measured
-from continuous_learning.ml.components import Components, check_installed
+from continuous_learning.ml.bench import INTERACTIVE_FAMILIES, measured
+from continuous_learning.ml.components import Component, Components, check_installed
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.sam import DEFAULT_COMPONENT, SAM_ENCODE, SamChoice, choose, submit_encode
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache
@@ -34,6 +34,7 @@ router = APIRouter(prefix="/api")
 ACCEPTED = 202
 MAX_PREPARE = 4  # images prepared in one call: the one on screen and the next ones
 MAX_POINTS = 64  # clicks in one prompt
+INTERACTIVE_COMPONENTS = frozenset(INTERACTIVE_FAMILIES.values())
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
 
 
@@ -43,6 +44,7 @@ class SamEncodeIn(BaseModel):
     ``consent`` must be true when the weights are not downloaded yet.
     """
 
+    component: str = DEFAULT_COMPONENT
     variant: str | None = None
     device: str = AUTO
     precision: str = DEFAULT_PRECISION
@@ -81,12 +83,68 @@ class SamOut(BaseModel):
     variants: list[SamVariantOut]
 
 
+class SamEngineOut(BaseModel):
+    """A network click-to-segment can run: its component, name, licence and the family that measures it."""
+
+    component: str
+    label: str
+    family: str
+    licence: str
+    research_only: bool
+    default: bool
+
+
+def interactive_component(components: Components, component_id: str) -> Component:
+    """Find a segmenter click-to-segment can run.
+
+    Args:
+        components: the component catalogue.
+        component_id: ``sam21`` or ``mobilesam``.
+
+    Returns:
+        The component.
+
+    Raises:
+        InvalidRequest: if the component is not one of the click-to-segment networks.
+    """
+    if component_id not in INTERACTIVE_COMPONENTS:
+        raise InvalidRequest("component")
+    return components.get(component_id)
+
+
+@router.get("/ml/sam/engines")
+def sam_engines(components: ComponentsDep) -> list[SamEngineOut]:
+    """List the networks of click-to-segment (the switch of the S tool), the default first.
+
+    Args:
+        components: the component catalogue.
+
+    Returns:
+        One entry per network with the licence of its weights, shown next to its name in the picker.
+    """
+    engines = []
+    for family, component_id in INTERACTIVE_FAMILIES.items():
+        component = components.get(component_id)
+        engines.append(
+            SamEngineOut(
+                component=component.id,
+                label=component.name.get("en", component.id),
+                family=family,
+                licence=str(component.licence.get("weights", "")),
+                research_only=bool(component.licence.get("research_only", False)),
+                default=component.id == DEFAULT_COMPONENT,
+            )
+        )
+    return engines
+
+
 @router.get("/ml/sam")
 def sam_state(
     projects: ProjectsDep,
     components: ComponentsDep,
     devices: DevicesDep,
     precision: Annotated[str, Query()] = DEFAULT_PRECISION,
+    component_id: Annotated[str, Query(alias="component")] = DEFAULT_COMPONENT,
 ) -> SamOut:
     """Tell what SAM 2.1 needs: the install state, the weights and the embedding cache.
 
@@ -95,17 +153,18 @@ def sam_state(
         components: the component catalogue.
         devices: the device probe.
         precision: the precision of the embeddings counted in the cache (``f16`` or ``f32``).
+        component_id: the segmenter (``sam21`` or ``mobilesam``).
 
     Returns:
         The component, its licence, whether the ML Python has what it needs, and each
         variant with the state of its weights and the embeddings it has in the cache.
 
     Raises:
-        InvalidRequest: if the precision is unknown.
+        InvalidRequest: if the precision is unknown or the component is not a click-to-segment network.
     """
     if precision not in PRECISIONS:
         raise InvalidRequest("precision")
-    component = components.get(DEFAULT_COMPONENT)
+    component = interactive_component(components, component_id)
     probe = devices.get()
     missing = probe.missing(component.requires)
     root = projects.workspace.root
@@ -169,17 +228,18 @@ def sam_encode(
         ``ml_python_unavailable``.
 
     Raises:
-        InvalidRequest: if the precision is unknown.
+        InvalidRequest: if the precision is unknown or the component is not a click-to-segment network.
     """
     if body.precision not in PRECISIONS:
         raise InvalidRequest("precision")
+    interactive_component(components, body.component)
     job = submit_encode(
         scheduler,
         images,
         components,
         devices,
         project_id,
-        DEFAULT_COMPONENT,
+        body.component,
         body.variant,
         body.device,
         body.consent,
@@ -208,6 +268,7 @@ class SamPrepareIn(BaseModel):
     """Body of ``POST /api/projects/{id}/ml/sam/prepare``: the image on screen first, then the next one."""
 
     image_ids: list[str] = Field(min_length=1, max_length=MAX_PREPARE)
+    component: str = DEFAULT_COMPONENT
     device: str = AUTO
     consent: bool = False
 
@@ -236,6 +297,7 @@ class SamDecodeIn(BaseModel):
     image_id: str
     points: list[tuple[float, float, int]] = Field(default_factory=list, max_length=MAX_POINTS)
     box: tuple[float, float, float, float] | None = None
+    component: str = DEFAULT_COMPONENT
     device: str = AUTO
     multimask: bool | None = None
 
@@ -293,7 +355,7 @@ class SamCloseOut(BaseModel):
 
 
 def interactive_choice(
-    components: Components, devices: DeviceProbe, device: str
+    components: Components, devices: DeviceProbe, device: str, component_id: str = DEFAULT_COMPONENT
 ) -> tuple[SamChoice, str, Path]:
     """Choose the network of click-to-segment for a device.
 
@@ -301,20 +363,34 @@ def interactive_choice(
         components: the component catalogue.
         devices: the device probe.
         device: ``auto`` or a device id.
+        component_id: the network (``sam21`` or ``mobilesam``).
 
     Returns:
         The choice (the default variant of the device, half precision), the resolved device and the ML Python.
 
     Raises:
+        InvalidRequest: if the component is not a click-to-segment network.
         DeviceUnavailable: if the device was not detected.
         MlPythonUnavailable: if the ML Python does not answer.
         ComponentNotInstalled: if the ML Python lacks a module (the answer names the ``sam`` extra).
     """
-    component = components.get(DEFAULT_COMPONENT)
+    component = interactive_component(components, component_id)
     probe = devices.get()
     resolved = resolve_device(device, probe)
     check_installed(component, probe)
     return choose(component, None, resolved), resolved, devices.python
+
+
+def family_of(component_id: str) -> str:
+    """Give the click-to-segment family that runs a component (the key its bench result is recorded under).
+
+    Args:
+        component_id: ``sam21`` or ``mobilesam``.
+
+    Returns:
+        The family id (``int-sam21``, ``int-mobilesam``).
+    """
+    return next(family for family, found in INTERACTIVE_FAMILIES.items() if found == component_id)
 
 
 def covering_job(
@@ -335,7 +411,12 @@ def covering_job(
     found = scheduler.find_active(
         SAM_ENCODE,
         project_id,
-        {"variant": choice.variant.id, "device": device, "precision": choice.precision},
+        {
+            "component": choice.component.id,
+            "variant": choice.variant.id,
+            "device": device,
+            "precision": choice.precision,
+        },
     )
     if found is None:
         return None
@@ -373,7 +454,7 @@ def sam_prepare(
         ``ml_python_unavailable``.
     """
     images.projects.get(project_id)
-    choice, device, _ = interactive_choice(components, devices, body.device)
+    choice, device, _ = interactive_choice(components, devices, body.device, body.component)
     root = scheduler.workspace.root
     require_consent(root, choice.component, choice.variant, body.consent)
     cache = SamCache(root, choice.component.id, choice.variant.id, choice.precision)
@@ -387,7 +468,7 @@ def sam_prepare(
             components,
             devices,
             project_id,
-            DEFAULT_COMPONENT,
+            choice.component.id,
             choice.variant.id,
             device,
             body.consent,
@@ -395,7 +476,7 @@ def sam_prepare(
             test=helpers.test,
             image_ids=missing,
         )
-    bench = measured(root, f"{INTERACTIVE_FAMILY}:{choice.variant.id}:{device}") or {}
+    bench = measured(root, f"{family_of(choice.component.id)}:{choice.variant.id}:{device}") or {}
     seconds = bench.get("encode_seconds")
     return SamPrepareOut(
         ready=ready,
@@ -448,7 +529,7 @@ def sam_decode(
         or not all(0 <= value <= 1 for value in values)
     ):
         raise InvalidRequest("prompt")
-    choice, device, python = interactive_choice(components, devices, body.device)
+    choice, device, python = interactive_choice(components, devices, body.device, body.component)
     root = images.projects.workspace.root
     require_consent(root, choice.component, choice.variant, False)
     cache = SamCache(root, choice.component.id, choice.variant.id, choice.precision)

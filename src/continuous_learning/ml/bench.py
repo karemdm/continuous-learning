@@ -19,10 +19,10 @@ image (SAM 2.1 automatic masks, DINOv2 tokens pooled per mask) without a region 
 one class and no exemplar, so nothing is suggested and matching costs nothing; images/s is the images
 predicted divided by the time of the predict loop. It is recorded under ``<family>:<variant>:<device>``.
 
-**Click-to-segment** (``--family int-sam21``): the SAM 2.1 encoder time per image, the decoder time per click
-(random single clicks on the cached embeddings) and, when the images of the folder have masks next to them,
-the mean number of clicks to reach IoU 0.9. The screen of click-to-segment announces "about N s" for an image
-only once the encoder time was measured here.
+**Click-to-segment** (``--family int-sam21`` or ``int-mobilesam``): the SAM 2.1 or MobileSAM encoder time
+per image, the decoder time per click (random single clicks on the cached embeddings) and, when the images
+of the folder have masks next to them, the mean number of clicks to reach IoU 0.9. The screen of
+click-to-segment announces "about N s" for an image only once the encoder time was measured here.
 """
 
 import json
@@ -38,7 +38,7 @@ import numpy as np
 import psutil
 from PIL import Image
 
-from continuous_learning.core.errors import AppError, FolderNotFound
+from continuous_learning.core.errors import AppError, ComponentNotFound, FolderNotFound
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import collect
@@ -68,6 +68,8 @@ SAMPLE_SECONDS = 0.1
 GENERATED_SIZE = (512, 384)
 MIB = 1024 * 1024
 INTERACTIVE_FAMILY = "int-sam21"
+# the click-to-segment families and the segmenter component each one runs
+INTERACTIVE_FAMILIES = {INTERACTIVE_FAMILY: SAM_COMPONENT, "int-mobilesam": "mobilesam"}
 CLICKS_PER_IMAGE = 5  # random single clicks decoded per image to time the decoder
 
 Echo = Callable[[str], None]
@@ -510,8 +512,9 @@ def run_interactive_bench(
     echo: Echo = print,
     limits: Limits | None = None,
     test: Mapping[str, Any] | None = None,
+    family: str = INTERACTIVE_FAMILY,
 ) -> JsonObject:
-    """Measure click-to-segment (``int-sam21``): encoder per image, decoder per click, clicks to IoU 0.9.
+    """Measure click-to-segment (``int-sam21``, ``int-mobilesam``): encoder, decoder, clicks to IoU 0.9.
 
     The encoder runs on the images (its time per image is what the screen announces while an image is
     prepared); then ``CLICKS_PER_IMAGE`` random clicks per image are decoded one by one; when the images have
@@ -528,6 +531,7 @@ def run_interactive_bench(
         echo: where the progress lines go.
         limits: the watchdog times; None uses the defaults.
         test: the ``test`` block of the spec (tests only: ``{"fake": true}`` swaps the network).
+        family: the click-to-segment family (a key of ``INTERACTIVE_FAMILIES``).
 
     Returns:
         ``{family, variant, device, n, encoded, source, encode_seconds, decode_seconds, clicks, clicks_to_90,
@@ -539,8 +543,11 @@ def run_interactive_bench(
         ComponentNotInstalled: if a module is missing.
         WeightsConsentRequired: if the weights must be downloaded without ``consent``.
         FolderNotFound: if the folder does not exist.
+        ComponentNotFound: if ``family`` is not a click-to-segment family.
     """
-    component = components.get(SAM_COMPONENT)
+    if family not in INTERACTIVE_FAMILIES:
+        raise ComponentNotFound(family)
+    component = components.get(INTERACTIVE_FAMILIES[family])
     probe = devices.get()
     resolved = resolve_device(device, probe)
     check_installed(component, probe)
@@ -549,7 +556,7 @@ def run_interactive_bench(
     run_folder = workspace_root / "runs" / BENCH_RUN
     shutil.rmtree(run_folder, ignore_errors=True)
     context = BenchContext(echo)
-    echo(f"{INTERACTIVE_FAMILY} {choice.variant.label} on {resolved}")
+    echo(f"{family} {choice.variant.label} on {resolved}")
     weights = ensure_weights(
         workspace_root, component, choice.variant, consent, context.progress, context.cancelled
     )
@@ -618,7 +625,7 @@ def run_interactive_bench(
     counts = [item.get("clicks") for item in clicked.result.get("items", [])] if clicked else []
     reached = [int(found) for found in counts if isinstance(found, int)]
     result: JsonObject = {
-        "family": INTERACTIVE_FAMILY,
+        "family": family,
         "variant": choice.variant.id,
         "device": resolved,
         "n": len(images),
@@ -634,5 +641,5 @@ def run_interactive_bench(
         "machine": platform.machine(),
         "at": now_iso(),
     }
-    record(workspace_root, f"{INTERACTIVE_FAMILY}:{choice.variant.id}:{resolved}", result)
+    record(workspace_root, f"{family}:{choice.variant.id}:{resolved}", result)
     return result

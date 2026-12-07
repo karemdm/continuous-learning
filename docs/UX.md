@@ -905,7 +905,8 @@ success or danger, and a click on a marker removes it. Dragging more than 4 px d
 gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
 when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the mask as a label of the
-person (a new object, without touching the others); "Keep as: Mask | Polygon" in the option strip (a setting of the
+person (a new object, without touching the others); "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as a chip; switching
+prepares the image again and keeps the points) and "Keep as: Mask | Polygon" in the option strip (a setting of the
 tool, kept between sessions) makes it a polygon instead, one per part of the mask, simplified with a tolerance of
 0.5 px, and Simplify then starts from the traced outline,
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
