@@ -342,8 +342,8 @@ report counts the objects imported and kept to measure.
 
 **Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
-export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox and a note
-that nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and
+export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox (only when the project has a Segmentation or Anomaly type) and a note
+that lists the columns of `labels.csv` (with `reference_class` and the `images/_unlabeled` folder for the images kept to measure) and says nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and
 when it ends the folder (with **Copy path**) and the counts (images, with and without a class, masks); a cancelled or
 failed export says nothing was left in the folder.
 

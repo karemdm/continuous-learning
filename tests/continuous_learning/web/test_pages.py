@@ -3050,6 +3050,15 @@ def test_the_polygon_option_of_a_yolo_import_shows_only_when_the_folder_has_poly
     assert "perClass[b.id] - perClass[a.id]" in panel
 
 
+def test_the_class_folders_export_report_agrees_in_pt_and_the_note_lists_the_columns_of_the_csv():
+    """The pt report has no plural name before a singular verb; the note names reference_class (#890)."""
+    assert texts("pt")["ui.export.card.sum.done"] == "Exportação em {format}: {parts}."
+    assert texts("en")["ui.export.card.sum.done"] == "{format} exported: {parts}."
+    for lang in ("en", "pt"):
+        note = texts(lang)["ui.export.never"]
+        assert "reference_class" in note and "images/_unlabeled" in note and "class_name" in note
+
+
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
     dialog = read_static("js", "components", "export-dialog.js")
     assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog

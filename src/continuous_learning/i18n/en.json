@@ -892,7 +892,7 @@
   "ui.export.layout.folders_help": "images/<class>/<file>, with the original name. Images without a class go to images/_unlabeled.",
   "ui.export.layout.csv_help": "All the images in images/ and the class of each one in labels.csv.",
   "ui.export.masks": "Also export the segmentation masks (a masks/ folder beside it)",
-  "ui.export.never": "labels.csv (image_id, file, class_id, class_name, source) and manifest.json are always written. Nothing is overwritten: a folder with files is refused.",
+  "ui.export.never": "labels.csv (image_id, file, class_id, class_name, source and, when an image is kept to measure, reference_class) and manifest.json are always written. Images kept to measure have no class_name and, in class folders, go to images/_unlabeled. Nothing is overwritten: a folder with files is refused.",
   "ui.export.start": "Start exporting",
   "ui.export.card.queued": "Waiting for the export to start…",
   "ui.export.card.running": "Exporting images…",
