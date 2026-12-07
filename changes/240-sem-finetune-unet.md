@@ -1,0 +1,1 @@
+- Segmentation: new experimental family `sem-finetune-unet` fine-tunes a U-Net (`segmentation_models_pytorch` over a ResNet-18, ResNet-34 or EfficientNet-B0 encoder) on all your masks with full replay, keeps the best epoch by validation mIoU, reads large images in tiles, warm-starts from the previous version and exports the model to ONNX; install it with the new extra `segtrain`.

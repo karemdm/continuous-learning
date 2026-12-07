@@ -1,0 +1,101 @@
+{
+  "component_version": 1,
+  "id": "resnet",
+  "kind": "backbone",
+  "name": {
+    "pt": "ResNet",
+    "en": "ResNet"
+  },
+  "extra": "ml",
+  "requires": [
+    "torch",
+    "timm"
+  ],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://huggingface.co/timm/resnet34.a1_in1k",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [
+      224,
+      256,
+      384,
+      448,
+      512
+    ],
+    "multiple_of": 32,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "avg",
+    "normalise": "l2",
+    "dtype": "float32"
+  },
+  "variants": [
+    {
+      "id": "r18",
+      "alias": "resnet18",
+      "label": "ResNet-18",
+      "model": "resnet18.a1_in1k",
+      "dim": 512,
+      "params_m": 11.7,
+      "default_for": [
+        "cpu"
+      ],
+      "batch": {
+        "cpu": 8,
+        "mps": 16,
+        "cuda": 32
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/resnet18.a1_in1k",
+        "revision": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+        "sha256": "80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612",
+        "bytes": 46807446,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "r34",
+      "alias": "resnet34",
+      "label": "ResNet-34",
+      "model": "resnet34.a1_in1k",
+      "dim": 512,
+      "params_m": 21.8,
+      "default_for": [
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 8,
+        "mps": 16,
+        "cuda": 32
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/resnet34.a1_in1k",
+        "revision": "0e8757122c4c09b15fb9300c0fd09b3fe89e28bf",
+        "sha256": "829a220f9529d2b1ffdc8719d3273463001e0daf411eaf1916865d9db62c0ed2",
+        "bytes": 87278522,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

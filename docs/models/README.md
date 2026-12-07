@@ -70,6 +70,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | available (experimental) |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
+| Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
@@ -113,6 +114,8 @@ src/continuous_learning/ml/
   workers/_owl.py            its network: OWLv2 of transformers, a box, objectness and class embedding per patch
   workers/det_finetune.py    worker of det-finetune-rfdetr and det-finetune-dfine (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
+  workers/sem_finetune.py    worker of sem-finetune-unet (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
+  workers/_unet.py           its network: the U-Net of segmentation_models_pytorch over a timm encoder, optimiser, ONNX export
   workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check

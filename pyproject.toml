@@ -53,6 +53,8 @@ sam = [
 onnx = ["onnx>=1.16", "onnxruntime>=1.17"]
 # RF-DETR (detector component): the network of transformers, and scipy for the matching of its training loss
 rfdetr = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
+# U-Net fine-tuning (regions): segmentation_models_pytorch over a timm encoder
+segtrain = ["torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"]
 dfine = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
 # OWLv2 (detector component that matches by example): the network of transformers, no text tower used
 owl = ["torch>=2.2", "transformers>=5.9,<6"]

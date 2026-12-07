@@ -1,0 +1,98 @@
+{
+  "manifest_version": 1,
+  "id": "sem-finetune-unet",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "finetune",
+  "name": {"pt": "Fine-tuning (U-Net)", "en": "Fine-tuning (U-Net)"},
+  "summary": {
+    "pt": "Treina um U-Net com encoder pré-treinado com todas as suas máscaras e dá uma classe a cada pixel. Para cerca de 50 imagens com máscaras ou mais; imagens grandes são lidas em tiles. O treino é longo sem GPU.",
+    "en": "Trains a U-Net with a pretrained encoder on all your masks and gives each pixel a class. For about 50 images with masks or more; large images are read in tiles. The training is long without a GPU."
+  },
+  "extra": "segtrain",
+  "requires": ["torch", "timm", "segmentation_models_pytorch", "safetensors"],
+  "components": ["resnet", "efficientnet"],
+  "licence": {
+    "code": "MIT",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/qubvel-org/segmentation_models.pytorch",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "slow", "cpu": "slow"},
+  "needs": {"data": ["masks"], "rasterise": true, "min_per_class": 3, "uses_normal_class": false},
+  "produces": ["region_probs"],
+  "provides_scores": true,
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"},
+    "export": {"where": "worker", "lane": "cpu", "formats": ["onnx"]},
+    "self_check": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "weights",
+  "variants": [
+    {"id": "resnet18", "label": "U-Net ResNet-18", "params_m": 14.3, "component_variant": "resnet:r18",
+     "default_for": ["cpu"]},
+    {"id": "resnet34", "label": "U-Net ResNet-34", "params_m": 24.4, "component_variant": "resnet:r34",
+     "default_for": ["cuda", "mps"]},
+    {"id": "efficientnet-b0", "label": "U-Net EfficientNet-B0", "params_m": 6.3, "component_variant": "efficientnet:b0"}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "epochs": {
+        "type": "integer", "minimum": 1, "maximum": 300, "default": 40, "x-default-by-device": {"cpu": 15},
+        "x-label": {"pt": "Epochs", "en": "Epochs"},
+        "x-help": {"pt": "Quantas vezes no máximo o treino percorre as imagens.", "en": "The most passes the training makes over the images."}
+      },
+      "batch_size": {
+        "type": "integer", "minimum": 1, "maximum": 64, "default": 8, "x-default-by-device": {"cpu": 4},
+        "x-label": {"pt": "Tamanho do batch", "en": "Batch size"},
+        "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number", "minimum": 0.000001, "maximum": 0.01, "default": 0.0005,
+        "x-label": {"pt": "Taxa de aprendizado", "en": "Learning rate"},
+        "x-help": {"pt": "A do decoder; o encoder usa 0,2 vez esta.", "en": "Of the decoder; the encoder uses 0.2 times this."},
+        "x-advanced": true
+      },
+      "resolution": {
+        "type": "integer", "enum": [256, 320, 384, 512, 640], "default": 256, "x-default-by-device": {"cuda": 384},
+        "x-label": {"pt": "Resolução", "en": "Resolution"},
+        "x-help": {"pt": "O lado da imagem na entrada da rede (a imagem é esticada até ele). Maior acha regiões menores e é mais lento. Sem efeito com tiles.", "en": "The side of the image at the input of the network (the image is stretched to it). Larger finds smaller regions and is slower. No effect with tiles."},
+        "x-advanced": true
+      },
+      "tile_size": {
+        "type": "integer", "enum": [0, 256, 384, 512], "default": 0,
+        "x-label": {"pt": "Tamanho do tile", "en": "Tile size"},
+        "x-help": {"pt": "0: a imagem inteira é esticada até a resolução. Acima de 0: a imagem mantém a escala, o treino vê recortes desse lado e a predição percorre a imagem em tiles com sobreposição. Para imagens grandes com detalhes finos.", "en": "0: the whole image is stretched to the resolution. Above 0: the image keeps its scale, the training sees crops of this side and the prediction slides over the image in overlapping tiles. For large images with fine detail."},
+        "x-advanced": true
+      },
+      "patience": {
+        "type": "integer", "minimum": 0, "maximum": 100, "default": 10,
+        "x-label": {"pt": "Paciência", "en": "Patience"},
+        "x-help": {"pt": "Para depois de tantas epochs sem melhorar o mIoU da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation mIoU (0: never stops early)."},
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number", "minimum": 0.05, "maximum": 0.95, "default": 0.5,
+        "x-label": {"pt": "Limiar de região", "en": "Region threshold"},
+        "x-help": {"pt": "Probabilidade mínima para um pixel ter uma classe.", "en": "The least probability for a pixel to have a class."},
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
+        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+      },
+      "seed": {
+        "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
+        "x-label": {"pt": "Semente", "en": "Seed"}, "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "cnn",
+  "worker": "../../workers/sem_finetune.py"
+}
