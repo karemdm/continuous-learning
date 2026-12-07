@@ -73,7 +73,11 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
         return {"regions": REGIONS, "top_k_exemplars": self.top_k}
 
     def regions(
-        self, item: dict[str, Any], session: Any, boxes: list[list[float]] | None = None
+        self,
+        item: dict[str, Any],
+        session: Any,
+        boxes: list[list[float]] | None = None,
+        masks: list[np.ndarray | None] | None = None,
     ) -> tuple[dict[str, np.ndarray], np.ndarray] | None:
         """Give the regions of an image (cached when possible) and the embeddings of its exemplar boxes.
 
@@ -81,6 +85,7 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
             item: ``{id, path}``.
             session: the protocol session.
             boxes: the relative boxes of a support image whose exemplars are needed; None for other images.
+            masks: unused here (the hook of the families that learn from masks); boxes are the exemplars.
 
         Returns:
             The regions ``{boxes (R, 4), vectors (R, D)}`` and the exemplar embeddings ``(B, D)``, or None for
