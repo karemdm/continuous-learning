@@ -34,7 +34,7 @@ export function createVersionList(ctx) {
   const detail = el("div", { class: "runs-detail" });
   const compare = createComparePanel(ctx);
   const unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
-  const element = el("div", { class: "runs" }, empty, banner, table, detail, ...(SHAPE_TYPES.has(ctx.project.type) ? [] : [compare.element]), ...(unknown ? [unknown.element] : []));
+  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element, ...(unknown ? [unknown.element] : []));
 
   /**
    * Ask, then make a version current.

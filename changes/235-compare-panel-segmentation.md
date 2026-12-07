@@ -1,0 +1,1 @@
+- Models (segmentation): the Compare panel and the "Compare with..." button of a version are shown, so two segmentation versions can be compared (#235).
