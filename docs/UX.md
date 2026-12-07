@@ -1031,7 +1031,7 @@ with about how many defect images are missing. Under the image AUROC the card sa
 counts ("At the threshold: defects found 9 of 10; Normal images flagged 0 of 10"). Compare shows the paired
 difference of the image AUROC and its verdict; Runs show the image AUROC of each version and the steps of the run.
 
-For an annotation type that has no models (segmentation until its families arrive), Models and Evaluate show the standard empty state,
+For an annotation type that is known but has no models yet (every type available now has families), Models and Evaluate show the standard empty state,
 centred (40 px muted icon, a 16 px title, one 14 px sentence, a primary **Open Label** button and an **Open Data**
 link), with no error colour: "This type has no models" on Models and "This type has nothing to evaluate" on Evaluate, and the
 sentence says that this type can be labelled, imported and exported in Label and Data.
@@ -1318,8 +1318,8 @@ promotion above). The links "Keep some" of Train, Runs, Versions, Compare and Ev
 page (`#/p/<id>/data?reserve=1`). Nothing else turns an example into a reference.
 
 **Where evaluation is shown.** Learn, after a round: one line under the result ("Measured on 1,194 images kept to measure:
-91% right (86 to 94%). [See details in Evolve]"; without a reference: "Not measured: no images kept to measure. [Reserve
-some]"). Review: a summary in the header. Evolve (top to bottom):
+91% right (86 to 94%). [See details in Evaluate]"; without a reference: "Not measured: no images kept to measure. [Reserve
+some]"). Review: a summary in the header. Evaluate (top to bottom):
 
 1. Verdict bar for the current against the previous version, text first ("Better than v2", "No clear difference",
    "Worse on Crack").
@@ -1595,7 +1595,7 @@ arrive.
   (viridis-like: `#440154`, `#443983`, `#31688e`, `#21918c`, `#35b779`, `#90d743`, `#fde725`), `--heat-opacity` 0.55
   (45% on colour images) with a slider and a legend. The test requires lightness to rise at every stop and each
   step to be at least 12 apart under normal vision and the three simulations (13.7 at worst). No red-green.
-- **Differences of regions** (Measure tab, class of each pixel): the overlay of a worst image draws where only the model has a
+- **Differences of regions** (Measure section of Evaluate, class of each pixel): the overlay of a worst image draws where only the model has a
   region with `--hatch-extra` (the `--suggest-on-canvas` line next to its black companion), where only the reference has
   one with `--hatch-missed` (the `--reference-on-canvas` line next to its companion), a plain tint where both have a
   different class and a faint tint where they agree, so it reads on any photo. The legend uses the same tokens.
