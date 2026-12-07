@@ -127,8 +127,7 @@ the same folders.
 ## 3. Data model on disk
 
 Root `~/.continuous-learning` (or `CONTINUOUS_LEARNING_HOME`). Every JSON file carries `format_version`; writes are
-atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows; a read refused for an instant by a replace is retried too); migrations only add fields. A backup to
-`format-backups/` before a migration is planned, not implemented yet.
+atomic (tmp + `os.replace`, retries with growing delay for antivirus or sync clients on Windows; a read refused for an instant by a replace is retried too); migrations only add fields.
 
 Settings come from the environment (`core/config.py`): `CONTINUOUS_LEARNING_HOME`, `CONTINUOUS_LEARNING_PORT` (1024 to 65535), `CONTINUOUS_LEARNING_LANGUAGE` (`pt` or `en`) and `CONTINUOUS_LEARNING_ML_PYTHON` (the Python that runs the ML workers; by default the Python of the server, see section 10) and `CONTINUOUS_LEARNING_TEST_FAMILIES` (`1` makes the screens offer the test families `fake-*`, for trying the app without a network; `GET /api/families` says so in `test_families`); an invalid value raises an `AppError` with a code (`invalid_port`, `invalid_workspace`, `invalid_language`). `storage.read_json` applies the migrations (version N to N+1) in memory and never rewrites the file; the caller backs it up and writes it back. A write that stays locked raises `write_failed`, a full disk `disk_full`.
 
@@ -277,11 +276,9 @@ and the number of exported images of each).
       m<N>/weights/           only fine-tuned families
     suggestions/m<N>.jsonl    cached dense suggestions
     exports/                  generated ZIPs and ONNX
-    logs/<job_id>.log         worker stderr (ring buffer, planned)
   runs/<job_id>/              run folder of a worker job: spec.json, worker.log, cancel, out/; removed when the
                               job ends done or cancelled, kept after a failure (short path on purpose)
   bench.json                  results of `continuous-learning bench` by <component or family>:<variant>:<device> (9.1)
-  format-backups/             (planned, not created yet)
 ```
 
 Numbers (project, snapshot, round, model) are never reused. `cache/` is **always disposable**: deleting it loses
@@ -366,7 +363,7 @@ turns them into `objects` of the labels.
 **Removing images** edits only the project index (and takes the images out of their task, 3.0.1; a task left empty goes too). The original stays in `store/` (another project may use
 the same bytes) and is not served any more, because the file routes answer only for ids that some project
 lists. No reference counting is kept: freeing originals that no project index lists (also looking at the
-indexes inside `trash/`) belongs to `gc` of the disk budget (planned). Removal and project deletion are
+indexes inside `trash/`) belongs to `gc` of the disk budget. Removal and project deletion are
 refused with `project_busy` while an import or another job uses the project (the params are the project `name`
 in `project`, its `project_id` and the `reason`, which the texts put in words: `ui.reason.import`), and only one
 import per project is accepted at a time: while one is queued or running a second one (a folder, an upload or an
@@ -777,7 +774,6 @@ there is one, `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Ap
   crash keeps every finished segment. `EmbeddingStore.missing(ids)` makes every `embed` job incremental.
 - Numerics: results depend on batch size and thread count (BLAS summation order), so embeddings compare with
   `allclose(atol ~1e-5)`, never bit for bit.
-- Planned: tiles as extra rows `(image, tile)`, cropped regions (boxes as exemplars), compaction of segments.
 
 #### 3.3.1 Weights
 
@@ -817,8 +813,7 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 - The labelled import draws its examples over groups: an image's group is its near-duplicate group when the
   project has one for it, else its import folder (`reference_split.group_of`), so a project without embeddings
   draws exactly as before.
-- Planned: the check set and the support never share a group; labelling an image of a check group later warns
-  and excludes it from the support. Minimums count **groups**, not images ("N groups"). Cross-validation on the
+- Minimums count **groups**, not images ("N groups"). Cross-validation on the
   support is group k-fold, otherwise the learning curve leaks.
 
 ### 3.6 Most useful order (active learning)
@@ -1000,8 +995,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py` (kinds in `data/importing/jobs.py`
 and `ml/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
 `light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
-job on a device lane records that lane as its `device` (`null` for a light job). `net` and the priorities are
-planned. A job is a function that gets a `JobContext` (`progress(done, total)` and
+job on a device lane records that lane as its `device` (`null` for a light job). A job is a function that gets a `JobContext` (`progress(done, total)` and
 `cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
 and `params`, any other exception is logged and becomes `unknown` (no traceback in the API). The record has
 `id` (`j0001`, from a workspace counter, never reused), `kind`, `lane`, `project`, `params`, `progress`,
@@ -1010,8 +1004,7 @@ and `params`, any other exception is logged and becomes `unknown` (no traceback 
 
 `queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
 its progress. **Current behaviour differs from the plan above:** on start, jobs that were `queued` or `running` all become
-`failed` with the code `interrupted`; nothing is re-queued automatically, because the only kind so far is an
-import, which must not run again behind the user's back (re-entry of idempotent kinds is planned with the ML jobs). The
+`failed` with the code `interrupted`; nothing is re-queued automatically, because an import must not run again behind the user's back. The
 last 200 finished jobs are kept; a damaged `queue.json` is moved to `queue.damaged.json` and the queue starts
 empty. On a clean shutdown the running job is asked to cancel and joined (10 s); queued jobs stay in the file
 and are marked `interrupted` at the next start.
@@ -1083,9 +1076,6 @@ and `ml/protocol.py` validates each one on the server side:
 | `done` | `result{}` (with `cancelled`) | exactly one, last line |
 | `error` | `code`, `params`, `message`, `fatal` | `fatal: false` is kept as a warning; a fatal one fails the job with its code when the code is registered (`device_unavailable`, `family_not_found`...), else `worker_error` |
 
-Planned types: `setup` (weights download or load), `prediction` (dense prediction) and `result` (large output
-file).
-
 ```
 {"v":1,"type":"hello","job":"j17","protocol":1,"device":"cuda:0","threads":8,"torch":"2.9.0","pid":4120,"ts":"..."}
 {"v":1,"type":"setup","job":"j17","phase":"load","file":"dinov2_vitb14","done":1,"total":1,"ts":"..."}
@@ -1106,10 +1096,9 @@ Rules:
 4. A line that is not valid protocol stops the worker (`worker_protocol`, with the reason).
 5. The process ends without `done` or `error` = `worker_crashed` with the exit code and the last 20 stderr lines,
    any `hf_` token masked.
-6. `_protocol.py` is the only shared module; `hello` carries the sha256 of the worker file (recording the hashes
-   in `ml/pins.py` to detect an outdated worker is planned).
+6. `_protocol.py` is the only shared module; `hello` carries the sha256 of the worker file.
 7. The worker reports the device it actually used in `hello`; if the requested CUDA device is unavailable it
-   emits `error{device_unavailable}` (a retry on `cpu` when the job asked for `auto` is planned).
+   emits `error{device_unavailable}`.
 
 A **warm worker** (an `embed` or SAM process in `serve` mode that stays alive up to 5 minutes idle) is deferred
 until `bench` shows that embedding 1 to 5 new images is frequent; it would be shut down before any other heavy job.
@@ -1120,7 +1109,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 
 | Group | Method and route | Notes |
 |---|---|---|
-| Health | `GET /health`, `GET /features` | `/health` gives `{status, version}`; `/features` does not exist yet (planned): ML Python ok, detected devices, disk space, cache size |
+| Health | `GET /health` | `/health` gives `{status, version}` |
 | Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/{id}` | `GET /projects` gives `{projects, damaged: [{id, code}]}`: a damaged `project.json` or a folder without one never breaks the list. POST takes `types` (one or more; 422 `type_required` when empty; none given means classification); a project has `types` (their classes come from `GET /projects/{id}/types`). PATCH changes `name` and/or `description` in one write; DELETE moves the folder to `trash/` (204, 409 `project_busy`); a named confirmation is a UI concern |
 | Types | `GET /types`, `GET/POST /projects/{id}/types`, `GET/DELETE /projects/{id}/types/{type}` | `/types` is the catalogue `[{id, available}]`; a type of a project is `{id, available, classes, labeled}`; POST `{type}` answers 201 (422 `type_not_available`, 409 `type_exists`); DELETE answers 204, 409 `type_has_labels` (`params.count`) until `?confirm=<count>`, 409 `type_last` or `project_busy`; an unknown type is 404 `type_not_found` (3.0) |
 | Classes | `GET/POST /projects/{id}/types/{type}/classes`, `PATCH/DELETE .../classes/{cid}`, `PUT .../classes/order` | stable ids, each class `{id, name, color, type}`; PATCH changes `name` and/or `color` in one write; order is the full list of ids of the type (422 `invalid_class_order`); delete answers 409 `class_in_use` when it has labels. |
@@ -1136,7 +1125,7 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Storage | `GET /storage`, `POST /storage/{kind}/clear` | `GET` says which caches hold something, with no size and no path: `busy`, `weights` (`used`, `unused`: files) and `caches` (`pip`, `hub`, `embeddings`, `thumbs`: whether each has content); `kind` is one of `weights` (the weights no version uses), `pip` (`<home>/cache/pip`), `hub` (`<home>/cache/hf` and `<home>/cache/torch`), `embeddings` and `thumbs`, any other value is 422; the answer is `{kind}`; 409 `cache_busy` while a job is queued or running and 409 `cache_not_clearable` when a cache folder is a link or lies outside the home (`ml/caches.py`) |
 | Groups | `GET /projects/{id}/ml/groups` | `computed`, the summary (`groups`, `largest`, `singletons`, `in_groups`, `threshold`, `extractor_fp`) and `by_image` (the group id of each image) |
 | ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
-| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); other intervals are planned; cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
+| Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `DELETE .../tasks/{tid}/jobs/{n}` does the same for the images of one job (409 `job_not_empty_confirm`); `GET .../tasks/{tid}/impact?job=` and `GET /projects/{id}/impact` answer `{images, labels, references, suggestions, busy}` for the confirmation (`busy` is the reason of a `project_busy`, or null, so the dialog refuses before asking); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv`, for boxes `.../boxes/preview`, `.../boxes`, and for polygons and masks `GET`/`POST /projects/{id}/types/{type}/paired-masks` (the values of the paired masks; their class and `purpose` queue the job, 202, 422 `invalid_request` for a value given twice) | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |
 | Export | `POST /projects/{id}/export` `{folder, scope, ids?, layout, masks, format?, type?, task?}` | job `export_dataset` to a new or empty folder; class folders or CSV, with `labels.csv` and `manifest.json` (3.2.1); for a type of boxes `format` is `coco`, `yolo` or `cvat`; mask PNG comes later |
@@ -1148,60 +1137,13 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Compare | `GET .../types/{type}/models/compare?a=&b=` | paired group bootstrap of the primary metric (macro-F1, mAP50 for boxes, or the image AUROC for anomaly, with `sides`: the Normal and defect images and groups, at least 10 each) on the reference images both answered: `verdict` (`better`, `no_clear_difference`, `worse`, `not_enough_data`), the difference with its interval, `n` and `groups` ([models/evaluation.md](models/evaluation.md#24-comparing-two-versions)); for boxes, from the cache of the pair or the light job `ml_compare` (202 with the job past 2 s); 409 `models_not_comparable` |
 | Model export | `POST .../types/{type}/models/{n}/export` `{folder, confirmed?}` | job `ml_export_model` (cpu lane): `model.onnx` and `model.json` to a new or empty folder; 409 `export_not_installed` without the `onnx` package in the ML Python |
 
-Planned routes (none of these exists yet):
-
-| Group | Method and route | Notes |
-|---|---|---|
-| Settings | `GET/PUT /settings` | language, theme, hotkeys, device, disk budget, weights-cache consent |
-| Memory | `GET /projects/{id}/memory`, `GET .../memory/suggest?ids=&top=` | counts per class, readiness, `support_fp`, live suggestions |
-| Check set | `PUT/GET /projects/{id}/check` (`dry_run`) | creates a `check` snapshot; preview and floor warnings |
-| Rounds | `POST /projects/{id}/rounds`, `GET .../rounds`, `POST .../rounds/{n}/close` | builds the review queue |
-| Models | `POST .../models/{n}/verdict` against the check set, `.../rollback` | the comparison on reference labels exists (Compare above) |
-| Summary | `GET /projects/{id}/summary`, `GET .../next-step` | counts and the deterministic next-step rule, from the in-memory index |
-| Families | `GET /families/{id}`, `GET/PUT /projects/{id}/models/config` | one family; active configuration per functionality ([models/](models/README.md#4-choosing-a-model-in-the-ui)) |
-| Cache | `GET/DELETE /cache` | size per kind, clear embeddings, weights, thumbs |
-| Secrets | `GET/PUT/DELETE /secrets/hf` | status only; value in the keyring |
-
-The server (`web/`) is `create_app(settings)`: the lifespan opens the `Workspace` and releases the lock on
-shutdown; `LocalOnly` (`web/guard.py`) answers 403 `host_not_allowed` for a `Host` other than
-`127.0.0.1:<port>` / `localhost:<port>` and 403 `origin_not_allowed` for a POST, PUT, PATCH or DELETE whose
-`Origin` or `Referer` is another site. `continuous-learning serve [--port] [--open]` has no option to listen on
-another address. Errors always are `{detail, code, params}`; `detail` follows `Accept-Language` (pt or en, else the
-language of the settings) and an unexpected failure is `unknown` with no traceback.
-
-| Status | Codes |
-|---|---|
-| 403 | `host_not_allowed`, `origin_not_allowed` |
-| 404 | `not_found`, `project_not_found`, `class_not_found`, `type_not_found`, `family_not_found`, `model_not_found` |
-| 405 | `method_not_allowed` |
-| 409 | `project_busy`, `import_in_progress`, `folder_is_system`, `folder_is_drive_root` (a warning: the folder is the system's or the root of a drive; send `confirmed: true` to go on, which the interface does when the button is pressed again), `name_taken`, `class_in_use`, `type_exists`, `type_last`, `type_has_labels`, `label_conflict`, `label_protected`, `workspace_in_use`, `export_folder_not_empty`, `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_requires_gpu`, `family_licence_gate`, `model_not_current`, `model_not_predictable`, `models_not_comparable`, `export_not_installed`, `install_consent_required`, `uninstall_consent_required`, `extra_in_use`, `extra_install_unavailable`, `ml_env_busy`, `ml_env_external` |
-| 422 | `invalid_request` (body, query or path of the wrong shape; params `fields` names them, never the values), `name_empty`, `name_too_long`, `name_invalid`, `invalid_color`, `invalid_class_order`, `type_not_available`, `type_required`, `invalid_provenance`, `file_not_found`, `file_not_readable`, `table_not_readable`, `column_missing`, `csv_too_few_columns`, `export_folder_inside_workspace`, `export_folder_not_writable` (permission denied: choose another folder; checked before the job by creating and removing the folder, and again while writing), `export_parent_not_found` (the folder above a new export folder does not exist; the text names the folder typed and its parent), `nothing_to_export`, `family_params_invalid`, `family_not_trainable` |
-| 503 | `write_failed`, `ml_python_unavailable` |
-| 507 | `disk_full` |
-| 500 | `damaged_file`, `unsupported_format_version`, `unknown` and any other code |
-
-A job that runs a worker fails with `worker_crashed`, `worker_timeout`, `worker_stalled`, `worker_protocol`,
-`worker_protocol_mismatch`, `worker_error`, `worker_operation_unknown` or the code the worker reported; these
-reach the interface through the job, not as an HTTP status.
-
-Export formats: ImageFolder (folder = class), CSV `image,class`, COCO (boxes, polygons, RLE), YOLO detection and
-segmentation with `data.yaml`, indexed mask PNG + `classes.json`; plus `manifest.json` (fingerprints,
-provenance, check set). Export includes `human`, `corrected`, `confirmed`; model suggestions only with a flag;
-GPS EXIF is stripped by default. Model export is ONNX (backbone + head fused, image to logits) with `model.json`.
-Fixtures for formats are written from each format's specification.
-
----
-
-## 8. Frontend
-
-ES modules without a build step. Files marked planned are not written yet. Layers (import rule enforced by a test), bottom to top:
+ES modules without a build step. Layers (import rule enforced by a test), bottom to top:
 `shell` < `annotate` < `project` < `pages`; `main.js` imports all.
 
 ```
 js/main.js
 js/theme-init.js   (classic script in <head>: applies the saved theme before the first paint)
-js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     (implemented)
-             dom.js widgets.js errors.js poll.js                              (planned)
+js/shell/    api.js store.js i18n.js theme.js toast.js dialog.js hotkeys.js     
 js/annotate/ canvas.js viewport.js layers.js history.js classbar.js
              tool_class.js tool_box.js tool_polygon.js tool_brush.js tool_sam.js
              suggestions.js review_queue.js autosave.js
@@ -1264,64 +1206,51 @@ the cost of the regions of a new image (SAM 2.1 automatic masks and DINOv2 token
 recorded under `<family>:<variant>:<device>`. `--family int-sam21` measures click-to-segment: the SAM 2.1
 encoder per image (the time the annotation view announces while an image is prepared), the decoder per click
 (five random clicks per image) and, when the images have one mask next to them, the clicks a simulated person
-needs to reach IoU 0.9 (each click on the middle of the largest error). Fit latency will be measured the same
-way when it is needed. Numbers marked [Estimate] are orders of
-magnitude still to be replaced by a measure.
+needs to reach IoU 0.9 (each click on the middle of the largest error).
 
 ### 9.1 Throughput
 
-FLOPs are about 2 x parameters x tokens: ViT-S/14 at 224 px is about 11 GFLOP per image, ViT-B/14 about 44, so ViT-B is
-about 4 times slower than ViT-S, and 448 px patches cost about 4 times more than 224 px. The real figures come from
-`continuous-learning bench`, never from this page.
+The cost of an embedding grows with the parameters of the network and with the square of the input side, so a
+larger network or a larger input is slower; the real figures come from `continuous-learning bench`, never from
+this page. On a GPU the bottleneck becomes JPEG decode: `Image.draft()` (part of the fingerprint) and two decode
+threads overlapped with the forward pass keep it busy. Fine-tuning a ViT fully costs more than a forward pass, so
+a large ViT is fine-tuned only on its last layers or with LoRA, and dense and detector fine-tuning is
+recommended on a GPU only.
 
-On a GPU the bottleneck becomes JPEG decode: a 12 MP photo takes 60 to 100 ms; use `Image.draft()` (3 to 5x faster,
-part of the fingerprint) and 2 decode threads overlapped with the forward pass. Each job adds some seconds of import and
-load. Fine-tuning ViT-S fully is about 3x a forward pass; ViT-B only with the last layers or LoRA; dense and detector
-fine-tuning is recommended on GPU only.
+### 9.2 Memory rules
 
-### 9.2 RAM and VRAM [Estimate]
-
-| Consumer | RAM |
-|---|---|
-| Server (FastAPI + NumPy + Pillow, no torch) | 150 to 300 MB |
-| Embeddings in memory (`mmap`), 50,000 x 384 x 4 B | about 77 MB |
-| Live head, M = 1000 (`G` 1000x1000 fp32) | 4 MB |
-| `light` thumbnails, batch of 32 | under 200 MB |
-| Worker `embed`, ViT-S / ViT-B / ViT-L | 0.8 to 1.2 GB / 1.3 to 2 GB / 3 to 4 GB (VRAM on GPU, plus host RAM about 1 GB) |
-| Worker `finetune`, ViT-S batch 16 / ViT-B | 2 to 3 GB / 6 to 8 GB |
-| Worker anomaly 448 px with coreset | 1 to 3 GB |
-
-App ceiling about 5 GB. Rules: one heavy job per device, so peak = server + one worker per
-active device; a RAM guard in the worker (`psutil` each batch) emits `error{oom_guard}`, saves the checkpoint and
-exits when RSS exceeds the limit or free memory falls below 1 GB; the runner refuses to start when the estimate
-exceeds 70% of free RAM (VRAM on GPU); `DataLoader num_workers` 0 to 2; dense suggestions stream one image at a time.
+Rules: one heavy job per device, so the peak is the server plus one worker per active device; a RAM guard in the
+worker (`psutil` each batch) emits `error{oom_guard}`, saves the checkpoint and exits when the resident memory
+exceeds the limit or free memory runs low; the runner refuses to start when the estimate of a job exceeds a share
+of the free RAM (VRAM on a GPU); `DataLoader num_workers` stays small; dense suggestions stream one image at a
+time. The server does no heavy work and imports no torch; embeddings are read with `mmap`.
 
 ### 9.3 Responsiveness
 
 - The server does nothing heavy: only small NumPy (fit, ranking) in `light` threads, BLAS limited to 4 threads.
 - CPU worker: `torch.set_num_threads(min(logical - 2, physical))`, below-normal priority on Windows, so the browser
   and server keep 2 CPUs.
-- Browser: grid uses 256 px thumbs and `loading="lazy"`; full image only in the annotation view with prefetch of
-  plus or minus 2; lists paginated at 200; queue polling with `since` or `ETag`.
-- Latency targets [Estimate], watched by e2e tests (loose in CI, strict in a manual `perf` run): label written
-  under 50 ms; live head update under 100 ms; suggestions for 10,000 images under 300 ms; image switch under 150 ms.
+- Browser: the grid uses thumbnails and `loading="lazy"`; the full image only in the annotation view with prefetch
+  of the neighbours; lists are paginated; queue polling with `since` or `ETag`.
+- A label is written, the live head updated and the suggestions listed without waiting for a worker; the e2e
+  tests watch this loosely in CI and strictly in a manual `perf` run.
 
 ### 9.4 Disk
 
-| Item | Size | Example |
-|---|---|---|
-| Embeddings fp32 | `n x d x 4 B` | ViT-S 1.5 KB/image, 10,000 images = 15 MB; ViT-B 3 KB/image = 30 MB |
-| Patches fp16 (opt-in) | `n x (size/14)^2 x d x 2 B` | ViT-S at 448 px = 786 KB/image; 5000 images = 3.9 GB: opt-in with a ceiling |
-| Thumbs 256 px | about 15 KB/image | 10,000 = 150 MB |
-| Weights | ViT-S about 90 MB; ViT-B about 350 MB; ViT-L about 1.2 GB | opt-in cache |
-| `examples` version | `head.npz` kB to MB | store `W`, `b`, `lam`, projection seed |
-| Fine-tuned version | ViT-S checkpoint about 90 MB | `current`, `parent` and best keep `weights/` |
-| SAM embeddings | about 2 MB/image (fp16) | disposable cache |
+| Item | Size |
+|---|---|
+| Embeddings fp32 | `n x d x 4 B` |
+| Patches fp16 (opt-in) | `n x (size/14)^2 x d x 2 B`, opt-in with a ceiling |
+| Thumbnails | one small file per image |
+| Weights | opt-in cache, one folder per variant |
+| `examples` version | `head.npz`: `W`, `b`, `lam`, projection seed |
+| Fine-tuned version | one checkpoint; `current`, `parent` and best keep `weights/` |
+| SAM embeddings | one per image (fp16), disposable cache |
 
 `disk_budget_gb` (default 10) per workspace. Before a heavy job, free space must be at least 2x the job's
 estimate plus a 2 GB reserve. `gc` removes in this order: patches, SAM, thumbs, unused embedding segments, originals no project lists,
-unreferenced weights, checkpoints of non-current versions. Cards, `support.json`, `eval.json` and the registry
-log are **never** removed by `gc`.
+unreferenced weights, checkpoints of non-current versions. Cards, `support.json` and `eval.json` are **never**
+removed by `gc`.
 
 ### 9.5 Failure recovery
 
@@ -1343,10 +1272,10 @@ log are **never** removed by `gc`.
 | Layer | Contents |
 |---|---|
 | **Core** `pip install continuous-learning` | fastapi, uvicorn, jinja2, python-multipart, pydantic, numpy, pillow, keyring, psutil. No torch, no scikit-learn, no opencv. Head, k-means, margin, bootstrap, McNemar (`math.comb`), KS-free drift rule, metrics are NumPy |
-| `[ml]` | torch, timm (planned when the workers need them: torchvision, safetensors, huggingface_hub) |
+| `[ml]` | torch, timm |
 | `[sam]` | torch, hydra-core, iopath and the SAM 2.1 runtime pinned to a commit (`sam2`, from GitHub, so it needs git); the family Detection by example and the SAM components need it |
-| `[onnx]` | onnxruntime (an optional OpenVINO plugin EP is planned) |
-| `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. Planned with the tests that need them: scikit-learn and scipy (test oracles only), playwright helpers |
+| `[onnx]` | onnxruntime |
+| `[dev]` | pytest, pytest-cov, httpx, mypy, ruff, pre-commit. |
 
 - **ML Python**: the interpreter that runs the workers. The order is `CONTINUOUS_LEARNING_ML_PYTHON` (an
   external environment), then the environment the app manages (`<home>/envs/ml/`) when it exists, then the
@@ -1433,7 +1362,7 @@ log are **never** removed by `gc`.
 ## 11. Testing strategy
 
 - **Tests mirror the source tree**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`,
-  enforced by a rule test. JS tests (`tests/js/<path>.test.mjs`, node:test + jsdom) are planned; there are none yet and the rule test does not check JavaScript.
+  enforced by a rule test. The rule test does not check JavaScript, and there are no JavaScript tests.
 - **No network and no model download in tests**: an autouse fixture blocks non-loopback connections, sets
   `HF_HUB_OFFLINE=1`, and points `TORCH_HOME` / `HF_HOME` at a non-existent temp directory. Real-model tests are
   marked `ml` and opt-in.
@@ -1464,8 +1393,6 @@ log are **never** removed by `gc`.
   in-tree manifest validates),
   `test_i18n_parity`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including
   "soft" ones), `test_labels_never_overwritten_by_model` and `test_changed_tests` (pre-commit helper).
-  Planned: `test_js_modules`, `test_glossary`, `test_no_auto_promote`, "every
-  `<dialog>` has a close button" and "no fake backbone selectable in a user build".
 - **UI (Playwright)** against a real server on the test port. Matrix: pt/en x light/dark (forced by `data-theme`
   and `emulateMedia colorScheme`) x widths 375, 768, 1280, 1920, 2560. For every combination of the flow
   *import -> label -> suggest -> accept -> save*: no horizontal scroll (`scrollWidth <= innerWidth`), no truncated
@@ -1490,7 +1417,7 @@ GitHub Actions jobs:
 |---|---|
 | `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu and windows on Python 3.12 on every pull request, plus macOS on every push to `main` (its runners often queue for long, so it does not hold pull requests); checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
-| `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75% (planned with the workers); Windows weekly and non-blocking |
+| `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75%; Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
 CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.12. No secrets in logs or cards.

@@ -96,7 +96,7 @@ higher resolution, at a much higher cost.
 
 Checked and left out (licence and weights read at the source, 2026-12-01). A candidate is out when its weights need an
 account, form or payment, when it duplicates a family above, when it gains little over one, or when its licence is
-unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in the table above. DINOv3 weights are not a reason to leave a method out: the timm copies download without an account (the licence is custom and is recorded). AnomalyVFM and AdaCLIP were first left out by mistake and are now planned families (#496, #495).
+unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in the table above. DINOv3 weights are not a reason to leave a method out: the timm copies download without an account (the licence is custom and is recorded).
 
 | Network | Source | Reason |
 |---|---|---|

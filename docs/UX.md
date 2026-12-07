@@ -5,7 +5,7 @@ their evaluation are in [models/](models/README.md). Screen text is shown in Eng
 structure and keeps technical terms in English (dataset, embedding, batch, epoch, frame, grid, checkpoint, few-shot,
 fine-tuning).
 
-Parts that are not built yet are marked **planned**; everything else describes the application as it is.
+This document describes the application as it is.
 
 ---
 
@@ -58,7 +58,7 @@ it on with the number already reached.
 - The recommended next step has a ring and the tag "Next". It is a suggestion; any step can be opened.
 - Under it, one state sentence (`aria-live`): "The model (v3) learned from **43 examples**. **12 new** since this
   version. [Learn from the 12 new]".
-- The LoopBar (planned) shows only the steps that exist (data, not disabled ghosts). Until Evolve exists the counter
+- The LoopBar shows only the steps that exist (data, not disabled ghosts). Until Evolve exists the counter
   is **Round N**; versions `v<N>` and "Make current" belong to the Evolve area.
 - The "next step" card follows a deterministic rule, never automatic: not enough examples -> Label; examples but no
   model -> Learn; pending uncertain suggestions -> Review; at least N new examples since the current version ->
@@ -440,7 +440,7 @@ an import report are both on screen, only the newest has its details open.
 ### 3.4 Annotation types in a project
 
 The interface calls an annotation type **Type** (*Tipo*); the words *Task* and *Job* are kept for the packages of
-images and their chunks (planned, as in CVAT: each import is a task, split into jobs of N images) and must not be
+images and their chunks (as in CVAT: each import is a task, split into jobs of N images) and must not be
 used for types. A project owns its images once. Each **annotation type** (classification, boxes, masks, anomaly)
 has its own classes (anomaly
 has none: it has "Normal images" and optional defect types for display), its own labels and its own model line
@@ -480,7 +480,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
-  segmented bar; the counts per class are in the class list) and the keyboard help. The type switcher is planned.
+  segmented bar; the counts per class are in the class list) and the keyboard help.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
   with the reason beside it until two classes have two examples; the state is read when the page opens, so the button
   is right at once. A click asks, the first time, whether the weights
@@ -612,14 +612,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   `label-tools.js`). Zoom is the bottom bar, the
   wheel, a pinch and `+ - 0 F`. `T` goes to the next annotation type of the project (the switcher of the top bar).
 - **Canvas layers**, bottom to top (the stack is built in `label-canvas.js`; `image` and the boxes in `labels` are drawn): `image` <
-  `reference` (hidden; it never reaches this screen, planned as a layer for Review) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
-  handles` < `HUD` (planned). All layers share one frame, the rectangle the fitted image covers, in image
+  `reference` (hidden; it never reaches this screen) < `human labels` < `suggestions` (dashed) < `heatmap` < `selection and
+  handles` < `HUD`. All layers share one frame, the rectangle the fitted image covers, in image
   coordinates, so zoom and pan move them together; the frame follows the free height of the panel between the strips
   above it and the bottom bar, and is placed again on the next animation frame when a strip appears or goes while an
-  image opens, so the bottom rows of a short window are never under the bottom bar; `canvas.layer(name)` gives the container a tool draws into. A small
-  **Layers** popover in the canvas corner (eye icon and opacity slider per layer) is planned for when there is more
-  than one layer to show; until then the fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
-  their handles are elements placed in percent of the frame (`box-editor.js`), masks will be a second canvas; labels
+  image opens, so the bottom rows of a short window are never under the bottom bar; `canvas.layer(name)` gives the container a tool draws into. The fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
+  their handles are elements placed in percent of the frame (`box-editor.js`), masks are a second canvas; labels
   are never painted into the image canvas.
 - **Right panel in contextual tabs** (built; 280 px wide from 1100 px up, with a **splitter** on its left edge: drag it
   or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for 280 px) to
@@ -642,8 +640,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   strip shows its answers), the eye hides it on the image (it still waits for an answer) and Delete or the "more" menu
   (Reject) rejects it. The title adds their count ("2 boxes on this image · 2 suggestions"). The eye and the menu show on hover, on focus and on the selected row, not as a
   column of icons (always visible on a touch screen). The tab reads "Shapes 45" (the boxes and the suggestions listed; count in mono, muted); the sentence
-  "45 boxes in this image" is only the live text for screen readers. Lock, Change class and the All | Yours |
-  Suggestions chips with the sort are not built yet (the chips arrive with the suggestion review). The Classes tab
+  "45 boxes in this image" is only the live text for screen readers. The Classes tab
   starts right under its search field; only the footer ("Go to the next image after labeling") sits at the bottom.
   At the end of the list a note under the strip says how many images are still not labeled (with a button to show them), that the job is done, or that every image is labeled; it is written again whenever the counts change while it is on screen.
 - **Queue** (built; left, collapsible with the rail button and its own Close, the choice is kept in the browser; open
@@ -676,8 +673,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   They change only how the image is drawn here (a CSS filter and an SVG gamma filter on the image layer): the file,
   the thumbnails, the labels and the exports are untouched; the values are kept per project in the browser, a dot on
   the rail button and a badge on the image ("View adjusted. Show the original") say the view is adjusted, and the
-  badge goes back to the original in one click. Planned: invert, a **Peek** key (hold `H` hides every overlay) and a
-  canvas background choice (dark, light, checker) so a dark image keeps its edge.
+  badge goes back to the original in one click.
 - **Classes in Label** (built): an unknown class is created without leaving the screen: type a name in the picker; when
   nothing matches it offers **Create the class "name"** (a click creates it; Enter only highlights it and says so until a second Enter, so a typo plus Enter never makes a
   class), the class is added to the project and
@@ -687,7 +683,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 **Learn again on its own** is a row at the bottom of the Learn card in Models > Train (for a type of boxes, in the side column above Start, counting new complete images: Complete or No object, at least 10 before it starts). On Label it is one 32 px line in the header, "Learn again on its own: Off · Set up" (the state in one word: Off, On, Learning, Needs you), whose button opens a popover (a bottom sheet above the bottom bar under 768 px) with the model line and the same row; it is never part of the page flow, so at 1280 x 800 the image starts at most 200 px from the top and is at least 520 px high. The row has: a switch (off by default), the number of new examples that starts a learning (5 to 1000, 20 by default) and one state line, always with an icon and words: Off, counting ("On. 12 of 20 new examples since m3."; when the number is reached but a job or the pause between learnings holds it, it says it starts as soon as that ends), below 30 examples (the least for the model to give Likely answers; the line says so), waiting for the running job, learning, and the paused states with their button (a pinned current version: Open Versions; images not embedded: Embed now; weights not downloaded: Learn again once) or the failure of the last automatic learning. It saves 400 ms after a change of the switch or a step, and when the number is left or Enter is pressed, never while typing (10 on the way to 100 does not start a learning) ("Saved"), keeps the value when the save fails ("Not saved" with Try again), accepts Up and Down by 1, PageUp and PageDown by 10, Enter to commit and Esc to restore, and announces only a change of state. No toast is shown when an automatic version ends: the screen offers it like any other. The Label of a type of boxes has the same header button and bar; its button reads "Learn from the boxes" and opens Models > Train, where that type learns.
 
 ```
- Label, 1280x800, workspace layout (the right panel shows Classes and Info today; the rest is planned)
+ Label, 1280x800, workspace layout (the right panel shows Classes and Info)
  +--side--+---------------------------------------------------------------------------------+
  | Proj.  | Magnetic tile  [Classify][Boxes][Masks]    15/40 [=====segments=====]  [? Keys]  |
  | Data   +--+-------+---------------------------------------------------+-------------------+
@@ -832,8 +828,7 @@ top), a press takes the selected box when it is under the pointer (so it can be 
 else the smallest box there, and a click that does not move goes on to the next box under the pointer, smallest first
 and round again; the Shapes tab reaches any box too. A suggested box that was moved keeps its place, marked as
 edited, while another one is selected, until it is accepted (as corrected) or rejected; Esc in its Correct state puts
-it back. Delete and Delete box reject the selected suggested box when no box of the person is selected. Planned:
-context menu (duplicate, copy, paste, hide, lock), Layers popover, minimap.
+it back. Delete and Delete box reject the selected suggested box when no box of the person is selected.
 
 **Complete and "not here"** (built for boxes; family contract 2.4): without a negative signal a missing box is
 unknown, never background. The image state is shown with an icon and a word in the strip over the image and in
@@ -1270,8 +1265,7 @@ threshold" and no "add as example": a image kept to measure becomes an example o
 ### 4.5.1 Reference labels and evaluation screens
 
 The rules and the data model of evaluation are in [models/evaluation.md](models/evaluation.md). Reference labels, the
-import question, their place in Data and their absence from Label are built; the evaluation screens below (Learn,
-Review, Evolve) are planned.
+import question, their place in Data and their absence from Label are built.
 
 **Labelled import asks what the labels are for.** The preview dialog of the labelled import has a question under the
 table of names, "What are these labels for?", with three radio cards that say the consequence in plain words.
@@ -1310,8 +1304,8 @@ table of names, "What are these labels for?", with three radio cards that say th
 | Data grid | **Teal "Reference" badge** (lock icon) on a **dashed teal** border, no class chip or colour; filter chips All, Unlabeled, Labeled, the class filter, **Reference** | The badge reads "Ref: Crack"; the border stays dashed (a solid border means the label teaches) |
 | Data line above the grid | "1,282 images have a reference label: they are kept to measure and hidden while you label." plus, once the person labelled some, how many left the evaluation and "Your labels agree with the dataset on 50% of 2 images"; the "Show reference labels" switch (off) | The same line, switch on (kept in this browser) |
 | Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabeled** and asks the server without the answers; the Info tab says "This image has a reference label (hidden)." without the class | No switch: the person labels blind |
-| Review | Not shown while judging a suggestion (blind) | After accepting or correcting, "Reveal reference" per image (planned) |
-| Evolve | Source of the metrics (planned) | Per-image error lists ("model said Fray, reference says Crack") (planned) |
+| Review | Not shown while judging a suggestion (blind) | No switch: the person judges blind |
+| Evolve | Source of the metrics | Per-image error lists ("model said Fray, reference says Crack") |
 
 A reference label is **promoted** to an example by one explicit action: select the images in the Data grid and press
 "Use N as examples". The dialog says that they will teach and leave the evaluation, and that images without a
@@ -1501,8 +1495,7 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 | 1440 to 1919 | 3 panels, more grid columns, curve and table side by side |
 | 1920 and up | uses the full width: auto-fill thumbnail grid, Evolve in 3 columns; **no page `max-width`** (paragraphs only) |
 
-The application guarantees a readable phone layout and 44 px targets; bottom sheets, minimap and snapping are planned
-with boxes and polygons.
+The application guarantees a readable phone layout and 44 px targets.
 
 ### 5.4 Class palette
 
@@ -1565,7 +1558,7 @@ Whatever the background, one of the two tones has at least 3:1 (4.4 at worst, on
 greys, the 12 class colours and the area colours. The ring replaced the single blue ring on buttons, thumbnails, the
 queue, the canvas and the picker.
 
-Planned: `--conf-low-n`, a dashed ring for "Not enough data" (a dashed ring, no colour value). Uncertainty also has a
+`--conf-low-n` is a dashed ring for "Not enough data" (a dashed ring, no colour value). Uncertainty also has a
 channel on images: stroke dash density (solid = person, long dash = likely, short dash = uncertain, dotted = don't
 know).
 

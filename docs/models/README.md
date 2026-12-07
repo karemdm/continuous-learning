@@ -154,8 +154,6 @@ src/continuous_learning/ml/
     README.md                short card: method, sources, licence, limits
 ```
 
-Planned: `family_api.py` (base class and helpers for worker modules: RAM guard, seeding, writers), more
-components and the shared contract tests of the other functionalities (section 2.6).
 
 ### 2.1 Manifest
 
@@ -230,7 +228,7 @@ section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in
 or `cpu`); `artefact` also `none`; every variant has a unique `id`, a `label` and `default_for` device kinds.
 
 **Component file** (`ml/components/dinov2.json`, validated by `ml/components.py`): `component_version`, `id`
-(equal to the file name), `kind` (`backbone` and `segmenter` exist; `detector_base` is planned), `name` (pt and en),
+(equal to the file name), `kind` (`backbone`, `segmenter` and `detector`), `name` (pt and en),
 `extra`, `requires`, `worker` (inside `ml/`), `licence`, `preprocessing` (`decode_mode`, `resize`,
 `interpolation`, `size`, `sizes`, `multiple_of`, `mean`, `std`), `output` (`token`, `normalise`, `dtype`) and the
 variants, each with its timm `model`, `dim`, `batch` per device kind, `default_for` and the pinned **weights**:
@@ -244,7 +242,7 @@ variants, each with its timm `model`, `dim`, `batch` per device kind, `default_f
 
 The weights allow-list is the union of the component catalogues: nothing else is downloaded, and a file of the
 list only with the person's consent (`weights_consent_required`, with the size and the licence). A rule test keeps
-every in-tree component valid with pinned weights. Gated files (token and recorded acceptance) are planned.
+every in-tree component valid with pinned weights.
 
 ### 2.2 Parameters schema
 
@@ -284,7 +282,7 @@ created it. An unknown parameter or a value out of range is `family_params_inval
 
 Every heavy operation is one queued job running `<ml_python> ml/workers/run.py <workspace>/runs/<job>/spec.json`
 on the lane of its device. The protocol lines are those of ARCHITECTURE.md section 6 (today `hello`, `progress`,
-`log`, `warning`, `segment`, `epoch`, `done`, `error`; `setup`, `prediction` and `result` are planned); `hello`
+`log`, `warning`, `segment`, `epoch`, `done`, `error`); `hello`
 also reports `family`, `family_version` and the sha256 of the worker file. The spec the server writes today:
 
 ```json
@@ -318,20 +316,9 @@ one NumPy implementation per functionality, so all families are measured the sam
 Today a worker module defines a class `Family`, built with `Family(spec)`, with one method per operation it
 declares; each method takes the protocol `Session` (`progress`, `log`, `warning`, `segment`, `epoch`,
 `cancelled`) and
-returns the JSON result that goes into `done`. `run.py` writes `hello`, `done` and `error`. The planned base
-class `family_api.Family` gives typed operations:
-
-```python
-class Family:
-    def load(self, variant: str, device: str, params: dict) -> None: ...
-    def embed(self, images: list[ImageRef], out: SegmentWriter) -> None: ...
-    def fit(self, dataset: Dataset, parent: Path | None, out_dir: Path) -> FitReport: ...
-    def predict(self, images: list[ImageRef], artefact: Path, out: PredictionWriter) -> None: ...
-    def export(self, artefact: Path, out_dir: Path, fmt: str) -> Path: ...
-```
-
-`family_api` gives the progress, cancel check, RAM guard, seeding (`SeedSequence` derived from `seed`) and the
-writers; a family never writes protocol lines itself.
+returns the JSON result that goes into `done`. `run.py` writes `hello`, `done` and `error`. The operations are `embed`,
+`fit`, `predict` and `export`, as the manifest declares; a family never writes protocol lines itself, it uses
+the session.
 
 #### 2.3.1 What the core hands to a worker
 
@@ -400,23 +387,15 @@ are unknown, never negatives (open world, ARCHITECTURE.md 3.2).
 
 1. **Catalogue (core).** At start the core reads the in-tree manifests (`ml/families/*/manifest.json`).
    Reading is JSON only; a rule test fails if the core imports torch, and the workers never import the core.
-   Manifests of external families cached by the probe (`cache/families/<id>.json`) are planned.
 2. **Availability (ML Python).** `<ml_python> ml/workers/probe.py <module>...` reports the Python, torch, the
    devices and, for each module the families `require`, its installed version. The answer is cached until
    `GET /api/devices?refresh=true`. Each family then gets a **status**: `not_available` (every detected device
    is `no` in its manifest), `needs_extra` (a required module is missing; `missing` lists them and `extra` says
    what to install), `licence_gate` (gated licence not accepted yet) or `installed`, with the usable devices and
-   a `recommended_device` (the first `good` one). Reporting the worker hash and the manifests of external
-   families found through the entry-point group `continuous_learning.families` is planned.
-3. **External families** (planned). A separate package installed in the ML Python declares an entry point
-   `continuous_learning.families = myfamily = my_pkg.family` that points at a module containing `MANIFEST` (a
-   path) and the `Family` subclass. The core never imports it: it only sees what the probe copied. Its weights
-   are outside the built-in allow-list, so the first download asks for confirmation.
-4. **Isolation.**
+   a `recommended_device` (the first `good` one).
+3. **Isolation.**
    - One optional extra per family group; the core install has no torch, scikit-learn or opencv.
-   - The ML Python is the server's own Python unless `CONTINUOUS_LEARNING_ML_PYTHON` names another one; a
-     family whose dependencies conflict with another's pins may later declare `"ml_python": "<name>"`, a
-     separate environment listed in settings (planned).
+   - The ML Python is the server's own Python unless `CONTINUOUS_LEARNING_ML_PYTHON` names another one.
    - Workers import only the standard library, NumPy, the heavy ML packages and their neighbours (`_protocol`),
      never `continuous_learning`; `tests/rules/test_workers_isolated.py` checks this by AST.
    - One heavy job per device lane, whatever the family (no family may bypass the queue).
@@ -538,9 +517,7 @@ API: `GET /api/families?functionality=` (the catalogue with status, missing modu
 recommended device, parameters schema and, per device kind, the default variant and parameters; damaged
 manifests apart), `POST /api/projects/{id}/ml/self-check` (runs a family's `self_check` as a job) and, per
 type, `POST .../train`, `GET .../runs`, `GET .../models/{n}`, `POST .../models/{n}/current`, `POST .../predict`,
-`GET .../models/compare?a=&b=` and `POST .../models/{n}/export` ([ARCHITECTURE.md](../ARCHITECTURE.md)). Planned: `GET /api/families/{id}` and `GET/PUT
-/api/projects/{id}/models/config` (active configuration per functionality, validated against the parameters
-schema).
+`GET .../models/compare?a=&b=` and `POST .../models/{n}/export` ([ARCHITECTURE.md](../ARCHITECTURE.md)).
 
 ## 5. Devices
 
