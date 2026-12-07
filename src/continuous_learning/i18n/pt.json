@@ -1364,6 +1364,7 @@
   "ui.models.train.device_help_cpu": "Roda sem a GPU, mesmo que haja uma disponível.",
   "ui.models.train.device_help_gpu": "Roda na GPU.",
   "ui.models.train.slow_cpu": "Sem GPU, este treino é longo.",
+  "ui.models.train.slow_device": "Neste dispositivo, este treino é longo.",
   "ui.models.train.estimate": "Pelos treinos anteriores deste projeto, pode levar até cerca de {duration}.",
   "ui.models.train.estimate_later": "A estimativa de tempo aparece depois do primeiro treino desta família neste tamanho.",
   "ui.models.train.device_help": "Usa a GPU quando houver uma e a família rodar nela.",

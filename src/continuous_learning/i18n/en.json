@@ -1364,6 +1364,7 @@
   "ui.models.train.device_help_cpu": "Runs without the GPU, even when one is available.",
   "ui.models.train.device_help_gpu": "Runs on the GPU.",
   "ui.models.train.slow_cpu": "Without a GPU this training is long.",
+  "ui.models.train.slow_device": "On this device this training is long.",
   "ui.models.train.estimate": "From the earlier trainings of this project, it may take up to about {duration}.",
   "ui.models.train.estimate_later": "A time estimate appears after the first training of this family at this size.",
   "ui.models.train.device_help": "Uses a GPU when there is one and the family runs on it.",

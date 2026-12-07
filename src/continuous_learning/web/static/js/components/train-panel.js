@@ -202,7 +202,7 @@ export function createTrainPanel(ctx) {
   }
 
   /**
-   * Say when a training is long on the device chosen (a family slow without a GPU) and how long it may take, from
+   * Say when a training is long on the device chosen (a family marked slow for that kind of device) and how long it may take, from
    * the earlier trainings of this project with the same family, variant and kind of device.
    * @param {number} images - the images (or examples) the run will learn from.
    */
@@ -213,8 +213,8 @@ export function createTrainPanel(ctx) {
     const epochs = Number(choice.params.epochs ?? choice.defaults.epochs ?? 0);
     const rate = fine() ? pastRate(feed.runs(), { family: family?.id ?? null, variant: choice.variant, kind, auto }) : null;
     const seconds = estimateSeconds(rate, images, epochs);
-    const slow = fine() && kind === "cpu" && family?.devices?.cpu === "slow";
-    const parts = [slow ? t("ui.models.train.slow_cpu") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
+    const slow = fine() && family?.devices?.[kind] === "slow";
+    const parts = [slow ? t(kind === "cpu" ? "ui.models.train.slow_cpu" : "ui.models.train.slow_device") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
     pace.textContent = parts.filter(Boolean).join(" ");
     pace.hidden = pace.textContent === "";
     pace.className = slow ? "notice-inline field-help" : "muted field-help";
