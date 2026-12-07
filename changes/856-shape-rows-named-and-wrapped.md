@@ -1,0 +1,1 @@
+- Label (segmentation): the eye and "more" buttons of a shape row are named with its number, and the name and size wrap instead of being cut, so a screen reader and the eye can tell rows of one class apart (#856).

@@ -633,7 +633,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   suggested boxes a person rejected on the image (with how many when more than one, the model and the date), each
   with Forget and an Undo toast. **Shapes** lists the boxes of the image: 28 px
   rows (36 on a touch screen, 44 px hit) laid out as eye 24 | swatch 10 | class name | source icon 14 (you,
-  corrected, confirmed) | "more" 24; after the class name a muted mono "#2 · 142 × 96 px" gives the number of the box in the list and its size, so rows of one class are told apart (suggestions show the size only); no tint, the selected row has a soft fill and a 2 px
+  corrected, confirmed) | "more" 24; after the class name a muted mono "#2 · 142 × 96 px" gives the number of the box in the list and its size, so rows of one class are told apart (suggestions show the size only); the name and these details wrap onto a second line instead of being cut, and the eye and "more" buttons are named with the number ("Hide shape #2 of person"); no tint, the selected row has a soft fill and a 2 px
   bar; hovering a row highlights its box and dims the others, and the other way round; arrows, Enter and Delete work
   in the list. The eye hides a box (not drawn, not hit-tested; the row stays, muted, with the eye-off icon) and
   `Shift`+click shows only the class of the row (the other boxes dim to `--overlay-dim`; again to show all); the "more"
