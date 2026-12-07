@@ -19,7 +19,7 @@ const MAX_SWATCHES = 6;
  * @param {Object} project - the project with its `typeList` and `type` (see `withTypes`).
  * @returns {number} how many images are labeled.
  */
-export function labeledCount(project) {
+function labeledCount(project) {
   return project.typeList.find((item) => item.id === project.type)?.labeled ?? 0;
 }
 
@@ -28,7 +28,7 @@ export function labeledCount(project) {
  * @param {Object} project - the project, with `images` (null when the count could not be read).
  * @returns {string} for example "16 · 50%", or "0" when there are no images, or "–" when it is unknown.
  */
-export function labeledText(project) {
+function labeledText(project) {
   if (project.images === null || project.images === undefined) {
     return "–";
   }

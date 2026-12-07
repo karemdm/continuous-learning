@@ -69,7 +69,7 @@ const KINDS = {
  * @param {string} text - the value of the field.
  * @returns {number|null} the whole number from 5 to 1000, or null when it is not one.
  */
-export function parseEvery(text) {
+function parseEvery(text) {
   const value = Number(text);
   return text.trim() !== "" && Number.isInteger(value) && value >= MIN && value <= MAX ? value : null;
 }
@@ -103,7 +103,7 @@ export function stateText(auto, images = false, normal = false) {
  * @param {boolean} images - true for a type of boxes.
  * @returns {string} the key to use.
  */
-export function imageKey(key, images) {
+function imageKey(key, images) {
   return (images && IMAGE_KEYS[key]) || key;
 }
 

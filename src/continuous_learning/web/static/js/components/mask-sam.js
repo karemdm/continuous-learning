@@ -27,16 +27,16 @@ import { simplifyOutline, TOLERANCE_DEFAULT } from "./polygon-convert.js";
 import { withRings } from "./polygon-geometry.js";
 
 /** A pointer that moves more than this many screen pixels draws a box instead of a point. */
-export const DRAG_PX = 4;
+const DRAG_PX = 4;
 /** A mask over this share of the image shows the strip "This covers almost the whole image". */
-export const WIDE_SHARE = 0.8;
+const WIDE_SHARE = 0.8;
 /** How long a mask may take before the tool says it is still computing, ms. */
-export const SLOW_MS = 600;
+const SLOW_MS = 600;
 
 /** How often the encoder job is asked about while an image is prepared, ms. */
-export const POLL_MS = 700;
+const POLL_MS = 700;
 /** The side of a candidate thumbnail, screen pixels. */
-export const THUMB_PX = 64;
+const THUMB_PX = 64;
 /** The text keys of the names of three candidates, by area. */
 const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"];
 const MODE_KEY = "sam_mode";

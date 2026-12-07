@@ -10,7 +10,7 @@
 import { deviceKind } from "./families.js";
 
 /** The newest finished runs an estimate is made from. */
-export const ESTIMATE_RUNS = 5;
+const ESTIMATE_RUNS = 5;
 
 /**
  * Give the seconds per image and epoch of a finished run, or null when it cannot be read.

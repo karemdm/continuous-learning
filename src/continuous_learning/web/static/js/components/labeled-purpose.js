@@ -19,7 +19,7 @@ import { t } from "../shell/i18n.js";
 /** The purposes, in the order of the cards; the first is the default. */
 export const PURPOSES = ["teach_some", "measure_all", "teach_all"];
 /** The numbers of images per class the person can pick. */
-export const PER_CLASS_CHOICES = [1, 3, 5, 10, 20, 50];
+const PER_CLASS_CHOICES = [1, 3, 5, 10, 20, 50];
 /** The default number of images per class that teach. */
 export const DEFAULT_PER_CLASS = 10;
 const TITLE = {

@@ -29,7 +29,7 @@ const SCOPE_TEXT = { all: "ui.export.scope.all", labeled: "ui.export.scope.label
 const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv" };
 const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.layout.csv_help" };
 /** The formats of an export of boxes, in the order of the buttons; the first is the default. */
-export const BOX_FORMATS = ["coco", "yolo", "cvat"];
+const BOX_FORMATS = ["coco", "yolo", "cvat"];
 /** The formats of an export of polygons and masks, in the order of the buttons; the first is the default. */
 export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks", "mask_classes"];
 const FORMAT_KEY = "export_format";
@@ -92,7 +92,7 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-export function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false }) {
+function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false }) {
   const body = { folder, scope, layout, masks, confirmed, type };
   if (reference) {
     body.reference = true;

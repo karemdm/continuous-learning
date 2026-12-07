@@ -51,7 +51,7 @@ export function drawReferenceSet(reference, classes, floor) {
  * @param {Array<Object>} classes - the classes of the type.
  * @returns {HTMLElement} the table.
  */
-export function drawPerClass(measure, classes) {
+function drawPerClass(measure, classes) {
   const rows = measure.classes.map((item) => el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { class: "num", text: item.recall ? rangeText(item.recall) : "–" }), el("td", { text: item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor }) })));
   return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.recall") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
 }
@@ -64,7 +64,7 @@ export function drawPerClass(measure, classes) {
  * @param {Function} redraw - called after the mode changed.
  * @returns {HTMLElement} the matrix with its toggle, or the sentence that says it was not kept.
  */
-export function drawConfusion(confusion, classes, view, redraw) {
+function drawConfusion(confusion, classes, view, redraw) {
   if (!confusion) {
     return el("p", { class: "muted", text: t("ui.evaluate.matrix.missing") });
   }

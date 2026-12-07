@@ -28,7 +28,7 @@ const PAGE_SIZE = 200;
 const NEAR_END = 30;
 const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
 /** The icon of each reason of the most useful order (the level icons, and layers for coverage). */
-export const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layers" };
+const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layers" };
 
 /**
  * Create the queue.

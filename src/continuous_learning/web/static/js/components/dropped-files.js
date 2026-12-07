@@ -28,7 +28,7 @@ export function pathOf(file) {
  * @param {string} name - the file name.
  * @returns {boolean} true for jpg, jpeg, png, bmp, tif, tiff and webp, in any letter case.
  */
-export function isImageName(name) {
+function isImageName(name) {
   const lower = name.toLowerCase();
   return IMAGE_EXTENSIONS.some((extension) => lower.endsWith(extension));
 }

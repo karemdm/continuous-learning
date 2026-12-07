@@ -148,7 +148,7 @@ export function learnedText(card) {
  * @returns {string} for example "5 new examples since m1. Learning again creates m2 and replaces the suggestions
  *   of the images nobody labeled; your labels are never changed."
  */
-export function againText(newest, fresh, current) {
+function againText(newest, fresh, current) {
   const next = newest + 1;
   const count = fresh > 0 ? t("ui.learn.again.text", { count: fresh, model: newest }) : t("ui.learn.again.none", { model: newest });
   const effect = current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });

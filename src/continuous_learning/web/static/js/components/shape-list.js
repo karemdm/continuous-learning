@@ -33,7 +33,7 @@ const GUESS = "sg:";  // the key of the row of a suggestion, apart from the ids 
  * @param {boolean} guess - true for a suggestion.
  * @returns {string} the key.
  */
-export function rowKey(id, guess) {
+function rowKey(id, guess) {
   return guess ? `${GUESS}${id}` : id;
 }
 

@@ -51,7 +51,7 @@ import {
 /** While a pen was seen this recently, a finger does not paint (a palm resting on the screen). */
 const PEN_MS = 1500;
 /** The ring sits this far from a finger (`--brush-offset-touch`). */
-export const OFFSET_PX = 56;
+const OFFSET_PX = 56;
 /** A reduced working grid below this scale shows the quiet strip "Painting at reduced detail". */
 const REDUCED_SCALE = 0.5;
 /** The names of the presets, for their tooltips. */

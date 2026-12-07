@@ -23,9 +23,9 @@ import { createClassPicker } from "./class-picker.js";
 /** The choices of a name, in the order of the buttons. */
 export const ACTIONS = ["existing", "new", "ignore", "unlabeled"];
 /** The choices of a name of an import with boxes: a box with no class makes no sense, so there is no "no label". */
-export const BOX_ACTIONS = ["existing", "new", "ignore"];
+const BOX_ACTIONS = ["existing", "new", "ignore"];
 /** Above this many names the filter box is shown. */
-export const FILTER_FROM = 20;
+const FILTER_FROM = 20;
 const CHOICE = {
   existing: "ui.labeled.choice.existing",
   new: "ui.labeled.choice.new",
@@ -40,7 +40,7 @@ const ACTION_HELP = { ignore: "ui.labeled.action_help.ignore", unlabeled: "ui.la
  * @param {string} name - the name found (the default name of a new class).
  * @returns {{action: string, classId: string|null, newName: string}} the choice.
  */
-export function choiceFromSuggestion(suggestion, name) {
+function choiceFromSuggestion(suggestion, name) {
   return { action: suggestion.action, classId: suggestion.class_id ?? null, newName: suggestion.name ?? name };
 }
 
@@ -89,7 +89,7 @@ export function summarize(groups, choices, classes, unit = "images") {
  * @returns {Array<{key: string, name: string, images: number}>} one item per class that gets images, in the order of
  *   the names: names mapped to the same class (or to new classes with the same name) are added up.
  */
-export function classTotals(groups, choices, classes) {
+function classTotals(groups, choices, classes) {
   const byId = new Map(classes.map((item) => [item.id, item.name]));
   const found = new Map();
   for (const group of groups) {
@@ -112,7 +112,7 @@ export function classTotals(groups, choices, classes) {
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
  * @returns {Array<{name: string, action: string, class_id?: string, new_name?: string}>} the choices as the API takes them.
  */
-export function choicesBody(groups, choices) {
+function choicesBody(groups, choices) {
   return groups.map((group) => {
     const choice = choices.get(group.name) ?? { action: "ignore", classId: null, newName: group.name };
     const body = { name: group.name, action: choice.action };

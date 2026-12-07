@@ -78,7 +78,7 @@ function syncOverlay() {
 /**
  * Draw the collapsed or expanded sidebar from the saved choice, the window and the section.
  */
-export function syncSidebar() {
+function syncSidebar() {
   const collapsed = readSetting(STORAGE_KEY, "expanded") === "collapsed" || autoCollapsed();
   if (!collapsed) {
     peek = false;

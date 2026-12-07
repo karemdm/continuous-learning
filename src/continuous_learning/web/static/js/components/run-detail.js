@@ -19,9 +19,9 @@ import { isUnscored, measureStatus } from "../shell/measure.js";
 import { drawCurves } from "./run-chart.js";
 
 /** The steps of a detection training, in order (the `step` of its run log). */
-export const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
+const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
 /** The steps of a learning from examples, in order. */
-export const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
+const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
@@ -90,7 +90,7 @@ export function isBoxRun(run) {
  * @returns {{learned: string, measured: string, reserve: boolean}} the two sentences, and whether to offer to
  *   reserve reference images (nothing was measured).
  */
-export function maskRunLine(card, name) {
+function maskRunLine(card, name) {
   const learned = t("ui.models.maskrun.learned", { model: card.number, family: name, objects: formatNumber(card.counts?.instances ?? 0), images: formatNumber(card.support?.n ?? 0) });
   const measure = card.measure ?? {};
   const status = measureStatus(measure);
@@ -160,7 +160,7 @@ export function boxRunLine(card, name) {
  *   reference images are reserved, or null).
  * @returns {HTMLElement} the card.
  */
-export function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
+function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
   const name = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant}`;
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)), cancel);
