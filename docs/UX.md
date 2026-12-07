@@ -382,6 +382,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   also has **Open image** (when one is selected), **Label N selected** (opens the class picker, search included, and
   labels the selection as a person with `via: batch`; images that fail are listed with their reason; with the
   Unlabeled filter on, the labelled images leave the grid), **Clear selection** and **Remove N images from project**.
+  In a segmentation project the marks of a thumbnail count shapes ("2 shapes, Complete") with the polygon icon, there is
+  no **Label N selected** (a class for a whole image does not apply to regions; they are drawn in Label), and the
+  image that opens shows its polygons and masks in their class colours over the picture, read-only.
   The selection bar is one 36 px strip that appears only while something is selected; the mouse instructions are the
   tooltip of **Select all shown**.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
@@ -787,7 +790,7 @@ label: it changes no count of Overview, no support and no export.
   Retry: a **Go to Projects** link clears the current project instead.
 - **Grid labelling** ("Label N selected" in Data): select many images (click, Shift, drag), click the button and pick
   a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
-  check that the images really are the same class."
+  check that the images really are the same class." Projects of boxes and classes only; segmentation has no grid labelling.
 - The `?` dialog lists only the shortcuts that work on the page on screen: on Label the letters search the classes, so
   "g d Go to Data" and the other `g` sequences are not listed there (they work on the other pages).
 - Under the file name Label shows "Image 1 of 1,346 · 1,888 × 1,272 px": position and dimensions are separated by a

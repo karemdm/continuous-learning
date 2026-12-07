@@ -14,6 +14,8 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
+import { SHAPE_TYPES } from "../shell/types.js";
+import { wordsFor } from "./shape-words.js";
 import { stateIcon, stateOf, stateText } from "./status-mark.js";
 import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 
@@ -37,8 +39,9 @@ function reducedMotion() {
  * @param {HTMLElement} cell - the list item.
  * @param {Object} image - the image, with its `label` (or null).
  * @param {Map<string, {name: string, color: string}>} classes - the classes by id.
+ * @param {boolean} shaped - the annotation type shown is made of polygons and masks (segmentation).
  */
-function paintClass(cell, image, classes) {
+function paintClass(cell, image, classes, shaped) {
   const item = image.label ? classes.get(image.label.class_id) : undefined;
   cell.querySelector(".thumb-class")?.remove();
   cell.querySelector(".thumb-reference")?.remove();
@@ -60,13 +63,13 @@ function paintClass(cell, image, classes) {
   cell.classList.toggle("has-marks", marked);
   if (marked) {
     const boxes = image.boxes ?? 0;
-    const said = stateText(image);
+    const said = stateText(image, wordsFor(shaped));
     cell.append(
       el(
         "span",
         { class: "thumb-marks", title: said },
         stateIcon(state),
-        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
+        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true" }, icon(shaped ? "polygon" : "box"), el("span", { text: String(boxes) })),
         el("span", { class: "sr-only", text: said }),
       ),
     );
@@ -89,9 +92,10 @@ function paintClass(cell, image, classes) {
  * @param {Object} image - the image as the API gave it.
  * @param {number} index - its position in the grid.
  * @param {Map<string, {name: string, color: string}>} classes - the classes by id (for the class chip).
+ * @param {boolean} shaped - the annotation type shown is segmentation.
  * @returns {HTMLElement} the list item.
  */
-function buildCell(image, index, classes) {
+function buildCell(image, index, classes, shaped) {
   const picture = el("img", {
     class: "thumb-img",
     src: `/api/images/${image.id}/thumb`,
@@ -117,7 +121,7 @@ function buildCell(image, index, classes) {
     el("span", { class: "thumb-check", "aria-hidden": "true" }, icon("check")),
     el("span", { class: "thumb-name", "aria-hidden": "true", text: image.name }),
   );
-  paintClass(cell, image, classes);
+  paintClass(cell, image, classes, shaped);
   return cell;
 }
 
@@ -138,6 +142,7 @@ function buildCell(image, index, classes) {
  */
 export function createImageGrid({ projectId, scope: initialScope = {}, classes: initialClasses = [], signal, onChange, onOpen }) {
   let scope = initialScope;
+  const isShaped = () => SHAPE_TYPES.has(scope.type);  // segmentation: the marks say shapes, not boxes
   /** @type {Object[]} */
   let images = [];
   let total = 0;
@@ -213,7 +218,7 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
   const append = (page) => {
     const fragment = document.createDocumentFragment();
     for (const image of page) {
-      const cell = buildCell(image, images.length, classes);
+      const cell = buildCell(image, images.length, classes, isShaped());
       cell.setAttribute("aria-selected", String(selected.has(image.id)));
       if (images.length >= newFrom) {
         cell.classList.add("is-new");
@@ -491,7 +496,7 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
           if (label && image.reference) {
             image.reference = { ...image.reference, seen: true };  // a person labelled it: it left the evaluation
           }
-          paintClass(cells()[index], image, classes);
+          paintClass(cells()[index], image, classes, isShaped());
         }
       });
     },
@@ -563,7 +568,7 @@ export function createImageGrid({ projectId, scope: initialScope = {}, classes: 
       paintFoot();
       images.forEach((image, index) => {
         if (cells()[index]) {
-          paintClass(cells()[index], image, classes);
+          paintClass(cells()[index], image, classes, isShaped());
         }
       });
     },

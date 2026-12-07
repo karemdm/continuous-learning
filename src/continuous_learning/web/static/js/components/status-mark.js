@@ -33,9 +33,11 @@ export function stateIcon(state) {
 /**
  * Say the state of an image in words: the number of boxes and the state.
  * @param {{boxes?: number, complete?: boolean, absent?: number}} image - the image.
+ * @param {Function} [say] - translates a text key (`wordsFor` of `shape-words.js` gives the shapes of a segmentation
+ *   type instead of boxes).
  * @returns {string} for example "2 boxes, Complete"; "" for an image to label.
  */
-export function stateText(image) {
+export function stateText(image, say = t) {
   const state = stateOf(image);
-  return state === "to_label" ? "" : [t("ui.boxes.count", { count: image.boxes ?? 0 }), t(`ui.status.${state}`)].join(", ");
+  return state === "to_label" ? "" : [say("ui.boxes.count", { count: image.boxes ?? 0 }), say(`ui.status.${state}`)].join(", ");
 }

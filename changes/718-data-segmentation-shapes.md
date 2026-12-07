@@ -1,0 +1,1 @@
+- Data page of a segmentation project: the thumbnails count shapes instead of boxes, the batch class dialog ("Label N selected") that does not apply to regions is gone, and the image that opens in the viewer shows its polygons and masks in their class colours (#718).
