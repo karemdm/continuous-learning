@@ -165,3 +165,89 @@ def test_a_cancel_reports_the_training_as_not_done(detection_contract, tmp_path)
 def test_self_check_passes():
     result = worker.Family({"params": defaults()}).self_check(Session("j1", io.StringIO()))
     assert result["ok"] is True
+
+
+ANOMALY_SOURCE = '''
+from pathlib import Path
+
+import numpy as np
+
+
+class Family:
+    """An anomaly family that writes a hot block in the top left of every map."""
+
+    def __init__(self, spec):
+        self.spec = spec
+
+    def predict(self, session):
+        folder = Path(self.spec["out_dir"]) / "anomaly"
+        folder.mkdir(parents=True, exist_ok=True)
+        for image in self.spec["inputs"]["images"]:
+            grid = np.full((4, 4), 0.1, dtype=np.float16)
+            grid[:2, :2] = 0.9
+            np.save(folder / (image["id"] + ".npy"), grid)
+        return {"skipped": []}
+'''
+
+
+def anomaly_spec(folder):
+    """The ``predict`` spec of an anomaly family whose maps are 0.1 with a 0.9 block in the top left."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "ano_source.py").write_text(ANOMALY_SOURCE, encoding="utf-8")
+    return {
+        "worker": str(folder / "ano_source.py"),
+        "op": "predict",
+        "seed": 0,
+        "params": {},
+        "inputs": {"bank": str(folder / "bank.npz")},
+    }
+
+
+def test_the_manifest_asks_where_the_maps_come_from():
+    family = Families().get("det-derived-regions")
+    assert family.params["properties"]["source"]["enum"] == ["auto", "regions", "anomaly"]
+    assert defaults()["source"] == "auto"
+
+
+def test_an_anomaly_source_gives_one_box_per_blob_above_its_threshold(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 3, start=20)
+    spec = contract.build_spec(
+        tmp_path,
+        defaults(),
+        predict=targets,
+        class_map={"c001": "abnormal"},
+        source=anomaly_spec(tmp_path / "src"),
+        anomaly={"median": 0.1, "threshold": 0.5},
+    )
+    result = worker.Family(spec).fit(contract.session()[0])
+    assert result["trained"] is True and result["skipped"] == [] and result["boxes"] > 0
+    found = contract.read_output(tmp_path, "boxes.jsonl", targets)
+    assert set(found) == {item["id"] for item in targets}
+    for boxes in found.values():
+        assert len(boxes) == 1 and boxes[0].class_id == "c001"
+        assert tuple(boxes[0].bbox) == (0.0, 0.0, 0.5, 0.5) and boxes[0].score > 0.9
+    predict = {**spec, "op": "predict", "out_dir": str(tmp_path / "again" / "out")}
+    predict["inputs"] = {
+        "classes": ["c001", "c002"],
+        "class_map": {"c001": "abnormal"},
+        "source": anomaly_spec(tmp_path / "src"),
+        "anomaly": {"median": 0.1, "threshold": 0.5},
+        "predict": targets,
+    }
+    worker.Family(predict).predict(contract.session()[0])
+    assert contract.read_output(tmp_path / "again", "boxes.jsonl", targets) == found
+
+
+def test_a_map_below_the_threshold_of_its_version_gives_no_box(detection_contract, tmp_path):
+    contract = detection_contract
+    targets = contract.write_images(tmp_path / "predict", 2, start=20)
+    spec = contract.build_spec(
+        tmp_path,
+        defaults(),
+        predict=targets,
+        class_map={"c001": "abnormal"},
+        source=anomaly_spec(tmp_path / "src"),
+        anomaly={"median": 0.1, "threshold": 1.5},  # the hot block (0.9) is under 0.5 of the scale
+    )
+    assert worker.Family(spec).fit(contract.session()[0])["boxes"] == 0

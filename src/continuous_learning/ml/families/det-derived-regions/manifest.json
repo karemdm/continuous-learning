@@ -5,12 +5,12 @@
   "functionality": "detection",
   "approach": "derived",
   "name": {
-    "pt": "Caixas das regiões (derivada de um modelo de regiões)",
-    "en": "Boxes from regions (derived from a region model)"
+    "pt": "Caixas dos mapas (derivada de um modelo de regiões ou de anomalia)",
+    "en": "Boxes from maps (derived from a region or anomaly model)"
   },
   "summary": {
-    "pt": "Tira as caixas dos mapas de um modelo de regiões que o projeto já tem: cada pedaço conectado de uma classe vira uma caixa. Não usa rede nova nem exemplos de caixas para treinar; segue a versão de regiões em que se apoia. Serve para objetos que são manchas.",
-    "en": "Takes the boxes from the maps of a region model the project already has: every connected piece of a class becomes a box. No new network and no box examples to train on; it follows the region version it rests on. Fits objects that are blobs."
+    "pt": "Tira as caixas dos mapas de um modelo que o projeto já tem, de regiões ou de anomalia: cada pedaço conectado de uma classe vira uma caixa (no de anomalia, o que passa do limiar de anomalia). Não usa rede nova nem exemplos de caixas para treinar; segue a versão em que se apoia. Serve para objetos ou defeitos que são manchas.",
+    "en": "Takes the boxes from the maps of a model the project already has, of regions or of anomaly: every connected piece of a class becomes a box (for an anomaly model, what passes its anomaly threshold). No new network and no box examples to train on; it follows the version it rests on. Fits objects or defects that are blobs."
   },
   "extra": "",
   "requires": [
@@ -71,6 +71,23 @@
   "params": {
     "type": "object",
     "properties": {
+      "source": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "regions",
+          "anomaly"
+        ],
+        "default": "auto",
+        "x-label": {
+          "pt": "De onde vêm os mapas",
+          "en": "Where the maps come from"
+        },
+        "x-help": {
+          "pt": "Automático: o modelo de regiões, se o projeto tem um, senão o de anomalia. Num modelo de anomalia, só uma classe de defeito com o mesmo nome de uma classe de caixas dá caixas.",
+          "en": "Automatic: the region model if the project has one, else the anomaly model. With an anomaly model, only a defect class with the same name as a class of the boxes gives boxes."
+        }
+      },
       "region_threshold": {
         "type": "number",
         "minimum": 0.05,

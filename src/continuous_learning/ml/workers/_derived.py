@@ -117,6 +117,25 @@ def label_components(mask: NDArray[np.bool_]) -> tuple[NDArray[np.int32], int]:
     return labels, count
 
 
+def anomaly_plane(values: NDArray[np.float32], median: float, threshold: float) -> NDArray[np.float32]:
+    """Put an anomaly map on the scale of its version: 0 at the median Normal score, 0.5 at the threshold.
+
+    Args:
+        values: the patch scores of one image.
+        median: the median of the Normal scores of the version.
+        threshold: its threshold.
+
+    Returns:
+        float32 values from 0 to 1 (``(value - median) / (2 * (threshold - median))``, clipped); 0 or 1 on
+        either side of the median when the threshold is not above it.
+    """
+    span = 2.0 * (threshold - median)
+    if span <= 0.0:
+        return (values > median).astype(np.float32)
+    result: NDArray[np.float32] = np.clip((values - median) / span, 0.0, 1.0).astype(np.float32)
+    return result
+
+
 def plane_boxes(
     plane: NDArray[np.floating],
     threshold: float,

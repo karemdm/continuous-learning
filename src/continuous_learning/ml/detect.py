@@ -96,7 +96,8 @@ from continuous_learning.ml.box_predictions import (
     read_boxes,
 )
 from continuous_learning.ml.components import Component, Components, Variant, variant_parts
-from continuous_learning.ml.derived import Source, is_derived, open_source
+from continuous_learning.ml.derived import Source, is_derived, kind_of_source, open_source
+from continuous_learning.ml.derived_anomaly import anomaly_source_inputs
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
 from continuous_learning.ml.finetune import (
@@ -419,9 +420,16 @@ def attach_source(
     if not is_derived(choice.family):
         return choice
     recorded: dict[str, Any] = dict((card or {}).get("source") or {})
+    project_dir = images.projects.path_of(project_id)
+    kind = kind_of_source(
+        project_dir,
+        families,
+        str(choice.params.get("source", "auto")),
+        recorded.get("type") if card is not None else None,
+    )
     source = open_source(
         images.projects.get(project_id),
-        images.projects.path_of(project_id),
+        project_dir,
         families,
         components or Components(),
         annotation_type,
@@ -429,6 +437,7 @@ def attach_source(
         choice.device,
         recorded.get("model") if card is not None else None,
         recorded.get("class_map") if card is not None else None,
+        kind,
     )
     require_consent_all(images.projects.workspace.root, source.parts, False)
     return replace(choice, source=source)
@@ -448,6 +457,8 @@ def source_inputs(root: Path, choice: DetectChoice, context: JobContext) -> Json
     source = choice.source
     if source is None:
         return {}
+    if source.scale is not None:
+        return anomaly_source_inputs(root, source, choice.device, context)
     spec_choice = DetectChoice(source.family, source.variant, choice.device, source.params, source.parts)
     component = component_specs(root, spec_choice, False, context)
     inputs: JsonObject = {"classes": source.classes, "weights": str(source.weights)}

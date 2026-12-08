@@ -1,18 +1,21 @@
 # det-derived-regions
 
-Boxes from the maps of a region model, without a new network. A project that already has a version of a region
-family (`sem-*`, segmentation type) can offer boxes for its blobs: every connected piece of a class becomes a
-box. Experimental: it is as good as the regions it rests on, and a box covers a blob, not an object that is
+Boxes from the maps of a region or an anomaly model, without a new network. A project that already has a version
+of a region family (`sem-*`, segmentation type) or of an anomaly family (`ano-*`) can offer boxes for its blobs:
+every connected piece of a class becomes a box. Experimental: it is as good as the regions it rests on, and a box covers a blob, not an object that is
 many pieces or a piece shared by two objects.
 
 ## Method
 
-1. **Source.** The current version of the segmentation type, or else its newest version of a region family.
-   The version of boxes records it (`source`: version, family, variant and the class map) and inherits its
+1. **Source.** The current version of the segmentation type, or else its newest version of a region family; when
+   there is none (or the parameter `source` is `anomaly`) the current version of the anomaly type, or else its
+   newest one with a threshold. The version of boxes records it (`source`: version, family, variant and the class map) and inherits its
    licences.
-2. **Classes.** A class of the boxes is derived from the region class of the same name (ignoring case); a
-   class with no namesake gets no box.
-3. **Maps.** The source family predicts the images; its probability plane of each mapped class is cut at
+2. **Classes.** A class of the boxes is derived from the region class of the same name (ignoring case), or, for
+   an anomaly version, from the defect class of the same name (never the class Normal); a class with no namesake
+   gets no box.
+3. **Maps.** The source family predicts the images; its probability plane of each mapped class (for an anomaly
+   version, its patch map on the scale of its score map, 0.5 at its threshold) is cut at
    `region_threshold`, optionally cleaned (`morphology`: opening drops specks, closing fills small gaps) and
    its 4-connected components are labelled.
 4. **Boxes.** A component covering less than `min_area` of the image (0.1% by default) is left out; each other

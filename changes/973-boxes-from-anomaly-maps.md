@@ -1,0 +1,1 @@
+- Detection: `det-derived-regions` can follow an anomaly version too: the patch map of the version, put on the scale of its score map (0.5 at its threshold), is cut into boxes for the defect class of the same name; the new parameter `source` chooses regions or anomaly (automatic by default), and the version records its source (#973).
