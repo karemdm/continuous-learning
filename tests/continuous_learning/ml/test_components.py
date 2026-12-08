@@ -301,7 +301,10 @@ def bad(kit, change):
         (lambda d: d["variants"][0].update(default_for=["tpu"]), "variants.0.default_for"),
         (lambda d: d["variants"][0]["weights"].update(revision="main"), "variants.0.weights.revision"),
         (lambda d: d["variants"][0]["weights"].update(sha256="xyz"), "variants.0.weights.sha256"),
-        (lambda d: d["variants"][0]["weights"].update(direct="http://host/file"), "variants.0.weights.direct"),
+        (
+            lambda d: d["variants"][0]["weights"].update(direct="http://host/file"),
+            "variants.0.weights.direct",
+        ),
         (lambda d: d["variants"][0]["weights"].update(bytes=0), "variants.0.weights.bytes"),
         (lambda d: d["variants"][0]["weights"].update(file="../m.bin"), "variants.0.weights.file"),
         (lambda d: d["variants"][0].update(weights="x"), "variants.0.weights"),
