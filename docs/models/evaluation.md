@@ -126,7 +126,7 @@ measure.
 
 #### Detection
 
-A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only, the same rules as above):
+A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, NumPy only, the same rules as above):
 
 - **Matching and AP** follow the COCO evaluation (`ml/box_matching.py`): per image and class the predictions are taken
   from the best score down and each takes the free reference box with the highest IoU if it reaches the threshold, so a
@@ -163,7 +163,7 @@ A detector is measured on the reference boxes (`ml/measure_boxes.py`, NumPy only
 
 #### Instance segmentation
 
-An instance segmentation model is measured on the reference masks (`ml/measure_masks.py`, NumPy only, the same rules as
+An instance segmentation model is measured on the reference masks (`ml/measure/measure_masks.py`, NumPy only, the same rules as
 detection):
 
 - **Matching and AP** are those of boxes with the IoU of the pixels (`ml/mask_matching.py`): per image and class the
@@ -183,7 +183,7 @@ detection):
 #### Semantic segmentation
 
 The measure follows the **output of the model**, not the type of the project: a model that answers `instance_masks` is
-measured as above, one that answers `region_probs` is measured on regions (`ml/measure_regions.py`, NumPy only). A
+measured as above, one that answers `region_probs` is measured on regions (`ml/measure/measure_regions.py`, NumPy only). A
 project of objects (polygons and masks) gives the reference of regions as the union of the objects of each class
 (`reference_from_objects`; where two classes overlap, the later class takes the pixel).
 
@@ -231,7 +231,7 @@ two versions of a type, whatever their families, can be compared on **the same i
 - A version made before the answers were kept cannot be compared (`models_not_comparable`).
 - The verdict never promotes anything: a person makes a version current.
 
-**Boxes** (`ml/compare_boxes.py`). The same verdict on **mAP50** (IoU 0.5 only):
+**Boxes** (`ml/measure/compare_boxes.py`). The same verdict on **mAP50** (IoU 0.5 only):
 
 - The common images are capped to the frozen, stratified subset of the measure (at most 300, picked by a hash of the
   id); the result says on how many of the common images it was computed (`subset`).
@@ -252,7 +252,7 @@ two versions of a type, whatever their families, can be compared on **the same i
   answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
   answers 202 with the job when it does not end within 2 s.
 
-**Segmentation** (`ml/compare_segment.py`). The same paired group bootstrap, chosen by the output of the two
+**Segmentation** (`ml/measure/compare_segment.py`). The same paired group bootstrap, chosen by the output of the two
 versions, which must be the same (`models_not_comparable`, reason `different_output`, otherwise):
 
 - **Separate objects** (`instance_masks`): the difference of the **mask mAP50** (mask IoU 0.5). A version keeps with

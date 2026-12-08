@@ -1,7 +1,8 @@
 """Compare two versions of segmentation on the same reference images: is B better than A? (NumPy only).
 
-It is the segmentation counterpart of ``ml/compare_boxes.py`` and follows its rules. The model output decides
-the measure, as in Measure (``ml/segment_measure.py``), and both versions must give the same output:
+It is the segmentation counterpart of ``ml/measure/compare_boxes.py`` and follows its rules. The model
+output decides the measure, as in Measure (``ml/segment_measure.py``), and both versions must give the same
+output:
 
 - ``instance_masks``: the primary figure is the **mask mAP50** of B minus A (mask IoU 0.5). The versions kept
   the score of each prediction and the reference mask it was matched to (``measure_matches.json``), so the
@@ -44,8 +45,9 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.box_matching import ClassMatches
-from continuous_learning.ml.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
-from continuous_learning.ml.compare_boxes import (
+from continuous_learning.ml.finetune import version_card
+from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
+from continuous_learning.ml.measure.compare_boxes import (
     APPROXIMATE_BELOW,
     DISCORDANT_FLOOR,
     Found,
@@ -55,17 +57,16 @@ from continuous_learning.ml.compare_boxes import (
     point_ap,
     recall_of,
 )
-from continuous_learning.ml.finetune import version_card
-from continuous_learning.ml.measure import FLOOR_PER_CLASS, RESAMPLES, SEED, number
-from continuous_learning.ml.measure_boxes import (
+from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED, number
+from continuous_learning.ml.measure.measure_boxes import (
     SMALL_CLASS,
     SMALL_TOTAL,
     bootstrap_weights,
     counts_at,
     resampled_ap,
 )
-from continuous_learning.ml.measure_masks import MaskIndex, MaskLabel
-from continuous_learning.ml.measure_regions import (
+from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel
+from continuous_learning.ml.measure.measure_regions import (
     BACKGROUND,
     SMALL_PIXELS,
     ClassMap,

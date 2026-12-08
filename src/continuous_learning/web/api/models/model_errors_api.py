@@ -9,10 +9,10 @@ from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.ml import detect
 from continuous_learning.ml.box_errors import errors_page
 from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
-from continuous_learning.ml.compare_boxes import saved_threshold
 from continuous_learning.ml.finetune import (
     version_card,
 )
+from continuous_learning.ml.measure.compare_boxes import saved_threshold
 from continuous_learning.ml.versions import (
     read_answers,
     record_reference_look,

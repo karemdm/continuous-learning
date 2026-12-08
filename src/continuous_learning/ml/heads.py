@@ -39,7 +39,8 @@ Levels of one answer (never a percentage):
   at least 25 answers, all right, or 42 with one wrong, back a Likely threshold. The same constants hold for
   boxes (``box_levels.py``) and anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT`` examples
   the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The real share
-  of right answers among the Likely ones is always measured on the reference labels (``ml/measure.py``).
+  of right answers among the Likely ones is always measured on the reference labels
+  (``ml/measure/measure.py``).
 - ``uncertain``: everything else. Without a leave-one-out (a class with a single example) every answer is
   uncertain.
 

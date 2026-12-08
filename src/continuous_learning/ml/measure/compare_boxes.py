@@ -1,6 +1,6 @@
 """Compare two versions of boxes on the same reference images: is B better than A on mAP50? (NumPy only).
 
-It is the detection counterpart of ``ml/compare.py`` and follows the same rules:
+It is the detection counterpart of ``ml/measure/compare.py`` and follows the same rules:
 
 - **Common images**: the reference images still in the evaluation that **both** versions answered, capped to
   the frozen, stratified subset of Measure (``evaluation_subset``, at most ``SUBSET_CAP`` images, picked by a
@@ -40,9 +40,22 @@ from continuous_learning.ml.box_matching import (
     interpolated_ap,
     match_dataset,
 )
-from continuous_learning.ml.compare import BETTER, NO_CLEAR_DIFFERENCE, NOT_ENOUGH_DATA, WORSE, verdict_of
-from continuous_learning.ml.measure import FLOOR_PER_CLASS, RESAMPLES, SEED, estimate, interval, number
-from continuous_learning.ml.measure_boxes import (
+from continuous_learning.ml.measure.compare import (
+    BETTER,
+    NO_CLEAR_DIFFERENCE,
+    NOT_ENOUGH_DATA,
+    WORSE,
+    verdict_of,
+)
+from continuous_learning.ml.measure.measure import (
+    FLOOR_PER_CLASS,
+    RESAMPLES,
+    SEED,
+    estimate,
+    interval,
+    number,
+)
+from continuous_learning.ml.measure.measure_boxes import (
     DEFAULT_SCORE_THRESHOLD,
     SMALL_CLASS,
     SMALL_TOTAL,

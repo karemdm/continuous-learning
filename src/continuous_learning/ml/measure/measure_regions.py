@@ -1,6 +1,6 @@
 """Measure a semantic segmentation model on the reference regions: mIoU, Dice and per-class IoU (NumPy only).
 
-It is the semantic counterpart of ``ml/measure_masks.py`` and keeps the rules of the other measures:
+It is the semantic counterpart of ``ml/measure/measure_masks.py`` and keeps the rules of the other measures:
 
 - A reference and an answer are **class maps** ``(height, width)``: the index of a class in ``classes``
   for each pixel, or ``BACKGROUND`` (-1) where no class is. The answer of a model that gives probabilities
@@ -41,7 +41,7 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.mask_matching import MaskReference
-from continuous_learning.ml.measure import (
+from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     MEASURED,
     NO_REFERENCE,
@@ -52,7 +52,7 @@ from continuous_learning.ml.measure import (
     interval,
     number,
 )
-from continuous_learning.ml.measure_boxes import (
+from continuous_learning.ml.measure.measure_boxes import (
     REFERENCE,
     SMALL_CLASS,
     SOURCES,
@@ -60,7 +60,7 @@ from continuous_learning.ml.measure_boxes import (
     bootstrap_weights,
     evaluation_subset,
 )
-from continuous_learning.ml.measure_masks import MaskIndex
+from continuous_learning.ml.measure.measure_masks import MaskIndex
 
 ClassMap = NDArray[np.int64]
 BACKGROUND = -1

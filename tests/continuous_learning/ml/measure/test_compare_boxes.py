@@ -3,8 +3,8 @@ import random
 import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
-from continuous_learning.ml import compare_boxes as cb
 from continuous_learning.ml.box_matching import ImageBoxes, Reference
+from continuous_learning.ml.measure import compare_boxes as cb
 
 RIGHT = [0.0, 0.0, 10.0, 10.0]
 WRONG = [50.0, 50.0, 60.0, 60.0]

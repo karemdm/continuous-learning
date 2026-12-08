@@ -23,7 +23,7 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.box_matching import ClassMatches, ImageBoxes, iou_matrix, match_dataset
-from continuous_learning.ml.measure_boxes import image_matches
+from continuous_learning.ml.measure.measure_boxes import image_matches
 
 EXTRA = "extra"
 DUPLICATE = "duplicate"

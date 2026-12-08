@@ -1,7 +1,7 @@
 """Measure an instance segmentation model on the reference masks: mask mAP50 with a 95% interval (NumPy only).
 
-It is the instance segmentation counterpart of ``ml/measure_boxes.py`` and keeps its rules; only the IoU is
-the one of the pixels (``ml/mask_matching.py``):
+It is the instance segmentation counterpart of ``ml/measure/measure_boxes.py`` and keeps its rules; only the
+IoU is the one of the pixels (``ml/mask_matching.py``):
 
 - The primary figure is **mask mAP50**: the mean over classes of the AP at mask IoU 0.5 (COCO rules: 101
   recall points, the precision envelope, a reference mask matched once). Recall and precision are given at
@@ -27,7 +27,7 @@ import numpy as np
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.box_matching import MAX_DETECTIONS, UNMATCHED, summarize
 from continuous_learning.ml.mask_matching import ImageMasks, MaskMatches, match_masks
-from continuous_learning.ml.measure import (
+from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     MEASURED,
     NO_REFERENCE,
@@ -38,7 +38,7 @@ from continuous_learning.ml.measure import (
     interval,
     number,
 )
-from continuous_learning.ml.measure_boxes import (
+from continuous_learning.ml.measure.measure_boxes import (
     CHECK_SET,
     CROSS_VALIDATION,
     DEFAULT_SCORE_THRESHOLD,

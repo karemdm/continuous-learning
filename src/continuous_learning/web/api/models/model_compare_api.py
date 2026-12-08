@@ -12,8 +12,12 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly_learn import normal_class
 from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
-from continuous_learning.ml.compare import compare_versions
-from continuous_learning.ml.compare_boxes_cache import (
+from continuous_learning.ml.finetune import (
+    open_entries,
+)
+from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.measure.compare import compare_versions
+from continuous_learning.ml.measure.compare_boxes_cache import (
     BUDGET_SECONDS,
     COMPARE_JOB,
     box_sides,
@@ -21,11 +25,7 @@ from continuous_learning.ml.compare_boxes_cache import (
     read_cached,
     run_compare,
 )
-from continuous_learning.ml.compare_segment import compare_segment
-from continuous_learning.ml.finetune import (
-    open_entries,
-)
-from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.measure.compare_segment import compare_segment
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.labels.labels_api import LabelsDep
@@ -66,11 +66,11 @@ def compare(
     Returns:
         Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
         anomaly type, ``ml/anomaly/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
-        ``ml/compare_segment.py``), the difference of
+        ``ml/measure/compare_segment.py``), the difference of
         the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
-        (``ml/compare.py``, ``ml/compare_boxes.py``); 202 ``{job}`` while a comparison of boxes runs; 404
-        ``model_not_found``; 409 ``models_not_comparable``.
+        (``ml/measure/compare.py``, ``ml/measure/compare_boxes.py``); 202 ``{job}`` while a comparison of
+        boxes runs; 404 ``model_not_found``; 409 ``models_not_comparable``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)

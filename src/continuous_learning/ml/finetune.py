@@ -69,7 +69,7 @@ from continuous_learning.ml.heads import (
     finite_or_none,
     margin_calibration,
 )
-from continuous_learning.ml.measure import measure
+from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.models import read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.protocol import EPOCH, PROTOCOL_VERSION, Message
 from continuous_learning.ml.runner import Limits, run_worker
@@ -413,7 +413,7 @@ def measure_answers(
         groups: image id to near-duplicate group.
 
     Returns:
-        The measure of ``ml/measure.py`` with ``without_answer``: reference images that got no answer.
+        The measure of ``ml/measure/measure.py`` with ``without_answer``: reference images that got no answer.
     """
     truth, answered, levels, group_ids = [], [], [], []
     reference_total = 0

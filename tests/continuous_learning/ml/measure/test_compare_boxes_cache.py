@@ -1,7 +1,12 @@
 import inspect
 
-from continuous_learning.ml import compare, compare_boxes, compare_boxes_cache
-from continuous_learning.ml.compare_boxes_cache import compare_key, compare_path, read_cached, write_cached
+from continuous_learning.ml.measure import compare, compare_boxes, compare_boxes_cache
+from continuous_learning.ml.measure.compare_boxes_cache import (
+    compare_key,
+    compare_path,
+    read_cached,
+    write_cached,
+)
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import write_answers
 

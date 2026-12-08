@@ -4,8 +4,8 @@ import pytest
 from tests.continuous_learning.ml.test_mask_matching import rect
 
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference
-from continuous_learning.ml.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
-from continuous_learning.ml.measure_masks import (
+from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
+from continuous_learning.ml.measure.measure_masks import (
     CHECK_SET,
     MaskIndex,
     MaskLabel,

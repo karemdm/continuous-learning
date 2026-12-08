@@ -45,7 +45,7 @@ from continuous_learning.ml.heads import (
     UNCERTAIN,
     wilson_lower,
 )
-from continuous_learning.ml.measure import (
+from continuous_learning.ml.measure.measure import (
     MEASURED,
     NO_REFERENCE,
     NOT_ENOUGH_DATA,
