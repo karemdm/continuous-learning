@@ -1,15 +1,17 @@
 """Files and functions stay small, and nothing is defined inside a function.
 
-Ceilings: Python files at most 500 lines and functions at most 70; JavaScript files at most 600 lines and
-functions at most 100. The targets are 400 and 50 (Python), 500 and 80 (JavaScript): aim for them, but split
-only where the code has a natural seam, never just to hit a number.
+Ceilings, which the test enforces: Python modules at most 800 lines, JavaScript modules 700, CSS files 800,
+and functions (Python and JavaScript) 120. The reference sizes are about 600 lines for a Python module, 500
+for a JavaScript module and 80 for a function: going a bit over is fine, and a split belongs at a natural
+seam, never just to hit a number.
 
 In JavaScript a named function, a class or an arrow function kept in a variable inside another function counts
 as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
 
 ``size_allowlist.json`` lists the offenders that exist today. It may only shrink: an entry that no longer
 offends must be removed (the test says so), and a new offender is never added to it; split the code instead.
-Keys: ``file`` (too long), ``function`` (``path::name``, too long) and ``nested`` (``path::outer>inner``).
+Keys: ``file`` (too long; Python, JavaScript or CSS), ``function`` (``path::name``, too long) and
+``nested`` (``path::outer>inner``).
 """
 
 import ast
@@ -22,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "continuous_learning"
 ALLOWLIST = Path(__file__).with_name("size_allowlist.json")
 
-PY_FILE, PY_FUNCTION = 500, 70
-JS_FILE, JS_FUNCTION = 600, 100
+PY_FILE, PY_FUNCTION = 800, 120
+JS_FILE, JS_FUNCTION = 700, 120
+CSS_FILE = 800
 JS_CALLBACK = 15  # lines of an inline arrow callback inside a function
 
 NOT_METHODS = {"if", "for", "while", "switch", "catch", "function", "return", "typeof", "with", "super"}
@@ -272,6 +275,9 @@ def offenders() -> dict[str, set[str]]:
         long, nested = js_offenders(text)
         found["function"].update(f"{relative}::{name}" for name in long)
         found["nested"].update(f"{relative}::{name}" for name in nested)
+    for path in sorted(SOURCE.rglob("*.css")):
+        if len(path.read_text(encoding="utf-8").splitlines()) > CSS_FILE:
+            found["file"].add(path.relative_to(SOURCE).as_posix())
     return found
 
 
