@@ -18,8 +18,13 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import auto_learn, detect
-from continuous_learning.ml.auto_learn import (
+from continuous_learning.ml import detect
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.embeddings.embed import EMBED
+from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.learning import auto_learn
+from continuous_learning.ml.learning.auto_learn import (
     COOLDOWN,
     DEFAULT_EVERY,
     MIN_BOX_SUPPORT,
@@ -30,11 +35,7 @@ from continuous_learning.ml.auto_learn import (
     read_auto_learn,
     write_auto_learn,
 )
-from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.embeddings.embed import EMBED
-from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.learn import LEARN
+from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.versions import list_runs, read_current, write_current
 from continuous_learning.projects.classes import Classes

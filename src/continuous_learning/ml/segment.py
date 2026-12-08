@@ -90,7 +90,7 @@ from continuous_learning.ml.finetune import (
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.learn import OBJECTS_UNIT, LearnState
+from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks
 from continuous_learning.ml.mask_predictions import (

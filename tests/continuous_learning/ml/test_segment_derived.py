@@ -18,16 +18,16 @@ from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml import finetune, segment
-from continuous_learning.ml.auto_learn import (
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.learning.auto_learn import (
     MIN_BOX_SUPPORT,
     AutoLearn,
     AutoLearnSetting,
     AutoMemory,
     write_auto_learn,
 )
-from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segment_derived import boxes_of, derives, is_stale, read_source, source_ready

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt
 from continuous_learning.core.errors import AppError
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
-from continuous_learning.ml.auto_learn import (
+from continuous_learning.ml.learning.auto_learn import (
     DEFAULT_EVERY,
     MAX_EVERY,
     MIN_EVERY,

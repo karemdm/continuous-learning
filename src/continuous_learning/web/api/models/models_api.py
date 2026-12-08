@@ -27,10 +27,10 @@ from continuous_learning.ml.finetune import (
     version_card,
 )
 from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
-from continuous_learning.ml.rounds import round_stats
 from continuous_learning.ml.versions import (
     list_runs,
     read_answers,
@@ -250,7 +250,8 @@ def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> R
     Returns:
         ``{rounds}``: per version ``{model, accepted, corrected, reviewed, fraction, strategy}`` (the
         strategy of the order that round suggested, ``explore`` or ``refine``); empty for a type whose label
-        is not the class of the whole image. Batch accepts and rejections are not counted (``ml/rounds.py``).
+        is not the class of the whole image. Batch accepts and rejections are not counted
+        (``ml/learning/rounds.py``).
     """
     try:
         origins = labels.reviewed_origins(project_id, annotation_type)

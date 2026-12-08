@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.images import Images
@@ -15,7 +14,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.classes.review import rejected_classes
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.models import read_card
+from continuous_learning.ml.learning.likely import likely_calibration
 from continuous_learning.web.api.labels.labels_api import LabelsDep
 from continuous_learning.web.api.labels.mask_suggestions import (
     live_masks,
@@ -35,7 +34,7 @@ SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES  # the types whose suggestions a scope can
 
 
 def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
-    """Read the calibration of Likely of a version of boxes.
+    """Give the calibration of Likely of a version of boxes, as the screen shows it.
 
     Args:
         project_dir: the project folder.
@@ -44,22 +43,8 @@ def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
     Returns:
         Its status and what is missing; None without a version or a calibration on its card.
     """
-    if number is None:
-        return None
-    try:
-        card = read_card(project_dir, number)
-    except AppError:
-        return None
-    found = card.get("levels", {}).get("likely")
-    if not isinstance(found, dict) or not isinstance(found.get("status"), str):
-        return None
-    more = found.get("more_images")
-    left = found.get("images_left")
-    return BoxLikelyOut(
-        status=found["status"],
-        more_images=more if isinstance(more, int) else None,
-        images_left=left if isinstance(left, int) else None,
-    )
+    found = likely_calibration(project_dir, number)
+    return None if found is None else BoxLikelyOut(**found)
 
 
 def live_suggestion(record: LabelRecord, include_reference: bool = True) -> dict[str, Any] | None:

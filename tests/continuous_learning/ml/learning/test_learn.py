@@ -19,7 +19,6 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import learn as learn_module
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.embeddings.embed import choose_extractor
@@ -27,7 +26,8 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
 from continuous_learning.ml.embeddings.ranking import REASONS
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.learn import (
+from continuous_learning.ml.learning import learn as learn_module
+from continuous_learning.ml.learning.learn import (
     FAMILY_ID,
     LEARN,
     MemoryFamily,
