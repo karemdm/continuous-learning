@@ -1311,6 +1311,7 @@
   "ui.components.name.owl": "Detecção por exemplo (OWLv2)",
   "ui.components.name.rfdetr": "RF-DETR",
   "ui.components.name.maskrcnn": "Fine-tuning de objetos (Mask R-CNN)",
+  "ui.components.name.winclip": "Anomalias com CLIP (WinCLIP)",
   "ui.components.name.segtrain": "Fine-tuning de regiões (U-Net)",
   "ui.components.env.title": "Ambiente dos modelos",
   "ui.components.env.help": "O lugar onde os modelos rodam. Quando o app o gerencia, você pode reconstruí-lo ou apagá-lo aqui.",

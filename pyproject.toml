@@ -64,6 +64,8 @@ segtrain = ["torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safe
 dfine = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
 # OWLv2 (detector component that matches by example): the network of transformers, no text tower used
 owl = ["torch>=2.2", "transformers>=5.9,<6"]
+# OpenCLIP (WinCLIP anomaly family): the CLIP model and its tokenizer
+winclip = ["torch>=2.2", "torchvision>=0.17", "timm>=1.0", "open_clip_torch>=2.24", "safetensors>=0.4"]
 dev = [
     "pytest>=8",
     "pytest-cov>=5",

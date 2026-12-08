@@ -1,0 +1,47 @@
+{
+  "component_version": 1,
+  "id": "openclip",
+  "kind": "backbone",
+  "name": {"pt": "OpenCLIP", "en": "OpenCLIP"},
+  "extra": "winclip",
+  "requires": ["torch", "open_clip"],
+  "worker": "../workers/backbone.py",
+  "licence": {
+    "code": "MIT",
+    "weights": "MIT",
+    "source": "https://huggingface.co/laion/CLIP-ViT-B-16-laion2B-s34B-b88K",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bicubic",
+    "size": 224,
+    "sizes": [224],
+    "multiple_of": 16,
+    "mean": [0.48145466, 0.4578275, 0.40821073],
+    "std": [0.26862954, 0.26130258, 0.27577711]
+  },
+  "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "vitb16",
+      "alias": "openclip-b16",
+      "label": "ViT-B/16 (LAION-2B)",
+      "model": "ViT-B-16",
+      "dim": 512,
+      "params_m": 150,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 1, "mps": 2, "cuda": 4},
+      "weights": {
+        "file": "open_clip_model.safetensors",
+        "repo": "laion/CLIP-ViT-B-16-laion2B-s34B-b88K",
+        "revision": "7288da5a0d6f0b51c4a2b27c624837a9236d0112",
+        "sha256": "3f25d29d3cc74e1d25d47e0593b4dd0864ced1e9b4d8e486a247ca4502f227f1",
+        "bytes": 598516980,
+        "licence": "MIT"
+      }
+    }
+  ]
+}

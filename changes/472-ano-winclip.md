@@ -1,0 +1,1 @@
+- Anomaly: new family `ano-winclip` (WinCLIP): CLIP compares windows of the image with sentences that describe the normal and the defective object, so it works with no Normal image, and also with the windows of 1, 2 or 4 Normal images; a family may declare `needs.min_per_class` 0 and the anomaly learning then does not ask for a Normal image; new extra `winclip` (OpenCLIP) (#472).
