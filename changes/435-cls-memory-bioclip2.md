@@ -1,0 +1,1 @@
+- BioCLIP memory family (#435): `cls-memory-bioclip2` learns from examples on the image tower of BioCLIP (ViT-B/16, the default on CPU) or BioCLIP 2 (ViT-L/14, the default on CUDA), MIT, for biological images only; experimental. The backbone worker builds OpenCLIP image towers (new `open_clip_torch` in the `ml` extra).
