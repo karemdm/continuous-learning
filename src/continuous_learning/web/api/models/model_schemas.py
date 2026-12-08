@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from continuous_learning.ml.devices import AUTO
+from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.ml.finetune import (
     DEFAULT_FAMILY,
 )

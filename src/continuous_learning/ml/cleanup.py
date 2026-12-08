@@ -25,11 +25,11 @@ from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER
 from continuous_learning.ml.delete import folder_bytes
 from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
-from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.weights import PART, WEIGHTS_FOLDER
 
 FLOAT_BYTES = 4  # a vector is float32
 WEIGHTS_NAME = re.compile(r"^(?P<network>.+)-[0-9a-f]{8}(?:\.[^.]+)?$")

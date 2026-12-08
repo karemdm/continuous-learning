@@ -1,12 +1,11 @@
 """Weights of the components: downloaded once, only with consent, verified, cached under the workspace.
 
-A weights file is downloaded only when it is in a component's catalogue (``ml/components.py``: repository,
-pinned revision, SHA-256, size) **and** the person agreed (``consent``). Without consent a job is refused
-before it is queued with ``weights_consent_required``, whose params carry the size and the licence so the
-interface can ask. The download is streamed to ``<file>.part`` next to the target, hashed on the way, and
-moved into place only when the size and the SHA-256 match; otherwise it is deleted
-(``weights_checksum_mismatch``).
-A cancel stops between two chunks and deletes the partial file.
+A weights file is downloaded only when it is in a component's catalogue (``ml/catalog/components.py``:
+repository, pinned revision, SHA-256, size) **and** the person agreed (``consent``). Without consent a job
+is refused before it is queued with ``weights_consent_required``, whose params carry the size and the
+licence so the interface can ask. The download is streamed to ``<file>.part`` next to the target, hashed on
+the way, and moved into place only when the size and the SHA-256 match; otherwise it is deleted
+(``weights_checksum_mismatch``). A cancel stops between two chunks and deletes the partial file.
 
 Cache: ``<workspace>/cache/weights/<component>-<variant>-<sha256[:8]><suffix>`` (one short flat name: Windows
 limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``.
@@ -22,7 +21,7 @@ from pathlib import Path
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
-from continuous_learning.ml.components import Component, Variant
+from continuous_learning.ml.catalog.components import Component, Variant
 
 WEIGHTS_FOLDER = Path("cache") / "weights"
 HUB = "https://huggingface.co"

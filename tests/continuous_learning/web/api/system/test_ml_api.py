@@ -3,8 +3,9 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from continuous_learning.ml import envs, extras, install
-from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.catalog import extras, install
+from continuous_learning.ml.envs import envs
+from continuous_learning.ml.envs.devices import Device, Probe
 
 WAIT = 30
 

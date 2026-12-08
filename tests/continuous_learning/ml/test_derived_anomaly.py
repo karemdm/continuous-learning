@@ -4,9 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from continuous_learning.ml import derived_anomaly
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.derived import Source
-from continuous_learning.ml.families import Families
 
 
 def source(family_id="ano-anomalydino", variant_id="vits14", component="dinov2", inner="vits14"):

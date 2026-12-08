@@ -13,10 +13,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.weights import ensure_weights
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.sam_cache import SamCache
-from continuous_learning.ml.weights import ensure_weights
 
 WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"fake": True}

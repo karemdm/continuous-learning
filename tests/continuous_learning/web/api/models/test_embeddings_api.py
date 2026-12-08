@@ -2,8 +2,8 @@ import sys
 import time
 from pathlib import Path
 
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import Probe, core_cpu
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.envs.devices import Probe, core_cpu
 
 WAIT = 60
 

@@ -26,9 +26,9 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import DerivedSourceMissing, FamilyNotFound, ModelNotFound
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.components import Component, Components, Variant, variant_parts
-from continuous_learning.ml.devices import Probe
-from continuous_learning.ml.families import Families, Family, check_ready
+from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.families import Families, Family, check_ready
+from continuous_learning.ml.envs.devices import Probe
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.models import list_cards, version_dir
 from continuous_learning.ml.versions import read_current

@@ -15,9 +15,8 @@ from continuous_learning.core.errors_ml import (
     FamilyRequiresGpu,
     MlPythonUnavailable,
 )
-from continuous_learning.ml import families as families_module
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.families import (
+from continuous_learning.ml.catalog import families as families_module
+from continuous_learning.ml.catalog.families import (
     FAMILIES_DIR,
     Families,
     ManifestError,
@@ -28,6 +27,7 @@ from continuous_learning.ml.families import (
     resolve_params,
     validate_manifest,
 )
+from continuous_learning.ml.envs.devices import Device, Probe
 
 FAKE = FAMILIES_DIR / "fake-memory"
 MANIFEST = json.loads((FAKE / "manifest.json").read_text(encoding="utf-8"))

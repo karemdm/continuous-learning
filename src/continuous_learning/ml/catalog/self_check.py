@@ -15,8 +15,14 @@ from typing import Any
 
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.runner import Limits, run_worker
 

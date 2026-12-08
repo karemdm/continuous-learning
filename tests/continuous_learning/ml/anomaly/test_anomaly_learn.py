@@ -29,8 +29,8 @@ from continuous_learning.ml.anomaly.anomaly_learn import (
     submit_learn,
 )
 from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.versions import list_runs, read_answers, read_order
 from continuous_learning.projects.classes import Classes

@@ -8,10 +8,10 @@ import pytest
 from continuous_learning.core.errors_ml import DeviceUnavailable, FamilyNotFound, FamilyParamsInvalid
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import FAMILIES_DIR, Families, load_manifest
+from continuous_learning.ml.catalog.families import FAMILIES_DIR, Families, load_manifest
+from continuous_learning.ml.catalog.self_check import build_spec, run_dir, submit_self_check
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.self_check import build_spec, run_dir, submit_self_check
 
 WAIT = 30
 FAST = Limits(heartbeat=10.0, cancel_grace=2.0, exit_grace=5.0, poll=0.02)

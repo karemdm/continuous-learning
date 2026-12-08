@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.ml import env_files, envs, uninstall
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.envs import EnvState, env_dir, venv_python, write_state
-from continuous_learning.ml.install import PipRun
+from continuous_learning.ml.catalog import uninstall
+from continuous_learning.ml.catalog.install import PipRun
+from continuous_learning.ml.envs import env_files, envs
+from continuous_learning.ml.envs.devices import Device, Probe
+from continuous_learning.ml.envs.envs import EnvState, env_dir, venv_python, write_state
 
 WAIT = 30
 CPU = Device("cpu", "cpu", "x", None, 4)

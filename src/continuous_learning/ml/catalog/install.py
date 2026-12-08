@@ -1,11 +1,12 @@
 """Install the packages of an extra (``sam``, ``ml``...) in the ML Python, as a job (``ml_install_extra``).
 
-A family whose modules the ML Python lacks is ``needs_extra`` (``ml/families.py``). The person can install the
-extra from the Models screen, after agreeing to what is installed: the job runs ``pip install`` with the
-requirements the table of ``ml/extras.py`` lists for that extra (the same as ``pyproject.toml``) with the ML
-Python, then asks the device probe again so the family can be chosen without restarting the application. It
-never reads or writes anything of the workspace except the pip cache of the application and, when the ML
-Python is the environment the application manages (``ml/envs.py``), its ``state.json``.
+A family whose modules the ML Python lacks is ``needs_extra`` (``ml/catalog/families.py``). The person can
+install the extra from the Models screen, after agreeing to what is installed: the job runs ``pip install``
+with the requirements the table of ``ml/catalog/extras.py`` lists for that extra (the same as
+``pyproject.toml``) with the ML Python, then asks the device probe again so the family can be chosen without
+restarting the application. It never reads or writes anything of the workspace except the pip cache of the
+application and, when the ML Python is the environment the application manages (``ml/envs/envs.py``), its
+``state.json``.
 
 In the managed environment pip also gets the torch index chosen for the device when it was made
 (``--extra-index-url``), and the extra is recorded in its state once installed. Any other ML Python must be a
@@ -42,10 +43,10 @@ from continuous_learning.core.errors_install import (
 from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, DeviceProbe
-from continuous_learning.ml.envs import env_dir, install_target, record_extra
-from continuous_learning.ml.extras import extra_requirements
-from continuous_learning.ml.families import Family
+from continuous_learning.ml.catalog.extras import extra_requirements
+from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe
+from continuous_learning.ml.envs.envs import env_dir, install_target, record_extra
 from continuous_learning.ml.runner import CREATION_FLAGS, mask_secrets
 
 LOGGER = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ def can_install(family: Family) -> bool:
         family: the family.
 
     Returns:
-        True when the family names an extra the table of ``ml/extras.py`` lists.
+        True when the family names an extra the table of ``ml/catalog/extras.py`` lists.
     """
     return bool(family.extra) and bool(extra_requirements(family.extra))
 

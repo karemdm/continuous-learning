@@ -23,7 +23,7 @@ from continuous_learning.data.examples import (
     submit_example_download,
     validate_example,
 )
-from continuous_learning.ml.weights import DownloadCancelled
+from continuous_learning.ml.catalog.weights import DownloadCancelled
 
 
 def fetch(root, example, url, consent=True, cancelled=lambda: False, seen=None):

@@ -8,10 +8,8 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.ml.components import Components, variant_parts
-from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
-from continuous_learning.ml.envs import removable_extras
-from continuous_learning.ml.families import (
+from continuous_learning.ml.catalog.components import Components, variant_parts
+from continuous_learning.ml.catalog.families import (
     NEEDS_EXTRA,
     PREFIXES,
     Families,
@@ -19,9 +17,11 @@ from continuous_learning.ml.families import (
     availability,
     resolve_params,
 )
-from continuous_learning.ml.install import can_install, submit_install
-from continuous_learning.ml.self_check import DEFAULT_FAMILY, submit_self_check
-from continuous_learning.ml.weights import is_cached, missing_weights
+from continuous_learning.ml.catalog.install import can_install, submit_install
+from continuous_learning.ml.catalog.self_check import DEFAULT_FAMILY, submit_self_check
+from continuous_learning.ml.catalog.weights import is_cached, missing_weights
+from continuous_learning.ml.envs.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
+from continuous_learning.ml.envs.envs import removable_extras
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
 

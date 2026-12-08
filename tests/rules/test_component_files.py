@@ -1,6 +1,6 @@
 """Every in-tree component file follows the contract: pinned weights only, and its worker is isolated."""
 
-from continuous_learning.ml.components import COMPONENTS_DIR, ML_DIR, Components
+from continuous_learning.ml.catalog.components import COMPONENTS_DIR, ML_DIR, Components
 
 
 def test_every_component_file_validates_with_pinned_weights():

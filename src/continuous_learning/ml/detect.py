@@ -96,11 +96,19 @@ from continuous_learning.ml.box_predictions import (
     drop_contained,
     read_boxes,
 )
-from continuous_learning.ml.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.derived import Source, is_derived, kind_of_source, open_source
 from continuous_learning.ml.derived_anomaly import anomaly_source_inputs
-from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.finetune import (
     FINETUNE,
     MEASURE,
@@ -134,7 +142,6 @@ from continuous_learning.ml.models import (
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.runner import Context, Limits, run_worker
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
-from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
     FINETUNE_RUN,
@@ -145,7 +152,6 @@ from continuous_learning.ml.versions import (
     write_order,
     writes_suggestions,
 )
-from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.projects.project_models import DETECTION, require_type
 
 BOXES = "boxes"

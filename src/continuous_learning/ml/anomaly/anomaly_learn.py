@@ -83,10 +83,12 @@ from continuous_learning.ml.anomaly.anomaly_scores import (
     read_vectors,
 )
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families, Family
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.detect import licences_of
-from continuous_learning.ml.devices import AUTO, DeviceProbe
-from continuous_learning.ml.families import Families, Family
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.finetune import (
     data_fingerprint,
     items_of,
@@ -98,7 +100,6 @@ from continuous_learning.ml.heads import LEVELS
 from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.versions import (
     CANCELLED,
     DONE,
@@ -111,7 +112,6 @@ from continuous_learning.ml.versions import (
     write_order,
     writes_suggestions,
 )
-from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.projects.project_models import ANOMALY, Project, require_type
 
 MIN_NORMAL_TO_LEARN = 1  # Normal images the bank needs

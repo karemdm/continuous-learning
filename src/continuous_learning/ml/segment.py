@@ -60,6 +60,9 @@ from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGI
 from continuous_learning.ml.box_data import VIEW_FILE, BoxSupport, main_class, view_lines, write_view
 from continuous_learning.ml.box_levels import LEVEL_RULE, calibration_outcomes, level_of, score_calibration
 from continuous_learning.ml.box_matching import MAX_DETECTIONS
+from continuous_learning.ml.catalog.families import Families, Family, check_ready, runnable_kinds
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.detect import (
     DINO_ROLE,
     MATCHING,
@@ -72,8 +75,7 @@ from continuous_learning.ml.detect import (
     licences_of,
     to_suggest,
 )
-from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, runnable_kinds
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.finetune import (
     FINETUNE,
     MEASURE,
@@ -131,7 +133,6 @@ from continuous_learning.ml.segment_measure import (
     write_matches,
     write_views,
 )
-from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import Split, split_support
 from continuous_learning.ml.versions import (
     FINETUNE_RUN,
@@ -141,7 +142,6 @@ from continuous_learning.ml.versions import (
     write_order,
     writes_suggestions,
 )
-from continuous_learning.ml.weights import require_consent_all
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
 OUTPUTS: dict[str, tuple[str, str]] = {  # what a family produces -> (kind of suggestion, folder of files)

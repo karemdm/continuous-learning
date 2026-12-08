@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.ml import extras
-from continuous_learning.ml.extras import (
+from continuous_learning.ml.catalog import extras
+from continuous_learning.ml.catalog.extras import (
     CORE_REQUIREMENTS,
     EXTRA_REQUIREMENTS,
     extra_requirements,
@@ -13,7 +13,7 @@ from continuous_learning.ml.extras import (
     requirement_name,
 )
 
-PYPROJECT = Path(__file__).parents[3] / "pyproject.toml"
+PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
 NOT_INSTALLABLE = {"dev"}  # for contributors, never installed from the interface
 
 

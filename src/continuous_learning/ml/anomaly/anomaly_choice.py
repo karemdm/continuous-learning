@@ -6,9 +6,15 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import FamilyNotTrainable, FamilyParamsInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.components import Component, Components, Variant
-from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
+from continuous_learning.ml.catalog.components import Component, Components, Variant
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, device_kind, resolve_device
 
 ANOMALY_FAMILY = "ano-anomalydino"  # the family of a learning of the anomaly type that names none
 

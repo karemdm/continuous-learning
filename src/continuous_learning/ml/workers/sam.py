@@ -6,8 +6,8 @@ It runs encode, decode, serve, clicks, masks and self_check.
 ``component`` (the config name of the variant, the input size, the path of the cached weights file),
 ``inputs``, ``params``, ``device``, ``threads``, ``seed`` and ``out_dir``. The worker never downloads
 anything: the server downloaded and verified the weights before, with the person's consent
-(``ml/weights.py``). ``spec["test"]["fake"]`` (tests only) swaps the network for a tiny NumPy one with the
-same contract, and ``spec["test"]["random_weights"]`` builds the real network without weights.
+(``ml/catalog/weights.py``). ``spec["test"]["fake"]`` (tests only) swaps the network for a tiny NumPy one
+with the same contract, and ``spec["test"]["random_weights"]`` builds the real network without weights.
 
 **encode.** ``inputs.images`` is ``[{id, path, out}]``. The image encoder runs once per image and its output
 (the image embedding and the high resolution features the decoder reads) is written to ``out`` as an

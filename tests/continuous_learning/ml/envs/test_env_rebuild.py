@@ -14,9 +14,10 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml import env_files, env_rebuild, envs
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.env_rebuild import (
+from continuous_learning.ml.catalog.install import PipRun
+from continuous_learning.ml.envs import env_files, env_rebuild, envs
+from continuous_learning.ml.envs.devices import Device, Probe
+from continuous_learning.ml.envs.env_rebuild import (
     DELETE,
     REBUILD,
     reinstall,
@@ -24,8 +25,7 @@ from continuous_learning.ml.env_rebuild import (
     run_rebuild,
     submit_change,
 )
-from continuous_learning.ml.envs import EnvState, env_dir, read_state, venv_python, write_state
-from continuous_learning.ml.install import PipRun
+from continuous_learning.ml.envs.envs import EnvState, env_dir, read_state, venv_python, write_state
 
 WAIT = 30
 SERVER = Path("server") / "python"

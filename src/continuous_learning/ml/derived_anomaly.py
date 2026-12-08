@@ -11,10 +11,10 @@ from pathlib import Path
 
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.components import Component, Variant
+from continuous_learning.ml.catalog.components import Component, Variant
+from continuous_learning.ml.catalog.weights import ensure_weights
 from continuous_learning.ml.derived import Source
 from continuous_learning.ml.finetune import worker_spec
-from continuous_learning.ml.weights import ensure_weights
 
 
 def anomaly_source_inputs(root: Path, source: Source, device: str, context: JobContext) -> JsonObject:

@@ -4,8 +4,8 @@ One job, on the lane of its device (one heavy job per device):
 
 1. **Weights.** The weights of the variant are downloaded when they are not cached, only if the request gave
    ``consent`` (otherwise the request is refused before queueing with ``weights_consent_required``, which
-   carries the size and the licence). See ``ml/weights.py``: only the pinned file of the component catalogue
-   can be downloaded, and a SHA-256 mismatch deletes it.
+   carries the size and the licence). See ``ml/catalog/weights.py``: only the pinned file of the component
+   catalogue can be downloaded, and a SHA-256 mismatch deletes it.
 2. **Missing images.** Only the images without an embedding in the cache (``ml/sam_cache.py``) go to the
    worker, so the second request on the same images and variant is a hit and runs no encoder. A job may name
    some images only (click-to-segment prepares the image on screen and the next one), encoded in that order.
@@ -28,14 +28,19 @@ from typing import Any
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.components import Component, Components, Variant, check_installed
-from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.catalog.components import Component, Components, Variant, check_installed
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import (
+    DownloadCancelled,
+    ensure_weights,
+    is_cached,
+    require_consent,
+)
 from continuous_learning.ml.embed import project_inputs
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.sam_cache import DEFAULT_CEILING, DEFAULT_PRECISION, PRECISIONS, SamCache
-from continuous_learning.ml.self_check import run_dir
-from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, is_cached, require_consent
 
 SAM_ENCODE = "ml_sam_encode"
 OPERATION = "encode"

@@ -21,7 +21,7 @@ from pathlib import Path
 import psutil
 
 from continuous_learning.core.errors_install import MlEnvExternal
-from continuous_learning.ml.envs import env_dir
+from continuous_learning.ml.envs.envs import env_dir
 
 LOGGER = logging.getLogger(__name__)
 

@@ -22,8 +22,8 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml import finetune, segment
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current

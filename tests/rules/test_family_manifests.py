@@ -3,8 +3,8 @@
 import json
 from collections import Counter
 
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.families import FAMILIES_DIR, GROUPS, MANIFEST_FILE, Families
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import FAMILIES_DIR, GROUPS, MANIFEST_FILE, Families
 
 VARIANT_KEYS = {
     "id",

@@ -1,9 +1,10 @@
 """Remove an extra from the managed ML environment, as a job (``ml_uninstall_extra``).
 
-Only the managed environment (``ml/envs.py``) loses packages: an external environment or the Python of the
-server is refused with ``ml_env_external`` and nothing runs. The extra must be one the environment recorded in
-its ``state.json``. Its **exclusive** packages are removed (``removable_packages`` of ``ml/extras.py``): never
-torch while another extra still needs it, never a core package nor the application itself.
+Only the managed environment (``ml/envs/envs.py``) loses packages: an external environment or the Python of
+the server is refused with ``ml_env_external`` and nothing runs. The extra must be one the environment
+recorded in its ``state.json``. Its **exclusive** packages are removed (``removable_packages`` of
+``ml/catalog/extras.py``): never torch while another extra still needs it, never a core package nor the
+application itself.
 
 Nothing of the projects is touched: labels, images and trained versions stay. A version whose family needs
 the removed extra shows "needs reinstall" and cannot suggest (``family_not_installed``) until the extra is
@@ -35,12 +36,12 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, DeviceProbe
-from continuous_learning.ml.env_files import safe_env_dir, stop_env_processes
-from continuous_learning.ml.envs import env_dir, forget_extra, managed_python, read_state
-from continuous_learning.ml.extras import EXTRA_REQUIREMENTS, removable_packages
-from continuous_learning.ml.families import Families
-from continuous_learning.ml.install import follow_pip
+from continuous_learning.ml.catalog.extras import EXTRA_REQUIREMENTS, removable_packages
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.install import follow_pip
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe
+from continuous_learning.ml.envs.env_files import safe_env_dir, stop_env_processes
+from continuous_learning.ml.envs.envs import env_dir, forget_extra, managed_python, read_state
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.runner import mask_secrets
 from continuous_learning.ml.versions import read_current
@@ -217,7 +218,7 @@ def submit_uninstall(
         devices: the device probe of the ML Python.
         impact: what stops working (``extra_impact``).
         setting: the value of ``CONTINUOUS_LEARNING_ML_PYTHON``, or None.
-        extra: the extra, an id of the table of ``ml/extras.py``.
+        extra: the extra, an id of the table of ``ml/catalog/extras.py``.
         consent: whether the person agreed to the removal.
         force: whether the person also agreed while a current version uses the extra.
 

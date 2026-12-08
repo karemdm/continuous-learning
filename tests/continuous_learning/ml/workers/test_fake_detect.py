@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.workers._protocol import Session
 from continuous_learning.ml.workers.fake_detect import (

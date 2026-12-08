@@ -298,7 +298,7 @@ export function bestEpoch(history, key = "val_macro_f1") {
   return best === null ? null : best.epoch;
 }
 
-/** The groups of networks, in the order shown (`GROUPS` of `ml/families.py`); `other` holds a family that names none
+/** The groups of networks, in the order shown (`GROUPS` of `ml/catalog/families.py`); `other` holds a family that names none
  * and Domain is always last. */
 const GROUP_ORDER = ["dino", "clip", "distilled", "cnn", "other", "domain"];
 /** The least networks of a type that are shown under families (the picker is one flat list below that). */

@@ -4,7 +4,7 @@ The managed environment is made, rebuilt and deleted here, and an extra is remov
 
 No answer carries a path or a size: only the kind of environment, the Python version, whether the application
 can add packages to it and the extras installed with the families that use each one. Every action takes an id
-of an allowlist (an extra of ``ml/extras.py``) and ``consent``, never a package name or a path.
+of an allowlist (an extra of ``ml/catalog/extras.py``) and ``consent``, never a package name or a path.
 """
 
 from collections.abc import Sequence
@@ -13,9 +13,11 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.config import Settings
-from continuous_learning.ml.devices import Probe
-from continuous_learning.ml.env_rebuild import DELETE, REBUILD, submit_change
-from continuous_learning.ml.envs import (
+from continuous_learning.ml.catalog.families import Families, Family
+from continuous_learning.ml.catalog.uninstall import extra_impact, submit_uninstall
+from continuous_learning.ml.envs.devices import Probe
+from continuous_learning.ml.envs.env_rebuild import DELETE, REBUILD, submit_change
+from continuous_learning.ml.envs.envs import (
     MANAGED,
     can_receive_packages,
     env_dir,
@@ -23,8 +25,6 @@ from continuous_learning.ml.envs import (
     read_state,
     submit_create,
 )
-from continuous_learning.ml.families import Families, Family
-from continuous_learning.ml.uninstall import extra_impact, submit_uninstall
 from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.system.ml_api import DevicesDep, FamiliesDep, ProjectsDep
 

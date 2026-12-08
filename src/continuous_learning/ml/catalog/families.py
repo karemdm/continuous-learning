@@ -5,10 +5,11 @@ torch or any code of the family) and a worker module that only the ML Python run
 adding a folder; nothing here changes. An invalid manifest never breaks the catalogue: the family is listed as
 damaged, with the reason, and never offered.
 
-Status of a family, from the device probe (``ml/devices.py``):
+Status of a family, from the device probe (``ml/envs/devices.py``):
 
 - ``not_available``: every detected device is ``no`` in its manifest;
-- ``needs_extra``: the ML Python lacks a module of ``requires`` (install the ``extra``; ``ml/install.py``
+- ``needs_extra``: the ML Python lacks a module of ``requires`` (install the ``extra``;
+``ml/catalog/install.py``
   does it after the person agrees);
 - ``licence_gate``: the licence is gated and must be accepted first;
 - ``installed``: ready.
@@ -37,7 +38,7 @@ from continuous_learning.core.errors_ml import (
     FamilyRequiresGpu,
     MlPythonUnavailable,
 )
-from continuous_learning.ml.devices import DEVICE_KINDS, Probe, device_kind
+from continuous_learning.ml.envs.devices import DEVICE_KINDS, Probe, device_kind
 from continuous_learning.paths import FAMILIES_DIR, ML_DIR
 
 LOGGER = logging.getLogger(__name__)

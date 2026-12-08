@@ -48,7 +48,8 @@ class Settings:
         """Give the Python that runs the ML workers when the application manages no environment.
 
         The order is: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``, else the Python running the server. The
-        environment the application manages comes between the two (``ml/envs.py``, ``resolve_ml_python``).
+        environment the application manages comes between the two (``ml/envs/envs.py``,
+        ``resolve_ml_python``).
 
         Returns:
             The path of the interpreter.

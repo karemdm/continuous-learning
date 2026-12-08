@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
 
 WAIT = 60
 

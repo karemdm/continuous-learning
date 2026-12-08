@@ -4,7 +4,7 @@ One job, on the lane of its device (one heavy job per device):
 
 1. **Weights.** The weights of the component variant are downloaded when they are not cached, only if the
    request gave ``consent`` (otherwise the request is refused before queueing with
-   ``weights_consent_required``, which carries the size and the licence). See ``ml/weights.py``.
+   ``weights_consent_required``, which carries the size and the licence). See ``ml/catalog/weights.py``.
 2. **Missing images.** Only the images of the project without a vector for this extractor are sent to the
    worker (``EmbeddingStore.missing``), so a second run after a cancel or a crash picks up where it stopped.
 3. **Worker.** ``<ml_python> run.py spec.json`` runs the component's worker (``embed``); each ``segment``
@@ -30,7 +30,7 @@ from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.components import (
+from continuous_learning.ml.catalog.components import (
     Component,
     Components,
     Variant,
@@ -38,8 +38,15 @@ from continuous_learning.ml.components import (
     extractor_description,
     extractor_fingerprint,
 )
-from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import (
+    DownloadCancelled,
+    ensure_weights,
+    is_cached,
+    require_consent,
+)
 from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.groups import (
     DEFAULT_THRESHOLD,
     Groups,
@@ -49,8 +56,6 @@ from continuous_learning.ml.groups import (
 )
 from continuous_learning.ml.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.self_check import run_dir
-from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, is_cached, require_consent
 
 EMBED = "ml_embed"
 OPERATION = "embed"

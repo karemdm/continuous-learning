@@ -5,8 +5,8 @@ torch index for the device again and installs in one ``pip install`` the extras 
 cancel or a failure leaves the new venv with the extras recorded only once they are installed.
 
 **Delete** removes ``<home>/envs/ml`` and the ML Python is the Python of the server again; trained versions,
-labels and images are never touched. Both delete only that folder (``ml/env_files.py``: resolved inside the
-home, never a symbolic link or a junction), stop its idle processes first and are refused when
+labels and images are never touched. Both delete only that folder (``ml/envs/env_files.py``: resolved inside
+the home, never a symbolic link or a junction), stop its idle processes first and are refused when
 ``CONTINUOUS_LEARNING_ML_PYTHON`` names another environment (``ml_env_external``), without consent
 (``uninstall_consent_required``) and while any machine-learning job is waiting or running (``ml_env_busy``).
 The device probe runs again at the end.
@@ -26,9 +26,11 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, DeviceProbe
-from continuous_learning.ml.env_files import remove_env_dir, safe_env_dir
-from continuous_learning.ml.envs import (
+from continuous_learning.ml.catalog.extras import extra_requirements
+from continuous_learning.ml.catalog.install import CACHE_FOLDER, PIP_ARGS, follow_pip
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe
+from continuous_learning.ml.envs.env_files import remove_env_dir, safe_env_dir
+from continuous_learning.ml.envs.envs import (
     EnvState,
     can_receive_packages,
     choose_index,
@@ -38,8 +40,6 @@ from continuous_learning.ml.envs import (
     venv_python,
     write_state,
 )
-from continuous_learning.ml.extras import extra_requirements
-from continuous_learning.ml.install import CACHE_FOLDER, PIP_ARGS, follow_pip
 from continuous_learning.ml.runner import mask_secrets
 
 LOGGER = logging.getLogger(__name__)

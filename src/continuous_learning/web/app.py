@@ -14,11 +14,11 @@ from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.auto_learn import AutoMemory
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import DeviceProbe, default_ml_python
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.embeddings import drop_everywhere
-from continuous_learning.ml.envs import resolve_ml_python
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe, default_ml_python
+from continuous_learning.ml.envs.envs import resolve_ml_python
 from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.ml.sam_helper import SamHelpers
 from continuous_learning.projects.annotation_types import AnnotationTypes
