@@ -14,7 +14,7 @@ live loop (every learning writes its suggestions), as before versions could be c
 
 **Answers.** Every version keeps what it answered for every image it saw when it was made (the images nobody
 labelled, the reference images among them): making a version current writes its answers as suggestions at
-once, and two versions are compared on the reference images they both answered (``ml/compare.py``).
+once, and two versions are compared on the reference images they both answered (``ml/measure/compare.py``).
 
 **Order.** A learning from examples also keeps the most useful order of the images it answered for
 (``ml/ranking.py``): image ids, most useful first, each with its reason (``unsure``, ``looks_new``,

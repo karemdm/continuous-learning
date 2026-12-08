@@ -4,8 +4,8 @@ The rule of [docs/models/classification.md](../../../docs/models/classification.
 recommend ``cls-finetune-dinov2`` once **every class has about 50 examples** and **the last two memory
 versions showed "No clear difference"** on the same reference images (the memory stopped improving with more
 examples). The advice is computed from the examples per class and the comparison of the two newest memory
-versions (``ml/compare.py``); it never queues anything and never chooses for the person: the Models screen
-shows it next to the family.
+versions (``ml/measure/compare.py``); it never queues anything and never chooses for the person: the Models
+screen shows it next to the family.
 """
 
 from pathlib import Path
@@ -13,7 +13,7 @@ from pathlib import Path
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.compare import NO_CLEAR_DIFFERENCE, compare_versions
+from continuous_learning.ml.measure.compare import NO_CLEAR_DIFFERENCE, compare_versions
 
 FINETUNE_FAMILY = "cls-finetune-dinov2"
 EXAMPLES_PER_CLASS = 50  # "about 50 support images per class"

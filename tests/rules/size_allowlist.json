@@ -18,9 +18,6 @@
   "function": [
     "ml/anomaly/anomaly_learn.py::learn_steps",
     "ml/bench.py::run_interactive_bench",
-    "ml/compare_boxes.py::compare_boxes",
-    "ml/compare_segment.py::compare_instances",
-    "ml/compare_segment.py::compare_regions",
     "ml/detect.py::run_train",
     "ml/finetune.py::run_train",
     "ml/learn.py::learn_steps",

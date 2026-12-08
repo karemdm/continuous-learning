@@ -18,7 +18,7 @@ rejects the top guess of ``R`` pool images whose guess is wrong (noise 0.2: a fi
 right guess instead). Measures: the repeat rate (share of the rejected images whose new top is the rejected
 class), the accuracy of the new guess on the rejected images, the accuracy on the other pool images, the
 macro-F1 on the reference as a paired difference to M0 with a group-bootstrap 95% interval
-(``ml/compare.py``), and the precision of Likely on the reference.
+(``ml/measure/compare.py``), and the precision of Likely on the reference.
 
 Decision rule (fixed before running): M1 ships if its repeat rate is 0 and its macro-F1 difference has a lower
 bound at or above -0.005. M2 or M3 ship only if they beat M1 on macro-F1 with a lower bound above 0 on most
@@ -36,8 +36,8 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.compare import paired_difference
 from continuous_learning.ml.heads import LIKELY, Model, fit, level_of, top_and_margin, unit_rows
+from continuous_learning.ml.measure.compare import paired_difference
 from tools.eval.classification.data import EvalData, load_project, pick_support, split_groups, write_table
 
 SEEDS = (0, 1, 2, 3, 4)

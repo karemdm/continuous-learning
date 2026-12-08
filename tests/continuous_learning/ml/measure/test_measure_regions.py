@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from continuous_learning.ml.mask_matching import MaskReference
-from continuous_learning.ml.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
-from continuous_learning.ml.measure_masks import MaskIndex, MaskLabel
-from continuous_learning.ml.measure_regions import (
+from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
+from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel
+from continuous_learning.ml.measure.measure_regions import (
     BACKGROUND,
     ImageRegions,
     agreement_map,

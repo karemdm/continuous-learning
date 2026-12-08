@@ -6,16 +6,16 @@ suggestion). The comparison takes the images that are still kept to measure **an
 scored, so the two are judged on exactly the same images. The primary metric of the type is the image AUROC
 (Normal against every defect class, ``ml/anomaly/anomaly.py``).
 
-**Verdict.** A **paired** group bootstrap, as ``ml/compare.py``: the physical parts (the import folder joined
-with the near-duplicates, as the leave-one-out scores of the version) are resampled with replacement (the same
-draw for both versions, seeded), the AUROC of each version is computed on every resample, and the 95%
-interval of the difference B - A decides (``better``, ``worse``,
+**Verdict.** A **paired** group bootstrap, as ``ml/measure/compare.py``: the physical parts (the import
+folder joined with the near-duplicates, as the leave-one-out scores of the version) are resampled with
+replacement (the same draw for both versions, seeded), the AUROC of each version is computed on every
+resample, and the 95% interval of the difference B - A decides (``better``, ``worse``,
 ``no_clear_difference``); ``not_enough_data`` when a side (Normal, defect) has fewer than ``FLOOR_PER_SIDE``
 common images. There is no McNemar confirmation: a score is not right or wrong on its own, only its rank
 against the other side counts.
 
-The answer has the shape of ``ml/compare.py`` (``primary`` is ``auroc``), with ``sides``: the images and
-groups of each side.
+The answer has the shape of ``ml/measure/compare.py`` (``primary`` is ``auroc``), with ``sides``: the images
+and groups of each side.
 """
 
 from collections.abc import Mapping, Sequence
@@ -28,9 +28,9 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
-from continuous_learning.ml.compare import NOT_ENOUGH_DATA, verdict_of
 from continuous_learning.ml.finetune import version_card
-from continuous_learning.ml.measure import RESAMPLES, SEED, estimate, interval
+from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, verdict_of
+from continuous_learning.ml.measure.measure import RESAMPLES, SEED, estimate, interval
 from continuous_learning.ml.models import version_dir
 
 FORMAT_VERSION = 1

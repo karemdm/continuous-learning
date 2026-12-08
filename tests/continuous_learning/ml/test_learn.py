@@ -36,7 +36,7 @@ from continuous_learning.ml.learn import (
     submit_learn,
     support_fingerprint,
 )
-from continuous_learning.ml.measure import MEASURED, NOT_ENOUGH_DATA
+from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import HEAD_FILE, card_path, list_cards, version_dir
 from continuous_learning.ml.ranking import REASONS
 from continuous_learning.ml.runner import Limits

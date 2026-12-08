@@ -14,7 +14,7 @@ fitted in the server) and does:
 3. **Head.** ``heads.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
-   "not enough data" below the floor (``ml/measure.py``).
+   "not enough data" below the floor (``ml/measure/measure.py``).
 5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once, with the head next to it
    (``head.npz``: what the ONNX export of the version fuses with the backbone).
 6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
@@ -68,7 +68,7 @@ from continuous_learning.ml.heads import (
     fit,
     head_arrays,
 )
-from continuous_learning.ml.measure import measure
+from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
 from continuous_learning.ml.ranking import most_useful_order, pool_of
 from continuous_learning.ml.runner import Limits
@@ -269,8 +269,8 @@ def measure_model(
         reference_total: how many images are in the reference (some may have no embedding).
 
     Returns:
-        The measure (see ``ml/measure.py``) with ``without_embedding``, the reference images that could not
-        be measured for lack of an embedding.
+        The measure (see ``ml/measure/measure.py``) with ``without_embedding``, the reference images that
+        could not be measured for lack of an embedding.
     """
     rows, truth = reference_rows(ids, entries)
     answered = [model.classes[int(predictions.top[row])] for row in rows]

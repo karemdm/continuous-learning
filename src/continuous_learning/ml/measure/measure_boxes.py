@@ -1,6 +1,6 @@
 """Measure a detector on the reference boxes: mAP50 and mAP50-95 with a 95% interval (NumPy only).
 
-It is the detection counterpart of ``ml/measure.py`` and follows the same rules:
+It is the detection counterpart of ``ml/measure/measure.py`` and follows the same rules:
 
 - The interval is a **group bootstrap**: the near-duplicate groups of the project (``ml/groups.py``) are
   resampled with replacement (an image without a group is its own group), because copies of one picture are
@@ -45,7 +45,7 @@ from continuous_learning.ml.box_matching import (
     match_dataset,
     summarize,
 )
-from continuous_learning.ml.measure import (
+from continuous_learning.ml.measure.measure import (
     CONFIDENCE,
     FLOOR_PER_CLASS,
     MEASURED,

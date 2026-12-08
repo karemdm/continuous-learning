@@ -24,8 +24,9 @@ device; the server prepares the data, follows the protocol and keeps the results
    out of sample, like the leave-one-out answers of classification) (``ml/box_levels.py``); every other
    box is *Uncertain*.
 6. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation, with the
-   group bootstrap, the floor of reference boxes per class and the frozen subset of ``ml/measure_boxes.py``
-   (the boxes after NMS, before the score threshold; recall and precision at the threshold).
+   group bootstrap, the floor of reference boxes per class and the frozen subset of
+   ``ml/measure/measure_boxes.py`` (the boxes after NMS, before the score threshold; recall and precision at
+   the threshold).
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: the boxes of every image,
    with their level) and the immutable card (family, variant, parameters, counts, levels, measure, timing,
    licences). While no version was made current (the live loop, as in classification) the answers are
@@ -115,8 +116,13 @@ from continuous_learning.ml.finetune import (
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
-from continuous_learning.ml.measure import SEED
-from continuous_learning.ml.measure_boxes import REFERENCE, SUBSET_CAP, evaluation_subset, measure_boxes
+from continuous_learning.ml.measure.measure import SEED
+from continuous_learning.ml.measure.measure_boxes import (
+    REFERENCE,
+    SUBSET_CAP,
+    evaluation_subset,
+    measure_boxes,
+)
 from continuous_learning.ml.models import (
     list_cards,
     read_support,

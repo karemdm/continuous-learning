@@ -11,7 +11,7 @@ from continuous_learning.ml.box_errors import (
     sort_key,
 )
 from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference, match_dataset
-from continuous_learning.ml.measure_boxes import image_matches
+from continuous_learning.ml.measure.measure_boxes import image_matches
 
 LEFT = [0.0, 0.0, 0.4, 0.4]
 RIGHT = [0.6, 0.6, 0.3, 0.3]

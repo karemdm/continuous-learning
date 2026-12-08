@@ -5,11 +5,11 @@ evaluation (``LabelEntry.in_evaluation``). The measure follows the **output of t
 the project (docs/models/evaluation.md 3):
 
 - ``instance_masks``: each predicted mask is matched to a reference mask by mask IoU
-  (``ml/measure_masks.py``): mask mAP50 with its interval, recall and precision, and the worst images by
-  mask IoU;
+  (``ml/measure/measure_masks.py``): mask mAP50 with its interval, recall and precision, and the worst
+  images by mask IoU;
 - ``region_probs``: the pixels of each class are compared with the union of the reference objects of the
-  class (``reference_from_objects`` of ``ml/measure_regions.py``): mIoU, Dice and the IoU of each class, and
-  the worst images by IoU.
+  class (``reference_from_objects`` of ``ml/measure/measure_regions.py``): mIoU, Dice and the IoU of each
+  class, and the worst images by IoU.
 
 The predictions are read one image at a time from the prediction folder the worker wrote, so the memory does
 not depend on the number of images. A reference image the worker did not answer is counted in
@@ -21,9 +21,9 @@ pixels per class: no pixel of a mask) and, for regions, one 8-bit PNG per measur
 ``n - 1`` of the card). The overlay of the Measure tab compares it with the reference of the moment it is
 asked for (``agreement_codes``).
 
-For objects it also keeps ``measure_matches.json`` (``write_matches``): the score of every prediction and the
-reference mask it was matched to, which is what the comparison of two versions (``ml/compare_segment.py``)
-needs to work out the mask mAP50 of both on the same images.
+For objects it also keeps ``measure_matches.json`` (``write_matches``): the score of every prediction and
+the reference mask it was matched to, which is what the comparison of two versions
+(``ml/measure/compare_segment.py``) needs to work out the mask mAP50 of both on the same images.
 """
 
 import io
@@ -48,9 +48,9 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.measure_boxes import REFERENCE
-from continuous_learning.ml.measure_masks import MaskIndex, MaskLabel, measure_instance_masks
-from continuous_learning.ml.measure_regions import (
+from continuous_learning.ml.measure.measure_boxes import REFERENCE
+from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel, measure_instance_masks
+from continuous_learning.ml.measure.measure_regions import (
     ClassMap,
     ImageRegions,
     agreement_map,

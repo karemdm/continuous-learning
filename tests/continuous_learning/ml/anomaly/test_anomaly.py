@@ -14,7 +14,7 @@ from continuous_learning.ml.heads import (
     UNCERTAIN,
     wilson_lower,
 )
-from continuous_learning.ml.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
+from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 
 NORMAL_SCORES = np.linspace(0.1, 0.2, 40)  # threshold 0.195 * 1.1, median 0.15
 

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.measure import (
+from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     MEASURED,
     NO_REFERENCE,
