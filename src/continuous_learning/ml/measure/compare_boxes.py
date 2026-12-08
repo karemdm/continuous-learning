@@ -27,7 +27,7 @@ the threshold.
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import numpy as np
 
@@ -311,6 +311,149 @@ def side_summary(side: BoxSide, map50: float | None, recall: float) -> JsonObjec
     }
 
 
+class ClassTally(NamedTuple):
+    """What the loop over the classes gathers for the two versions.
+
+    Attributes:
+        rows: the row of each class.
+        drawn_a: the resampled AP of version A of each class that has enough reference boxes.
+        drawn_b: the same for version B.
+        found_a: the reference boxes version A finds.
+        found_b: the reference boxes version B finds.
+        true_a: the reference boxes version A finds, per image.
+        true_b: the same for version B.
+        references: the reference boxes of each image.
+    """
+
+    rows: list[JsonObject]
+    drawn_a: list[np.ndarray]
+    drawn_b: list[np.ndarray]
+    found_a: Found
+    found_b: Found
+    true_a: np.ndarray
+    true_b: np.ndarray
+    references: np.ndarray
+
+
+def tally_classes(
+    sizes: Mapping[str, int],
+    matches_a: Mapping[str, ClassMatches],
+    matches_b: Mapping[str, ClassMatches],
+    first: BoxSide,
+    second: BoxSide,
+    weights: np.ndarray,
+    images: int,
+    steps: Steps | None,
+) -> ClassTally | None:
+    """Compare the two versions class by class: the AP of each with its interval and the boxes found.
+
+    Args:
+        sizes: the reference boxes of each class (the classes compared, in sorted order).
+        matches_a: the matches of version A by class.
+        matches_b: the matches of version B by class.
+        first: version A.
+        second: version B.
+        weights: the bootstrap weights of the images.
+        images: how many images are compared.
+        steps: reports the progress (one step per class) and tells to stop.
+
+    Returns:
+        The tally, or None when cancelled.
+    """
+    labels = sorted(sizes)
+    rows: list[JsonObject] = []
+    drawn_a: list[np.ndarray] = []
+    drawn_b: list[np.ndarray] = []
+    found_a: Found = set()
+    found_b: Found = set()
+    true_a, true_b, boxes = np.zeros(images), np.zeros(images), np.zeros(images)
+    for done, label in enumerate(labels):
+        if steps is not None:
+            if steps.cancelled():
+                return None
+            steps.progress(done, len(labels))
+        match_a, match_b = matches_a[label], matches_b[label]
+        found_a |= found_boxes(match_a, first.threshold)
+        found_b |= found_boxes(match_b, second.threshold)
+        true_a += counts_at(match_a, first.threshold)[0]
+        true_b += counts_at(match_b, second.threshold)[0]
+        boxes += match_a.references
+        row: JsonObject = {
+            "class": label,
+            "images": int((match_a.references > 0).sum()),
+            "instances": sizes[label],
+            "enough": sizes[label] >= FLOOR_PER_CLASS,
+        }
+        rows.append(row)
+        if not row["enough"]:
+            continue
+        sampled_a, sampled_b = resampled_ap(match_a, weights)[:, 0], resampled_ap(match_b, weights)[:, 0]
+        drawn_a.append(sampled_a)
+        drawn_b.append(sampled_b)
+        ap_a, ap_b = point_ap(match_a), point_ap(match_b)
+        row.update(a=number(ap_a), b=number(ap_b), difference=paired(ap_b - ap_a, sampled_a, sampled_b))
+        row["verdict"] = verdict_of(float(row["difference"]["low"]), float(row["difference"]["high"]))
+    if steps is not None:
+        steps.progress(len(labels), len(labels))
+    return ClassTally(rows, drawn_a, drawn_b, found_a, found_b, true_a, true_b, boxes)
+
+
+def compared_result(
+    sizes: Mapping[str, int],
+    rows: list[JsonObject],
+    common: int,
+    used: int,
+    group_count: int,
+    groups_computed: bool,
+    versions: tuple[BoxSide, BoxSide, frozenset[str]],
+    sampling: tuple[int, int],
+    recall: tuple[float, float, np.ndarray, np.ndarray],
+    discordant: JsonObject,
+) -> JsonObject:
+    """Build the part of the answer that does not depend on the verdict.
+
+    Args:
+        sizes: the reference boxes of each class.
+        rows: the row of each class.
+        common: the images both versions answered.
+        used: the images compared (a subset of ``common`` above the cap).
+        group_count: the groups of the bootstrap.
+        groups_computed: whether the near-duplicate groups of the project were computed.
+        versions: version A, version B and the classes they share.
+        sampling: the bootstrap resamples and the seed.
+        recall: the recall of A and of B and their resampled recalls.
+        discordant: the boxes only one version finds.
+
+    Returns:
+        The answer without ``a``, ``b``, ``difference`` and ``verdict``.
+    """
+    first, second, shared = versions
+    resamples, seed = sampling
+    recall_a, recall_b, recall_a_b, recall_b_b = recall
+    total = sum(sizes.values())
+    result: JsonObject = {
+        "primary": "map50",
+        "n": {"images": used, "instances": total},
+        "subset": {"total": common, "used": used, "cap": SUBSET_CAP},
+        "groups": group_count,
+        "groups_computed": groups_computed,
+        "approximate": used < APPROXIMATE_BELOW or group_count < APPROXIMATE_BELOW,
+        "small_sample": total < SMALL_TOTAL or any(count < SMALL_CLASS for count in sizes.values()),
+        "floor": FLOOR_PER_CLASS,
+        "classes": rows,
+        "only_in": {"a": sorted(first.classes - shared), "b": sorted(second.classes - shared)},
+        "worse_on": [row["class"] for row in rows if row.get("verdict") == WORSE],
+        "recall": {"difference": paired(recall_b - recall_a, recall_a_b, recall_b_b)},
+        "discordant": discordant,
+        "blocked": False,
+        "iou": IOU,
+        "resamples": resamples,
+        "seed": seed,
+        "method": METHOD,
+    }
+    return result
+
+
 def compare_boxes(
     first: BoxSide,
     second: BoxSide,
@@ -358,68 +501,29 @@ def compare_boxes(
     matches_b = {match.label: match for match in match_dataset(images_b, thresholds=(IOU,))}
     weights, group_count = bootstrap_weights(used, resamples, seed)
     labels = sorted(sizes)
-    rows: list[JsonObject] = []
-    drawn_a: list[np.ndarray] = []
-    drawn_b: list[np.ndarray] = []
-    found_a: Found = set()
-    found_b: Found = set()
-    true_a, true_b, boxes = np.zeros(len(used)), np.zeros(len(used)), np.zeros(len(used))
-    for done, label in enumerate(labels):
-        if steps is not None:
-            if steps.cancelled():
-                return None
-            steps.progress(done, len(labels))
-        match_a, match_b = matches_a[label], matches_b[label]
-        found_a |= found_boxes(match_a, first.threshold)
-        found_b |= found_boxes(match_b, second.threshold)
-        true_a += counts_at(match_a, first.threshold)[0]
-        true_b += counts_at(match_b, second.threshold)[0]
-        boxes += match_a.references
-        row: JsonObject = {
-            "class": label,
-            "images": int((match_a.references > 0).sum()),
-            "instances": sizes[label],
-            "enough": sizes[label] >= FLOOR_PER_CLASS,
-        }
-        rows.append(row)
-        if not row["enough"]:
-            continue
-        sampled_a, sampled_b = resampled_ap(match_a, weights)[:, 0], resampled_ap(match_b, weights)[:, 0]
-        drawn_a.append(sampled_a)
-        drawn_b.append(sampled_b)
-        ap_a, ap_b = point_ap(match_a), point_ap(match_b)
-        row.update(a=number(ap_a), b=number(ap_b), difference=paired(ap_b - ap_a, sampled_a, sampled_b))
-        row["verdict"] = verdict_of(float(row["difference"]["low"]), float(row["difference"]["high"]))
-    if steps is not None:
-        steps.progress(len(labels), len(labels))
-    recall_a, recall_a_b = recall_of(true_a, boxes, weights)
-    recall_b, recall_b_b = recall_of(true_b, boxes, weights)
+    tally = tally_classes(sizes, matches_a, matches_b, first, second, weights, len(used), steps)
+    if tally is None:
+        return None
+    rows, drawn_a, drawn_b = tally.rows, tally.drawn_a, tally.drawn_b
+    recall_a, recall_a_b = recall_of(tally.true_a, tally.references, weights)
+    recall_b, recall_b_b = recall_of(tally.true_b, tally.references, weights)
     discordant: JsonObject = {
-        "b_only": len(found_b - found_a),
-        "a_only": len(found_a - found_b),
+        "b_only": len(tally.found_b - tally.found_a),
+        "a_only": len(tally.found_a - tally.found_b),
         "floor": DISCORDANT_FLOOR,
     }
-    total = sum(sizes.values())
-    result: JsonObject = {
-        "primary": "map50",
-        "n": {"images": len(used), "instances": total},
-        "subset": {"total": len(common), "used": len(used), "cap": SUBSET_CAP},
-        "groups": group_count,
-        "groups_computed": groups_computed,
-        "approximate": len(used) < APPROXIMATE_BELOW or group_count < APPROXIMATE_BELOW,
-        "small_sample": total < SMALL_TOTAL or any(count < SMALL_CLASS for count in sizes.values()),
-        "floor": FLOOR_PER_CLASS,
-        "classes": rows,
-        "only_in": {"a": sorted(first.classes - shared), "b": sorted(second.classes - shared)},
-        "worse_on": [row["class"] for row in rows if row.get("verdict") == WORSE],
-        "recall": {"difference": paired(recall_b - recall_a, recall_a_b, recall_b_b)},
-        "discordant": discordant,
-        "blocked": False,
-        "iou": IOU,
-        "resamples": resamples,
-        "seed": seed,
-        "method": METHOD,
-    }
+    result = compared_result(
+        sizes,
+        rows,
+        len(common),
+        len(used),
+        group_count,
+        groups_computed,
+        (first, second, shared),
+        (resamples, seed),
+        (recall_a, recall_b, recall_a_b, recall_b_b),
+        discordant,
+    )
     if any(not row["enough"] for row in rows):
         return {
             **result,
