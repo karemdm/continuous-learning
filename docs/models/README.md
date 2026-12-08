@@ -41,6 +41,7 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
   (DINOv2 ViT-B/14 with LoRA or its last blocks).
 - Detection: `det-matching-ntt` (by example with SAM 2.1 and DINOv2, no training), `det-matching-owlv2`,
   `det-finetune-rfdetr`, `det-finetune-dfine` and `det-derived-regions`, see [detection.md](detection.md#families).
+- Objects: `ins-matching-ntt`, `ins-derived-boxsam` and `ins-finetune-rfdetr` (the segmentation head of RF-DETR, experimental), see [segmentation.md](segmentation.md).
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches) and `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
@@ -120,6 +121,7 @@ src/continuous_learning/ml/
   workers/det_owl.py         worker of det-matching-owlv2 (OWLv2 by example, over det_matching.py): fit, predict, self_check
   workers/_owl.py            its network: OWLv2 of transformers, a box, objectness and class embedding per patch
   workers/det_finetune.py    worker of det-finetune-rfdetr and det-finetune-dfine (the loop, the validation mAP50, the files): fit, predict, export, self_check
+  workers/ins_finetune_rfdetr.py  worker of ins-finetune-rfdetr (the same loop on masks, the validation mask mAP50, instances/): fit, predict, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/sem_finetune.py    worker of sem-finetune-unet (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
   workers/ins_finetune.py    worker of ins-finetune-maskrcnn (the loop, the validation mask AP50, the files): fit, predict, self_check

@@ -1,0 +1,1 @@
+- New experimental family `ins-finetune-rfdetr` for polygons and masks: it fine-tunes the instance segmentation head of RF-DETR (Seg Nano, Small, Medium and Large, Apache-2.0) on the masks of the project, with the same training plan as the detector (#245).
