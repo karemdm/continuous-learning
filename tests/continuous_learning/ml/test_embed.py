@@ -15,7 +15,8 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.embed import SegmentSink, build_spec, choose_extractor, submit_embed

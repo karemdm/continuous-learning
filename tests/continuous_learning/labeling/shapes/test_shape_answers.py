@@ -9,7 +9,7 @@ from continuous_learning.core.errors import (
     TypeNotAvailable,
 )
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 

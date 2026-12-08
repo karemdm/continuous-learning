@@ -14,7 +14,6 @@ from PIL import Image
 from continuous_learning.core.errors import BoxFormatUnknown, InvalidRequest, TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images
 from continuous_learning.data.importing.labeled_import import IGNORE, NEW, ClassChoice
 from continuous_learning.data.importing.shape_import import (
     build_objects,
@@ -35,6 +34,8 @@ from continuous_learning.data.importing.shape_scan import (
     RawShape,
     ShapeScan,
 )
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_files import resolve

@@ -15,7 +15,7 @@ from continuous_learning.core.errors import (
     TypeNotFound,
 )
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,

@@ -306,7 +306,7 @@ different bytes (recompression) is another image: exact dedupe only; near-duplic
 (3.5). Windows is case-insensitive and Unicode normalisation differs (NFC/NFD): names are stored as given and
 files are addressed by id, so there is no collision.
 
-Ingestion (`data/images.py`, `data/thumbnails.py`) in the order it runs for each file:
+Ingestion (`data/media/images.py`, `data/media/thumbnails.py`) in the order it runs for each file:
 
 1. Only `jpg jpeg png bmp tif tiff webp` (any case) are imported. Walking a folder skips other files (they
    are counted as `ignored`), hidden folders and macOS `._` files; a file given by name with another
@@ -331,7 +331,7 @@ accepted and the thumbnail is made with JPEG `draft` (decoding at reduced scale)
 shrink) before the resize. The `group` of an image is the folder it came from (a browser upload gets
 `upload-<time>`); near-duplicate grouping (3.5) works inside groups.
 
-**Segmentation masks next to images** (`data/masks.py`, `detect_masks`, on by default). Datasets such as Magnetic Tile
+**Segmentation masks next to images** (`data/media/masks.py`, `detect_masks`, on by default). Datasets such as Magnetic Tile
 Defect keep the mask of `expX.jpg` in `expX.png` in the same folder; imported as images they would fill the grid, and
 the black ones would be duplicates of each other. The import therefore pairs, conservatively, in two steps:
 
@@ -647,7 +647,7 @@ shared (`data/importing/labeled_import.py`).
   The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
   `purpose`, `per_class`, `seed`, `taught`, `reference`, `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
   progress is that of the import; a cancel keeps what was imported and labelled.
-- **Export** (`data/dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
+- **Export** (`data/export/dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
   `classification`, or the first type of a project without it: its classes and labels are exported; the manifest and the job `params` name it), `scope` (`all`, `labeled`,
   `selected` + `ids`), `layout` (`folders`: `images/<class>/<file>`, `_unlabeled` for no class; `csv`: every image in
   `images/`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
@@ -661,7 +661,7 @@ shared (`data/importing/labeled_import.py`).
 - Round trip (tested): exporting and importing the folders or the CSV into a new project gives the same images (by
   hash), the same class names and the same label per image.
 - **Export of boxes** (`type: detection`, `format`: `coco`, `yolo` or `cvat`; `coco` when none; `layout` and `masks`
-  do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/box_formats.py` builds
+  do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/formats/box_formats.py` builds
   the files. `images/<file>` flat, and: **COCO** `annotations.json` (`images` with the real size, `annotations` with
   `bbox` in pixels, `area`, `iscrowd: 0`, `categories` with ids from 1 in the order of the classes; every image of the
   export is listed); **YOLO** `labels/<stem>.txt` (`class cx cy w h`, relative, classes from 0), `classes.txt` and

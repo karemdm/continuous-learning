@@ -14,7 +14,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import cache_name, file_masks
 from continuous_learning.labeling.classes.label_index import (

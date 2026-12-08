@@ -24,7 +24,7 @@ from pathlib import Path
 from continuous_learning.core.errors import CacheBusy, ProjectNotFound
 from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.ml.delete import folder_bytes
 from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.families import Families

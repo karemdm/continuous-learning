@@ -31,7 +31,6 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.data.images import EXTENSIONS, Candidate
 from continuous_learning.data.importing.box_scan import image_size
 from continuous_learning.data.importing.box_yolo import read_names
 from continuous_learning.data.importing.mask_import import mask_values
@@ -43,7 +42,8 @@ from continuous_learning.data.importing.shape_scan import (
     RawShape,
     ShapeScan,
 )
-from continuous_learning.data.masks import (
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
+from continuous_learning.data.media.masks import (
     IMAGE_FOLDERS,
     MASK_EXTENSIONS,
     MASK_FOLDERS,

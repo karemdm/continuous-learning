@@ -26,7 +26,6 @@ from PIL import Image
 from continuous_learning.core.errors import AppError, InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.data.importing.jobs import submit_import
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
@@ -38,6 +37,8 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME

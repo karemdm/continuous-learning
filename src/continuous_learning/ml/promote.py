@@ -18,7 +18,7 @@ from functools import partial
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.devices import DeviceProbe

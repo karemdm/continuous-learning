@@ -1,0 +1,262 @@
+"""Export a project as a labelled dataset: class folders (ImageFolder) or a flat folder with a CSV.
+
+The export is a job that copies the originals of the store to a folder the person names. The folder must be
+new or empty and is never written into otherwise: nothing is overwritten, ever, and a cancel or a failure
+removes everything the job created (a partial dataset would look like a complete one).
+
+Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json`` at the top::
+
+    <out>/images/<class name>/<file>      folders: one folder per class, ``_unlabeled`` for images with none
+    <out>/images/<file>                   csv: every image in one folder
+    <out>/masks/<class name>/<file>       the masks, when asked: the same tree as the images, the name of the
+                                          image with the extension of the mask (so a re-import pairs them)
+    <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
+                                          Excel needs for accents; this app reads it with or without), and
+                                          reference_class (the class kept to measure) when an image has one
+    <out>/manifest.json                   format_version, project, type (the annotation type), classes
+                                          with colours, counts, scope, tasks (name, images per job and the
+                                          number of exported images of each), app version and export time
+
+Files keep the name they were imported with (a name that cannot be a file name on Windows is made safe, and a
+name whose extension does not match the real format gets the real one); two files with the same name in a
+folder get ``_2``, ``_3``... The ``file`` column is the path of the image from the folder, with ``/``. The
+images exported are fixed when the export is queued (what the person saw when pressing Export). The classes
+and labels are those of one annotation type of the project (``classification`` by default), which must label
+the class of the whole image. An export can be limited to one task of the project (``ExportOptions.task``).
+
+**Boxes.** An annotation type of boxes (``detection``) is exported as COCO, YOLO or CVAT XML
+(``ExportOptions.format``, ``box_formats.py`` writes the files). The images go flat in ``images/`` (for YOLO
+their stems are unique, because the label file is named after the stem), the annotation files replace
+``labels.csv`` and ``manifest.json`` is written as always, with the format and the boxes per class::
+
+    <out>/images/<file>
+    <out>/annotations.json                coco
+    <out>/labels/<stem>.txt, classes.txt, data.yaml     yolo (an empty label file is an image marked complete)
+    <out>/annotations.xml                 cvat
+
+Only the boxes of the label are exported, never the reference boxes kept to measure, unless
+``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
+import gave them, so a dataset can leave the app whole (#692). The formats read back by the import give the
+same boxes (tested for the three).
+
+**Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the
+output chosen: ``instance`` (each object) writes COCO, YOLO-seg, CVAT XML or mask PNG (``masks``:
+``masks/<stem>.png`` with the id of the object of each pixel, ``classes.txt`` and ``instances.json``);
+``semantic`` (the class of each pixel, the later object winning where two overlap) writes mask PNG
+(``masks/<stem>.png`` with the class of each pixel and ``classes.txt``) or ``mask_classes``
+(``masks/<class>/<stem>.png``, one binary PNG per class).
+"""
+
+from collections.abc import Sequence
+from functools import partial
+from pathlib import Path
+
+from continuous_learning.core.errors import (
+    ExportFolderNotEmpty,
+)
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.data.export.export_files import (
+    Written,
+    copy_all,
+    label_cells,
+    roll_back,
+    write_boxes,
+    write_csv,
+    write_error,
+    write_shapes,
+)
+from continuous_learning.data.export.export_manifest import build_manifest, objects_key
+from continuous_learning.data.export.export_plan import (
+    BUSY_REASON,
+    CSV_FILE,
+    EXPORT_DATASET,
+    FAILED_KEPT,
+    MANIFEST_FILE,
+    ExportItem,
+    ExportOptions,
+    ExportPlan,
+    plan_export,
+)
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.constants import SHAPE_TYPES
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.tasks import Tasks
+
+
+def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Copy the images of a plan to a folder and write ``labels.csv`` and ``manifest.json``.
+
+    The project is marked busy meanwhile (images cannot be removed from it). A cancel, a full disk or a failed
+    write removes everything the job created.
+
+    Args:
+        images: the image store (it marks the project busy).
+        plan: what to export.
+        folder: the export folder, as returned by ``check_export_folder``.
+        context: the context of the job.
+
+    Returns:
+        The result: ``folder``, ``layout``, ``counts`` (images, labeled, unlabeled, masks, classes, failed),
+        ``failed`` (up to 200 images that could not be copied, with the code of the reason),
+        ``failed_omitted`` and ``cancelled`` (then nothing was left in the folder).
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
+        WriteFailed: if a file cannot be written.
+    """
+    projects = images.projects
+    projects.mark_busy(plan.project.id, BUSY_REASON)
+    try:
+        return _export(plan, folder, context)
+    finally:
+        projects.clear_busy(plan.project.id, BUSY_REASON)
+
+
+def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Do the export of ``run_export``: create the folder, copy, write the two index files.
+
+    Args:
+        plan: what to export.
+        folder: the export folder.
+        context: the context of the job.
+
+    Returns:
+        The result of the job.
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
+        WriteFailed: if a file or the folder cannot be written.
+    """
+    if folder.exists() and any(folder.iterdir()):
+        raise ExportFolderNotEmpty(str(folder))
+    written = Written(folder, not folder.exists())
+    try:
+        if written.root_is_new:
+            try:
+                folder.mkdir()
+            except OSError as error:
+                raise write_error(folder, error) from error
+        copied, masks, failed, stopped = copy_all(plan, written, context)
+        if stopped:
+            roll_back(written)
+            return _result(plan, folder, [], 0, failed, True)
+        losses: JsonObject = {}
+        if plan.options.annotation_type in SHAPE_TYPES:
+            losses = write_shapes(plan, copied, written)
+        elif plan.options.format:
+            write_boxes(plan, copied, written)
+        else:
+            with_reference = any(item.reference is not None for item in copied)
+            rows = [
+                [item.record.id, item.image.target.as_posix(), *label_cells(plan, item, with_reference)]
+                for item in copied
+            ]
+            write_csv(folder / CSV_FILE, rows, with_reference)
+            written.files.append(folder / CSV_FILE)
+        write_json(folder / MANIFEST_FILE, build_manifest(plan, copied, masks, losses))
+    except BaseException:
+        roll_back(written)
+        raise
+    return _result(plan, folder, copied, masks, failed, False, losses)
+
+
+def _result(
+    plan: ExportPlan,
+    folder: Path,
+    copied: Sequence[ExportItem],
+    masks: int,
+    failed: Sequence[JsonObject],
+    cancelled: bool,
+    losses: JsonObject | None = None,
+) -> JsonObject:
+    """Build the result of the job.
+
+    Args:
+        plan: the plan.
+        folder: the export folder.
+        copied: the items copied (none after a cancel).
+        masks: the masks copied.
+        failed: the images that could not be copied.
+        cancelled: True when the job was cancelled.
+        losses: what the format of polygons and masks could not keep (see ``write_shapes``).
+
+    Returns:
+        The JSON result (see ``run_export``).
+    """
+    boxes = bool(plan.options.format)
+    labeled = [item for item in copied if (item.labeled if boxes else item.class_id is not None)]
+    counts: JsonObject = {
+        "images": len(copied),
+        "labeled": len(labeled),
+        "unlabeled": len(copied) - len(labeled),
+        "masks": masks,
+        "classes": len({class_number for item in copied for class_number in item.class_numbers})
+        if boxes
+        else len({item.class_id for item in labeled}),
+        "failed": len(failed),
+    }
+    if boxes:
+        counts[objects_key(plan)] = sum(len(item.class_numbers) for item in copied)
+    counts.update(losses or {})
+    return {
+        "folder": str(folder),
+        "layout": plan.options.format or plan.options.layout,
+        "counts": counts,
+        "failed": list(failed[:FAILED_KEPT]),
+        "failed_omitted": max(0, len(failed) - FAILED_KEPT),
+        "cancelled": cancelled,
+    }
+
+
+def submit_export(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    folder: Path,
+    options: ExportOptions,
+    tasks: Tasks | None = None,
+) -> Job:
+    """Plan an export and queue it.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        folder: the export folder, as returned by ``check_export_folder``.
+        options: what to export.
+        tasks: the task store (see ``plan_export``).
+
+    Returns:
+        The queued ``export_dataset`` job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TaskNotFound: if ``options.task`` is not a task of the project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
+        NothingToExport: if no image matches.
+    """
+    plan = plan_export(images, labels, project_id, options, tasks)
+    run = partial(run_export, images, plan, folder)
+    params: dict[str, str | int] = {
+        "folder": str(folder),
+        "scope": options.scope,
+        "layout": options.layout,
+        "masks": int(options.include_masks),
+        "type": options.annotation_type,
+        "images": len(plan.items),
+    }
+    if options.format:
+        params["format"] = options.format
+    if options.annotation_type in SHAPE_TYPES:
+        params["output"] = options.output
+    if options.task is not None:
+        params["task"] = options.task
+    return scheduler.submit(EXPORT_DATASET, run, project_id, params)

@@ -10,7 +10,6 @@ the objects of each image. An image with no label file is not imported
 import os
 from pathlib import Path
 
-from continuous_learning.data.images import EXTENSIONS, Candidate
 from continuous_learning.data.importing.box_scan import YOLO, image_size
 from continuous_learning.data.importing.box_yolo import (
     BOX_VALUES,
@@ -29,6 +28,7 @@ from continuous_learning.data.importing.shape_scan import (
     ShapeScan,
     relative_ring,
 )
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 
 
 def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str:

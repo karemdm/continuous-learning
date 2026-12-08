@@ -40,7 +40,7 @@ import numpy as np
 
 from continuous_learning.core.errors import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.box_matching import ClassMatches

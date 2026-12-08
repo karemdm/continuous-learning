@@ -1,6 +1,6 @@
 import time
 
-from continuous_learning.data.images import Candidate
+from continuous_learning.data.media.image_records import Candidate
 
 WAIT = 60
 TYPE = "/types/classification"

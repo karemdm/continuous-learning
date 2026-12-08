@@ -8,7 +8,7 @@ from continuous_learning.core.errors import (
     ImageNotFound,
 )
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 
 

@@ -41,8 +41,8 @@ from PIL import Image
 from continuous_learning.core.errors import AppError, ComponentNotFound, FolderNotFound
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data.images import collect
-from continuous_learning.data.masks import find_pairs
+from continuous_learning.data.media.image_collect import collect
+from continuous_learning.data.media.masks import find_pairs
 from continuous_learning.ml.components import Components, check_installed
 from continuous_learning.ml.detect import choose, component_specs
 from continuous_learning.ml.devices import DeviceProbe, resolve_device

@@ -37,7 +37,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 from continuous_learning.core.errors import ImageRefused
-from continuous_learning.data.thumbnails import read_image
+from continuous_learning.data.media.thumbnails import read_image
 
 MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff", ".bmp"})
 MASK_SUFFIXES = ("_mask", "-mask", "_gt", "-gt", "_label", "-label", "_segmentation", "-segmentation")

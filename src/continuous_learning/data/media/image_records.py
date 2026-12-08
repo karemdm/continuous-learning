@@ -1,0 +1,320 @@
+"""The records of the image store: an image, its masks and the reports of an import, with their constants."""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from continuous_learning.core.storage import JsonObject
+
+FORMAT_VERSION = 1
+
+
+IMAGES_FILE = "images.json"
+
+
+STORE_FOLDER = "store"
+
+
+THUMBS_FOLDER = Path("cache") / "thumbs"
+
+
+UPLOAD_FOLDER = "tmp"
+
+
+EXTENSIONS: tuple[str, ...] = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp")
+
+
+MASKS_FOLDER = "masks"  # inside the store; the folders of the originals are hex, so never the same name
+
+
+ID_LENGTH = 16
+
+
+ID_PATTERN = re.compile(rf"^[0-9a-f]{{{ID_LENGTH}}}$")
+
+
+CHUNK = 1024 * 1024  # bytes read at a time, so a huge file is never loaded whole
+
+
+IN_MEMORY_MAX = 32 * 1024 * 1024  # a copy up to this size is also kept in memory to be decoded from there
+
+
+BATCH = 32  # new images between two writes of the index (more for a big index, see ``batch_size``)
+
+
+IMPORT_REASON = "import"
+
+
+NAME_MAX = 255
+
+
+SUFFIX = re.compile(r"^\.[a-z0-9]{1,8}$")
+
+
+# (done, total) after each file
+Progress = Callable[[int, int], None]
+
+
+# True when the import should stop (checked before each file)
+Cancelled = Callable[[], bool]
+
+
+# Called with the report of an import while the project is still marked busy (the registration in a task).
+Finished = Callable[["ImportReport"], None]
+
+
+# (project id, removed image ids) after images left a project
+RemovalListener = Callable[[str, list[str]], None]
+
+
+# (freed image ids) after the files of images no project uses were deleted from the store
+FreeListener = Callable[[list[str]], object]
+
+
+@dataclass(frozen=True)
+class MaskRef:
+    """A segmentation mask kept for an image, as listed in the ``masks`` of its entry in ``images.json``.
+
+    Attributes:
+        id: first 16 hex digits of the SHA-256 of the mask file.
+        ext: extension of the stored file (``.png`` or ``.tiff``).
+        source: the full path (or upload name) the mask came from.
+    """
+
+    id: str
+    ext: str
+    source: str
+
+    def to_json(self) -> JsonObject:
+        """Turn the reference into its JSON object.
+
+        Returns:
+            The JSON object.
+        """
+        return {"id": self.id, "ext": self.ext, "source": self.source}
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "MaskRef":
+        """Build a reference from its JSON object.
+
+        Args:
+            data: the object.
+
+        Returns:
+            The reference.
+        """
+        return cls(id=str(data["id"]), ext=str(data["ext"]), source=str(data.get("source", "")))
+
+
+@dataclass(frozen=True)
+class ImageRecord:
+    """An image of a project, as written in ``images.json``.
+
+    Attributes:
+        id: first 16 hex digits of the SHA-256 of the bytes.
+        name: the file name it was first imported with.
+        aliases: other file names the same bytes came with, in order of arrival.
+        extension: extension of the stored original (the real format: ``.jpg``, ``.png``, ...).
+        source: the full path (or upload name) of the first import.
+        bytes: size of the file.
+        width: width in pixels as displayed (EXIF orientation applied).
+        height: height in pixels as displayed.
+        added: import time, ISO 8601 UTC.
+        group: the folder it was imported from; the images of a group are the candidates for near-duplicates.
+        masks: the segmentation masks that came with it, in order of arrival (empty for most images).
+    """
+
+    id: str
+    name: str
+    aliases: tuple[str, ...]
+    extension: str
+    source: str
+    bytes: int
+    width: int
+    height: int
+    added: str
+    group: str
+    masks: tuple[MaskRef, ...] = ()
+
+    def to_json(self) -> JsonObject:
+        """Turn the record into its entry of ``images.json`` (the id is the key, not a field).
+
+        Returns:
+            The JSON object.
+        """
+        data: JsonObject = {
+            "name": self.name,
+            "aliases": list(self.aliases),
+            "ext": self.extension,
+            "source": self.source,
+            "bytes": self.bytes,
+            "w": self.width,
+            "h": self.height,
+            "added": self.added,
+            "group": self.group,
+        }
+        if self.masks:
+            data["masks"] = [mask.to_json() for mask in self.masks]
+        return data
+
+    @classmethod
+    def from_json(cls, image_id: str, data: JsonObject) -> "ImageRecord":
+        """Build a record from its entry of ``images.json``.
+
+        Args:
+            image_id: the key of the entry.
+            data: the entry.
+
+        Returns:
+            The record.
+        """
+        return cls(
+            id=image_id,
+            name=str(data["name"]),
+            aliases=tuple(str(name) for name in data.get("aliases", [])),
+            extension=str(data["ext"]),
+            source=str(data.get("source", "")),
+            bytes=int(data["bytes"]),
+            width=int(data["w"]),
+            height=int(data["h"]),
+            added=str(data["added"]),
+            group=str(data.get("group", "")),
+            masks=tuple(MaskRef.from_json(mask) for mask in data.get("masks", [])),
+        )
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A file to import.
+
+    Attributes:
+        path: where to read the bytes.
+        name: the file name to record.
+        group: the import folder to record.
+        source: what to record as the origin (an upload has no path of its own); empty means ``path``.
+        folder: the folder the file had inside an upload (the browser's relative path), used only to pair
+            masks with images; empty means ``group``.
+    """
+
+    path: Path
+    name: str
+    group: str
+    source: str = ""
+    folder: str = ""
+
+
+@dataclass(frozen=True)
+class Collected:
+    """The files found for an import.
+
+    Attributes:
+        candidates: the files to try, in a stable order.
+        ignored: files inside folders that are not images (by extension) and were left alone.
+    """
+
+    candidates: list[Candidate]
+    ignored: int
+
+
+@dataclass(frozen=True)
+class Spooled:
+    """Uploaded files copied to disk, waiting for the import.
+
+    Attributes:
+        folder: the temporary folder that holds them; remove it when the import is over.
+        candidates: the files to import.
+    """
+
+    folder: Path
+    candidates: list[Candidate]
+
+
+@dataclass(frozen=True)
+class Added:
+    """An image new to the project.
+
+    Attributes:
+        id: the image id.
+        name: the file name it came with.
+    """
+
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Duplicate:
+    """A file whose bytes are already in the project.
+
+    Attributes:
+        id: the id of the image it repeats.
+        name: the file name it came with.
+        alias: True when the name was new and was added to the image as an alias.
+    """
+
+    id: str
+    name: str
+    alias: bool
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A file that was not imported.
+
+    Attributes:
+        name: the file name.
+        code: the reason (``empty_file``, ``unsupported_type``, ``not_an_image``, ``corrupted_image``,
+            ``truncated_image``, ``image_too_large`` or ``unreadable_file``); ``error.<code>`` is its text.
+        params: values for the text of the code.
+    """
+
+    name: str
+    code: str
+    params: dict[str, str | int] = field(default_factory=dict)
+
+
+@dataclass
+class ImportReport:
+    """What an import did.
+
+    Attributes:
+        added: new images.
+        duplicates: files already in the project (aliases when the name was new).
+        refused: files that could not be imported, each with a reason.
+        ignored: files of other types found while walking folders.
+        cancelled: True when the import stopped early because of the cancel check.
+        masks: segmentation masks recognised and kept with their images (already kept ones included).
+        masks_unsure: files that looked like a mask by name but not by content (or matched several images)
+            and were imported as images instead.
+        resolved: for each file that ended up as an image of the project (new or duplicate), the image id by
+            the position of the file in the list given to ``ingest``; refused files and masks kept with their
+            image are not in it.
+        task: the task that got the added images, as the registration hook recorded it (``id``, ``name``,
+            ``images`` and ``open``); None when there was none.
+    """
+
+    added: list[Added] = field(default_factory=list)
+    duplicates: list[Duplicate] = field(default_factory=list)
+    refused: list[Refusal] = field(default_factory=list)
+    ignored: int = 0
+    cancelled: bool = False
+    masks: int = 0
+    masks_unsure: int = 0
+    resolved: dict[int, str] = field(default_factory=dict)
+    task: JsonObject | None = None
+
+
+@dataclass
+class _Run:
+    """The state of one import.
+
+    Attributes:
+        known: every image of the project as the index will be written.
+        report: the report being built.
+        dirty: files changed since the last write of the index (new images and new aliases).
+    """
+
+    known: dict[str, ImageRecord]
+    report: ImportReport
+    dirty: int = 0

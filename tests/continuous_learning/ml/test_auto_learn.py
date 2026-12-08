@@ -12,7 +12,8 @@ from tests.continuous_learning.ml.test_segment import SegmentKit
 from continuous_learning.core.errors import DamagedFile, NotEnoughExamples, ProjectNotFound
 from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels

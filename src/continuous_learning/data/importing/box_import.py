@@ -53,7 +53,6 @@ from pathlib import Path
 from continuous_learning.core.errors import BoxFormatUnknown, FileNotFound, FileNotReadable, InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Candidate, Images, check_folder
 from continuous_learning.data.importing.box_coco import scan_coco
 from continuous_learning.data.importing.box_cvat import scan_cvat
 from continuous_learning.data.importing.box_scan import COCO, CVAT, FORMATS, YOLO, BoxScan, ImageBoxes
@@ -88,6 +87,9 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
+from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
 from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL

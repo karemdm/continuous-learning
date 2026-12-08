@@ -1,8 +1,6 @@
 {
   "file": [
     "core/errors.py",
-    "data/dataset_export.py",
-    "data/images.py",
     "data/importing/box_import.py",
     "data/importing/labeled_import.py",
     "data/importing/shape_import.py",

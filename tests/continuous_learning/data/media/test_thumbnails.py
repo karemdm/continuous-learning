@@ -6,8 +6,8 @@ import pytest
 from PIL import Image
 
 from continuous_learning.core.errors import DiskFull, ImageRefused, WriteFailed
-from continuous_learning.data import thumbnails
-from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of, read_image, thumb_name
+from continuous_learning.data.media import thumbnails
+from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of, read_image, thumb_name
 
 
 def refusal(path, thumb=None):

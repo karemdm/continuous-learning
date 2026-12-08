@@ -52,7 +52,7 @@ from continuous_learning.core.errors import (
     TaskNotFound,
 )
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.projects.projects import FORBIDDEN_CATEGORIES, Projects
 
 FORMAT_VERSION = 1

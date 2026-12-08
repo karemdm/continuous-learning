@@ -5,8 +5,8 @@ import pytest
 from PIL import Image
 
 from continuous_learning.core.errors import ImageRefused
-from continuous_learning.data import masks as module
-from continuous_learning.data.masks import MAX_VALUES, Pairs, confirm_pairs, find_pairs, read_mask
+from continuous_learning.data.media import masks as module
+from continuous_learning.data.media.masks import MAX_VALUES, Pairs, confirm_pairs, find_pairs, read_mask
 
 SIZE = (64, 48)
 

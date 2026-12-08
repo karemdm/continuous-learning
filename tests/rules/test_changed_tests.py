@@ -21,8 +21,8 @@ def test_windows_separators_and_packages_are_understood():
 
 
 def test_a_test_file_runs_itself():
-    assert changed_tests.select(["tests/continuous_learning/data/test_images.py"])[0] == (
-        "tests/continuous_learning/data/test_images.py"
+    assert changed_tests.select(["tests/continuous_learning/data/media/test_images.py"])[0] == (
+        "tests/continuous_learning/data/media/test_images.py"
     )
 
 

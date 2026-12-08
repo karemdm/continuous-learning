@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 
 VIEW_FILE = "dataset.jsonl"
 NO_CLASS = ""  # the class an image with no box counts for in the split (only ``complete`` or ``absent``)
