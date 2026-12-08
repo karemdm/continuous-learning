@@ -199,6 +199,7 @@ def test_list_get_and_requires():
         "fake-semantic",
         "ins-derived-boxsam",
         "ins-finetune-maskrcnn",
+        "ins-finetune-rfdetr",
         "ins-matching-ntt",
         "sem-finetune-unet",
         "sem-matching-insid3",

@@ -161,6 +161,7 @@ the same images in Evaluate. Method and limits: the
 | `ins-matching-ntt` | SAM 2.1 automatic masks + DINOv2 exemplar matching, masks kept ([card](../../src/continuous_learning/ml/families/ins-matching-ntt/README.md)) | Apache-2.0 | SAM 2.1 Hiera-T, S, B+, L with DINOv2 ViT-S/14 or ViT-B/14 | batch (tiny + ViT-S) / good | not applicable (no weights of its own) | practical | available |
 | `ins-derived-boxsam` | No new network: each box of the current detection version is a SAM 2.1 box prompt ([card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md)) | Apache-2.0 plus the licence of the detector (inherited into the card) | SAM 2.1 Hiera-T, S, B+, L | batch (tiny) / good | not applicable (no weights of its own) | practical | available |
 | `ins-finetune-maskrcnn` | Mask R-CNN ResNet-50 FPN (torchvision) with new box and mask heads, fine-tuned on all your objects ([card](../../src/continuous_learning/ml/families/ins-finetune-maskrcnn/README.md)) | BSD-3-Clause code; the COCO weights terms are not stated [Verify] | Mask R-CNN ResNet-50 FPN (COCO) | slow / good | none (documented in the card) | experimental | available |
+| `ins-finetune-rfdetr` | RF-DETR instance segmentation head, fine-tuned on the masks ([card](../../src/continuous_learning/ml/families/ins-finetune-rfdetr/README.md)) | Apache-2.0 code and weights | Seg Nano, Small, Medium, Large (`Roboflow/rf-detr-seg-*`, pinned); XL and 2XL are left out (another licence) | slow / good | none | experimental | available |
 
 SAM alone does not tell classes apart in few-shot segmentation (FSSDINO [Fact]); class identity always comes from
 the DINOv2 matching or the detector.
@@ -186,6 +187,17 @@ family and its licences, and shows mask mAP50 with its interval and n on the ref
 without a current detection version (the picker says so), and a new current detection version marks the version
 out of date. Method and limits: the
 [card](../../src/continuous_learning/ml/families/ins-derived-boxsam/README.md).
+
+### The family `ins-finetune-rfdetr` (available, experimental)
+
+RF-DETR with its instance segmentation head, fine-tuned on every mask a person drew, corrected or confirmed: each
+object is a training target with its mask and the box around it, and the network predicts, for each of its queries,
+a class, a score and a mask. It runs on the detector training of the detection family (the same split, plan, warm
+start, early stop and weights files); the epoch is picked on the mask mAP50 of the validation images. Parameters:
+the variant, `epochs`, `batch_size`, `learning_rate`, `freeze_backbone`, `resolution`, `patience`,
+`score_threshold`, `nms_iou`. It has no export. Shown under "More families"; compare it with `ins-derived-boxsam`
+and `ins-matching-ntt` on the same images in Evaluate. Only the Apache-2.0 checkpoints are in the catalogue.
+Method and limits: the [card](../../src/continuous_learning/ml/families/ins-finetune-rfdetr/README.md).
 
 **Continual learning**: as detection (exemplars grow; fine-tune periodic with replay).
 
