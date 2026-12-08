@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.labeling.classes.filters import ensure_box_type
-from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection import detect_measure
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.detection.finetune import (
@@ -123,5 +123,5 @@ def image_errors(
     card = version_card(project_dir, annotation_type, number)
     saved = saved_threshold(card)
     answers = read_answers(project_dir, number) or {}
-    row = detect.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
+    row = detect_measure.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
     return {"available": row is not None, "saved_threshold": saved, "image": row}

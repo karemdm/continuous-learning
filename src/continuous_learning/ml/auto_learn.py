@@ -61,7 +61,9 @@ from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
-from continuous_learning.ml.detection.detect import box_learn_state, choose, is_detector, submit_train
+from continuous_learning.ml.detection.detect import submit_train
+from continuous_learning.ml.detection.detect_choice import choose, is_detector
+from continuous_learning.ml.detection.detect_state import box_learn_state
 from continuous_learning.ml.detection.finetune import TRAIN
 from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore

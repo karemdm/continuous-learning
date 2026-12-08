@@ -74,18 +74,16 @@ from continuous_learning.ml.detection.box_levels import (
     score_calibration,
 )
 from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
-from continuous_learning.ml.detection.detect import (
+from continuous_learning.ml.detection.detect import licences_of
+from continuous_learning.ml.detection.detect_choice import (
     DINO_ROLE,
     MATCHING,
     DetectChoice,
-    cache_inputs,
     choose,
     component_specs,
-    held_back,
-    keep_sam_cache,
-    licences_of,
-    to_suggest,
 )
+from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
+from continuous_learning.ml.detection.detect_state import held_back, to_suggest
 from continuous_learning.ml.detection.finetune import (
     FINETUNE,
     MEASURE,

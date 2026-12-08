@@ -20,7 +20,7 @@ from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPE
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import segment
 from continuous_learning.ml.delete import delete_version, version_impact
-from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection import detect, detect_measure, detect_predict
 from continuous_learning.ml.detection.box_matching import ImageBoxes
 from continuous_learning.ml.detection.finetune import (
     submit_predict,
@@ -282,7 +282,7 @@ def read_view(
     if answers is None:
         raise ErrorsNotAvailable(number)
     found = load_groups(project_dir)
-    return detect.reference_boxes(
+    return detect_measure.reference_boxes(
         labels, project_id, annotation_type, answers, {} if found is None else found.by_image
     )
 
@@ -423,7 +423,7 @@ def predict(
             )
         )
     if annotation_type in BOX_TYPES:
-        job = detect.submit_predict(
+        job = detect_predict.submit_predict(
             scheduler,
             images,
             labels,
@@ -492,7 +492,7 @@ def measure_again(
                 scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
             )
         )
-    job = detect.submit_measure(
+    job = detect_measure.submit_measure(
         scheduler,
         images,
         labels,

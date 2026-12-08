@@ -1,6 +1,5 @@
 {
   "file": [
-    "ml/detection/detect.py",
     "ml/detection/finetune.py",
     "ml/segment.py",
     "ml/workers/det_finetune.py",

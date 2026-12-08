@@ -1,0 +1,225 @@
+"""What a detection learning uses: the family, its variant, the components it needs and their roles."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from continuous_learning.core.errors_ml import (
+    FamilyNotTrainable,
+    FamilyParamsInvalid,
+)
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.catalog.weights import ensure_weights
+from continuous_learning.ml.detection.box_predictions import (
+    DEFAULT_NMS_IOU,
+    DEFAULT_SCORE_THRESHOLD,
+)
+from continuous_learning.ml.detection.derived import Source
+from continuous_learning.ml.envs.devices import DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.runner import Context
+
+BOXES = "boxes"
+BOXES_KIND = "box"
+MIN_CLASSES = 1
+TUNED = "auto"  # a parameter left to the family, which tunes it on the support and reports it as ``tuned``
+
+
+SEGMENTER = "segmenter"
+
+
+DETECTOR = "detector"
+
+
+MATCHING = "matching"  # the approach of a family that finds by example
+
+
+SAM_ROLE = "sam"
+
+
+DINO_ROLE = "dino"
+
+
+DETECTOR_ROLE = "detector"
+
+
+DENSE_SIZE = 448  # the DINOv2 input of a matching family: a 32 x 32 grid of patch tokens
+
+
+@dataclass(frozen=True)
+class DetectChoice:
+    """What a detection training runs: the family, its variant, the device and the parameters.
+
+    Attributes:
+        family: the family.
+        variant: the variant of the manifest.
+        device: the resolved device.
+        params: the resolved parameters.
+    """
+
+    family: Family
+    variant: dict[str, Any]
+    device: str
+    params: dict[str, Any]
+    parts: tuple[tuple[Component, Variant], ...] = ()
+    tuned: Mapping[str, Any] = field(default_factory=dict)
+    source: Source | None = None
+
+    def value(self, name: str, default: float) -> float:
+        """Give a numeric parameter of the core, the value the family tuned when it was left at ``auto``.
+
+        Args:
+            name: ``score_threshold`` or ``nms_iou``.
+            default: the default of the core.
+
+        Returns:
+            The parameter, the tuned value for ``auto`` (the default before the family reported one).
+        """
+        given = self.params.get(name, default)
+        if given == TUNED:
+            return float(self.tuned.get(name, default))
+        return float(given)
+
+    @property
+    def score_threshold(self) -> float:
+        """Give the least score of a suggested box.
+
+        Returns:
+            The ``score_threshold`` parameter (tuned when ``auto``), or the default of the core.
+        """
+        return self.value("score_threshold", DEFAULT_SCORE_THRESHOLD)
+
+    @property
+    def nms_iou(self) -> float:
+        """Give the IoU of the non-maximum suppression.
+
+        Returns:
+            The ``nms_iou`` parameter (tuned when ``auto``), or the default of the core.
+        """
+        return self.value("nms_iou", DEFAULT_NMS_IOU)
+
+
+def is_detector(family: Family) -> bool:
+    """Tell whether a family trains a detector the core can follow.
+
+    Args:
+        family: the family.
+
+    Returns:
+        True when it predicts boxes, learns from boxes and runs ``fit`` and ``predict`` in a worker.
+    """
+    operations = family.operations
+    return (
+        BOXES in family.produces
+        and BOXES in family.needs.get("data", [])
+        and operations.get("fit", {}).get("where") == "worker"
+        and operations.get("predict", {}).get("where") == "worker"
+    )
+
+
+def choose(
+    families: Families,
+    devices: DeviceProbe,
+    family_id: str,
+    variant_id: str | None,
+    device: str,
+    params: dict[str, Any],
+    components: Components | None = None,
+    trainable: Callable[[Family], bool] = is_detector,
+) -> DetectChoice:
+    """Resolve the family, variant, device and parameters of a detection training.
+
+    Args:
+        families: the family catalogue.
+        devices: the device probe.
+        family_id: the family.
+        variant_id: the variant, or None for the default of the device kind.
+        device: ``auto`` or a device id.
+        params: the parameter values given.
+        components: the component catalogue (the networks a variant names in ``component_variants``); None
+            reads the in-tree one.
+        trainable: tells whether the core can follow a family (a detector by default; ``ml/segment.py`` gives
+            the one of the segmentation families).
+
+    Returns:
+        The choice.
+
+    Raises:
+        FamilyNotFound: if the family does not exist.
+        FamilyNotTrainable: if ``trainable`` refuses it (by default: not a detector that trains in a worker).
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        FamilyNotInstalled: if a module is missing.
+        FamilyDeviceNotSupported: if the family does not run on the device.
+        FamilyParamsInvalid: if a parameter or the variant is not allowed.
+        ComponentNotFound: if a component the variant names is not in the catalogue.
+    """
+    family = families.get(family_id)
+    if not trainable(family):
+        raise FamilyNotTrainable(family.id)
+    probe = devices.get()
+    resolved = resolve_device(device, probe, runnable_kinds(family))
+    check_ready(family, probe, resolved)
+    kind = device_kind(resolved)
+    values = resolve_params(family, params, kind)
+    if variant_id is None:
+        variant = next((item for item in family.variants if kind in item.get("default_for", [])), None)
+        variant = variant or family.variants[0]
+    else:
+        variant = next((item for item in family.variants if item["id"] == variant_id), {})
+        if not variant:
+            raise FamilyParamsInvalid(family.id, "variant")
+    parts = variant_parts(components or Components(), variant) if family.components else ()
+    return DetectChoice(family, variant, resolved, values, parts)
+
+
+def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Context) -> JsonObject:
+    """Make the networks of a variant that names components ready and describe them for the worker.
+
+    Args:
+        root: the workspace.
+        choice: the training choice (its ``parts``).
+        consent: whether the person agreed to download the weights.
+        context: the job or bench context (progress and cancel of the downloads).
+
+    Returns:
+        ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
+        ``dino`` for the backbone, ``detector`` for a detector) with the model, input size, preprocessing and
+        the cached weights file (a detector also gets ``config``, its architecture, and its own input size);
+        empty for a family without components.
+
+    Raises:
+        WeightsConsentRequired: if a download is needed without consent.
+        DownloadCancelled: if the job was cancelled during a download.
+    """
+    specs: JsonObject = {}
+    for component, variant in choice.parts:
+        weights = ensure_weights(root, component, variant, consent, context.progress, context.cancelled)
+        preprocessing = component.preprocessing
+        segmenter = component.kind == SEGMENTER
+        spec: JsonObject = {
+            "id": component.id,
+            "variant": variant.id,
+            "model": variant.model,
+            "size": int(preprocessing["size"]) if segmenter else DENSE_SIZE,
+            "mean": preprocessing["mean"],
+            "std": preprocessing["std"],
+            "interpolation": preprocessing["interpolation"],
+            "weights": None if weights is None else str(weights),
+        }
+        if component.kind == DETECTOR:
+            config = component.variant_config(variant)
+            spec["size"] = int(config.pop("resolution", preprocessing["size"]))
+            spec["config"] = config
+            specs[DETECTOR_ROLE] = spec
+        else:
+            specs[SAM_ROLE if segmenter else DINO_ROLE] = spec
+    return specs
