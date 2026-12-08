@@ -1,0 +1,1 @@
+- Anomaly: new family `ano-musc` (MuSc): each image is scored against the other images of a pool with no label, using DINOv2 features, so it works before any Normal image is labelled; experimental, MIT with a commercial licence offered by the authors (#469).

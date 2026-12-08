@@ -371,6 +371,17 @@ def test_the_dinomaly_family_trains_a_decoder_on_a_dinov2_with_registers():
     assert family.worker.name == "dinomaly.py"
 
 
+def test_the_musc_family_scores_a_pool_with_no_label_and_flags_its_licence():
+    family = load_manifest(FAMILIES_DIR / "ano-musc")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert family.components == ("dinov2",) and family.maturity == "experimental" and family.group == "dino"
+    assert family.needs["min_per_class"] == 0 and family.devices["cpu"] == "slow"
+    assert family.licence["kind"] == "custom" and "commercial" in family.licence["code"]
+    assert [item["id"] for item in family.variants] == ["vits14", "vitb14"]
+    assert resolve_params(family, {}, "cpu") == {"resolution": 224, "closest_share": 0.1}
+    assert family.worker.name == "musc.py"
+
+
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
     family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")
