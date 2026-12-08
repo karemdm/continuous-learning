@@ -23,6 +23,7 @@ ALLOWED_THIRD_PARTY = {
     "PIL",
     "open_clip",
     "safetensors",
+    "transformers",
 }
 
 
