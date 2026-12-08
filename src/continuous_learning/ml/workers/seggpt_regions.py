@@ -148,11 +148,11 @@ class Family:
         """
         target = self.out_dir / PROMPTS_FILE
         target.parent.mkdir(parents=True, exist_ok=True)
-        arrays: dict[str, np.ndarray] = {"classes": np.array(self.classes, dtype="U32")}
+        arrays: dict[str, Any] = {"classes": np.array(self.classes, dtype="U32")}
         for position, shots in prompts.items():
             arrays[f"images_{position}"] = np.stack([image for image, _ in shots])
             arrays[f"masks_{position}"] = np.stack([mask for _, mask in shots])
-        np.savez_compressed(target, **arrays)
+        np.savez(target, **arrays)
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Choose the prompts, then predict the validation and the images to suggest for.

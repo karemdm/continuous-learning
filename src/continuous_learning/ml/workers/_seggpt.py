@@ -26,7 +26,7 @@ MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
 EMBEDDING = "semantic"  # the prompt is the class of a region, not one instance
 THUMB = 16  # the side of the grey thumbnail that tells two support images apart
-TINY = {  # a network the size of a test: the same code path as the real one
+TINY: dict[str, Any] = {  # a network the size of a test: the same code path as the real one
     "hidden_size": 32,
     "num_hidden_layers": 6,
     "num_attention_heads": 2,
@@ -51,10 +51,11 @@ def build_model(weights: Path | None, tiny: bool, device: str) -> Any:
         FileNotFoundError: if the weights are needed and the file is missing.
     """
     if tiny:
-        return SegGptForImageSegmentation(SegGptConfig(**TINY)).eval().to(device)
+        small: Any = SegGptForImageSegmentation(SegGptConfig(**TINY))
+        return small.eval().to(device)
     if weights is None or not weights.is_file():
         raise FileNotFoundError(f"weights file not found: {weights}")
-    model = SegGptForImageSegmentation(SegGptConfig())
+    model: Any = SegGptForImageSegmentation(SegGptConfig())
     model.load_state_dict(load_file(str(weights)))
     return model.eval().to(device)
 
