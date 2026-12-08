@@ -35,7 +35,7 @@ const LEARN = "learn_and_suggest";
 /** The area of the texts of the consent dialog for each thing that can be downloaded. */
 const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip" };
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
 const REASON_KEYS = {
   need_normal: "ui.learn.reason.need_normal",
@@ -52,7 +52,19 @@ function headKind(card) {
   if (card.approach === "finetune") {
     return "finetune";
   }
-  return card.head?.head ?? "bank";
+  return card.head?.head ?? (card.family in NAMES ? card.family : "bank");
+}
+
+/**
+ * Say which family the state of an anomaly type is asked for: the one chosen, since a family that works from
+ * sentences needs no Normal image.
+ * @param {string} type - the annotation type.
+ * @param {Object} options - what `getOptions()` gives (`family`).
+ * @returns {string} the query string (empty for another type or when no family is chosen yet).
+ */
+function modelsQuery(type, options) {
+  const chosen = type === "anomaly" ? options.family : undefined;
+  return chosen ? `?family=${encodeURIComponent(chosen)}` : "";
 }
 
 /**
@@ -239,6 +251,9 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   function learnLabel(newest, state) {
     if (type === "anomaly" && state) {
       const count = normalId === null ? 0 : (state.per_class[normalId] ?? 0);
+      if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
+        return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
+      }
       return newest
         ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
         : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
@@ -356,16 +371,6 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   }
 
   /**
-   * Say which family the state of an anomaly type is asked for: the one chosen, since a family that works from
-   * sentences needs no Normal image.
-   * @returns {string} the query string (empty for another type or when no family is chosen yet).
-   */
-  function modelsQuery() {
-    const chosen = type === "anomaly" ? getOptions().family : undefined;
-    return chosen ? `?family=${encodeURIComponent(chosen)}` : "";
-  }
-
-  /**
    * Read the models and the state of the type from the API.
    * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
    */
@@ -376,7 +381,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
         families = answer.families;
         learnable = learnsKind(answer.families, type);
       }
-      info = learnable ? await api(`${base}/models${modelsQuery()}`, { quiet: true }) : { models: [], state: null };
+      info = learnable ? await api(`${base}/models${modelsQuery(type, getOptions())}`, { quiet: true }) : { models: [], state: null };
       if (type === "anomaly" && learnable) {
         normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
       }
