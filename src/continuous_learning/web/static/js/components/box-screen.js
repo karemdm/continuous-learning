@@ -67,6 +67,9 @@ import { wordsFor } from "./shape-words.js";
 import { createPolygonEditor } from "./polygon-editor.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
 
+/** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
+const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
+
 const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
 const QUEUE_KEY = "label_queue";
 /** The order of To label and Suggestions to review, remembered per project and type (as in classification). */
@@ -1772,7 +1775,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
       outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
       job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
       cancel: (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", quiet: true }),
-      consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `${error.params?.component === "mobilesam" ? "MobileSAM" : "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
+      consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `${SAM_NAMES[error.params?.component] ?? "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
       close: () => navigator.sendBeacon?.("/api/ml/sam/close"),
     };
   }

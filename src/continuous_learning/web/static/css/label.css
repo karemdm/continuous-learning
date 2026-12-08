@@ -1417,6 +1417,14 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .sam-engines .segmented-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
 .sam-engine-licence { font-size: var(--text-xs, 0.75rem); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding-inline: var(--space-1); }
 .sam-engine-licence.is-restricted { color: var(--warning-text, var(--text-1)); border-color: var(--warning, var(--border)); }
+/* On a narrow screen the networks stack, so a name and its licence chip never run past the edge */
+.sam-engine-licence { white-space: nowrap; }
+@media (max-width: 30rem) {
+  .sam-engines { flex-direction: column; inline-size: 100%; }
+  .sam-engines .segmented-btn { justify-content: flex-start; border-inline-start: 0; border-block-start: 1px solid var(--border-strong); }
+  .sam-engines .segmented-btn:first-child { border-block-start: 0; }
+  .sam-engines .sam-engine-licence { margin-inline-start: auto; }
+}
 @media (max-width: 767px) {
   .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }

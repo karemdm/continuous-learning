@@ -1,0 +1,1 @@
+- Click-to-segment: the download consent names SAM-HQ for its own weights (it said SAM 2.1), and on a narrow screen the networks stack so their licence chips stay inside the screen (#473).
