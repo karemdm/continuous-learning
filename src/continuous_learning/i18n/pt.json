@@ -1314,6 +1314,7 @@
   "ui.components.name.onnx": "Exportação para ONNX",
   "ui.components.name.dfine": "D-FINE",
   "ui.components.name.owl": "Detecção por exemplo (OWLv2)",
+  "ui.components.name.seggpt": "Regiões em contexto (SegGPT)",
   "ui.components.name.rfdetr": "RF-DETR",
   "ui.components.name.maskrcnn": "Fine-tuning de objetos (Mask R-CNN)",
   "ui.components.name.openclip": "Redes OpenCLIP (anomalias WinCLIP, BioCLIP)",

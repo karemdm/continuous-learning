@@ -59,6 +59,7 @@ pip install ".[sam]"     # adds SAM 2.1, for Detection by example with SAM 2.1 +
 pip install ".[samhq]"   # adds SAM-HQ, for Click-to-segment with fine edges (int-samhq)
 pip install ".[openclip]" # adds OpenCLIP, for Anomaly with WinCLIP and the BioCLIP memory family (experimental)
 pip install ".[owl]"     # adds transformers, for Detection by example with OWLv2 (experimental)
+pip install ".[seggpt]"  # adds transformers, for Regions by example in context with SegGPT (experimental)
 pip install ".[rfdetr]"  # adds transformers and scipy, for fine-tuning with RF-DETR (experimental)
 pip install ".[maskrcnn]" # adds torchvision, for fine-tuning objects with Mask R-CNN (experimental)
 pip install ".[segtrain]" # adds segmentation_models_pytorch, for fine-tuning regions with a U-Net (experimental)

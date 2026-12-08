@@ -1314,6 +1314,7 @@
   "ui.components.name.onnx": "Export to ONNX",
   "ui.components.name.dfine": "D-FINE",
   "ui.components.name.owl": "Detection by example (OWLv2)",
+  "ui.components.name.seggpt": "Regions in context (SegGPT)",
   "ui.components.name.rfdetr": "RF-DETR",
   "ui.components.name.maskrcnn": "Fine-tuning of objects (Mask R-CNN)",
   "ui.components.name.segtrain": "Fine-tuning of regions (U-Net)",

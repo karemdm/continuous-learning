@@ -1,0 +1,156 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-seggpt",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões em contexto (SegGPT)",
+    "en": "Regions in context (SegGPT)"
+  },
+  "summary": {
+    "pt": "Mostra à rede alguns exemplos com as suas máscaras e ela pinta a mesma região nas outras imagens. Não treina nada: as suas máscaras são o exemplo. Cada classe custa uma passada da rede por imagem, então é lento sem GPU; serve de comparação com as outras famílias de regiões por exemplo.",
+    "en": "Shows the network a few examples with their masks and it paints the same region on the other images. Nothing is trained: your masks are the example. Each class costs one pass of the network per image, so it is slow without a GPU; it is a comparison with the other regions-by-example families."
+  },
+  "extra": "seggpt",
+  "requires": [
+    "torch",
+    "transformers"
+  ],
+  "components": [
+    "seggpt"
+  ],
+  "licence": {
+    "code": "MIT",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://huggingface.co/BAAI/seggpt-vit-large",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "slow"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "vit-large",
+      "label": "SegGPT ViT-L/16",
+      "params_m": 371,
+      "component_variants": [
+        "seggpt:vit-large"
+      ],
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4,
+        "default": 1,
+        "x-label": {
+          "pt": "Exemplos por classe",
+          "en": "Examples per class"
+        },
+        "x-help": {
+          "pt": "Quantas imagens com a classe vão como exemplo à rede. O primeiro é o de maior região; os outros, os mais diferentes dele. Mais exemplos costumam acertar mais, e cada um custa uma passada a mais por imagem.",
+          "en": "How many images with the class go to the network as examples. The first is the one with the largest region; the others are the most unlike it. More examples usually help, and each one costs one more pass per image."
+        }
+      },
+      "ensemble": {
+        "type": "string",
+        "enum": [
+          "feature",
+          "mask"
+        ],
+        "default": "feature",
+        "x-label": {
+          "pt": "Combinar exemplos",
+          "en": "Combine examples"
+        },
+        "x-help": {
+          "pt": "Com mais de um exemplo: \"feature\" junta o que a rede viu dentro dela; \"mask\" tira a média das máscaras que cada exemplo deu. Vale só com mais de um exemplo.",
+          "en": "With more than one example: \"feature\" joins what the network saw inside it; \"mask\" averages the masks each example gave. Only used with more than one example."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "recommended_for": [],
+  "worker": "../../workers/seggpt_regions.py"
+}

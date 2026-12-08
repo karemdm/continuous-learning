@@ -1,0 +1,319 @@
+"""The worker of ``sem-matching-seggpt``: regions in context with SegGPT (torch + transformers).
+
+Nothing is trained and no head is fitted: the support images with their masks are the prompt. ``fit`` chooses
+the prompts of every class (``shots`` support images with the class, a large region first, then the most
+unlike, ``_seggpt.choose_shots``), saves them in ``out/weights/prompts.npz``, then predicts
+``validation.regions/`` and ``regions/``. ``predict`` predicts ``regions/`` with the prompts of
+``inputs.weights``. Every class costs one pass of the network per shot and image: the network paints one
+binary mask per pass, and the probability of the class is how white it painted each pixel (``_seggpt.py``).
+
+Spec (written by the server): ``component.dino`` (``weights``: the checkpoint the server downloaded and
+verified), ``params`` (``shots``, ``ensemble``), ``inputs.classes``, ``inputs.dataset`` (``fit``: the dataset
+view, masks as PNG paths, polygons also read), ``inputs.validation`` and ``inputs.predict``
+(``[{id, path}]``), ``inputs.weights`` (``predict``: the ``prompts.npz`` of a ``fit``), ``device``,
+``threads``, ``seed``, ``out_dir``. ``spec["test"]["random_weights"]`` (tests only) builds a tiny network.
+
+The probabilities are written on a grid of ``GRID`` x ``GRID`` cells, which the core stretches to the image.
+"""
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import _embedding
+import _mask_view
+import _seggpt
+import numpy as np
+import torch
+from PIL import Image, UnidentifiedImageError
+
+PROMPTS_FILE = "weights/prompts.npz"
+REGIONS = "regions"
+GRID = _seggpt.SIDE // 2  # the cells a side of the probability file
+DEFAULT_SHOTS = 1
+FEATURE = "feature"
+SELF_CHECK_CLASSES = ["a"]
+THRESHOLD = 0.5
+MAX_CANDIDATES = 300  # support images kept in memory per class while the prompts are chosen
+
+Prompts = dict[int, list[tuple[np.ndarray, np.ndarray]]]
+
+
+def read_lines(path: Path) -> list[dict[str, Any]]:
+    """Read a JSON lines file.
+
+    Args:
+        path: the file.
+
+    Returns:
+        One object per non-empty line.
+    """
+    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
+
+
+class Family:
+    """The ``sem-matching-seggpt`` worker.
+
+    Args:
+        spec: the content of ``spec.json``.
+    """
+
+    def __init__(self, spec: dict[str, Any]) -> None:
+        component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
+        params: dict[str, Any] = spec.get("params") or {}
+        self.weights = component.get("weights")
+        self.shots = int(params.get("shots", DEFAULT_SHOTS))
+        self.feature_ensemble = str(params.get("ensemble", FEATURE)) == FEATURE
+        self.device = str(spec.get("device") or "cpu")
+        self.threads = int(spec.get("threads") or 0)
+        self.seed = int(spec.get("seed") or params.get("seed") or 0)
+        self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
+        self.inputs: dict[str, Any] = spec.get("inputs") or {}
+        self.classes = [str(name) for name in self.inputs.get("classes") or []]
+        self.out_dir = Path(str(spec.get("out_dir") or "out"))
+        self.model: Any = None
+
+    def load(self) -> None:
+        """Build the network on the device.
+
+        Raises:
+            FileNotFoundError: if the weights file is missing.
+        """
+        if self.device == "cpu" and self.threads > 0:
+            torch.set_num_threads(self.threads)
+        torch.manual_seed(self.seed)
+        weights = Path(str(self.weights)) if self.weights else None
+        self.model = _seggpt.build_model(weights, self.random_weights, self.device)
+
+    def open_image(self, item: dict[str, Any], session: Any) -> Image.Image | None:
+        """Decode one image, with a ``bad_image`` warning when it cannot be read.
+
+        Args:
+            item: ``{id, path}`` or a line of the dataset view (``image_id``, ``path``).
+            session: the protocol session.
+
+        Returns:
+            The RGB image, or None.
+        """
+        image_id = str(item.get("id") or item.get("image_id"))
+        try:
+            image: Image.Image = _embedding.decode(str(item["path"]))
+            return image
+        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
+            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            return None
+
+    def choose_prompts(self, lines: list[dict[str, Any]], session: Any) -> Prompts:
+        """Choose the prompts of every class from the support.
+
+        Args:
+            lines: the dataset view.
+            session: the protocol session.
+
+        Returns:
+            Class position to its ``[(image, mask)]`` prompts (a class without a mask has none).
+        """
+        found: dict[int, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+        for number, line in enumerate(lines):
+            if session.cancelled():
+                break
+            image = self.open_image(line, session)
+            if image is None:
+                continue
+            labels = _mask_view.class_map(line, self.classes, image.size)
+            squashed = np.asarray(_seggpt.squash(image, Image.Resampling.BICUBIC), dtype=np.uint8)
+            look = _seggpt.thumbnail(image)
+            for position in range(len(self.classes)):
+                mask = labels == position + 1
+                pool = found.setdefault(position, [])
+                if mask.any() and len(pool) < MAX_CANDIDATES:
+                    pool.append((squashed, _squash_mask(mask), look))
+            session.progress("prompts", number + 1, len(lines))
+        prompts: Prompts = {}
+        for position, candidates in found.items():
+            if not candidates:
+                continue
+            areas = [float(mask.mean()) for _, mask, _ in candidates]
+            looks = [look for _, _, look in candidates]
+            picked = _seggpt.choose_shots(areas, looks, self.shots)
+            prompts[position] = [(candidates[at][0], candidates[at][1]) for at in picked]
+        return prompts
+
+    def save_prompts(self, prompts: Prompts) -> None:
+        """Write the prompts, the artefact of a version.
+
+        Args:
+            prompts: class position to its prompts.
+        """
+        target = self.out_dir / PROMPTS_FILE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        arrays: dict[str, np.ndarray] = {"classes": np.array(self.classes, dtype="U32")}
+        for position, shots in prompts.items():
+            arrays[f"images_{position}"] = np.stack([image for image, _ in shots])
+            arrays[f"masks_{position}"] = np.stack([mask for _, mask in shots])
+        np.savez_compressed(target, **arrays)
+
+    def fit(self, session: Any) -> dict[str, Any]:
+        """Choose the prompts, then predict the validation and the images to suggest for.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{trained, objects, prompts, thresholds, predicted, skipped, cache_hits, train_seconds,
+            predict_seconds}``; ``trained`` is false when the job was cancelled.
+
+        Raises:
+            ValueError: when no support image has a mask of any class.
+        """
+        started = time.monotonic()
+        lines = read_lines(Path(str(self.inputs["dataset"])))
+        objects = sum(
+            1
+            for line in lines
+            for item in line.get("objects") or []
+            if str(item.get("class")) in self.classes
+        )
+        prompts = self.choose_prompts(lines, session)
+        if session.cancelled():
+            return {"trained": False, "objects": objects}
+        if not prompts:
+            raise ValueError("no image of the examples has a mask")
+        self.save_prompts(prompts)
+        session.log(f"{sum(len(shots) for shots in prompts.values())} prompts for {len(prompts)} classes")
+        trained = time.monotonic()
+        validation = self.predict_folder(
+            prompts, list(self.inputs.get("validation") or []), f"validation.{REGIONS}", session
+        )
+        predicted = self.predict_folder(prompts, list(self.inputs.get("predict") or []), REGIONS, session)
+        return {
+            "trained": not session.cancelled(),
+            "objects": objects,
+            "prompts": sum(len(shots) for shots in prompts.values()),
+            "thresholds": dict.fromkeys(self.classes, THRESHOLD),
+            "predicted": validation["predicted"] + predicted["predicted"],
+            "skipped": validation["skipped"] + predicted["skipped"],
+            "cache_hits": 0,
+            "train_seconds": round(trained - started, 3),
+            "predict_seconds": round(time.monotonic() - trained, 3),
+        }
+
+    def predict(self, session: Any) -> dict[str, Any]:
+        """Predict ``inputs.predict`` with the prompts of ``inputs.weights``.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{predicted, skipped, cache_hits, predict_seconds}``.
+        """
+        started = time.monotonic()
+        with np.load(str(self.inputs["weights"]), allow_pickle=False) as stored:
+            self.classes = [str(name) for name in stored["classes"]]
+            prompts: Prompts = {
+                position: list(zip(stored[f"images_{position}"], stored[f"masks_{position}"], strict=True))
+                for position in range(len(self.classes))
+                if f"images_{position}" in stored.files
+            }
+        result = self.predict_folder(prompts, list(self.inputs.get("predict") or []), REGIONS, session)
+        return {**result, "cache_hits": 0, "predict_seconds": round(time.monotonic() - started, 3)}
+
+    def image_probs(self, prompts: Prompts, image: Image.Image) -> np.ndarray:
+        """Give the class probabilities of one image.
+
+        Args:
+            prompts: class position to its prompts.
+            image: the decoded image.
+
+        Returns:
+            float16 ``(C, GRID, GRID)`` in 0 to 1; zeros for a class without a prompt.
+        """
+        if self.model is None:
+            self.load()
+        query = np.asarray(_seggpt.squash(image, Image.Resampling.BICUBIC), dtype=np.uint8)
+        planes = np.zeros((len(self.classes), GRID, GRID), dtype=np.float32)
+        for position, shots in prompts.items():
+            full = _seggpt.region_probability(self.model, query, shots, self.feature_ensemble)
+            planes[position] = full.reshape(GRID, 2, GRID, 2).mean(axis=(1, 3))
+        result: np.ndarray = np.clip(planes, 0.0, 1.0).astype(np.float16)
+        return result
+
+    def predict_folder(
+        self, prompts: Prompts, items: list[dict[str, Any]], name: str, session: Any
+    ) -> dict[str, Any]:
+        """Predict images into one folder, one ``<id>.npz`` per image that could be read.
+
+        Args:
+            prompts: class position to its prompts.
+            items: ``[{id, path}]``.
+            name: the folder in the output folder.
+            session: the protocol session.
+
+        Returns:
+            ``{predicted, skipped}``: how many images got a file, and the ids of the unreadable ones.
+        """
+        target = self.out_dir / name
+        target.mkdir(parents=True, exist_ok=True)
+        skipped: list[str] = []
+        predicted = 0
+        for number, item in enumerate(items):
+            if session.cancelled():
+                break
+            image = self.open_image(item, session)
+            if image is None:
+                skipped.append(str(item["id"]))
+                continue
+            np.savez(
+                target / f"{item['id']}.npz",
+                classes=np.array(self.classes, dtype="U32"),
+                probs=self.image_probs(prompts, image),
+            )
+            predicted += 1
+            session.progress("predict", number + 1, len(items))
+        return {"predicted": predicted, "skipped": skipped}
+
+    def self_check(self, session: Any) -> dict[str, Any]:
+        """Check the contract on random inputs: shape, probability range and determinism.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{ok, checks}``.
+        """
+        self.classes = list(SELF_CHECK_CLASSES)
+        self.load()
+        generator = np.random.default_rng(0)
+        pixels = generator.integers(0, 255, (40, 40, 3), dtype=np.uint8)
+        image = Image.fromarray(pixels)
+        mask = np.zeros((_seggpt.SIDE, _seggpt.SIDE), dtype=bool)
+        mask[:, : _seggpt.SIDE // 2] = True
+        prompts: Prompts = {0: [(np.asarray(_seggpt.squash(image, Image.Resampling.BICUBIC)), mask)]}
+        first = self.image_probs(prompts, image)
+        second = self.image_probs(prompts, image)
+        session.progress("self_check", 1, 1)
+        checks: list[str] = []
+        if first.shape == (1, GRID, GRID):
+            checks.append("shape")
+        if bool(np.isfinite(first).all()) and float(first.min()) >= 0 and float(first.max()) <= 1:
+            checks.append("range")
+        if np.array_equal(first, second):
+            checks.append("determinism")
+        return {"ok": len(checks) == 3, "checks": checks}
+
+
+def _squash_mask(mask: np.ndarray) -> np.ndarray:
+    """Resize a mask to the side of the network.
+
+    Args:
+        mask: booleans ``(height, width)``.
+
+    Returns:
+        Booleans ``(SIDE, SIDE)``.
+    """
+    picture = Image.fromarray(mask.astype(np.uint8) * 255).resize(
+        (_seggpt.SIDE, _seggpt.SIDE), Image.Resampling.NEAREST
+    )
+    result: np.ndarray = np.asarray(picture) > 0
+    return result
