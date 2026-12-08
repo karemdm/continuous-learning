@@ -2,7 +2,7 @@
  * Polygon to mask and the simplification of an outline traced from a mask (issues #696 and #710). The functions are
  * pure: they work on relative rings (`[x, y]` between 0 and 1 of the image), as `labeling/shapes/geometry.py` does on the
  * server, with the same rules (pixel centres and the even-odd rule for the pixels, Douglas-Peucker for the vertices).
- * @module components/polygon-convert
+ * @module components/shapes/polygon-convert
  */
 
 import { ringBounds } from "./polygon-geometry.js";

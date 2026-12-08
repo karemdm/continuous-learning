@@ -7,7 +7,7 @@
  * per pixel of the box, packed eight to a byte, so the undo history of a large image stays small. Bits never
  * change; every stroke makes new ones. `toJSON` gives their key, so two states of the screen compare by it.
  * The saved PNG is made from the bits at the size of the image (`fullResolution`), pixel for pixel what is shown.
- * @module components/mask-pixels
+ * @module components/shapes/mask-pixels
  */
 
 /** The largest working grid, in pixels: a bigger image is painted on a grid scaled down to this. */

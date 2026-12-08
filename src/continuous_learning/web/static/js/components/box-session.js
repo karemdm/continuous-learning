@@ -14,7 +14,7 @@
 
 import { ApiError, api } from "../shell/api.js";
 import { typePath } from "../shell/types.js";
-import { ringBounds } from "./polygon-geometry.js";
+import { ringBounds } from "./shapes/polygon-geometry.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;

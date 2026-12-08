@@ -4,11 +4,11 @@
  * suggestion on its own working grid, the right button erases, and a ring shows the size at the zoom now. Every stroke
  * keeps the pixels before it, so Ctrl+Z takes strokes back one by one, and the pixels of the model can be restored.
  * What the pad changes is `item.set`; the review draws it and sends it as a PNG with the answer.
- * @module components/mask-fix
+ * @module components/shapes/mask-fix
  */
 
-import { el } from "../shell/dom.js";
-import { readSetting, writeSetting } from "../shell/store.js";
+import { el } from "../../shell/dom.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { SIZE_DEFAULT, SIZE_MAX, SIZE_MIN, stampSegment } from "./mask-pixels.js";
 import { differs, remember } from "./mask-fix-pixels.js";
 

@@ -1,6 +1,6 @@
 /**
  * The brush (`R`) and the eraser (`E`) of the segmentation types (issue #226, docs/UX.md 4.1, design of issue #203
- * sections 3, 7, 11 and 12). The polygon editor (`polygon-editor.js`) makes it and hands it the shapes, the selection
+ * sections 3, 7, 11 and 12). The polygon editor (`polygon-editor.js`, in this folder) makes it and hands it the shapes, the selection
  * and the mask layer; every finished stroke goes back through the editor's `commit`, so undo, the Shapes list and the
  * saves work as for polygons (one undo step per stroke).
  *
@@ -14,13 +14,13 @@
  *
  * A stroke paints the selected mask, or a new one with the current class; Esc or Done ends the object. The eraser
  * takes pixels from the selected mask, or from every mask it crosses.
- * @module components/mask-brush
+ * @module components/shapes/mask-brush
  */
 
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { readSetting, writeSetting } from "../shell/store.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { channels } from "./mask-layer.js";
 import {
   PRESETS,

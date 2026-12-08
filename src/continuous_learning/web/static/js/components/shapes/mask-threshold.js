@@ -11,15 +11,15 @@
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
  * changes. `[` and `]` move it one step. "Accept Likely in this image" (Shift+A) asks once and is disabled while no
  * Likely suggestion is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
- * @module components/mask-threshold
+ * @module components/shapes/mask-threshold
  */
 
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { readSetting, writeSetting } from "../shell/store.js";
-import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { LEVEL_ICONS, levelText } from "../provenance-chip.js";
 
 /** The levels a suggested mask can have, and the order of their toggles. */
 const LEVELS = ["likely", "uncertain"];

@@ -5,10 +5,10 @@
  *
  * It also reads the pixels of the stored masks (their 1-bit PNG) into bits, keeps the coloured picture of each mask
  * while it is on screen, and writes the PNG of a mask at the size of the image for a save.
- * @module components/mask-layer
+ * @module components/shapes/mask-layer
  */
 
-import { el } from "../shell/dom.js";
+import { el } from "../../shell/dom.js";
 import { bitsFrom, fullResolution, unpack, valuesOf, workSize } from "./mask-pixels.js";
 
 /** How many stored masks keep their pixels in memory (those of the images seen last). */
