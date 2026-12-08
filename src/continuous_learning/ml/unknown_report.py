@@ -14,8 +14,8 @@ from continuous_learning.core.errors import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
+from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import DONT_KNOW
 from continuous_learning.ml.embeddings import EmbeddingStore
 from continuous_learning.ml.models import read_card
 from continuous_learning.ml.unknown import batch_shares, cluster_id, cluster_unknown

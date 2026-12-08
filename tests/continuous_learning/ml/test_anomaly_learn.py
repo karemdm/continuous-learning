@@ -14,8 +14,8 @@ from continuous_learning.core.errors import FamilyNotTrainable, NotEnoughNormal
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.ml import anomaly_learn
 from continuous_learning.ml.anomaly import MIN_NORMAL, Levels, Threshold
 from continuous_learning.ml.anomaly_learn import (

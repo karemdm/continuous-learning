@@ -37,7 +37,7 @@ from PIL import Image
 from continuous_learning.core.errors import NoMeasureOverlay
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import ImageRecord
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
 from continuous_learning.ml.mask_data import reference_masks

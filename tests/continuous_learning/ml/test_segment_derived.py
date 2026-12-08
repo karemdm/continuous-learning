@@ -13,8 +13,8 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
+from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml import finetune, segment
 from continuous_learning.ml.auto_learn import (

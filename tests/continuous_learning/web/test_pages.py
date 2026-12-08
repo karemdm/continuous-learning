@@ -11,7 +11,7 @@ from continuous_learning.core.errors import texts
 from continuous_learning.data import masks
 from continuous_learning.data.images import EXTENSIONS
 from continuous_learning.labeling.boxes.box_status import STATUSES, box_status
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')

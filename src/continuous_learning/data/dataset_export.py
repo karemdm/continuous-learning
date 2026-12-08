@@ -79,7 +79,7 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data import box_formats, shape_formats
 from continuous_learning.data.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.data.importing.labeled_import import UNLABELED_NAME
-from continuous_learning.labeling.label_index import BOX_REFERENCE
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
     SHAPE_TYPES,

@@ -35,7 +35,8 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling import labels as labels_module
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
+from continuous_learning.labeling.classes.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
+from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import (
     ACCEPTED_BATCH,
     CONFIRMED,
@@ -52,7 +53,6 @@ from continuous_learning.labeling.labels import (
     ensure_image_class_type,
     is_image_id,
 )
-from continuous_learning.labeling.review import ReviewOp
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_pixels import iou, mask_name
 from continuous_learning.labeling.shapes.mask_review import MaskGuess

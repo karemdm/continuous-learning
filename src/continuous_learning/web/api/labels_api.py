@@ -30,6 +30,8 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import ImageNotFound, InvalidRequest, MaskInvalid, ShapeInvalid
 from continuous_learning.labeling.boxes.box_status import StatusCounts
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
+from continuous_learning.labeling.classes.review import ReviewCounts
 from continuous_learning.labeling.labels import (
     CONFIRMED,
     CORRECTED,
@@ -41,8 +43,6 @@ from continuous_learning.labeling.labels import (
     LabelSummary,
     ReferenceSummary,
 )
-from continuous_learning.labeling.reserve import SHARE_MAX, SHARE_MIN
-from continuous_learning.labeling.review import ReviewCounts
 from continuous_learning.labeling.shapes.geometry import MASK_TO_POLYGON_TOLERANCE, POINTS_MAX, Mask
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png, rle_decode
 from continuous_learning.labeling.shapes.shapes import HOLES_MAX, POLYGON, TOLERANCE_MAX, ShapeInput

@@ -1,6 +1,6 @@
 """Tests of the draw of the labelled images kept to measure."""
 
-from continuous_learning.labeling.reserve import (
+from continuous_learning.labeling.classes.reserve import (
     NO_CLASS,
     SHARE_MAX,
     SHARE_MIN,

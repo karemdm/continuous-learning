@@ -44,7 +44,15 @@ from dataclasses import dataclass, replace
 from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import BOX, DIGITS, box_json, next_id
-from continuous_learning.labeling.review import ACCEPT, CORRECT, LIKELY, REJECT, UNCERTAIN, UNDO, ReviewOp
+from continuous_learning.labeling.classes.review import (
+    ACCEPT,
+    CORRECT,
+    LIKELY,
+    REJECT,
+    UNCERTAIN,
+    UNDO,
+    ReviewOp,
+)
 
 KIND = "box"
 SUGGESTION_PREFIX = "s"

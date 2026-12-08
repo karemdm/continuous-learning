@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.ranking import VARIETY, spread_order
 
 

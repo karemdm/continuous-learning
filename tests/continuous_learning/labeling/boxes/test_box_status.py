@@ -14,8 +14,8 @@ from continuous_learning.labeling.boxes.box_status import (
     has_status,
     status_counts,
 )
-from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.review import review_counts
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import review_counts
 
 
 def entry(boxes=0, complete=False, absent=(), **extra):

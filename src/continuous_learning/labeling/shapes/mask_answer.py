@@ -42,7 +42,7 @@ from continuous_learning.labeling.boxes.box_review import (
     suggestion_rank,
 )
 from continuous_learning.labeling.boxes.boxes import next_id
-from continuous_learning.labeling.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
+from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path
 from continuous_learning.labeling.shapes.mask_parts import connected_parts

@@ -467,7 +467,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   reference is dropped); "use as examples" (`POST .../labels/promote`) does the same on request and never
   replaces a label a person made; "keep to measure" (`POST .../labels/reserve`) is the reverse, for a person who
   labels by hand: the class (or the boxes and `complete`) of the selected images, or of a share drawn at random
-  inside each class (`labeling/reserve.py`), moves into a reference with `via: measure_hand`; for boxes promotion moves the reference boxes (ids renumbered, `source: human`,
+  inside each class (`labeling/classes/reserve.py`), moves into a reference with `via: measure_hand`; for boxes promotion moves the reference boxes (ids renumbered, `source: human`,
   `via: import`) and `complete` into the label and drops the block, so the dataset view reads them and the
   reference never measures them again. `Labels.import_reference` writes a reference and gives no reference to an
   image already taught by an import with the same class, so a re-import with a different choice never makes an
@@ -510,7 +510,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - Only `human`, `corrected`, `confirmed` and `accepted_batch` can be stored in `image_classes`/`objects`
   (`invalid_provenance` otherwise: `model` and `rejected` live only in the suggestion lists). A bulk
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
-- **Label index** (`labeling/label_index.py`): counts, filters and the support never read the label files. Each
+- **Label index** (`labeling/classes/label_index.py`): counts, filters and the support never read the label files. Each
   annotation type of a project has an in-memory index (revision, class, provenance, number of objects, boxes
   per class, `complete`, absent classes and reference per image) built on first use and updated by every write (a write updates every loaded index of the project,
   since the file stamp changed); it is saved to `labels.index.json` for classification and
@@ -523,7 +523,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   500 writes and on shutdown, so a restart re-reads only files that changed. The cache is disposable (delete it
   and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
   `damaged` and counts as unlabelled; it never breaks a list.
-- **Review of suggestions** (`labeling/review.py`, from the label index): an image is *pending review* when it
+- **Review of suggestions** (`labeling/classes/review.py`, from the label index): an image is *pending review* when it
   has no label in the type and a model suggestion. In any scope (project, task, job) each image is in exactly one
   bucket, so the counts add up: *to label* (no label, nothing to review), *to review* (no label, pending) and
   *labeled*. A suggestion never counts as a label, progress or support. An image whose reference no person has

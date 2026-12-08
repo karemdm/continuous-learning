@@ -13,8 +13,8 @@ from collections.abc import Sequence
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.review import ACCEPT, LIKELY, ReviewOp
 from continuous_learning.labeling.labels import SHAPE_TYPES, Labels
-from continuous_learning.labeling.review import ACCEPT, LIKELY, ReviewOp
 
 ACCEPT_LIKELY = "box_accept_likely"
 ACCEPT_LIKELY_MASKS = "mask_accept_likely"

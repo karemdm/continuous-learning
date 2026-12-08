@@ -38,6 +38,7 @@ from continuous_learning.labeling.boxes.box_batch import (
     summarize,
 )
 from continuous_learning.labeling.boxes.box_review import standing_rejections
+from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
     CLASSIFIER_TYPES,
@@ -46,7 +47,6 @@ from continuous_learning.labeling.labels import (
     LabelRecord,
     Labels,
 )
-from continuous_learning.labeling.review import ACCEPT, ReviewOp, rejected_classes
 from continuous_learning.ml import anomaly_learn, derived
 from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.anomaly import Threshold, map_values

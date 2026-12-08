@@ -23,9 +23,9 @@ from continuous_learning.data.importing.jobs import (
 )
 from continuous_learning.data.masks import region_overlay
 from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import has_suggestion, shows_suggestion
 from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions import read_order, suggesting_version
 from continuous_learning.projects.projects import ANOMALY, DEFECT_COLOR, default_type

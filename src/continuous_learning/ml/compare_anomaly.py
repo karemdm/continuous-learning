@@ -25,7 +25,7 @@ import numpy as np
 
 from continuous_learning.core.errors import DamagedFile, ModelsNotComparable
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
 from continuous_learning.ml.compare import NOT_ENOUGH_DATA, verdict_of
 from continuous_learning.ml.finetune import version_card

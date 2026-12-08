@@ -64,7 +64,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
 from continuous_learning.labeling.boxes.box_review import contradicting
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels, ensure_box_type
 from continuous_learning.ml.box_data import (
     VIEW_FILE,

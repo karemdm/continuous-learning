@@ -15,7 +15,7 @@ from continuous_learning.labeling.boxes.box_review import (
     undo_boxes,
     without_rejected,
 )
-from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.classes.review import ReviewOp
 
 STAMP = "2026-12-01T10:00:00+00:00"
 LATER = "2026-12-01T10:05:00+00:00"

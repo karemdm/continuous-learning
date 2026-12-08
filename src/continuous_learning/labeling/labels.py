@@ -136,7 +136,7 @@ from continuous_learning.labeling.boxes.boxes import (
     object_signature,
     reference_objects,
 )
-from continuous_learning.labeling.label_index import (
+from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
     LABEL_SUFFIX,
     SAVE_EVERY,
@@ -145,8 +145,8 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
-from continuous_learning.labeling.reserve import NO_CLASS, choose_reserved, default_seed
-from continuous_learning.labeling.review import (
+from continuous_learning.labeling.classes.reserve import NO_CLASS, choose_reserved, default_seed
+from continuous_learning.labeling.classes.review import (
     ACCEPT,
     CORRECT,
     DONT_KNOW,
@@ -3146,8 +3146,8 @@ class Labels:
     ) -> BulkReport:
         """Keep a share of the labelled images to measure, drawn at random and stratified by class.
 
-        Only images that have a label and no reference take part (see ``labeling/reserve.py``). For boxes
-        an image counts for the rarest class it has.
+        Only images that have a label and no reference take part (see ``labeling/classes/reserve.py``).
+        For boxes an image counts for the rarest class it has.
 
         Args:
             project_id: the project id.

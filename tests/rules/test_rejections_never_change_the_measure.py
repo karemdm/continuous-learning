@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from continuous_learning.core.config import Settings
-from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.web.app import create_app
 
 TYPE = "types/classification"
