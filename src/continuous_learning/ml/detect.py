@@ -108,6 +108,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.derived import Source, is_derived, kind_of_source, open_source
 from continuous_learning.ml.derived_anomaly import anomaly_source_inputs
+from continuous_learning.ml.embeddings.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.finetune import (
     FINETUNE,
@@ -122,7 +123,6 @@ from continuous_learning.ml.finetune import (
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.measure.measure import SEED
 from continuous_learning.ml.measure.measure_boxes import (

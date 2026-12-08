@@ -24,7 +24,8 @@ fitted in the server) and does:
    ``suggestions`` of the label files while no version was made current, or when this one is; labels,
    provenance and ``rev`` are never touched.
 7. **Order.** The images it answered for, but the ones kept to measure, are put in the most useful order
-   (``ml/ranking.py``) and kept as ``models/m<N>/order.json`` for "Most useful first" in the Label screen.
+   (``ml/embeddings/ranking.py``) and kept as ``models/m<N>/order.json`` for "Most useful first" in the Label
+   screen.
 
 A new learning (after new labels) is a new job and a new card; the suggestions of the last one replace the
 previous ones.
@@ -53,11 +54,15 @@ from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_co
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
-from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
-from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
-from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import (
+from continuous_learning.ml.embeddings.embed import (
+    DEFAULT_COMPONENT,
+    EMBED,
+    Extractor,
+    choose_extractor,
+    submit_embed,
+)
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.heads import (
     DONT_KNOW,
     HEAD_AUTO,
     LEVELS,
@@ -68,9 +73,11 @@ from continuous_learning.ml.heads import (
     fit,
     head_arrays,
 )
+from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
+from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
+from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
-from continuous_learning.ml.ranking import most_useful_order, pool_of
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import (
     CANCELLED,
@@ -290,7 +297,7 @@ def useful_order(
     groups: dict[str, str],
     round_number: int = 1,
 ) -> list[tuple[str, str | None]]:
-    """Order the images a version answered for, most useful first (``ml/ranking.py``).
+    """Order the images a version answered for, most useful first (``ml/embeddings/ranking.py``).
 
     The images kept to measure are left out before ranking, not after: they are neither candidates nor
     examples, so the order of every other image does not depend on them (the blind rule).
@@ -303,7 +310,7 @@ def useful_order(
         entries: the label index entry of every image.
         groups: the near-duplicate group of each image (an image without one is its own group).
         round_number: the round of the learning (its version number): the order explores in the first rounds
-            and refines from the third (``ml/ranking.py``).
+            and refines from the third (``ml/embeddings/ranking.py``).
 
     Returns:
         ``(image id, reason)``, most useful first.

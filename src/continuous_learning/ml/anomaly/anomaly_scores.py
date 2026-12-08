@@ -16,9 +16,9 @@ from continuous_learning.ml.anomaly.anomaly import (
     measure_auroc,
 )
 from continuous_learning.ml.anomaly.anomaly_order import anomaly_order
-from continuous_learning.ml.heads import UNCERTAIN, wilson_lower
+from continuous_learning.ml.embeddings.heads import UNCERTAIN, wilson_lower
+from continuous_learning.ml.embeddings.ranking import pool_of
 from continuous_learning.ml.measure.measure import MEASURED
-from continuous_learning.ml.ranking import pool_of
 
 BANK_FILE = "bank.npz"
 

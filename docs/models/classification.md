@@ -53,7 +53,7 @@ The shared part every `memory` family uses: a backbone **component** (`ml/compon
 ## The family `cls-memory-dinov2` (available)
 
 Learning from examples: the embeddings above are frozen and a light head is fitted on the examples in the server,
-in NumPy only (`ml/heads.py`; the core never imports torch). The job `learn_and_suggest` (`ml/learn.py`) runs on
+in NumPy only (`ml/embeddings/heads.py`; the core never imports torch). The job `learn_and_suggest` (`ml/learn.py`) runs on
 the light lane.
 
 **Examples (the support).** Labels a person made, corrected or confirmed. Never a reference label, never a guess
@@ -535,7 +535,7 @@ largest N with a gap of at most 0.01 is 10.
 
 ### Most useful first (which image to label next)
 
-`ml/ranking.py` orders the images nobody labelled so that each label teaches more (active learning), from the
+`ml/embeddings/ranking.py` orders the images nobody labelled so that each label teaches more (active learning), from the
 cached embeddings and the suggestions of a version; it never sees the images kept to measure, so their presence
 changes nothing in the order. Before the first version it is a farthest-first traversal (k-center greedy): the
 image nearest to the mean first, then each time the image farthest in cosine from the examples and from the

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.ml.anomaly import anomaly
-from continuous_learning.ml.heads import (
+from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,

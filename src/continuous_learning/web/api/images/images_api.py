@@ -186,10 +186,10 @@ def list_images(
             matches ``level`` and goes last with ``sort=review``, so its level cannot be inferred.
         sort: ``import`` (default), ``review`` (only with ``suggested``): Uncertain, Don't know, then
             Likely, import order inside a level, or ``useful`` (only with ``suggested``): the most useful
-            order kept by the version whose suggestions are shown (``ml/ranking.py``), each image with its
-            ``reason``; images it does not hold follow in import order and the images kept to measure come
-            last in import order, without a reason. Without such an order (``order.ready`` false) the list
-            keeps its default: import order, or the review order with ``suggested=true``.
+            order kept by the version whose suggestions are shown (``ml/embeddings/ranking.py``), each image
+            with its ``reason``; images it does not hold follow in import order and the images kept to measure
+            come last in import order, without a reason. Without such an order (``order.ready`` false) the
+            list keeps its default: import order, or the review order with ``suggested=true``.
         check: with ``suggested=true``, only the images to check: a person marked them as having no object
             (complete with no box, or a class marked absent) and a version found a box there.
         q: only the images whose file name contains this text, ignoring case (and surrounding spaces); blank

@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from tools.eval.classification import data as eval_data
 
 

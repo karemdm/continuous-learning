@@ -147,7 +147,7 @@ with Learn. The learning uses the family, variant and parameters of the newest v
 the distance between the threshold and the median Normal score (reason `unsure`); an image whose global embedding
 is farther from every labelled Normal image than the Normal images are from each other comes first (`looks_new`,
 from 5 Normal images); the ranking is mixed in blocks with farthest-first variety on the global embeddings
-(`variety`, `ml/ranking.py`). Without a threshold the order is variety only. The images kept to measure never
+(`variety`, `ml/embeddings/ranking.py`). Without a threshold the order is variety only. The images kept to measure never
 enter it.
 
 The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly/anomaly_learn.py`), so

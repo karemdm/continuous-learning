@@ -8,7 +8,7 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
+from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions import read_order, suggesting_version
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.projects.tasks import Tasks

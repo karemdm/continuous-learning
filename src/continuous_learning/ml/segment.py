@@ -75,6 +75,7 @@ from continuous_learning.ml.detect import (
     licences_of,
     to_suggest,
 )
+from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.finetune import (
     FINETUNE,
@@ -89,7 +90,6 @@ from continuous_learning.ml.finetune import (
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks

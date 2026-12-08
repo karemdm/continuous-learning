@@ -17,7 +17,7 @@ labelled, the reference images among them): making a version current writes its 
 once, and two versions are compared on the reference images they both answered (``ml/measure/compare.py``).
 
 **Order.** A learning from examples also keeps the most useful order of the images it answered for
-(``ml/ranking.py``): image ids, most useful first, each with its reason (``unsure``, ``looks_new``,
+(``ml/embeddings/ranking.py``): image ids, most useful first, each with its reason (``unsure``, ``looks_new``,
 ``variety`` or null). The images kept to measure are never in it.
 
 **Runs.** Every learning of a type writes its log from the start (``RunLog``): a learning from examples

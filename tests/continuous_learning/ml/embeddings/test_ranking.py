@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.heads import DONT_KNOW, LIKELY, UNCERTAIN
-from continuous_learning.ml.ranking import (
+from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, UNCERTAIN
+from continuous_learning.ml.embeddings.ranking import (
     EXPLORE,
     LOOKS_NEW,
     REFINE,

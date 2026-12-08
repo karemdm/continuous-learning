@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Iterable
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.ranking import strategy_of
+from continuous_learning.ml.embeddings.ranking import strategy_of
 
 CONFIRMED = "confirmed"
 CORRECTED = "corrected"

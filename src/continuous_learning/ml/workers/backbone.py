@@ -24,10 +24,11 @@ before (with the person's consent) and timm reads them from that file. ``spec["t
 image for pictures that have no orientation (``_embedding.encode_views``); 1 is the plain embedding.
 
 **Export** (a memory version to ONNX). ``inputs.head`` is the ``head.npz`` the learning kept next to the card;
-the backbone (with its views), the L2 normalisation and the head (prototype, ridge or k-NN, as ``ml/heads.py``
-computes it in the server) become one network with the outputs ``scores`` ``(N, classes)`` and ``distance``
-``(N,)`` (mean cosine distance to the 3 nearest examples). When ``onnxruntime`` is installed the file is run
-once on random inputs and compared with PyTorch; otherwise the check is skipped and the result says why.
+the backbone (with its views), the L2 normalisation and the head (prototype, ridge or k-NN, as
+``ml/embeddings/heads.py`` computes it in the server) become one network with the outputs ``scores`` ``(N,
+classes)`` and ``distance`` ``(N,)`` (mean cosine distance to the 3 nearest examples). When ``onnxruntime`` is
+installed the file is run once on random inputs and compared with PyTorch; otherwise the check is skipped and
+the result says why.
 """
 
 import importlib

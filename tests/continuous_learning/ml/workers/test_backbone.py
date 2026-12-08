@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.heads import fit, head_arrays
+from continuous_learning.ml.embeddings.heads import fit, head_arrays
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _embedding
 
@@ -74,7 +74,8 @@ def worker(request, fake_components):
 
 
 def worker_spec(component, images):
-    """The spec the embed job writes (``ml/embed.py``), built here from the component file alone."""
+    """The spec the embed job writes (``ml/embeddings/embed.py``), built here from the component file
+    alone."""
     variant = component.default_variant("cpu")
     preprocessing = component.preprocessing
     return {

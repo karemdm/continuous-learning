@@ -1,8 +1,8 @@
 """Routes of "What the model does not know": clusters of "Don't know" images and batches that look different.
 
-``GET .../unknown`` reads them (``ml/unknown_report.py``); ``POST .../unknown/ignore`` leaves images out
-of the clusters (or takes them back). Create class and Merge into a class are the writes the Label screen
-already has (create a class, then label the images as a person): nothing here writes a label.
+``GET .../unknown`` reads them (``ml/embeddings/unknown_report.py``); ``POST .../unknown/ignore`` leaves
+images out of the clusters (or takes them back). Create class and Merge into a class are the writes the Label
+screen already has (create a class, then label the images as a person): nothing here writes a label.
 """
 
 from typing import Annotated, Any
@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from pydantic import Field
 
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
-from continuous_learning.ml.unknown_report import ignore, unignore, unknown_report
+from continuous_learning.ml.embeddings.unknown_report import ignore, unignore, unknown_report
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.labels.labels_api import LabelsDep
@@ -41,8 +41,8 @@ def get_unknown(
         labels: the label store.
 
     Returns:
-        ``{model, unknown, ignored, clusters, batches}`` (``ml/unknown_report.py``); 404 for an unknown
-        project or type, 422 ``type_not_available`` for a type that is not a classifier.
+        ``{model, unknown, ignored, clusters, batches}`` (``ml/embeddings/unknown_report.py``); 404 for an
+        unknown project or type, 422 ``type_not_available`` for a type that is not a classifier.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_classifier_type(annotation_type)

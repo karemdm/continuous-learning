@@ -1,7 +1,7 @@
 """What the model does not know: clusters of "Don't know" and batches that look different (NumPy only).
 
-An image is "Don't know" when it is far from every example (``ml/heads.py``). Many of them can be alike,
-and that says something a list cannot: *14 images alike and unlike everything else: maybe a new class?*
+An image is "Don't know" when it is far from every example (``ml/embeddings/heads.py``). Many of them can be
+alike, and that says something a list cannot: *14 images alike and unlike everything else: maybe a new class?*
 This module groups them and, apart, compares each import batch (the folder an image came from) with the
 others by its share of "Don't know" images, so a new camera, lighting or product shows up as "This batch
 looks different".

@@ -1,4 +1,4 @@
-from continuous_learning.ml import unknown_report as report
+from continuous_learning.ml.embeddings import unknown_report as report
 
 
 def test_ignored_images_are_kept_added_and_taken_back(tmp_path):

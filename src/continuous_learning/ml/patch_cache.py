@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 
 PATCHES_FOLDER = EMBEDDINGS_FOLDER / "patches"
 DEFAULT_CEILING = 2 * 1024**3  # bytes for the whole folder

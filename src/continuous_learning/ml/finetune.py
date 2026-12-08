@@ -68,15 +68,15 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
-from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import (
+from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     MIN_CLASSES,
     UNCERTAIN,
     finite_or_none,
     margin_calibration,
 )
+from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.models import read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.protocol import EPOCH, PROTOCOL_VERSION, Message
