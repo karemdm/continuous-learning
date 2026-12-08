@@ -1,0 +1,1 @@
+- Internal: a rule keeps files and functions small (Python 400 and 50 lines, JavaScript 500 and 80) and forbids nested definitions, with an allow-list of today's exceptions that can only shrink (#952).
