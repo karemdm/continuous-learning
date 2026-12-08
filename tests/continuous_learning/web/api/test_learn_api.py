@@ -1,3 +1,5 @@
+"""Tests of web.api.learn_api."""
+
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -6,17 +8,22 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.anomaly import Threshold, map_values
-from continuous_learning.ml.anomaly_learn import MAPS_FOLDER, NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
+from continuous_learning.ml.anomaly_learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import Device, Probe
 from continuous_learning.ml.families import Families
-from continuous_learning.ml.models import card_path, read_card, version_dir, write_card
+from continuous_learning.ml.models import card_path, write_card
 from continuous_learning.ml.versions import write_current
 
 WAIT = 60
+
+
 TYPE = "types/classification"
+
+
 ANOMALY_TYPE = "types/anomaly"
+
+
 FAKE_ANOMALY = Path(__file__).parents[2] / "ml" / "fake_anomaly.py"
 
 
@@ -141,81 +148,6 @@ def test_images_carry_the_suggestion_and_can_be_filtered_by_level(client, projec
     assert client.get(f"/api/projects/{project}/images", params={"level": "sure"}).status_code == 422
 
 
-def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_looks_like(client, project, ids):
-    teach(client, project, ids)
-    learn(client, project)
-    body = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}").json()
-    assert body["has_suggestion"] is True and body["model"] == 1 and body["rev"] == 0
-    assert (
-        body["level"] in ("likely", "uncertain", "dont_know")
-        and body["class_id"] == body["top"][0]["class_id"]
-    )
-    assert len(body["top"]) == 3 and {item["class_id"] for item in body["top"]} == {"c001", "c002", "c003"}
-    assert len(body["near"]) == 3 and {item["image_id"] for item in body["near"]} <= set(ids[:6])
-    assert all(item["class_id"] in ("c001", "c002", "c003") for item in body["near"])
-    taught = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}").json()
-    assert taught["has_suggestion"] is False and taught["near"] == [] and taught["top"] == []
-
-
-def test_the_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(client, project, ids):
-    teach(client, project, ids)
-    client.app.state.labels.import_reference(project, ids[8], "c001", "measure_some")
-    learn(client, project)
-    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}"
-    assert client.get(url).json()["has_suggestion"] is False
-    assert client.get(url, params={"include_reference": True}).json()["has_suggestion"] is True
-
-
-def test_accepting_a_suggestion_makes_a_confirmed_label_that_joins_the_support(client, project, ids):
-    teach(client, project, ids)
-    learn(client, project)
-    open_ = [
-        item
-        for item in client.get(f"/api/projects/{project}/images").json()["items"]
-        if item["suggestion"] is not None and item["suggestion"]["level"] != "dont_know"
-    ]
-    target = open_[0]
-    url = f"/api/projects/{project}/{TYPE}/suggestions/{target['id']}/accept"
-    accepted = client.post(url, json={"rev": 0})
-    assert accepted.status_code == 200
-    body = accepted.json()
-    assert (body["source"], body["class_id"], body["rev"]) == (
-        "confirmed",
-        target["suggestion"]["class_id"],
-        1,
-    )
-    again = client.post(url, json={"rev": 1})
-    assert again.status_code == 409 and again.json()["code"] == "no_suggestion"  # it is a label now
-    state = client.get(f"/api/projects/{project}/{TYPE}/models").json()["state"]
-    assert state["support"] == 7 and state["new_since_last"] == 1
-
-
-def test_accepting_needs_a_suggestion_a_current_rev_and_not_dont_know(client, project, ids):
-    none = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}/accept", json={"rev": 0})
-    assert none.status_code == 409 and none.json()["code"] == "no_suggestion"
-    teach(client, project, ids)
-    learn(client, project)
-    stale = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}/accept", json={"rev": 5})
-    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
-    unknown = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{'0' * 16}/accept", json={"rev": 0})
-    assert unknown.status_code == 404
-
-
-def test_a_dont_know_answer_cannot_be_accepted(client, project, ids, monkeypatch):
-    teach(client, project, ids)
-    learn(client, project)
-    labels = client.app.state.labels
-    record = labels.get(project, ids[10])
-    labels.suggest_many(
-        project,
-        [(ids[10], {**record.suggestions[0], "level": "dont_know"})],
-        annotation_type="classification",
-    )
-    refused = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[10]}/accept", json={"rev": 0})
-    assert refused.status_code == 409 and refused.json()["code"] == "no_suggestion"
-    assert client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[10]}").json()["state"] == "unlabeled"
-
-
 def test_a_dont_know_answer_cannot_be_rejected(client, project, ids):
     teach(client, project, ids)
     learn(client, project)
@@ -265,107 +197,6 @@ def review(client, project, image, rev, action, class_id=None, **extra):
     return client.post(
         f"/api/projects/{project}/{TYPE}/suggestions/{image}/review", json={"rev": rev, "ops": [op], **extra}
     )
-
-
-def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, project, ids):
-    teach(client, project, ids)
-    learn(client, project)
-    labels = client.app.state.labels
-    for image in ids[6:9]:
-        record = labels.get(project, image)
-        labels.suggest_many(project, [(image, {**record.suggestions[0], "class": "c001", "level": "likely"})])
-    summary = f"/api/projects/{project}/{TYPE}/labels/summary"
-    before = client.get(summary).json()["suggestions"]["to_review"]
-    accepted = review(client, project, ids[6], 0, "accept")
-    assert accepted.status_code == 200, accepted.json()
-    body = accepted.json()
-    assert (body["source"], body["class_id"], body["updated"]["via"]) == ("confirmed", "c001", "accept")
-    assert body["image_classes"][0]["from"]["model"] == 1
-    corrected = review(client, project, ids[7], 0, "correct", "c002").json()
-    assert (corrected["source"], corrected["class_id"]) == ("corrected", "c002")
-    rejected = review(client, project, ids[8], 0, "reject").json()
-    assert rejected["class_id"] is None and rejected["suggestions"] == []
-    after = client.get(summary).json()["suggestions"]
-    assert after["to_review"] == before - 3 and after["labeled"] == 8
-    listed = client.get(f"/api/projects/{project}/images", params={"suggested": True}).json()["items"]
-    assert not {ids[6], ids[7], ids[8]} & {item["id"] for item in listed}
-    for image, rev in ((ids[6], 1), (ids[7], 1), (ids[8], 1)):
-        undone = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{image}/undo", json={"rev": rev})
-        assert undone.status_code == 200 and undone.json()["class_id"] is None
-    assert client.get(summary).json()["suggestions"]["to_review"] == before
-    again = client.post(f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}/undo", json={"rev": 2})
-    assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
-
-
-def test_an_answer_to_a_suggestion_a_new_version_replaced_is_refused_and_writes_nothing(client, project, ids):
-    teach(client, project, ids)
-    first = learn(client, project)
-    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}"
-    shown = client.get(url).json()
-    assert shown["run"] == first["id"] and shown["model"] == 1
-    second = learn(client, project)  # a new version lands while the image is on screen
-    stale = review(client, project, ids[9], 0, "accept", run=shown["run"])
-    body = stale.json()
-    assert stale.status_code == 409 and body["code"] == "suggestion_changed"
-    assert (body["params"]["model"], body["params"]["run"]) == (2, second["id"])
-    assert body["params"]["suggestion"]["model"] == 2
-    label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[9]}").json()
-    assert (label["state"], label["rev"]) == ("unlabeled", 0)
-    alias = client.post(f"{url}/accept", json={"rev": 0, "run": shown["run"]})
-    assert alias.status_code == 409 and alias.json()["code"] == "suggestion_changed"
-    accepted = review(client, project, ids[9], 0, "accept", run=second["id"])
-    assert accepted.status_code == 200 and accepted.json()["source"] == "confirmed"
-    undone = client.post(f"{url}/undo", json={"rev": 1})
-    assert undone.status_code == 200 and undone.json()["class_id"] is None
-    plain = review(client, project, ids[10], 0, "reject")  # an older client sends no run: not checked
-    assert plain.status_code == 200
-    assert client.post(f"{url}/accept", json={"rev": 2, "run": second["id"]}).status_code == 200
-    assert review(client, project, ids[11], 0, "accept", run="").status_code == 422
-
-
-def test_the_next_version_does_not_offer_a_rejected_class_again_until_it_is_forgotten(client, project, ids):
-    teach(client, project, ids)
-    learn(client, project)
-    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}"
-    first = client.get(url).json()
-    rejected = review(client, project, ids[9], 0, "reject").json()
-    learn(client, project)
-    second = client.get(url).json()
-    assert second["class_id"] != first["class_id"] and second["level"] in ("uncertain", "dont_know")
-    assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]["rejections"] == 1
-    body = {"rev": rejected["rev"], "class_id": first["class_id"]}
-    forgotten = client.post(f"{url}/forget", json=body)
-    assert forgotten.status_code == 200
-    again = client.post(f"{url}/forget", json={**body, "rev": forgotten.json()["rev"]})
-    assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
-    assert client.get(url).json()["rejected"] == []  # the forgotten rejection is gone from the suggestion too
-    learn(client, project)
-    assert client.get(url).json()["class_id"] == first["class_id"]
-    stale = client.post(f"{url}/forget", json=body)
-    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
-
-
-def test_review_is_validated_and_cannot_forge_a_confirmed_label(client, project, ids):
-    teach(client, project, ids)
-    learn(client, project)
-    suggested = client.app.state.labels.get(project, ids[9]).suggestions[0]["class"]
-    other = next(item for item in ("c001", "c002", "c003") if item != suggested)
-    blank = review(client, project, ids[9], 0, "correct")
-    assert blank.status_code == 422 and blank.json()["code"] == "invalid_request"
-    assert review(client, project, ids[9], 0, "reject", batch=True).status_code == 422
-    assert review(client, project, ids[9], 0, "maybe").status_code == 422
-    stale = review(client, project, ids[9], 3, "accept")
-    assert stale.status_code == 409 and stale.json()["code"] == "label_conflict"
-    none = review(client, project, ids[0], 1, "accept")  # a person labelled it: nothing to review
-    assert none.status_code == 409 and none.json()["code"] == "no_suggestion"
-    # whatever the client says, accept writes the class the model suggested
-    forged = client.post(
-        f"/api/projects/{project}/{TYPE}/suggestions/{ids[9]}/review",
-        json={"rev": 0, "ops": [{"id": "s1", "action": "accept", "class_id": other}]},
-    ).json()
-    assert (forged["class_id"], forged["source"]) == (suggested, "confirmed")
-    batch = review(client, project, ids[10], 0, "accept", batch=True).json()
-    assert batch["source"] == "accepted_batch" and batch["image_classes"][0]["via"] == "batch"
 
 
 def test_the_weights_consent_comes_back_with_the_size_and_the_licence(
@@ -565,80 +396,3 @@ def test_the_anomaly_learn_passes_the_parameters_the_person_changed(client, part
     poll(client, asked.json()["id"])
     card = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()["models"][0]
     assert card["params"]["k"] == 3 and card["params"]["resolution"] == 224
-
-
-def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_labelled(client, parts):
-    pid, by_name, normal, defect = parts
-    label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
-    label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
-    response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
-    assert response.status_code == 202, response.json()
-    job = poll(client, response.json()["id"])
-    assert (job["kind"], job["state"]) == ("learn_and_suggest", "done"), job
-    models = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()
-    assert models["models"][0]["artefact"]["kind"] == "bank" and models["state"]["reason"] is None
-    shown = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u1.png']}")
-    assert shown.status_code == 200
-    answer = shown.json()
-    rows, columns = answer["grid"]
-    assert answer["image_id"] == by_name["u1.png"] and len(answer["values"]) == rows * columns
-    assert all(0.0 <= value <= 1.0 for value in answer["values"])
-    gone = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['n0.png']}")
-    assert (gone.status_code, gone.json()["code"]) == (404, "no_anomaly_map")
-
-
-def test_the_map_of_an_image_kept_to_measure_is_never_shown(client, parts):
-    pid, by_name, _, defect = parts
-    client.app.state.labels.import_reference(
-        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
-    )
-    refused = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u1.png']}")
-    assert (refused.status_code, refused.json()["code"]) == (404, "no_anomaly_map")
-    assert refused.json()["params"]["reason"] == "kept_to_measure"
-
-
-def test_the_map_route_needs_a_version_and_the_anomaly_type(client, parts):
-    pid, by_name, _, _ = parts
-    none = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u0.png']}")
-    assert (none.status_code, none.json()["params"]["reason"]) == (404, "no_version")
-    client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
-    wrong = client.get(f"/api/projects/{pid}/{TYPE}/maps/{by_name['u0.png']}")
-    assert wrong.status_code == 422
-
-
-def learn_parts(client, pid, by_name, normal, defect):
-    label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
-    label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
-    client.app.state.labels.import_reference(
-        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
-    )
-    response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
-    assert poll(client, response.json()["id"])["state"] == "done"
-
-
-def test_an_image_kept_to_measure_gets_no_chip_level_or_map_after_learning(client, parts):
-    pid, by_name, normal, defect = parts
-    learn_parts(client, pid, by_name, normal, defect)
-    kept = by_name["u1.png"]
-    items = {item["id"]: item for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
-    assert items[kept]["suggestion"] is None
-    assert (
-        client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/suggestions/{kept}").json()["has_suggestion"] is False
-    )
-    refused = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{kept}")
-    assert (refused.status_code, refused.json()["params"]["reason"]) == (404, "kept_to_measure")
-    open_image = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/suggestions/{by_name['u0.png']}").json()
-    assert open_image["has_suggestion"] is True
-
-
-def test_the_map_of_an_image_is_on_the_scale_of_the_version_that_suggests(client, parts):
-    pid, by_name, normal, defect = parts
-    learn_parts(client, pid, by_name, normal, defect)
-    shown = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u0.png']}").json()
-    project_dir = client.app.state.projects.path_of(pid)
-    levels = read_card(project_dir, shown["model"])["levels"]
-    path = version_dir(project_dir, shown["model"]) / MAPS_FOLDER / f"{by_name['u0.png']}.npy"
-    patches = np.load(path).astype(np.float64)
-    threshold = Threshold(levels["threshold"], levels["median"], int(levels["normal_images"]))
-    expected = map_values(patches, threshold)
-    assert shown["values"] == [round(float(value), 3) for value in expected.reshape(-1)]

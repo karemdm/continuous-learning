@@ -1,0 +1,1 @@
+- Internal: the learning routes are split by area (learning, suggestions, anomaly maps), with their models and the views of a suggestion in their own modules (#952, #967).

@@ -6,7 +6,6 @@
     "ml/segment.py",
     "ml/workers/det_finetune.py",
     "web/api/labels_api.py",
-    "web/api/learn_api.py",
     "web/api/models_api.py",
     "web/static/css/label.css",
     "web/static/js/components/box-editor.js",

@@ -39,6 +39,7 @@ from continuous_learning.web.api import (
     labeled_import_api,
     labels_api,
     learn_api,
+    maps_api,
     masks_import_api,
     ml_api,
     models_api,
@@ -46,6 +47,7 @@ from continuous_learning.web.api import (
     sam_api,
     segment_measure_api,
     shapes_import_api,
+    suggestions_api,
     tasks_api,
     types_api,
     unknown_api,
@@ -159,6 +161,8 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(embeddings_api.router)
     app.include_router(sam_api.router)
     app.include_router(learn_api.router)
+    app.include_router(suggestions_api.router)
+    app.include_router(maps_api.router)
     app.include_router(auto_learn_api.router)
     app.include_router(models_api.router)
     app.include_router(segment_measure_api.router)
