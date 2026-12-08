@@ -1,0 +1,1 @@
+- Regions by example: the recommended family changes. `sem-matching-frost` (ViT-S/16) is recommended on CPU and on an Apple GPU and `sem-matching-seggpt` on a CUDA GPU; `sem-memory-dense` is no longer the recommended one. On the images measured they did better than the dense head.

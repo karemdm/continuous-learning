@@ -103,6 +103,6 @@
   },
   "maturity": "proven",
   "group": "dino",
-  "recommended_for": ["cpu", "mps", "cuda"],
+  "recommended_for": [],
   "worker": "../../workers/dense_regions.py"
 }

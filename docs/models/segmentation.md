@@ -167,7 +167,7 @@ smoothed over the grid with the similarity of tokens and colours. It is an own, 
 (no flip augmentation of the support, no candidate gate), and it uses 448 or 672 px instead of the 1024 px of the
 paper, so what it gives is not the result of the paper. The weights are the ungated timm copies of DINOv3 under the
 DINOv3 License (custom, recorded in the card as `dinov3-license`); ViT-S/16 is the CPU default and ViT-L/16 the one
-for a GPU. The family is never the recommended one. Compare it with `sem-memory-dense` and `sem-matching-patchknn` on
+for a GPU. It is the recommended family for regions on CPU and on an Apple GPU, because on the images it was measured on it did a little better than the other training-free families; compare it with `sem-memory-dense` and `sem-matching-patchknn` on
 the same images in Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md).
 
 ### The family `sem-matching-seggpt` (available, experimental)
@@ -180,7 +180,7 @@ so a class costs one pass per shot and image; the probability of a pixel is how 
 as `region_probs` on a 224 x 224 grid, which the core stretches to the image. The levels come from those scores on the
 validation images like for the other regions. The architecture is the `transformers` implementation and the weights are
 the pinned checkpoint of `BAAI/seggpt-vit-large` (Apache-2.0, not gated); the extra is `seggpt`. Fine detail is limited
-at 448 px, and the family is never the recommended one. Compare it with `sem-matching-patchknn` on the same images in
+at 448 px. It is the recommended family for regions on a CUDA GPU, because on the images it was measured on it did clearly better than the other families; compare it with `sem-matching-patchknn` on the same images in
 Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md).
 
 ## Separate objects (`ins-*`)

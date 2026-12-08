@@ -70,7 +70,8 @@
         "dinov3:vits16"
       ],
       "default_for": [
-        "cpu"
+        "cpu",
+        "mps"
       ]
     },
     {
@@ -81,8 +82,7 @@
         "dinov3:vitl16"
       ],
       "default_for": [
-        "cuda",
-        "mps"
+        "cuda"
       ]
     }
   ],
@@ -189,5 +189,9 @@
   },
   "maturity": "experimental",
   "group": "dino",
-  "worker": "../../workers/frost_regions.py"
+  "worker": "../../workers/frost_regions.py",
+  "recommended_for": [
+    "cpu",
+    "mps"
+  ]
 }
