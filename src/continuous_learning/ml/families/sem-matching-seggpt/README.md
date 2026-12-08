@@ -22,7 +22,7 @@ region on the other images. Nothing is trained and no head is fitted.
 |---|---|---|---|
 | `vit-large` | SegGPT ViT-L/16, 371 M parameters | `BAAI/seggpt-vit-large`, 1.5 GB, pinned by commit and SHA-256 | every device |
 
-- **Licence**: MIT code, Apache-2.0 weights; not gated. Experimental. It is the recommended family for regions on a CUDA GPU; compare it with `sem-matching-patchknn` on your own images.
+- **Licence**: MIT code, Apache-2.0 weights; not gated. It is the recommended family for regions on a CUDA GPU; compare it with `sem-matching-patchknn` on your own images.
 - **Extra**: `seggpt` (`transformers`); no code is run from the checkpoint.
 - **Limits**: fine detail is limited at 448 px, thin structures are weak, and a class costs one pass per shot and image.
 

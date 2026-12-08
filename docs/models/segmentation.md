@@ -105,8 +105,8 @@ Data.
 | `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | no | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
 | `sem-matching-patchknn` | k-NN of each patch against the labelled patches of the masks (a bank), on the same frozen DINOv2 patches; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448, 672; patch label = mask fraction | no | proven (k-NN on DINOv2 patches) | available |
 | `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
-| `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
-| `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | experimental | available |
+| `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | practical | available |
+| `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | practical | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | available | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
@@ -156,7 +156,7 @@ DINOv3, under the DINOv3 License (custom, accepted for this non-commercial tool 
 the same images in Evaluate. Method and limits: the
 [card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md).
 
-### The family `sem-matching-frost` (available, experimental)
+### The family `sem-matching-frost` (available)
 
 A third training-free alternative on DINOv3 patches, with the same patch labels, patch cache and `region_probs` as
 `sem-memory-dense`. Each class is compared with everything else: the tokens are put on the unit sphere, the
@@ -170,7 +170,7 @@ DINOv3 License (custom, recorded in the card as `dinov3-license`); ViT-S/16 is t
 for a GPU. It is the recommended family for regions on CPU and on an Apple GPU, because on the images it was measured on it did a little better than the other training-free families; compare it with `sem-memory-dense` and `sem-matching-patchknn` on
 the same images in Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md).
 
-### The family `sem-matching-seggpt` (available, experimental)
+### The family `sem-matching-seggpt` (available)
 
 An in-context alternative that needs no feature grid: SegGPT (BAAI) is shown a few support images with their painted
 masks and paints the same kind of region on a new image. Nothing is trained and no head is fitted; the artefact is the

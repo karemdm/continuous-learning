@@ -36,3 +36,9 @@ def test_one_recommended_family_per_functionality_and_device_never_research_only
     for family in catalogue.families.values():
         if family.recommended_for:
             assert not family.licence.get("research_only") and not family.licence.get("gated"), family.id
+
+
+def test_a_recommended_family_is_never_experimental():
+    for family in Families().families.values():
+        if family.recommended_for:
+            assert family.maturity != "experimental", family.id

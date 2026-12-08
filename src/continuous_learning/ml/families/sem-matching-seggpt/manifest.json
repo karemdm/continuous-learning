@@ -149,7 +149,7 @@
       }
     }
   },
-  "maturity": "experimental",
+  "maturity": "practical",
   "group": "other",
   "recommended_for": [
     "cuda"
