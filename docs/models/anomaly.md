@@ -241,8 +241,8 @@ hardest patches (the 0.1% farthest from the teacher). The map is the mean of the
 and of its distance to the autoencoder, each put on a scale given by the 90th and 99.5th percentiles of the maps of
 images left out of the training; the image scores its largest value.
 
-The images left out are whole near-duplicate groups (about a fifth of the Normal images, at least one group when
-there are two groups or more): they give the scale and, as the Normal images were not trained on, the scores the
+The images left out are whole near-duplicate groups (a fifth of the Normal images, at least 5 and at most half of them, so that
+there are scores to choose a threshold from; at least one group when there are two groups or more): they give the scale and, as the Normal images were not trained on, the scores the
 threshold is chosen from. It needs about 10 Normal images; with fewer, or a single group, every Normal image is
 trained on and no threshold can be chosen from them. Training is slow on a CPU and the parameter `steps` (2000 by
 default; the paper uses 70000) sets how long it takes. The teacher zip and the Imagenette archive are downloaded

@@ -81,17 +81,17 @@ def run(python, folder, data):
 
 
 def test_fit_trains_and_leaves_whole_groups_out(python, tmp_path):
-    normal = images(tmp_path, 5)
+    normal = images(tmp_path, 12)
     normal.append({"id": "bad", "path": str(tmp_path / "missing.png")})
     code, lines = run(python, tmp_path, spec("fit", {"images": normal}))
     assert code == 0, lines
     result = lines[-1]["result"]
-    assert result["normal_images"] == 5 and result["skipped"] == ["bad"] and result["steps"] == 2
-    assert result["trained_on"] + result["left_out"] == 5 and result["left_out"] >= 1
+    assert result["normal_images"] == 12 and result["skipped"] == ["bad"] and result["steps"] == 2
+    assert result["trained_on"] == 7 and result["left_out"] == 5  # at least 5 are left out
     assert result["grid"] == [64, 64] and result["foreground_mask"] is False
     assert any(line["type"] == "warning" for line in lines)
     bank = np.load(tmp_path / "out" / "bank.npz")
-    assert bank["scale"].shape == (4,) and bank["ids"].tolist() == [f"i{n}" for n in range(5)]
+    assert bank["scale"].shape == (4,) and bank["ids"].tolist() == [f"i{n}" for n in range(12)]
     assert (
         bank["mean"].shape == (1, 384, 1, 1)
         and "student.conv1.weight" in bank.files
@@ -100,7 +100,7 @@ def test_fit_trains_and_leaves_whole_groups_out(python, tmp_path):
     scores = np.load(tmp_path / "out" / "normal_scores.npy")
     ids = json.loads((tmp_path / "out" / "normal_ids.json").read_text())
     assert scores.shape == (len(ids),) and len(ids) == result["left_out"]
-    assert np.load(tmp_path / "out" / "normal_vectors.npy").shape == (5, 384)
+    assert np.load(tmp_path / "out" / "normal_vectors.npy").shape == (12, 384)
 
 
 def test_fit_with_one_group_trains_on_all_and_leaves_none_out(python, tmp_path):
