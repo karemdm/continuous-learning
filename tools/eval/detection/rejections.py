@@ -40,7 +40,7 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference, average_precision
+from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference, average_precision
 from tools.eval.classification.data import write_table
 from tools.eval.detection.data import DetData, DetImage, load, pick_support, split_images
 

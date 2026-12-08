@@ -1,7 +1,7 @@
 import numpy as np
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.box_order import box_order, image_vector, one_per_group, vectors_of
+from continuous_learning.ml.detection.box_order import box_order, image_vector, one_per_group, vectors_of
 from continuous_learning.ml.embeddings.ranking import VARIETY
 
 

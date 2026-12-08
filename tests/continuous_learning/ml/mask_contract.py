@@ -23,8 +23,8 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from continuous_learning.ml.box_data import VIEW_FILE, write_view
 from continuous_learning.ml.catalog.families import Families, resolve_params
+from continuous_learning.ml.detection.box_data import VIEW_FILE, write_view
 from continuous_learning.ml.mask_predictions import (
     INSTANCES_FOLDER,
     REGIONS_FOLDER,

@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.box_order import one_per_group
+from continuous_learning.ml.detection.box_order import one_per_group
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.mask_predictions import read_regions
 

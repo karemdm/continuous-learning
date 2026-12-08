@@ -6,9 +6,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.labeling.classes.filters import ensure_box_type
-from continuous_learning.ml import detect
-from continuous_learning.ml.box_errors import errors_page
-from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
+from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection.box_errors import errors_page
+from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.finetune import (
     version_card,
 )
@@ -63,10 +63,10 @@ def model_errors(
         limit: the most images given.
 
     Returns:
-        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}`` (``ml/box_errors.py``;
-        ``looked``: when the reference of this version was first looked at); 404
-        ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers were kept;
-        422 ``type_not_available`` for a type that is not of boxes.
+        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}``
+        (``ml/detection/box_errors.py``; ``looked``: when the reference of this version was first looked
+        at); 404 ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers
+        were kept; 422 ``type_not_available`` for a type that is not of boxes.
 
     Raises:
         ErrorsNotAvailable: if the version has no answers.

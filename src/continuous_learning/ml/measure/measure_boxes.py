@@ -21,8 +21,8 @@ It is the detection counterpart of ``ml/measure/measure.py`` and follows the sam
   give the same subset whatever their order, and each class keeps its share of the images (a rare class keeps
   at least one image).
 
-The AP follows the COCO rules (``ml/box_matching.py``). The recall and the precision are given at one score
-threshold and at IoU 0.5, overall (all boxes together) and per class, each with its interval.
+The AP follows the COCO rules (``ml/detection/box_matching.py``). The recall and the precision are given at
+one score threshold and at IoU 0.5, overall (all boxes together) and per class, each with its interval.
 ``image_matches`` gives, for every image, the matches, the predictions without a reference box (false
 positives) and the reference boxes without a prediction (misses), for the view that shows them.
 """
@@ -36,7 +36,7 @@ from typing import Protocol
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_matching import (
+from continuous_learning.ml.detection.box_matching import (
     MAX_DETECTIONS,
     ClassMatches,
     ImageBoxes,

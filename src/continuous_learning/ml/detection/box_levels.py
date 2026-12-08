@@ -13,11 +13,11 @@ enough) no box is Likely.
 
 Whether a validation box is right follows the open world of the labels (docs/models/README.md 2.4): a box
 that matches a box of the person, same class and IoU of at least 0.5 (each person's box once, best score
-first, as in the COCO matching of ``ml/box_matching.py``), is right; a box that matches nothing is wrong only
-when the image is marked ``complete`` or its class is marked absent there. A box counts only where its
-outcome would be known whatever it is: on an image marked complete, or of a class marked absent there. On any
-other image a wrong box cannot be seen, so counting its right boxes alone would make the boxes look right more
-often than they are and the promised share of right Likely boxes would not hold.
+first, as in the COCO matching of ``ml/detection/box_matching.py``), is right; a box that matches nothing is
+wrong only when the image is marked ``complete`` or its class is marked absent there. A box counts only
+where its outcome would be known whatever it is: on an image marked complete, or of a class marked absent
+there. On any other image a wrong box cannot be seen, so counting its right boxes alone would make the boxes
+look right more often than they are and the promised share of right Likely boxes would not hold.
 
 When no score qualifies, ``missing_images`` gives the screen a hint of how many more images marked complete
 would be enough if the boxes stay as they are; it never changes the rule.
@@ -28,14 +28,14 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_matching import (
+from continuous_learning.ml.detection.box_matching import (
     MAX_DETECTIONS,
     Detection,
     ImageBoxes,
     Reference,
     match_image_class,
 )
-from continuous_learning.ml.box_predictions import PredictedBox
+from continuous_learning.ml.detection.box_predictions import PredictedBox
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     LIKELY_MIN_ANSWERS,

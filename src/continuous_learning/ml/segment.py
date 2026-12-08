@@ -5,7 +5,7 @@ A segmentation family (``functionality: segmentation``) declares its output (``p
 ``regions/<image id>.npz``), docs/models/README.md 2.3. It runs in the ML Python on the lane of its
 device; the server prepares the data, follows the protocol and keeps the results. NumPy only here.
 
-**Train** (``submit_train``, then ``run_train``), as for detection (``ml/detect.py``):
+**Train** (``submit_train``, then ``run_train``), as for detection (``ml/detection/detect.py``):
 
 1. **Data**: the dataset view of masks (``Labels.shape_dataset``: the polygons and masks of the images marked
    complete, never a reference), restricted to the classes with at least ``needs.min_per_class`` objects
@@ -17,10 +17,10 @@ device; the server prepares the data, follows the protocol and keeps the results
    threshold and the mask NMS per class for objects; the threshold per class and the stretch to the image for
    regions (the pixels of a class become one region).
 5. **Levels**: the score from which a suggestion is *Likely* is calibrated on the validation images with the
-   rule of ``ml/box_levels.py`` (a mask is right when it overlaps a reference mask of its class by IoU 0.5; a
-   region when its pixels do, against the union of the objects of the class), counted only where a wrong guess
-   would be seen: the images marked complete and the classes marked absent. A family whose regions are hard
-   masks (``provides_scores: false``) has no score, so every region is *Uncertain*.
+   rule of ``ml/detection/box_levels.py`` (a mask is right when it overlaps a reference mask of its class by
+   IoU 0.5; a region when its pixels do, against the union of the objects of the class), counted only where
+   a wrong guess would be seen: the images marked complete and the classes marked absent. A family whose
+   regions are hard masks (``provides_scores: false``) has no score, so every region is *Uncertain*.
 6. **Measure**: the reference images still in the evaluation are measured on the predictions the worker wrote
    for them (``ml/segment_measure.py``): mask mAP50 for objects, mIoU for regions, with the intervals of the
    group bootstrap; the views of the worst images are kept next to the card.
@@ -57,13 +57,24 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
-from continuous_learning.ml.box_data import VIEW_FILE, BoxSupport, main_class, view_lines, write_view
-from continuous_learning.ml.box_levels import LEVEL_RULE, calibration_outcomes, level_of, score_calibration
-from continuous_learning.ml.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.catalog.families import Families, Family, check_ready, runnable_kinds
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
-from continuous_learning.ml.detect import (
+from continuous_learning.ml.detection.box_data import (
+    VIEW_FILE,
+    BoxSupport,
+    main_class,
+    view_lines,
+    write_view,
+)
+from continuous_learning.ml.detection.box_levels import (
+    LEVEL_RULE,
+    calibration_outcomes,
+    level_of,
+    score_calibration,
+)
+from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
+from continuous_learning.ml.detection.detect import (
     DINO_ROLE,
     MATCHING,
     DetectChoice,

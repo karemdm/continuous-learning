@@ -8,7 +8,7 @@ device; the server prepares the data, follows the protocol and keeps the results
 1. **Data**: the dataset view of the type (``Labels.box_dataset``: the boxes a person drew, corrected or
    confirmed, ``complete`` and ``absent``, of the images marked complete only: an In progress image is left
    out; never a reference box or a guess), restricted to the classes with at least ``needs.min_per_class``
-   boxes (``ml/box_data.py``). Each version learns from all of it (full replay).
+   boxes (``ml/detection/box_data.py``). Each version learns from all of it (full replay).
 2. **Split**: training and validation by the main class of each image and by near-duplicate group
    (``ml/split.py``), with the seed of the parameters. The training images go to the worker as
    ``dataset.jsonl``; the validation images only as images, their boxes stay in the server, except for a
@@ -17,11 +17,12 @@ device; the server prepares the data, follows the protocol and keeps the results
 3. **Worker** ``fit``: learns, then writes ``validation.boxes.jsonl`` and ``boxes.jsonl`` (every image nobody
    labelled in the type, the reference images among them, and the images marked as having no object, to check
    them) and its artefact in ``weights/``.
-4. **Boxes**: read and checked by the core (``ml/box_predictions.py``), then the score threshold and NMS of
+4. **Boxes**: read and checked by the core (``ml/detection/box_predictions.py``), then the score threshold
+and NMS of
    the parameters (``score_threshold``, ``nms_iou``).
 5. **Levels**: the score from which a box is *Likely* is calibrated on the validation boxes and, for a
-   family by example, on the support boxes it scored leaving each image out (``support.boxes.jsonl``:
-   out of sample, like the leave-one-out answers of classification) (``ml/box_levels.py``); every other
+   family by example, on the support boxes it scored leaving each image out (``support.boxes.jsonl``: out of
+   sample, like the leave-one-out answers of classification) (``ml/detection/box_levels.py``); every other
    box is *Uncertain*.
 6. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation, with the
    group bootstrap, the floor of reference boxes per class and the frozen subset of
@@ -68,34 +69,6 @@ from continuous_learning.labeling.boxes.box_review import contradicting
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.box_data import (
-    VIEW_FILE,
-    BoxSupport,
-    main_class,
-    trainable_boxes,
-    view_lines,
-    write_view,
-)
-from continuous_learning.ml.box_errors import errors_page
-from continuous_learning.ml.box_levels import (
-    LEVEL_RULE,
-    calibration_outcomes,
-    level_of,
-    missing_images,
-    score_calibration,
-    validation_outcomes,
-)
-from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference
-from continuous_learning.ml.box_order import box_order
-from continuous_learning.ml.box_predictions import (
-    BOXES_FILE,
-    DEFAULT_NMS_IOU,
-    DEFAULT_SCORE_THRESHOLD,
-    PredictedBox,
-    clean_boxes,
-    drop_contained,
-    read_boxes,
-)
 from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.catalog.families import (
     Families,
@@ -108,6 +81,34 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.derived import Source, is_derived, kind_of_source, open_source
 from continuous_learning.ml.derived_anomaly import anomaly_source_inputs
+from continuous_learning.ml.detection.box_data import (
+    VIEW_FILE,
+    BoxSupport,
+    main_class,
+    trainable_boxes,
+    view_lines,
+    write_view,
+)
+from continuous_learning.ml.detection.box_errors import errors_page
+from continuous_learning.ml.detection.box_levels import (
+    LEVEL_RULE,
+    calibration_outcomes,
+    level_of,
+    missing_images,
+    score_calibration,
+    validation_outcomes,
+)
+from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference
+from continuous_learning.ml.detection.box_order import box_order
+from continuous_learning.ml.detection.box_predictions import (
+    BOXES_FILE,
+    DEFAULT_NMS_IOU,
+    DEFAULT_SCORE_THRESHOLD,
+    PredictedBox,
+    clean_boxes,
+    drop_contained,
+    read_boxes,
+)
 from continuous_learning.ml.embeddings.heads import LIKELY, LIKELY_OK, UNCERTAIN, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.finetune import (

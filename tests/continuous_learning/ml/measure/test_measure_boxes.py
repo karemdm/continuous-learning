@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference, match_dataset
+from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference, match_dataset
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 from continuous_learning.ml.measure.measure_boxes import (
     CHECK_SET,

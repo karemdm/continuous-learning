@@ -18,7 +18,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import auto_learn, detect
+from continuous_learning.ml import auto_learn
 from continuous_learning.ml.auto_learn import (
     COOLDOWN,
     DEFAULT_EVERY,
@@ -32,6 +32,7 @@ from continuous_learning.ml.auto_learn import (
 )
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.detection import detect
 from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learn import LEARN

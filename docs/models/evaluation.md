@@ -128,7 +128,7 @@ measure.
 
 A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, NumPy only, the same rules as above):
 
-- **Matching and AP** follow the COCO evaluation (`ml/box_matching.py`): per image and class the predictions are taken
+- **Matching and AP** follow the COCO evaluation (`ml/detection/box_matching.py`): per image and class the predictions are taken
   from the best score down and each takes the free reference box with the highest IoU if it reaches the threshold, so a
   box is matched once and a crowd of duplicates gives one hit and false positives; AP is the mean precision at 101
   recall points of the precision envelope. **mAP50** (primary) is the mean over classes at IoU 0.5; **mAP50-95** also
@@ -155,7 +155,7 @@ A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, Nu
 - n is always given as images and boxes, with the reference as the source.
 - For the "false positives and misses" view the measure also gives, for every image, its matches (with IoU),
   the predictions without a reference box and the reference boxes without a prediction, at IoU 0.5 and the score
-  threshold. `ml/box_errors.py` gives every box that is not a match one kind: **Duplicate** (a second box on a matched
+  threshold. `ml/detection/box_errors.py` gives every box that is not a match one kind: **Duplicate** (a second box on a matched
   object, IoU 0.5 or more), **Wrong class** (over a free reference box of another class, IoU 0.5 or more), **Poor fit**
   (over a free reference box of its class, IoU 0.1 to 0.5), **Extra box** (any other box, only on an image whose
   reference lists every object) and **Missed** (a reference box left). `GET .../models/{n}/errors` works them out on

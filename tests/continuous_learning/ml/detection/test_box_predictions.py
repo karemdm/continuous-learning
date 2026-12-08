@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_ml import WorkerProtocol
-from continuous_learning.ml.box_predictions import (
+from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     PredictedBox,
     clean_boxes,

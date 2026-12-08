@@ -1,4 +1,4 @@
-from continuous_learning.ml.box_errors import (
+from continuous_learning.ml.detection.box_errors import (
     DUPLICATE,
     EXTRA,
     KINDS,
@@ -10,7 +10,7 @@ from continuous_learning.ml.box_errors import (
     kind_counts,
     sort_key,
 )
-from continuous_learning.ml.box_matching import Detection, ImageBoxes, Reference, match_dataset
+from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference, match_dataset
 from continuous_learning.ml.measure.measure_boxes import image_matches
 
 LEFT = [0.0, 0.0, 0.4, 0.4]

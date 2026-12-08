@@ -25,7 +25,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_matching import MAX_DETECTIONS, UNMATCHED, summarize
+from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS, UNMATCHED, summarize
 from continuous_learning.ml.mask_matching import ImageMasks, MaskMatches, match_masks
 from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,

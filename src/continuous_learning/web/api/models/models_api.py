@@ -18,9 +18,10 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import detect, segment
-from continuous_learning.ml.box_matching import ImageBoxes
+from continuous_learning.ml import segment
 from continuous_learning.ml.delete import delete_version, version_impact
+from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection.box_matching import ImageBoxes
 from continuous_learning.ml.finetune import (
     submit_predict,
     submit_train,
@@ -75,9 +76,9 @@ def train(
     """Train a new version with a fine-tuning family on every example of the type.
 
     For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
-    of ``ml/detect.py``: its version answers with boxes and is measured on the reference boxes. For polygons
-    and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and the job is the
-    segmentation training of ``ml/segment.py``.
+    of ``ml/detection/detect.py``: its version answers with boxes and is measured on the reference boxes.
+    For polygons and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and
+    the job is the segmentation training of ``ml/segment.py``.
 
     Args:
         project_id: the project.

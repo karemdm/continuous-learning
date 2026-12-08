@@ -824,7 +824,7 @@ first, with the reason `unsure`, `looks_new`, `variety` or null (`ml/embeddings/
 [models/classification.md](models/classification.md#most-useful-first-which-image-to-label-next)). It is
 computed in the learning job (the embeddings, margins, levels and groups are in hand), never in a request. The
 images kept to measure are left out before ranking, so the order of every other image does not depend on them.
-A detection version by example keeps one too, from the regions it cached (`ml/box_order.py`, farthest first from
+A detection version by example keeps one too, from the regions it cached (`ml/detection/box_order.py`, farthest first from
 the support, one image per near-duplicate group first, reason `variety`; measured in
 [models/detection.md](models/detection.md#rejections-and-order-measured)).
 A version of the anomaly type keeps none: its order (`ml/anomaly/anomaly_order.py`, closeness to the threshold mixed

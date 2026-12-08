@@ -45,7 +45,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.box_matching import ClassMatches
+from continuous_learning.ml.detection.box_matching import ClassMatches
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
 from continuous_learning.ml.measure.compare_boxes import (
