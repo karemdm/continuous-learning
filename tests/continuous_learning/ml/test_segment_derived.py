@@ -17,9 +17,10 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
-from continuous_learning.ml import finetune, segment
+from continuous_learning.ml import segment
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.detection import finetune
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.auto_learn import (
     MIN_BOX_SUPPORT,

@@ -1,4 +1,4 @@
-from continuous_learning.ml.box_errors_cache import ErrorsCache, fingerprint
+from continuous_learning.ml.detection.box_errors_cache import ErrorsCache, fingerprint
 from continuous_learning.ml.models import version_dir
 from continuous_learning.ml.versions import write_answers
 

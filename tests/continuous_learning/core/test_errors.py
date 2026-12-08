@@ -7,8 +7,8 @@ from continuous_learning.core.errors import AppError, message, texts
 from continuous_learning.data.export.export_plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.catalog.self_check import SELF_CHECK
+from continuous_learning.ml.detection.finetune import PREDICT, TRAIN
 from continuous_learning.ml.embeddings.embed import EMBED
-from continuous_learning.ml.finetune import PREDICT, TRAIN
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.model_export import EXPORT
 from continuous_learning.ml.promote import APPLY

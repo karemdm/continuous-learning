@@ -7,9 +7,9 @@ of the label file, apart from the boxes a person made::
      "level": "uncertain", "model": 4, "run": "j0012"}
 
 ``bbox`` is relative to the image; the level is ``likely`` or ``uncertain`` (a calibrated threshold on the
-score, ``ml/box_levels.py``), never shown as a number. The suggestions of an image are ordered Uncertain
-first, then Likely, best score first inside a level, so the level the label index keeps for the image (the
-one of its first suggestion) is the least sure one.
+score, ``ml/detection/box_levels.py``), never shown as a number. The suggestions of an image are ordered
+Uncertain first, then Likely, best score first inside a level, so the level the label index keeps for the
+image (the one of its first suggestion) is the least sure one.
 
 A person answers one box at a time (``review_boxes``), as for the class of an image (``review.py``):
 

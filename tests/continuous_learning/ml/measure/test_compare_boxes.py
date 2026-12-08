@@ -3,7 +3,7 @@ import random
 import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
-from continuous_learning.ml.box_matching import ImageBoxes, Reference
+from continuous_learning.ml.detection.box_matching import ImageBoxes, Reference
 from continuous_learning.ml.measure import compare_boxes as cb
 
 RIGHT = [0.0, 0.0, 10.0, 10.0]

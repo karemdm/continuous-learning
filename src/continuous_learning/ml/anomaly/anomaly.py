@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_levels import OUTLOOK_MAX_IMAGES
+from continuous_learning.ml.detection.box_levels import OUTLOOK_MAX_IMAGES
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     LIKELY_MIN_ANSWERS,

@@ -3,7 +3,7 @@ import pytest
 from tests.continuous_learning.ml.test_segment import SEGMENTATION, WAIT, SegmentKit
 
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml.finetune import open_entries
+from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.segment_measure import (
     Reading,

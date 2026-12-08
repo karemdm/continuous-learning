@@ -30,8 +30,8 @@ A type of boxes (#215) follows the same rule with its own unit and job: an examp
 support, Complete or No object (the images a detection family learns from; an In progress image does not
 count), the minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the
 boxes of a validation share of them), the job is the ``ml_train`` of the family of the newest
-version (``ml/detect.py``) with its variant and parameters on the best device, and "the weights are on this
-computer" means every component of the variant; there is no embedding to wait for.
+version (``ml/detection/detect.py``) with its variant and parameters on the best device, and "the weights
+are on this computer" means every component of the variant; there is no embedding to wait for.
 
 A segmentation type (#767) follows the rule of boxes: an example is an image of the support (marked complete),
 the minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest
@@ -61,12 +61,14 @@ from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
-from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train
+from continuous_learning.ml.detection.detect import submit_train
+from continuous_learning.ml.detection.detect_choice import choose, is_detector
+from continuous_learning.ml.detection.detect_state import box_learn_state
+from continuous_learning.ml.detection.finetune import TRAIN
 from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
-from continuous_learning.ml.finetune import TRAIN
 from continuous_learning.ml.learning.learn import LEARN, LearnState, MemoryFamily, learn_state, submit_learn
 from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.versions import list_runs, read_current, run_of

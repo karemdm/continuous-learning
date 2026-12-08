@@ -824,7 +824,7 @@ first, with the reason `unsure`, `looks_new`, `variety` or null (`ml/embeddings/
 [models/classification.md](models/classification.md#most-useful-first-which-image-to-label-next)). It is
 computed in the learning job (the embeddings, margins, levels and groups are in hand), never in a request. The
 images kept to measure are left out before ranking, so the order of every other image does not depend on them.
-A detection version by example keeps one too, from the regions it cached (`ml/box_order.py`, farthest first from
+A detection version by example keeps one too, from the regions it cached (`ml/detection/box_order.py`, farthest first from
 the support, one image per near-duplicate group first, reason `variety`; measured in
 [models/detection.md](models/detection.md#rejections-and-order-measured)).
 A version of the anomaly type keeps none: its order (`ml/anomaly/anomaly_order.py`, closeness to the threshold mixed
@@ -853,7 +853,7 @@ last in import order. The order is not recomputed per label: the next learning w
      selection from the hat-matrix diagonal.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
-   set. Fine-tuning uses the same versions (`ml/finetune.py`): each training learns from the whole support
+   set. Fine-tuning uses the same versions (`ml/detection/finetune.py`): each training learns from the whole support
    (full replay), so a new version never forgets the classes of the previous ones.
 
 Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled

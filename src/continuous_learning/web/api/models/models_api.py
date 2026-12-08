@@ -18,14 +18,11 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import detect, segment
-from continuous_learning.ml.box_matching import ImageBoxes
+from continuous_learning.ml import segment
 from continuous_learning.ml.delete import delete_version, version_impact
-from continuous_learning.ml.finetune import (
-    submit_predict,
-    submit_train,
-    version_card,
-)
+from continuous_learning.ml.detection import detect, detect_measure, detect_predict
+from continuous_learning.ml.detection.box_matching import ImageBoxes
+from continuous_learning.ml.detection.finetune import submit_predict, submit_train, version_card
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.model_export import submit_model_export
@@ -75,9 +72,9 @@ def train(
     """Train a new version with a fine-tuning family on every example of the type.
 
     For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
-    of ``ml/detect.py``: its version answers with boxes and is measured on the reference boxes. For polygons
-    and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and the job is the
-    segmentation training of ``ml/segment.py``.
+    of ``ml/detection/detect.py``: its version answers with boxes and is measured on the reference boxes.
+    For polygons and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and
+    the job is the segmentation training of ``ml/segment.py``.
 
     Args:
         project_id: the project.
@@ -282,7 +279,7 @@ def read_view(
     if answers is None:
         raise ErrorsNotAvailable(number)
     found = load_groups(project_dir)
-    return detect.reference_boxes(
+    return detect_measure.reference_boxes(
         labels, project_id, annotation_type, answers, {} if found is None else found.by_image
     )
 
@@ -423,7 +420,7 @@ def predict(
             )
         )
     if annotation_type in BOX_TYPES:
-        job = detect.submit_predict(
+        job = detect_predict.submit_predict(
             scheduler,
             images,
             labels,
@@ -492,7 +489,7 @@ def measure_again(
                 scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
             )
         )
-    job = detect.submit_measure(
+    job = detect_measure.submit_measure(
         scheduler,
         images,
         labels,

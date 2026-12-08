@@ -6,12 +6,10 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.labeling.classes.filters import ensure_box_type
-from continuous_learning.ml import detect
-from continuous_learning.ml.box_errors import errors_page
-from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
-from continuous_learning.ml.finetune import (
-    version_card,
-)
+from continuous_learning.ml.detection import detect_measure
+from continuous_learning.ml.detection.box_errors import errors_page
+from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
+from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.measure.compare_boxes import saved_threshold
 from continuous_learning.ml.versions import (
     read_answers,
@@ -63,10 +61,10 @@ def model_errors(
         limit: the most images given.
 
     Returns:
-        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}`` (``ml/box_errors.py``;
-        ``looked``: when the reference of this version was first looked at); 404
-        ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers were kept;
-        422 ``type_not_available`` for a type that is not of boxes.
+        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}``
+        (``ml/detection/box_errors.py``; ``looked``: when the reference of this version was first looked
+        at); 404 ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers
+        were kept; 422 ``type_not_available`` for a type that is not of boxes.
 
     Raises:
         ErrorsNotAvailable: if the version has no answers.
@@ -123,5 +121,5 @@ def image_errors(
     card = version_card(project_dir, annotation_type, number)
     saved = saved_threshold(card)
     answers = read_answers(project_dir, number) or {}
-    row = detect.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
+    row = detect_measure.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
     return {"available": row is not None, "saved_threshold": saved, "image": row}

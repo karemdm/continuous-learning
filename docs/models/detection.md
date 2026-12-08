@@ -21,7 +21,7 @@ images are listed (the ones marked complete): an In progress image (boxes or an 
 objects, which would be taught as background, so it never trains detection, and an image with no label is unknown;
 `complete` is dropped for an image that has a box
 left out of the support, because its object would otherwise become background. For a training the core writes
-it into the job folder as `dataset.jsonl` (`ml/box_data.py`), each line with the path of the stored original,
+it into the job folder as `dataset.jsonl` (`ml/detection/box_data.py`), each line with the path of the stored original,
 its size in pixels and its group (the near-duplicate group, else the image itself); a class with fewer boxes
 than the family's `needs.min_per_class` is left out with its boxes, the `complete` mark of their images and
 its `absent` marks, and is listed in the model card.
@@ -73,7 +73,7 @@ the consent is a person's) and for a minute after a training on its own ended; a
 ## Training, versions and suggestions
 
 `POST .../types/detection/train` with a detection family (`produces: boxes`, `needs.data: boxes`, `fit` and
-`predict` in a worker) queues an `ml_train` job on the lane of the device (`ml/detect.py`):
+`predict` in a worker) queues an `ml_train` job on the lane of the device (`ml/detection/detect.py`):
 
 1. The examples are the dataset view above, every box of the support (full replay); a class with fewer boxes than
    `needs.min_per_class` is left out and listed in the card. Without any class the request is refused
@@ -90,7 +90,7 @@ the consent is a person's) and for a minute after a training on its own ended; a
    NMS per class and the score threshold (`score_threshold`, `nms_iou`).
 4. **Levels**: a box is *Likely* from a score calibrated on the validation boxes and, for a family by example,
    on the support boxes it scored leaving each image out (`support.boxes.jsonl`; out of sample, as the
-   leave-one-out answers of classification) (`ml/box_levels.py`): going down
+   leave-one-out answers of classification) (`ml/detection/box_levels.py`): going down
    from the best score, the lowest score where the boxes kept are at least 10 and the Wilson lower bound
    (one-sided 95%, as in classification: at least 25 boxes when all are right) of their share of right boxes is
    at least 0.9; otherwise it is *Uncertain*. An *Uncertain* box with at least 80 % of its area
@@ -120,7 +120,7 @@ the consent is a person's) and for a minute after a training on its own ended; a
    `timing` (`fit_s`, `predict_ms_per_image`, `device`), the number of `warnings` (unreadable images),
    `licences` and `research_only`.
 7. **Order** (a family by example): the images nobody labelled, but the ones kept to measure, are put in the most
-   useful order and kept as `models/m<N>/order.json` for "Most useful first" in Label (`ml/box_order.py`). The
+   useful order and kept as `models/m<N>/order.json` for "Most useful first" in Label (`ml/detection/box_order.py`). The
    vector of an image is the mean of its cached region vectors; the order goes farthest first from the vectors of
    the support (k-center), the first image of each near-duplicate group in place and the others after every group
    had one; the images kept to measure come last in Label. Every image carries the reason Adds variety.

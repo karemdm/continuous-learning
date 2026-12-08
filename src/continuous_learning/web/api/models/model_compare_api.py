@@ -12,9 +12,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly_learn import normal_class
 from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
-from continuous_learning.ml.finetune import (
-    open_entries,
-)
+from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.measure.compare import compare_versions
 from continuous_learning.ml.measure.compare_boxes_cache import (

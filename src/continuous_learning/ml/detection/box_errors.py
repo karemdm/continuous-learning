@@ -22,7 +22,7 @@ from collections.abc import Collection, Mapping, Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.box_matching import ClassMatches, ImageBoxes, iou_matrix, match_dataset
+from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, iou_matrix, match_dataset
 from continuous_learning.ml.measure.measure_boxes import image_matches
 
 EXTRA = "extra"

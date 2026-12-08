@@ -342,7 +342,7 @@ networks bring no gain over DINOv2; EfficientNet-B0 gets there with the cheapest
 Fine-tuning: a pretrained network gets a new linear head (one output per class) and its last blocks are trained
 on the examples. It is slower than learning from examples and needs more of them, but it adapts the features
 themselves, which pays off once every class has dozens of examples. The worker (`ml/workers/finetune.py`) runs in
-the ML Python on the lane of its device; the server prepares the data and keeps the results (`ml/finetune.py`).
+the ML Python on the lane of its device; the server prepares the data and keeps the results (`ml/detection/finetune.py`).
 
 | Variant | Network | Weights | Licence | Default on |
 |---|---|---|---|---|

@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from continuous_learning.ml.box_matching import ClassMatches, ImageBoxes, match_dataset
+from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
 from continuous_learning.ml.models import MEASURE_FILE, version_dir
 from continuous_learning.ml.versions import ANSWERS_FILE
 

@@ -1,8 +1,8 @@
 """Match predicted instance masks to reference masks by mask IoU (NumPy only, one image in memory at a time).
 
 The instance segmentation measure of the core (``ml/measure/measure_masks.py``) is built on this module. The
-matching is the one of the boxes (``ml/box_matching.py``) with the IoU of the pixels instead of the IoU of
-the boxes: per image and class the predictions are taken from the best score down (at most
+matching is the one of the boxes (``ml/detection/box_matching.py``) with the IoU of the pixels instead of
+the IoU of the boxes: per image and class the predictions are taken from the best score down (at most
 ``MAX_DETECTIONS``) and each one takes the free reference mask with the highest IoU if it reaches 0.5, so a
 mask is matched once and a crowd of duplicates gives one hit and false positives. A region marked as a crowd
 (``iscrowd`` of COCO) does not exist here: every reference mask is one object.
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from continuous_learning.ml.box_matching import (
+from continuous_learning.ml.detection.box_matching import (
     MAX_DETECTIONS,
     UNMATCHED,
     ClassMatches,
@@ -93,7 +93,7 @@ class MaskMatches:
     """The matches of a set of images at IoU 0.5.
 
     Attributes:
-        classes: the matched predictions of every class (``ml/box_matching.py``, one IoU threshold).
+        classes: the matched predictions of every class (``ml/detection/box_matching.py``, one IoU threshold).
         image_ids: the image of each position, in the order the images were read.
         groups: their near-duplicate groups (None for an image that is its own group).
         complete: whether the reference of each image lists every object.

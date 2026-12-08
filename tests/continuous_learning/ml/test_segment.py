@@ -21,8 +21,9 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
-from continuous_learning.ml import finetune, segment
+from continuous_learning.ml import segment
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.detection import finetune_choice
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
@@ -472,7 +473,7 @@ def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unla
     family = kit.families.get("ins-matching-ntt")
     kit.families.families["ins-matching-ntt"] = replace(family, requires=("numpy",), components=())
     monkeypatch.setattr(
-        segment, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
+        segment, "worker_spec", lambda *args: {**finetune_choice.worker_spec(*args), "test": {"fake": True}}
     )
     done = kit.scheduler.wait(kit.train(family_id="ins-matching-ntt", params={"points_per_side": 8}).id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)

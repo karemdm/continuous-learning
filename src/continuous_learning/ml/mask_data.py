@@ -1,10 +1,10 @@
 """The dataset view a segmentation family learns from: the polygons and masks of the support per image.
 
 ``Labels.shape_dataset`` gives the support of the annotation type (docs/models/README.md 2.4,
-``needs.data: masks``): the polygons and masks of the images a person marked complete, with ``complete``
-and ``absent``; a reference is never in it. The lines are the ones of boxes (``ml/box_data.py``: the classes
-with too few objects left out, the path, size and group of each image, ``dataset.jsonl``), with objects of
-two kinds:
+``needs.data: masks``): the polygons and masks of the images a person marked complete, with ``complete`` and
+``absent``; a reference is never in it. The lines are the ones of boxes (``ml/detection/box_data.py``: the
+classes with too few objects left out, the path, size and group of each image, ``dataset.jsonl``), with
+objects of two kinds:
 
 - ``{"kind": "mask", "class", "png"}``: the path of a 1-bit PNG of the size of the image;
 - ``{"kind": "polygon", "class", "points", "holes"}``: vertices relative to the image.
@@ -23,7 +23,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.ml.box_data import BoxSupport, trainable_boxes
+from continuous_learning.ml.detection.box_data import BoxSupport, trainable_boxes
 from continuous_learning.ml.mask_matching import MaskReference
 
 __all__ = ["RASTER_FOLDER", "rasterise", "rasterised", "reference_masks", "trainable_masks"]

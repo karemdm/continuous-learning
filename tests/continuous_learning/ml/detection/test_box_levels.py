@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from continuous_learning.ml.box_levels import (
+from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
     level_of,
     missing_images,
@@ -10,7 +10,7 @@ from continuous_learning.ml.box_levels import (
     score_calibration,
     validation_outcomes,
 )
-from continuous_learning.ml.box_predictions import PredictedBox
+from continuous_learning.ml.detection.box_predictions import PredictedBox
 
 
 def line(image_id, boxes, complete=False, absent=()):

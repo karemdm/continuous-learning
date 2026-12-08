@@ -7,7 +7,7 @@ recall is reached, the points up to ``r`` have precision ``p`` and the points ab
 import numpy as np
 import pytest
 
-from continuous_learning.ml.box_matching import (
+from continuous_learning.ml.detection.box_matching import (
     IOU_THRESHOLDS,
     UNMATCHED,
     Detection,

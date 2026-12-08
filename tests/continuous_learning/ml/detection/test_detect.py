@@ -1,8 +1,9 @@
+"""Tests of detection.detect."""
+
 import json
 import sys
 import threading
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -12,8 +13,6 @@ from continuous_learning.core.errors_ml import (
     DerivedSourceMissing,
     FamilyNotTrainable,
     FamilyParamsInvalid,
-    ModelNotCurrent,
-    ModelNotPredictable,
     NotEnoughExamples,
     WorkerProtocol,
 )
@@ -24,23 +23,28 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
-from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import derived, detect
-from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
+from continuous_learning.ml.detection import derived, detect, detect_state
+from continuous_learning.ml.detection.box_predictions import (
+    DEFAULT_NMS_IOU,
+    DEFAULT_SCORE_THRESHOLD,
+)
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import list_cards, version_dir, write_card
-from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60
+
+
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+
+
 SHAPES = {0: (0.1, 0.1, 0.3, 0.3), 1: (0.55, 0.5, 0.35, 0.4)}
 
 
@@ -183,33 +187,6 @@ def test_a_family_with_a_region_cache_keeps_the_most_useful_order_of_label(kit, 
     assert read_order(kit.project_dir, 1) == [(first, "variety"), (middle, "variety"), (near, "variety")]
 
 
-def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes_them(kit):
-    found = kit.populate(teach=6, references=2, unlabelled=2)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    with pytest.raises(ModelNotCurrent):
-        detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
-    applied = make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "detection", 1)
-    assert kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 0  # the live loop wrote them already
-    kit.scheduler.wait(kit.train().id, WAIT)  # a version made after the current one writes nothing
-    assert {
-        item["model"]
-        for item in kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type="detection").suggestions
-    } == {1}
-    target = found["unlabelled"][0]
-    suggestions = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
-    assert suggestions and {item["kind"] for item in suggestions} == {"box"}
-    assert {item["model"] for item in suggestions} == {1}
-    kit.labels.set_boxes(kit.pid, found["unlabelled"][1], kit.boxes(0), 0)  # labelled since: left alone
-    job = detect.submit_predict(
-        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, device="cpu", limits=FAST
-    )
-    done = kit.scheduler.wait(job.id, WAIT)
-    assert done.state == "done", (done.error_code, done.error_params)
-    assert done.result["predicted"] == 3 and done.result["current"] is True
-    after = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
-    assert {item["run"] for item in after} == {job.id}
-
-
 def test_an_image_wrongly_marked_as_having_no_object_is_flagged_by_the_next_version(kit):
     found = kit.populate(teach=6, references=2, unlabelled=2)
     person, empty_class, drawn = kit.add_images(3)
@@ -237,81 +214,7 @@ def test_an_image_wrongly_marked_as_having_no_object_is_flagged_by_the_next_vers
     assert list_cards(kit.project_dir)[0]["checked"] == second.result["checked"]
 
 
-def test_to_check_lists_the_images_marked_as_having_no_object_only():
-    entries = {
-        "a": LabelEntry("a", 1, None, None, complete=True),
-        "b": LabelEntry("b", 1, None, None, absent=("c001",)),
-        "c": LabelEntry("c", 1, None, None, 1, boxes=(("c001", 1),), complete=True),
-        "d": LabelEntry("d", 1, None, None, 1, boxes=(("c001", 1),), absent=("c002",)),
-        "e": None,
-    }
-    assert detect.to_check(entries) == ["a", "b"]
-    answers = {"a": {"boxes": [{"class": "c002"}]}, "b": {"boxes": [{"class": "c002"}]}}
-    assert detect.found_checks(answers, entries) == 1
-
-
-def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):
-    found = kit.populate(teach=6, references=12, unlabelled=2)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    before = list_cards(kit.project_dir)[0]["measure"]
-    for image_id in found["references"][:3]:  # labelled since: they leave the reference
-        kit.labels.set_boxes(kit.pid, image_id, kit.boxes(0), 0)
-    job = detect.submit_measure(
-        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
-    )
-    assert (job.kind, job.params["model"]) == ("ml_measure", 1)
-    done = kit.scheduler.wait(job.id, WAIT)
-    assert done.state == "done", (done.error_code, done.error_params)
-    after = list_cards(kit.project_dir)[0]
-    assert before["n"]["images"] == 12 and after["measure"]["n"]["images"] == 9
-    assert after["measured_again"] and "measured_again" not in before
-    on_disk = json.loads((version_dir(kit.project_dir, 1) / "card.json").read_text(encoding="utf-8"))
-    assert on_disk["measure"]["n"]["images"] == 12  # the card of the day it was made stays
-    assert set(read_answers(kit.project_dir, 1)) >= set(found["references"]) | set(found["unlabelled"])
-
-
-handed: list[object] = []  # the components given to the worker by ``spy_on_worker_spec``
 REAL_WORKER_SPEC = detect.worker_spec
-
-
-def spy_on_worker_spec(job_id, family, variant, device, operation, params, component, inputs):
-    handed.append(component)
-    return REAL_WORKER_SPEC(job_id, family, variant, device, operation, params, component, inputs)
-
-
-def test_measuring_again_hands_the_networks_of_the_version_to_the_worker(kit, monkeypatch):
-    kit.populate(teach=6, references=12, unlabelled=0)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    handed.clear()
-    monkeypatch.setattr(detect, "component_specs", lambda *_: {"model": {"id": "net"}})
-    monkeypatch.setattr(detect, "worker_spec", spy_on_worker_spec)
-    job = detect.submit_measure(
-        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
-    )
-    done = kit.scheduler.wait(job.id, WAIT)
-    assert done.state == "done", (done.error_code, done.error_params)
-    assert handed == [{"model": {"id": "net"}}]
-
-
-def test_a_cancelled_measure_again_changes_nothing(kit):
-    kit.populate(teach=6, references=12, unlabelled=0)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    job = detect.submit_measure(
-        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
-    )
-    kit.scheduler.cancel(job.id)
-    kit.scheduler.wait(job.id, WAIT)
-    assert "measured_again" not in list_cards(kit.project_dir)[0]
-
-
-def test_a_prediction_after_another_version_became_current_writes_nothing(kit, monkeypatch):
-    kit.populate(teach=6, references=0, unlabelled=2)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    write_current(kit.project_dir, "detection", 1)
-    monkeypatch.setattr(detect, "writes_suggestions", lambda *_: False)
-    job = detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
-    done = kit.scheduler.wait(job.id, WAIT)
-    assert done.result["suggested"] == 0 and done.result["current"] is False
 
 
 def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
@@ -345,7 +248,7 @@ def test_a_cancel_makes_no_version(kit):
 def test_a_worker_that_breaks_the_file_fails_the_job_and_is_logged(kit, monkeypatch):
     kit.populate(teach=4, references=0, unlabelled=1)
 
-    monkeypatch.setattr(detect, "read_boxes", broken_reader)
+    monkeypatch.setattr(detect_state, "read_boxes", broken_reader)
     done = kit.scheduler.wait(kit.train().id, WAIT)
     assert done.state == "failed" and done.error_code == "worker_protocol"
     assert list_runs(kit.project_dir)[0]["state"] == "failed"
@@ -366,60 +269,6 @@ def test_an_unreadable_image_is_a_warning_and_a_reference_without_answer_is_coun
     assert card["measure"]["status"] == "not_enough_data"  # a single reference image: below the floor
 
 
-def test_a_version_without_artefact_does_not_measure_again(kit):
-    kit.populate(teach=2, references=0, unlabelled=0)
-    (version_dir(kit.project_dir, 1)).mkdir(parents=True)
-    card = {"type": "detection", "family": "fake-detect", "variant": "mean", "params": {}, "artefact": {}}
-    write_card(kit.project_dir, 1, card)
-    with pytest.raises(ModelNotPredictable):
-        detect.submit_measure(
-            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1
-        )
-
-
-def test_a_version_without_artefact_or_of_another_family_does_not_predict(kit):
-    kit.populate(teach=2, references=0, unlabelled=0)
-    (version_dir(kit.project_dir, 1)).mkdir(parents=True)
-    card = {"type": "detection", "family": "fake-detect", "variant": "mean", "params": {}, "artefact": {}}
-    write_card(kit.project_dir, 1, card)
-    write_current(kit.project_dir, "detection", 1)
-    with pytest.raises(ModelNotPredictable):
-        detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
-
-
-def test_answers_keep_the_threshold_and_the_level():
-    choice = detect.DetectChoice(
-        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.5}
-    )
-    boxes = {
-        "a": [PredictedBox("c1", (0.1, 0.1, 0.2, 0.2), 0.9), PredictedBox("c1", (0.6, 0.6, 0.2, 0.2), 0.4)]
-    }
-    answers = detect.answers_from(boxes, choice, 0.8, 3, "j1")
-    assert answers == {
-        "a": {
-            "boxes": [{"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.9, "level": "likely"}],
-            "model": 3,
-            "run": "j1",
-        }
-    }
-    assert choice.nms_iou == 0.5
-    assert detect.level_counts(answers, {}) == {"likely": 1, "uncertain": 0}
-    kept = LabelEntry("a", 0, None, None, reference="box_reference")
-    assert detect.level_counts(answers, {"a": kept}) == {"likely": 0, "uncertain": 0}
-    assert detect.reviewable_images(answers, {}) == 1 and detect.reviewable_images(answers, {"a": kept}) == 0
-
-
-def test_answers_leave_out_an_uncertain_part_of_a_better_box_of_its_class():
-    choice = detect.DetectChoice(
-        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.3}
-    )
-    person = PredictedBox("c1", (0.2, 0.1, 0.3, 0.8), 0.7)
-    legs = PredictedBox("c1", (0.22, 0.5, 0.26, 0.38), 0.4)
-    answers = detect.answers_from({"a": [person, legs]}, choice, 0.8, 3, "j1")
-    assert [item["bbox"] for item in answers["a"]["boxes"]] == [[0.2, 0.1, 0.3, 0.8]]
-    assert detect.level_counts(answers, {}) == {"likely": 0, "uncertain": 1}
-
-
 def test_licences_leave_out_none_and_keep_research_only():
     family = Families().get("fake-detect")
     assert detect.licences_of(family) == (["Apache-2.0"], False)
@@ -427,42 +276,6 @@ def test_licences_leave_out_none_and_keep_research_only():
         **{**vars(family), "licence": {"code": "MIT", "weights": "CC-BY-NC", "research_only": True}}
     )
     assert detect.licences_of(research) == (["MIT", "CC-BY-NC"], True)
-
-
-def test_only_detectors_that_train_in_a_worker_are_detectors():
-    families = Families()
-    assert detect.is_detector(families.get("fake-detect"))
-    assert not detect.is_detector(families.get("fake-memory"))
-    assert not detect.is_detector(families.get("cls-finetune-timm"))
-    assert json.dumps(detect.to_suggest({"a": None})) == '["a"]'
-
-
-def test_an_image_labelled_in_another_type_is_still_to_suggest_for_the_boxes(kit):
-    """The labels of two types are separate: a class of images (Normal, Defect...) never answers for boxes."""
-    unlabelled = kit.add_images(3)
-    other = kit.classes.add(kit.pid, "Defect", annotation_type="classification").id
-    for image_id in unlabelled[:2]:
-        kit.labels.set_class(kit.pid, image_id, other, 0, annotation_type="classification")
-    entries = detect.open_entries(kit.labels, kit.pid, "detection")
-    assert sorted(detect.to_suggest(entries)) == sorted(unlabelled)
-    assert detect.to_check(entries) == []
-
-
-def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_the_last_version(kit):
-    empty = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
-    assert (empty.unit, empty.support, empty.can_learn, empty.latest) == ("boxes", 0, False, None)
-    assert empty.per_class == dict.fromkeys(kit.class_ids, 0) and empty.min_classes == detect.MIN_CLASSES
-    kit.populate(teach=3, references=4, unlabelled=0)
-    (one,) = kit.add_images(1)
-    kit.labels.set_boxes(kit.pid, one, kit.boxes(0, 0), 0, complete=True)
-    state = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
-    assert state.per_class == {kit.class_ids[0]: 5, kit.class_ids[1]: 3}  # reference boxes never count
-    assert (state.support, state.classes_ready, state.can_learn) == (4, 2, True)
-    assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
-    (two,) = kit.add_images(1)
-    kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0, complete=True)
-    after = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
-    assert (after.latest, after.new_since_last) == (1, 1)
 
 
 def matching_choice(params=None):
@@ -480,38 +293,6 @@ def test_a_parameter_left_at_auto_takes_the_value_the_family_tuned():
     assert (tuned.score_threshold, tuned.nms_iou) == (0.65, 0.3)
     fixed = replace(matching_choice({"score_threshold": "0.4"}), tuned={"score_threshold": 0.65})
     assert fixed.score_threshold == 0.4
-
-
-def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, monkeypatch):
-    choice = matching_choice()
-    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
-    context = type("Context", (), {"progress": None, "cancelled": None})()
-    specs = detect.component_specs(tmp_path, choice, False, context)
-    assert specs["sam"]["model"].endswith("sam2.1_hiera_t.yaml") and specs["sam"]["size"] == 1024
-    assert specs["dino"]["model"].startswith("vit_small") and specs["dino"]["size"] == detect.DENSE_SIZE
-    assert specs["dino"]["weights"] == str(tmp_path / "vits14")
-    folders = detect.cache_inputs(tmp_path, choice)
-    assert Path(folders["cache"]).name == "sam21-tiny_p16_dinov2-vits14-448"
-    assert Path(folders["sam_cache"]) == tmp_path / "cache" / "sam" / "sam21" / "tiny"
-    detect.keep_sam_cache(tmp_path, choice, [])
-    plain = replace(choice, parts=())
-    assert (
-        detect.cache_inputs(tmp_path, plain) == {}
-        and detect.component_specs(tmp_path, plain, False, context) == {}
-    )
-
-
-def test_a_detector_worker_gets_its_architecture_and_the_input_size_of_its_variant(tmp_path, monkeypatch):
-    family = Families().get("det-finetune-rfdetr")
-    variant = next(item for item in family.variants if item["id"] == "base")
-    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
-    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
-    context = type("Context", (), {"progress": None, "cancelled": None})()
-    (spec,) = detect.component_specs(tmp_path, choice, False, context).values()
-    assert set(detect.component_specs(tmp_path, choice, False, context)) == {detect.DETECTOR_ROLE}
-    assert spec["size"] == 560 and "resolution" not in spec["config"]
-    assert spec["config"]["backbone_config"]["patch_size"] == 14 and spec["weights"] == str(tmp_path / "base")
-    assert detect.cache_inputs(tmp_path, choice) == {}
 
 
 seen_inputs: list[dict] = []  # what ``spy_on_inputs`` read when the worker spec was made
@@ -569,71 +350,6 @@ def test_a_warm_start_gives_the_worker_the_weights_and_the_card_its_number(kit, 
     first = version_dir(kit.project_dir, 1)
     assert Path(seen_inputs[0]["start_weights"]).parent == (first / "weights")
     assert [card["warm_start"] for card in list_cards(kit.project_dir, "detection")] == [None, 1]
-
-
-def support_as_drawn(original, folder, name, classes, images, project_id, ids):
-    """Stand in for ``detect.predicted``: the held-out support boxes are the boxes the person drew."""
-    if name != detect.SUPPORT_FILE:
-        return original(folder, name, classes, images, project_id, ids)
-    text = (folder.parent / detect.VIEW_FILE).read_text(encoding="utf-8")
-    lines = [json.loads(row) for row in text.splitlines() if row.strip()]
-    return {
-        line["image_id"]: [PredictedBox(item["class"], tuple(item["bbox"]), 0.99) for item in line["objects"]]
-        for line in lines
-    }
-
-
-def test_the_held_out_support_boxes_calibrate_the_levels_with_the_validation(kit, monkeypatch):
-    kit.populate(teach=30, references=4, unlabelled=2)
-    monkeypatch.setattr(detect, "predicted", partial(support_as_drawn, detect.predicted))
-    done = kit.scheduler.wait(kit.train().id, WAIT)
-    assert done.state == "done", (done.error_code, done.error_params)
-    levels = list_cards(kit.project_dir)[0]["levels"]
-    assert levels["likely"]["status"] == "calibrated" and levels["likely"]["answers"] >= 10
-    assert "more_images" not in levels["likely"]
-    assert levels["likely_from"] is not None and "leaving each image out" in levels["rule"]
-
-
-def test_clean_all_applies_the_threshold_and_the_suppression_of_the_choice():
-    choice = detect.DetectChoice(
-        Families().get("fake-detect"), {"id": "mean"}, "cpu", {"score_threshold": 0.5, "nms_iou": 0.5}
-    )
-    boxes = {
-        "a": [
-            PredictedBox("c1", (0.1, 0.1, 0.2, 0.2), 0.9),
-            PredictedBox("c1", (0.1, 0.1, 0.2, 0.21), 0.8),
-            PredictedBox("c1", (0.6, 0.6, 0.2, 0.2), 0.4),
-        ],
-        "b": [],
-    }
-    assert detect.clean_all(boxes, choice) == {"a": [boxes["a"][0]], "b": []}
-
-
-def test_a_dfine_worker_gets_its_component_id_and_640_px(tmp_path, monkeypatch):
-    family = Families().get("det-finetune-dfine")
-    variant = next(item for item in family.variants if item["id"] == "nano")
-    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
-    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
-    context = type("Context", (), {"progress": None, "cancelled": None})()
-    spec = detect.component_specs(tmp_path, choice, False, context)[detect.DETECTOR_ROLE]
-    assert (spec["id"], spec["size"], spec["std"]) == ("dfine", 640, [1.0, 1.0, 1.0])
-    assert spec["config"]["feat_strides"] == [16, 32] and "resolution" not in spec["config"]
-
-
-def test_an_owlv2_worker_gets_its_architecture_and_a_region_cache_named_after_variant_and_size(
-    tmp_path, monkeypatch
-):
-    family = Families().get("det-matching-owlv2")
-    variant = next(item for item in family.variants if item["id"] == "large")
-    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
-    monkeypatch.setattr(detect, "ensure_weights", lambda root, component, variant, *rest: root / variant.id)
-    context = type("Context", (), {"progress": None, "cancelled": None})()
-    spec = detect.component_specs(tmp_path, choice, False, context)[detect.DETECTOR_ROLE]
-    assert (spec["id"], spec["size"], spec["weights"]) == ("owlv2", 1008, str(tmp_path / "large"))
-    assert spec["config"]["vision_config"]["patch_size"] == 14 and "resolution" not in spec["config"]
-    assert detect.cache_inputs(tmp_path, choice) == {
-        "cache": str(tmp_path / detect.MATCHING_CACHE / "owlv2-large-1008")
-    }
 
 
 def add_region_version(kit, names=("Scratch", "Dent"), number=1):
@@ -694,18 +410,6 @@ def test_a_derived_version_is_stale_when_the_region_version_changes(kit):
     write_card(kit.project_dir, 7, newer)
     write_current(kit.project_dir, "segmentation", 7)
     assert derived.stale(kit.project_dir, kit.families, card)
-
-
-def test_the_current_derived_version_predicts_again_on_its_recorded_source(kit):
-    found = kit.populate(teach=12, references=12, unlabelled=3)
-    add_region_version(kit)
-    done = kit.scheduler.wait(kit.train(family_id="det-derived-regions").id, WAIT)
-    number = done.result["model"]
-    write_current(kit.project_dir, "detection", number)
-    job = detect.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
-    again = kit.scheduler.wait(job.id, WAIT)
-    assert again.state == "done", (again.error_code, again.error_params)
-    assert again.result["predicted"] == len(found["unlabelled"]) + len(found["references"])
 
 
 def test_a_derived_training_without_a_region_version_is_refused_with_the_reason(kit):

@@ -49,18 +49,17 @@ from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent, require_consent_all, weights_path
-from continuous_learning.ml.detect import DETECTOR_ROLE, DetectChoice, component_specs, is_detector
+from continuous_learning.ml.detection.detect_choice import (
+    DETECTOR_ROLE,
+    DetectChoice,
+    component_specs,
+    is_detector,
+)
+from continuous_learning.ml.detection.finetune import WEIGHTS_FILE, version_card
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, Choice, component_spec, worker_spec
 from continuous_learning.ml.embeddings.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
-from continuous_learning.ml.finetune import (
-    FINETUNE,
-    WEIGHTS_FILE,
-    Choice,
-    component_spec,
-    version_card,
-    worker_spec,
-)
 from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.projects.project_models import ANOMALY, require_type
