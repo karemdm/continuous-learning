@@ -1,0 +1,239 @@
+"""Routes of learning from examples: learn and suggest, model cards, the suggestions of an image, accept.
+
+The routes are ``/api/projects/{id}/types/{annotation_type}/...``. A suggestion is a guess of a model kept in
+the ``suggestions`` of the label of an image: it is never a label until a person accepts it (``confirmed``) or
+corrects it (``corrected``). ``POST .../suggestions/{image_id}/review`` is the one write of a review for every
+annotation type (accept, correct or reject, with the provenance copied from the stored suggestion) and
+``POST .../suggestions/{image_id}/undo`` takes the last one back; ``.../accept`` is kept as an alias.
+"""
+
+from fastapi import APIRouter, Request
+
+from continuous_learning.labeling.classes.constants import (
+    BOX_TYPES,
+    CLASSIFIER_TYPES,
+    SHAPE_TYPES,
+)
+from continuous_learning.ml import derived
+from continuous_learning.ml.advice import finetune_advice
+from continuous_learning.ml.anomaly import anomaly_learn
+from continuous_learning.ml.anomaly.anomaly_choice import ANOMALY_FAMILY
+from continuous_learning.ml.detect import box_learn_state
+from continuous_learning.ml.families import families_to_reinstall
+from continuous_learning.ml.finetune import open_entries
+from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
+from continuous_learning.ml.models import list_cards, read_support
+from continuous_learning.ml.segment import segment_learn_state
+from continuous_learning.ml.segment_derived import is_stale
+from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.projects.project_models import ANOMALY, DETECTION
+from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.labels.suggestions_api import ACCEPTED
+from continuous_learning.web.api.models.auto_learn_state import auto_out
+from continuous_learning.web.api.models.learn_schemas import LearnIn, LearnStateOut, ModelsOut
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, FamiliesDep
+
+router = APIRouter(prefix="/api")
+
+
+def state_out(state: LearnState) -> LearnStateOut:
+    """Turn the state of a type into its JSON shape.
+
+    Args:
+        state: the state.
+
+    Returns:
+        The response model.
+    """
+    return LearnStateOut(
+        support=state.support,
+        per_class=state.per_class,
+        classes_ready=state.classes_ready,
+        can_learn=state.can_learn,
+        latest=state.latest,
+        new_since_last=state.new_since_last,
+        unit=state.unit,
+        min_classes=state.min_classes,
+        reason=state.reason,
+        needed=state.needed,
+        detection_ready=state.detection_ready,
+    )
+
+
+@router.post(TYPE_PATH + "/learn", status_code=ACCEPTED)
+def learn(
+    project_id: str,
+    annotation_type: str,
+    body: LearnIn,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    components: ComponentsDep,
+    devices: DevicesDep,
+    families: FamiliesDep,
+) -> JobOut:
+    """Learn from the examples of a type and suggest for the other images.
+
+    Images without an embedding are embedded first (the job ``ml_embed``; its result has ``next_job``, the
+    learning, when it finishes); when every image has one the job is ``learn_and_suggest`` at once.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        body: consent to download the weights, family, component, variant, device, size, head and orientation.
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        components: the component catalogue.
+        devices: the device probe.
+        families: the family catalogue.
+
+    Returns:
+        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found``,
+        ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
+        ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
+        ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
+        The anomaly type learns its bank (``ml/anomaly/anomaly_learn.py``; ``family`` defaults to
+        ``ano-anomalydino``, ``size`` is the ``resolution`` of the family; ``head`` and the orientation do
+        not apply): 409 ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a
+        family that is not an anomaly family and ``family_params_invalid`` for a size it does not have.
+    """
+    if annotation_type == ANOMALY:
+        anomaly_job = anomaly_learn.submit_learn(
+            scheduler,
+            images,
+            labels,
+            families,
+            devices,
+            components,
+            project_id,
+            annotation_type,
+            ANOMALY_FAMILY if body.family == FAMILY_ID else body.family,
+            body.variant,
+            body.device,
+            {**(body.params or {}), **({} if body.size is None else {"resolution": body.size})} or None,
+            consent=body.consent,
+        )
+        return job_out(anomaly_job)
+    family = memory_family(families, body.family, body.component, body.variant)
+    job = submit_learn(
+        scheduler,
+        images,
+        labels,
+        components,
+        devices,
+        project_id,
+        annotation_type,
+        family.component,
+        family.variant,
+        body.device,
+        body.consent,
+        body.size,
+        body.head,
+        views=body.symmetries if body.no_orientation else 1,
+        family=family,
+    )
+    return job_out(job)
+
+
+@router.get(TYPE_PATH + "/models")
+def models(
+    request: Request,
+    project_id: str,
+    annotation_type: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
+    family: str | None = None,
+) -> ModelsOut:
+    """List the models learned for a type (their cards, with what was measured) and whether it can learn.
+
+    Args:
+        request: the request.
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        devices: the device probe (which families lack their extra).
+        family: the family the person chose (anomaly only): the state asks the Normal images it needs, which
+            is none for a family that works from prompts; an unknown family gives the default minimum.
+
+    Returns:
+        The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
+        ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again;
+        ``stale``: a version that derives boxes follows an older region version), the
+        state (examples, per class, whether it can learn now and how many came after the newest model) and
+        the number of the current version, if one was chosen. For a type of boxes the examples per class are
+        boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
+        the state says what is missing (``reason`` ``need_normal`` or ``need_normal_for_suggestions``, with
+        ``needed`` Normal images more). For a classification type the state has ``advice``: whether
+        fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
+        is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
+        boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered).
+    """
+    if annotation_type in BOX_TYPES:
+        state = box_learn_state(images, labels, project_id, annotation_type)
+    elif annotation_type in SHAPE_TYPES:
+        state = segment_learn_state(images, labels, project_id, annotation_type)
+    elif annotation_type == ANOMALY:
+        needed = (
+            anomaly_learn.minimum_normal(families.families[family]) if family in families.families else None
+        )
+        state = anomaly_learn.learn_state(
+            images,
+            labels,
+            project_id,
+            annotation_type,
+            anomaly_learn.MIN_NORMAL_TO_LEARN if needed is None else needed,
+        )
+    else:
+        state = learn_state(images, labels, project_id, annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    project_types = images.projects.get(project_id).types
+    known = images.load(project_id)
+    made_by = run_of(list_runs(project_dir, annotation_type))
+    stored = list_cards(project_dir, annotation_type)
+    advice = None
+    if annotation_type in CLASSIFIER_TYPES:
+        found = load_groups(project_dir)
+        entries = open_entries(labels, project_id, annotation_type)
+        groups = {} if found is None else found.by_image
+        advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
+    reinstall = families_to_reinstall(families, devices.get())
+    source = (
+        derived.availability(images.projects.get(project_id), project_dir, families, annotation_type)
+        if annotation_type in BOX_TYPES
+        else None
+    )
+    cards = []
+    for card in stored:
+        support = read_support(project_dir, int(card["number"]))
+        # how many of the images it learned from the project no longer has (None: the list was not kept)
+        gone = None if support is None else sum(1 for image_id in support if image_id not in known)
+        cards.append(
+            {
+                **card,
+                "support_missing": gone,
+                "run": made_by.get(int(card["number"])),
+                "needs_reinstall": card.get("family") in reinstall,
+                "source_stale": is_stale(project_dir, card, DETECTION in project_types),
+                "stale": derived.stale(project_dir, families, card),
+            }
+        )
+    return ModelsOut(
+        models=list(reversed(cards)),
+        state=state_out(state).model_copy(
+            update={
+                "advice": advice,
+                "auto": auto_out(request, project_id, annotation_type),
+                "derived": source,
+            }
+        ),
+        current=read_current(project_dir, annotation_type),
+    )

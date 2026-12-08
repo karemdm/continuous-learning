@@ -17,7 +17,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.api.labels_api import get_type_label
+from continuous_learning.web.api.labels.labels_api import get_type_label
 
 LEVELS = ("likely", "uncertain", "dont_know")
 HELD = "a" * 16

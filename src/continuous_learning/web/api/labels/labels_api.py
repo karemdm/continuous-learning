@@ -1,0 +1,311 @@
+"""Routes of the labels of an annotation type: read, set, clear, bulk label, count, reserve and promote.
+
+The routes are ``/api/projects/{id}/types/{annotation_type}/labels...``.
+
+Every write of one image says the ``rev`` the client saw; another revision answers 409 ``label_conflict`` with
+the current label in ``params.current``, so the interface can show it. A bulk label has no ``rev``: the person
+chose the class for the whole selection. Labels stay editable while an import runs; only a project that is
+being deleted refuses them.
+
+The boxes of an annotation type of boxes (``detection``) are saved together:
+``PUT .../labels/{image_id}/boxes`` sends every box of the image (an id for a box it already has, none for a
+new one), ``complete`` and ``absent`` with the ``rev``; coordinates are relative ``[x, y, width, height]``,
+clamped to the image, and a degenerate or outside box answers 422 (``box_degenerate``, ``box_outside``,
+``box_invalid``).
+
+A reference label (what an imported dataset says, kept to measure) is never part of the label of an image
+here: ``has_reference`` only says that there is one, so the screen where a person labels stays blind. The
+count of references is in the summary and the class of each one in the list of images (see ``images_api``).
+"""
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.web.api.labels.labels_schemas import (
+    BoxesSet,
+    BulkOut,
+    BulkSet,
+    LabelOut,
+    LabelSet,
+    PromoteOut,
+    PromoteSet,
+    ReserveSet,
+    SummaryOut,
+)
+from continuous_learning.web.api.labels.labels_views import bulk_out, label_out, summary_out
+from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, TasksDep
+
+router = APIRouter(prefix="/api")
+
+
+def get_labels(request: Request) -> Labels:
+    """Give the labels of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Labels`` kept in the application state.
+    """
+    labels: Labels = request.app.state.labels
+    return labels
+
+
+LabelsDep = Annotated[Labels, Depends(get_labels)]
+
+
+@router.get(TYPE_PATH + "/labels/summary")
+def type_labels_summary(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+    include_reference: bool = False,
+    class_id: Annotated[list[str] | None, Query()] = None,
+) -> SummaryOut:
+    """Count the images of a project in an annotation type: total, labelled, unlabelled and per class.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        labels: the label store.
+        tasks: the task store.
+        task: count ``suggestions`` in this task only (404 ``task_not_found``).
+        job: count ``suggestions`` in this job of the task only, from 1 (404 ``task_job_not_found``); it needs
+            ``task`` (422 ``invalid_request``).
+        include_reference: True to count the images held back by the reference rule as to review.
+        class_id: repeatable; ``suggestions`` then counts only the images labelled with one of these
+            classes or shown with a suggestion of one of them (the same scope as the list with ``class_id``);
+            the rest of the summary is of the whole project, so a class filter changes no count of Overview
+            or support; 422 ``invalid_request`` above 50 ids.
+
+    Returns:
+        The counts; ``status`` (types of boxes only) has the images of the scope in To label, In progress,
+        Complete and No object; ``damaged`` lists the images whose label file cannot be read; ``suggestions``
+        has the three buckets of the scope (to label, to review, labelled), the suggestions per level and
+        ``model``, the version the suggestions on the images come from (the current one, else the newest).
+
+    Raises:
+        InvalidRequest: if ``job`` is given without ``task``.
+    """
+    if job is not None and task is None:
+        raise InvalidRequest("job")
+    only = None if task is None else tasks.image_ids(project_id, task, job)
+    review = labels.review_summary(
+        project_id,
+        annotation_type=annotation_type,
+        only=only,
+        include_reference=include_reference,
+        class_id=class_id,
+    )
+    states = (
+        labels.status_summary(
+            project_id,
+            annotation_type=annotation_type,
+            only=only,
+            include_reference=include_reference,
+            class_id=class_id,
+        )
+        if annotation_type in OBJECT_TYPES
+        else None
+    )
+    model = suggesting_version(labels.projects.path_of(project_id), annotation_type)
+    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states, model)
+
+
+@router.post(TYPE_PATH + "/labels/bulk", dependencies=[AfterLabelWrite])
+def type_bulk_labels(project_id: str, annotation_type: str, body: BulkSet, labels: LabelsDep) -> BulkOut:
+    """Label a selection of images with one class of an annotation type, as a person.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the image ids and the class.
+        labels: the label store.
+
+    Returns:
+        The ids that were labelled and the ones that failed with their error code (404 only for a project,
+        annotation type or class that does not exist).
+    """
+    return bulk_out(
+        labels.bulk_set(project_id, body.image_ids, body.class_id, annotation_type=annotation_type)
+    )
+
+
+@router.post(TYPE_PATH + "/labels/promote")
+def type_promote_references(
+    project_id: str, annotation_type: str, body: PromoteSet, labels: LabelsDep
+) -> PromoteOut:
+    """Turn the reference labels of some images into examples (``human``, ``via: import``), on request.
+
+    The reference moves into the label of the image, which then leaves the evaluation. For boxes the
+    reference boxes (and ``complete``) become the boxes of the label. Nothing else is changed:
+    an image without a reference, or that a person already labelled, is listed in
+    ``failed`` with ``no_reference``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the images.
+        labels: the label store.
+
+    Returns:
+        The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
+    """
+    report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
+    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+
+
+@router.post(TYPE_PATH + "/labels/reserve")
+def type_reserve_labels(
+    project_id: str, annotation_type: str, body: ReserveSet, labels: LabelsDep
+) -> PromoteOut:
+    """Keep labelled images to measure the models: their labels move into references (undone by ``promote``).
+
+    Give ``image_ids`` to keep those images, or ``percent`` to keep that share of each class, drawn at random
+    among the labelled images that are not kept yet. An image without a label, or that already has a
+    reference, is listed in ``failed`` with ``not_reservable``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the images, or the share.
+        labels: the label store.
+
+    Returns:
+        The ids that were kept, the ones that failed with the reason and the number of boxes kept.
+
+    Raises:
+        InvalidRequest: if the body has both ``image_ids`` and ``percent``, or neither.
+    """
+    if (body.image_ids is None) == (body.percent is None):
+        raise InvalidRequest("image_ids,percent")
+    if body.percent is not None:
+        report = labels.reserve_share(project_id, body.percent, annotation_type=annotation_type)
+    else:
+        report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
+    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+
+
+@router.get(TYPE_PATH + "/labels/{image_id}")
+def get_type_label(project_id: str, annotation_type: str, image_id: str, labels: LabelsDep) -> LabelOut:
+    """Read the label of an image in an annotation type.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        image_id: the image id.
+        labels: the label store.
+
+    Returns:
+        The label; an image never labelled in the annotation type has ``rev`` 0 and no class.
+    """
+    return label_out(labels.get(project_id, image_id, annotation_type=annotation_type))
+
+
+@router.put(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
+def put_type_label(
+    project_id: str, annotation_type: str, image_id: str, body: LabelSet, labels: LabelsDep
+) -> LabelOut:
+    """Set the class of an image in an annotation type as a person.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        image_id: the image id.
+        body: the class, the ``rev`` the client saw and the provenance (``corrected`` only for an image that
+            has a suggestion of a model; ``corrected`` with the class the model guessed is stored as
+            ``confirmed``).
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``label_conflict`` carries the current label when ``rev`` is old;
+        422 ``invalid_request`` for ``corrected`` on an image without a suggestion.
+
+    Raises:
+        InvalidRequest: if the provenance is ``corrected`` and the image has no suggestion.
+    """
+    source: str = body.source
+    if source == CORRECTED:
+        suggestions = labels.get(project_id, image_id, annotation_type=annotation_type).suggestions
+        if not suggestions:
+            raise InvalidRequest("source")
+        if suggestions[0].get("class") == body.class_id:  # the guessed class: accepted
+            source = CONFIRMED
+    return label_out(
+        labels.set_class(
+            project_id,
+            image_id,
+            body.class_id,
+            body.rev,
+            source,
+            annotation_type=annotation_type,
+            how=body.via,
+        )
+    )
+
+
+@router.put(TYPE_PATH + "/labels/{image_id}/boxes", dependencies=[AfterLabelWrite])
+def put_type_boxes(
+    project_id: str, annotation_type: str, image_id: str, body: BoxesSet, labels: LabelsDep
+) -> LabelOut:
+    """Save every box of an image in an annotation type of boxes, with ``complete`` and ``absent``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of boxes).
+        image_id: the image id.
+        body: the boxes after the edit, ``complete``, ``absent`` and the ``rev`` the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the same when nothing changed); 409 ``label_conflict`` carries the
+        current label of the annotation type when ``rev`` is old; 422 ``box_invalid``, ``box_degenerate``,
+        ``box_outside``, ``absent_has_boxes`` or ``type_not_available``.
+    """
+    boxes = [BoxInput(item.id, item.class_id, item.bbox, item.source) for item in body.boxes]
+    return label_out(
+        labels.set_boxes(
+            project_id,
+            image_id,
+            boxes,
+            body.rev,
+            complete=body.complete,
+            absent=body.absent,
+            annotation_type=annotation_type,
+        )
+    )
+
+
+@router.delete(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
+def delete_type_label(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    labels: LabelsDep,
+    rev: Annotated[int, Query(ge=0)],
+    via: Literal["click", "key"] | None = None,
+) -> LabelOut:
+    """Remove the label of an image in an annotation type (for boxes: every box, ``complete`` and ``absent``).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        image_id: the image id.
+        labels: the label store.
+        rev: the revision the client saw.
+        via: how the person cleared it on the Label screen (``click`` or ``key``), kept in ``updated.via``.
+
+    Returns:
+        The label, now unlabelled, with its new ``rev``; 409 ``label_conflict`` when ``rev`` is old.
+    """
+    return label_out(labels.clear(project_id, image_id, rev, annotation_type=annotation_type, how=via))

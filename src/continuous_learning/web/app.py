@@ -26,36 +26,30 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web import errors, pages
-from continuous_learning.web.api import (
-    auto_learn_api,
+from continuous_learning.web.api.images import images_api, images_import_api
+from continuous_learning.web.api.imports import (
     boxes_import_api,
-    cleanup_api,
-    embeddings_api,
-    envs_api,
     examples_api,
     export_api,
-    images_api,
-    images_import_api,
-    jobs_api,
     labeled_import_api,
-    labels_api,
+    masks_import_api,
+    shapes_import_api,
+)
+from continuous_learning.web.api.labels import labels_api, shape_labels_api, suggestions_api
+from continuous_learning.web.api.models import (
+    auto_learn_api,
+    embeddings_api,
     learn_api,
     maps_api,
-    masks_import_api,
-    ml_api,
     model_compare_api,
     model_errors_api,
     models_api,
-    projects_api,
     sam_api,
     segment_measure_api,
-    shape_labels_api,
-    shapes_import_api,
-    suggestions_api,
-    tasks_api,
-    types_api,
     unknown_api,
 )
+from continuous_learning.web.api.projects import projects_api, tasks_api, types_api
+from continuous_learning.web.api.system import cleanup_api, envs_api, jobs_api, ml_api
 from continuous_learning.web.guard import LocalOnly
 
 
