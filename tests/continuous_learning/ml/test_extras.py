@@ -64,12 +64,12 @@ def test_the_name_of_a_requirement_is_normalized(line, name):
 
 
 def test_removing_ml_while_sam_stays_keeps_torch():
-    assert removable_packages("ml", ["ml", "sam"]) == []
+    assert removable_packages("ml", ["ml", "sam"]) == ["open-clip-torch"]
     assert removable_packages("sam", ["ml", "sam"]) == ["hydra-core", "iopath", "sam-2"]
 
 
 def test_removing_the_last_extra_that_needs_torch_removes_it():
-    assert removable_packages("ml", ["ml", "onnx"]) == ["timm", "torch"]
+    assert removable_packages("ml", ["ml", "onnx"]) == ["open-clip-torch", "timm", "torch"]
     assert "torch" in removable_packages("sam", ["sam"])
 
 

@@ -18,6 +18,7 @@ from continuous_learning.ml.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
+BIOCLIP = COMPONENTS_DIR / "bioclip.json"
 DINOV3 = COMPONENTS_DIR / "dinov3.json"
 PE = COMPONENTS_DIR / "pe.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
@@ -82,6 +83,20 @@ def test_the_in_tree_pe_is_a_ladder_of_pinned_towers_each_fixed_at_its_own_resol
     with pytest.raises(ValueError):  # the checkpoint of a variant has one input size
         component.size_of(224, small)
     assert component.size_of(224, component.variant("vit-b224")) == 224
+
+
+def test_the_in_tree_bioclip_is_two_open_clip_towers_pinned_by_commit():
+    component = load_component(BIOCLIP)
+    assert component.id == "bioclip" and "open_clip" in component.requires
+    assert component.near_duplicates is False and component.preprocessing["size"] == 224
+    small, large = component.variant("bioclip-vitb16"), component.variant("bioclip2-vitl14")
+    assert component.default_variant("cpu") is small and component.default_variant("cuda") is large
+    for variant in (small, large):
+        assert component.variant_config(variant)["loader"] == "open_clip"
+        assert variant.weights is not None and variant.weights.licence == "MIT"
+        assert len(variant.weights.revision) == 40 and len(variant.weights.sha256) == 64
+    assert (small.dim, large.dim) == (512, 768)
+    assert small.weights.file.endswith(".bin") and large.weights.file.endswith(".safetensors")
 
 
 def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worker():

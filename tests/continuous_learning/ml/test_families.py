@@ -176,6 +176,7 @@ def test_list_get_and_requires():
     assert [family.id for family in catalogue.select("classification")] == [
         "cls-finetune-dinov2",
         "cls-finetune-timm",
+        "cls-memory-bioclip2",
         "cls-memory-dinov2",
         "cls-memory-dinov3",
         "cls-memory-pe",
@@ -413,6 +414,21 @@ def test_the_pe_memory_family_is_a_ladder_of_fixed_size_towers_on_the_shared_mem
         ("vit-l336", "pe:vit-l336"),
     ]
     assert [item["id"] for item in family.variants if "cpu" in item["default_for"]] == ["vit-s384"]
+    assert family.worker == dinov2.worker
+
+
+def test_the_bioclip_memory_family_is_experimental_never_recommended_and_needs_open_clip():
+    dinov2 = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    family = load_manifest(FAMILIES_DIR / "cls-memory-bioclip2")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("bioclip",) and family.licence["weights"] == "MIT"
+    assert family.maturity == "experimental" and family.recommended_for == ()
+    assert "open_clip" in family.requires
+    assert family.operations == dinov2.operations and family.params == dinov2.params
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("bioclip-vitb16", "bioclip:bioclip-vitb16"),
+        ("bioclip2-vitl14", "bioclip:bioclip2-vitl14"),
+    ]
     assert family.worker == dinov2.worker
 
 

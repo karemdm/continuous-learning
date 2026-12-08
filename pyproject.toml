@@ -40,7 +40,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # training and inference of the models (heavy: PyTorch)
-ml = ["torch>=2.2", "timm>=1.0.20"]
+ml = ["torch>=2.2", "timm>=1.0.20", "open_clip_torch>=2.26"]
 # SAM 2.1 (segmenter component): image encoder, decoder and automatic masks; timm for the DINOv2 matcher
 sam = [
     "torch>=2.5.1",

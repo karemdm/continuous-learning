@@ -29,7 +29,7 @@ NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 SEPARATORS = re.compile(r"[-_.]+")
 
 EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "ml": ("torch>=2.2", "timm>=1.0.20"),
+    "ml": ("torch>=2.2", "timm>=1.0.20", "open_clip_torch>=2.26"),
     "sam": (
         "torch>=2.5.1",
         "timm>=1.0.20",

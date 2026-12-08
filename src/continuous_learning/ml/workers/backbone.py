@@ -48,6 +48,7 @@ DISTANCE_K = 3  # the nearest examples of the distance of "Don't know" (``heads.
 # the token of the component file -> the ``global_pool`` of timm
 POOLS = {"cls": "token", "map": "map", "avg": "avg"}
 DEFAULT_TOKEN = "cls"  # a spec written before the token was passed
+OPEN_CLIP = "open_clip"  # ``config.loader`` of a variant built with OpenCLIP instead of timm
 VIT_PREFIX = "vit_"  # timm names of the vision transformers (built for the input size of the job)
 
 
@@ -175,6 +176,7 @@ class Family:
         self.std = [float(value) for value in component["std"]]
         self.interpolation = str(component.get("interpolation", "bicubic"))
         self.pool = POOLS[str(component.get("token", DEFAULT_TOKEN))]
+        self.config: dict[str, Any] = dict(component.get("config") or {})
         self.device = str(spec.get("device") or "cpu")
         self.threads = int(spec.get("threads") or 0)
         self.seed = int(spec.get("seed") or 0)
@@ -200,18 +202,38 @@ class Family:
         if self.device == "cpu" and self.threads > 0:
             torch.set_num_threads(self.threads)
         torch.manual_seed(self.seed)  # random weights (tests) are then the same on every run
+        weights = self.weights_file()
+        if self.config.get("loader") == OPEN_CLIP:  # the image tower of an OpenCLIP network (BioCLIP)
+            tower = importlib.import_module("_openclip").build_image_tower(
+                str(self.config["openclip_model"]), weights
+            )
+            self.model = tower.to(self.device)
+            return time.perf_counter() - started
         options: dict[str, Any] = {"num_classes": 0, "global_pool": self.pool}
         if self.model_name.startswith(VIT_PREFIX):  # a CNN has no input size to build for
             options["img_size"] = self.size
-        if self.random_weights:
+        if weights is None:
             options["pretrained"] = False
         else:
-            if not self.weights or not Path(str(self.weights)).is_file():
-                raise FileNotFoundError(f"weights file not found: {self.weights}")
             options["pretrained"] = True
-            options["pretrained_cfg_overlay"] = {"file": str(self.weights)}
+            options["pretrained_cfg_overlay"] = {"file": str(weights)}
         self.model = timm.create_model(self.model_name, **options).eval().to(self.device)
         return time.perf_counter() - started
+
+    def weights_file(self) -> Path | None:
+        """Find the weights file.
+
+        Returns:
+            The cached file, or None when the test asks for random weights.
+
+        Raises:
+            FileNotFoundError: if the weights file is missing.
+        """
+        if self.random_weights:
+            return None
+        if not self.weights or not Path(str(self.weights)).is_file():
+            raise FileNotFoundError(f"weights file not found: {self.weights}")
+        return Path(str(self.weights))
 
     def encode(self, batch: np.ndarray) -> np.ndarray:
         """Embed a batch.
