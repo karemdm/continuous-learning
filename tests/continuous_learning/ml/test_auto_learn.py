@@ -13,7 +13,7 @@ from continuous_learning.core.errors import DamagedFile, NotEnoughExamples, Proj
 from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
-from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.ml import auto_learn, detect
 from continuous_learning.ml.auto_learn import (

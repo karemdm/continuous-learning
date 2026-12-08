@@ -97,13 +97,8 @@ from continuous_learning.data.importing.shape_yolo import scan_yolo_shapes
 from continuous_learning.labeling.labels import KEPT, REPLACED, SAME, SET, Labels
 from continuous_learning.labeling.labels import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.labels import MEASURE_SOME as REFERENCE_SOME
-from continuous_learning.labeling.shapes import (
-    IMPORT,
-    MASK,
-    POLYGON,
-    ShapeInput,
-    clean_ring,
-)
+from continuous_learning.labeling.shapes.geometry import clean_ring
+from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import ProjectClass

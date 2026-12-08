@@ -26,27 +26,29 @@ from continuous_learning.core.errors import (
     AbsentHasShapes,
     InvalidRequest,
     MaskInvalid,
-    NoSuggestion,
     NothingToUndo,
     ShapeDegenerate,
 )
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.box_review import (
+from continuous_learning.labeling.boxes.box_review import (
     ACCEPTED_BATCH,
     BATCH,
     CONFIRMED,
     CORRECTED,
-    HISTORY_MAX,
     HUMAN,
     BoxBlock,
+    live_guess,
+    rejection,
     suggestion_rank,
 )
-from continuous_learning.labeling.boxes import next_id
-from continuous_learning.labeling.mask_files import relative_path
-from continuous_learning.labeling.mask_parts import connected_parts
-from continuous_learning.labeling.mask_review import KIND_MASK, KINDS
+from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
-from continuous_learning.labeling.shapes import MASK, Mask, encode_png, mask_extent, mask_name
+from continuous_learning.labeling.shapes.geometry import Mask
+from continuous_learning.labeling.shapes.mask_files import relative_path
+from continuous_learning.labeling.shapes.mask_parts import connected_parts
+from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
+from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KINDS
+from continuous_learning.labeling.shapes.shapes import MASK
 
 PARTS_MAX = 1000  # the most objects one region makes when it is accepted
 SPECK_SHARE = (
@@ -240,21 +242,10 @@ def review_mask(
         raise InvalidRequest("bbox")
     if op.mask is not None and op.action != CORRECT:
         raise InvalidRequest("mask")
-    guess = next(
-        (
-            item
-            for item in block.suggestions
-            if item.get("id") == op.suggestion_id and item.get("kind") in KINDS
-        ),
-        None,
-    )
-    if guess is None:
-        raise NoSuggestion(op.suggestion_id)
+    guess = live_guess(block, op.suggestion_id, KINDS)
     left = tuple(item for item in block.suggestions if item is not guess)
     if op.action == REJECT:
-        rejected = (*block.rejected_suggestions, {**guess, "rejected_at": stamp})[-HISTORY_MAX:]
-        updated: JsonObject = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
-        return MaskAnswer(replace(block, suggestions=left, rejected_suggestions=rejected), updated, {})
+        return MaskAnswer(*rejection(block, guess, op.suggestion_id, stamp), {})
     suggested = str(guess.get("class") or "")
     if op.action == ACCEPT:
         class_id, source = suggested, ACCEPTED_BATCH if batch else CONFIRMED
@@ -277,7 +268,7 @@ def review_mask(
             files[name] = encode_png(pixels)
             geometry = {**geometry, "png": relative_path(image_id, name)}
         objects.append(object_of(object_id, class_id, geometry, source, stamp, origin))
-    updated = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
+    updated: JsonObject = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
     return MaskAnswer(replace(block, objects=(*block.objects, *objects), suggestions=left), updated, files)
 
 

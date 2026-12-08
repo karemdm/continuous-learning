@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 import numpy as np
 
-from continuous_learning.labeling.shapes import Mask
+from continuous_learning.labeling.shapes.geometry import Mask
 
 
 def find(parents: list[int], item: int) -> int:

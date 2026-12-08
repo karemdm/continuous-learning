@@ -3,7 +3,7 @@ import math
 import pytest
 
 from continuous_learning.core.errors import BoxDegenerate, BoxInvalid, BoxOutside
-from continuous_learning.labeling.boxes import (
+from continuous_learning.labeling.boxes.boxes import (
     BoxInput,
     box_counts,
     clean_bbox,

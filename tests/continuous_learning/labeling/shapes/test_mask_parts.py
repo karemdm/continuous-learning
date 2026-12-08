@@ -1,6 +1,6 @@
 import numpy as np
 
-from continuous_learning.labeling.mask_parts import connected_parts, row_runs
+from continuous_learning.labeling.shapes.mask_parts import connected_parts, row_runs
 
 
 def test_a_mask_with_no_pixel_has_no_part():

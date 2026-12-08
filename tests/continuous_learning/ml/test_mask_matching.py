@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 
-from continuous_learning.labeling.shapes import iou as shape_iou
+from continuous_learning.labeling.shapes.mask_pixels import iou as shape_iou
 from continuous_learning.ml.box_matching import UNMATCHED, summarize
 from continuous_learning.ml.mask_matching import (
     CHUNK,

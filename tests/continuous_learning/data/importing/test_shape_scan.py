@@ -14,7 +14,7 @@ from continuous_learning.data.importing.shape_scan import (
     relative_ring,
     shape_mask,
 )
-from continuous_learning.labeling.shapes import rle_encode
+from continuous_learning.labeling.shapes.mask_pixels import rle_encode
 
 WIDTH, HEIGHT = 20, 10
 

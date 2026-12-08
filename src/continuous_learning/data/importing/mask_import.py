@@ -52,7 +52,8 @@ from continuous_learning.labeling.labels import (
 from continuous_learning.labeling.labels import (
     MEASURE_SOME as REFERENCE_SOME,
 )
-from continuous_learning.labeling.shapes import MASK, Mask, ShapeInput, mask_to_polygons, rasterize
+from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
+from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.projects import require_type

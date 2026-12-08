@@ -7,7 +7,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes import mask_name
+from continuous_learning.labeling.shapes.mask_pixels import mask_name
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects import segmentation_merge
 from continuous_learning.projects.projects import SEGMENTATION, Projects

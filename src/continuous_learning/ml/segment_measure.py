@@ -39,7 +39,7 @@ from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import ImageRecord
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes import shape_dataset_item
+from continuous_learning.labeling.shapes.shapes import shape_dataset_item
 from continuous_learning.ml.mask_data import reference_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskMatches, MaskPrediction, MaskReference
 from continuous_learning.ml.mask_predictions import (

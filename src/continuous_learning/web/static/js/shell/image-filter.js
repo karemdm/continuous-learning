@@ -11,7 +11,7 @@ import { readQuery, withQueryKey } from "./routes.js";
 /** The most classes one filter holds (the server refuses more with 422). */
 export const CLASS_FILTER_MAX = 50;
 
-/** The states of an image of boxes, in the order they are drawn (the same four as `labeling/box_status.py`). */
+/** The states of an image of boxes, in the order they are drawn (the same four as `labeling/boxes/box_status.py`). */
 export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
 
 /**

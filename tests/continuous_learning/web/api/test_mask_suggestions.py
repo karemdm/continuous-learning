@@ -3,8 +3,8 @@ import base64
 import numpy as np
 from tests.continuous_learning.web.api.test_segment_measure_api import BASE, masks_with_reference, train
 
-from continuous_learning.labeling.mask_review import MaskGuess
-from continuous_learning.labeling.shapes import encode_png
+from continuous_learning.labeling.shapes.mask_pixels import encode_png
+from continuous_learning.labeling.shapes.mask_review import MaskGuess
 
 LEVEL_WORDS = {"likely", "uncertain"}
 

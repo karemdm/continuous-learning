@@ -3,8 +3,8 @@ import time
 from dataclasses import replace
 
 from continuous_learning.data.images import Candidate
-from continuous_learning.labeling.boxes import BoxInput
-from continuous_learning.labeling.shapes import POLYGON, ShapeInput
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.anomaly_learn import normal_class
 from continuous_learning.ml.compare_anomaly import write_reference_scores
 from continuous_learning.ml.models import reserve_number, write_card

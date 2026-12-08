@@ -3,8 +3,14 @@ import errno
 import pytest
 
 from continuous_learning.core.errors import DiskFull
-from continuous_learning.labeling import mask_files
-from continuous_learning.labeling.mask_files import prune, relative_path, remove_image, resolve, write_mask
+from continuous_learning.labeling.shapes import mask_files
+from continuous_learning.labeling.shapes.mask_files import (
+    prune,
+    relative_path,
+    remove_image,
+    resolve,
+    write_mask,
+)
 
 IMAGE = "a1b2c3d4e5f60718"
 

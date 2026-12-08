@@ -88,7 +88,7 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.labeling.boxes import BoxInput, clean_import
+from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
 from continuous_learning.labeling.labels import IMPORT, KEPT, REPLACED, SAME, SET, Labels
 from continuous_learning.labeling.labels import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.labels import MEASURE_SOME as REFERENCE_SOME

@@ -12,21 +12,17 @@ two kinds:
 A family whose manifest says ``needs.rasterise: true`` gets no polygon: ``rasterise`` paints each one into a
 PNG (pixel centres, even-odd rule, as the labeller does) in the folder of the job and the object becomes a
 mask, so the worker reads one kind only. Where the objects of two classes overlap the later one wins, which
-is the rule of ``labeling/shapes.class_map``; negative pixels exist only in the images marked ``complete``.
+is the rule of ``labeling/shapes/shapes.class_map``; negative pixels exist only in the images marked
+``complete``.
 """
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.shapes import (
-    MASK,
-    POLYGON,
-    decode_png,
-    encode_png,
-    polygon_of,
-    polygon_to_mask,
-)
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.ml.box_data import BoxSupport, trainable_boxes
 from continuous_learning.ml.mask_matching import MaskReference
 

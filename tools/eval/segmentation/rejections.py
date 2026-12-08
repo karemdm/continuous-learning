@@ -1,9 +1,9 @@
 """Offline evaluation of rejected region suggestions in ``sem-memory-dense``: do they help the next version?
 
 A person rejects a suggested region: "not this class here". The app already hides it on its image (a guess of
-the same class that overlaps a standing rejection by IoU 0.5 is left out, ``labeling/mask_review.py``). This
-harness replays the rejections on real images (the patch grids of ``segmentation.data.precompute``) with the
-family's own head and measures whether the next version should also learn from them:
+the same class that overlaps a standing rejection by IoU 0.5 is left out, ``labeling/shapes/mask_review.py``).
+This harness replays the rejections on real images (the patch grids of ``segmentation.data.precompute``)
+with the family's own head and measures whether the next version should also learn from them:
 
 - **M0 nothing**: the next version learns from the same labelled images (the hiding is not measured here: it
   never touches the reference).
