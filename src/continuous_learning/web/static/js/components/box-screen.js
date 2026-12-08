@@ -40,9 +40,9 @@ import { completeBlocker, enterAction } from "./box-keys.js";
 import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxReview } from "./box-review.js";
 import { createBoxThreshold } from "./box-threshold.js";
-import { KIND_WORDS, createMaskReview } from "./mask-review.js";
-import { SIZE_MAX, SIZE_MIN, SLIDER_STEPS, sizeOfSlider, sliderOfSize } from "./mask-pixels.js";
-import { createMaskThreshold } from "./mask-threshold.js";
+import { KIND_WORDS, createMaskReview } from "./shapes/mask-review.js";
+import { SIZE_MAX, SIZE_MIN, SLIDER_STEPS, sizeOfSlider, sliderOfSize } from "./shapes/mask-pixels.js";
+import { createMaskThreshold } from "./shapes/mask-threshold.js";
 import { createBoxSession } from "./box-session.js";
 import { classSwatch } from "./class-chip.js";
 import { createClassPicker } from "./class-picker.js";
@@ -64,7 +64,7 @@ import { readScope } from "./label-screen.js";
 import { emptyList } from "./review-empty.js";
 import { createShapeList } from "./shape-list.js";
 import { wordsFor } from "./shape-words.js";
-import { createPolygonEditor } from "./polygon-editor.js";
+import { createPolygonEditor } from "./shapes/polygon-editor.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
 
 /** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
@@ -1764,7 +1764,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   /**
    * The calls of click-to-segment to the server (issue #227): prepare the images, decode the prompts, follow and
    * cancel the encoder, ask the consent to download the weights and stop the warm worker when the view closes.
-   * @returns {Object} the service `mask-sam.js` takes.
+   * @returns {Object} the service `shapes/mask-sam.js` takes.
    */
   function segmentService() {
     const path = `/api/projects/${encodeURIComponent(project.id)}/ml/sam`;

@@ -1352,7 +1352,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .threshold-line .threshold-range { flex: 0 1 240px; }
 }
 
-/* ---------- the polygon tool (components/polygon-editor.js, issue #225) ---------- */
+/* ---------- the polygon tool (components/shapes/polygon-editor.js, issue #225) ---------- */
 /* the HUD: one line at the bottom left of the image, what the keys do now, the number of points and, while drawing,
    Remove last and Close (the ways without a keyboard or a double click) */
 .label-canvas { position: relative; }
@@ -1407,7 +1407,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 }
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
-/* Simplify and Convert to mask of the selected polygon (components/polygon-convert.js, issue #696): 28 px, 36 on touch */
+/* Simplify and Convert to mask of the selected polygon (components/shapes/polygon-convert.js, issue #696): 28 px, 36 on touch */
 .poly-field { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); white-space: nowrap; }
 .poly-field[hidden], .poly-convert[hidden] { display: none; }
 .poly-simplify-slider { inline-size: clamp(5rem, 10vw, 8rem); }
@@ -1437,7 +1437,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
 }
 
-/* ---------- click-to-segment in the option strip (components/mask-sam.js, issue #227) ---------- */
+/* ---------- click-to-segment in the option strip (components/shapes/mask-sam.js, issue #227) ---------- */
 .sam-options { display: contents; }
 .sam-region { margin-inline-start: auto; min-block-size: var(--control-sm); }
 @media (pointer: coarse) { .sam-region { min-block-size: 36px; } }
@@ -1450,7 +1450,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
 .sam-strip.is-error { color: var(--text); font-weight: var(--weight-strong); }
 @media (pointer: fine) and (min-width: 768px) { .sam-sign { display: none; } }
 
-/* ---------- the brush and the eraser in the option strip (components/mask-brush.js, issue #226) ---------- */
+/* ---------- the brush and the eraser in the option strip (components/shapes/mask-brush.js, issue #226) ---------- */
 .poly-group { display: contents; }
 .poly-group[hidden] { display: none; }
 .brush-options { display: contents; }

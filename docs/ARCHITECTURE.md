@@ -1174,12 +1174,14 @@ i18n/pt.json en.json   (in the package root, not under web/)
   tabs) and adds `box-editor.js` (draws the boxes in the `labels` layer of the canvas and handles pointer and
   keyboard editing), `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
   `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab). A
-  segmentation type opens the same box screen with `polygon-editor.js` in place of `box-editor.js` (the same
-  interface, plus drawing, holes and vertices; pure geometry in `polygon-geometry.js`), the session in shapes mode
+  segmentation type opens the same box screen with `shapes/polygon-editor.js` in place of `box-editor.js` (the same
+  interface, plus drawing, holes and vertices; the editor is a state object `s` that the functions of
+  `polygon-state.js`, `polygon-dom.js`, `polygon-view.js`, `polygon-edit.js`, `polygon-pointer.js` and `polygon-api.js`
+  share; pure geometry in `polygon-geometry.js`), the session in shapes mode
   (`PUT .../shapes`, a mask sent without its pixels keeps its file) and the words of `shape-words.js` ("shape"
-  where boxes say "box"). The brush and the eraser live in the same editor: `mask-brush.js` (strokes, the ring,
-  the keyboard pen, the option strip), `mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
-  read into bits, the PNG of a save) and the pure `mask-pixels.js` (bits on a working grid of at most 4096 × 4096,
+  where boxes say "box"). The brush and the eraser live in the same editor: `shapes/mask-brush.js` (strokes, the ring,
+  the keyboard pen, the option strip), `shapes/mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
+  read into bits, the PNG of a save) and the pure `shapes/mask-pixels.js` (bits on a working grid of at most 4096 × 4096,
   stamping, hole and outline fills, the full-size PNG pixels). The session asks the editor for the PNG of each mask
   whose pixels changed since the last save and waits 800 ms after the last stroke.
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled

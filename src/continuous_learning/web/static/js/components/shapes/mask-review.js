@@ -19,22 +19,22 @@
  * a filtered suggestion is not drawn, not walked and not answered by the keys, but it stays in the label file.
  * "Accept Likely in this image" answers the Likely suggestions that are shown, as `accepted_batch`, in one request and
  * one undo.
- * @module components/mask-review
+ * @module components/shapes/mask-review
  */
 
-import { ApiError, api, canRetry, errorText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
-import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
-import { keepChipsInside } from "./chip-fit.js";
+import { ApiError, api, canRetry, errorText } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
+import { typePath } from "../../shell/types.js";
+import { boxesUnder, clickTarget, drawOrder, pressTarget } from "../box-pick.js";
+import { keepChipsInside } from "../chip-fit.js";
 import { channels } from "./mask-layer.js";
-import { createSuggestions } from "./label-suggestion.js";
+import { createSuggestions } from "../label-suggestion.js";
 import { createMaskFix } from "./mask-fix.js";
 import { anySet, onlyCrumb, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
-import { levelText, suggestionChip } from "./provenance-chip.js";
+import { levelText, suggestionChip } from "../provenance-chip.js";
 
 const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
 const UNDO_TOAST_MS = 5000;

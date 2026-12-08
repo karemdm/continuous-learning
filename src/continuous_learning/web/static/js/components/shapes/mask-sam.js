@@ -12,15 +12,15 @@
  *
  * The encoder runs once per image (`POST .../ml/sam/prepare`, a job on the device lane): while it runs a pill says
  * so, with Cancel; clicks wait as hollow markers and are decoded when it is done. The next image is prepared ahead.
- * @module components/mask-sam
+ * @module components/shapes/mask-sam
  */
 
-import { errorText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { readSetting, writeSetting } from "../shell/store.js";
+import { errorText } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { channels } from "./mask-layer.js";
 import { bitsExtent, unpack } from "./mask-pixels.js";
 import { simplifyOutline, TOLERANCE_DEFAULT } from "./polygon-convert.js";

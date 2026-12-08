@@ -849,7 +849,7 @@ image, so undo, redo and the `rev` rules apply. One line of help shows once per 
 teach the model what is background. Unmarked images are never used as background." Queue thumbnails show a check
 for complete images and the number of boxes; the filters of a type of boxes are the states In progress, Complete and No object, in Label and in Data; the project overview counts the complete images.
 
-**Polygon** (built, `components/polygon-editor.js`): a segmentation type opens the same workspace as boxes, with
+**Polygon** (built, `components/shapes/polygon-editor.js`): a segmentation type opens the same workspace as boxes, with
 the Shapes tab and the words "shape" and "shapes" instead of "box". The polygon tool is the first tool. A click adds a
 vertex; a click on the first vertex (its ring turns `--selected-on-canvas` when the pointer is close enough), `Enter`
 or a double click closes; fewer than three vertices never close ("A polygon needs at least 3 points").
@@ -876,7 +876,7 @@ at a constant screen width; the selected polygon gets the `--selected-on-canvas`
 and its holes the two-tone hatch (`--hatch-hole`). Hover and selection raise the fill by `--mask-hover-boost` and
 `--mask-select-boost`. On a phone the draw mode works the same with taps.
 
-**Brush and eraser** (built, `mask-brush.js`, `mask-layer.js`, `mask-pixels.js`): `R` picks the brush and `E`
+**Brush and eraser** (built, `shapes/mask-brush.js`, `shapes/mask-layer.js`, `shapes/mask-pixels.js`): `R` picks the brush and `E`
 toggles the eraser; the right mouse button erases too. The size is in image pixels: a log slider 1–300, a number
 field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 screen pixels; no hardness, and
 "Smooth strokes" 0–10 (default 3) steadies the line (masks are saved with sharp edges). A click stamps, Shift+click
