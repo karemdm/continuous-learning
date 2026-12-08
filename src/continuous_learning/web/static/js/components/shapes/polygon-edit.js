@@ -6,7 +6,7 @@
 
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { nextBoxId } from "../box-editor.js";
+import { nextBoxId } from "../boxes/box-editor.js";
 import { bitsExtent } from "./mask-pixels.js";
 import { BORDER_PX, DOUBLE_MS, DOUBLE_PX, EDGE_REACH_PX, SNAP_PX } from "./polygon-config.js";
 import { polygonBits, simplifyOutline } from "./polygon-convert.js";

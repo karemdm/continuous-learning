@@ -21,20 +21,20 @@
  * and not answered by the keys, but it stays in the label file and comes back when the slider moves down. "Accept all
  * in this image" answers the Likely boxes that are shown, as `accepted_batch` (they stay reviewed but do not teach),
  * in one request and one undo.
- * @module components/box-review
+ * @module components/boxes/box-review
  */
 
-import { ApiError, api, canRetry, errorText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { ApiError, api, canRetry, errorText } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
+import { typePath } from "../../shell/types.js";
 import { clampBox, HANDLES, resizeBox } from "./box-editor.js";
-import { boxesUnder, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
-import { keepChipsInside } from "./chip-fit.js";
-import { createSuggestions } from "./label-suggestion.js";
-import { levelText, suggestionChip } from "./provenance-chip.js";
+import { boxesUnder, clickTarget, drawOrder, pressTarget } from "../box-pick.js";
+import { keepChipsInside } from "../chip-fit.js";
+import { createSuggestions } from "../label-suggestion.js";
+import { levelText, suggestionChip } from "../provenance-chip.js";
 
 const CLICK_PX = 4;
 const MIN_IMAGE_PX = 6;

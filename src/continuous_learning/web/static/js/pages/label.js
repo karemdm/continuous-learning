@@ -5,7 +5,7 @@
  * @module pages/label
  */
 
-import { mountBoxes } from "../components/box-screen.js";
+import { mountBoxes } from "../components/boxes/box-screen.js";
 import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";

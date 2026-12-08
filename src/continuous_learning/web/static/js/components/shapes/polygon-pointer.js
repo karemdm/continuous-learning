@@ -3,7 +3,7 @@
  * @module components/shapes/polygon-pointer
  */
 
-import { TAP_TOUCH_PX } from "../box-editor.js";
+import { TAP_TOUCH_PX } from "../boxes/box-editor.js";
 import { clickTarget, pressTarget } from "../box-pick.js";
 import { CLICK_PX } from "./polygon-config.js";
 import { commit, edgeAt, place, select, startVertexDrag, tap, vertexAt } from "./polygon-edit.js";
