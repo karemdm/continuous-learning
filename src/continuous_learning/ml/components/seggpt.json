@@ -1,0 +1,26 @@
+{
+  "component_version": 1,
+  "id": "seggpt",
+  "kind": "backbone",
+  "name": {"pt": "SegGPT", "en": "SegGPT"},
+  "extra": "seggpt",
+  "requires": ["torch", "transformers"],
+  "worker": "../workers/seggpt_regions.py",
+  "licence": {"code": "MIT", "weights": "Apache-2.0", "source": "https://huggingface.co/BAAI/seggpt-vit-large", "verified": true},
+  "preprocessing": {"decode_mode": "rgb8_exif", "resize": "squash", "interpolation": "bicubic", "size": 448, "sizes": [448], "multiple_of": 16, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+  "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "vit-large",
+      "alias": "seggpt",
+      "label": "ViT-L/16",
+      "model": "seggpt-vit-large",
+      "dim": 1024,
+      "params_m": 371,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 1, "mps": 1, "cuda": 4},
+      "weights": {"file": "model.safetensors", "repo": "BAAI/seggpt-vit-large", "revision": "77b179b5a1b50a48bd04ef3138804cfacc2ced73", "sha256": "809d3b653873a6fb9e9b5addab94ce2be9f7e49e56ac77da26a1ca0fc03f5c8f", "bytes": 1482933564, "licence": "Apache-2.0"}
+    }
+  ]
+}

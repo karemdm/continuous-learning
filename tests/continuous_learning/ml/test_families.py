@@ -207,6 +207,7 @@ def test_list_get_and_requires():
         "sem-finetune-unet",
         "sem-matching-insid3",
         "sem-matching-patchknn",
+        "sem-matching-seggpt",
         "sem-memory-dense",
     ]
     assert catalogue.get("fake-memory").id == "fake-memory"

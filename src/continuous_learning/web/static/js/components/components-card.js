@@ -20,7 +20,7 @@ const DELETE = "delete";
 const ENV_JOBS = ["ml_env_rebuild", "ml_env_delete", "ml_env_create"];
 const ACTIVE = ["queued", "running"];
 /** Names of the extras for a person; an extra that is not here shows under its own id. */
-const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "owl", "rfdetr", "segtrain", "maskrcnn", "openclip"];
+const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "owl", "seggpt", "rfdetr", "segtrain", "maskrcnn", "openclip"];
 /** Families shown in a line before "and N more" (the rest is in the details). */
 const SHOWN_FAMILIES = 3;
 /** The environment actions: the request, and the key prefix of their texts. */

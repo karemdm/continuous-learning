@@ -18,6 +18,7 @@ from continuous_learning.ml.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
+SEGGPT = COMPONENTS_DIR / "seggpt.json"
 BIOCLIP = COMPONENTS_DIR / "bioclip.json"
 TIPS = COMPONENTS_DIR / "tips.json"
 DINOV3 = COMPONENTS_DIR / "dinov3.json"
@@ -119,6 +120,17 @@ def test_the_in_tree_tips_is_three_vision_only_checkpoints_from_the_official_buc
         assert variant.weights is not None and variant.weights.licence == "Apache-2.0"
         assert variant.weights.url("https://hub").startswith("https://storage.googleapis.com/tips_data/")
         assert variant.weights.file.endswith("_vision.npz") and len(variant.weights.sha256) == 64
+
+
+def test_the_in_tree_seggpt_is_one_pinned_checkpoint_read_by_its_own_worker():
+    component = load_component(SEGGPT)
+    assert component.id == "seggpt" and component.extra == "seggpt" and "transformers" in component.requires
+    assert component.worker.name == "seggpt_regions.py" and component.near_duplicates is False
+    variant = component.variant("vit-large")
+    assert all(component.default_variant(kind) is variant for kind in ("cpu", "mps", "cuda"))
+    assert variant.weights is not None and variant.weights.licence == "Apache-2.0"
+    assert len(variant.weights.revision) == 40 and len(variant.weights.sha256) == 64
+    assert variant.weights.file == "model.safetensors" and component.size_of(None) == 448
 
 
 def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worker():
