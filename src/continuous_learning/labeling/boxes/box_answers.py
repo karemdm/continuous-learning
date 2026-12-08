@@ -3,9 +3,7 @@
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    SuggestionChanged,
-)
+from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.boxes.box_review import (
@@ -26,10 +24,7 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    DETECTION,
-    require_type,
-)
+from continuous_learning.projects.project_models import DETECTION, require_type
 
 
 class BoxAnswers(LabelStore):

@@ -10,12 +10,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import (
-    DiskFull,
-    ImageRefused,
-    ProjectBusy,
-    ProjectNotFound,
-)
+from continuous_learning.core.errors_data import ImageRefused
+from continuous_learning.core.errors_projects import DiskFull, ProjectBusy, ProjectNotFound
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media import image_ingest, thumbnails
 from continuous_learning.data.media.image_collect import collect

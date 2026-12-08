@@ -13,25 +13,24 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_labels import InvalidClassOrder, InvalidColor
+from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
     ClassReserved,
-    InvalidClassOrder,
-    InvalidColor,
     NameTaken,
     ProjectBusy,
 )
-from continuous_learning.projects.projects import (
+from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     NORMAL_NAME,
     Project,
     ProjectClass,
-    Projects,
     clean_name,
     name_key,
     require_type,
 )
+from continuous_learning.projects.projects import Projects
 
 # The 12 class colours of docs/UX.md 5.4: chosen to be seen on grey industrial images and to stay apart under
 # colour-vision deficiency by a wide spread of lightness (tests/rules/test_contrast.py measures both).

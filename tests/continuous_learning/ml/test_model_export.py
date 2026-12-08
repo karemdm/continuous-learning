@@ -5,11 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, ExportFolderNotEmpty
+from continuous_learning.core.errors_install import ExportNotInstalled
+from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
-    ExportFolderInsideWorkspace,
-    ExportFolderNotEmpty,
-    ExportNotInstalled,
     MlPythonUnavailable,
     ModelNotExportable,
     WeightsConsentRequired,

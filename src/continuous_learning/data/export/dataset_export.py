@@ -51,9 +51,7 @@ from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    ExportFolderNotEmpty,
-)
+from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.export_files import (

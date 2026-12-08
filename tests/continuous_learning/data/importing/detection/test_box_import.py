@@ -5,12 +5,8 @@ import threading
 
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    ImportInProgress,
-    InvalidRequest,
-    TypeNotAvailable,
-)
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import ClassNotFound, ImportInProgress, TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification.labeled_names import EXISTING, NEW

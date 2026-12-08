@@ -16,7 +16,12 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import DamagedFile, DiskFull, UnsupportedFormatVersion, WriteFailed
+from continuous_learning.core.errors_projects import (
+    DamagedFile,
+    DiskFull,
+    UnsupportedFormatVersion,
+    WriteFailed,
+)
 
 FORMAT_VERSION = "format_version"
 REPLACE_ATTEMPTS = 6

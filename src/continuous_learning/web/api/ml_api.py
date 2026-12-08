@@ -6,7 +6,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import ComponentNotFound, InvalidRequest
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs import removable_extras

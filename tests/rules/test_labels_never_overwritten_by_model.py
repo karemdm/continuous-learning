@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from continuous_learning.core.errors import InvalidProvenance, LabelProtected
+from continuous_learning.core.errors_labels import InvalidProvenance, LabelProtected
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord

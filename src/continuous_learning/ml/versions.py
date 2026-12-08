@@ -34,7 +34,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.ml.models import card_path, list_cards, models_dir, numbers, read_card, version_dir

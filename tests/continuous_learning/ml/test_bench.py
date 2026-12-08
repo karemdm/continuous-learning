@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import ComponentNotFound, FolderNotFound, WeightsConsentRequired
+from continuous_learning.core.errors_data import FolderNotFound
+from continuous_learning.core.errors_ml import ComponentNotFound, WeightsConsentRequired
 from continuous_learning.ml import bench
 from continuous_learning.ml.bench import (
     BENCH_FILE,

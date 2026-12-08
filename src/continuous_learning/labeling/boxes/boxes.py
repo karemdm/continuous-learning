@@ -36,7 +36,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
-from continuous_learning.core.errors import BoxDegenerate, BoxInvalid, BoxOutside
+from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.storage import JsonObject
 
 BOX = "box"

@@ -5,11 +5,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from continuous_learning.core.errors import (
-    WeightsChecksumMismatch,
-    WeightsConsentRequired,
-    WeightsDownloadFailed,
-)
+from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
+from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.weights import (

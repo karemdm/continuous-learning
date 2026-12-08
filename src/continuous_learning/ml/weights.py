@@ -19,11 +19,8 @@ import urllib.request
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    WeightsChecksumMismatch,
-    WeightsConsentRequired,
-    WeightsDownloadFailed,
-)
+from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
+from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.components import Component, Variant
 

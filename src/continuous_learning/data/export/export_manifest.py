@@ -17,9 +17,7 @@ from continuous_learning.data.export.export_plan import (
     ExportPlan,
 )
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
-from continuous_learning.projects.projects import (
-    ProjectClass,
-)
+from continuous_learning.projects.project_models import ProjectClass
 
 
 def build_manifest(

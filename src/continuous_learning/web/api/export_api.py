@@ -14,7 +14,7 @@ from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.export_files import check_export_folder
 from continuous_learning.data.export.export_plan import ExportOptions
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.projects.projects import default_type
+from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep

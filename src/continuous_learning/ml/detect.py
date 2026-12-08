@@ -50,8 +50,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import (
-    AppError,
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
@@ -139,7 +139,7 @@ from continuous_learning.ml.versions import (
     writes_suggestions,
 )
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
-from continuous_learning.projects.projects import DETECTION, require_type
+from continuous_learning.projects.project_models import DETECTION, require_type
 
 BOXES = "boxes"
 BOXES_KIND = "box"

@@ -3,7 +3,8 @@ import json
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import DamagedFile, ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml import compare_anomaly as cmp
 from continuous_learning.ml.compare import BETTER, NO_CLEAR_DIFFERENCE, NOT_ENOUGH_DATA, WORSE

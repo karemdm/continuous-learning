@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from continuous_learning.core.errors import MaskInvalid, MaskTooLarge
+from continuous_learning.core.errors_labels import MaskInvalid, MaskTooLarge
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.shapes.geometry import DIGITS, Mask
 

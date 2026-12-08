@@ -8,11 +8,8 @@ from typing import cast
 
 import numpy as np
 
-from continuous_learning.core.errors import (
-    BoxFormatUnknown,
-    ShapeDegenerate,
-    ShapeInvalid,
-)
+from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
@@ -48,7 +45,7 @@ from continuous_learning.data.importing.segmentation.shape_yolo import scan_yolo
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.shapes.geometry import clean_ring
 from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
-from continuous_learning.projects.projects import ProjectClass
+from continuous_learning.projects.project_models import ProjectClass
 
 REFUSED_KEPT = 200  # refused shapes listed in the result; the counts cover all
 

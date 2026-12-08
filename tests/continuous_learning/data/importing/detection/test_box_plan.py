@@ -5,10 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import (
-    BoxFormatUnknown,
-    FileNotFound,
-)
+from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification.labeled_names import EXISTING, IGNORE, NEW

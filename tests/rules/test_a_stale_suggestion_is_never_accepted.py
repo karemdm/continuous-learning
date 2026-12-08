@@ -10,7 +10,7 @@ guard.
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import SuggestionChanged
+from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord

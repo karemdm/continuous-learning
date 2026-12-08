@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.finetune import version_card

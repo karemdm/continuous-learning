@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.groups import GROUPS_FILE, load_groups, near_duplicate_groups, save_groups
 
 

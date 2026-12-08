@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import ImageNotFound, InvalidRequest
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.importing.jobs import (
@@ -30,8 +31,9 @@ from continuous_learning.labeling.classes.review import has_suggestion, shows_su
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions import read_order, suggesting_version
-from continuous_learning.projects.projects import ANOMALY, DEFECT_COLOR, default_type
-from continuous_learning.projects.tasks import ImportTarget, Tasks, parse_job_size
+from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR, default_type
+from continuous_learning.projects.task_models import parse_job_size
+from continuous_learning.projects.tasks import ImportTarget, Tasks
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
 from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksDep

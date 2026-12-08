@@ -14,7 +14,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from continuous_learning.core.errors import DamagedFile, ModelsNotComparable, UnsupportedFormatVersion
+from continuous_learning.core.errors_ml import ModelsNotComparable
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry

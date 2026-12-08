@@ -3,9 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    ImageNotFound,
-)
+from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import HUMAN, IMPORT, KEPT, LABELED, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.filters import ensure_shape_type
@@ -21,9 +19,7 @@ from continuous_learning.labeling.shapes.shapes import (
     shape_signature,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    require_type,
-)
+from continuous_learning.projects.project_models import require_type
 
 
 class ShapeImports(LabelStore):

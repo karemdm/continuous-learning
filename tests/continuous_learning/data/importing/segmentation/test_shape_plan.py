@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import BoxFormatUnknown, InvalidRequest, TypeNotAvailable
+from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.segmentation.shape_import import (

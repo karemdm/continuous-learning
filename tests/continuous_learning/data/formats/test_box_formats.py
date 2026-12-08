@@ -14,7 +14,7 @@ from continuous_learning.data.formats.box_formats import (
     yolo_line,
     yolo_yaml,
 )
-from continuous_learning.projects.projects import ProjectClass
+from continuous_learning.projects.project_models import ProjectClass
 
 CLASSES = [
     ProjectClass("c001", "Crack", "#ff0000", "detection"),

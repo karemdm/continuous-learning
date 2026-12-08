@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from continuous_learning.core.errors import ShapeDegenerate, ShapeInvalid
+from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 
 DIGITS = 6  # relative coordinates are rounded to 1e-6, as boxes are
 

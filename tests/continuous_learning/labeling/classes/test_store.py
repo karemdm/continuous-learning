@@ -7,18 +7,15 @@ from functools import partial
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    DamagedFile,
-    ImageNotFound,
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import (
     InvalidProvenance,
     InvalidRequest,
     MaskInvalid,
-    NoSuggestion,
-    ProjectNotFound,
     ShapeDegenerate,
-    SuggestionChanged,
 )
+from continuous_learning.core.errors_ml import NoSuggestion, SuggestionChanged
+from continuous_learning.core.errors_projects import ClassNotFound, DamagedFile, ProjectNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord
@@ -36,7 +33,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
-from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

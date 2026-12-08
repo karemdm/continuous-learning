@@ -11,15 +11,15 @@ refuses the removal (``project_busy``).
 
 from dataclasses import dataclass
 
-from continuous_learning.core.errors import TypeHasLabels
+from continuous_learning.core.errors_projects import TypeHasLabels
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.projects import (
+from continuous_learning.projects.project_models import (
     AVAILABLE_TYPES,
     KNOWN_TYPES,
     ProjectClass,
-    Projects,
     require_type,
 )
+from continuous_learning.projects.projects import Projects
 
 
 @dataclass(frozen=True)

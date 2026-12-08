@@ -26,7 +26,7 @@ from continuous_learning.labeling.classes.filters import (
     ensure_shape_type,
 )
 from continuous_learning.projects.classes import Classes, find
-from continuous_learning.projects.projects import (
+from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     ProjectClass,
     clean_name,

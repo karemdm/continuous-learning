@@ -2,7 +2,7 @@
 
 import pytest
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder

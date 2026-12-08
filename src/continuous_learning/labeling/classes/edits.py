@@ -4,11 +4,8 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    AppError,
-    LabelProtected,
-    NotReservable,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import LabelProtected, NotReservable
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
@@ -47,10 +44,7 @@ from continuous_learning.labeling.shapes.shapes import (
     as_reference,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 
 class ClassEdits(LabelStore):

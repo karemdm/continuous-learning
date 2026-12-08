@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import SamDecodeFailed, WorkerCrashed, WorkerTimeout
+from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerTimeout
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.sam import build_spec, choose

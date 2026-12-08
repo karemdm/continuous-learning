@@ -8,16 +8,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_ml import (
     DerivedSourceMissing,
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
     ModelNotPredictable,
     NotEnoughExamples,
-    TypeNotAvailable,
     WorkerProtocol,
 )
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate

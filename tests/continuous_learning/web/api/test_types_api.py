@@ -2,7 +2,7 @@ import pytest
 
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.projects import annotation_types as types_module
-from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects import project_models as projects_module
 
 WAIT = 10
 

@@ -15,15 +15,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from continuous_learning.core.config import Settings
-from continuous_learning.core.errors import (
-    LANGUAGES,
-    UNKNOWN_CODE,
-    AppError,
-    InvalidRequest,
-    Params,
-    message,
-    public_params,
-)
+from continuous_learning.core.errors import LANGUAGES, UNKNOWN_CODE, AppError, Params, message, public_params
+from continuous_learning.core.errors_labels import InvalidRequest
 
 LOGGER = logging.getLogger(__name__)
 

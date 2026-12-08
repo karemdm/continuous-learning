@@ -27,9 +27,7 @@ from continuous_learning.labeling.classes.review import (
 from continuous_learning.labeling.shapes.shapes import (
     shape_counts,
 )
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION
 
 
 @dataclass(frozen=True)

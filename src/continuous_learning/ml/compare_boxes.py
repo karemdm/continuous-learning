@@ -31,7 +31,7 @@ from typing import Protocol
 
 import numpy as np
 
-from continuous_learning.core.errors import ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.box_matching import (
     ClassMatches,

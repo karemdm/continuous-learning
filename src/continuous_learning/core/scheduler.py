@@ -27,16 +27,10 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from continuous_learning.core.errors import (
-    UNKNOWN_CODE,
-    AppError,
-    DamagedFile,
-    JobFinished,
-    JobNotFound,
-    MlEnvBusy,
-    Params,
-    public_params,
-)
+from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params, public_params
+from continuous_learning.core.errors_install import MlEnvBusy
+from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.core.workspace import Workspace, now_iso
 

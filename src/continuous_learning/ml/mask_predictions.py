@@ -37,7 +37,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from continuous_learning.core.errors import WorkerProtocol
+from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.ml.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.mask_matching import Mask, mask_iou_matrix
 from continuous_learning.ml.measure_regions import BACKGROUND, ClassMap

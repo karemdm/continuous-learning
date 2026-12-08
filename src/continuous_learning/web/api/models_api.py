@@ -14,7 +14,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNotFound, TypeNotAvailable
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import ErrorsNotAvailable, RunNotFound
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
@@ -63,7 +65,7 @@ from continuous_learning.ml.versions import (
     run_summary,
     runs_page,
 )
-from continuous_learning.projects.projects import ANOMALY, require_type
+from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep

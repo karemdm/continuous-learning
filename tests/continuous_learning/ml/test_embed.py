@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_ml import (
     ComponentNotFound,
     DeviceUnavailable,
     WeightsConsentRequired,

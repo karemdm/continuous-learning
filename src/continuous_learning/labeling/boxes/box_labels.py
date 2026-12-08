@@ -4,12 +4,9 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    AbsentHasBoxes,
-    AppError,
-    ImageNotFound,
-    NoReference,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import AbsentHasBoxes, NoReference
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.boxes.boxes import (
@@ -40,10 +37,7 @@ from continuous_learning.labeling.classes.records import LabelFile, LabelRecord,
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import ImportedBoxes
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    DETECTION,
-    require_type,
-)
+from continuous_learning.projects.project_models import DETECTION, require_type
 
 
 class BoxLabels(LabelStore):

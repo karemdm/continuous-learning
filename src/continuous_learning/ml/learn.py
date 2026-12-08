@@ -41,7 +41,8 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.core.errors import AppError, FamilyNotMemory, NotEnoughExamples
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import FamilyNotMemory, NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
@@ -83,7 +84,7 @@ from continuous_learning.ml.versions import (
     write_order,
     writes_suggestions,
 )
-from continuous_learning.projects.projects import CLASSIFICATION, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 LEARN = "learn_and_suggest"
 FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)

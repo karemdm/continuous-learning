@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import read_json, write_json
 from continuous_learning.core.workspace import now_iso
 

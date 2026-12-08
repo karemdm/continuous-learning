@@ -6,11 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from continuous_learning.core.errors import (
-    BoxFormatUnknown,
-    ExportOutputFormat,
-    NothingToExport,
-)
+from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats import box_formats, shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
@@ -26,11 +22,7 @@ from continuous_learning.labeling.classes.label_index import BOX_REFERENCE
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    Project,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 from continuous_learning.projects.tasks import Tasks
 
 EXPORT_DATASET = "export_dataset"

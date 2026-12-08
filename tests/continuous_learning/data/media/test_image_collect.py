@@ -6,10 +6,7 @@ import os
 
 import pytest
 
-from continuous_learning.core.errors import (
-    FolderNotFound,
-    FolderNotReadable,
-)
+from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
 from continuous_learning.data.media import image_collect
 from continuous_learning.data.media.image_collect import (
     batch_size,

@@ -8,7 +8,7 @@ from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.anomaly_learn import normal_class
 from continuous_learning.ml.compare_anomaly import write_reference_scores
 from continuous_learning.ml.models import reserve_number, write_card
-from continuous_learning.projects.projects import ANOMALY
+from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.web.api import models_api
 
 WAIT = 60

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml import compare as cmp
 from continuous_learning.ml.models import reserve_number, write_card

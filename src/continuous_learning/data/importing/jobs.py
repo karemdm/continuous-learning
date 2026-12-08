@@ -10,7 +10,8 @@ import threading
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import ImportInProgress, Params
+from continuous_learning.core.errors import Params
+from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.core.scheduler import ACTIVE_STATES, Cleanup, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_collect import collect

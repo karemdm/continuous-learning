@@ -27,7 +27,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import ImageNotFound, InvalidRequest, MaskInvalid, ShapeInvalid
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest, MaskInvalid, ShapeInvalid
 from continuous_learning.labeling.boxes.box_status import StatusCounts
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES

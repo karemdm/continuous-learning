@@ -10,7 +10,7 @@ taken back. Nothing here writes a label.
 import re
 from pathlib import Path
 
-from continuous_learning.core.errors import DamagedFile
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.images import Images

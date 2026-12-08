@@ -6,7 +6,7 @@ from functools import partial
 import pytest
 from fastapi.testclient import TestClient
 
-from continuous_learning.core.errors import DiskFull
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.web.app import create_app
 
 WAIT = 10

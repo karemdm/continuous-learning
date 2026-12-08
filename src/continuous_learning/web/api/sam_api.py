@@ -16,7 +16,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import ImageNotFound, InvalidRequest, SamNotPrepared
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import SamNotPrepared
 from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png

@@ -6,13 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    DEFAULT_LANGUAGE,
-    LANGUAGES,
-    InvalidLanguage,
-    InvalidPort,
-    InvalidWorkspace,
-)
+from continuous_learning.core.errors import DEFAULT_LANGUAGE, LANGUAGES
+from continuous_learning.core.errors_projects import InvalidLanguage, InvalidPort, InvalidWorkspace
 
 ENV_HOME = "CONTINUOUS_LEARNING_HOME"
 ENV_PORT = "CONTINUOUS_LEARNING_PORT"

@@ -4,9 +4,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
-from continuous_learning.core.errors import (
-    Params,
-)
+from continuous_learning.core.errors import Params
 from continuous_learning.data.media.image_records import ID_PATTERN
 from continuous_learning.labeling.classes.constants import ROLE_REFERENCE, ROLE_SUPPORT, ROLE_UNLABELED
 from continuous_learning.labeling.classes.label_index import (

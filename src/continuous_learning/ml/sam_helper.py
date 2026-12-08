@@ -27,7 +27,7 @@ from typing import IO, Any
 import numpy as np
 from PIL import Image
 
-from continuous_learning.core.errors import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
+from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
 from continuous_learning.ml.runner import (

@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import (
-    DamagedFile,
+from continuous_learning.core.errors import message
+from continuous_learning.core.errors_install import (
     ExtraInUse,
     ExtraUninstallFailed,
-    InvalidRequest,
     MlEnvBusy,
     MlEnvExternal,
     UninstallConsentRequired,
-    message,
 )
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml import install, uninstall

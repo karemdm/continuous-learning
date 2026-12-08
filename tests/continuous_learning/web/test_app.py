@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 from fastapi.testclient import TestClient
 
-from continuous_learning.core.errors import WorkspaceInUse
+from continuous_learning.core.errors_projects import WorkspaceInUse
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import Classes

@@ -5,14 +5,16 @@ import json
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import (
     AbsentHasShapes,
-    ClassNotFound,
-    DamagedFile,
-    ImageNotFound,
     InvalidProvenance,
     InvalidRequest,
     LabelConflict,
+)
+from continuous_learning.core.errors_projects import (
+    ClassNotFound,
+    DamagedFile,
     TypeNotAvailable,
     TypeNotFound,
 )

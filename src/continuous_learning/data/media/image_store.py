@@ -4,12 +4,9 @@ import threading
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    AppError,
-    DamagedFile,
-    ImageNotFound,
-    ProjectBusy,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.image_records import (
     FORMAT_VERSION,
@@ -24,7 +21,8 @@ from continuous_learning.data.media.image_records import (
     _Run,
 )
 from continuous_learning.data.media.thumbnails import read_image, thumb_name
-from continuous_learning.projects.projects import TRASH_FOLDER, Projects
+from continuous_learning.projects.project_models import TRASH_FOLDER
+from continuous_learning.projects.projects import Projects
 
 
 class ImageStore:

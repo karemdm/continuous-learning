@@ -53,7 +53,9 @@ from xml.etree import ElementTree
 import numpy as np
 from PIL import Image
 
-from continuous_learning.core.errors import AppError, DamagedFile, ShapeInvalid
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import ShapeInvalid
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.formats.box_formats import (
     PIXEL_DIGITS,
     RELATIVE_DIGITS,
@@ -66,7 +68,7 @@ from continuous_learning.data.formats.box_formats import (
 from continuous_learning.labeling.shapes.geometry import Mask, Ring, mask_to_polygons, rasterize, ring_area
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, class_map
-from continuous_learning.projects.projects import ProjectClass
+from continuous_learning.projects.project_models import ProjectClass
 
 COCO = "coco"
 YOLO = "yolo"

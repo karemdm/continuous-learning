@@ -4,16 +4,15 @@ import threading
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    DamagedFile,
+from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
     ModelNotFound,
     ModelNotPredictable,
     NotEnoughExamples,
-    TypeNotFound,
 )
+from continuous_learning.core.errors_projects import DamagedFile, TypeNotFound
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml import finetune as ft
 from continuous_learning.ml.models import list_cards, version_dir, write_card

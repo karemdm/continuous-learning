@@ -6,14 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import (
-    AbsentHasShapes,
-    AppError,
-    DamagedFile,
-    ImageNotFound,
-    InvalidRequest,
-    NoReference,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import AbsentHasShapes, InvalidRequest, NoReference
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import HUMAN, IMPORT, LABELED, LABELS_FOLDER
@@ -44,10 +40,7 @@ from continuous_learning.labeling.shapes.shapes import (
     shape_dataset_item,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    SEGMENTATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
 
 class ShapeLabels(LabelStore):

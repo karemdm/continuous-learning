@@ -4,16 +4,14 @@ import json
 
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import (
     AbsentHasBoxes,
     BoxDegenerate,
     BoxOutside,
-    ClassNotFound,
-    ImageNotFound,
     InvalidProvenance,
-    TypeNotAvailable,
-    TypeNotFound,
 )
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable, TypeNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput

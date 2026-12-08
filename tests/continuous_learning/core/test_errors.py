@@ -1,9 +1,9 @@
-from pathlib import Path
+"""Tests of core.errors."""
 
 import pytest
 
-from continuous_learning.core import errors
-from continuous_learning.core.errors import AppError, DamagedFile, message, texts
+from continuous_learning.core import errors, errors_data, errors_labels
+from continuous_learning.core.errors import AppError, message, texts
 from continuous_learning.data.export.export_plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.embed import EMBED
@@ -52,31 +52,15 @@ def test_app_error_carries_code_and_params():
     assert "porta" in error.translate("pt")
 
 
-def test_specific_errors_use_registered_codes():
-    path = Path("a.json")
-    raised = [
-        DamagedFile(path),
-        errors.UnsupportedFormatVersion(path, 3, 2),
-        errors.WriteFailed(path),
-        errors.DiskFull(path),
-        errors.InvalidPort("0"),
-        errors.InvalidLanguage("fr"),
-        errors.InvalidWorkspace(""),
-    ]
-    assert {error.code for error in raised} <= errors.ERROR_CODES
-    assert raised[1].params == {"path": str(path), "found": 3, "supported": 2}
-    assert raised[5].params["allowed"] == "pt, en"
-
-
 def test_label_errors_carry_the_current_label_and_translate():
     current = {"rev": 4, "state": "labeled"}
-    conflict = errors.LabelConflict("a1", 2, current)
+    conflict = errors_labels.LabelConflict("a1", 2, current)
     assert conflict.code == "label_conflict"
     assert conflict.params == {"image": "a1", "rev": 2, "current_rev": 4, "current": current}
     assert "4" in conflict.translate("pt") and "revision 4" in conflict.translate("en")
-    assert errors.LabelProtected("a1", "human").code == "label_protected"
-    assert errors.NoReference("a1").code == "no_reference"
-    assert errors.InvalidProvenance("model", "human").code == "invalid_provenance"
+    assert errors_labels.LabelProtected("a1", "human").code == "label_protected"
+    assert errors_labels.NoReference("a1").code == "no_reference"
+    assert errors_labels.InvalidProvenance("model", "human").code == "invalid_provenance"
 
 
 @pytest.mark.parametrize("lang", errors.LANGUAGES)
@@ -87,10 +71,10 @@ def test_every_code_has_a_text_without_unfilled_markers(lang):
 
 
 def test_image_refusal_takes_only_its_own_codes():
-    refused = errors.ImageRefused("empty_file")
+    refused = errors_data.ImageRefused("empty_file")
     assert refused.code == "empty_file" and "0 bytes" in str(refused)
     with pytest.raises(ValueError, match="disk_full"):
-        errors.ImageRefused("disk_full")
+        errors_data.ImageRefused("disk_full")
 
 
 def test_the_reason_a_project_is_busy_is_put_in_words_and_no_id_is_shown():
@@ -150,13 +134,3 @@ def test_public_params_drop_paths_and_failure_texts_but_keep_the_rest():
     assert errors.public_params("weights_download_failed", {"component": "c", "reason": "C:/tmp/x"}) == {
         "component": "c"
     }
-
-
-def test_an_error_with_a_path_logs_it_and_shows_none(caplog):
-    with caplog.at_level("WARNING"):
-        raised = DamagedFile(Path("C:/secret-folder/labels/i0001.json"))
-    assert "secret-folder" in caplog.text
-    assert raised.public_params == {}
-    assert raised.params["path"].endswith("i0001.json")  # kept for the code that handles the error
-    for lang in ("en", "pt"):
-        assert "secret-folder" not in raised.translate(lang)

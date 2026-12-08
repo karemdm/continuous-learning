@@ -2,11 +2,8 @@
 
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    SuggestionChanged,
-    TypeNotAvailable,
-)
+from continuous_learning.core.errors_ml import SuggestionChanged
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput

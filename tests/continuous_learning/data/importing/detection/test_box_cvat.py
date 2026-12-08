@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors import BoxFileNotReadable, BoxFileUnsafe, BoxFileUnsupported
+from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsafe, BoxFileUnsupported
 from continuous_learning.data.importing.detection.box_cvat import scan_cvat
 
 SIZE = (100, 50)

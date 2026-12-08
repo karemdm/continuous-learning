@@ -3,7 +3,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import WorkerProtocol
+from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.ml.mask_predictions import (
     BACKGROUND,
     PredictedMask,

@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from continuous_learning.core.errors import AppError, InvalidRequest
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.jobs import submit_import
@@ -48,7 +49,7 @@ from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons,
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows
 UNIT = "labels"  # unit of the progress while the images are labelled

@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from continuous_learning.core.errors import NoMeasureOverlay
+from continuous_learning.core.errors_ml import NoMeasureOverlay
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry

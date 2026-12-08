@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.core.errors import BoxFormatUnknown, FileNotFound, FileNotReadable
+from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FileNotReadable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
@@ -34,7 +34,7 @@ from continuous_learning.data.importing.reference_split import (
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.projects.projects import DETECTION, ProjectClass
+from continuous_learning.projects.project_models import DETECTION, ProjectClass
 
 BOX_VALUES = 4  # numbers of a box: x, y, width, height
 

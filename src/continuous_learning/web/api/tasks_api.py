@@ -18,8 +18,15 @@ from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.projects import CLASSIFICATION, Projects
-from continuous_learning.projects.tasks import STALE_UPLOAD_SECONDS, Task, job_counts, jobs_of, parse_job_size
+from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.task_models import (
+    STALE_UPLOAD_SECONDS,
+    Task,
+    job_counts,
+    jobs_of,
+    parse_job_size,
+)
 from continuous_learning.web.api.images_api import ImagesDep, queue_upload
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep
 from continuous_learning.web.api.labels_api import LabelsDep

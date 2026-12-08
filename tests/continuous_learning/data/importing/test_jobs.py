@@ -4,7 +4,7 @@ from functools import partial
 
 import pytest
 
-from continuous_learning.core.errors import ImportInProgress
+from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing import jobs

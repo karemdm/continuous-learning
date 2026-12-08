@@ -16,13 +16,11 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.errors import (
-    AppError,
-    ImageNotFound,
-    InvalidRequest,
-    NoAnomalyMap,
-    TypeNotAvailable,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import NoAnomalyMap
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.box_accept import (
@@ -61,7 +59,7 @@ from continuous_learning.ml.models import list_cards, read_card, read_support, v
 from continuous_learning.ml.segment import segment_learn_state
 from continuous_learning.ml.segment_derived import is_stale
 from continuous_learning.ml.versions import list_runs, read_current, run_of, suggesting_version
-from continuous_learning.projects.projects import ANOMALY, DETECTION
+from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite, AutoOut, auto_out
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
