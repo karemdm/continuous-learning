@@ -99,6 +99,23 @@ function placeChoice(projectId, choice) {
 }
 
 /**
+ * Draw the panel again after the choice changed and, for the anomaly type, read the learn state for the family
+ * chosen (the Normal images it needs depend on it).
+ * @param {Function} paint - draws the panel.
+ * @param {{learn: Object|null, asked: string|null}} wired - the learn panel and the family last asked for.
+ * @param {Object} picker - the model picker.
+ * @param {Object} project - the project (its `type`).
+ */
+function followChoice(paint, wired, picker, project) {
+  paint();
+  const id = picker.family()?.id ?? null;
+  if (project.type === "anomaly" && wired.learn !== null && id !== wired.asked) {
+    wired.asked = id;
+    wired.learn.refresh();
+  }
+}
+
+/**
  * Create the panel.
  * @param {Object} ctx - what the page knows.
  * @param {{id: string, type: string, typeList: Array<Object>, classes: Array<Object>}} ctx.project - the project,
@@ -130,17 +147,8 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => { paint(); readStateOfChoice(); }, onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
-  let learnReady = false;  // the learn panel below exists (the picker may call back before)
-  let askedFamily = null;  // the family the learn state was last read for (anomaly: the Normal images needed depend on it)
-  /** Read the learn state again when the family chosen changed, so the button follows its minimum. */
-  function readStateOfChoice() {
-    const id = picker.family()?.id ?? null;
-    if (project.type === "anomaly" && id !== askedFamily && learnReady) {
-      askedFamily = id;
-      learn.refresh();
-    }
-  }
+  const wired = { learn: null, asked: null };  // the learn panel (made after the picker) and the family its state was read for
+  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => followChoice(paint, wired, picker, project), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
@@ -158,7 +166,7 @@ export function createTrainPanel(ctx) {
     },
   });
 
-  learnReady = true;
+  wired.learn = learn;
   const memoryHost = el("div", { class: "train-learn" }, learn.card);
   const examples = el("div", { class: "side-block" });
   const reference = el("p", { class: "muted" });
