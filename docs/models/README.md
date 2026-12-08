@@ -43,7 +43,8 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
   `det-finetune-rfdetr`, `det-finetune-dfine` and `det-derived-regions`, see [detection.md](detection.md#families).
 - Objects: `ins-matching-ntt`, `ins-derived-boxsam` and `ins-finetune-rfdetr` (the segmentation head of RF-DETR, experimental), see [segmentation.md](segmentation.md).
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
-  labelled patches) `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class) `sem-matching-seggpt` (SegGPT paints the region from a few of your masks, experimental) and `sem-matching-frost` (DINOv3 patches compared by a density ratio, experimental), see [segmentation.md](segmentation.md).
+  labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
+  `sem-matching-seggpt` (SegGPT paints the region from a few of your masks, experimental) and `sem-matching-frost` (DINOv3 patches compared by a density ratio, experimental), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
 - Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
