@@ -13,7 +13,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats import box_formats, shape_formats
-from continuous_learning.data.importing.classification.labeled_import import UNLABELED_NAME
+from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState

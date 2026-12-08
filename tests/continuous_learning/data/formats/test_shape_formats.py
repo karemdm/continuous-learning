@@ -36,8 +36,10 @@ from continuous_learning.data.formats.shape_formats import (
     yolo_label,
     yolo_lines,
 )
-from continuous_learning.data.importing.classification.labeled_import import NEW, ClassChoice
-from continuous_learning.data.importing.segmentation.shape_import import scan_shapes, submit_import_shapes
+from continuous_learning.data.importing.classification.labeled_names import NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
+from continuous_learning.data.importing.segmentation.shape_plan import scan_shapes
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask, rasterize

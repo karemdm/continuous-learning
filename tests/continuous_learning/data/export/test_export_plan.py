@@ -27,12 +27,11 @@ from continuous_learning.data.export.export_plan import (
 )
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
-from continuous_learning.data.importing.classification.labeled_import import (
-    NEW,
-    ClassChoice,
-    submit_import_labeled,
-)
-from continuous_learning.data.importing.detection.box_import import scan_boxes, submit_import_boxes
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_names import NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.detection.box_import import submit_import_boxes
+from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images

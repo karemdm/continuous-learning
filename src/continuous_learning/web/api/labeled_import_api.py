@@ -18,13 +18,13 @@ from continuous_learning.data.importing.classification.labeled_folder import (
     FolderScan,
     scan_folder,
 )
-from continuous_learning.data.importing.classification.labeled_import import (
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_plan import (
     REPLACE,
     ClassChoice,
     Preview,
     PreviewGroup,
     build_preview,
-    submit_import_labeled,
 )
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS
 from continuous_learning.data.media.image_collect import check_folder

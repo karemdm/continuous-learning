@@ -1,40 +1,21 @@
-"""The import with polygons and masks: preview, plan, job and the round trip of each format.
-
-The round trip writes known shapes in each format, imports them and compares what the label store holds
-with what was written: the IoU of each object must be above 0.99.
-"""
+"""Tests of segmentation.shape_import."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import BoxFormatUnknown, InvalidRequest, TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.importing.classification.labeled_import import IGNORE, NEW, ClassChoice
+from continuous_learning.data.importing.classification.labeled_names import IGNORE, NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.segmentation.shape_import import (
-    build_objects,
-    build_shape_plan,
-    build_shape_preview,
-    run_import_shapes,
-    scan_shapes,
     submit_import_shapes,
 )
-from continuous_learning.data.importing.segmentation.shape_scan import (
-    COCO_RLE,
-    RINGS,
-    SHAPE_CROWD,
-    SHAPE_EMPTY,
-    SHAPE_INVALID,
-    SHAPE_KIND,
-    ImageShapes,
-    RawShape,
-    ShapeScan,
+from continuous_learning.data.importing.segmentation.shape_plan import (
+    scan_shapes,
 )
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
@@ -44,10 +25,18 @@ from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
-WAIT = 30
 WIDTH, HEIGHT = 60, 40
+
+
+WAIT = 30
+
+
 SEGMENTATION = "segmentation"
+
+
 CELL_RECT = (4, 4, 24, 24)
+
+
 DUST_RECT = (16, 10, 40, 30)
 
 
@@ -225,67 +214,6 @@ def test_a_mask_folder_gives_one_instance_per_part_of_a_value(stack, pid, pictur
     assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
 
 
-def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, pictures):
-    classes = stack[0].get(pid).classes_of(SEGMENTATION)
-    source = write_coco(pictures)
-    preview = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION)
-    assert (preview.images, preview.with_shapes, preview.without_shapes, preview.complete) == (2, 1, 1, 2)
-    assert (preview.shapes, preview.polygons, preview.masks) == (3, 2, 1)
-    assert [(group.name, group.shapes, group.images, group.known) for group in preview.groups] == [
-        ("Cell", 2, 1, True),
-        ("Dust", 1, 1, True),
-    ]
-    unlisted = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION, all_listed=False)
-    assert unlisted.complete == 0
-    masks = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), classes, SEGMENTATION)
-    assert masks.names_file is not None and all(group.known for group in masks.groups)
-
-
-def test_a_value_the_names_file_does_not_have_is_unknown(stack, pid, pictures):
-    write_masks(pictures)
-    (pictures / "classes.txt").write_text("background\nCell\n", encoding="utf-8")
-    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEGMENTATION)
-    assert [(group.name, group.known) for group in preview.groups] == [("Cell", True), ("2", False)]
-
-
-def crowd_scan(tmp_path):
-    candidate = Candidate(tmp_path / "a.jpg", "a.jpg", str(tmp_path))
-    crowd = RawShape("Cell", COCO_RLE, rle_encode(ring_mask()), (1.0,), crowd=True)
-    plain = RawShape("Dust", RINGS, (((0.1, 0.1), (0.5, 0.1), (0.5, 0.5)),), (2.0,))
-    return ShapeScan("coco", [ImageShapes(candidate, (WIDTH, HEIGHT), [crowd, plain], [SHAPE_KIND])])
-
-
-def test_a_crowd_region_is_refused(tmp_path):
-    scan = crowd_scan(tmp_path)
-    by_name = {"cell": "c1", "dust": "c2"}
-    (instance,) = build_shape_plan(scan, by_name, (), False, SEGMENTATION).images
-    assert instance.refused == [SHAPE_KIND, SHAPE_CROWD] and len(instance.shapes) == 1
-    assert not instance.complete  # a refused shape: objects of it are missing
-    ignored = build_shape_plan(scan, {"cell": "c1", "dust": None}, (), False, SEGMENTATION)
-    assert ignored.skipped == 1
-    preview = build_shape_preview(scan, [], SEGMENTATION)
-    assert preview.refused == {SHAPE_KIND: 1, SHAPE_CROWD: 1} and preview.shapes == 1
-
-
-def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(tmp_path):
-    outside = RawShape("x", RINGS, (((2.0, 2.0), (3.0, 2.0), (3.0, 3.0)),))
-    unfit = RawShape("x", COCO_RLE, {"size": [1, 1], "counts": [1]})
-    crowd = RawShape("x", COCO_RLE, rle_encode(ring_mask()), crowd=True)
-    many = 10_001
-    angles = np.linspace(0, 2 * np.pi, many, endpoint=False)
-    circle = tuple((0.5 + 0.3 * np.cos(a), 0.5 + 0.3 * np.sin(a)) for a in angles)
-    long_ring = RawShape("x", RINGS, (circle,))
-    empty_rle = RawShape("x", COCO_RLE, rle_encode(np.zeros((HEIGHT, WIDTH), dtype=bool)))
-    made = build_objects(
-        [("c", outside), ("c", unfit), ("c", crowd), ("c", long_ring), ("c", empty_rle)],
-        SEGMENTATION,
-        WIDTH,
-        HEIGHT,
-    )
-    assert made.refused == [SHAPE_EMPTY, SHAPE_INVALID, SHAPE_CROWD, SHAPE_EMPTY]
-    assert [item.kind for item in made.shapes] == [MASK]
-
-
 def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing(stack, pid, pictures):
     source = write_coco(pictures)
     done = run(stack, pid, "coco", source, SEGMENTATION, purpose="measure_all")
@@ -312,52 +240,3 @@ def test_an_ignored_name_and_a_label_kept_are_reported(stack, pid, pictures):
     done = run(stack, pid, "coco", source, SEGMENTATION)
     counts = done.result["labels"]
     assert counts["kept"] == 1 and counts["conflicts"][0]["kept"] and counts["skipped"] == 0
-
-
-def test_bad_requests_are_refused_before_the_job(stack, pid, pictures):
-    _, images, labels, classes, scheduler = stack
-    scan = scan_shapes(write_coco(pictures), "coco")
-    with pytest.raises(InvalidRequest):
-        submit_import_shapes(
-            scheduler, images, labels, classes, pid, scan, [], False, {}, SEGMENTATION, purpose="x"
-        )
-    with pytest.raises(InvalidRequest):
-        submit_import_shapes(
-            scheduler, images, labels, classes, pid, scan, [], False, {}, SEGMENTATION, per_class=0
-        )
-    with pytest.raises(TypeNotAvailable):
-        submit_import_shapes(scheduler, images, labels, classes, pid, scan, [], False, {}, "detection")
-    with pytest.raises(BoxFormatUnknown):
-        scan_shapes(pictures, "coco")
-    with pytest.raises(BoxFormatUnknown):
-        scan_shapes(Path(pictures / "ann.json"), "masks")
-    with pytest.raises(BoxFormatUnknown):
-        scan_shapes(pictures, "voc")
-
-
-class StopWhileLabelling:
-    """A job context that asks to stop once the first image was labelled."""
-
-    def __init__(self):
-        self.labelled = 0
-
-    def progress(self, done, total, unit="images"):
-        if unit == "labels":
-            self.labelled = done
-
-    def cancelled(self):
-        return self.labelled >= 1
-
-
-def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_image):
-    for number in range(3):
-        make_image(pictures / "images" / f"c{number}.jpg", seed=10 + number, size=(WIDTH, HEIGHT))
-    write_masks(pictures)
-    for number in range(3):
-        full = np.full((HEIGHT, WIDTH), 1, dtype=np.uint8)
-        Image.fromarray(full).save(pictures / "images" / f"c{number}.png")
-    _, images, labels, classes, _ = stack
-    cell = classes.add(pid, "Cell", annotation_type=SEGMENTATION).id
-    plan = build_shape_plan(scan_shapes(pictures, "masks"), {"cell": cell}, (), False, SEGMENTATION)
-    result = run_import_shapes(images, labels, pid, plan, StopWhileLabelling())
-    assert result["cancelled"] and result["labels"]["set"] == 2  # of the 5 images

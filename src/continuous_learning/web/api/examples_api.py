@@ -16,10 +16,8 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import ExampleNotDownloaded, NameTaken
 from continuous_learning.data.examples import Example, Examples, folder_of, is_ready, submit_example_download
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
-from continuous_learning.data.importing.classification.labeled_import import (
-    ClassChoice,
-    submit_import_labeled,
-)
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.projects.projects import CLASSIFICATION
 from continuous_learning.web.api.cleanup_api import workspace_root
 from continuous_learning.web.api.images_api import ImagesDep
