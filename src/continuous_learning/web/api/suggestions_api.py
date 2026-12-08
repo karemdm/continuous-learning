@@ -1,0 +1,400 @@
+"""The suggestions of a project: summaries and samples, the answers of a person and the batch actions."""
+
+from functools import partial
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
+
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.scheduler import LIGHT
+from continuous_learning.labeling.boxes.box_accept import (
+    ACCEPT_LIKELY,
+    ACCEPT_LIKELY_MASKS,
+    run_accept_likely,
+)
+from continuous_learning.labeling.boxes.box_batch import (
+    SAMPLE_DEFAULT,
+    SAMPLE_MAX,
+    error_bound,
+    sample,
+    summarize,
+)
+from continuous_learning.labeling.classes.constants import (
+    BOX_TYPES,
+    SHAPE_TYPES,
+    SUGGESTION_ID,
+)
+from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
+from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
+from continuous_learning.web.api.mask_suggestions import (
+    decoded_pixels,
+    suggestion_png,
+    version_gives_scores,
+)
+from continuous_learning.web.api.projects_api import TYPE_PATH, TasksDep
+from continuous_learning.web.api.suggestion_schemas import (
+    AcceptIn,
+    AcceptLikelyIn,
+    AcceptSet,
+    BoxBoundOut,
+    BoxSampleItem,
+    BoxSampleOut,
+    BoxSummaryOut,
+    ForgetIn,
+    MaskSampleItem,
+    MaskSampleOut,
+    ReviewSet,
+    SuggestionOut,
+)
+from continuous_learning.web.api.suggestion_views import (
+    SCOPE_TYPES,
+    box_suggestion_out,
+    edited_size,
+    likely_of,
+    mask_suggestion_out,
+    scope_pool,
+    suggestion_out,
+)
+
+router = APIRouter(prefix="/api")
+ACCEPTED = 202
+
+
+@router.get(TYPE_PATH + "/suggestions/summary")
+def get_box_summary(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+) -> BoxSummaryOut:
+    """Count the suggested boxes, masks or regions of a scope per level and place the steps of the slider.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        labels: the label store.
+        tasks: the task store.
+        task: count only this task (404 ``task_not_found``).
+        job: count only this job of the task, from 1; it needs ``task``.
+
+    Returns:
+        Boxes and images per level, the thresholds and the version the suggestions come from. An image kept
+        to measure is never counted. 422 ``invalid_request`` for a type that is not of boxes or of masks.
+    """
+    pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    found = summarize(pool)
+    folder = labels.projects.path_of(project_id)
+    model = suggesting_version(folder, annotation_type)
+    return BoxSummaryOut(
+        model=model,
+        boxes=found.boxes,
+        images=found.images,
+        thresholds=list(found.thresholds),
+        likely=likely_of(folder, model),
+        provides_scores=version_gives_scores(folder, model) if annotation_type in SHAPE_TYPES else None,
+    )
+
+
+@router.get(TYPE_PATH + "/suggestions/sample")
+def get_box_sample(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    level: Literal["likely", "uncertain"] = "likely",
+    n: Annotated[int, Query(ge=1, le=SAMPLE_MAX)] = SAMPLE_DEFAULT,
+    seed: Annotated[int, Query(ge=0)] = 0,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
+) -> BoxSampleOut | MaskSampleOut:
+    """Draw a seeded sample of the suggested boxes, masks or regions of a level, a few of every class.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        labels: the label store.
+        tasks: the task store.
+        level: ``likely`` (default) or ``uncertain``.
+        n: how many boxes at most (default 30).
+        seed: the seed; the same seed gives the same sample.
+        task: draw only from this task.
+        job: draw only from this job of the task; it needs ``task``.
+
+    Returns:
+        The boxes (``boxes``) or the masks and regions (``masks``) drawn, class by class in turn; fewer than
+        ``n`` when the scope has fewer.
+    """
+    pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    if annotation_type in SHAPE_TYPES:
+        return MaskSampleOut(
+            level=level,
+            seed=seed,
+            masks=[MaskSampleItem(**item) for item in sample(pool, level, n, seed)],
+        )
+    return BoxSampleOut(
+        level=level, seed=seed, boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)]
+    )
+
+
+@router.get(TYPE_PATH + "/suggestions/bound")
+def get_box_bound(
+    annotation_type: str,
+    checked: Annotated[int, Query(ge=1, le=SAMPLE_MAX)],
+    wrong: Annotated[int, Query(ge=0, le=SAMPLE_MAX)] = 0,
+) -> BoxBoundOut:
+    """Say how rare the wrong boxes or masks of a batch may still be after a sample was checked.
+
+    Args:
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        checked: how many of the sample the person checked.
+        wrong: how many of them were wrong (at most ``checked``).
+
+    Returns:
+        ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong one, the Wilson 95%
+        bound otherwise. 422 ``invalid_request`` for a type that is not of boxes or of masks or ``wrong``
+        above ``checked``.
+    """
+    if annotation_type not in SCOPE_TYPES or wrong > checked:
+        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "wrong")
+    return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
+
+
+@router.post(TYPE_PATH + "/suggestions/accept-likely", status_code=202)
+def accept_likely(
+    project_id: str,
+    annotation_type: str,
+    body: AcceptLikelyIn,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Queue the light job that accepts every Likely suggestion of a scope as it is (never one click each).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        body: the scope (task and job) and ``use_as_example``, the explicit opt-in that the boxes also teach
+            (boxes only: masks and regions never teach this way).
+        labels: the label store.
+        tasks: the task store.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``box_accept_likely`` (or ``mask_accept_likely``) job; its result has ``accepted``,
+        ``images`` and ``skipped`` (images that could not be written, with the reason). 404 ``task_not_found``
+        for a task the project lacks, 422 ``invalid_request`` for a type that is not of boxes or of masks, a
+        ``job`` without a ``task``, or ``use_as_example`` for masks.
+    """
+    if annotation_type not in SCOPE_TYPES or (body.job is not None and body.task is None):
+        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "job")
+    if annotation_type in SHAPE_TYPES and body.use_as_example:
+        raise InvalidRequest("use_as_example")
+    only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
+    run = partial(run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example)
+    params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
+    if body.task is not None:
+        params["task"] = body.task
+    if body.job is not None:
+        params["job"] = body.job
+    kind = ACCEPT_LIKELY_MASKS if annotation_type in SHAPE_TYPES else ACCEPT_LIKELY
+    return job_out(scheduler.submit(kind, run, project_id, params, lane=LIGHT))
+
+
+@router.get(TYPE_PATH + "/suggestions/{image_id}")
+def get_suggestion(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    include_reference: bool = False,
+) -> SuggestionOut:
+    """Give the suggestion of an image: its best classes with the level and the examples it looks like.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        images: the image store.
+        labels: the label store.
+        include_reference: True to give the suggestion of an image whose reference no person has seen (by
+            default it is held back, so the measure stays blind).
+
+    Returns:
+        The suggestion; ``has_suggestion`` is false when there is none, a person already labelled the image
+        or it is held back.
+    """
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    if annotation_type in BOX_TYPES:
+        return box_suggestion_out(record, include_reference)
+    if annotation_type in SHAPE_TYPES:
+        return mask_suggestion_out(record, labels.projects.path_of(project_id), include_reference)
+    return suggestion_out(
+        record,
+        images,
+        project_id,
+        include_reference,
+    )
+
+
+@router.get(TYPE_PATH + "/suggestions/{image_id}/masks/{suggestion_id}.png")
+def get_suggestion_mask(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    suggestion_id: str,
+    labels: LabelsDep,
+    include_reference: bool = False,
+) -> FileResponse:
+    """Send the 1-bit PNG of a suggested mask or region of an image (the size of the image).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type (of polygons and masks).
+        image_id: the image.
+        suggestion_id: the suggestion.
+        labels: the label store.
+        include_reference: True to send the pixels of an image kept to measure that nobody has seen (by
+            default they are held back, so the measure stays blind).
+
+    Returns:
+        The PNG; 409 ``no_suggestion`` when the image has no such suggestion, a person answered it or it is
+        held back; 422 ``type_not_available`` for a type without masks.
+    """
+    if annotation_type not in SHAPE_TYPES:
+        raise TypeNotAvailable(annotation_type, "segmentation")
+    record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    path = suggestion_png(labels.projects.path_of(project_id), record, suggestion_id, include_reference)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/review", dependencies=[AfterLabelWrite])
+def review_suggestion(
+    project_id: str, annotation_type: str, image_id: str, body: ReviewSet, labels: LabelsDep
+) -> LabelOut:
+    """Answer the suggestion of an image: accept it, correct it with another class, or reject it.
+
+    The server copies the class, model, run and level of the stored suggestion into the label (``from``), so a
+    client cannot forge a ``confirmed`` label: accept is ``confirmed`` (``accepted_batch`` with ``batch``),
+    correct is ``corrected``, reject moves the guess to ``rejected_suggestions`` (never a negative example).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw, the answers (one for the class of an image), ``batch`` and the
+            ``run`` of the suggestion shown.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``no_suggestion`` when there is no such suggestion, or it is a
+        "Don't know" that is accepted, corrected or rejected (a class chosen there is a plain label), 409
+        ``suggestion_changed`` (nothing written; ``params`` has the new ``model``, ``run`` and ``suggestion``)
+        when a newer version replaced the suggestion shown, 409 ``label_conflict`` when ``rev`` is old, 422
+        ``invalid_request`` for a correction to the suggested class or without a class, or ``batch`` with
+        anything but accept.
+    """
+    size = edited_size(labels, project_id, image_id, annotation_type, body)
+    ops = [
+        ReviewOp(
+            item.id,
+            item.action,
+            item.class_id,
+            None if item.bbox is None else (item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]),
+            None if item.png is None or size is None else decoded_pixels(item.png, *size),
+        )
+        for item in body.ops
+    ]
+    return label_out(
+        labels.review(
+            project_id,
+            image_id,
+            body.rev,
+            ops,
+            batch=body.batch,
+            annotation_type=annotation_type,
+            run=body.run,
+            use_as_example=body.use_as_example,
+        )
+    )
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/undo", dependencies=[AfterLabelWrite])
+def undo_review(
+    project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
+) -> LabelOut:
+    """Take back the last review of an image: the label it made is removed, or the rejected guess comes back.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the image is pending review again); 409 ``nothing_to_undo`` when the
+        last write of the image is not a review, 409 ``label_conflict`` when ``rev`` is old.
+    """
+    return label_out(labels.undo_review(project_id, image_id, body.rev, annotation_type=annotation_type))
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/forget")
+def forget_rejection(
+    project_id: str, annotation_type: str, image_id: str, body: ForgetIn, labels: LabelsDep
+) -> LabelOut:
+    """Forget the rejections of a class on an image (the next suggestion may offer it again), or undo that.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw, the class and ``restore`` (the Undo of the toast).
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; the rejections stay in ``rejected_suggestions`` with ``forgotten_at``;
+        409 ``nothing_to_undo`` when there is no such rejection, 409 ``label_conflict`` when ``rev`` is old.
+    """
+    return label_out(
+        labels.forget_rejection(
+            project_id,
+            image_id,
+            body.rev,
+            body.class_id,
+            restore=body.restore,
+            annotation_type=annotation_type,
+        )
+    )
+
+
+@router.post(TYPE_PATH + "/suggestions/{image_id}/accept", dependencies=[AfterLabelWrite])
+def accept_suggestion(
+    project_id: str, annotation_type: str, image_id: str, body: AcceptIn, labels: LabelsDep
+) -> LabelOut:
+    """Accept the suggestion of an image as ``confirmed`` (an alias of ``review`` with one ``accept``).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        image_id: the image.
+        body: the revision the client saw and the ``run`` of the suggestion shown.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev``; 409 ``no_suggestion`` when the image has no suggestion, the model said
+        "Don't know" or a person already labelled it, 409 ``suggestion_changed`` when a newer version replaced
+        the suggestion shown, 409 ``label_conflict`` when ``rev`` is old.
+    """
+    ops = [ReviewOp(SUGGESTION_ID, ACCEPT)]
+    return label_out(
+        labels.review(project_id, image_id, body.rev, ops, annotation_type=annotation_type, run=body.run)
+    )
