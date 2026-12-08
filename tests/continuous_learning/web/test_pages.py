@@ -2158,6 +2158,36 @@ def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_hi
 
 
 @needs_node
+def test_the_chart_follows_the_measure_of_the_run_and_the_best_epoch_is_of_that_measure():
+    names = "metricOf"
+    expression = (
+        "[metricOf([{epoch: 1, val_miou: 0.2}, {epoch: 2, val_miou: 0.4}]).key,"
+        " metricOf([{epoch: 1, val_ap50: 0.2}]).key, metricOf([{epoch: 1, val_map50: 0.2}]).key,"
+        " metricOf([{epoch: 1, val_macro_f1: 0.2, val_accuracy: 0.5}]).key, metricOf([]).key,"
+        " metricOf(undefined).key,"
+        " metricOf([{epoch: 1, val_miou: 0.2}]).title, metricOf([{epoch: 1, val_ap50: 0.2}]).best]"
+    )
+    keys = node_json(("components", "run-chart.js"), names, expression)
+    assert keys[:6] == ["val_miou", "val_ap50", "val_map50", "val_macro_f1", "val_macro_f1", "val_macro_f1"]
+    assert keys[6:] == ["ui.models.chart.miou", "ui.models.run.best_mask_ap"]
+    history = "[{epoch: 1, val_miou: 0.3}, {epoch: 2, val_miou: 0.5}, {epoch: 3, val_miou: 0.4}]"
+    best = node_json(
+        ("shell", "families.js"),
+        "bestEpoch",
+        f"[bestEpoch({history}, 'val_miou'), bestEpoch({history}), bestEpoch([], 'val_miou')]",
+    )
+    assert best == [2, 1, None]  # without the key no row beats the first: the default is the macro-F1
+    chart = read_static("js", "components", "run-chart.js")
+    assert "row[metric.key]" in chart and "text: t(metric.title)" in chart
+    assert "bestEpoch(history, metric.key)" in read_static("js", "components", "run-detail.js")
+    assert "metricOf(run.history).key" in read_static("js", "components", "run-list.js")
+    for language in ("en", "pt"):
+        words = texts(language)
+        for key in ("miou", "mask_ap", "box_map"):
+            assert words[f"ui.models.chart.{key}"] and words[f"ui.models.run.best_{key}"]
+
+
+@needs_node
 def test_the_steps_are_family_size_and_parameters_for_every_type_and_a_size_is_titled_by_what_changes():
     names = "stepNumbers, splitSize"
     expression = (

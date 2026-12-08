@@ -1,0 +1,1 @@
+- The training chart and the best-epoch tile show the measure of the run: mIoU for U-Net and mask AP50 for Mask R-CNN and RF-DETR segmentation.
