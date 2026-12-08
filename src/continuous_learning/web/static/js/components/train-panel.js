@@ -130,7 +130,17 @@ export function createTrainPanel(ctx) {
   let queued = false;
   const view = { open: false };
 
-  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => paint(), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
+  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => { paint(); readStateOfChoice(); }, onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
+  let learnReady = false;  // the learn panel below exists (the picker may call back before)
+  let askedFamily = null;  // the family the learn state was last read for (anomaly: the Normal images needed depend on it)
+  /** Read the learn state again when the family chosen changed, so the button follows its minimum. */
+  function readStateOfChoice() {
+    const id = picker.family()?.id ?? null;
+    if (project.type === "anomaly" && id !== askedFamily && learnReady) {
+      askedFamily = id;
+      learn.refresh();
+    }
+  }
   const learn = createLearnPanel({
     projectId: project.id,
     type: project.type,
@@ -144,10 +154,11 @@ export function createTrainPanel(ctx) {
     getOptions: () => {
       const choice = picker.choice();
       const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
-      return { family: choice.family ?? undefined, variant: choice.variant, device, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
+      return { family: choice.family ?? undefined, variant: choice.variant, device, params: project.type === "anomaly" ? choice.params : undefined, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
     },
   });
 
+  learnReady = true;
   const memoryHost = el("div", { class: "train-learn" }, learn.card);
   const examples = el("div", { class: "side-block" });
   const reference = el("p", { class: "muted" });

@@ -356,6 +356,16 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   }
 
   /**
+   * Say which family the state of an anomaly type is asked for: the one chosen, since a family that works from
+   * sentences needs no Normal image.
+   * @returns {string} the query string (empty for another type or when no family is chosen yet).
+   */
+  function modelsQuery() {
+    const chosen = type === "anomaly" ? getOptions().family : undefined;
+    return chosen ? `?family=${encodeURIComponent(chosen)}` : "";
+  }
+
+  /**
    * Read the models and the state of the type from the API.
    * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
    */
@@ -366,7 +376,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
         families = answer.families;
         learnable = learnsKind(answer.families, type);
       }
-      info = learnable ? await api(`${base}/models`, { quiet: true }) : { models: [], state: null };
+      info = learnable ? await api(`${base}/models${modelsQuery()}`, { quiet: true }) : { models: [], state: null };
       if (type === "anomaly" && learnable) {
         normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
       }

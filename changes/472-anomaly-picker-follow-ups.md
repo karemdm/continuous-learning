@@ -1,0 +1,1 @@
+- Anomaly: the learn state follows the family chosen (WinCLIP needs no Normal image), the parameters set in the picker (steps, coreset ratio, shots...) reach the learning, and a family trained per project says so in the picker (#472).
