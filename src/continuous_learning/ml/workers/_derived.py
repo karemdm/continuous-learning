@@ -141,6 +141,7 @@ def plane_boxes(
     threshold: float,
     min_area: float,
     morphology: str,
+    relative: float = 0.0,
 ) -> list[tuple[list[float], float]]:
     """Give the boxes of the blobs of one probability plane.
 
@@ -149,6 +150,8 @@ def plane_boxes(
         threshold: the least probability of a cell of a blob.
         min_area: the share of the image (0 to 1) a blob needs at least; smaller ones are left out.
         morphology: how the mask is cleaned (``MORPHOLOGIES``).
+        relative: the share of the largest blob of the plane (0 to 1) a blob needs at least; smaller ones are
+            left out (0 keeps every blob that passes ``min_area``).
 
     Returns:
         ``[(bbox, score)]``: ``bbox`` is the relative ``[x, y, w, h]`` of a blob and ``score`` the mean
@@ -157,10 +160,12 @@ def plane_boxes(
     height, width = plane.shape
     labels, count = label_components(clean(plane >= threshold, morphology))
     found: list[tuple[list[float], float]] = []
+    sizes = [int((labels == number).sum()) for number in range(1, count + 1)]
+    largest = max(sizes, default=0)
     for number in range(1, count + 1):
         inside = labels == number
-        cells = int(inside.sum())
-        if cells / (height * width) < min_area:
+        cells = sizes[number - 1]
+        if cells / (height * width) < min_area or cells < relative * largest:
             continue
         rows = np.flatnonzero(inside.any(axis=1))
         columns = np.flatnonzero(inside.any(axis=0))

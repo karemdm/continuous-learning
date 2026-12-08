@@ -8,7 +8,8 @@ mapped class into boxes (``_derived.py``); the score of a box is the mean probab
 
 With ``inputs.anomaly`` (``{median, threshold}``) the source is a version of an anomaly family instead: its
 ``predict`` gets the images, writes ``anomaly/<image id>.npy`` (the patch map) and the worker puts each map on
-the scale of the version (0.5 at its threshold) and treats it as the one plane of the class ``abnormal``.
+the scale of the version (0.5 at its threshold) and treats it as the one plane of the class ``abnormal``;
+a blob under ``min_relative_area`` of the largest blob of its map is left out (the fragments a defect leaves).
 
 - ``fit``: predicts the images of the dataset view, the validation and ``inputs.predict`` at once, then writes
   ``validation.boxes.jsonl``, ``support.boxes.jsonl`` (the dataset images: nothing was learned from them, so
@@ -79,6 +80,7 @@ class Family:
         self.threshold = float(self.params.get("region_threshold", 0.5))
         self.min_area = float(self.params.get("min_area", 0.001))
         self.morphology = str(self.params.get("morphology", "none"))
+        self.relative = float(self.params.get("min_relative_area", 0.0))
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Run the source on every image, then write the boxes of the three files.
@@ -225,7 +227,7 @@ class Family:
         plane = _derived.anomaly_plane(
             np.load(str(path)).astype(np.float32), float(scale["median"]), float(scale["threshold"])
         )
-        blobs = _derived.plane_boxes(plane, self.threshold, self.min_area, self.morphology)
+        blobs = _derived.plane_boxes(plane, self.threshold, self.min_area, self.morphology, self.relative)
         return [
             {"class": target, "bbox": bbox, "score": score}
             for target, source in self.class_map.items()

@@ -18,7 +18,8 @@ many pieces or a piece shared by two objects.
    version, its patch map on the scale of its score map, 0.5 at its threshold) is cut at
    `region_threshold`, optionally cleaned (`morphology`: opening drops specks, closing fills small gaps) and
    its 4-connected components are labelled.
-4. **Boxes.** A component covering less than `min_area` of the image (0.1% by default) is left out; each other
+4. **Boxes.** A component covering less than `min_area` of the image (0.1% by default) is left out, and, for an
+   anomaly map, one smaller than `min_relative_area` (15% by default) of the largest component of the image; each other
    one gives the box around it, scored with the mean probability of its cells. `score_threshold` and
    `nms_iou` apply as in any detection family.
 5. **Levels and measure.** As the other detection families: the Likely level from the dataset images, the
