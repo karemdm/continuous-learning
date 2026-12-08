@@ -1,0 +1,1 @@
+- Internal: the size rule enforces ceilings (Python 500 lines and 70 per function, JavaScript 600 and 100) and keeps the lower numbers as targets (#952).
