@@ -21,7 +21,7 @@ from pathlib import Path
 from continuous_learning.core.errors import CacheNotClearable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import THUMBS_FOLDER, Images
+from continuous_learning.data.media.images import THUMBS_FOLDER, Images
 from continuous_learning.ml import cleanup
 from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER
 from continuous_learning.ml.families import Families

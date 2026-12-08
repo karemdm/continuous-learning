@@ -17,12 +17,9 @@ from pycocotools.coco import COCO
 from continuous_learning.core.errors import BoxFormatUnknown, DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data import dataset_export as module
-from continuous_learning.data.dataset_export import ExportOptions, plan_export, submit_export
-from continuous_learning.data.images import Images
-from continuous_learning.data.importing.labeled_import import NEW, ClassChoice
-from continuous_learning.data.importing.shape_import import scan_shapes, submit_import_shapes
-from continuous_learning.data.shape_formats import (
+from continuous_learning.data.export import dataset_export as module
+from continuous_learning.data.export.dataset_export import ExportOptions, plan_export, submit_export
+from continuous_learning.data.formats.shape_formats import (
     FORMATS,
     ShapeImage,
     ShapeItem,
@@ -38,6 +35,9 @@ from continuous_learning.data.shape_formats import (
     yolo_label,
     yolo_lines,
 )
+from continuous_learning.data.importing.labeled_import import NEW, ClassChoice
+from continuous_learning.data.importing.shape_import import scan_shapes, submit_import_shapes
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask, rasterize
 from continuous_learning.labeling.shapes.mask_files import resolve

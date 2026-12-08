@@ -3,7 +3,7 @@ import pytest
 from continuous_learning.core.errors import LastType, ProjectBusy, TypeExists, TypeHasLabels, TypeNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.data.media.images import ImageRecord, Images
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects import annotation_types as types_module

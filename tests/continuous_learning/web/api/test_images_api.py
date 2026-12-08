@@ -5,7 +5,7 @@ import threading
 import pytest
 from PIL import Image
 
-from continuous_learning.data import images as images_module
+from continuous_learning.data.media import images as images_module
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import write_order
 

@@ -24,7 +24,7 @@ from continuous_learning.core.errors import (
     TypeNotAvailable,
 )
 from continuous_learning.core.scheduler import LIGHT
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.box_accept import (
     ACCEPT_LIKELY,
     ACCEPT_LIKELY_MASKS,

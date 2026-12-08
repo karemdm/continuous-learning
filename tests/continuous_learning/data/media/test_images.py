@@ -19,8 +19,8 @@ from continuous_learning.core.errors import (
     ProjectNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data import images, thumbnails
-from continuous_learning.data.images import Candidate, Images, check_folder, collect, hash_file
+from continuous_learning.data.media import images, thumbnails
+from continuous_learning.data.media.images import Candidate, Images, check_folder, collect, hash_file
 from continuous_learning.projects.projects import Projects
 
 

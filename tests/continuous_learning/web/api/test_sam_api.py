@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from continuous_learning.data.images import Candidate
+from continuous_learning.data.media.images import Candidate
 from continuous_learning.ml.bench import record
 from continuous_learning.ml.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.devices import Probe, core_cpu

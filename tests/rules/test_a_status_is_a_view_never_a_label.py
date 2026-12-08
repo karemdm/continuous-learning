@@ -9,7 +9,7 @@ import pytest
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.data.media.images import ImageRecord, Images
 from continuous_learning.labeling.boxes.box_status import STATUSES
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.labels import Labels

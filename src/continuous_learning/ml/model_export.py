@@ -1,10 +1,10 @@
 """Export a model version to ONNX, in a folder the person types (the ``ml_export_model`` job).
 
-The folder follows the rules of the dataset export (``data/dataset_export.py``): new or empty, outside the
-workspace, never overwritten; it is checked before queueing and again before anything is written. The job
-runs on the ``cpu`` lane: the worker writes ``model.onnx`` in the run folder (and runs it once with ONNX
-Runtime when the ML Python has it, comparing with PyTorch; otherwise the check is ``skipped`` with the
-reason), then the server copies it and writes ``model.json`` next to it::
+The folder follows the rules of the dataset export (``data/export/dataset_export.py``): new or empty,
+outside the workspace, never overwritten; it is checked before queueing and again before anything is
+written. The job runs on the ``cpu`` lane: the worker writes ``model.onnx`` in the run folder (and runs it
+once with ONNX Runtime when the ML Python has it, comparing with PyTorch; otherwise the check is ``skipped``
+with the reason), then the server copies it and writes ``model.json`` next to it::
 
     <folder>/model.onnx     input "image" float32 (N, 3, size, size), output "logits" (N, classes)
     <folder>/model.json     classes (id and name, in the order of the outputs), preprocessing, the check
@@ -47,8 +47,8 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.data.dataset_export import check_export_folder
-from continuous_learning.data.images import Images
+from continuous_learning.data.export.dataset_export import check_export_folder
+from continuous_learning.data.media.images import Images
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.detect import DETECTOR_ROLE, DetectChoice, component_specs, is_detector
 from continuous_learning.ml.devices import CPU, DeviceProbe

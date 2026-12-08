@@ -54,7 +54,7 @@ import numpy as np
 from PIL import Image
 
 from continuous_learning.core.errors import AppError, DamagedFile, ShapeInvalid
-from continuous_learning.data.box_formats import (
+from continuous_learning.data.formats.box_formats import (
     PIXEL_DIGITS,
     RELATIVE_DIGITS,
     YOLO_LABELS,

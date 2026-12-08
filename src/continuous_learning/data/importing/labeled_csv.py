@@ -30,8 +30,8 @@ from continuous_learning.core.errors import (
     TableNotReadable,
     TooFewColumns,
 )
-from continuous_learning.data.images import Candidate
 from continuous_learning.data.importing.labeled_import import Scan
+from continuous_learning.data.media.images import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
 DELIMITERS: tuple[str, ...] = (",", ";", "\t")

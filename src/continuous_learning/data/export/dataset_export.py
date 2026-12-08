@@ -76,9 +76,9 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data import box_formats, shape_formats
-from continuous_learning.data.images import CHUNK, EXTENSIONS, ImageRecord, Images
+from continuous_learning.data.formats import box_formats, shape_formats
 from continuous_learning.data.importing.labeled_import import UNLABELED_NAME
+from continuous_learning.data.media.images import CHUNK, EXTENSIONS, ImageRecord, Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,

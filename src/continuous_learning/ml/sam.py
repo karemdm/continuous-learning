@@ -27,7 +27,7 @@ from typing import Any
 
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Images
+from continuous_learning.data.media.images import Images
 from continuous_learning.ml.components import Component, Components, Variant, check_installed
 from continuous_learning.ml.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.embed import project_inputs

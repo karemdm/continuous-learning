@@ -7,7 +7,6 @@ from PIL import Image
 from continuous_learning.core.errors import ClassNotFound, ImportInProgress, InvalidRequest, NameEmpty
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images, check_folder, hash_file
 from continuous_learning.data.importing import labeled_import as module
 from continuous_learning.data.importing.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.data.importing.labeled_import import (
@@ -27,6 +26,7 @@ from continuous_learning.data.importing.labeled_import import (
     submit_import_labeled,
     suggest_class,
 )
+from continuous_learning.data.media.images import Candidate, Images, check_folder, hash_file
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import save_groups
 from continuous_learning.projects.classes import Classes

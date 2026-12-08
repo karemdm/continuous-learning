@@ -52,8 +52,8 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.data.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
-from continuous_learning.data.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
+from continuous_learning.data.media.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
+from continuous_learning.data.media.thumbnails import FORMATS, ImageInfo, read_image, thumb_name
 from continuous_learning.projects.projects import TRASH_FOLDER, Projects
 
 FORMAT_VERSION = 1

@@ -2,7 +2,7 @@ import threading
 import time
 from dataclasses import replace
 
-from continuous_learning.data.images import Candidate
+from continuous_learning.data.media.images import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.anomaly_learn import normal_class

@@ -53,7 +53,6 @@ from functools import partial
 from continuous_learning.core.errors import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import Candidate, Images
 from continuous_learning.data.importing.jobs import (
     ensure_no_import,
     place_in_task,
@@ -72,7 +71,8 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.masks import Pairs, confirm_pairs, find_pairs
+from continuous_learning.data.media.images import Candidate, Images
+from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME

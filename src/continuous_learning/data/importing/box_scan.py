@@ -25,8 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.data.images import EXTENSIONS, Candidate
-from continuous_learning.data.thumbnails import read_image
+from continuous_learning.data.media.images import EXTENSIONS, Candidate
+from continuous_learning.data.media.thumbnails import read_image
 
 COCO = "coco"
 YOLO = "yolo"

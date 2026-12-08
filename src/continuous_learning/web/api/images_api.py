@@ -15,14 +15,14 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors import ImageNotFound, InvalidRequest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.data.images import ImageRecord, Images, check_folder
 from continuous_learning.data.importing.jobs import (
     ensure_no_import,
     submit_import_folder,
     submit_import_uploads,
 )
-from continuous_learning.data.masks import region_overlay
-from continuous_learning.data.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.data.media.images import ImageRecord, Images, check_folder
+from continuous_learning.data.media.masks import region_overlay
+from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels

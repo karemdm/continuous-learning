@@ -20,8 +20,8 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data import dataset_export as module
-from continuous_learning.data.dataset_export import (
+from continuous_learning.data.export import dataset_export as module
+from continuous_learning.data.export.dataset_export import (
     ExportOptions,
     Namer,
     check_export_folder,
@@ -30,7 +30,6 @@ from continuous_learning.data.dataset_export import (
     safe_name,
     submit_export,
 )
-from continuous_learning.data.images import Candidate, ImageRecord, Images, check_folder, hash_file
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.box_import import scan_boxes, submit_import_boxes
 from continuous_learning.data.importing.labeled_csv import scan_csv
@@ -42,6 +41,7 @@ from continuous_learning.data.importing.labeled_import import (
     build_preview,
     submit_import_labeled,
 )
+from continuous_learning.data.media.images import Candidate, ImageRecord, Images, check_folder, hash_file
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels

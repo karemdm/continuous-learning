@@ -8,7 +8,7 @@ from continuous_learning.core.errors import (
     TypeNotAvailable,
 )
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.images import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp

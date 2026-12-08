@@ -6,7 +6,6 @@ from continuous_learning.core.errors import ClassNotFound, InvalidRequest, TypeN
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import ImageRecord, Images, MaskRef
 from continuous_learning.data.importing.mask_import import (
     mask_values,
     parts,
@@ -14,6 +13,7 @@ from continuous_learning.data.importing.mask_import import (
     submit_label_masks,
     values_found,
 )
+from continuous_learning.data.media.images import ImageRecord, Images, MaskRef
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.classes import Classes

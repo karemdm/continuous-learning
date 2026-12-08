@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images
+from continuous_learning.data.media.images import Candidate, Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, HUMAN
 from continuous_learning.labeling.labels import Labels

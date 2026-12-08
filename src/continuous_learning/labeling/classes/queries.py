@@ -9,7 +9,7 @@ from continuous_learning.core.errors import (
     AppError,
 )
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.images import ImageRecord
+from continuous_learning.data.media.images import ImageRecord
 from continuous_learning.labeling.boxes.box_labels import BoxLabels
 from continuous_learning.labeling.boxes.box_status import has_status
 from continuous_learning.labeling.classes.constants import (

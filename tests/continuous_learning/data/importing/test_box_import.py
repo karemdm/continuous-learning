@@ -14,7 +14,6 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.images import Candidate, Images
 from continuous_learning.data.importing.box_import import (
     build_box_plan,
     build_box_preview,
@@ -32,6 +31,7 @@ from continuous_learning.data.importing.labeled_import import (
     ClassChoice,
     resolve_choices,
 )
+from continuous_learning.data.media.images import Candidate, Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
