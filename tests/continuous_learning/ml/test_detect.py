@@ -22,9 +22,10 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.labels import HUMAN, Labels
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import derived, detect
 from continuous_learning.ml.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD, PredictedBox
 from continuous_learning.ml.components import Components, variant_parts

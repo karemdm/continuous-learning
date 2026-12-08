@@ -1,0 +1,293 @@
+"""Tests of labeling.boxes.box_labels."""
+
+import json
+
+import pytest
+
+from continuous_learning.core.errors import (
+    AbsentHasBoxes,
+    BoxDegenerate,
+    BoxOutside,
+    ClassNotFound,
+    ImageNotFound,
+    InvalidProvenance,
+    TypeNotAvailable,
+    TypeNotFound,
+)
+from continuous_learning.core.storage import write_json
+from continuous_learning.data.images import ImageRecord
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.constants import (
+    ACCEPTED_BATCH,
+    HUMAN,
+)
+
+
+def image_id(number):
+    return f"{number:016x}"
+
+
+def fake_images(projects, project_id, count):
+    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
+        for n in range(1, count + 1)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project_id) / "images.json", data)
+    return list(records)
+
+
+@pytest.fixture
+def boxes_project(projects, classes):
+    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
+    project = projects.create("Boxes", types=["classification", "detection"])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Scratch", annotation_type="detection")
+    classes.add(project.id, "Void", annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def box(class_id, bbox, box_id=None, source=HUMAN):
+    return BoxInput(box_id, class_id, bbox, source)
+
+
+def test_complete_and_absent_are_stored_in_the_block_and_counted(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [], 0, complete=True)
+    absent = labels.set_boxes(pid, ids[2], [], 0, absent=["c003", "c003"])
+    assert absent.absent == ("c003",) and absent.state == "labeled"
+    block = json.loads(labels.path_of(pid, ids[1]).read_text(encoding="utf-8"))["types"]["detection"]
+    assert block["complete"] is True and block["objects"] == [] and block["state"] == "labeled"
+    summary = labels.summary(pid, annotation_type="detection")
+    assert (summary.labeled, summary.unlabeled, summary.complete) == (3, 1, 2)
+    assert labels.get(pid, ids[2], annotation_type="detection").absent == ("c003",)
+    with pytest.raises(AbsentHasBoxes) as caught:
+        labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], "o1")], 1, absent=["c002"])
+    assert caught.value.params == {"class": "c002"}
+
+
+def test_saving_the_same_boxes_writes_nothing_and_clear_removes_them(labels, boxes_project):
+    pid, ids = boxes_project
+    first = labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    again = labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], "o1")], 1, complete=True)
+    assert again == first
+    cleared = labels.clear(pid, ids[0], 1, annotation_type="detection")
+    assert (cleared.rev, cleared.objects, cleared.complete, cleared.state) == (2, (), False, "unlabeled")
+
+
+def test_set_boxes_checks_the_type_the_classes_and_the_image(labels, boxes_project, pid, ids):
+    bpid, bids = boxes_project
+    with pytest.raises(TypeNotAvailable):
+        labels.set_boxes(bpid, bids[0], [], 0, annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.set_boxes(bpid, bids[0], [box("c001", [0.1, 0.1, 0.5, 0.5])], 0)  # a classification class
+    with pytest.raises(ClassNotFound):
+        labels.set_boxes(bpid, bids[0], [], 0, absent=["c099"])
+    with pytest.raises(InvalidProvenance):
+        labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], source="model")], 0)
+    with pytest.raises(ImageNotFound):
+        labels.set_boxes(bpid, "f" * 16, [], 0)
+    with pytest.raises(BoxDegenerate):
+        labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.1, 0.5])], 0)  # under 1 px of 4 px
+    with pytest.raises(BoxOutside):
+        labels.set_boxes(bpid, bids[0], [box("c002", [1.5, 0.1, 0.5, 0.5])], 0)
+    with pytest.raises(TypeNotFound):
+        labels.set_boxes(pid, ids[0], [], 0)  # the project of the fixture has no detection
+    assert not labels.path_of(bpid, bids[0]).exists()
+
+
+def test_marks_filter_complete_with_boxes_and_empty_images(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[2], [], 0, complete=True)
+    labels.set_boxes(pid, ids[3], [], 0, absent=["c003"])
+    found = {}
+    for marks in ("complete", "boxes", "empty"):
+        total, page = labels.list_images(pid, "all", 0, 10, annotation_type="detection", marks=marks)
+        found[marks] = (total, [item.id for item, _ in page])
+    assert found["complete"] == (2, [ids[0], ids[2]])
+    assert found["boxes"] == (2, [ids[0], ids[1]])
+    assert found["empty"] == (1, [ids[3]])  # absent is not complete
+
+
+def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0, complete=True
+    )
+    labels.set_boxes(
+        pid, ids[1], [box("c002", [0.1, 0.1, 0.5, 0.5], source=ACCEPTED_BATCH)], 0, complete=True
+    )
+    labels.set_boxes(pid, ids[2], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)  # In progress: never listed
+    view = labels.box_dataset(pid)
+    assert [line["image_id"] for line in view] == [
+        ids[0]
+    ]  # the bulk-accepted image teaches nothing by default
+    assert [item["class"] for item in view[0]["objects"]] == ["c002", "c003"]
+    opted = labels.box_dataset(pid, include_batch_accepted=True)
+    assert [line["complete"] for line in opted] == [True, True]
+    with pytest.raises(TypeNotAvailable):
+        labels.box_dataset(pid, annotation_type="classification")
+
+
+def test_imported_boxes_keep_or_replace_what_the_image_has(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0, absent=["c003"])
+    other = [box("c003", [0.2, 0.2, 0.5, 0.5])]
+    kept = labels.import_boxes(pid, ids[0], other, False, False)
+    assert (kept.outcome, kept.previous, kept.boxes) == ("kept", 1, 1)
+    assert labels.get(pid, ids[0], annotation_type="detection").objects[0]["class"] == "c002"
+    replaced = labels.import_boxes(pid, ids[0], other, False, True)
+    assert replaced.outcome == "replaced"
+    now = labels.get(pid, ids[0], annotation_type="detection")
+    assert [item["class"] for item in now.objects] == ["c003"] and now.absent == () and now.rev == 2
+    empty = labels.import_boxes(pid, ids[1], [], True, False)  # explicitly empty: complete, no boxes
+    assert empty.outcome == "set" and labels.get(pid, ids[1], annotation_type="detection").complete
+
+
+def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labels, boxes_project):
+    pid, ids = boxes_project
+    mine = [box("c002", [0.1, 0.1, 0.5, 0.5])]
+    first = labels.import_box_reference(pid, ids[0], mine, False, "measure_all")
+    assert (first.outcome, first.previous, first.boxes) == ("set", 0, 1)
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.rev == 0 and record.objects == () and record.state == "unlabeled"
+    assert record.reference is not None and record.reference.class_id == ""
+    assert record.reference.seen_at is None
+    block = json.loads(labels.path_of(pid, ids[0]).read_text(encoding="utf-8"))["types"]["detection"]
+    assert "class" not in block["reference"] and block["reference"]["objects"][0]["id"] == "r1"
+    assert labels.reference_ids(pid, "detection") == {ids[0]}
+    assert labels.box_dataset(pid) == []
+    assert labels.import_box_reference(pid, ids[0], mine, False, "measure_all").outcome == "same"
+    other = [box("c003", [0.1, 0.1, 0.5, 0.5])]
+    changed = labels.import_box_reference(pid, ids[0], other, True, "measure_all")
+    assert (changed.outcome, changed.previous) == ("replaced", 1)
+    labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)
+    seen = labels.get(pid, ids[0], annotation_type="detection").reference
+    assert seen is not None and seen.seen_at is not None
+    assert labels.reference_ids(pid, "detection") == set()
+
+
+def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, boxes_project):
+    pid, ids = boxes_project
+    sample = [box("c002", [0.1, 0.1, 0.5, 0.5])]
+    labels.import_boxes(pid, ids[0], sample, False, False)
+    assert labels.import_box_reference(pid, ids[0], sample, False, "measure_some").outcome == "same"
+    assert labels.get(pid, ids[0], annotation_type="detection").reference is None
+    labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
+    labels.import_box_reference(pid, ids[1], sample, False, "measure_some")
+    pair = labels.get(pid, ids[1], annotation_type="detection").reference
+    assert pair is not None and pair.seen_at is not None
+    taught = labels.import_boxes(
+        pid, ids[1], sample, False, True
+    )  # importing as examples drops the reference
+    assert taught.outcome == "replaced"
+    assert labels.get(pid, ids[1], annotation_type="detection").reference is None
+
+
+def test_promoting_box_references_makes_them_examples_with_the_import_provenance(labels, boxes_project):
+    pid, ids = boxes_project
+    mine = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])]
+    labels.import_box_reference(pid, ids[0], mine, True, "measure_all")
+    labels.import_box_reference(pid, ids[1], mine, False, "measure_all")
+    labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
+    report = labels.promote_reference(pid, [ids[0], ids[0], ids[1], ids[2]], annotation_type="detection")
+    assert report.updated == (ids[0],) and report.boxes == 2
+    assert [(item.image_id, item.code) for item in report.failed] == [
+        (ids[1], "no_reference"),
+        (ids[2], "no_reference"),
+    ]
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.reference is None and record.complete and record.rev == 1
+    assert [(item["class"], item["source"], item["via"]) for item in record.objects] == [
+        ("c002", "human", "import"),
+        ("c003", "human", "import"),
+    ]
+    assert labels.reference_ids(pid, "detection") == set()
+    assert [item["image_id"] for item in labels.box_dataset(pid)] == [ids[0]]  # ids[1] was drawn, In progress
+    assert (
+        labels.promote_reference(pid, [ids[0]], annotation_type="detection").failed[0].code == "no_reference"
+    )
+
+
+def test_imported_boxes_check_the_type_the_classes_and_the_image(labels, boxes_project, pid, ids):
+    bpid, bids = boxes_project
+    far = [box("c001", [0.1, 0.1, 0.5, 0.5])]
+    with pytest.raises(TypeNotAvailable):
+        labels.import_boxes(bpid, bids[0], [], False, False, annotation_type="classification")
+    with pytest.raises(ClassNotFound):
+        labels.import_boxes(bpid, bids[0], far, False, False)  # a classification class
+    with pytest.raises(ClassNotFound):
+        labels.import_box_reference(bpid, bids[0], [box("c099", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+    with pytest.raises(ImageNotFound):
+        labels.import_boxes(bpid, "f" * 16, [], False, False)
+    with pytest.raises(ImageNotFound):
+        labels.import_box_reference(bpid, "f" * 16, [], False, "measure_all")
+    with pytest.raises(BoxOutside):
+        labels.import_boxes(bpid, bids[0], [box("c002", [1.5, 0.1, 0.5, 0.5])], False, False)
+    with pytest.raises(TypeNotFound):
+        labels.import_boxes(pid, ids[0], [], False, False)
+    assert not labels.path_of(bpid, bids[0]).exists()
+
+
+def test_the_reference_of_boxes_counts_the_images_that_keep_a_box_of_each_class(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.import_box_reference(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])] * 2, False, "measure_all")
+    labels.import_box_reference(pid, ids[1], [box("c003", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+    reference = labels.summary(pid, annotation_type="detection").reference
+    assert reference.total == 2 and reference.per_class == {"c002": 1, "c003": 1}
+    labels.set_boxes(pid, ids[1], [box("c003", [0.0, 0.0, 0.5, 0.5])], 0)  # a person labelled it: it left
+    assert labels.summary(pid, annotation_type="detection").reference.per_class == {"c002": 1, "c003": 0}
+
+
+def test_an_image_with_boxes_of_two_classes_is_listed_once(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(
+        pid,
+        ids[0],
+        [
+            box("c002", [0, 0, 0.5, 0.5]),
+            box("c003", [0.5, 0.5, 0.5, 0.5]),
+            box("c002", [0.25, 0.25, 0.5, 0.5]),
+        ],
+        0,
+    )
+    labels.set_boxes(pid, ids[1], [box("c003", [0, 0, 0.5, 0.5])], 0)
+    total, page = labels.list_images(pid, "all", 0, 10, ["c002", "c003"], annotation_type="detection")
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[1]]
+    assert labels.list_images(pid, "all", 0, 10, "c002", annotation_type="detection")[0] == 1
+
+
+def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_reference(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0, complete=True
+    )
+    labels.set_boxes(
+        pid, ids[1], [], 0, complete=True
+    )  # complete with no object: an empty image to measure on
+    report = labels.reserve(pid, [ids[0], ids[1], ids[2]], annotation_type="detection")
+    assert report.updated == (ids[0], ids[1]) and report.boxes == 2
+    assert [item.code for item in report.failed] == ["not_reservable"]
+    record = labels.get(pid, ids[0], annotation_type="detection")
+    assert record.objects == () and not record.complete and record.state == "unlabeled"
+    assert [item["class"] for item in record.reference.objects] == ["c002", "c003"]
+    assert record.reference.complete and record.reference.seen_at is None
+    assert labels.reference_ids(pid, "detection") == {ids[0], ids[1]}
+    assert labels.box_dataset(pid) == []  # a reserved image never teaches
+    assert labels.promote_reference(pid, [ids[0]], annotation_type="detection").boxes == 2
+    assert labels.get(pid, ids[0], annotation_type="detection").complete
+
+
+def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_project):
+    pid, ids = boxes_project
+    for image_id in ids:
+        labels.set_boxes(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(
+        pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 1, complete=True
+    )
+    report = labels.reserve_share(pid, 50, annotation_type="detection")
+    assert len(report.updated) == 2 and ids[0] not in report.updated  # it counts for c003, a class of one

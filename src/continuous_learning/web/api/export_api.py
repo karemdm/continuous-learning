@@ -11,7 +11,7 @@ from pydantic import Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.dataset_export import ExportOptions, check_export_folder, submit_export
-from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.projects import default_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out

@@ -1,0 +1,1 @@
+- Internal: the label store is split along its seams into `labeling/classes`, `labeling/boxes` and `labeling/shapes` (store, edits, imports, answers, suggestions, queries, records, summaries, filters, box and shape parts); `Labels` keeps its methods and `list_images` picks its images in a helper (#964).

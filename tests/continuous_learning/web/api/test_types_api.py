@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.labeling import labels as labels_module
+from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.projects import annotation_types as types_module
 from continuous_learning.projects import projects as projects_module
 

@@ -15,7 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Response
 
 from continuous_learning.core.errors import ErrorsNotAvailable
-from continuous_learning.labeling.labels import ensure_shape_type
+from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.segment_measure import overlay_png, read_views
 from continuous_learning.projects.projects import require_type

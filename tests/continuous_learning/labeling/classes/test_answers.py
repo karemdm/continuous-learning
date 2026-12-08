@@ -1,0 +1,449 @@
+"""Tests of labeling.classes.answers."""
+
+import numpy as np
+import pytest
+
+from continuous_learning.core.errors import (
+    ClassNotFound,
+    InvalidRequest,
+    LabelConflict,
+    NoSuggestion,
+    NothingToUndo,
+    SuggestionChanged,
+    TypeNotFound,
+)
+from continuous_learning.core.storage import write_json
+from continuous_learning.data.images import ImageRecord
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, HUMAN
+from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.shapes.mask_review import MaskGuess
+from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
+
+
+def image_id(number):
+    return f"{number:016x}"
+
+
+def fake_images(projects, project_id, count):
+    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
+        for n in range(1, count + 1)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project_id) / "images.json", data)
+    return list(records)
+
+
+def guess(class_id, level="likely", model=1):
+    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
+
+
+@pytest.fixture
+def boxes_project(projects, classes):
+    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
+    project = projects.create("Boxes", types=["classification", "detection"])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Scratch", annotation_type="detection")
+    classes.add(project.id, "Void", annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def box(class_id, bbox, box_id=None, source=HUMAN):
+    return BoxInput(box_id, class_id, bbox, source)
+
+
+def test_an_answer_to_a_suggestion_a_newer_run_replaced_writes_nothing(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", "likely", model=2), "run": "j0007"})])
+    with pytest.raises(SuggestionChanged) as raised:
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0001")
+    assert raised.value.code == "suggestion_changed"
+    assert raised.value.params["model"] == 2 and raised.value.params["run"] == "j0007"
+    assert raised.value.params["suggestion"] == {
+        "class": "c002",
+        "level": "likely",
+        "model": 2,
+        "run": "j0007",
+    }
+    record = labels.get(pid, ids[0])
+    assert (record.rev, record.class_label, record.suggestions[0]["run"]) == (0, None, "j0007")
+    with pytest.raises(SuggestionChanged):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], run="j0001")
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0007")
+    assert accepted.class_label.origin["run"] == "j0007"
+    labels.suggest_many(pid, [(ids[1], guess("c001"))])
+    assert (
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")]).class_label is not None
+    )  # no run: no check
+
+
+def test_the_index_keeps_the_rejected_classes_until_undo_or_the_label_takes_one(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
+    entry = labels._index(pid).entries[ids[0]]
+    assert entry.rejected == ("c002",)
+    undone = labels.undo_review(pid, ids[0], rejected.rev)
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    again = labels.review(pid, ids[0], undone.rev, [ReviewOp("s1", "reject")])
+    labels.set_class(
+        pid, ids[0], "c002", again.rev
+    )  # the person chose it after all: the rejection is dropped
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+
+
+def test_a_new_guess_skips_the_rejected_class_until_it_is_forgotten(labels, pid, ids):
+    top = [{"class": "c002", "score": 0.9}, {"class": "c001", "score": 0.5}]
+    labels.suggest_many(pid, [(ids[0], {**guess("c002"), "top": top})])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", model=2), "top": top})])
+    shown = labels.get(pid, ids[0]).suggestions[0]
+    assert (shown["class"], shown["level"], shown["rejected"], shown["model"]) == (
+        "c001",
+        "uncertain",
+        ["c002"],
+        2,
+    )
+    forgotten = labels.forget_rejection(pid, ids[0], rejected.rev, "c002")
+    assert forgotten.rejected_suggestions[0]["forgotten_at"] and forgotten.updated["via"] == "forget"
+    assert labels._index(pid).entries[ids[0]].rejected == ()
+    labels.suggest_many(pid, [(ids[0], {**guess("c002", model=3), "top": top})])
+    assert labels.get(pid, ids[0]).suggestions[0]["class"] == "c002"  # offered again
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[0], forgotten.rev, "c002")
+    restored = labels.forget_rejection(pid, ids[0], forgotten.rev, "c002", restore=True)
+    assert "forgotten_at" not in restored.rejected_suggestions[0]
+    assert labels._index(pid).entries[ids[0]].rejected == ("c002",)
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[1], 0, "c002")
+
+
+def test_a_review_needs_a_live_suggestion_and_a_valid_answer(labels, pid, ids):
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "dont_know"))])
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[0], 0, [ReviewOp("s9", "accept")])
+    with pytest.raises(NoSuggestion):  # Don't know: no class to accept
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")])
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "correct", "c002")])
+    with pytest.raises(NoSuggestion):  # Don't know: nothing was offered, so there is nothing to reject
+        labels.review(pid, ids[1], 0, [ReviewOp("s1", "reject")])
+    assert labels.get(pid, ids[1]).rejected_suggestions == ()
+    for ops, batch in (
+        ([], False),
+        ([ReviewOp("s1", "accept"), ReviewOp("s1", "reject")], False),
+        ([ReviewOp("s1", "maybe")], False),
+        ([ReviewOp("s1", "reject")], True),
+        ([ReviewOp("s1", "correct")], False),
+    ):
+        with pytest.raises(InvalidRequest):
+            labels.review(pid, ids[0], 0, ops, batch=batch)
+    with pytest.raises(ClassNotFound):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "correct", "c099")])
+    with pytest.raises(LabelConflict):
+        labels.review(pid, ids[0], 4, [ReviewOp("s1", "accept")])
+    labels.set_class(pid, ids[0], "c001", 0)
+    with pytest.raises(NoSuggestion):  # a person labelled it: the guess is not live any more
+        labels.review(pid, ids[0], 1, [ReviewOp("s1", "accept")])
+
+
+def test_undo_makes_the_image_pending_again(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002")), (ids[1], guess("c001", "uncertain"))])
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    undone = labels.undo_review(pid, ids[0], accepted.rev)
+    assert undone.class_label is None and undone.rev == 2 and undone.updated["via"] == "undo"
+    assert undone.suggestions[0]["class"] == "c002"
+    assert undone.history[-1]["source"] == CONFIRMED and undone.history[-1]["replaced_via"] == "undo"
+    rejected = labels.review(pid, ids[1], 0, [ReviewOp("s1", "reject")])
+    back = labels.undo_review(pid, ids[1], rejected.rev)
+    assert back.rejected_suggestions == () and back.suggestions[0]["class"] == "c001"
+    assert "rejected_at" not in back.suggestions[0]
+    assert labels.review_summary(pid).to_review == 2
+    with pytest.raises(NothingToUndo):  # the last write is the undo itself
+        labels.undo_review(pid, ids[1], back.rev)
+    plain = labels.set_class(pid, ids[2], "c001", 0)
+    with pytest.raises(NothingToUndo):  # a plain label is not a review
+        labels.undo_review(pid, ids[2], plain.rev)
+    with pytest.raises(LabelConflict):
+        labels.undo_review(pid, ids[0], 0)
+
+
+def box_answer(*boxes, model=2, run="j9"):
+    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
+
+
+LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
+
+
+UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"}
+
+
+def test_accepting_a_check_takes_the_mark_off_and_undo_puts_it_back(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [], 0, absent=["c002", "c003"])
+    labels.suggest_checks_many(pid, [(ids[0], box_answer(LIKELY_BOX))], annotation_type="detection")
+    accepted = labels.review(pid, ids[0], 1, [ReviewOp("s1", "accept")], annotation_type="detection")
+    assert accepted.absent == ("c003",) and [item["class"] for item in accepted.objects] == ["c002"]
+    assert labels.review_summary(pid, annotation_type="detection").check == 0
+    undone = labels.undo_review(pid, ids[0], accepted.rev, annotation_type="detection")
+    assert set(undone.absent) == {"c002", "c003"} and undone.objects == ()
+    assert undone.suggestions[0]["check"] is True
+
+
+def test_a_suggested_box_is_accepted_rejected_and_undone_one_at_a_time(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    accepted = labels.review(pid, ids[0], 0, [ReviewOp("s2", "accept")], annotation_type="detection")
+    assert accepted.rev == 1 and accepted.state == "labeled"
+    assert accepted.objects[0]["source"] == CONFIRMED and accepted.objects[0]["from"]["model"] == 2
+    assert [item["id"] for item in accepted.suggestions] == ["s1"]
+    rejected = labels.review(pid, ids[0], 1, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert rejected.rejected_suggestions[0]["id"] == "s1" and rejected.suggestions == ()
+    back = labels.undo_review(pid, ids[0], 2, annotation_type="detection")
+    assert [item["id"] for item in back.suggestions] == ["s1"] and back.rev == 3
+    corrected = labels.review(
+        pid, ids[0], 3, [ReviewOp("s1", "correct", "c002")], annotation_type="detection"
+    )
+    assert corrected.objects[-1]["source"] == CORRECTED and corrected.objects[-1]["class"] == "c002"
+    with pytest.raises(ClassNotFound):
+        labels.review(pid, ids[0], 4, [ReviewOp("s1", "correct", "c001")], annotation_type="detection")
+    with pytest.raises(LabelConflict):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], annotation_type="detection")
+    undone = labels.undo_review(pid, ids[0], 4, annotation_type="detection")
+    assert len(undone.objects) == 1 and undone.updated["via"] == "undo"
+
+
+def test_a_rejected_box_is_not_suggested_again_on_its_image_until_it_is_forgotten(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s2", "reject")], annotation_type="detection")
+    assert rejected.objects == ()  # a rejection never becomes a label
+    moved = {**LIKELY_BOX, "bbox": [0.12, 0.1, 0.5, 0.5]}  # the same object a little to the side
+    other_class = {**LIKELY_BOX, "class": "c003"}
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(moved, other_class, UNSURE_BOX, model=3, run="j10"))])
+    again = labels.get(pid, ids[0], annotation_type="detection")
+    assert sorted(item["class"] for item in again.suggestions) == ["c003", "c003"]
+    with pytest.raises(TypeNotFound):
+        labels.forget_rejection(pid, ids[0], again.rev, "c002", annotation_type="segmentation")
+    forgotten = labels.forget_rejection(pid, ids[0], again.rev, "c002", annotation_type="detection")
+    assert forgotten.rejected_suggestions[0]["forgotten_at"] is not None
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[0], forgotten.rev, "c003", annotation_type="detection")
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(moved, model=4, run="j11"))])
+    back = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    assert [item["class"] for item in back] == ["c002"]
+
+
+def test_accepting_a_box_takes_the_image_out_of_the_measure_and_rejecting_does_not(labels, boxes_project):
+    pid, ids = boxes_project
+    for image_id in ids[:2]:
+        labels.import_box_reference(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], True, "measure_all")
+        labels.suggest_boxes_many(pid, [(image_id, box_answer(LIKELY_BOX))])
+    kept = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert kept.reference is not None and kept.reference.seen_at is None
+    seen = labels.review(pid, ids[1], 0, [ReviewOp("s1", "accept")], annotation_type="detection")
+    assert seen.reference is not None and seen.reference.seen_at is not None
+
+
+def test_the_origins_of_one_by_one_answers_are_listed_and_batch_accepts_and_boxes_are_not(labels, pid, ids):
+    labels.suggest_many(
+        pid, [(ids[0], guess("c002", "uncertain", model=3)), (ids[1], guess("c001", model=3))]
+    )
+    labels.suggest_many(pid, [(ids[2], guess("c001", model=4)), (ids[3], guess("c001", model=4))])
+    labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    labels.review(pid, ids[1], 0, [ReviewOp("s1", "correct", "c002")])
+    labels.review(pid, ids[2], 0, [ReviewOp("s1", "accept")], batch=True)
+    found = labels.reviewed_origins(pid, "classification")
+    assert sorted((source, origin["model"]) for source, origin in found) == [
+        ("confirmed", 3),
+        ("corrected", 3),
+    ]
+
+
+@pytest.fixture
+def shapes_project(projects, classes):
+    """A project with classification (A) and segmentation (Cell, Dust, Stain, Rust), 40 x 30 px."""
+    project = projects.create("Masks", types=["classification", SEGMENTATION])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Cell", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Dust", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Stain", annotation_type=SEGMENTATION)
+    classes.add(project.id, "Rust", annotation_type=SEGMENTATION)
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
+        for n in range(1, 5)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project.id) / "images.json", data)
+    return project.id, list(records)
+
+
+SEGMENTATION = "segmentation"
+
+
+def block_mask(top, left, bottom, right):
+    pixels = np.zeros((30, 40), dtype=bool)
+    pixels[top:bottom, left:right] = True
+    return pixels
+
+
+def mask_files_of(labels, pid, iid):
+    folder = labels.projects.path_of(pid) / "masks" / iid
+    return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
+
+
+def mask_guess(class_id, mask, score=0.5, level="uncertain"):
+    return MaskGuess(class_id, mask, score, level)
+
+
+def two_part_region():
+    pixels = block_mask(0, 0, 6, 6)
+    pixels |= block_mask(20, 20, 26, 36)
+    return pixels
+
+
+def suggest_for_review(labels, pid, iid, kind="mask", run="j1"):
+    guesses = [
+        mask_guess("c002", block_mask(0, 0, 10, 10), 0.9, "likely"),
+        mask_guess("c003", block_mask(15, 15, 25, 35), 0.4, "uncertain"),
+    ]
+    if kind == "region":
+        guesses = [mask_guess("c002", two_part_region(), 0.8, "likely")]
+    labels.suggest_masks_many(pid, [(iid, guesses, 2, run)], kind=kind, annotation_type=SEGMENTATION)
+    return labels.get(pid, iid, annotation_type=SEGMENTATION)
+
+
+def test_accepting_a_suggested_mask_adds_a_confirmed_object_with_its_origin(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    ops = [ReviewOp("s2", "accept")]
+    saved = labels.review(pid, ids[0], shown.rev, ops, annotation_type=SEGMENTATION, run="j1")
+    (made,) = saved.objects
+    assert (made["kind"], made["class"], made["source"]) == ("mask", "c002", CONFIRMED)
+    assert made["from"]["suggestion"] == "s2" and made["from"]["level"] == "likely"
+    assert made["png"] == shown.suggestions[1]["png"]  # the file of the suggestion is the mask
+    assert [item["id"] for item in saved.suggestions] == ["s1"]
+    assert (saved.rev, saved.updated["via"]) == (1, "accept")
+    assert labels.mask_file(pid, ids[0], made["id"], annotation_type=SEGMENTATION).is_file()
+
+
+def test_correcting_a_mask_with_another_class_or_edited_pixels_is_corrected(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    edited = block_mask(15, 15, 22, 30)
+    first = labels.review(
+        pid,
+        ids[0],
+        shown.rev,
+        [ReviewOp("s1", "correct", "c004", mask=edited)],
+        annotation_type=SEGMENTATION,
+    )
+    (made,) = first.objects
+    assert (made["class"], made["source"]) == ("c004", CORRECTED)
+    assert made["png"] != shown.suggestions[0]["png"]
+    assert (labels._mask_pixels(pid, ids[0], made, 40, 30) == edited).all()
+    second = labels.review(
+        pid, ids[0], first.rev, [ReviewOp("s2", "correct", "c004")], annotation_type=SEGMENTATION
+    )
+    assert [item["source"] for item in second.objects] == [CORRECTED, CORRECTED]
+    with pytest.raises(NoSuggestion):
+        labels.review(pid, ids[0], second.rev, [ReviewOp("s2", "reject")], annotation_type=SEGMENTATION)
+
+
+def test_rejecting_keeps_the_suggestion_and_undo_gives_it_back(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    rejected = labels.review(pid, ids[0], shown.rev, [ReviewOp("s1", "reject")], annotation_type=SEGMENTATION)
+    assert rejected.objects == () and [item["id"] for item in rejected.suggestions] == ["s2"]
+    (kept,) = rejected.rejected_suggestions
+    assert kept["id"] == "s1" and "rejected_at" in kept
+    assert len(mask_files_of(labels, pid, ids[0])) == 2  # the pixels of the rejection stay
+    undone = labels.undo_review(pid, ids[0], rejected.rev, annotation_type=SEGMENTATION)
+    assert [item["id"] for item in undone.suggestions] == ["s1", "s2"]
+    assert undone.rejected_suggestions == () and undone.updated["via"] == "undo"
+    with pytest.raises(NothingToUndo):
+        labels.undo_review(pid, ids[0], undone.rev, annotation_type=SEGMENTATION)
+
+
+def test_a_rejected_mask_is_not_suggested_again_until_forgotten(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    rejected = labels.review(pid, ids[0], shown.rev, [ReviewOp("s1", "reject")], annotation_type=SEGMENTATION)
+    again = [mask_guess("c003", block_mask(15, 15, 25, 36), 0.9, "likely")]
+    labels.suggest_masks_many(pid, [(ids[0], again, 3, "j2")], kind="mask", annotation_type=SEGMENTATION)
+    assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).suggestions == ()
+    forgotten = labels.forget_rejection(pid, ids[0], rejected.rev, "c003", annotation_type=SEGMENTATION)
+    assert forgotten.rejected_suggestions[0]["forgotten_at"] is not None
+    labels.suggest_masks_many(pid, [(ids[0], again, 3, "j2")], kind="mask", annotation_type=SEGMENTATION)
+    assert len(labels.get(pid, ids[0], annotation_type=SEGMENTATION).suggestions) == 1
+    with pytest.raises(NothingToUndo):
+        labels.forget_rejection(pid, ids[0], forgotten.rev, "c002", annotation_type=SEGMENTATION)
+
+
+def test_undo_of_an_edited_answer_gives_the_suggestion_back_as_the_model_made_it(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    edited = labels.review(
+        pid,
+        ids[0],
+        shown.rev,
+        [ReviewOp("s1", "correct", mask=block_mask(0, 0, 8, 8))],
+        annotation_type=SEGMENTATION,
+    )
+    assert len(mask_files_of(labels, pid, ids[0])) == 3  # the original of s1 stays for Undo
+    undone = labels.undo_review(pid, ids[0], edited.rev, annotation_type=SEGMENTATION)
+    assert undone.objects == ()
+    assert [item["png"] for item in undone.suggestions] == [item["png"] for item in shown.suggestions]
+    assert len(mask_files_of(labels, pid, ids[0])) == 2
+    pixels = labels._mask_pixels(pid, ids[0], undone.suggestions[0], 40, 30)
+    assert (pixels == block_mask(15, 15, 25, 35)).all()
+
+
+def test_a_region_is_accepted_as_one_mask_object_per_connected_part(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0], kind="region")
+    saved = labels.review(
+        pid, ids[0], shown.rev, [ReviewOp("s1", "accept")], batch=True, annotation_type=SEGMENTATION
+    )
+    assert [(item["kind"], item["class"], item["source"], item["via"]) for item in saved.objects] == [
+        ("mask", "c002", ACCEPTED_BATCH, "batch")
+    ] * 2
+    assert saved.suggestions == () and len({item["png"] for item in saved.objects}) == 2
+    assert sum(item["area"] for item in saved.objects) == pytest.approx(shown.suggestions[0]["area"])
+    covered = labels.regions(pid, ids[0], annotation_type=SEGMENTATION)
+    assert covered == {"c002": pytest.approx(shown.suggestions[0]["area"])}
+    undone = labels.undo_review(pid, ids[0], saved.rev, annotation_type=SEGMENTATION)
+    assert undone.objects == () and undone.suggestions[0]["kind"] == "region"
+    assert undone.suggestions[0]["png"] == shown.suggestions[0]["png"]
+
+
+def test_one_write_answers_several_suggestions_and_one_undo_takes_them_back(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    ops = [ReviewOp("s1", "accept"), ReviewOp("s2", "accept")]
+    saved = labels.review(pid, ids[0], shown.rev, ops, batch=True, annotation_type=SEGMENTATION)
+    assert (saved.rev, len(saved.objects), saved.suggestions) == (shown.rev + 1, 2, ())
+    assert saved.updated["suggestions"] == ["s1", "s2"]
+    undone = labels.undo_review(pid, ids[0], saved.rev, annotation_type=SEGMENTATION)
+    assert (undone.objects, [item["id"] for item in undone.suggestions]) == ((), ["s1", "s2"])
+    twice = [ReviewOp("s1", "accept"), ReviewOp("s1", "accept")]
+    with pytest.raises(InvalidRequest):
+        labels.review(pid, ids[0], undone.rev, twice, annotation_type=SEGMENTATION)
+    mixed = [ReviewOp("s1", "accept"), ReviewOp("s2", "reject")]
+    with pytest.raises(InvalidRequest):
+        labels.review(pid, ids[0], undone.rev, mixed, annotation_type=SEGMENTATION)
+
+
+def test_undo_needs_a_review_as_the_last_write(labels, shapes_project):
+    pid, ids = shapes_project
+    shown = suggest_for_review(labels, pid, ids[0])
+    saved = labels.review(pid, ids[0], shown.rev, [ReviewOp("s2", "accept")], annotation_type=SEGMENTATION)
+    kept = [ShapeInput(item["id"], item["class"], MASK) for item in saved.objects]
+    drawn = labels.set_shapes(pid, ids[0], kept, saved.rev, annotation_type=SEGMENTATION, complete=True)
+    with pytest.raises(NothingToUndo):
+        labels.undo_review(pid, ids[0], drawn.rev, annotation_type=SEGMENTATION)
+    with pytest.raises(LabelConflict):
+        labels.undo_review(pid, ids[0], saved.rev, annotation_type=SEGMENTATION)

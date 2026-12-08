@@ -43,7 +43,8 @@ from continuous_learning.data.importing.labeled_import import (
     submit_import_labeled,
 )
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.labels import HUMAN, Labels
+from continuous_learning.labeling.classes.constants import HUMAN
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks

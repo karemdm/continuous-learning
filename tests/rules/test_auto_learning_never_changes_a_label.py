@@ -4,7 +4,7 @@ Only the suggestions of the images nobody labelled change (``Labels.suggest_many
 labelled one).
 """
 
-from continuous_learning.labeling.labels import LabelRecord
+from continuous_learning.labeling.classes.records import LabelRecord
 
 TYPE = "classification"
 

@@ -18,7 +18,9 @@ from continuous_learning.core.errors import AppError, ErrorsNotAvailable, RunNot
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.labeling.labels import BOX_TYPES, SHAPE_TYPES, Labels, ensure_box_type
+from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.filters import ensure_box_type
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import detect, segment
 from continuous_learning.ml.anomaly_learn import normal_class, part_groups, parts_were_used
 from continuous_learning.ml.box_errors import errors_page

@@ -73,22 +73,15 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.data.masks import Pairs, confirm_pairs, find_pairs
-from continuous_learning.labeling.labels import (
-    KEPT,
-    REPLACED,
-    SAME,
-    SET,
-    Labels,
+from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
+from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
+from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
+from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
     ensure_image_class_type,
     ensure_shape_type,
 )
-from continuous_learning.labeling.labels import (
-    MEASURE_ALL as REFERENCE_ALL,
-)
-from continuous_learning.labeling.labels import (
-    MEASURE_SOME as REFERENCE_SOME,
-)
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes, find
 from continuous_learning.projects.projects import (

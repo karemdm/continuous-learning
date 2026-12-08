@@ -16,7 +16,8 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
-from continuous_learning.labeling.labels import CONFIRMED, Labels
+from continuous_learning.labeling.classes.constants import CONFIRMED
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import learn as learn_module
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
