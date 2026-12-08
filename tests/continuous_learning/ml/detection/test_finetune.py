@@ -14,7 +14,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.errors_projects import DamagedFile, TypeNotFound
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml import finetune as ft
+from continuous_learning.ml.detection import finetune as ft
 from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits

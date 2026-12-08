@@ -27,10 +27,9 @@ from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import derived
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
-from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection import derived, detect
 from continuous_learning.ml.detection.box_predictions import (
     DEFAULT_NMS_IOU,
     DEFAULT_SCORE_THRESHOLD,

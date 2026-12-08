@@ -4,10 +4,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from continuous_learning.ml.envs.devices import AUTO
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     DEFAULT_FAMILY,
 )
+from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut
 

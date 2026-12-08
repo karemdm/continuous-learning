@@ -86,9 +86,7 @@ from continuous_learning.ml.detection.detect import (
     licences_of,
     to_suggest,
 )
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
-from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     FINETUNE,
     MEASURE,
     PREDICT,
@@ -100,6 +98,8 @@ from continuous_learning.ml.finetune import (
     version_card,
     worker_spec,
 )
+from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks

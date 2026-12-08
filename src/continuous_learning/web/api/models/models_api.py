@@ -22,7 +22,7 @@ from continuous_learning.ml import segment
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection.box_matching import ImageBoxes
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     submit_predict,
     submit_train,
     version_card,

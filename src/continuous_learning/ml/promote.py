@@ -3,8 +3,8 @@
 ``make_current`` records the choice (``ml/versions.py``) and, when the version kept its answers, queues the
 light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an image
 labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
-``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version
-was made get no answer from it; for a fine-tuned version the prediction job (``ml/finetune.py``) answers
+``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
+get no answer from it; for a fine-tuned version the prediction job (``ml/detection/finetune.py``) answers
 for them.
 
 A version of polygons and masks keeps no pixels in its answers (``ml/segment.py`` writes the masks as files of
@@ -22,8 +22,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.segment import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.project_models import require_type

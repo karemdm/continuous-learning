@@ -3,10 +3,10 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from continuous_learning.ml import derived_anomaly
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.derived import Source
+from continuous_learning.ml.detection import derived_anomaly
+from continuous_learning.ml.detection.derived import Source
 
 
 def source(family_id="ano-anomalydino", variant_id="vits14", component="dinov2", inner="vits14"):

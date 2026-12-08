@@ -7,7 +7,7 @@ from pathlib import Path
 from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
 )
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     version_card,
 )
 

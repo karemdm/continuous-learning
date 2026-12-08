@@ -9,7 +9,7 @@ from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     version_card,
 )
 from continuous_learning.ml.measure.compare_boxes import saved_threshold

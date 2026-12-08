@@ -853,7 +853,7 @@ last in import order. The order is not recomputed per label: the next learning w
      selection from the hat-matrix diagonal.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
-   set. Fine-tuning uses the same versions (`ml/finetune.py`): each training learns from the whole support
+   set. Fine-tuning uses the same versions (`ml/detection/finetune.py`): each training learns from the whole support
    (full replay), so a new version never forgets the classes of the previous ones.
 
 Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled

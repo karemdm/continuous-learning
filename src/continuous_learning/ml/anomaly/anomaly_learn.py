@@ -88,14 +88,14 @@ from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.detection.detect import licences_of
-from continuous_learning.ml.embeddings.heads import LEVELS
-from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
-from continuous_learning.ml.finetune import (
+from continuous_learning.ml.detection.finetune import (
     data_fingerprint,
     items_of,
     open_entries,
     worker_spec,
 )
+from continuous_learning.ml.embeddings.heads import LEVELS
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
