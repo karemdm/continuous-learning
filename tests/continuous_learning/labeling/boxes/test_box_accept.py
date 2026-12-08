@@ -4,7 +4,7 @@ from continuous_learning.core.errors import NoSuggestion
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
-from continuous_learning.labeling.box_accept import run_accept_likely
+from continuous_learning.labeling.boxes.box_accept import run_accept_likely
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

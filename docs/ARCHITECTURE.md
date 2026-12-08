@@ -408,7 +408,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   class of the whole image, `objects` holds boxes, polygons and masks (`kind`, `class`, `source`, geometry or
   `png`) and every operation keeps `objects`, `suggestions` and `rejected_suggestions` as it found them, so
   the other annotation types add items without a migration. `suggestions` items are typed by `kind`: `class`
-  for the class of an image and `box` for a box of a detection type (`labeling/box_review.py`).
+  for the class of an image and `box` for a box of a detection type (`labeling/boxes/box_review.py`).
 - **One block per annotation type** (3.0). The keys above (`rev`, `state`, `image_classes`, `objects`,
   `suggestions`, `rejected_suggestions`, `updated`) are the label of one type. The root of the file is the block
   of `classification` (the shape of format 1); another type has the same block under `types.<type>`
@@ -418,7 +418,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   Only a type whose label is the class of the whole image (`classification`) takes a class (set, bulk, import,
   suggestion); another gives `type_not_available`. Likewise only a type whose label is a set of boxes
   (`detection`) takes boxes.
-- **Boxes** (`detection`, `labeling/boxes.py`). A box is an item of `objects`:
+- **Boxes** (`detection`, `labeling/boxes/boxes.py`). A box is an item of `objects`:
   `{"id": "o1", "kind": "box", "class": "c003", "bbox": [x, y, w, h], "source": "human", "at": "..."}`, with
   `bbox` relative to the image (origin top left) and the class as its stable id. The client saves the whole
   list of boxes of one image at a time (`PUT .../labels/{iid}/boxes` with the `rev` of the detection block), so
@@ -429,13 +429,13 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   time and `from` while it does not change; an edit by a person keeps `human` (and `corrected`) and turns
   `confirmed` or `accepted_batch` into `corrected`; a new box takes the provenance sent (`human` by default,
   one of the four label provenances). Objects of another kind are kept as they are.
-- **Polygons and masks** (`segmentation`, `labeling/shapes.py`). An object is
+- **Polygons and masks** (`segmentation`, `labeling/shapes/shapes.py`). An object is
   a polygon (`{"kind": "polygon", "points": [[x, y], ...], "holes": [...]}`, relative vertices rounded to 1e-6)
   or a mask (`{"kind": "mask", "png": "masks/<iid>/<object id>-<hash>.png", "bbox", "area"}`), with the class
   id and provenance. The client saves every object of the image at a time (`PUT .../labels/{iid}/shapes` with
   the `rev` of the type block); a mask arrives as a PNG (base64) or a COCO run-length and is stored as a 1-bit
   PNG of the image size, one file per object, written atomically before the label JSON under a name that
-  changes with the content (`labeling/mask_files.py`); after each write the files no block of the image points
+  changes with the content (`labeling/shapes/mask_files.py`); after each write the files no block of the image points
   to are removed, and discarding the image removes its folder. A mask object sent with its id and no pixels
   keeps its file. Errors: `shape_invalid` (wrong fields for the kind, an id sent twice), `shape_degenerate`
   (fewer than three vertices left after clamping to the image, under one pixel of area, or a mask with no pixel), `mask_invalid` (a PNG or run-length that does not
@@ -543,7 +543,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   answer in `updated.via`; `reject` moves the guess to `rejected_suggestions` (never a negative). `POST
   .../suggestions/{iid}/undo` takes the last review back (`via: undo`; a removed class goes to `history`), so
   the image is pending again; it cannot give back the `seen_at` of a reference.
-- **Suggested boxes** (`labeling/box_review.py`). A detection version writes, for an image nobody labelled in the
+- **Suggested boxes** (`labeling/boxes/box_review.py`). A detection version writes, for an image nobody labelled in the
   type, one suggestion per box: `{id: "s1", kind: "box", class, bbox, score, level, model, run}`, `bbox` relative,
   `level` `likely` or `uncertain` (never shown as a number), ordered Uncertain first then by score, so the level
   the index keeps for the image is the least sure one (`Labels.suggest_boxes_many`; `rev` and the boxes never
@@ -577,13 +577,13 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `box_levels.missing_images` ("about N more images marked complete", an estimate that changes with each version)
   when it has a number; when N is more than `images_left` (the images still to label in the project) it says the
   images left probably are not enough);
-  `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/box_batch.py`).
+  `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/boxes/box_batch.py`).
   Neither reads a label of an image kept to measure.
   `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person
   checked a sample (rule of three for no wrong box, the Wilson 95% bound otherwise; `k` is rounded down, never up, so the claim is not rarer than the bound), and
   `POST .../suggestions/accept-likely` queues the light job `box_accept_likely` that accepts every Likely box of the
   scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in); one image is one write, an image that
-  cannot be written is skipped and listed with its reason (`labeling/box_accept.py`). The four routes also serve the
+  cannot be written is skipped and listed with its reason (`labeling/boxes/box_accept.py`). The four routes also serve the
   segmentation type for its masks and regions (`Labels.pending_mask_suggestions`): the sample comes as `masks`, the
   summary adds `provides_scores` of the version that suggests, the job is `mask_accept_likely`, and
   `use_as_example` is refused (see `docs/models/segmentation.md`).

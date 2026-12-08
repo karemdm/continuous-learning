@@ -14,9 +14,10 @@ from pydantic import BaseModel
 
 from continuous_learning.core.errors import DamagedFile, MaskInvalid, NoSuggestion
 from continuous_learning.labeling.labels import LabelRecord
-from continuous_learning.labeling.mask_files import resolve
-from continuous_learning.labeling.mask_review import KINDS, standing_mask_rejections
-from continuous_learning.labeling.shapes import Mask, decode_png
+from continuous_learning.labeling.shapes.geometry import Mask
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.mask_pixels import decode_png
+from continuous_learning.labeling.shapes.mask_review import KINDS, standing_mask_rejections
 from continuous_learning.ml.models import read_card
 
 

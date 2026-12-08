@@ -15,7 +15,8 @@ import numpy as np
 from PIL import Image
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.shapes import polygon_of, polygon_to_mask
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask
+from continuous_learning.labeling.shapes.shapes import polygon_of
 
 GRID = 32
 NAME = "position_prior"

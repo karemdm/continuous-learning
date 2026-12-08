@@ -1,12 +1,14 @@
 import pytest
 
 from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
-from continuous_learning.labeling.box_review import (
+from continuous_learning.labeling.boxes.box_review import (
     BoxBlock,
     box_iou,
     box_suggestions,
     checked_by,
     contradicting,
+    live_guess,
+    rejection,
     review_boxes,
     review_many,
     suggestion_rank,
@@ -328,3 +330,18 @@ def test_accepting_several_checks_at_once_keeps_every_mark_it_took_off():
     assert updated["unmarked"] == {"complete": True, "absent": []}
     back, _ = undo_boxes(after, updated, LATER)
     assert back.complete is True and len(back.suggestions) == 2
+
+
+def test_live_guess_gives_the_suggestion_of_the_kinds_or_raises():
+    block = BoxBlock((), ({"id": "s1", "kind": "box"}, {"id": "s2", "kind": "mask"}), ())
+    assert live_guess(block, "s1", ("box",)) is block.suggestions[0]
+    with pytest.raises(NoSuggestion):
+        live_guess(block, "s2", ("box",))
+
+
+def test_a_rejection_moves_the_suggestion_to_the_rejected_ones():
+    block = BoxBlock((), ({"id": "s1", "kind": "box"},), ())
+    after, updated = rejection(block, block.suggestions[0], "s1", "2026-12-08T10:00:00+00:00")
+    assert after.suggestions == ()
+    assert after.rejected_suggestions[0]["rejected_at"] == "2026-12-08T10:00:00+00:00"
+    assert updated == {"by": "human", "at": "2026-12-08T10:00:00+00:00", "via": "reject", "suggestion": "s1"}

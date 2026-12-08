@@ -3,7 +3,7 @@ import base64
 import numpy as np
 import pytest
 
-from continuous_learning.labeling.shapes import decode_png, encode_png, rle_encode
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png, rle_encode
 from continuous_learning.ml.models import write_card
 from continuous_learning.ml.versions import write_current
 

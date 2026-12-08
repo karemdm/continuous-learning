@@ -114,10 +114,10 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import ID_PATTERN, ImageRecord, Images
-from continuous_learning.labeling.box_review import (
+from continuous_learning.labeling.boxes.box_review import (
     KIND as BOX_KIND,
 )
-from continuous_learning.labeling.box_review import (
+from continuous_learning.labeling.boxes.box_review import (
     BoxBlock,
     box_suggestions,
     checked_by,
@@ -126,8 +126,8 @@ from continuous_learning.labeling.box_review import (
     undo_boxes,
     without_rejected,
 )
-from continuous_learning.labeling.box_status import STATUSES, StatusCounts, has_status, status_counts
-from continuous_learning.labeling.boxes import (
+from continuous_learning.labeling.boxes.box_status import STATUSES, StatusCounts, has_status, status_counts
+from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
     box_counts,
@@ -145,12 +145,6 @@ from continuous_learning.labeling.label_index import (
     save_cache,
     scan,
 )
-from continuous_learning.labeling.mask_answer import review_many_masks, undo_masks
-from continuous_learning.labeling.mask_files import prune, remove_image, resolve, write_mask
-from continuous_learning.labeling.mask_review import (
-    KINDS as MASK_SUGGESTION_KINDS,
-)
-from continuous_learning.labeling.mask_review import MaskGuess, mask_suggestions, without_rejected_masks
 from continuous_learning.labeling.reserve import NO_CLASS, choose_reserved, default_seed
 from continuous_learning.labeling.review import (
     ACCEPT,
@@ -172,23 +166,35 @@ from continuous_learning.labeling.review import (
     shows_suggestion,
     side_rejections,
 )
-from continuous_learning.labeling.shapes import (
-    MASK,
+from continuous_learning.labeling.shapes.geometry import (
     MASK_TO_POLYGON_TOLERANCE,
+    Mask,
+    mask_to_polygons,
+    polygon_to_mask,
+)
+from continuous_learning.labeling.shapes.mask_answer import review_many_masks, undo_masks
+from continuous_learning.labeling.shapes.mask_files import prune, remove_image, resolve, write_mask
+from continuous_learning.labeling.shapes.mask_pixels import decode_png
+from continuous_learning.labeling.shapes.mask_review import (
+    KINDS as MASK_SUGGESTION_KINDS,
+)
+from continuous_learning.labeling.shapes.mask_review import (
+    MaskGuess,
+    mask_suggestions,
+    without_rejected_masks,
+)
+from continuous_learning.labeling.shapes.shapes import (
+    MASK,
     POLYGON,
     SHAPE_KINDS,
-    Mask,
     ShapeInput,
     as_imported,
     as_reference,
     class_map,
-    decode_png,
     kept_shape,
     mask_paths,
-    mask_to_polygons,
     merge_shapes,
     polygon_of,
-    polygon_to_mask,
     shape_counts,
     shape_dataset_item,
     shape_signature,

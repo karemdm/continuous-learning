@@ -34,7 +34,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling import labels as labels_module
-from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.label_index import SAVE_EVERY, LabelEntry, LabelIndex, save_cache
 from continuous_learning.labeling.labels import (
     ACCEPTED_BATCH,
@@ -52,17 +52,11 @@ from continuous_learning.labeling.labels import (
     ensure_image_class_type,
     is_image_id,
 )
-from continuous_learning.labeling.mask_review import MaskGuess
 from continuous_learning.labeling.review import ReviewOp
-from continuous_learning.labeling.shapes import (
-    MASK,
-    POLYGON,
-    ShapeInput,
-    iou,
-    mask_name,
-    polygon_of,
-    polygon_to_mask,
-)
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask
+from continuous_learning.labeling.shapes.mask_pixels import iou, mask_name
+from continuous_learning.labeling.shapes.mask_review import MaskGuess
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput, polygon_of
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

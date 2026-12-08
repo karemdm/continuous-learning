@@ -63,17 +63,9 @@ from continuous_learning.data.box_formats import (
     number,
     pixels,
 )
-from continuous_learning.labeling.shapes import (
-    MASK,
-    Mask,
-    Ring,
-    class_map,
-    decode_png,
-    mask_to_polygons,
-    rasterize,
-    ring_area,
-    rle_encode,
-)
+from continuous_learning.labeling.shapes.geometry import Mask, Ring, mask_to_polygons, rasterize, ring_area
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_encode
+from continuous_learning.labeling.shapes.shapes import MASK, class_map
 from continuous_learning.projects.projects import ProjectClass
 
 COCO = "coco"

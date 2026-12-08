@@ -27,9 +27,16 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.box_review import SUGGESTION_PREFIX, suggestion_rank
-from continuous_learning.labeling.mask_files import relative_path, resolve
-from continuous_learning.labeling.shapes import Mask, decode_png, encode_png, iou, mask_extent, mask_name
+from continuous_learning.labeling.boxes.box_review import SUGGESTION_PREFIX, suggestion_rank
+from continuous_learning.labeling.shapes.geometry import Mask
+from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
+from continuous_learning.labeling.shapes.mask_pixels import (
+    decode_png,
+    encode_png,
+    iou,
+    mask_extent,
+    mask_name,
+)
 
 KIND_MASK = "mask"
 KIND_REGION = "region"

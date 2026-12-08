@@ -15,7 +15,7 @@ from continuous_learning.data.importing.mask_import import (
     values_found,
 )
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes import MASK
+from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

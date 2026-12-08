@@ -39,18 +39,10 @@ from continuous_learning.data.shape_formats import (
     yolo_lines,
 )
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.mask_files import resolve
-from continuous_learning.labeling.shapes import (
-    MASK,
-    POLYGON,
-    decode_png,
-    encode_png,
-    iou,
-    polygon_of,
-    polygon_to_mask,
-    rasterize,
-    rle_encode,
-)
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask, rasterize
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png, iou, rle_encode
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import ProjectClass, Projects
 

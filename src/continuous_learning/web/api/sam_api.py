@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import ImageNotFound, InvalidRequest, SamNotPrepared
 from continuous_learning.core.scheduler import Job, Scheduler
-from continuous_learning.labeling.shapes import MASK_BYTES_MAX, decode_png, mask_to_polygons
+from continuous_learning.labeling.shapes.geometry import mask_to_polygons
+from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png
 from continuous_learning.ml.bench import INTERACTIVE_FAMILIES, measured
 from continuous_learning.ml.components import Component, Components, check_installed
 from continuous_learning.ml.devices import AUTO, DeviceProbe, resolve_device

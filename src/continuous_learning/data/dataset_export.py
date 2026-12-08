@@ -89,8 +89,8 @@ from continuous_learning.labeling.labels import (
     ensure_image_class_type,
     ensure_shape_type,
 )
-from continuous_learning.labeling.mask_files import resolve
-from continuous_learning.labeling.shapes import MASK, POLYGON, polygon_of
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.projects import (
     CLASSIFICATION,
     Project,

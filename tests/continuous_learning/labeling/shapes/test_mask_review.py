@@ -1,6 +1,7 @@
 import numpy as np
 
-from continuous_learning.labeling.mask_review import (
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png
+from continuous_learning.labeling.shapes.mask_review import (
     KIND_MASK,
     KIND_REGION,
     MaskGuess,
@@ -9,7 +10,6 @@ from continuous_learning.labeling.mask_review import (
     standing_mask_rejections,
     without_rejected_masks,
 )
-from continuous_learning.labeling.shapes import decode_png, encode_png
 
 
 def block(top, left, bottom, right):

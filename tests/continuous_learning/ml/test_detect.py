@@ -21,7 +21,7 @@ from continuous_learning.core.errors import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
-from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.label_index import LabelEntry
 from continuous_learning.labeling.labels import HUMAN, Labels
 from continuous_learning.labeling.review import ReviewOp

@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from continuous_learning.labeling.box_status import (
+from continuous_learning.labeling.boxes.box_status import (
     COMPLETE,
     IN_PROGRESS,
     NO_OBJECT,

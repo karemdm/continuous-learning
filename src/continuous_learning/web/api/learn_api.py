@@ -25,9 +25,19 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.box_accept import ACCEPT_LIKELY, ACCEPT_LIKELY_MASKS, run_accept_likely
-from continuous_learning.labeling.box_batch import SAMPLE_DEFAULT, SAMPLE_MAX, error_bound, sample, summarize
-from continuous_learning.labeling.box_review import standing_rejections
+from continuous_learning.labeling.boxes.box_accept import (
+    ACCEPT_LIKELY,
+    ACCEPT_LIKELY_MASKS,
+    run_accept_likely,
+)
+from continuous_learning.labeling.boxes.box_batch import (
+    SAMPLE_DEFAULT,
+    SAMPLE_MAX,
+    error_bound,
+    sample,
+    summarize,
+)
+from continuous_learning.labeling.boxes.box_review import standing_rejections
 from continuous_learning.labeling.labels import (
     BOX_TYPES,
     CLASSIFIER_TYPES,

@@ -1,0 +1,1 @@
+- Internal: the boxes and shapes modules of the labels live in `labeling/boxes` and `labeling/shapes`; the shapes module is split into geometry, mask pixels and shapes, and the two long review functions share their helpers (#952).

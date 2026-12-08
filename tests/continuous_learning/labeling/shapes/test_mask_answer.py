@@ -8,15 +8,15 @@ from continuous_learning.core.errors import (
     NothingToUndo,
     ShapeDegenerate,
 )
-from continuous_learning.labeling.box_review import BoxBlock
-from continuous_learning.labeling.mask_answer import (
+from continuous_learning.labeling.boxes.box_review import BoxBlock
+from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.shapes.mask_answer import (
     PARTS_MAX,
     pieces_of,
     review_many_masks,
     review_mask,
     undo_masks,
 )
-from continuous_learning.labeling.review import ReviewOp
 
 STAMP = "2026-12-06T10:00:00+00:00"
 SHAPE = (12, 12)

@@ -38,12 +38,12 @@ and ``updated.unmarked`` keeps what it took off so the undo puts it back; reject
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes import BOX, DIGITS, box_json, next_id
+from continuous_learning.labeling.boxes.boxes import BOX, DIGITS, box_json, next_id
 from continuous_learning.labeling.review import ACCEPT, CORRECT, LIKELY, REJECT, UNCERTAIN, UNDO, ReviewOp
 
 KIND = "box"
@@ -250,6 +250,46 @@ def moved_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
     )
 
 
+def live_guess(block: BoxBlock, suggestion_id: str, kinds: Collection[str]) -> JsonObject:
+    """Give the live suggestion of one of these kinds with this id.
+
+    Args:
+        block: the annotation block of the image.
+        suggestion_id: the id of the suggestion a person answers.
+        kinds: the kinds of suggestion this review answers.
+
+    Returns:
+        The suggestion.
+
+    Raises:
+        NoSuggestion: if the image has no live suggestion of those kinds with that id.
+    """
+    for item in block.suggestions:
+        if item.get("id") == suggestion_id and item.get("kind") in kinds:
+            return item
+    raise NoSuggestion(suggestion_id)
+
+
+def rejection(
+    block: BoxBlock, guess: JsonObject, suggestion_id: str, stamp: str
+) -> tuple[BoxBlock, JsonObject]:
+    """Reject a suggestion: it leaves the live ones and joins the rejected ones.
+
+    Args:
+        block: the annotation block before the answer.
+        guess: the suggestion being rejected (one of ``block.suggestions``).
+        suggestion_id: its id.
+        stamp: the time of the write.
+
+    Returns:
+        The block after the rejection and its ``updated`` (``{by, at, via, suggestion}``).
+    """
+    left = tuple(item for item in block.suggestions if item is not guess)
+    rejected = (*block.rejected_suggestions, {**guess, "rejected_at": stamp})[-HISTORY_MAX:]
+    updated: JsonObject = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": suggestion_id}
+    return replace(block, suggestions=left, rejected_suggestions=rejected), updated
+
+
 def review_boxes(
     block: BoxBlock, op: ReviewOp, batch: bool, stamp: str, use_as_example: bool = False
 ) -> tuple[BoxBlock, JsonObject]:
@@ -282,21 +322,10 @@ def review_boxes(
         raise InvalidRequest("use_as_example")
     if op.bbox is not None and (batch or op.action == REJECT):
         raise InvalidRequest("bbox")
-    guess = next(
-        (
-            item
-            for item in block.suggestions
-            if item.get("id") == op.suggestion_id and item.get("kind") == KIND
-        ),
-        None,
-    )
-    if guess is None:
-        raise NoSuggestion(op.suggestion_id)
+    guess = live_guess(block, op.suggestion_id, (KIND,))
     left = tuple(item for item in block.suggestions if item is not guess)
     if op.action == REJECT:
-        rejected = (*block.rejected_suggestions, {**guess, "rejected_at": stamp})[-HISTORY_MAX:]
-        updated: JsonObject = {"by": HUMAN, "at": stamp, "via": REJECT, "suggestion": op.suggestion_id}
-        return replace(block, suggestions=left, rejected_suggestions=rejected), updated
+        return rejection(block, guess, op.suggestion_id, stamp)
     suggested = str(guess.get("class") or "")
     original: tuple[float, ...] = tuple(float(value) for value in guess["bbox"])
     bbox: tuple[float, ...] = original if op.bbox is None else moved_bbox(op.bbox)
@@ -324,7 +353,7 @@ def review_boxes(
         if use_as_example:
             added[USE_AS_EXAMPLE] = True
     added["from"] = origin_of(guess)
-    updated = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
+    updated: JsonObject = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
     if unmarked["complete"] or unmarked["absent"]:
         updated[UNMARKED] = unmarked
     return replace(block, objects=(*block.objects, added), suggestions=left), updated

@@ -28,8 +28,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import ImageNotFound, InvalidRequest, MaskInvalid, ShapeInvalid
-from continuous_learning.labeling.box_status import StatusCounts
-from continuous_learning.labeling.boxes import BoxInput
+from continuous_learning.labeling.boxes.box_status import StatusCounts
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.labels import (
     CONFIRMED,
     CORRECTED,
@@ -43,18 +43,9 @@ from continuous_learning.labeling.labels import (
 )
 from continuous_learning.labeling.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.review import ReviewCounts
-from continuous_learning.labeling.shapes import (
-    HOLES_MAX,
-    MASK_BYTES_MAX,
-    MASK_TO_POLYGON_TOLERANCE,
-    POINTS_MAX,
-    POLYGON,
-    TOLERANCE_MAX,
-    Mask,
-    ShapeInput,
-    decode_png,
-    rle_decode,
-)
+from continuous_learning.labeling.shapes.geometry import MASK_TO_POLYGON_TOLERANCE, POINTS_MAX, Mask
+from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png, rle_decode
+from continuous_learning.labeling.shapes.shapes import HOLES_MAX, POLYGON, TOLERANCE_MAX, ShapeInput
 from continuous_learning.ml.versions import suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict, TasksDep

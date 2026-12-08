@@ -15,8 +15,8 @@ the COCO evaluation, so the numbers can be compared with any other tool that fol
   0.50, 0.55 ... 0.95.
 
 Boxes are ``[x, y, width, height]`` in any unit (IoU does not change with the scale of each axis), as in
-``labeling/boxes.py``. The recall points are ``i / 100`` (not ``linspace``), so a recall that is exactly a
-point is never missed by rounding.
+``labeling/boxes/boxes.py``. The recall points are ``i / 100`` (not ``linspace``), so a recall that is
+exactly a point is never missed by rounding.
 """
 
 from collections.abc import Sequence
