@@ -1,0 +1,51 @@
+{
+  "component_version": 1,
+  "id": "tips",
+  "kind": "backbone",
+  "name": {"pt": "TIPS", "en": "TIPS"},
+  "extra": "ml",
+  "requires": ["torch"],
+  "worker": "../workers/backbone.py",
+  "licence": {"code": "Apache-2.0", "weights": "Apache-2.0", "source": "https://github.com/google-deepmind/tips", "verified": true},
+  "preprocessing": {"decode_mode": "rgb8_exif", "resize": "squash", "interpolation": "bilinear", "size": 448, "sizes": [224, 448], "multiple_of": 14, "mean": [0.0, 0.0, 0.0], "std": [1.0, 1.0, 1.0]},
+  "output": {"token": "cls", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "tipsv1-s14",
+      "alias": "tips-s",
+      "label": "TIPS S/14",
+      "model": "vit_small",
+      "dim": 384,
+      "params_m": 22,
+      "default_for": ["cpu", "mps"],
+      "config": {"loader": "tips", "tips_model": "vit_small", "grid": 32},
+      "batch": {"cpu": 4, "mps": 8, "cuda": 32},
+      "weights": {"file": "tips_oss_s14_highres_distilled_vision.npz", "direct": "https://storage.googleapis.com/tips_data/v1_0/checkpoints/pytorch/tips_oss_s14_highres_distilled_vision.npz", "sha256": "bd130bae67fc7fbc201b3161b741ed4a52022c5f3b875ce3247101a4433faa5e", "bytes": 87746196, "licence": "Apache-2.0"}
+    },
+    {
+      "id": "tipsv2-b14",
+      "alias": "tipsv2-b",
+      "label": "TIPSv2 B/14",
+      "model": "vit_base",
+      "dim": 768,
+      "params_m": 86,
+      "default_for": [],
+      "config": {"loader": "tips", "tips_model": "vit_base", "grid": 32},
+      "batch": {"cpu": 2, "mps": 4, "cuda": 16},
+      "weights": {"file": "tips_v2_oss_b14_vision.npz", "direct": "https://storage.googleapis.com/tips_data/v2_0/checkpoints/pytorch/tips_v2_oss_b14_vision.npz", "sha256": "3cb3d9ce3509898e16bfed69ab2cbd5f303c35c9bc242a2a90c8799b393b23e6", "bytes": 345313428, "licence": "Apache-2.0"}
+    },
+    {
+      "id": "tipsv2-l14",
+      "alias": "tipsv2-l",
+      "label": "TIPSv2 L/14",
+      "model": "vit_large",
+      "dim": 1024,
+      "params_m": 303,
+      "default_for": ["cuda"],
+      "config": {"loader": "tips", "tips_model": "vit_large", "grid": 32},
+      "batch": {"cpu": 1, "mps": 2, "cuda": 8},
+      "weights": {"file": "tips_v2_oss_l14_vision.npz", "direct": "https://storage.googleapis.com/tips_data/v2_0/checkpoints/pytorch/tips_v2_oss_l14_vision.npz", "sha256": "46e5ac008f02191020b3fe908a60c2d237268b43a864251af2f5354058d3cd77", "bytes": 1216160276, "licence": "Apache-2.0"}
+    }
+  ]
+}

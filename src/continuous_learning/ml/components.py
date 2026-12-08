@@ -57,6 +57,7 @@ DIRECT_HOSTS = (  # the only hosts, besides the hub, a file comes from
     "https://download.pytorch.org/models/",
     "https://github.com/open-edge-platform/anomalib/releases/download/",
     "https://s3.amazonaws.com/fast-ai-imageclas/",
+    "https://storage.googleapis.com/tips_data/",
 )
 HEX64 = 64
 FP_LENGTH = 16  # hex digits of the extractor fingerprint

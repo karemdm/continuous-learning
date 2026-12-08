@@ -182,6 +182,7 @@ def test_list_get_and_requires():
         "cls-memory-pe",
         "cls-memory-siglip2",
         "cls-memory-timm",
+        "cls-memory-tips",
         "fake-memory",
     ]
     finetune = catalogue.get("cls-finetune-timm")
@@ -428,6 +429,21 @@ def test_the_bioclip_memory_family_is_experimental_never_recommended_and_needs_o
     assert [(item["id"], item["component_variant"]) for item in family.variants] == [
         ("bioclip-vitb16", "bioclip:bioclip-vitb16"),
         ("bioclip2-vitl14", "bioclip:bioclip2-vitl14"),
+    ]
+    assert family.worker == dinov2.worker
+
+
+def test_the_tips_memory_family_is_experimental_and_never_recommended():
+    dinov2 = load_manifest(FAMILIES_DIR / "cls-memory-dinov2")
+    family = load_manifest(FAMILIES_DIR / "cls-memory-tips")
+    assert (family.functionality, family.approach, family.artefact) == ("classification", "memory", "head")
+    assert family.components == ("tips",) and family.licence["weights"] == "Apache-2.0"
+    assert family.maturity == "experimental" and family.recommended_for == ()
+    assert family.operations == dinov2.operations and family.params == dinov2.params
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("tipsv1-s14", "tips:tipsv1-s14"),
+        ("tipsv2-b14", "tips:tipsv2-b14"),
+        ("tipsv2-l14", "tips:tipsv2-l14"),
     ]
     assert family.worker == dinov2.worker
 

@@ -19,6 +19,7 @@ from continuous_learning.ml.devices import Device, Probe
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"
 BIOCLIP = COMPONENTS_DIR / "bioclip.json"
+TIPS = COMPONENTS_DIR / "tips.json"
 DINOV3 = COMPONENTS_DIR / "dinov3.json"
 PE = COMPONENTS_DIR / "pe.json"
 CONVNEXT = COMPONENTS_DIR / "convnext.json"
@@ -97,6 +98,27 @@ def test_the_in_tree_bioclip_is_two_open_clip_towers_pinned_by_commit():
         assert len(variant.weights.revision) == 40 and len(variant.weights.sha256) == 64
     assert (small.dim, large.dim) == (512, 768)
     assert small.weights.file.endswith(".bin") and large.weights.file.endswith(".safetensors")
+
+
+def test_the_in_tree_tips_is_three_vision_only_checkpoints_from_the_official_bucket():
+    component = load_component(TIPS)
+    assert (
+        component.id == "tips" and component.output["token"] == "cls" and component.near_duplicates is False
+    )
+    assert component.preprocessing["mean"] == [0.0, 0.0, 0.0] and component.preprocessing["std"] == [
+        1.0,
+        1.0,
+        1.0,
+    ]
+    assert component.size_of(None) == 448 and component.size_of(224) == 224
+    small, large = component.variant("tipsv1-s14"), component.variant("tipsv2-l14")
+    assert component.default_variant("cpu") is small and component.default_variant("cuda") is large
+    assert [item.dim for item in component.variants] == [384, 768, 1024]
+    for variant in component.variants:
+        assert component.variant_config(variant)["loader"] == "tips"
+        assert variant.weights is not None and variant.weights.licence == "Apache-2.0"
+        assert variant.weights.url("https://hub").startswith("https://storage.googleapis.com/tips_data/")
+        assert variant.weights.file.endswith("_vision.npz") and len(variant.weights.sha256) == 64
 
 
 def test_the_in_tree_cnns_are_pinned_imagenet_networks_run_by_the_backbone_worker():

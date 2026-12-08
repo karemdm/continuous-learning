@@ -49,6 +49,7 @@ DISTANCE_K = 3  # the nearest examples of the distance of "Don't know" (``heads.
 POOLS = {"cls": "token", "map": "map", "avg": "avg"}
 DEFAULT_TOKEN = "cls"  # a spec written before the token was passed
 OPEN_CLIP = "open_clip"  # ``config.loader`` of a variant built with OpenCLIP instead of timm
+TIPS = "tips"  # ``config.loader`` of a variant built from ``_tips.py`` instead of timm
 VIT_PREFIX = "vit_"  # timm names of the vision transformers (built for the input size of the job)
 
 
@@ -206,6 +207,12 @@ class Family:
         if self.config.get("loader") == OPEN_CLIP:  # the image tower of an OpenCLIP network (BioCLIP)
             tower = importlib.import_module("_openclip").build_image_tower(
                 str(self.config["openclip_model"]), weights
+            )
+            self.model = tower.to(self.device)
+            return time.perf_counter() - started
+        if self.config.get("loader") == TIPS:  # the image tower of TIPS, from its own module
+            tower = importlib.import_module("_tips").build_image_tower(
+                str(self.config["tips_model"]), int(self.config["grid"]), weights
             )
             self.model = tower.to(self.device)
             return time.perf_counter() - started

@@ -1,0 +1,1 @@
+- TIPS memory family (#437): `cls-memory-tips` learns from examples on the image tower of TIPS S/14 (the default on CPU) or TIPSv2 B/14 and L/14 (L/14 the default on CUDA), Apache-2.0, experimental. The architecture is a compact copy in the backbone worker, the weights are the authors' vision-only checkpoints, and no remote code is run.
