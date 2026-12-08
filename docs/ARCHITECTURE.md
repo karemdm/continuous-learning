@@ -1180,9 +1180,9 @@ i18n/pt.json en.json   (in the package root, not under web/)
   share; pure geometry in `polygon-geometry.js`), the session in shapes mode
   (`PUT .../shapes`, a mask sent without its pixels keeps its file) and the words of `shape-words.js` ("shape"
   where boxes say "box"). The brush and the eraser live in the same editor: `shapes/mask-brush.js` (strokes, the ring,
-  the keyboard pen, the option strip), `shapes/mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
+  the keyboard pen, the option strip; its parts are the `brush-*.js` modules around one state object), `shapes/mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
   read into bits, the PNG of a save) and the pure `shapes/mask-pixels.js` (bits on a working grid of at most 4096 × 4096,
-  stamping, hole and outline fills, the full-size PNG pixels). The session asks the editor for the PNG of each mask
+  stamping, hole and outline fills, the full-size PNG pixels). Click-to-segment (`shapes/mask-sam.js`, parts `sam-*.js`) and the review of mask suggestions (`shapes/mask-review.js`, parts `review-*.js`) are split the same way. The session asks the editor for the PNG of each mask
   whose pixels changed since the last save and waits 800 ms after the last stroke.
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
   while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
