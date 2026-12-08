@@ -151,6 +151,8 @@
   },
   "maturity": "experimental",
   "group": "other",
-  "recommended_for": [],
+  "recommended_for": [
+    "cuda"
+  ],
   "worker": "../../workers/seggpt_regions.py"
 }
