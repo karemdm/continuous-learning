@@ -1,0 +1,1 @@
+- Anomaly: new family `ano-efficientad` (EfficientAD): a student network is trained per project to reproduce a frozen teacher and an autoencoder, and the patches where it disagrees are the defects; weights and the Imagenette penalty images are downloaded with consent and pinned by SHA-256, and a component file can now name the address of a file that is not on the hub (#494).

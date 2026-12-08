@@ -1,0 +1,55 @@
+{
+  "manifest_version": 1,
+  "id": "ano-efficientad",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "EfficientAD", "en": "EfficientAD"},
+  "summary": {
+    "pt": "Aprende como é o normal só com imagens Normal: uma rede pequena aluna aprende a repetir a descrição de uma rede professora já treinada, e uma rede que reconstrói a imagem pega erros de lógica; onde a aluna discorda, o pedaço é marcado como diferente. É treinada para cada projeto e rápida ao julgar cada imagem.",
+    "en": "Learns what normal looks like from Normal images alone: a small student network learns to repeat the description of an already trained teacher network, and a network that rebuilds the image catches logical errors; where the student disagrees, the piece is marked as different. It is trained for each project and fast to judge each image."
+  },
+  "extra": "ml",
+  "requires": ["torch"],
+  "components": ["efficientad", "imagenette"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/open-edge-platform/anomalib",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["normal_images"], "min_per_class": 10, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "small", "component_variant": "efficientad:small", "extra_components": ["imagenette:160"],
+     "label": "EfficientAD-S", "params_m": 1.0, "default_for": ["cpu", "cuda", "mps"]},
+    {"id": "medium", "component_variant": "efficientad:medium", "extra_components": ["imagenette:160"],
+     "label": "EfficientAD-M", "params_m": 7.0, "default_for": []}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "steps": {
+        "type": "integer", "minimum": 100, "maximum": 70000, "default": 2000,
+        "x-label": {"pt": "Passos de treino", "en": "Training steps"},
+        "x-help": {
+          "pt": "Quantas vezes a rede aluna se corrige, uma imagem por passo. Mais passos separam melhor o normal do defeito e demoram mais; 70000 é o do artigo.",
+          "en": "How many times the student network corrects itself, one image per step. More steps separate normal from defect better and take longer; 70000 is the paper's."
+        }
+      }
+    }
+  },
+  "maturity": "practical",
+  "group": "cnn",
+  "recommended_for": [],
+  "worker": "../../workers/efficientad.py"
+}

@@ -12,6 +12,7 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 | `ano-anomalydino` | k-NN of DINOv2 patches against a bank of normal patches; top-1% aggregation; foreground mask | Apache-2.0 (method repo and DINOv2) [Fact]; own implementation validated against Anomalib | DINOv2 ViT-S/14 (best on simple scenes), ViT-B/14 (complex scenes) | good at 448 / good | 448 or 672 | backbone; bank stays NumPy | proven: MVTec AD 1-shot I-AUROC 96.5 / 96.6 at 448 / 672 [Fact]; ours 94.8 at 448 (below) | available |
 | `ano-patchcore` | k-NN of WideResNet-50-2 patches (layers 2 and 3) against a greedy coreset of the Normal patches; Euclidean distance; image score is the largest patch score | Apache-2.0 (Anomalib and [patchcore-inspection](https://github.com/amazon-science/patchcore-inspection)) [Fact]; own implementation validated against Anomalib; backbone BSD-3-Clause, trained on ImageNet-1k, whose data terms are research oriented, so the weights are research and non-commercial use [Verify] | WideResNet-50-2 (`wrn50`, timm `wide_resnet50_2.tv_in1k`, 276 MB, pinned commit and SHA-256) | good / good | 224, 256 (default) or 320 | backbone; bank stays NumPy | practical: MVTec AD I-AUROC up to 99.6 with many normals, 83.4 at 1 shot [Fact: AnomalyDINO Tab. 2] | available |
 | `ano-padim` | One Gaussian (mean and covariance) per position of the patch grid on ResNet features of layers 1 to 3; Mahalanobis distance; image score is the largest patch score | Apache-2.0 (Anomalib) [Fact]; own implementation validated against Anomalib; backbones Apache-2.0 (ResNet-18) and BSD-3-Clause (WideResNet-50-2), trained on ImageNet-1k, whose data terms are research oriented, so the weights are research and non-commercial use [Verify] | ResNet-18 (`resnet18`, component variant `r18`, timm `resnet18.a1_in1k`, 47 MB), WideResNet-50-2 (`wrn50`, 276 MB), pinned commits and SHA-256 | good / good | 224 or 256 (default) | backbone; bank stays NumPy | practical: needs aligned images (same pose and framing) [Fact: docs table]; weaker on non-aligned objects [Estimate] | available |
+| `ano-efficientad` | A student network is trained per project to reproduce a frozen teacher (a patch description network) on the Normal images, plus an autoencoder for logical anomalies; the map is where the student disagrees with the teacher or the autoencoder; image score is the largest value | Apache-2.0 (Anomalib and the [EfficientAD repository](https://github.com/nelson1425/EfficientAD)) [Fact]; own implementation validated against Anomalib; teacher weights Apache-2.0 (Anomalib release asset, distilled from a network trained on ImageNet, whose data terms are research oriented, so the weights are research and non-commercial use [Verify]); penalty images from Imagenette (Apache-2.0, a subset of ImageNet) | EfficientAD-S (`small`, default) and EfficientAD-M (`medium`), 40 MB zip of teachers and 99 MB Imagenette archive, both pinned by SHA-256 | slow, warned / good | 256 | the networks stay in `bank.npz` | practical: very fast per image in the paper's GPU setting [Fact: claim of the paper] | available |
 
 Parameters: `variant`, `resolution` (448 default; `ano-patchcore`: 256), `k` (1), `aggregation` (`top1pct`),
 `foreground_mask` (on), `features` (`ano-padim`, 100), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
@@ -225,3 +226,24 @@ framing); with a moving object or a changing pose it does worse than `ano-patchc
 leave-one-out score of a Normal image leaves out its whole physical part exactly, by subtracting its sums from the
 total. The artefact (`bank.npz`) holds a `features` x `features` matrix per position, so it grows with the square of
 `features` and with the grid. Worker: `ml/workers/padim.py`, Gaussian in `ml/workers/_gaussian.py`.
+
+## `ano-efficientad`
+
+EfficientAD is the only family of the anomaly type that trains a network for each project. A frozen teacher (a patch
+description network with the weights of the authors, 384 channels on a 64 x 64 grid for a 256 x 256 image) describes
+every patch; a student of the same shape, with twice the channels, is trained on the Normal images to reproduce the
+teacher (its first half) and an autoencoder (its second half), and the autoencoder is trained to reproduce the
+teacher through a bottleneck, which catches logical errors the student, which sees only small patches, cannot. Each
+step uses one Normal image and one penalty image from Imagenette, on which the student is pushed away from the
+teacher so it does not imitate the teacher outside the Normal images; the loss on the Normal image is taken on its
+hardest patches (the 0.1% farthest from the teacher). The map is the mean of the student's distance to the teacher
+and of its distance to the autoencoder, each put on a scale given by the 90th and 99.5th percentiles of the maps of
+images left out of the training; the image scores its largest value.
+
+The images left out are whole near-duplicate groups (about a fifth of the Normal images, at least one group when
+there are two groups or more): they give the scale and, as the Normal images were not trained on, the scores the
+threshold is chosen from. It needs about 10 Normal images; with fewer, or a single group, every Normal image is
+trained on and no threshold can be chosen from them. Training is slow on a CPU and the parameter `steps` (2000 by
+default; the paper uses 70000) sets how long it takes. The teacher zip and the Imagenette archive are downloaded
+with consent and checked against their pinned SHA-256 (`url` in the component files); no GPU is required.
+Worker: `ml/workers/efficientad.py`, networks in `ml/workers/_efficientad.py`.

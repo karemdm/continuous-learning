@@ -4,6 +4,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -26,6 +27,7 @@ from continuous_learning.ml.anomaly_learn import (
     NEED_NORMAL_FOR_SUGGESTIONS,
     bank_ids,
     choose,
+    component_spec,
     defect_class_of,
     folders_are_parts,
     guess_of,
@@ -39,6 +41,7 @@ from continuous_learning.ml.anomaly_learn import (
     submit_learn,
 )
 from continuous_learning.ml.compare_anomaly import read_reference_scores
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards, version_dir, write_card
@@ -263,6 +266,18 @@ def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(
         )
     with pytest.raises(FamilyNotTrainable):
         choose(kit.families, kit.devices, kit.components, "cls-memory-dinov2")
+
+
+def test_the_component_spec_carries_the_cached_files_of_the_extra_components():
+    teacher = Components().get("efficientad")
+    penalty = Components().get("imagenette")
+    choice = SimpleNamespace(component=teacher, component_variant=teacher.variant("small"))
+    plain = component_spec(Path("teacher.zip"), choice)
+    assert (
+        "extras" not in plain and plain["weights"] == str(Path("teacher.zip")) and plain["model"] == "small"
+    )
+    named = component_spec(Path("teacher.zip"), choice, {penalty.id: Path("penalty.tgz")})
+    assert named["extras"] == {"imagenette": str(Path("penalty.tgz"))}
 
 
 def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):

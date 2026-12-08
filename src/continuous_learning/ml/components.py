@@ -38,7 +38,7 @@ COMPONENT_VERSION = 1
 # a backbone gives one vector per image; a segmenter (SAM 2.1) gives an image embedding that a decoder turns
 # into masks from prompts; a detector is a whole pretrained detection network a family fine-tunes (RF-DETR) or
 # matches by example (OWLv2)
-KINDS = frozenset({"backbone", "segmenter", "detector"})
+KINDS = frozenset({"backbone", "segmenter", "detector", "dataset"})  # a dataset: images a family needs
 DECODE_MODES = frozenset(
     {"rgb8_exif"}
 )  # 8-bit RGB after the EXIF orientation (grey images repeat the channel)
@@ -53,7 +53,11 @@ TOKENS = frozenset({"cls", "map", "avg", "features", "boxes"})
 NORMALISATIONS = frozenset({"l2", "none"})
 DTYPES = frozenset({"float32"})
 HEX40 = 40
-DIRECT_HOSTS = ("https://download.pytorch.org/models/",)  # the only hosts, besides the hub, a file comes from
+DIRECT_HOSTS = (  # the only hosts, besides the hub, a file comes from
+    "https://download.pytorch.org/models/",
+    "https://github.com/open-edge-platform/anomalib/releases/download/",
+    "https://s3.amazonaws.com/fast-ai-imageclas/",
+)
 HEX64 = 64
 FP_LENGTH = 16  # hex digits of the extractor fingerprint
 
