@@ -1,0 +1,62 @@
+{
+  "manifest_version": 1,
+  "id": "ano-musc",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "MuSc", "en": "MuSc"},
+  "summary": {
+    "pt": "Acha o que foge do normal sem nenhum rótulo: o DINOv2 descreve cada pedaço e cada imagem é comparada com as outras imagens do conjunto; um pedaço normal tem parecidos na maioria delas, um defeito quase não tem. Funciona antes de rotular qualquer imagem Normal e supõe que a maioria das imagens é normal. Nunca é um veredito, só uma ordem para olhar. Experimental.",
+    "en": "Finds what departs from normal with no label at all: DINOv2 describes every piece and each image is compared with the other images of the set; a normal piece has look-alikes in most of them, a defect hardly any. It works before any Normal image is labelled and assumes most images are normal. It is never a verdict, only an order to look in. Experimental."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2"],
+  "licence": {
+    "code": "MIT (a commercial licence is offered by the authors)",
+    "weights": "Apache-2.0",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/HUST-SLOW/MuSc",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["normal_images"], "min_per_class": 0, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "vits14", "label": "ViT-S/14", "params_m": 22, "default_for": ["cpu"]},
+    {"id": "vitb14", "label": "ViT-B/14", "params_m": 86, "default_for": ["cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [224, 448], "default": 224,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 448 acha defeitos menores e custa várias vezes o tempo e a memória.",
+          "en": "Side of the image the network sees. 448 finds smaller defects and takes several times the time and memory."
+        }
+      },
+      "closest_share": {
+        "type": "number", "minimum": 0.02, "maximum": 1.0, "default": 0.1,
+        "x-label": {"pt": "Imagens mais parecidas", "en": "Most similar images"},
+        "x-help": {
+          "pt": "Que parte das outras imagens entra na comparação de cada pedaço: as que mais se parecem com ele. Menos é mais exigente; com poucas imagens vale pelo menos uma.",
+          "en": "Which share of the other images joins the comparison of each piece: the ones that look most like it. Less is stricter; with few images at least one counts."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "recommended_for": [],
+  "worker": "../../workers/musc.py"
+}
