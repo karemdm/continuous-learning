@@ -1,0 +1,1 @@
+- FROST regions family (#497): `sem-matching-frost` compares each class with the rest by a density ratio on frozen DINOv3 patches, with no training (ViT-S/16 on CPU, ViT-L/16 on GPU, experimental; an own, simpler version of the method). The `dinov3` component gains the ViT-L/16 weights.

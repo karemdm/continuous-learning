@@ -41,6 +41,24 @@
         "bytes": 86362376,
         "licence": "dinov3-license"
       }
+    },
+    {
+      "id": "vitl16",
+      "alias": "dinov3-l",
+      "label": "ViT-L/16",
+      "model": "vit_large_patch16_dinov3.lvd1689m",
+      "dim": 1024,
+      "params_m": 303,
+      "default_for": [],
+      "batch": {"cpu": 2, "mps": 4, "cuda": 16},
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "timm/vit_large_patch16_dinov3.lvd1689m",
+        "revision": "30c1109559f65dea34316b0d4842d35c5771fe11",
+        "sha256": "45172f209c9583c40538afc26b60a07033e6fcc2e8c30228338e6b2e932e7941",
+        "bytes": 1212347640,
+        "licence": "dinov3-license"
+      }
     }
   ]
 }

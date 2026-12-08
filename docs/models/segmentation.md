@@ -105,11 +105,12 @@ Data.
 | `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | no | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
 | `sem-matching-patchknn` | k-NN of each patch against the labelled patches of the masks (a bank), on the same frozen DINOv2 patches; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448, 672; patch label = mask fraction | no | proven (k-NN on DINOv2 patches) | available |
 | `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
+| `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
 | `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | experimental | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | available | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -154,6 +155,20 @@ DINOv3, under the DINOv3 License (custom, accepted for this non-commercial tool 
 `dinov3-license`); the family is never the recommended one and is slow on CPU. Compare it with `sem-memory-dense` on
 the same images in Evaluate. Method and limits: the
 [card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md).
+
+### The family `sem-matching-frost` (available, experimental)
+
+A third training-free alternative on DINOv3 patches, with the same patch labels, patch cache and `region_probs` as
+`sem-memory-dense`. Each class is compared with everything else: the tokens are put on the unit sphere, the
+directions that only carry position are projected out, a within-class covariance whitens them, and a von
+Mises-Fisher kernel density estimate of the class and of the rest gives each patch the log of their ratio (above
+zero it is the class); the bandwidth is the one with the best leave-one-out margin on the support, and the ratio is
+smoothed over the grid with the similarity of tokens and colours. It is an own, simpler version of the FROST method
+(no flip augmentation of the support, no candidate gate), and it uses 448 or 672 px instead of the 1024 px of the
+paper, so what it gives is not the result of the paper. The weights are the ungated timm copies of DINOv3 under the
+DINOv3 License (custom, recorded in the card as `dinov3-license`); ViT-S/16 is the CPU default and ViT-L/16 the one
+for a GPU. The family is never the recommended one. Compare it with `sem-memory-dense` and `sem-matching-patchknn` on
+the same images in Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md).
 
 ### The family `sem-matching-seggpt` (available, experimental)
 
