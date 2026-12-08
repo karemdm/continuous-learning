@@ -306,15 +306,14 @@ def test_js_detector_flags_a_long_function_and_a_long_callback():
 
 
 def test_js_detector_ignores_strings_comments_regex_and_control_flow():
-    text = (
-        "function f(a) {
-  // function g() {
-  if (a) { return /\{/.test('}'); }
-"
-        '  return "function h() {";
-}
-'
-    )
+    lines = [
+        "function f(a) {",
+        "  // function g() {",
+        "  if (a) { return /\\{/.test('}'); }",
+        '  return "function h() {";',
+        "}",
+    ]
+    text = "\n".join(lines) + "\n"
     assert js_offenders(text) == ([], [])
 
 
