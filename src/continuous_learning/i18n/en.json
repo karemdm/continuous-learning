@@ -2528,6 +2528,7 @@
   "ui.storage.weights.what.one": "{count} weights file that no version uses will be deleted.",
   "ui.storage.weights.what.other": "{count} weights files that no version uses will be deleted.",
   "ui.models.picker.line.memory": "Learns from your examples; the network is not trained.",
+  "ui.models.picker.line.pool": "Compares each image with the others in the set, no labels needed.",
   "ui.models.picker.line.finetune": "Trains the network on your examples.",
   "ui.models.picker.line.derived": "Turns the boxes of the current detection version into masks; no network is trained.",
   "ui.models.picker.line.matching": "Learns from your example boxes; the network is not trained.",

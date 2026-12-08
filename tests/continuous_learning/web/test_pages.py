@@ -5071,3 +5071,19 @@ def test_draw_mode_shows_the_options_of_the_tool_in_a_row_of_44_px_targets_and_f
     screen = read_static("js", "components", "box-screen.js")
     assert "!brushHinted && !draw?.isOpen() &&" in screen
     assert 'label: t("ui.brush.holes"), icon: "brush", onSelect: () => editor.brush.fillHoles()' in screen
+
+
+def test_the_picker_line_of_a_family_that_compares_the_images_with_each_other_says_so():
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'pool: "ui.models.picker.line.pool"' in picker and "properties?.closest_share" in picker
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        assert "{" not in words["ui.models.picker.line.pool"]
+    assert (
+        "sem rótulos"
+        in json.loads((STATIC_DIR.parent.parent / "i18n" / "pt.json").read_text(encoding="utf-8"))[
+            "ui.models.picker.line.pool"
+        ]
+    )

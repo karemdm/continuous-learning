@@ -24,14 +24,18 @@ const REASON_TEXT = {
   derived_no_version: "ui.models.reason.derived_no_version",
   derived_no_common_class: "ui.models.reason.derived_no_common_class",
 };
-const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived" };
+const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived", pool: "ui.models.picker.line.pool" };
 /**
  * Choose the one-line description of a family: by its approach, except that a family that is trained per project
- * without being a fine-tuning one (it has a number of training `steps`, as EfficientAD) says that it trains.
+ * without being a fine-tuning one (it has a number of training `steps`, as EfficientAD) says that it trains, and one that
+ * compares the images with each other (`closest_share`, as MuSc) says so.
  * @param {Object} family - a family of the catalogue.
  * @returns {string} the text key.
  */
 function lineOf(family) {
+  if (family.params?.properties?.closest_share) {  // scores each image against the others of the set, as MuSc does
+    return LINE_TEXT.pool;
+  }
   return family.params?.properties?.steps ? LINE_TEXT.finetune : (LINE_TEXT[family.approach] ?? LINE_TEXT.memory);
 }
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
