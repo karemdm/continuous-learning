@@ -13,7 +13,7 @@ from continuous_learning.ml.catalog.extras import (
     requirement_name,
 )
 
-PYPROJECT = Path(__file__).parents[3] / "pyproject.toml"
+PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
 NOT_INSTALLABLE = {"dev"}  # for contributors, never installed from the interface
 
 

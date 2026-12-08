@@ -17,6 +17,7 @@ from continuous_learning.ml.envs.devices import (
     short_name,
     sort_devices,
 )
+from continuous_learning.paths import PACKAGE_DIR
 
 PYTHON = Path(sys.executable)
 
@@ -58,7 +59,7 @@ def test_the_python_path_goes_to_the_log_and_not_to_the_message(caplog, tmp_path
         run_probe(missing, ["numpy"])
     assert str(missing.parent) in caplog.text
     for language in ("en", "pt"):
-        text = (Path(devices.__file__).parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        text = (PACKAGE_DIR / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         line = next(row for row in text.splitlines() if '"error.ml_python_unavailable"' in row)
         assert "{path}" not in line and "{reason}" not in line
 
