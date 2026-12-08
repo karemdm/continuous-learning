@@ -5,7 +5,8 @@ nobody labelled, the probability of each class on a grid (``regions/<image id>.n
 so the threshold of each class falls at 0.5. The uncertainty of an image is the mean over its cells of
 ``1 - |2 p - 1|`` for the most likely class ``p``: 1 where the version is at its threshold, 0 where it is
 sure. The images nobody labelled are ordered by it, highest first (reason ``unsure``). It is used only while
-``segment.WRITES_ORDER`` is on: the offline replay (``tools/eval_seg_order.py``, docs/models/segmentation.md)
+``segment.WRITES_ORDER`` is on: the offline replay (``tools/eval/segmentation/order.py``,
+docs/models/segmentation.md)
 found no steady saving against random order, so a version of regions keeps no order.
 
 Inside a group of near-duplicates only the first image keeps its place; the others follow after every group

@@ -32,14 +32,14 @@ repos:
         types: [python]
       - id: changelog-fragments
         name: changelog fragments
-        entry: python tools/changelog.py check
+        entry: python tools/dev/changelog.py check
         language: system
         pass_filenames: false
         files: ^changes/
       # only the tests of the changed files (and the repository rules); CI runs the whole suite
       - id: pytest
         name: pytest (tests of the changed files)
-        entry: python tools/changed_tests.py
+        entry: python tools/dev/changed_tests.py
         language: system
         pass_filenames: true
         require_serial: true

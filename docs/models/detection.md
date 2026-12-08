@@ -229,10 +229,10 @@ Networks checked in the detection search and left out. `[Fact]` was read at the 
 ## Rejections and order, measured
 
 Offline on the cached regions of three public datasets (Penn-Fudan pedestrians 90 images, RF100 aquarium 60 and
-apples 60), with `tools/eval_det_data.py` (regions and exemplars from the worker itself, SAM 2.1 Hiera-T +
+apples 60), with `tools/eval/detection/data.py` (regions and exemplars from the worker itself, SAM 2.1 Hiera-T +
 DINOv2 ViT-S/14), 5 seeds and paired bootstrap on images. These are the numbers the choices follow.
 
-**A rejected box** (`tools/eval_det_rejections.py`, 5 or 10 support images, 10 or 30 reviewed images, 0 or 20%
+**A rejected box** (`tools/eval/detection/rejections.py`, 5 or 10 support images, 10 or 30 reviewed images, 0 or 20%
 of wrong rejections). M1 hides it on its image (shipped: a box of the class at IoU 0.5 with a standing rejection
 is not suggested again); M2 also turns the rejected region into a negative of its class. The rule of
 classification applies: M2 ships only if the lowest bound of the mAP50 difference is at least -0.005 and some
@@ -250,7 +250,7 @@ setting gains.
 M2 costs mAP50 on every dataset (a rejected region often holds part of a right object), so a rejection never
 becomes a negative; it only hides its box.
 
-**The order** (`tools/eval_det_order.py`, rounds of 5 images up to 40, from 20 random images as the target): the
+**The order** (`tools/eval/detection/order.py`, rounds of 5 images up to 40, from 20 random images as the target): the
 images needed to reach the mAP50 of 20 random images, and the saving against random. An order ships when it
 saves at least 15% on two datasets of three.
 

@@ -17,7 +17,7 @@ Without a threshold (fewer than ``MIN_NORMAL`` Normal images) there is no score 
 is farthest-first from the labelled images (the cold start of ``ml/ranking.py``), every reason ``variety``.
 The global embeddings are the class tokens the worker writes with the patch scores (``predict`` and ``fit``).
 
-Measured offline by ``tools/eval_ano_order.py`` against a random order (``docs/models/anomaly.md``).
+Measured offline by ``tools/eval/anomaly/order.py`` against a random order (``docs/models/anomaly.md``).
 """
 
 from collections.abc import Sequence

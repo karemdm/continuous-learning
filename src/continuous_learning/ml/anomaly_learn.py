@@ -111,7 +111,7 @@ BANK_FILE = "bank.npz"
 VECTORS_FILE = "vectors.npy"  # the global embeddings the worker writes with the scores (``predict``)
 NORMAL_VECTORS_FILE = "normal_vectors.npy"  # the same for the Normal images of the bank (``fit``)
 # The most useful order is kept only when it saves labels against random order; the replay of
-# tools/eval_ano_order.py did not, so the version keeps none (docs/models/anomaly.md)
+# tools/eval/anomaly/order.py did not, so the version keeps none (docs/models/anomaly.md)
 WRITES_ORDER = False
 MAPS_FOLDER = "maps"  # in the version folder: the score map of every image it suggested for
 OUT = "out"

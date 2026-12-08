@@ -23,7 +23,7 @@
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).
 - **Typing everywhere**, checked with strict `mypy`.
-- **ruff** for lint and format; **pre-commit** installed and passing. Its pytest hook runs only the tests of the changed files (their mirror tests, the page tests for interface files, the repository rules; everything when the configuration changes: `tools/changed_tests.py`). Run `python -m pytest` for the whole suite; CI always runs it.
+- **ruff** for lint and format; **pre-commit** installed and passing. Its pytest hook runs only the tests of the changed files (their mirror tests, the page tests for interface files, the repository rules; everything when the configuration changes: `tools/dev/changed_tests.py`). Run `python -m pytest` for the whole suite; CI always runs it.
 - **Coverage above 80%.**
 - **Texts**: pt and en are pure (no mixing); in pt, technical terms stay in English (dataset, embedding, batch,
   epoch, frame, grid, checkpoint, few-shot, fine-tuning). All UI text lives in `i18n/pt.json` and `en.json`.
@@ -53,7 +53,7 @@ the same folders.
 
 - **Temporary files never go on the Desktop** (or in the repository); use a temp directory.
 - **Temporary environments and downloads live in a temp directory** (never in the repository) and are removed when the
-  work ends. `python tools/clean.py` removes the caches the tools leave in the repository (`--dry-run` lists them).
+  work ends. `python tools/dev/clean.py` removes the caches the tools leave in the repository (`--dry-run` lists them).
 - **Heavy jobs run one at a time** (benchmarks, training, embedding of large sets).
 - Remove work directories and branches once merged.
 

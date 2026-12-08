@@ -1,15 +1,6 @@
-"""The pre-commit hook runs the tests of the changed files (tools/changed_tests.py)."""
+"""The pre-commit hook runs the tests of the changed files (tools/dev/changed_tests.py)."""
 
-import importlib.util
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("changed_tests", ROOT / "tools" / "changed_tests.py")
-assert SPEC is not None and SPEC.loader is not None
-changed_tests = importlib.util.module_from_spec(SPEC)
-sys.modules["changed_tests"] = changed_tests
-SPEC.loader.exec_module(changed_tests)
+from tools.dev import changed_tests
 
 
 def test_a_module_runs_its_mirror_test_and_the_rules():

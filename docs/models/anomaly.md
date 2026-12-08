@@ -73,7 +73,7 @@ and keeps the 90% aim where the labelled mix falls below it (seed 0). On the sec
 bounds and Likely abnormal is Uncertain only, although the labelled mix would have held 92% there: the rule gives
 up some Likely answers rather than promise a share it cannot back. Likely normal holds the aim on every split.
 
-**Measured** (`tools/eval_anomaly.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
+**Measured** (`tools/eval/anomaly/measure.py`, not shipped): the app's own worker on MVTec AD, 1 Normal image per category
 (one seeded draw), 448 px, ViT-S/14, CPU, foreground mask `auto`. Image AUROC (%):
 
 | bottle | cable | capsule | carpet | grid | hazelnut | leather | metal_nut | pill | screw | tile | toothbrush | transistor | wood | zipper | **mean** |
@@ -149,7 +149,7 @@ from 5 Normal images); the ranking is mixed in blocks with farthest-first variet
 enter it.
 
 The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly_learn.py`), so
-the useful sort shows the default order. The offline replay `tools/eval_ano_order.py` labels rounds of 10
+the useful sort shows the default order. The offline replay `tools/eval/anomaly/order.py` labels rounds of 10
 images up to 100 with four orders (random, unsure, farthest first, the mix), 5 seeds, and measures the image
 AUROC on 50 images per set kept apart. The goal was at least 15% fewer labels than random order to reach the
 AUROC random reaches with 50 labels, on 2 of 3 public sets. On KolektorSDD (399 images, 50 groups) and
@@ -174,7 +174,7 @@ and the next version offers the side again.
 The 409 `suggestion_changed` guard of classification holds: an answer to a suggestion a newer version replaced
 writes nothing.
 
-The offline replay `tools/eval_ano_rejections.py` checks this with the app's own scoring, threshold, levels,
+The offline replay `tools/eval/anomaly/rejections.py` checks this with the app's own scoring, threshold, levels,
 suggestion and mask. Per seed it labels 50 random images (version 1), rejects 10 or 30 suggestions whose side is
 wrong (with noise 0.2, a fifth of the rejections hit a right side instead), labels 10 more images (version 2)
 and compares the mask with a variant that also adds each rejected "abnormal" to the bank. 5 seeds, image AUROC

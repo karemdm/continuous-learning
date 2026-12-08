@@ -24,7 +24,8 @@ block is the next ``BLOCK`` images of the uncertainty ranking and only their ord
 Each image gets a reason in words, never a number: ``unsure`` (a low margin), ``looks_new`` (Don't know) or
 ``variety`` (picked for coverage); a Likely image after the spread part has none.
 
-The constants were chosen by an offline replay on real images against a random order (``tools/eval_order.py``,
+The constants were chosen by an offline replay on real images against a random order
+(``tools/eval/classification/order.py``,
 the measured table is in ``docs/models/classification.md``).
 
 Images kept to measure are never passed here: the caller leaves them out, so the order of every other image

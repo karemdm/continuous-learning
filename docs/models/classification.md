@@ -143,7 +143,7 @@ images. A version learned before the head was kept answers `model_not_exportable
 that exports. The other memory families export the same way.
 
 **Rejections, measured.** A rejection says "not this class here" about one image; it is never a negative
-example. Four ways of using it in the next learning were measured offline (`tools/eval_rejections.py`, not
+example. Four ways of using it in the next learning were measured offline (`tools/eval/classification/rejections.py`, not
 shipped) on the weather dataset (11 classes, 150 images per class, 1,621 after near-duplicates, DINOv2 ViT-S/14
 embeddings of the app, the app's `heads.fit` with `auto`): 5 seeds, a random group-aware reference of 30% of
 the near-duplicate groups, k = 5, 10 and 20 examples per class, a simulated reviewer rejecting the wrong top guess
@@ -557,7 +557,7 @@ person answered one by one were accepted without edit (`GET .../review/rounds`, 
 label). Corrected labels count as edits; a batch accept and a rejection are not counted. They are counts, not
 a measure of the model, and they decide nothing.
 
-**Measured.** An offline replay (`tools/eval_order.py`, not shipped) on the cached DINOv2 ViT-S/14 embeddings with
+**Measured.** An offline replay (`tools/eval/classification/order.py`, not shipped) on the cached DINOv2 ViT-S/14 embeddings with
 the app's `heads.fit` (`auto`): 5 seeds, a random group-aware reference of 30% of the near-duplicate groups that
 is never picked from; each order starts with no label, labels 10 images per round (the true class answers) and
 learns again after every round, up to 20 labels per class. Orders: random, margin, entropy (softmax of the scores
