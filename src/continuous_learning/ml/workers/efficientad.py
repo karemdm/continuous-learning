@@ -12,12 +12,12 @@ authors' pretrained teachers; ``extras.imagenette``, the Imagenette archive the 
 from noise.
 
 - ``fit``: the student and the autoencoder are trained for ``steps`` steps, one Normal image and one penalty
-  image per step. Whole near-duplicate groups are left out of the training (about a fifth, at least one when
-  there are two groups or more): they give the quantiles that put the two maps on one scale, and their image
-  scores are ``out/normal_scores.npy`` and ``out/normal_ids.json``, which the server chooses the threshold
-  from. The state of the networks and the scale go into ``out/bank.npz`` (float32 arrays); the teacher is not
-  stored. ``out/normal_vectors.npy`` is the global embedding (the L2-normalised mean of the teacher's output)
-  of every Normal image, in the order of the ``ids`` of the bank.
+  image per step. Whole near-duplicate groups are left out of the training (a fifth, at least 5 and at most
+  half of them, when there are two groups or more): they give the quantiles that put the two maps on one
+  scale, and their image scores are ``out/normal_scores.npy`` and ``out/normal_ids.json``, which the server
+  chooses the threshold from. The state of the networks and the scale go into ``out/bank.npz`` (float32
+  arrays); the teacher is not stored. ``out/normal_vectors.npy`` is the global embedding (the L2-normalised
+  mean of the teacher's output) of every Normal image, in the order of the ``ids`` of the bank.
 - ``predict``: every image gets its map ``out/anomaly/<image id>.npy`` (float16, 64 x 64), its image score
   (the largest value of the map) in ``out/image_scores.npy``, and its embedding in ``out/vectors.npy``; the
   ids are in ``out/ids.json``.
@@ -42,6 +42,7 @@ LEARNING_RATE = 1e-4
 WEIGHT_DECAY = 1e-5
 DECAY_AT = 0.95  # the share of the steps after which the learning rate drops tenfold
 VALIDATION_SHARE = 0.2
+MIN_LEFT_OUT = 5  # images left out when there are enough: the server needs 5 scores to choose a threshold
 LOW_QUANTILE = 0.9  # of the maps of the left-out images: where the scale starts
 HIGH_QUANTILE = 0.995  # and where it ends
 PENALTY_IMAGES = 400
@@ -207,13 +208,15 @@ class Family:
             groups: the near-duplicate group of each image.
 
         Returns:
-            ``(train indices, left-out indices)``; nothing is left out below two groups.
+            ``(train indices, left-out indices)``: a fifth of the images, at least ``MIN_LEFT_OUT`` and at
+            most half of them; nothing is left out below two groups.
         """
         names = list(dict.fromkeys(groups))
         if len(names) < 2:
             return list(range(len(groups))), []
         order = np.random.default_rng(self.seed).permutation(len(names))
-        wanted = max(1, round(VALIDATION_SHARE * len(groups)))
+        wanted = min(max(MIN_LEFT_OUT, round(VALIDATION_SHARE * len(groups))), len(groups) // 2)
+        wanted = max(1, wanted)
         out: set[str] = set()
         count = 0
         for position in order[:-1]:  # at least one group stays to train on
