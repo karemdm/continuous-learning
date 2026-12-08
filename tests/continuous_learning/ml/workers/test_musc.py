@@ -91,9 +91,8 @@ def test_fit_keeps_the_normal_features_and_scores_each_against_the_others(python
     assert any(line["type"] == "warning" for line in lines)
     bank = np.load(tmp_path / "out" / "bank.npz")
     assert bank["tokens"].shape == (4, 16, 4 * 384) and bank["tokens"].dtype == np.float16
-    assert (
-        bank["ids"].tolist() == ["i0", "i1", "i2", "i3"] and bank["groups"].tolist() == bank["ids"].tolist()
-    )
+    assert bank["ids"].tolist() == ["i0", "i1", "i2", "i3"]
+    assert bank["groups"].tolist() == ["g0", "g1", "g2", "g3"]
     assert np.load(tmp_path / "out" / "normal_scores.npy").shape == (4,)
     assert json.loads((tmp_path / "out" / "normal_ids.json").read_text()) == ["i0", "i1", "i2", "i3"]
     assert np.load(tmp_path / "out" / "normal_vectors.npy").shape == (4, 384)
@@ -106,7 +105,7 @@ def test_fit_with_no_normal_image_gives_an_empty_bank_and_one_group_scores_nothi
     assert np.load(tmp_path / "out" / "normal_scores.npy").shape == (0,)
     one = tmp_path / "one"
     one.mkdir()
-    code, lines = run(one, one, spec("fit", {"images": images(one, 2, group="same")}))
+    code, lines = run(python, one, spec("fit", {"images": images(one, 2, group="same")}))
     assert code == 0, lines
     assert json.loads((one / "out" / "normal_ids.json").read_text()) == []
 
@@ -129,12 +128,12 @@ def test_predict_scores_a_pool_with_no_bank_and_with_one(python, tmp_path):
     assert np.load(zero / "out" / "vectors.npy").shape == (4, 384)
     fitted = tmp_path / "fitted"
     fitted.mkdir()
-    code, _ = run(fitted, fitted, spec("fit", {"images": images(fitted, 3)}))
+    code, _ = run(python, fitted, spec("fit", {"images": images(fitted, 3)}))
     assert code == 0
     many = tmp_path / "many"
     many.mkdir()
     code, lines = run(
-        many, many, spec("predict", {"images": pictures[:2], "bank": str(fitted / "out" / "bank.npz")})
+        python, many, spec("predict", {"images": pictures[:2], "bank": str(fitted / "out" / "bank.npz")})
     )
     assert code == 0, lines
     assert lines[-1]["result"]["pool"] == 5
