@@ -60,10 +60,10 @@ from continuous_learning.ml.protocol import (
     ProtocolError,
     parse_line,
 )
+from continuous_learning.paths import WORKERS_DIR
 
 LOGGER = logging.getLogger(__name__)
 
-WORKERS_DIR = Path(__file__).resolve().parent / "workers"
 RUN_SCRIPT = WORKERS_DIR / "run.py"
 SPEC_FILE = "spec.json"
 CACHE_VARIABLES: dict[str, tuple[str, ...]] = {

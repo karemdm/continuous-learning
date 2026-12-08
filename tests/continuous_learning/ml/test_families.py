@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import continuous_learning
 from continuous_learning.core.errors import (
     FamilyDeviceNotSupported,
     FamilyLicenceGate,
@@ -288,7 +289,7 @@ def test_check_ready():
 
 
 def test_the_families_folder_is_inside_the_package():
-    assert families_module.ML_DIR == Path(families_module.__file__).resolve().parent
+    assert families_module.ML_DIR == Path(continuous_learning.__file__).resolve().parent / "ml"
 
 
 def test_the_memory_family_runs_its_head_in_the_core_and_its_backbone_in_a_worker():

@@ -31,12 +31,11 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, replace_file
-from continuous_learning.ml.families import ML_DIR
 from continuous_learning.ml.weights import Cancelled, DownloadCancelled, Progress, stream_download
+from continuous_learning.paths import EXAMPLES_DIR
 
 LOGGER = logging.getLogger(__name__)
 
-EXAMPLES_DIR = ML_DIR / "examples"
 EXAMPLES_FOLDER = Path("cache") / "examples"
 DATA = "data"
 READY = "ready.json"
