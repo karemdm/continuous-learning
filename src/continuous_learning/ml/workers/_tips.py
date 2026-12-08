@@ -30,7 +30,7 @@ SHAPES = {  # name -> (embedding length, blocks, heads)
 }
 
 
-class LayerScale(nn.Module):
+class LayerScale(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """A learned scale per channel.
 
     Args:
@@ -53,7 +53,7 @@ class LayerScale(nn.Module):
         return x * self.gamma
 
 
-class Attention(nn.Module):
+class Attention(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """Multi-head self-attention with one fused projection.
 
     Args:
@@ -82,7 +82,7 @@ class Attention(nn.Module):
         return self.proj(mixed.transpose(1, 2).reshape(batch, tokens, dim))
 
 
-class Mlp(nn.Module):
+class Mlp(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """The feed-forward layer.
 
     Args:
@@ -106,7 +106,7 @@ class Mlp(nn.Module):
         return self.fc2(torch.nn.functional.gelu(self.fc1(x)))
 
 
-class Block(nn.Module):
+class Block(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """A transformer block: attention then feed-forward, each with a layer scale and a residual.
 
     Args:
@@ -136,7 +136,7 @@ class Block(nn.Module):
         return x + self.ls2(self.mlp(self.norm2(x)))
 
 
-class PatchEmbed(nn.Module):
+class PatchEmbed(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """The patch projection.
 
     Args:
@@ -148,7 +148,7 @@ class PatchEmbed(nn.Module):
         self.proj = nn.Conv2d(3, dim, kernel_size=PATCH_SIZE, stride=PATCH_SIZE)
 
 
-class ImageTower(nn.Module):
+class ImageTower(nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
     """The vision transformer of TIPS: patches, a class token and a register token, blocks and a last norm.
 
     Args:
