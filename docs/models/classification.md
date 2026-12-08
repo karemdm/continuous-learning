@@ -7,7 +7,7 @@ The class of the whole image (one or several classes per image). Data: `image_cl
 
 The shared part every `memory` family uses: a backbone **component** (`ml/components/<id>.json`) and the
 **embed job**. The family `cls-memory-dinov2` (next section) is built on the component `dinov2`; the component
-`siglip2`, `dinov3`, `pe` and `bioclip` are further backbones with the same contract.
+`siglip2`, `dinov3`, `pe`, `bioclip` and `tips` are further backbones with the same contract.
 
 | Component | Variant | timm model | Size of the embedding | Weights (pinned) | Default on |
 |---|---|---|---|---|---|
@@ -21,6 +21,9 @@ The shared part every `memory` family uses: a backbone **component** (`ml/compon
 | `pe` | ViT-L/14 (`vit-l336`, `pe-l`) | `vit_pe_core_large_patch14_336.fb` | 1024 | 1,269 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/vit_pe_core_large_patch14_336.fb`] | |
 | `bioclip` | BioCLIP ViT-B/16 (`bioclip-vitb16`, `bioclip-b`) | OpenCLIP `ViT-B-16`, image tower of `imageomics/bioclip` | 512 | 599 MB, `open_clip_pytorch_model.bin` (both towers), MIT [Fact: model card of `imageomics/bioclip`] | CPU, MPS |
 | `bioclip` | BioCLIP 2 ViT-L/14 (`bioclip2-vitl14`, `bioclip2-l`) | OpenCLIP `ViT-L-14`, image tower of `imageomics/bioclip-2` | 768 | 1,711 MB, `open_clip_model.safetensors` (both towers), MIT [Fact: model card of `imageomics/bioclip-2`] | CUDA |
+| `tips` | TIPS S/14 (`tipsv1-s14`, `tips-s`) | vision tower of TIPS (`tips_oss_s14_highres_distilled_vision.npz`) | 384 | 88 MB, `.npz`, Apache-2.0 [Fact: github.com/google-deepmind/tips] | CPU, MPS |
+| `tips` | TIPSv2 B/14 (`tipsv2-b14`, `tipsv2-b`) | vision tower of TIPSv2 (`tips_v2_oss_b14_vision.npz`) | 768 | 345 MB, `.npz`, Apache-2.0 [Fact: model card of `google/tipsv2-b14`] | |
+| `tips` | TIPSv2 L/14 (`tipsv2-l14`, `tipsv2-l`) | vision tower of TIPSv2 (`tips_v2_oss_l14_vision.npz`) | 1024 | 1,216 MB, `.npz`, Apache-2.0 [Fact: model card of `google/tipsv2-l14`] | CUDA |
 | `convnext` | ConvNeXt-T (`tiny`, `convnext-t`) | `convnext_tiny.fb_in22k_ft_in1k` (ImageNet-22k, fine-tuned on ImageNet-1k) | 768 | 114 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/convnext_tiny.fb_in22k_ft_in1k`] | CPU, CUDA, MPS |
 | `efficientnet` | EfficientNet-B0 (`b0`, `efficientnet-b0`) | `efficientnet_b0.ra_in1k` (ImageNet-1k) | 1280 | 21 MB, `model.safetensors`, Apache-2.0 [Fact: model card of `timm/efficientnet_b0.ra_in1k`] | CPU, CUDA, MPS |
 
@@ -205,6 +208,28 @@ levels, the option "Images have no orientation", the measure on the reference la
 - **Near-duplicate groups.** Like the other CLIP-style backbones, the component file says `"near_duplicates": false`.
 - **Licence.** MIT, code and weights; not gated [Fact: model cards of `imageomics/bioclip` and `imageomics/bioclip-2`].
   Sources: https://github.com/Imageomics/bioclip-2, https://huggingface.co/imageomics/bioclip-2.
+
+## The family `cls-memory-tips` (available, experimental)
+
+The same learning from examples as `cls-memory-dinov2`, with the component `tips` as the backbone: the image tower of
+TIPS (S/14) or TIPSv2 (B/14, L/14), Google DeepMind, pretrained on images and text with masked image modelling and
+synthetic captions, so its frozen features serve global and dense tasks. Only the image tower is used. Everything after
+the embedding is shared: the job `learn_and_suggest`, the examples, the automatic head, the levels, the option
+"Images have no orientation", the measure on the reference labels and the card.
+
+- **Choosing it.** Models > Train, family step: "TIPS memory", with three sizes: TIPS S/14 (22 M parameters, the
+  default on CPU), TIPSv2 B/14 (86 M) and TIPSv2 L/14 (303 M, the default on CUDA, slow on CPU). The first learning asks
+  for the consent to download the weights (88, 345 or 1,216 MB) and shows the size and the licence first.
+- **Which weights.** The vision-only checkpoints that the authors publish as `.npz` files (no text tower).
+  The architecture is a compact copy in the application (`ml/workers/_tips.py`); no code from the checkpoint or from the
+  model repository is run, which is why the `trust_remote_code` route of the model hub is not used.
+- **Input.** 448 px by default (the published resolution; 224 on request), the whole image squashed, pixels in [0, 1]
+  with no mean and std. The embedding is the first class token after the last norm.
+- **Near-duplicate groups.** Like the other image-text backbones, the component file says `"near_duplicates": false`.
+- **Licence.** Apache-2.0 on the code and on the weights; other materials of the project are CC-BY 4.0 [Fact: github.com/google-deepmind/tips].
+  Sources: https://github.com/google-deepmind/tips, https://huggingface.co/google/tipsv2-b14.
+- **Why another backbone.** A third pretraining recipe next to DINOv2 (images only) and SigLIP 2 (images and text):
+  which one suits a dataset is measured, not assumed; learn once with each and compare the versions in Evaluate.
 
 ## The family `cls-memory-pe` (available)
 
@@ -424,6 +449,7 @@ examples per class on a GPU. With 25 validation images there is no *Likely* (it 
 | `cls-memory-dinov2` | DINOv2 + automatic head (prototype, ridge, k-NN) | Apache-2.0 code and weights [Fact] | ViT-S/14 22 M, 88 MB; ViT-B/14 86 M, 346 MB (the backbone above); ViT-L/14 about 1.2 GB; `reg4` variants | good / good | 224, 448, 672 px (multiples of 14); optional 2x2 tiling + global | yes (backbone + head fused) | proven | available |
 | `cls-memory-siglip2` | SigLIP 2 ViT-B/16 image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model card of `timm/vit_base_patch16_siglip_224.v2_webli`] | ViT-B/16 93 M, 372 MB | slow / good | 224 px (fixed by the checkpoint) | yes (backbone + head fused) | practical | available |
 | `cls-memory-bioclip2` | BioCLIP ViT-B/16 or BioCLIP 2 ViT-L/14 image tower (biological images only) + automatic head (section above) | MIT code and weights [Fact: model cards of `imageomics/bioclip` and `imageomics/bioclip-2`] | ViT-B/16 86 M, 599 MB; ViT-L/14 304 M, 1,711 MB (both towers) | slow / good | 224 px (fixed by the checkpoint) | yes (backbone + head fused) | experimental | available |
+| `cls-memory-tips` | TIPS S/14 or TIPSv2 B/14, L/14 image tower (class token) + automatic head (section above) | Apache-2.0 code and weights [Fact: github.com/google-deepmind/tips] | S/14 22 M, 88 MB; B/14 86 M, 345 MB; L/14 303 M, 1,216 MB (vision only) | slow / good | 448 px (224 on request) | yes (backbone + head fused) | experimental | available |
 | `cls-memory-pe` | Perception Encoder Core image tower (attention pooling) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/vit_pe_core_*.fb`] | ViT-T/16 6 M, 25 MB; ViT-S/16 24 M, 95 MB; ViT-B/16 93 M, 375 MB; ViT-L/14 316 M, 1,269 MB | slow / good | 384 (T, S), 224 (B), 336 (L) px, fixed by the checkpoint | yes (backbone + head fused) | practical | available |
 | `cls-memory-timm` | ConvNeXt-T or EfficientNet-B0 (timm, ImageNet weights) + automatic head (section above) | Apache-2.0 code and weights [Fact: model cards of `timm/convnext_tiny.fb_in22k_ft_in1k` and `timm/efficientnet_b0.ra_in1k`] | ConvNeXt-T 28 M, 114 MB; EfficientNet-B0 5.3 M, 21 MB | good / good | ConvNeXt-T 224, 288, 384 px; EfficientNet-B0 224, 448 px | yes (backbone + head fused) | practical | available |
 | `cls-finetune-timm` | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head fine-tuned (section above) | Apache-2.0 code and weights [Fact] | EfficientNet-B0 5.3 M, 21 MB; ViT-S/14 22 M, 88 MB | slow / good | 224, 448 | yes (`model.onnx` + `model.json`) | practical | available |

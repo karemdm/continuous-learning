@@ -32,10 +32,10 @@ that use the same component at the same preprocessing share one cache.
 
 Every family below has a manifest and a worker and can be used in the application. Those marked experimental
 (`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
-table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `pe`, `bioclip`, `convnext`, `efficientnet`, `sam21`, `samhq`, `owlv2`,
+table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `pe`, `bioclip`, `tips`, `convnext`, `efficientnet`, `sam21`, `samhq`, `owlv2`,
 `rfdetr`, `dfine`) with their consented weights download.
 
-- Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-pe`, `cls-memory-bioclip2` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2, Perception Encoder Core, BioCLIP or
+- Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-pe`, `cls-memory-bioclip2`, `cls-memory-tips` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2, Perception Encoder Core, BioCLIP, TIPS or
   ConvNeXt / EfficientNet embeddings, [classification.md](classification.md#the-family-cls-memory-dinov2-available)).
 - Classification by fine-tuning: `cls-finetune-timm` (EfficientNet-B0 or DINOv2 ViT-S/14) and `cls-finetune-dinov2`
   (DINOv2 ViT-B/14 with LoRA or its last blocks).
@@ -65,6 +65,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | SigLIP 2 ViT-B/16 + automatic head | Apache-2.0 | slow | ViT-B/16 on every device | available |
 | Classification | memory | Perception Encoder Core ViT-T / S / B / L + automatic head | Apache-2.0 | slow | ViT-S/16 on every device | available |
 | Classification | memory | BioCLIP ViT-B/16 or BioCLIP 2 ViT-L/14 (biological images only) + automatic head | MIT | slow | ViT-B/16 on CPU, ViT-L/14 on CUDA | available (experimental) |
+| Classification | memory | TIPS S/14 or TIPSv2 B/14, L/14 + automatic head | Apache-2.0 | slow | S/14 on CPU, L/14 on CUDA | available (experimental) |
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |

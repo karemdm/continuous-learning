@@ -57,6 +57,7 @@ def has_open_clip(python):
         pytest.param("siglip2", id="siglip2-random-weights", marks=pytest.mark.ml),
         pytest.param("pe", id="pe-random-weights", marks=pytest.mark.ml),
         pytest.param("bioclip", id="bioclip-random-weights", marks=pytest.mark.ml),
+        pytest.param("tips", id="tips-random-weights", marks=pytest.mark.ml),
         pytest.param("convnext", id="convnext-random-weights", marks=pytest.mark.ml),
         pytest.param("efficientnet", id="efficientnet-random-weights", marks=pytest.mark.ml),
     ]
