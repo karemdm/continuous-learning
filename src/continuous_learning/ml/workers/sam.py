@@ -1,4 +1,4 @@
-"""The worker of the ``sam21`` (SAM 2.1) and ``mobilesam`` (MobileSAM) components.
+"""The worker of the ``sam21`` (SAM 2.1), ``mobilesam`` (MobileSAM) and ``samhq`` (SAM-HQ) components.
 
 It runs encode, decode, serve, clicks, masks and self_check.
 
@@ -55,11 +55,13 @@ import _mobilesam
 import _protocol
 import _sam_clicks
 import _sam_masks
+import _samhq
 import numpy as np
 from PIL import Image
 
 SIZE = 1024
 MOBILESAM = "mobilesam"
+SAMHQ = "samhq"
 LOW_RES = 256  # side of the mask logits of SAM 2.1 (a quarter of the input)
 SELF_CHECK_SIZE = (96, 128)
 PHASE_ENCODE = "encode"
@@ -322,17 +324,22 @@ class Sam2Adapter:
         return low.float().cpu().numpy(), scores.float().cpu().numpy()
 
 
-def real_adapter(spec: dict[str, Any]) -> Sam2Adapter | _mobilesam.MobileSamAdapter:
+def real_adapter(
+    spec: dict[str, Any],
+) -> Sam2Adapter | _mobilesam.MobileSamAdapter | _samhq.SamHqAdapter:
     """Pick the reference network of the component the spec names.
 
     Args:
         spec: the content of ``spec.json``.
 
     Returns:
-        The MobileSAM adapter for the ``mobilesam`` component, the SAM 2.1 adapter for any other.
+        The MobileSAM adapter for the ``mobilesam`` component, the SAM-HQ adapter for ``samhq``, the SAM 2.1
+        adapter for any other.
     """
     if (spec.get("component") or {}).get("id") == MOBILESAM:
         return _mobilesam.MobileSamAdapter(spec)
+    if (spec.get("component") or {}).get("id") == SAMHQ:
+        return _samhq.SamHqAdapter(spec)
     return Sam2Adapter(spec)
 
 
@@ -389,7 +396,9 @@ class DecodeTimer:
         adapter: the network.
     """
 
-    def __init__(self, adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter) -> None:
+    def __init__(
+        self, adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter | _samhq.SamHqAdapter
+    ) -> None:
         self.adapter = adapter
         self.count = 0
         self.seconds = 0.0
@@ -436,7 +445,7 @@ class Family:
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         fake = bool((spec.get("test") or {}).get("fake"))
-        self.adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter = (
+        self.adapter: FakeAdapter | Sam2Adapter | _mobilesam.MobileSamAdapter | _samhq.SamHqAdapter = (
             FakeAdapter(spec) if fake else real_adapter(spec)
         )
         self.spec = spec

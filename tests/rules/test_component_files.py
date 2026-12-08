@@ -27,6 +27,18 @@ def test_sam21_is_a_valid_segmenter_with_four_pinned_variants():
     assert component.default_variant("cpu").id == "tiny" and component.default_variant("cuda").id == "small"
 
 
+def test_samhq_is_a_valid_segmenter_with_four_pinned_variants_of_one_open_repository():
+    component = Components().get("samhq")
+    assert component.kind == "segmenter" and component.extra == "samhq"
+    assert tuple(component.requires) == ("torch", "segment_anything_hq")
+    assert component.licence["verified"] is True and component.licence["code"] == "Apache-2.0"
+    assert [variant.id for variant in component.variants] == ["tiny", "base", "large", "huge"]
+    for variant in component.variants:
+        assert variant.weights.repo == "lkeab/hq-sam" and variant.weights.licence == "Apache-2.0"
+        assert len(variant.weights.revision) == 40 and variant.weights.file.startswith("sam_hq_vit_")
+    assert component.default_variant("cpu").id == "tiny" and component.default_variant("cuda").id == "base"
+
+
 def test_mobilesam_is_a_valid_segmenter_with_one_pinned_variant():
     component = Components().get("mobilesam")
     assert component.kind == "segmenter" and component.extra == "mobilesam"

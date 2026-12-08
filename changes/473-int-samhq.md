@@ -1,0 +1,1 @@
+- Click-to-segment: new experimental family `int-samhq` (SAM-HQ, Apache-2.0 code and weights) for thin structures and fine edges, with Light HQ-SAM (ViT-Tiny) on CPU and ViT-B, ViT-L and ViT-H; a Standard / Fine edges switch in the S tool selects it, `bench --family int-samhq` measures it, and the new extra `samhq` installs it.

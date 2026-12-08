@@ -15,13 +15,13 @@ from continuous_learning.ml.sam_cache import SamCache
 WAIT = 60
 
 
-def write_catalogue(folder):
-    """The real ``sam21.json`` with one variant and no weights to download."""
-    data = json.loads((COMPONENTS_DIR / "sam21.json").read_text(encoding="utf-8"))
+def write_catalogue(folder, name="sam21"):
+    """The real component file (``sam21.json``) with one variant and no weights to download."""
+    data = json.loads((COMPONENTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
     data["worker"] = str((COMPONENTS_DIR / data["worker"]).resolve())
     data["variants"] = [{**data["variants"][0], "weights": None}]
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "sam21.json").write_text(json.dumps(data), encoding="utf-8")
+    (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
     return Components((folder,))
 
 
@@ -54,10 +54,10 @@ def test_the_state_lists_the_variants_the_missing_modules_and_the_cache(client, 
 
 def test_the_engines_list_both_networks_with_the_licence_of_their_weights(client):
     engines = client.get("/api/ml/sam/engines").json()
-    assert [item["component"] for item in engines] == ["sam21", "mobilesam"]
-    assert [item["family"] for item in engines] == ["int-sam21", "int-mobilesam"]
-    assert [item["licence"] for item in engines] == ["Apache-2.0", "MIT"]
-    assert [item["default"] for item in engines] == [True, False]
+    assert [item["component"] for item in engines] == ["sam21", "mobilesam", "samhq"]
+    assert [item["family"] for item in engines] == ["int-sam21", "int-mobilesam", "int-samhq"]
+    assert [item["licence"] for item in engines] == ["Apache-2.0", "MIT", "Apache-2.0"]
+    assert [item["default"] for item in engines] == [True, False, False]
     assert not any(item["research_only"] for item in engines)
 
 
@@ -203,3 +203,22 @@ def test_outline_traces_a_candidate_into_polygons_without_saving_anything(
     ring = mask_png([(6, 5, 54, 35)], holes=[(20, 15, 30, 25)])
     holed = client.post(url, json={"image_id": first, "png": ring}).json()["polygons"]
     assert len(holed) == 1 and len(holed[0]["holes"]) == 1 and len(holed[0]["holes"][0]) == 4
+
+
+def test_the_fine_edges_network_has_its_own_cache(client, monkeypatch, tmp_path, make_image):
+    project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
+    probe(client, monkeypatch, {"torch": True, "segment_anything_hq": True})
+    client.app.state.components = write_catalogue(tmp_path / "hq", "samhq")
+    answer = client.post(
+        f"/api/projects/{project}/ml/sam/prepare", json={"image_ids": [first], "component": "samhq"}
+    ).json()
+    assert answer["variant"] == "tiny" and answer["ready"] == {first: False}
+    assert client.app.state.scheduler.wait(answer["job"]["id"], WAIT).state == "done"
+    root = client.app.state.workspace.root
+    assert SamCache(root, "samhq", "tiny").has(first) and not SamCache(root, "sam21", "tiny").has(first)
+    try:
+        body = {"image_id": first, "points": [[0.25, 0.5, 1]], "component": "samhq"}
+        found = client.post(f"/api/projects/{project}/ml/sam/decode", json=body).json()
+        assert found["candidates"]  # the fake network gives three; the HQ decoder one
+    finally:
+        client.post("/api/ml/sam/close")

@@ -244,6 +244,7 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
         "mobile_sam",
         "sam2",
         "scipy",
+        "segment_anything_hq",
         "timm",
         "torch",
         "torchvision",

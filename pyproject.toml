@@ -51,6 +51,8 @@ sam = [
 ]
 # MobileSAM (segmenter component, fast mode of click-to-segment): the tiny ViT encoder; timm for TinyViT
 mobilesam = ["torch>=2.2", "timm>=1.0", "mobile_sam @ git+https://github.com/ChaoningZhang/MobileSAM@f706ad9c4eb7f219c00d9050e46328518ffb65d2"]
+# SAM-HQ (segmenter component for fine edges): the package of the authors (PyPI), timm for the Tiny encoder
+samhq = ["torch>=2.2", "torchvision>=0.17", "timm>=1.0.20", "segment-anything-hq==0.3"]
 # export of fine-tuned models to ONNX (onnx) and its check (onnxruntime)
 onnx = ["onnx>=1.16", "onnxruntime>=1.17"]
 # RF-DETR (detector component): the network of transformers, and scipy for the matching of its training loss

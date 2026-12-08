@@ -206,6 +206,15 @@ def test_bench_of_click_to_segment_prints_the_encoder_and_the_decoder(tmp_path, 
     assert FAMILY_CALLS[0][3:5] == ("cpu", 20) and OPTIONS[0] == {"family": "int-sam21"}
 
 
+def test_bench_of_the_fine_edges_family_names_its_family(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
+    monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
+    OPTIONS.clear()
+    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    assert main(["bench", "--family", "int-samhq", "--device", "cpu"]) == 0
+    assert OPTIONS[0] == {"family": "int-samhq"}
+
+
 def test_bench_of_the_fast_mode_names_its_family(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)

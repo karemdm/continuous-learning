@@ -215,6 +215,7 @@ def test_list_get_and_requires():
         "safetensors",
         "sam2",
         "scipy",
+        "segment_anything_hq",
         "segmentation_models_pytorch",
         "timm",
         "torch",

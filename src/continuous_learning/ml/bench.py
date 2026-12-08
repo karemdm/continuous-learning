@@ -19,7 +19,7 @@ image (SAM 2.1 automatic masks, DINOv2 tokens pooled per mask) without a region 
 one class and no exemplar, so nothing is suggested and matching costs nothing; images/s is the images
 predicted divided by the time of the predict loop. It is recorded under ``<family>:<variant>:<device>``.
 
-**Click-to-segment** (``--family int-sam21`` or ``int-mobilesam``): the SAM 2.1 or MobileSAM encoder time
+**Click-to-segment** (``--family int-sam21``, ``int-mobilesam`` or ``int-samhq``): the encoder time
 per image, the decoder time per click (random single clicks on the cached embeddings) and, when the images
 of the folder have masks next to them, the mean number of clicks to reach IoU 0.9. The screen of
 click-to-segment announces "about N s" for an image only once the encoder time was measured here.
@@ -69,7 +69,7 @@ GENERATED_SIZE = (512, 384)
 MIB = 1024 * 1024
 INTERACTIVE_FAMILY = "int-sam21"
 # the click-to-segment families and the segmenter component each one runs
-INTERACTIVE_FAMILIES = {INTERACTIVE_FAMILY: SAM_COMPONENT, "int-mobilesam": "mobilesam"}
+INTERACTIVE_FAMILIES = {INTERACTIVE_FAMILY: SAM_COMPONENT, "int-mobilesam": "mobilesam", "int-samhq": "samhq"}
 CLICKS_PER_IMAGE = 5  # random single clicks decoded per image to time the decoder
 
 Echo = Callable[[str], None]
@@ -514,7 +514,7 @@ def run_interactive_bench(
     test: Mapping[str, Any] | None = None,
     family: str = INTERACTIVE_FAMILY,
 ) -> JsonObject:
-    """Measure click-to-segment (``int-sam21``, ``int-mobilesam``): encoder, decoder, clicks to IoU 0.9.
+    """Measure click-to-segment (a click-to-segment family): encoder, decoder, clicks to IoU 0.9.
 
     The encoder runs on the images (its time per image is what the screen announces while an image is
     prepared); then ``CLICKS_PER_IMAGE`` random clicks per image are decoded one by one; when the images have

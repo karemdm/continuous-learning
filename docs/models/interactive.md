@@ -30,7 +30,7 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next
   click. It runs outside the job queue: a decode is light, the encoder stays a job on the device lane.
-- **Networks** (`GET /api/ml/sam/engines`): the networks the tool can run (`sam21`, the default, and `mobilesam`),
+- **Networks** (`GET /api/ml/sam/engines`): the networks the tool can run (`sam21`, the default, `mobilesam` and `samhq`),
   each with the licence of its weights. `component` in the bodies above (and `?component=` in `GET /api/ml/sam`)
   picks one; embeddings are cached per component and variant, so switching never mixes them.
 - **Screen**: the Click-to-segment tool (S) of Label uses these routes; markers, candidates and keys are in
@@ -75,11 +75,32 @@ and the rest is padded; the embedding is one array (`image_embed`) cached in `ca
 `bench --family int-mobilesam` records the same measures as `int-sam21`, under its own key, so the two are
 compared on the same images.
 
+## The SAM-HQ component (`samhq`)
+
+The network is the shared component `samhq` (kind `segmenter`, extra `samhq`): SAM with a high-quality output token
+and a fusion of early encoder features, so the mask follows thin structures and fine edges better than plain SAM
+(Ke et al., NeurIPS 2023). Variants: Light HQ-SAM (ViT-Tiny), ViT-B, ViT-L and ViT-H, pinned like the others to the
+repository [lkeab/hq-sam](https://huggingface.co/lkeab/hq-sam) (commit, SHA-256 and size of each checkpoint). The
+SAM-HQ code is Apache-2.0 and so is the licence of the weights on Hugging Face [Fact: repository and Hugging Face
+metadata]; the repository is open, with no gate and no login. The checkpoints build on the SAM v1 weights
+(Apache-2.0). The `samhq` extra installs the `segment-anything-hq` package from PyPI, whose metadata names the MIT
+licence while the source repository carries Apache-2.0 [Fact]: both are permissive, and the licence chip shows
+Apache-2.0 as in the repository.
+
+It follows the contract of `sam21` (encode once, decode on the cached embedding, same warm worker, same consent rule
+for the weights); the adapter is `workers/_samhq.py`, picked by `workers/sam.py`. Embeddings are cached in
+`cache/sam/samhq/<variant>/` and hold the image embedding and the early encoder features the HQ decoder reads. The
+longest side is resized to 1024 and the rest padded. The HQ decoder returns one mask per request (its best), so
+there is no three-candidate choice. Light HQ-SAM (about 10 M parameters [Estimate]) is the default on CPU, ViT-B on
+GPU. The `sam2.1_hq_hiera_large` checkpoint of the same repository needs the separate SAM 2 HQ code and is not
+included. `bench --family int-samhq` records the same measures as `int-sam21`, under its own key.
+
 ## Families
 
 | Family id | Network | Licence | Size | CPU / GPU | ONNX | Notes | Status |
 |---|---|---|---|---|---|---|---|
 | `int-sam21` | SAM 2.1 tiny, small, base+, large | Apache-2.0 code and weights [Fact] | tiny 38.9 M [Fact] | tiny, small / all | encoder and decoder separately; official OpenVINO notebook [Fact] | default; [card](../../src/continuous_learning/ml/families/int-sam21/README.md) | available |
+| `int-samhq` | SAM-HQ Light (ViT-Tiny), ViT-B, ViT-L, ViT-H | Apache-2.0 code and weights [Fact] | Light HQ-SAM about 10 M [Estimate] | Tiny / all | not measured | fine edges, one mask; [card](../../src/continuous_learning/ml/families/int-samhq/README.md) | available (experimental) |
 | `int-mobilesam` | MobileSAM vit_t | Apache-2.0 code, MIT weights card [Fact] | 9.66 M [Fact] | vit_t / all | encoder and decoder of the original SAM format | fast mode, same protocol; [card](../../src/continuous_learning/ml/families/int-mobilesam/README.md) | available |
 
 Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted mask stays a mask; the
@@ -96,7 +117,7 @@ middle of the largest error, positive on a miss and negative on a spill; at most
 
 ## Networks not included
 
-Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (#227), `MobileSAM` (`int-mobilesam`),
+Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (#227), `MobileSAM` (`int-mobilesam`), `SAM-HQ` (`int-samhq`),
 `EfficientSAM`, `EfficientViT-SAM`, `EdgeSAM` and `SAM 3` (#244, #57) are already tracked above.
 
 | Network | Source | Reason |
