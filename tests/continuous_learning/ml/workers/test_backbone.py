@@ -38,6 +38,17 @@ def has_torch(python):
     return found.returncode == 0
 
 
+@cache
+def has_open_clip(python):
+    try:
+        found = subprocess.run(
+            [python, "-c", "import open_clip"], capture_output=True, timeout=300, check=False
+        )
+    except OSError:
+        return False
+    return found.returncode == 0
+
+
 @pytest.fixture(
     params=[
         pytest.param("fake", id="fake"),
@@ -45,6 +56,7 @@ def has_torch(python):
         pytest.param("dinov3", id="dinov3-random-weights", marks=pytest.mark.ml),
         pytest.param("siglip2", id="siglip2-random-weights", marks=pytest.mark.ml),
         pytest.param("pe", id="pe-random-weights", marks=pytest.mark.ml),
+        pytest.param("bioclip", id="bioclip-random-weights", marks=pytest.mark.ml),
         pytest.param("convnext", id="convnext-random-weights", marks=pytest.mark.ml),
         pytest.param("efficientnet", id="efficientnet-random-weights", marks=pytest.mark.ml),
     ]
@@ -55,6 +67,8 @@ def worker(request, fake_components):
     python = ml_python()
     if not has_torch(python):
         pytest.skip("the ML Python has no torch or timm")
+    if request.param == "bioclip" and not has_open_clip(python):
+        pytest.skip("the ML Python has no open_clip")
     return python, Components().get(request.param), {"random_weights": True}
 
 
@@ -81,6 +95,7 @@ def worker_spec(component, images):
             "std": preprocessing["std"],
             "interpolation": preprocessing["interpolation"],
             "token": component.output["token"],
+            "config": component.variant_config(variant),
             "weights": None,
         },
         "inputs": {"images": images},

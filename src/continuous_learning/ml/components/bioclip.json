@@ -1,0 +1,39 @@
+{
+  "component_version": 1,
+  "id": "bioclip",
+  "kind": "backbone",
+  "name": {"pt": "BioCLIP", "en": "BioCLIP"},
+  "extra": "ml",
+  "requires": ["torch", "timm", "open_clip"],
+  "worker": "../workers/backbone.py",
+  "licence": {"code": "MIT", "weights": "MIT", "source": "https://huggingface.co/imageomics/bioclip-2", "verified": true},
+  "preprocessing": {"decode_mode": "rgb8_exif", "resize": "squash", "interpolation": "bicubic", "size": 224, "sizes": [224], "multiple_of": 14, "mean": [0.48145466, 0.4578275, 0.40821073], "std": [0.26862954, 0.26130258, 0.27577711]},
+  "output": {"token": "map", "normalise": "l2", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "bioclip-vitb16",
+      "alias": "bioclip-b",
+      "label": "BioCLIP ViT-B/16",
+      "model": "ViT-B-16",
+      "dim": 512,
+      "params_m": 86,
+      "default_for": ["cpu", "mps"],
+      "config": {"loader": "open_clip", "openclip_model": "ViT-B-16", "size": 224},
+      "batch": {"cpu": 8, "mps": 16, "cuda": 32},
+      "weights": {"file": "open_clip_pytorch_model.bin", "repo": "imageomics/bioclip", "revision": "ce901ab3c6a913f9e9ef94ce6d27761069f4f01c", "sha256": "e380384f0c30d425d8c6c40f24471f9dd497fbdfa734a89c461a94aee95f0ef4", "bytes": 598599013, "licence": "MIT"}
+    },
+    {
+      "id": "bioclip2-vitl14",
+      "alias": "bioclip2-l",
+      "label": "BioCLIP 2 ViT-L/14",
+      "model": "ViT-L-14",
+      "dim": 768,
+      "params_m": 304,
+      "default_for": ["cuda"],
+      "config": {"loader": "open_clip", "openclip_model": "ViT-L-14", "size": 224},
+      "batch": {"cpu": 2, "mps": 4, "cuda": 16},
+      "weights": {"file": "open_clip_model.safetensors", "repo": "imageomics/bioclip-2", "revision": "2957b322090f9cb17ae72c71981c7218a28d81e0", "sha256": "b7b2bf6fbc95799e42630e394cf95803892ab447c1a8ab629dbc82fbeaf7dfef", "bytes": 1710517724, "licence": "MIT"}
+    }
+  ]
+}

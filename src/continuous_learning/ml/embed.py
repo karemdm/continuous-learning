@@ -153,6 +153,7 @@ def build_spec(
             "decode_mode": component.preprocessing["decode_mode"],
             "resize": component.preprocessing["resize"],
             "token": component.output["token"],
+            "config": component.variant_config(variant),
             "weights": None if weights is None else str(weights),
         },
         "inputs": {"images": images},
