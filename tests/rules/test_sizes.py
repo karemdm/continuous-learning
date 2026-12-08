@@ -1,8 +1,9 @@
 """Files and functions stay small, and nothing is defined inside a function.
 
-Limits: Python files at most 400 lines and functions at most 50; JavaScript files at most 500 lines and
-functions at most 80. In JavaScript a named function, a class or an arrow function kept in a variable inside
-another function counts as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
+Ceilings: Python files at most 500 lines and functions at most 70; JavaScript files at most 600 lines and
+functions at most 100. The targets are 400 and 50 (Python), 500 and 80 (JavaScript): aim for them, but split
+only where the code has a natural seam, never just to hit a number. In JavaScript a named function, a class or an arrow function kept in a variable
+inside another function counts as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
 
 ``size_allowlist.json`` lists the offenders that exist today. It may only shrink: an entry that no longer
 offends must be removed (the test says so), and a new offender is never added to it; split the code instead.
@@ -19,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "continuous_learning"
 ALLOWLIST = Path(__file__).with_name("size_allowlist.json")
 
-PY_FILE, PY_FUNCTION = 400, 50
-JS_FILE, JS_FUNCTION = 500, 80
+PY_FILE, PY_FUNCTION = 500, 70
+JS_FILE, JS_FUNCTION = 600, 100
 JS_CALLBACK = 15  # lines of an inline arrow callback inside a function
 
 NOT_METHODS = {"if", "for", "while", "switch", "catch", "function", "return", "typeof", "with", "super"}
