@@ -30,7 +30,7 @@ from continuous_learning.ml.detection.box_predictions import (
 )
 from continuous_learning.ml.detection.detect_choice import MIN_CLASSES, DetectChoice
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN
-from continuous_learning.ml.learn import BOXES_UNIT, LearnState
+from continuous_learning.ml.learning.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.models import (
     list_cards,
 )

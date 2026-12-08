@@ -172,7 +172,7 @@ def test_renaming_and_recolouring_a_class_does_not_touch_the_labels(labels, clas
     path = labels.path_of(pid, ids[0])
     before = path.read_bytes()
     classes.rename(pid, "c001", "Red rose")
-    classes.recolor(pid, "c001", "#112233")
+    classes.edit(pid, "c001", color="#112233")
     assert path.read_bytes() == before
     assert labels.summary(pid).per_class["c001"] == 1
 

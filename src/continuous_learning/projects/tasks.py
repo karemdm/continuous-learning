@@ -133,21 +133,6 @@ class Tasks:
                 return task
         raise TaskNotFound(task_id)
 
-    def task_of(self, project_id: str, image_id: str) -> Task | None:
-        """Give the task that holds an image.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-
-        Returns:
-            The task, or None when the project has no such image.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-        """
-        return next((task for task in self.load(project_id) if image_id in task.images), None)
-
     def membership(self, project_id: str) -> dict[str, int]:
         """Map every image of the project to the id of its task (one pass, for a whole page of images).
 

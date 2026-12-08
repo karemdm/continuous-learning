@@ -35,18 +35,6 @@ JsonObject = dict[str, Any]
 # Turns the content of version N into the content of version N + 1.
 Migration = Callable[[JsonObject], JsonObject]
 
-# Folder names (lower case, compared by prefix) that belong to a sync client
-SYNC_FOLDERS: dict[str, str] = {
-    "onedrive": "OneDrive",
-    "dropbox": "Dropbox",
-    "google drive": "Google Drive",
-    "googledrive": "Google Drive",
-    "icloud": "iCloud",
-    "mobile documents": "iCloud",
-    "nextcloud": "Nextcloud",
-}
-ONEDRIVE_VARIABLES = ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
-
 
 def write_json(path: Path, data: JsonObject) -> None:
     """Write a JSON file atomically.
@@ -169,27 +157,3 @@ def read_json(
         data[FORMAT_VERSION] = version
     result: JsonObject = data
     return result
-
-
-def sync_provider(path: Path, env: Mapping[str, str] | None = None) -> str | None:
-    """Tell whether a path is inside a folder kept in sync by a cloud client.
-
-    Args:
-        path: the folder to check (it does not need to exist).
-        env: the environment, to read the OneDrive roots; None reads ``os.environ``.
-
-    Returns:
-        The name of the client (for example ``OneDrive``), or None when the path is not in a sync folder.
-    """
-    source = os.environ if env is None else env
-    resolved = path.expanduser().resolve()
-    for variable in ONEDRIVE_VARIABLES:
-        root = source.get(variable)
-        if root and resolved.is_relative_to(Path(root).resolve()):
-            return "OneDrive"
-    for part in resolved.parts:
-        lowered = part.lower()
-        for prefix, name in SYNC_FOLDERS.items():
-            if lowered.startswith(prefix):
-                return name
-    return None

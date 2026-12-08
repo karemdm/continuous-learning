@@ -7,7 +7,7 @@
  * A polygon is `{points, holes}`: the outer ring and the rings cut out of it, filled with the even-odd rule (a hole
  * is a ring inside the outer one), as on the server (`labeling/shapes/geometry.py`). The rings of a polygon are addressed by
  * number: 0 is the outer ring and `k` is the hole `k - 1`.
- * @module components/polygon-geometry
+ * @module components/shapes/polygon-geometry
  */
 
 /** The fewest vertices of a ring. */

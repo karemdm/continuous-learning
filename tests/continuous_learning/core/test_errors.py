@@ -9,7 +9,7 @@ from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.catalog.self_check import SELF_CHECK
 from continuous_learning.ml.detection.finetune import PREDICT, TRAIN
 from continuous_learning.ml.embeddings.embed import EMBED
-from continuous_learning.ml.learn import LEARN
+from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.model_export import EXPORT
 from continuous_learning.ml.promote import APPLY
 

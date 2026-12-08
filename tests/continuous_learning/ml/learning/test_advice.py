@@ -1,8 +1,8 @@
 import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
-from continuous_learning.ml import advice
-from continuous_learning.ml.advice import (
+from continuous_learning.ml.learning import advice
+from continuous_learning.ml.learning.advice import (
     EXAMPLES_PER_CLASS,
     FINETUNE_FAMILY,
     NOT_COMPARED,

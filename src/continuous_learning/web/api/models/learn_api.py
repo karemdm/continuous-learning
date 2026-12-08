@@ -14,7 +14,6 @@ from continuous_learning.labeling.classes.constants import (
     CLASSIFIER_TYPES,
     SHAPE_TYPES,
 )
-from continuous_learning.ml.advice import finetune_advice
 from continuous_learning.ml.anomaly import anomaly_learn
 from continuous_learning.ml.anomaly.anomaly_choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
@@ -22,7 +21,14 @@ from continuous_learning.ml.detection import derived
 from continuous_learning.ml.detection.detect_state import box_learn_state
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
+from continuous_learning.ml.learning.advice import finetune_advice
+from continuous_learning.ml.learning.learn import (
+    FAMILY_ID,
+    LearnState,
+    learn_state,
+    memory_family,
+    submit_learn,
+)
 from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.segment import segment_learn_state
 from continuous_learning.ml.segment_derived import is_stale
@@ -173,8 +179,8 @@ def models(
         boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
         the state says what is missing (``reason`` ``need_normal`` or ``need_normal_for_suggestions``, with
         ``needed`` Normal images more). For a classification type the state has ``advice``: whether
-        fine-tuning is recommended now (``ml/advice.py``), and ``auto``: what learning again on its own
-        is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
+        fine-tuning is recommended now (``ml/learning/advice.py``), and ``auto``: what learning again on its
+        own is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
         boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered).
     """
     if annotation_type in BOX_TYPES:

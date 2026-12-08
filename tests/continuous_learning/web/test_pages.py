@@ -424,6 +424,13 @@ def read_static(*parts):
     return STATIC_DIR.joinpath(*parts).read_text(encoding="utf-8")
 
 
+def read_polygon_editor():
+    """The modules of the polygon editor joined (the editor is split in `components/shapes/polygon-*.js`)."""
+    folder = STATIC_DIR / "js" / "components" / "shapes"
+    names = ("editor", "state", "dom", "view", "query", "edit", "pointer", "api", "helpers", "config")
+    return "\n".join((folder / f"polygon-{name}.js").read_text(encoding="utf-8") for name in names)
+
+
 def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(client):
     page = client.get("/").text
     for marker in (
@@ -613,7 +620,7 @@ def test_the_legend_draws_the_suggestion_as_a_neutral_chip_and_the_data_button_i
 
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
-        script = read_static("js", "components", name)
+        script = read_static("js", *("components", *name.split("/")))
         assert "/labels/" in script
         assert not re.search(r"/api/projects/\$\{[a-zA-Z.]+\}/(labels|classes)", script), name
 
@@ -629,8 +636,8 @@ def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_im
 
 def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
     """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict (#915)."""
-    for name in ("box-review.js", "mask-review.js"):
-        script = read_static("js", "components", name)
+    for name in ("box-review.js", "shapes/mask-review.js"):
+        script = read_static("js", *("components", *name.split("/")))
         body = script[script.index("async function undo(id)") :]
         body = body[: body.index("\n  }\n")]
         assert body.index("undoable.delete(id);") < body.index("await (chains.get(id)"), name
@@ -2804,10 +2811,10 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
     screen = read_static("js", "components", "box-screen.js")
     assert "shaped ? createMaskReview : createBoxReview" in screen
     assert "shaped ? createMaskThreshold : createBoxThreshold" in screen
-    review = read_static("js", "components", "mask-review.js")
+    review = read_static("js", "components", "shapes", "mask-review.js")
     assert "provides_scores === true" in review and "/suggestions/${id}/review" in review
     assert '"correct"' in review and "accepted_all" in review and "batch: true" in review
-    bar = read_static("js", "components", "mask-threshold.js")
+    bar = read_static("js", "components", "shapes", "mask-threshold.js")
     assert "line.hidden = !scored" in bar and "ui.maskreview.no_scores" in bar and 'type: "range"' in bar
 
 
@@ -2829,7 +2836,7 @@ def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_si
         " rgba: Array.from(rgbaOfSet(Uint8Array.from([1, 0]))), kept: history.length}; })()"
     )
     names = "rescaleSet, anySet, differs, rgbaOfSet, remember, STROKES_MAX"
-    fixed = node_json(("components", "mask-fix-pixels.js"), names, expression)
+    fixed = node_json(("components", "shapes", "mask-fix-pixels.js"), names, expression)
     assert fixed["same"] == [1, 1, 0, 0, 1, 1, 0, 0] and fixed["same_is_a_copy"] is True
     # a larger copy keeps the shape: the left half stays set, the right half stays unset
     assert len(fixed["twice"]) == 32
@@ -2840,7 +2847,7 @@ def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_si
     # the brush paints with 1 and the eraser with 0 through the same function
     stamp = "stampSegment(%s, {width: 4, height: 2}, %s, %s, %s)"
     grid = node_json(
-        ("components", "mask-pixels.js"),
+        ("components", "shapes", "mask-pixels.js"),
         "stampSegment",
         "(() => { const set = Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0]);"
         " const painted = Uint8Array.from(set); "
@@ -2868,7 +2875,7 @@ def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_
         " onlyCrumb(new Uint8Array(2000), given), onlyCrumb(given, given)]; })()"
     )
     crumb, piece, painted, empty, whole = node_json(
-        ("components", "mask-fix-pixels.js"), "onlyCrumb", expression
+        ("components", "shapes", "mask-fix-pixels.js"), "onlyCrumb", expression
     )
     assert (crumb, piece) == (True, False)  # 1 pixel of 2 000 is under a thousandth, 5 are over it
     assert (painted, empty, whole) == (
@@ -2876,17 +2883,17 @@ def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_
         False,
         False,
     )  # painted, nothing (its own message) and nothing erased
-    review = read_static("js", "components", "mask-review.js")
+    review = read_static("js", "components", "shapes", "mask-review.js")
     assert "onlyCrumb(item.set, item.original)" in review and "ui.maskreview.fix.crumb" in review
 
 
 def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with_the_answer():
-    review = read_static("js", "components", "mask-review.js")
+    review = read_static("js", "components", "shapes", "mask-review.js")
     assert "createMaskFix({" in review and "fix.element" in review
     assert 'action: "correct", png: pngOf(item)' in review and "fix.touched(item)" in review
     # nothing left of the suggestion is not an answer; Esc gives the pixels back as the model made them
     assert "ui.maskreview.fix.empty" in review and "fix.restore(item)" in review
-    pad = read_static("js", "components", "mask-fix.js")
+    pad = read_static("js", "components", "shapes", "mask-fix.js")
     assert 'event.button === 2 || tool === "eraser"' in pad and "setPointerCapture" in pad
     assert "stroke.erase ? 0 : 1" in pad and "remember(item.history, item.set)" in pad
     screen = read_static("js", "components", "box-screen.js")
@@ -4255,7 +4262,7 @@ def test_the_geometry_of_polygons_finds_rings_edges_snaps_and_holes():
         "ringBounds, ringArea, insideShape, shapesUnder, nearestEdge, snapPoint, clampPoint, withoutVertex,"
         " withVertex, edgeMiddle, moveRings, canCut, ringPath"
     )
-    shown = node_json(("components", "polygon-geometry.js"), names, expression)
+    shown = node_json(("components", "shapes", "polygon-geometry.js"), names, expression)
     assert shown == [
         [0.1, 0.1, 0.4, 0.4],
         0.16,
@@ -4292,15 +4299,15 @@ def test_the_polygon_tool_closes_on_the_first_vertex_or_a_double_click_and_never
         " points: [[0, 0], [1, 0], [1, 1]], holes: []}]).map((item) => item.id)]"
     )
     shown = node_json(
-        ("components", "polygon-editor.js"),
+        ("components", "shapes", "polygon-helpers.js"),
         "polygonClick, vertexKey, readVertexKey, shapeDrawOrder",
         expression,
     )
     assert shown == ["close", "short", "close", "add", "add", "1:4", [2, 7], ["b", "a"]]
-    editor = read_static("js", "components", "polygon-editor.js")
+    editor = read_polygon_editor()
     # the rubber band is solid at 60 %, the first vertex closes, Ctrl suspends the snap, a finger has 44 px
     assert 'svg("path", { class: "poly-band", d: band })' in editor
-    assert "place(point, event.ctrlKey || event.metaKey)" in editor and "TOUCH_HIT_PX / 2" in editor
+    assert "place(s, point, event.ctrlKey || event.metaKey)" in editor and "TOUCH_HIT_PX / 2" in editor
     css = read_static("css", "overlays.css")
     assert ".poly-band { stroke: color-mix(in srgb, var(--c) 60%, transparent);" in css
     assert ".poly-ring-selected { stroke: var(--selected-on-canvas);" in css
@@ -4311,11 +4318,11 @@ def test_the_polygon_tool_closes_on_the_first_vertex_or_a_double_click_and_never
 
 
 def test_a_cut_starts_only_on_a_polygon_and_says_so_before_any_point_is_drawn():
-    editor = read_static("js", "components", "polygon-editor.js")
-    assert 'if (mode === "cut" && !startCut(point)) {' in editor
+    editor = read_polygon_editor()
+    assert 'if (s.mode === "cut" && !startCut(s, point)) {' in editor
     # none selected: the polygon under the first point is selected; none there: the HUD says why
-    assert "function startCut(point) {" in editor and "select(id);" in editor
-    assert 'say(selected === null ? "ui.shapes.cut.no_target" : "ui.shapes.cut.outside");' in editor
+    assert "function startCut(s, point) {" in editor and "select(s, id);" in editor
+    assert 'say(s, selected === null ? "ui.shapes.cut.no_target" : "ui.shapes.cut.outside");' in editor
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "ui.shapes.cut.no_target" in texts and "ui.shapes.hud.cut" in texts
@@ -4410,7 +4417,7 @@ def test_a_painted_mask_is_saved_pixel_for_pixel_as_it_is_shown():
         " big.every((v, i) => v === near(i)), bitsHas(bits, 10, 10), bitsHas(bits, 39, 29),"
         " JSON.stringify(bits) === JSON.stringify(bits.key)]; })()"
     )
-    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
     # the PNG of a save is the grid at the size of the image:
     # equal on a full grid, nearest-neighbour on a reduced one
     assert shown == [1, True, True, True, [20, 15], True, True, True, False, True]
@@ -4433,7 +4440,7 @@ def test_holes_fill_and_alt_click_fills_only_inside_a_closed_outline():
         " joined.count === full.count, combine(ring, ring, 'subtract'),"
         " bitsExtent(full).area === full.count / 900]; })()"
     )
-    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
     assert shown == [True, True, None, None, None, True, True, None, True]
 
 
@@ -4448,7 +4455,7 @@ def test_a_save_sends_the_pixels_of_a_mask_only_when_they_changed():
         " maskChanged({png: 'x.png'}, {png: 'x.png', bits: a}),"
         " maskChanged({png: 'y.png'}, {png: 'x.png'})]; })()"
     )
-    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
     # an undo back to the stored mask sends the stored pixels again: the server has the painted ones
     assert shown == [True, False, True, False, True, True]
 
@@ -4464,7 +4471,7 @@ def test_the_brush_size_steps_presets_and_ring_follow_the_design():
         " smoothPoint([0, 0], [10, 0], 0), smoothPoint([0, 0], [10, 0], 2),"
         " ringOffset(30, 0, 56), ringOffset(200, 0, 56)]"
     )
-    shown = node_json(("components", "mask-pixels.js"), MASK_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
     assert shown == [28, 36, 21, 300, 1, 3, 4, 300, 200, 1, 300, 24, 16, 300, [10, 0], [5, 0], 56, -56]
 
 
@@ -4475,9 +4482,9 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
     assert 'event.code === "KeyE" && !shaped' in screen  # E is the eraser there, not the error layer
     assert "semantic:" not in screen  # one segmentation type: the brush paints each object
     assert "maskPng: (imageId, item, before) => editor.maskPng(" in screen
-    editor = read_static("js", "components", "polygon-editor.js")
+    editor = read_polygon_editor()
     assert "createMaskBrush(" in editor and "createMaskLayer(" in editor
-    brush = read_static("js", "components", "mask-brush.js")
+    brush = read_static("js", "components", "shapes", "mask-brush.js")
     assert "ringOffset(" in brush
     assert 'showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT })' in screen
     css = read_static("css", "overlays.css")
@@ -4518,7 +4525,7 @@ def test_click_to_segment_names_the_candidates_and_walks_them():
         "[[0, 1, 2].map((index) => candidateKey(index, 3)), candidateKey(0, 1),"
         " stepCandidate(2, 1, 3), stepCandidate(0, -1, 3), stepCandidate(0, 1, 0)]"
     )
-    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
     assert shown == [
         ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"],
         "ui.sam.candidate.single",
@@ -4536,7 +4543,7 @@ def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
         " {point: [0.3, 0.4], positive: false}], null),"
         " decodeBody('i1', [], [0, 0, 1, 1], 'mobilesam')]"
     )
-    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
     assert shown == [
         False,
         True,
@@ -4549,14 +4556,14 @@ def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
 @needs_node
 def test_click_to_segment_says_about_n_seconds_only_when_measured_and_warns_on_a_wide_mask():
     expression = "[preparingText(null), preparingText(0), preparingText(7.6).key, isWide(0.81), isWide(0.8)]"
-    shown = node_json(("components", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
     assert shown[0] == {"key": "ui.sam.preparing.unknown", "params": {}} and shown[1] == shown[0]
     assert shown[2:] == ["ui.sam.preparing.about", True, False]
 
 
 def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_texts():
-    sam = read_static("js", "components", "mask-sam.js")
-    editor = read_static("js", "components", "polygon-editor.js")
+    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    editor = read_polygon_editor()
     screen = read_static("js", "components", "box-screen.js")
     assert "createMaskSam(" in editor and "segment: segmentService()," in screen
     assert "editor.segmentImage?.(image.id, queue.itemAt(index + 1)?.id ?? null);" in screen
@@ -4572,8 +4579,8 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
     assert "segment:" in read_static("js", "shell", "icons.js")
     css = read_static("css", "overlays.css")
     assert ".sam-marker.is-negative::before" in css and "var(--prompt-box)" in css
-    assert "--ok" not in css.split("click-to-segment (components/mask-sam.js")[1]
-    assert "--danger" not in css.split("click-to-segment (components/mask-sam.js")[1]
+    assert "--ok" not in css.split("click-to-segment (components/shapes/mask-sam.js")[1]
+    assert "--danger" not in css.split("click-to-segment (components/shapes/mask-sam.js")[1]
     texts = {
         language: json.loads(
             (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
@@ -4599,7 +4606,7 @@ def test_a_polygon_becomes_the_pixels_whose_centres_it_holds_and_a_hole_stays_em
         " return [[square.x, square.y, square.w, square.h, square.count], ring.count,"
         " polygonBits({ points: [[0.51, 0.51], [0.52, 0.51], [0.52, 0.52]] }, grid)]; })()"
     )
-    shown = node_json(("components", "polygon-convert.js"), CONVERT_NAMES, expression)
+    shown = node_json(("components", "shapes", "polygon-convert.js"), CONVERT_NAMES, expression)
     assert shown == [[2, 2, 4, 4, 16], 100 - 16, None]
 
 
@@ -4613,7 +4620,7 @@ def test_simplify_keeps_the_corners_and_drops_the_vertices_inside_the_tolerance(
         " simplifyOutline([[[0, 0], [0.5, 0.01], [1, 0], [1, 1], [0, 1]]], 1,"
         " { width: 100, height: 100 })]; })()"
     )
-    shown = node_json(("components", "polygon-convert.js"), CONVERT_NAMES, expression)
+    shown = node_json(("components", "shapes", "polygon-convert.js"), CONVERT_NAMES, expression)
     assert shown[0] == [[0, 0], [10, 0], [10, 10], [0, 10]]
     assert len(shown[1]) == 5 and shown[2] == 5 and shown[3] == [[0, 0], [1, 0], [0, 1]]
     assert shown[4] == [[[0, 0], [1, 0], [1, 1], [0, 1]]]
@@ -4627,7 +4634,8 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
         " return [idsFrom('o3', 3), idsFrom('o1', 0), made.map((item) => [item.id, item.kind, item.class_id,"
         " item.source, item.points.length, item.outline[0].length, item.tolerance])]; })()"
     )
-    shown = node_json(("components", "mask-sam.js"), SAM_NAMES + ", idsFrom, polygonsOf", expression)
+    names = SAM_NAMES + ", idsFrom, polygonsOf"
+    shown = node_json(("components", "shapes", "mask-sam.js"), names, expression)
     assert shown[:2] == [["o3", "o4", "o5"], []]
     assert shown[2] == [
         ["o3", "polygon", "c001", "human", 4, 5, 0.5],
@@ -4636,12 +4644,14 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
 
 
 def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_mask():
-    editor = read_static("js", "components", "polygon-editor.js")
-    sam = read_static("js", "components", "mask-sam.js")
+    editor = read_polygon_editor()
+    sam = read_static("js", "components", "shapes", "mask-sam.js")
     screen = read_static("js", "components", "box-screen.js")
-    assert 'commit(shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");' in editor
-    assert 'kind !== "simplify"' in editor  # a polygon the person edited no longer follows its traced outline
-    assert 'simplifySlider.addEventListener("change"' in editor  # one undo step per release
+    assert (
+        'commit(s, s.shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");' in editor
+    )
+    assert 'kind !== "simplify"' in editor  # an edited polygon no longer follows its traced outline
+    assert 's.simplifySlider.addEventListener("change"' in editor  # one undo step per release
     assert "service.outline({ image_id: target, png: item.png })" in sam
     assert 'readSetting(KEEP_KEY, "mask")' in sam
     assert "outline: (body) => api(`${path}/outline`" in screen
@@ -4680,16 +4690,16 @@ def test_a_mask_gets_an_outline_that_is_the_same_width_on_screen_at_any_zoom():
         " return [edges, onEdge(hole, 3, 3, 0, 0, 1), edgeWidth(640, 640), edgeWidth(4096, 800),"
         " edgeWidth(640, 0), edgeWidth(100, 1000)]; })()"
     )
-    shown = node_json(("components", "mask-layer.js"), "edgeWidth, onEdge", expression)
+    shown = node_json(("components", "shapes", "mask-layer.js"), "edgeWidth, onEdge", expression)
     assert shown[0] == [True] * 4 + [False] + [True] * 4  # in a 3 x 3 box only the middle is inside
     assert shown[1:] == [True, 2, 8, 960, 1]
 
 
 def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc_act_on_it():
     screen = read_static("js", "components", "box-screen.js")
-    sam = read_static("js", "components", "mask-sam.js")
-    editor = read_static("js", "components", "polygon-editor.js")
-    layer = read_static("js", "components", "mask-layer.js")
+    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    editor = read_polygon_editor()
+    layer = read_static("js", "components", "shapes", "mask-layer.js")
     assert "if (rail.element.contains(document.activeElement)) {" in screen
     assert "canvas.element.focus({ preventScroll: true });" in screen
     # a mouse click lets go of the option buttons (a key press keeps the focus): Enter accepts the candidate
@@ -4700,9 +4710,9 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
 
 
 def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_region_suggestion():
-    sam = read_static("js", "components", "mask-sam.js")
+    sam = read_static("js", "components", "shapes", "mask-sam.js")
     screen = read_static("js", "components", "box-screen.js")
-    review = read_static("js", "components", "mask-review.js")
+    review = read_static("js", "components", "shapes", "mask-review.js")
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     # the tick is for the tool on screen only, and it is said once per change
     assert "const now = active() && nextId !== null && ready.has(nextId);" in sam
@@ -5063,8 +5073,8 @@ def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over
     assert ".label-canvas:has(> .poly-hint) { flex-direction: column;" in label
     assert ".poly-hint { flex: none; display: flex; min-block-size: 4rem; }" in label
     assert ".poly-hint > .poly-hud { position: static;" in label
-    editor = read_static("js", "components", "polygon-editor.js")
-    assert 'const hint = el("div", { class: "poly-hint" }, hud);' in editor and "    hud: hint," in editor
+    editor = read_polygon_editor()
+    assert 's.hint = el("div", { class: "poly-hint" }, s.hud);' in editor and "    hud: s.hint," in editor
 
 
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():

@@ -109,14 +109,14 @@ def test_rename_keeps_id_colour_and_position(classes, projects, project):
         classes.rename(project.id, "c999", "x")
 
 
-def test_recolor(classes, projects, project):
+def test_edit_color(classes, projects, project):
     a = classes.add(project.id, "A")
-    assert classes.recolor(project.id, a.id, "#112233").color == "#112233"
+    assert classes.edit(project.id, a.id, color="#112233").color == "#112233"
     assert projects.get(project.id).classes[0].color == "#112233"
     with pytest.raises(InvalidColor):
-        classes.recolor(project.id, a.id, "blue")
+        classes.edit(project.id, a.id, color="blue")
     with pytest.raises(ClassNotFound):
-        classes.recolor(project.id, "c999", "#112233")
+        classes.edit(project.id, "c999", color="#112233")
 
 
 def test_reorder_changes_only_the_order(classes, projects, project):
@@ -261,7 +261,7 @@ def test_a_class_is_found_only_in_its_type(classes, projects, two_types):
     assert find(projects.get(two_types.id), box.id) == box
     renamed = classes.rename(two_types.id, box.id, "Other", annotation_type="detection")
     assert renamed.name == "Other"
-    assert classes.recolor(two_types.id, box.id, "#123456", annotation_type="detection").color == "#123456"
+    assert classes.edit(two_types.id, box.id, color="#123456", annotation_type="detection").color == "#123456"
 
 
 def test_a_type_the_project_does_not_have_is_type_not_found(classes, project):
@@ -341,7 +341,7 @@ def test_the_reserved_class_cannot_be_renamed_deleted_or_moved(projects, classes
 def test_the_reserved_class_can_change_colour_and_defects_are_free(projects, classes):
     project = anomaly_project(projects)
     normal, defect = project.classes_of(ANOMALY)
-    assert classes.recolor(project.id, normal.id, "#112233", annotation_type=ANOMALY).color == "#112233"
+    assert classes.edit(project.id, normal.id, color="#112233", annotation_type=ANOMALY).color == "#112233"
     assert classes.rename(project.id, normal.id, NORMAL_NAME, annotation_type=ANOMALY).name == NORMAL_NAME
     assert classes.rename(project.id, defect.id, "Scratch", annotation_type=ANOMALY).name == "Scratch"
     extra = classes.add(project.id, "Dent", annotation_type=ANOMALY)

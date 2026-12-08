@@ -123,7 +123,6 @@ def test_the_released_workspace_reads_as_task_1_and_loses_nothing(released_works
         assert list(only.images) == list(images.load("p0001"))  # the order of the index of the images
         assert len(only.images) == 4
         assert [job.n for job in jobs_of(only)] == [1]
-        assert store.task_of("p0001", only.images[2]) == only
         assert store.membership("p0001") == {item: 1 for item in only.images}
     after = {path.name: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
     added = after.keys() - before.keys()
@@ -309,11 +308,9 @@ def test_names_are_compared_in_unicode_normal_form(projects, tasks, pid):
 
 
 # -- reading ---------------------------------------------------------------------------------------------
-def test_the_task_and_the_images_of_a_job_are_found(projects, tasks, pid):
+def test_the_images_of_a_job_are_found(projects, tasks, pid):
     import_into(projects, tasks, pid, 1, 5, job_size=2)
     import_into(projects, tasks, pid, 6, 6)
-    assert tasks.task_of(pid, image_id(3)).id == 1 and tasks.task_of(pid, image_id(6)).id == 2
-    assert tasks.task_of(pid, "f" * 16) is None
     assert tasks.image_ids(pid, 1, 2) == (image_id(3), image_id(4))
     assert tasks.image_ids(pid, 1) == tuple(ids_of(1, 5))
     with pytest.raises(TaskJobNotFound):

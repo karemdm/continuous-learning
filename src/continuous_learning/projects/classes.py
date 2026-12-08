@@ -227,28 +227,6 @@ class Classes:
         """
         return self.edit(project_id, class_id, name=name, annotation_type=annotation_type)
 
-    def recolor(
-        self, project_id: str, class_id: str, color: str, *, annotation_type: str = CLASSIFICATION
-    ) -> ProjectClass:
-        """Change the colour of a class.
-
-        Args:
-            project_id: the project id.
-            class_id: the class id.
-            color: ``#rrggbb``.
-            annotation_type: the annotation type of the class.
-
-        Returns:
-            The updated class.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            ClassNotFound: if the annotation type has no such class.
-            InvalidColor: if the colour is not ``#rrggbb``.
-        """
-        return self.edit(project_id, class_id, color=color, annotation_type=annotation_type)
-
     def edit(
         self,
         project_id: str,
