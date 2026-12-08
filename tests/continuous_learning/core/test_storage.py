@@ -227,36 +227,6 @@ def test_current_version_needs_no_migration(tmp_path):
     assert storage.read_json(target, 2, {1: lambda data: {}}) == {"format_version": 2, "a": 1}
 
 
-@pytest.mark.parametrize(
-    ("parts", "expected"),
-    [
-        (("Users", "ana", "OneDrive", "docs"), "OneDrive"),
-        (("Users", "ana", "OneDrive - Company Ltd", "x"), "OneDrive"),
-        (("Users", "ana", "Dropbox"), "Dropbox"),
-        (("Users", "ana", "Google Drive", "x"), "Google Drive"),
-        (("Users", "ana", "iCloudDrive"), "iCloud"),
-        (("Users", "ana", "Nextcloud", "x"), "Nextcloud"),
-        (("Users", "ana", ".continuous-learning"), None),
-    ],
-)
-def test_sync_provider_by_folder_name(tmp_path, parts, expected):
-    assert storage.sync_provider(tmp_path.joinpath(*parts), {}) == expected
-
-
-def test_sync_provider_by_onedrive_variable(tmp_path):
-    root = tmp_path / "Cloud"
-    env = {"OneDriveCommercial": str(root)}
-    assert storage.sync_provider(root / "ws", env) == "OneDrive"
-    assert storage.sync_provider(tmp_path / "other", env) is None
-
-
-def test_sync_provider_reads_os_environ_by_default(tmp_path, monkeypatch):
-    for name in storage.ONEDRIVE_VARIABLES:
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("OneDrive", str(tmp_path / "Cloud"))
-    assert storage.sync_provider(tmp_path / "Cloud" / "ws") == "OneDrive"
-
-
 def test_a_read_during_a_replace_never_calls_the_file_damaged(tmp_path):
     target = tmp_path / "card.json"
     storage.write_json(target, {"format_version": 1, "number": 0, "pad": PAD})

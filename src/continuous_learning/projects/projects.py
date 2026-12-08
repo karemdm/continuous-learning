@@ -273,23 +273,6 @@ class Projects:
             self._ensure_free(clean, ignore=project_id)
             return self.update(project_id, lambda project: replace(project, name=clean))
 
-    def set_description(self, project_id: str, description: str) -> Project:
-        """Change the description of a project.
-
-        Args:
-            project_id: the project id.
-            description: the new text; may be empty.
-
-        Returns:
-            The updated project.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            NameTooLong: if the description is too long.
-        """
-        text = clean_description(description)
-        return self.update(project_id, lambda project: replace(project, description=text))
-
     def update(self, project_id: str, change: Callable[[Project], Project]) -> Project:
         """Read, change and write a project under its lock.
 

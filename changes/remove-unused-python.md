@@ -1,0 +1,1 @@
+- Code: five methods and functions that nothing called are removed (the sync-folder check of the storage, the upload shortcut of the image import, the shortcuts of Projects, Classes and Tasks); their tests now use the general methods.

@@ -54,10 +54,10 @@ def test_names_are_trimmed_limited_and_not_empty(projects):
 
 def test_description_can_be_changed_and_emptied(projects):
     project = projects.create("A", "first")
-    assert projects.set_description(project.id, " second ").description == "second"
-    assert projects.set_description(project.id, "").description == ""
+    assert projects.edit(project.id, description=" second ").description == "second"
+    assert projects.edit(project.id, description="").description == ""
     with pytest.raises(NameTooLong):
-        projects.set_description(project.id, "d" * (DESCRIPTION_MAX + 1))
+        projects.edit(project.id, description="d" * (DESCRIPTION_MAX + 1))
 
 
 def test_edit_with_one_bad_value_changes_nothing(projects):

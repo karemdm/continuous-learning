@@ -247,10 +247,20 @@ def test_full_disk_while_copying_raises_disk_full(store, projects, pid, src, mak
     assert [p for p in (projects.workspace.root / "store").rglob("*.tmp")] == []
 
 
+def upload_files(store, project_id, uploads):
+    """Spool the streams as the upload route does, import them and remove the spool folder."""
+    spooled = store.spool_uploads(project_id, uploads)
+    try:
+        return store.ingest(project_id, spooled.candidates)
+    finally:
+        shutil.rmtree(spooled.folder, ignore_errors=True)
+
+
 def test_uploads_are_spooled_imported_and_cleaned(store, workspace, pid, make_image, tmp_path):
     first = make_image(tmp_path / "x.jpg", seed=1).read_bytes()
     second = make_image(tmp_path / "y.png", seed=2).read_bytes()
-    report = store.ingest_uploads(
+    report = upload_files(
+        store,
         pid,
         [
             ("C:\\Users\\me\\Pictures\\Holiday.JPG", io.BytesIO(first)),
@@ -276,7 +286,7 @@ def test_upload_that_cannot_be_written_raises_disk_full(store, pid, make_image, 
 
     monkeypatch.setattr(shutil, "copyfileobj", full)
     with pytest.raises(DiskFull):
-        store.ingest_uploads(pid, [("a.jpg", io.BytesIO(data))])
+        upload_files(store, pid, [("a.jpg", io.BytesIO(data))])
 
 
 def test_upload_with_another_write_failure_passes_it_on(store, pid, make_image, tmp_path, monkeypatch):
@@ -287,12 +297,12 @@ def test_upload_with_another_write_failure_passes_it_on(store, pid, make_image, 
 
     monkeypatch.setattr(shutil, "copyfileobj", broken)
     with pytest.raises(OSError, match="io"):
-        store.ingest_uploads(pid, [("a.jpg", io.BytesIO(data))])
+        upload_files(store, pid, [("a.jpg", io.BytesIO(data))])
 
 
 def test_upload_into_a_missing_project(store):
     with pytest.raises(ProjectNotFound):
-        store.ingest_uploads("p9999", [])
+        upload_files(store, "p9999", [])
 
 
 def test_spooled_uploads_stay_on_disk_until_the_caller_removes_them(
@@ -462,7 +472,7 @@ def test_uploads_pair_a_mask_sent_in_the_same_call(store, pid, make_image, tmp_p
     photo = make_image(tmp_path / "a.jpg", seed=1)
     mask = write_mask(tmp_path / "a.png")
     streams = [("a.jpg", io.BytesIO(photo.read_bytes())), ("a.png", io.BytesIO(mask.read_bytes()))]
-    report = store.ingest_uploads(pid, streams)
+    report = upload_files(store, pid, streams)
     assert (names(report.added), report.masks) == (["a.jpg"], 1)
     (record,) = store.load(pid).values()
     assert record.masks[0].source == "a.png"
