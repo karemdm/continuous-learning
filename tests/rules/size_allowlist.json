@@ -1,6 +1,6 @@
 {
   "file": [
-    "ml/segment.py",
+    "ml/segmentation/segment.py",
     "ml/workers/det_finetune.py",
     "web/static/js/components/box-editor.js",
     "web/static/js/components/box-review.js",
@@ -14,7 +14,7 @@
     "ml/detection/detect.py::run_train",
     "ml/detection/finetune.py::run_train",
     "ml/learning/learn.py::learn_steps",
-    "ml/segment.py::run_train",
+    "ml/segmentation/segment.py::run_train",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",
     "web/static/js/components/box-batch.js::openBoxBatch",
     "web/static/js/components/box-editor.js::createBoxEditor",

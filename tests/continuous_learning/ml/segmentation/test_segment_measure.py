@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.test_segment import SEGMENTATION, WAIT, SegmentKit
+from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION, WAIT, SegmentKit
 
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.segment_measure import (
+from continuous_learning.ml.segmentation.segment_measure import (
     Reading,
     agreement_codes,
     measure_reference,

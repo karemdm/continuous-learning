@@ -166,7 +166,7 @@ A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, Nu
 An instance segmentation model is measured on the reference masks (`ml/measure/measure_masks.py`, NumPy only, the same rules as
 detection):
 
-- **Matching and AP** are those of boxes with the IoU of the pixels (`ml/mask_matching.py`): per image and class the
+- **Matching and AP** are those of boxes with the IoU of the pixels (`ml/segmentation/mask_matching.py`): per image and class the
   predictions are taken from the best score down (at most 100) and each takes the free reference mask with the highest
   mask IoU if it reaches 0.5, so a mask is matched once. **Mask mAP50** (primary) is the mean over classes of the AP
   (101 recall points, the precision envelope). Every reference mask is one object; there are no crowd regions.
@@ -204,7 +204,7 @@ project of objects (polygons and masks) gives the reference of regions as the un
   answer, only in the reference, wrong class).
 
 **Where the measure of a segmentation version comes from.** A training measures the reference images still in the
-evaluation on the predictions its worker wrote for them (`ml/segment_measure.py`): the card has `measure` (mask mAP50
+evaluation on the predictions its worker wrote for them (`ml/segmentation/segment_measure.py`): the card has `measure` (mask mAP50
 for `instance_masks`, mIoU for `region_probs`, with `output` and `without_answer`, the reference images the worker did
 not answer), and next to the card the version keeps the views of the worst images (`measure_views.json`, without
 pixels) and, for regions, the class map it predicted for each measured image (one 8-bit PNG each). `GET

@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image
 
-from continuous_learning.ml import region_baseline
+from continuous_learning.ml.segmentation import region_baseline
 
 
 def line(tmp_path, left):

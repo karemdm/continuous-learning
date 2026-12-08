@@ -9,11 +9,13 @@ device; the server prepares the data, follows the protocol and keeps the results
 
 1. **Data**: the dataset view of masks (``Labels.shape_dataset``: the polygons and masks of the images marked
    complete, never a reference), restricted to the classes with at least ``needs.min_per_class`` objects
-   (``ml/mask_data.py``); polygons become mask files when the manifest asks (``needs.rasterise``).
+   (``ml/segmentation/mask_data.py``); polygons become mask files when the manifest asks
+   (``needs.rasterise``).
 2. **Split** by the main class and the near-duplicate group of each image (``ml/split.py``).
 3. **Worker** ``fit``: learns, then writes the prediction folders ``validation.<output>/`` and ``<output>/``
    (every image nobody labelled, the reference images among them) and its artefact in ``weights/``.
-4. **Files**: read one image at a time and checked by the core (``ml/mask_predictions.py``): the score
+4. **Files**: read one image at a time and checked by the core (``ml/segmentation/mask_predictions.py``):
+the score
    threshold and the mask NMS per class for objects; the threshold per class and the stretch to the image for
    regions (the pixels of a class become one region).
 5. **Levels**: the score from which a suggestion is *Likely* is calibrated on the validation images with the
@@ -22,14 +24,14 @@ device; the server prepares the data, follows the protocol and keeps the results
    a wrong guess would be seen: the images marked complete and the classes marked absent. A family whose
    regions are hard masks (``provides_scores: false``) has no score, so every region is *Uncertain*.
 6. **Measure**: the reference images still in the evaluation are measured on the predictions the worker wrote
-   for them (``ml/segment_measure.py``): mask mAP50 for objects, mIoU for regions, with the intervals of the
-   group bootstrap; the views of the worst images are kept next to the card.
+   for them (``ml/segmentation/segment_measure.py``): mask mAP50 for objects, mIoU for regions, with the
+   intervals of the group bootstrap; the views of the worst images are kept next to the card.
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: per image the class, score,
    level, box and area of each suggestion, no pixels) and the immutable card. While no version was made
    current (the live loop) the answers are written as suggestions of kind ``mask`` or ``region``; once a
-   person made one current only that version writes them. The most useful order of a version of regions
-   with scores (``ml/region_order.py``, most uncertain cells first) is kept only while ``WRITES_ORDER`` is
-   on; it is off because the replay found no steady saving against random order.
+   person made one current only that version writes them. The most useful order of a version of regions with
+   scores (``ml/segmentation/region_order.py``, most uncertain cells first) is kept only while
+   ``WRITES_ORDER`` is on; it is off because the replay found no steady saving against random order.
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -91,9 +93,29 @@ from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
-from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks
-from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks
-from continuous_learning.ml.mask_predictions import (
+from continuous_learning.ml.models import (
+    list_cards,
+    read_support,
+    reserve_number,
+    version_dir,
+    write_card,
+    write_measure,
+)
+from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.segmentation.mask_data import (
+    rasterise,
+    rasterised,
+    reference_masks,
+    trainable_masks,
+)
+from continuous_learning.ml.segmentation.mask_matching import (
+    ImageMasks,
+    MaskPrediction,
+    MaskReference,
+    match_image_masks,
+)
+from continuous_learning.ml.segmentation.mask_predictions import (
     DEFAULT_NMS_IOU,
     DEFAULT_REGION_THRESHOLD,
     DEFAULT_SCORE_THRESHOLD,
@@ -105,19 +127,9 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.models import (
-    list_cards,
-    read_support,
-    reserve_number,
-    version_dir,
-    write_card,
-    write_measure,
-)
-from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
-from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
-from continuous_learning.ml.region_order import region_order
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.segment_derived import (
+from continuous_learning.ml.segmentation.region_baseline import baseline_summary, position_prior, write_prior
+from continuous_learning.ml.segmentation.region_order import region_order
+from continuous_learning.ml.segmentation.segment_derived import (
     BOXES_FILE,
     Source,
     derives,
@@ -125,8 +137,8 @@ from continuous_learning.ml.segment_derived import (
     source_ready,
     write_boxes,
 )
-from continuous_learning.ml.segment_measure import Reading as MeasureReading
-from continuous_learning.ml.segment_measure import (
+from continuous_learning.ml.segmentation.segment_measure import Reading as MeasureReading
+from continuous_learning.ml.segmentation.segment_measure import (
     SegmentMeasure,
     measure_reference,
     reference_images,

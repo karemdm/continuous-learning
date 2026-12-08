@@ -20,7 +20,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe, default_ml_python
 from continuous_learning.ml.envs.envs import resolve_ml_python
 from continuous_learning.ml.learning.auto_learn import AutoMemory
 from continuous_learning.ml.model_export import MODULES as EXPORT_MODULES
-from continuous_learning.ml.sam_helper import SamHelpers
+from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

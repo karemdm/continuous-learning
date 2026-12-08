@@ -7,9 +7,10 @@ labelled since keeps its label: ``Labels.suggest_many`` never touches one; for b
 get no answer from it; for a fine-tuned version the prediction job (``ml/detection/finetune.py``) answers
 for them.
 
-A version of polygons and masks keeps no pixels in its answers (``ml/segment.py`` writes the masks as files of
-suggestions while its version is the live one), so making it current queues its prediction job, which writes
-the suggestions of the images nobody labelled; a version whose family cannot predict only becomes current.
+A version of polygons and masks keeps no pixels in its answers (``ml/segmentation/segment.py`` writes the
+masks as files of suggestions while its version is the live one), so making it current queues its prediction
+job, which writes the suggestions of the images nobody labelled; a version whose family cannot predict only
+becomes current.
 """
 
 from collections.abc import Iterator
@@ -24,7 +25,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.segment import submit_predict
+from continuous_learning.ml.segmentation.segment import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.project_models import require_type
 

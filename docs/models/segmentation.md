@@ -354,12 +354,12 @@ Checked and left out. A network can return if its reason changes.
 
 ## Most useful first
 
-`ml/region_order.py` ranks the images nobody labelled by the doubt of a version of regions with scores: the mean
+`ml/segmentation/region_order.py` ranks the images nobody labelled by the doubt of a version of regions with scores: the mean
 over the cells of the region file of `1 - |2 p - 1|` for the most likely class (the family remaps each class so
 its threshold falls at 0.5), most uncertain first (reason `unsure`), one image per group of near-copies first. The
 images kept to measure never enter it.
 
-The order is **off**: a version of the segmentation type keeps no order (`WRITES_ORDER` in `ml/segment.py`), so
+The order is **off**: a version of the segmentation type keeps no order (`WRITES_ORDER` in `ml/segmentation/segment.py`), so
 the useful sort shows the default order. The offline replay `tools/eval/segmentation/order.py` (patch grids of the family
 from `tools/eval/segmentation/data.py`, with the family's own head) labels rounds of images with four orders (random, the
 most uncertain cells, farthest first on the mean patch token, and blocks of farthest first among the most

@@ -17,7 +17,6 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
-from continuous_learning.ml import segment
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import finetune
@@ -31,7 +30,14 @@ from continuous_learning.ml.learning.auto_learn import (
 )
 from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.segment_derived import boxes_of, derives, is_stale, read_source, source_ready
+from continuous_learning.ml.segmentation import segment
+from continuous_learning.ml.segmentation.segment_derived import (
+    boxes_of,
+    derives,
+    is_stale,
+    read_source,
+    source_ready,
+)
 from continuous_learning.ml.versions import list_runs, read_answers, write_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

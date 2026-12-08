@@ -30,7 +30,7 @@ from continuous_learning.ml.models import (
     read_support,
 )
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
-from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
+from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, SamCache
 
 MATCHING_CACHE = Path("cache") / "matching"
 

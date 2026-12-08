@@ -1,7 +1,7 @@
 """Routes of SAM 2.1: what is installed and cached, the encoding job, and click-to-segment.
 
 Click-to-segment uses ``prepare``, ``decode``, ``outline`` and ``close`` (the warm worker,
-``ml/sam_helper.py``). There is
+``ml/segmentation/sam_helper.py``). There is
 no screen for the consent yet: the API gives everything one needs. ``GET /api/ml/sam`` lists the
 variants with the state of their weights (size, licence, repository, where they are kept) and of the
 embedding cache; ``POST /api/projects/{id}/ml/sam/encode`` answers 409 ``weights_consent_required`` (with
@@ -26,9 +26,15 @@ from continuous_learning.ml.bench import INTERACTIVE_FAMILIES, measured
 from continuous_learning.ml.catalog.components import Component, Components, check_installed
 from continuous_learning.ml.catalog.weights import is_cached, require_consent, weights_path
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.sam import DEFAULT_COMPONENT, SAM_ENCODE, SamChoice, choose, submit_encode
-from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache
-from continuous_learning.ml.sam_helper import SamHelpers, best_index
+from continuous_learning.ml.segmentation.sam import (
+    DEFAULT_COMPONENT,
+    SAM_ENCODE,
+    SamChoice,
+    choose,
+    submit_encode,
+)
+from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache
+from continuous_learning.ml.segmentation.sam_helper import SamHelpers, best_index
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, ProjectsDep

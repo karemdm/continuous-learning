@@ -18,7 +18,6 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import segment
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect, detect_measure, detect_predict
 from continuous_learning.ml.detection.box_matching import ImageBoxes
@@ -28,6 +27,7 @@ from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
+from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.versions import (
     list_runs,
     read_answers,
@@ -74,7 +74,7 @@ def train(
     For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
     of ``ml/detection/detect.py``: its version answers with boxes and is measured on the reference boxes.
     For polygons and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and
-    the job is the segmentation training of ``ml/segment.py``.
+    the job is the segmentation training of ``ml/segmentation/segment.py``.
 
     Args:
         project_id: the project.

@@ -14,8 +14,8 @@ from PIL import Image
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.mask_predictions import read_regions
 from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.segmentation.mask_predictions import read_regions
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent

@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.mask_predictions import read_regions, region_class_map
 from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.segmentation.mask_predictions import read_regions, region_class_map
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent

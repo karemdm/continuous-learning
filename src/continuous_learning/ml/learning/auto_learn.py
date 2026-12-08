@@ -35,7 +35,7 @@ are on this computer" means every component of the variant; there is no embeddin
 
 A segmentation type (#767) follows the rule of boxes: an example is an image of the support (marked complete),
 the minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest
-version (``ml/segment.py``) with its variant and parameters.
+version (``ml/segmentation/segment.py``) with its variant and parameters.
 
 The learning is the one a person starts, with the family, variant, size, views and head of the newest version.
 It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never
@@ -56,7 +56,6 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import segment
 from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -71,6 +70,7 @@ from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPOR
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import LEARN, LearnState, MemoryFamily, learn_state, submit_learn
 from continuous_learning.ml.models import models_dir, read_card
+from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type
 

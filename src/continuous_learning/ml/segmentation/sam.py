@@ -6,7 +6,8 @@ One job, on the lane of its device (one heavy job per device):
    ``consent`` (otherwise the request is refused before queueing with ``weights_consent_required``, which
    carries the size and the licence). See ``ml/catalog/weights.py``: only the pinned file of the component
    catalogue can be downloaded, and a SHA-256 mismatch deletes it.
-2. **Missing images.** Only the images without an embedding in the cache (``ml/sam_cache.py``) go to the
+2. **Missing images.** Only the images without an embedding in the cache (``ml/segmentation/sam_cache.py``)
+go to the
    worker, so the second request on the same images and variant is a hit and runs no encoder. A job may name
    some images only (click-to-segment prepares the image on screen and the next one), encoded in that order.
 3. **Worker.** ``<ml_python> run.py spec.json`` runs ``workers/sam.py`` (``encode``); each embedding is
@@ -40,7 +41,12 @@ from continuous_learning.ml.embeddings.embed import project_inputs
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.sam_cache import DEFAULT_CEILING, DEFAULT_PRECISION, PRECISIONS, SamCache
+from continuous_learning.ml.segmentation.sam_cache import (
+    DEFAULT_CEILING,
+    DEFAULT_PRECISION,
+    PRECISIONS,
+    SamCache,
+)
 
 SAM_ENCODE = "ml_sam_encode"
 OPERATION = "encode"

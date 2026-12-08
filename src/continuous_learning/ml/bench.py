@@ -54,9 +54,9 @@ from continuous_learning.ml.embeddings.embed import build_spec, choose_extractor
 from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.sam import DEFAULT_COMPONENT as SAM_COMPONENT
-from continuous_learning.ml.sam import build_spec as sam_spec
-from continuous_learning.ml.sam import choose as sam_choose
+from continuous_learning.ml.segmentation.sam import DEFAULT_COMPONENT as SAM_COMPONENT
+from continuous_learning.ml.segmentation.sam import build_spec as sam_spec
+from continuous_learning.ml.segmentation.sam import choose as sam_choose
 
 FORMAT_VERSION = 1
 BENCH_FILE = "bench.json"
