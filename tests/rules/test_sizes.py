@@ -2,8 +2,10 @@
 
 Ceilings: Python files at most 500 lines and functions at most 70; JavaScript files at most 600 lines and
 functions at most 100. The targets are 400 and 50 (Python), 500 and 80 (JavaScript): aim for them, but split
-only where the code has a natural seam, never just to hit a number. In JavaScript a named function, a class or an arrow function kept in a variable
-inside another function counts as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
+only where the code has a natural seam, never just to hit a number.
+
+In JavaScript a named function, a class or an arrow function kept in a variable inside another function counts
+as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
 
 ``size_allowlist.json`` lists the offenders that exist today. It may only shrink: an entry that no longer
 offends must be removed (the test says so), and a new offender is never added to it; split the code instead.
