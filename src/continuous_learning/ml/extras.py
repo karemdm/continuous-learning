@@ -29,7 +29,7 @@ NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 SEPARATORS = re.compile(r"[-_.]+")
 
 EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
-    "ml": ("torch>=2.2", "timm>=1.0.20", "open_clip_torch>=2.26"),
+    "ml": ("torch>=2.2", "timm>=1.0.20"),
     "sam": (
         "torch>=2.5.1",
         "timm>=1.0.20",
@@ -49,7 +49,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "maskrcnn": ("torch>=2.2", "torchvision>=0.17", "safetensors>=0.4"),
     "segtrain": ("torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"),
     "owl": ("torch>=2.2", "transformers>=5.9,<6"),
-    "winclip": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0", "open_clip_torch>=2.24", "safetensors>=0.4"),
+    "openclip": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0", "open_clip_torch>=2.24", "safetensors>=0.4"),
 }
 
 

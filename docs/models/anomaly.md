@@ -265,6 +265,6 @@ Normal images in the bank are scored against the rows of the other physical part
 so the scores the threshold is chosen from are out of sample; below 5 Normal images there is still no threshold and no
 suggestion, as for every family. The family declares `needs.min_per_class` 0, so a learning with no Normal image is
 allowed when this family is chosen (the maps are made, the threshold waits for Normal images). The prompt wording
-matters [Fact: paper], and the family is weak on logical defects. It needs the extra `winclip` (`open_clip_torch`);
+matters [Fact: paper], and the family is weak on logical defects. It needs the extra `openclip` (`open_clip_torch`);
 the weights are downloaded with consent, checked against their pinned SHA-256. Worker: `ml/workers/winclip.py`,
 prompts and window scoring in `ml/workers/_winclip.py`.

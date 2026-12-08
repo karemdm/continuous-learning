@@ -3,7 +3,7 @@
   "id": "bioclip",
   "kind": "backbone",
   "name": {"pt": "BioCLIP", "en": "BioCLIP"},
-  "extra": "ml",
+  "extra": "openclip",
   "requires": ["torch", "timm", "open_clip"],
   "worker": "../workers/backbone.py",
   "licence": {"code": "MIT", "weights": "MIT", "source": "https://huggingface.co/imageomics/bioclip-2", "verified": true},

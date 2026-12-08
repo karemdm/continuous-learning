@@ -374,7 +374,7 @@ def test_weights_can_have_their_own_https_address_instead_of_a_hub_commit():
 def test_the_in_tree_openclip_is_a_pinned_safetensors_file_of_its_own_extra():
     component = load_component(COMPONENTS_DIR / "openclip.json")
     variant = component.variant("vitb16")
-    assert component.extra == "winclip" and component.requires == ("torch", "open_clip")
+    assert component.extra == "openclip" and component.requires == ("torch", "open_clip")
     assert variant.model == "ViT-B-16" and variant.weights is not None
     assert variant.weights.file == "open_clip_model.safetensors" and variant.weights.licence == "MIT"
     assert len(variant.weights.sha256) == 64 and len(variant.weights.revision) == 40

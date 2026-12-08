@@ -57,6 +57,7 @@ pip install .            # from a checkout
 pip install ".[ml]"      # adds torch and timm, for the models
 pip install ".[sam]"     # adds SAM 2.1, for Detection by example with SAM 2.1 + DINOv2 (needs git)
 pip install ".[samhq]"   # adds SAM-HQ, for Click-to-segment with fine edges (int-samhq)
+pip install ".[openclip]" # adds OpenCLIP, for Anomaly with WinCLIP and the BioCLIP memory family (experimental)
 pip install ".[owl]"     # adds transformers, for Detection by example with OWLv2 (experimental)
 pip install ".[rfdetr]"  # adds transformers and scipy, for fine-tuning with RF-DETR (experimental)
 pip install ".[maskrcnn]" # adds torchvision, for fine-tuning objects with Mask R-CNN (experimental)

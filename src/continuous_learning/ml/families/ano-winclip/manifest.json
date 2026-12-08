@@ -9,7 +9,7 @@
     "pt": "Acha o que foge do normal sem treinar: o CLIP compara pequenas janelas da imagem com frases que descrevem o objeto normal e o objeto com defeito, e, quando há imagens Normal, também com janelas delas. Já funciona sem nenhuma imagem Normal; com 1 a 4 fica mais firme.",
     "en": "Finds what departs from normal without training: CLIP compares small windows of the image with sentences that describe the normal object and the defective one, and, when there are Normal images, also with windows of them. It already works with no Normal image; with 1 to 4 it is steadier."
   },
-  "extra": "winclip",
+  "extra": "openclip",
   "requires": ["torch", "open_clip"],
   "components": ["openclip"],
   "licence": {

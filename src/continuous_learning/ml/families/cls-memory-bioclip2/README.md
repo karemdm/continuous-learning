@@ -13,7 +13,7 @@ the embedding is the memory loop shared with `cls-memory-dinov2`.
 - **Only for biological images** (species, insects, plants, animals); experimental and never the recommended family.
 - **Licence**: MIT, code and weights; not gated. Weights pinned by commit and SHA-256 in
   `ml/components/bioclip.json`. The file holds the image and the text tower; only the image tower is used.
-- **Library**: OpenCLIP (`open_clip_torch`, extra `ml`); a `.bin` checkpoint is read as tensors only.
+- **Library**: OpenCLIP (`open_clip_torch`, extra `openclip`); a `.bin` checkpoint is read as tensors only.
 - **Near-duplicate groups**: not computed from these embeddings.
 
 Worker: `ml/workers/backbone.py` (loader `_openclip.py`). Sources: https://github.com/Imageomics/bioclip-2,

@@ -9,7 +9,7 @@
     "pt": "Aprende pelos exemplos, sem treinar a rede: o BioCLIP (a parte que vê imagens, treinada em fotos de seres vivos) descreve cada imagem com números (embeddings) e um método leve, escolhido pelos seus exemplos, compara essas descrições. Só serve para imagens de biologia: espécies, insetos, plantas e animais.",
     "en": "Learns from examples; the network is not trained: BioCLIP (the part that sees images, trained on photos of living things) describes each image with numbers (embeddings) and a light method, chosen from your own examples, compares them. It is only good for biological images: species, insects, plants and animals."
   },
-  "extra": "ml",
+  "extra": "openclip",
   "requires": ["torch", "timm", "open_clip"],
   "components": ["bioclip"],
   "licence": {
