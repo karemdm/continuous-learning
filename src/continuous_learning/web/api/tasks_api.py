@@ -27,7 +27,8 @@ from continuous_learning.projects.task_models import (
     jobs_of,
     parse_job_size,
 )
-from continuous_learning.web.api.images_api import ImagesDep, queue_upload
+from continuous_learning.web.api.images_api import ImagesDep
+from continuous_learning.web.api.images_import_api import queue_upload
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep
 from continuous_learning.web.api.labels_api import LabelsDep
 from continuous_learning.web.api.projects_api import ProjectsDep, Strict, TasksDep

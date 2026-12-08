@@ -15,7 +15,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.api.images_api import image_out
+from continuous_learning.web.api.images_views import image_out
 
 HELD, PLAIN = "a" * 16, "b" * 16
 
