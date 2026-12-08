@@ -97,7 +97,15 @@ from continuous_learning.ml.finetune import (
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
+from continuous_learning.ml.learning.learn import (
+    IMAGES_UNIT,
+    LEARN,
+    LEARNING,
+    MEASURING,
+    READING,
+    WRITING,
+    LearnState,
+)
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.versions import (

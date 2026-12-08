@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.ml.rounds import round_stats
+from continuous_learning.ml.learning.rounds import round_stats
 
 
 def test_each_round_counts_what_was_accepted_and_what_was_corrected():

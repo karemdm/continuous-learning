@@ -684,7 +684,8 @@ def submit_learn(
         views: 1 for images with an orientation; 4 (the four rotations) or 8 (the eight symmetries) for
             images without one: the embeddings of the support and of the queries are averaged over them.
         family: the family the card names (``memory_family``), or None for ``cls-memory-dinov2``.
-        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/auto_learn.py``): the job is shown
+        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/learning/auto_learn.py``): the job
+        is shown
             as started from there and its run log says so.
 
     Returns:

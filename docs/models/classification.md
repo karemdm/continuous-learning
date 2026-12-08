@@ -53,7 +53,7 @@ The shared part every `memory` family uses: a backbone **component** (`ml/compon
 ## The family `cls-memory-dinov2` (available)
 
 Learning from examples: the embeddings above are frozen and a light head is fitted on the examples in the server,
-in NumPy only (`ml/embeddings/heads.py`; the core never imports torch). The job `learn_and_suggest` (`ml/learn.py`) runs on
+in NumPy only (`ml/embeddings/heads.py`; the core never imports torch). The job `learn_and_suggest` (`ml/learning/learn.py`) runs on
 the light lane.
 
 **Examples (the support).** Labels a person made, corrected or confirmed. Never a reference label, never a guess
@@ -424,7 +424,7 @@ improving.
 - **When.** Models > Train shows the rule on the row of the family: recommended once every class has about 50
   examples and the last two memory versions showed "No clear difference" (the memory stopped improving), with
   the smallest class and the verdict of the last two memory versions while it does not hold (`advice` in the
-  state of `GET .../models`; `ml/advice.py`). The rule never trains anything by itself.
+  state of `GET .../models`; `ml/learning/advice.py`). The rule never trains anything by itself.
 
 **Measured on Magnetic Tile, on a CPU** (the examples and reference of the memory measure above: 20 examples per
 class, 95 for training and 25 for validation, 1,224 reference images; LoRA rank 8, the CPU defaults): the
