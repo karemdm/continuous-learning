@@ -33,13 +33,9 @@ from continuous_learning.ml.detection.detect_inputs import (
     source_inputs,
 )
 from continuous_learning.ml.detection.detect_state import answers_from, level_counts, predicted, to_suggest
-from continuous_learning.ml.detection.finetune import (
-    PREDICT,
-    items_of,
-    open_entries,
-    version_card,
-    worker_spec,
-)
+from continuous_learning.ml.detection.finetune import PREDICT, version_card
+from continuous_learning.ml.detection.finetune_choice import worker_spec
+from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.models import (
     version_dir,

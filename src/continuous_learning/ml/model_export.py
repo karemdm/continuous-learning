@@ -55,14 +55,8 @@ from continuous_learning.ml.detection.detect_choice import (
     component_specs,
     is_detector,
 )
-from continuous_learning.ml.detection.finetune import (
-    FINETUNE,
-    WEIGHTS_FILE,
-    Choice,
-    component_spec,
-    version_card,
-    worker_spec,
-)
+from continuous_learning.ml.detection.finetune import WEIGHTS_FILE, version_card
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, Choice, component_spec, worker_spec
 from continuous_learning.ml.embeddings.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe

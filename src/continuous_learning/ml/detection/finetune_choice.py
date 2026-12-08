@@ -1,0 +1,206 @@
+"""What a fine-tuning uses: the family, its variant, the components and the specs the worker is given."""
+
+import hashlib
+import json
+import os
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from continuous_learning.core.errors_ml import (
+    FamilyNotTrainable,
+    FamilyParamsInvalid,
+)
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.catalog.components import Component, Components, Variant
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
+from continuous_learning.ml.protocol import PROTOCOL_VERSION
+
+FINETUNE = "finetune"
+
+
+DEFAULT_FAMILY = "cls-finetune-timm"
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What a training runs: the family, its variant, the component behind it and the parameters.
+
+    Attributes:
+        family: the family.
+        variant: the variant of the manifest.
+        component: the component whose weights the variant starts from.
+        component_variant: the variant of the component.
+        device: the resolved device.
+        params: the resolved parameters.
+    """
+
+    family: Family
+    variant: dict[str, Any]
+    component: Component
+    component_variant: Variant
+    device: str
+    params: dict[str, Any]
+
+
+def choose(
+    families: Families,
+    components: Components,
+    devices: DeviceProbe,
+    family_id: str,
+    variant_id: str | None,
+    device: str,
+    params: dict[str, Any],
+) -> Choice:
+    """Resolve the family, variant, device and parameters of a training, refusing what cannot run.
+
+    Args:
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe.
+        family_id: the family.
+        variant_id: the variant, or None for the default of the device kind.
+        device: ``auto`` or a device id.
+        params: the parameter values given.
+
+    Returns:
+        The choice.
+
+    Raises:
+        FamilyNotFound: if the family does not exist.
+        FamilyNotTrainable: if it does not fine-tune.
+        DeviceUnavailable: if the device was not detected.
+        MlPythonUnavailable: if the ML Python does not answer.
+        FamilyNotInstalled: if a module is missing.
+        FamilyDeviceNotSupported: if the family does not run on the device.
+        FamilyParamsInvalid: if a parameter, the variant or the image size is not allowed.
+        ComponentNotFound: if the variant names an unknown component.
+    """
+    family = families.get(family_id)
+    if family.approach != FINETUNE:
+        raise FamilyNotTrainable(family.id)
+    probe = devices.get()
+    resolved = resolve_device(device, probe, runnable_kinds(family))
+    check_ready(family, probe, resolved)
+    kind = device_kind(resolved)
+    values = resolve_params(family, params, kind)
+    if variant_id is None:
+        variant = next((item for item in family.variants if kind in item.get("default_for", [])), None)
+        variant = variant or family.variants[0]
+    else:
+        variant = next((item for item in family.variants if item["id"] == variant_id), {})
+        if not variant:
+            raise FamilyParamsInvalid(family.id, "variant")
+    component, component_variant = components.find(str(variant.get("component_variant", "")))
+    if component_variant is None:
+        raise FamilyParamsInvalid(family.id, "variant")
+    try:
+        component.size_of(int(values.get("image_size", component.preprocessing["size"])))
+    except ValueError as error:
+        raise FamilyParamsInvalid(family.id, "image_size") from error
+    return Choice(family, variant, component, component_variant, resolved, values)
+
+
+def trainable_support(support: dict[str, str], minimum: int) -> tuple[dict[str, str], dict[str, int]]:
+    """Keep the examples of the classes that have enough of them.
+
+    Args:
+        support: image id to class id.
+        minimum: the least examples a class needs.
+
+    Returns:
+        The examples kept and, for each class left out, its count.
+    """
+    counts = Counter(support.values())
+    kept = {image_id: name for image_id, name in support.items() if counts[name] >= minimum}
+    left_out = {name: count for name, count in sorted(counts.items()) if count < minimum}
+    return kept, left_out
+
+
+def data_fingerprint(family: str, variant: str, support: dict[str, str]) -> str:
+    """Fingerprint the training data: the same examples and classes give the same text.
+
+    Args:
+        family: the family id.
+        variant: the variant id.
+        support: image id to class id.
+
+    Returns:
+        The first 16 hex digits of a SHA-256.
+    """
+    text = json.dumps([family, variant, sorted(support.items())], separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def component_spec(choice: Choice, weights: Path | None) -> JsonObject:
+    """Describe the network a worker builds.
+
+    Args:
+        choice: the training choice.
+        weights: the cached pretrained weights.
+
+    Returns:
+        ``{id, variant, model, size, mean, std, interpolation, weights}``.
+    """
+    preprocessing = choice.component.preprocessing
+    return {
+        "id": choice.component.id,
+        "variant": choice.component_variant.id,
+        "model": choice.component_variant.model,
+        "size": int(choice.params.get("image_size", preprocessing["size"])),
+        "mean": preprocessing["mean"],
+        "std": preprocessing["std"],
+        "interpolation": preprocessing["interpolation"],
+        "weights": None if weights is None else str(weights),
+    }
+
+
+def worker_spec(
+    job_id: str,
+    family: Family,
+    variant: str,
+    device: str,
+    op: str,
+    params: dict[str, Any],
+    component: JsonObject,
+    inputs: JsonObject,
+) -> JsonObject:
+    """Write the spec of a fine-tuning operation.
+
+    Args:
+        job_id: the job.
+        family: the family.
+        variant: the variant id.
+        device: the device id.
+        op: ``fit``, ``predict`` or ``export``.
+        params: the resolved parameters.
+        component: the network (``component_spec``).
+        inputs: the inputs of the operation.
+
+    Returns:
+        The spec.
+    """
+    return {
+        "protocol": PROTOCOL_VERSION,
+        "job": job_id,
+        "op": op,
+        "family": family.id,
+        "family_version": family.version,
+        "worker": str(family.worker),
+        "variant": variant,
+        "device": device,
+        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "seed": int(params.get("seed", 0)),
+        "params": params,
+        "component": component,
+        "inputs": inputs,
+        "out_dir": "out",
+    }

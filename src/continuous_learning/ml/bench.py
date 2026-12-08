@@ -49,7 +49,7 @@ from continuous_learning.ml.catalog.components import Components, check_installe
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent, require_consent_all
 from continuous_learning.ml.detection.detect_choice import choose, component_specs
-from continuous_learning.ml.detection.finetune import worker_spec
+from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.embeddings.embed import build_spec, choose_extractor
 from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message

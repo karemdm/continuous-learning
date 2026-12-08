@@ -24,9 +24,7 @@ from continuous_learning.ml.detection.detect_choice import (
     DetectChoice,
     component_specs,
 )
-from continuous_learning.ml.detection.finetune import (
-    worker_spec,
-)
+from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import (
     read_support,

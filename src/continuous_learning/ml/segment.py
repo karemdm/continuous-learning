@@ -84,18 +84,9 @@ from continuous_learning.ml.detection.detect_choice import (
 )
 from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
 from continuous_learning.ml.detection.detect_state import held_back, to_suggest
-from continuous_learning.ml.detection.finetune import (
-    FINETUNE,
-    MEASURE,
-    PREDICT,
-    TRAIN,
-    EpochLog,
-    data_fingerprint,
-    items_of,
-    open_entries,
-    version_card,
-    worker_spec,
-)
+from continuous_learning.ml.detection.finetune import MEASURE, PREDICT, TRAIN, EpochLog, version_card
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
+from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups

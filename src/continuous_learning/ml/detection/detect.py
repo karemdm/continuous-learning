@@ -109,16 +109,9 @@ from continuous_learning.ml.detection.detect_state import (
     to_check,
     to_suggest,
 )
-from continuous_learning.ml.detection.finetune import (
-    FINETUNE,
-    TRAIN,
-    EpochLog,
-    data_fingerprint,
-    items_of,
-    open_entries,
-    version_card,
-    worker_spec,
-)
+from continuous_learning.ml.detection.finetune import TRAIN, EpochLog, version_card
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
+from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY_OK, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.groups import load_groups

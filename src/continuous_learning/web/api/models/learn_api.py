@@ -20,7 +20,7 @@ from continuous_learning.ml.anomaly.anomaly_choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
 from continuous_learning.ml.detection import derived
 from continuous_learning.ml.detection.detect_state import box_learn_state
-from continuous_learning.ml.detection.finetune import open_entries
+from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learn import FAMILY_ID, LearnState, learn_state, memory_family, submit_learn
 from continuous_learning.ml.models import list_cards, read_support

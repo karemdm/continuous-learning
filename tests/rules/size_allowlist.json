@@ -1,6 +1,5 @@
 {
   "file": [
-    "ml/detection/finetune.py",
     "ml/segment.py",
     "ml/workers/det_finetune.py",
     "web/static/css/label.css",
