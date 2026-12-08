@@ -35,6 +35,7 @@ from continuous_learning.web.api import (
     examples_api,
     export_api,
     images_api,
+    images_import_api,
     jobs_api,
     labeled_import_api,
     labels_api,
@@ -151,6 +152,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
     app.include_router(images_api.router)
+    app.include_router(images_import_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)

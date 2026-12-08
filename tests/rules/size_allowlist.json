@@ -26,7 +26,6 @@
     "ml/finetune.py::run_train",
     "ml/learn.py::learn_steps",
     "ml/segment.py::run_train",
-    "web/api/images_api.py::list_images",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",
     "web/static/js/components/box-batch.js::openBoxBatch",
     "web/static/js/components/box-editor.js::createBoxEditor",
