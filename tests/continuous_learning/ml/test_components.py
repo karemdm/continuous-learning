@@ -245,6 +245,10 @@ def test_the_in_tree_dinov3_is_one_pinned_small_variant_under_its_own_licence():
         and small.weights.licence == "dinov3-license"
     )
     assert component.default_variant("cpu").id == "vits16"
+    large = component.variant("vitl16")
+    assert large.model == "vit_large_patch16_dinov3.lvd1689m" and large.dim == 1024
+    assert large.weights.licence == "dinov3-license" and len(large.weights.sha256) == 64
+    assert large.default_for == ()
 
 
 def test_dinov2_and_siglip2_embeddings_never_share_a_cache():

@@ -1,0 +1,193 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-frost",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por razão de densidades (DINOv3, FROST)",
+    "en": "Regions by density ratio (DINOv3, FROST)"
+  },
+  "summary": {
+    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com os pedaços das suas máscaras por uma razão de densidades calculada de uma vez, sem treinar nada, e alisa o resultado com as cores da imagem. Melhora à medida que entram mais máscaras e se dá bem com imagens que não são fotos comuns. É uma versão própria e mais simples do método FROST.",
+    "en": "Gives each piece of the image a class by comparing it with the pieces of your masks through a density ratio computed in one go, with nothing trained, and smooths the result with the colours of the image. It improves as more masks come in and does well on images that are not ordinary photos. It is an own, simpler version of the FROST method."
+  },
+  "extra": "ml",
+  "requires": [
+    "torch",
+    "timm"
+  ],
+  "components": [
+    "dinov3"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "dinov3-license",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/jhpark-ai/FROST",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "slow"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "vits16",
+      "label": "DINOv3 ViT-S/16",
+      "params_m": 22,
+      "component_variants": [
+        "dinov3:vits16"
+      ],
+      "default_for": [
+        "cpu"
+      ]
+    },
+    {
+      "id": "vitl16",
+      "label": "DINOv3 ViT-L/16",
+      "params_m": 303,
+      "component_variants": [
+        "dinov3:vitl16"
+      ],
+      "default_for": [
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer",
+        "enum": [
+          448,
+          672
+        ],
+        "default": 448,
+        "x-label": {
+          "pt": "Tamanho",
+          "en": "Size"
+        },
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê: 448 dá um grid de 28 x 28 pedaços, 672 um de 42 x 42. 672 acha regiões menores. O método original usa 1024; aqui ele fica nesses tamanhos.",
+          "en": "Side of the image the network sees: 448 gives a grid of 28 x 28 pieces, 672 one of 42 x 42. 672 finds smaller regions. The original method uses 1024; here it stays at these sizes."
+        }
+      },
+      "patch_label_threshold": {
+        "type": "number",
+        "minimum": 0.3,
+        "maximum": 0.9,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Parte para rotular um pedaço",
+          "en": "Share to label a piece"
+        },
+        "x-help": {
+          "pt": "Um pedaço aprende uma classe quando ela cobre pelo menos esta parte dele; um pedaço mais misturado fica de fora do treino.",
+          "en": "A piece learns a class when it covers at least this share of it; a more mixed piece is left out of the training."
+        },
+        "x-advanced": true
+      },
+      "anchor_size": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 100000,
+        "default": 20000,
+        "x-label": {
+          "pt": "Pedaços guardados",
+          "en": "Pieces kept"
+        },
+        "x-help": {
+          "pt": "O máximo de pedaços rotulados que servem de comparação. Acima disso fica uma amostra equilibrada entre as classes e o fundo; mais pedaços dão um resultado mais fiel e custam mais tempo.",
+          "en": "The most labelled pieces used for comparison. Above it a sample balanced between the classes and the background stays; more pieces give a more faithful result and take more time."
+        },
+        "x-advanced": true
+      },
+      "keep_patches": {
+        "type": "boolean",
+        "default": false,
+        "x-label": {
+          "pt": "Guardar os pedaços",
+          "en": "Keep the pieces"
+        },
+        "x-help": {
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/frost_regions.py"
+}
