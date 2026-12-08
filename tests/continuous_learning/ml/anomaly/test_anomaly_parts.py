@@ -1,50 +1,38 @@
+"""Tests of anomaly.anomaly_parts."""
+
 import json
 import os
 import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors_ml import FamilyNotTrainable, NotEnoughNormal
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import anomaly_learn
-from continuous_learning.ml.anomaly import MIN_NORMAL, Levels, Threshold
-from continuous_learning.ml.anomaly_learn import (
+from continuous_learning.ml.anomaly.anomaly_learn import (
+    normal_class,
+    submit_learn,
+)
+from continuous_learning.ml.anomaly.anomaly_parts import (
     BY_IMAGE,
     BY_NEAR_DUPLICATE,
     BY_PART,
-    MAPS_FOLDER,
-    MIN_NORMAL_TO_LEARN,
-    NEED_NORMAL,
-    NEED_NORMAL_FOR_SUGGESTIONS,
-    bank_ids,
-    choose,
-    component_spec,
-    defect_class_of,
     folders_are_parts,
-    guess_of,
-    learn_state,
     leave_out_groups,
-    measure_anomaly,
-    minimum_normal,
-    normal_class,
     part_groups,
     parts_were_used,
-    share,
-    submit_learn,
 )
-from continuous_learning.ml.compare_anomaly import read_reference_scores
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.anomaly.anomaly_scores import (
+    MAPS_FOLDER,
+)
+from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
 from continuous_learning.ml.models import list_cards, version_dir, write_card
@@ -54,7 +42,9 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.projects.projects import Projects
 
-FAKE_ANOMALY = Path(__file__).parent / "fake_anomaly.py"
+FAKE_ANOMALY = Path(__file__).parents[1] / "fake_anomaly.py"
+
+
 TYPE = ANOMALY
 
 
@@ -208,91 +198,6 @@ def test_parts_were_used_reads_the_rule_of_the_bank_from_the_cards(tmp_path):
     assert parts_were_used(tmp_path, ANOMALY, [1, 2]) is True
 
 
-def test_share_gives_a_wilson_interval_around_the_share():
-    found = share(8, 10)
-    assert found["value"] == 0.8 and found["low"] < 0.8 < found["high"] and found["n"] == 10
-    assert share(0, 0)["value"] is None
-
-
-def test_measure_anomaly_adds_the_shares_at_the_threshold():
-    scores = [0.1] * 10 + [0.9] * 9 + [0.05]
-    abnormal = [False] * 10 + [True] * 10
-    measured = measure_anomaly(scores, abnormal, [str(index) for index in range(20)], 0.5)
-    shares = measured["at_threshold"]
-    assert (shares["defects_found"]["hits"], shares["defects_found"]["n"]) == (9, 10)
-    assert shares["normal_flagged"]["hits"] == 0
-    assert "at_threshold" not in measure_anomaly(scores, abnormal, ["g"] * 20, None)
-    assert "at_threshold" not in measure_anomaly(scores[:5], abnormal[:5], ["g"] * 5, 0.5)
-
-
-def levels_for(likely_abnormal=0.8, likely_normal=0.2):
-    return Levels(Threshold(0.5, 0.3, 10), likely_abnormal, likely_normal, {}, {}, None, None)
-
-
-def test_guess_of_gives_the_side_the_level_and_the_other_side_to_fall_back_on():
-    abnormal = guess_of(0.9, levels_for(), "n", ("d", True), 2, "j1")
-    assert (abnormal["class"], abnormal["level"], abnormal["model"]) == ("d", "likely", 2)
-    assert [item["class"] for item in abnormal["top"]] == ["d", "n"]
-    assert guess_of(0.9, levels_for(), "n", ("d", False), 2, "j1")["level"] == "uncertain"
-    normal = guess_of(0.1, levels_for(), "n", ("d", True), 2, "j1")
-    assert (normal["class"], normal["level"]) == ("n", "likely")
-    assert [item["class"] for item in normal["top"]] == ["n", "d"]
-    assert guess_of(0.4, levels_for(), "n", ("d", True), 2, "j1")["level"] == "uncertain"
-
-
-def test_defect_class_of_one_class_several_and_nearest():
-    assert defect_class_of("i", ["d1"], {}) == ("d1", True)
-    assert defect_class_of("i", ["d1", "d2"], {}) == ("d1", False)
-    assert defect_class_of("i", ["d1", "d2"], {"i": "d2"}) == ("d2", False)
-
-
-def test_learn_state_says_what_normal_images_are_missing(kit):
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.can_learn, state.reason, state.needed, state.unit) == (False, NEED_NORMAL, 1, "images")
-    for index in range(3):
-        kit.label(kit.add(f"n{index}", f"p{index}", index), kit.normal)
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.can_learn, state.reason, state.needed) == (
-        True,
-        NEED_NORMAL_FOR_SUGGESTIONS,
-        MIN_NORMAL - 3,
-    )
-    for index in range(3, 5):
-        kit.label(kit.add(f"n{index}", f"p{index}", index), kit.normal)
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.reason, state.needed, state.per_class[kit.normal], state.latest) == (None, None, 5, None)
-
-
-def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(kit):
-    with pytest.raises(NotEnoughNormal):
-        submit_learn(
-            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.components, kit.pid
-        )
-    with pytest.raises(FamilyNotTrainable):
-        choose(kit.families, kit.devices, kit.components, "cls-memory-dinov2")
-
-
-def test_a_family_that_works_from_prompts_needs_no_normal_image(kit):
-    assert minimum_normal(Families().get("ano-winclip")) == 0
-    assert minimum_normal(Families().get("ano-anomalydino")) == MIN_NORMAL_TO_LEARN
-    state = learn_state(kit.images, kit.labels, kit.pid, minimum=0)
-    assert state.can_learn and state.reason is None and state.min_classes == 0
-    default = learn_state(kit.images, kit.labels, kit.pid)
-    assert not default.can_learn and default.reason == NEED_NORMAL and default.needed == 1
-
-
-def test_the_component_spec_carries_the_cached_files_of_the_extra_components():
-    teacher = Components().get("efficientad")
-    penalty = Components().get("imagenette")
-    choice = SimpleNamespace(component=teacher, component_variant=teacher.variant("small"))
-    plain = component_spec(Path("teacher.zip"), choice)
-    assert (
-        "extras" not in plain and plain["weights"] == str(Path("teacher.zip")) and plain["model"] == "small"
-    )
-    named = component_spec(Path("teacher.zip"), choice, {penalty.id: Path("penalty.tgz")})
-    assert named["extras"] == {"imagenette": str(Path("penalty.tgz"))}
-
-
 def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):
     made = populate(kit)
     before = {
@@ -325,153 +230,6 @@ def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):
     runs = list_runs(kit.project_dir, TYPE)
     assert len(runs) == 1 and runs[0]["model"] == number and runs[0]["state"] == "done"
     assert runs[0]["kind"] == "memory" and runs[0]["step"] == "writing"
-
-
-def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(kit, monkeypatch):
-    monkeypatch.setattr(anomaly_learn, "WRITES_ORDER", True)
-    made = populate(kit, normal=3, defects=1, kept=0)
-    assert kit.learn().state == "done"
-    card = list_cards(kit.project_dir, TYPE)[-1]
-    assert card["levels"]["threshold"] is None and card["suggested"]["n"] == 0
-    assert read_answers(kit.project_dir, card["number"]) == {}
-    assert not kit.labels.get(kit.pid, made["open"][0], annotation_type=TYPE).suggestions
-    order = read_order(kit.project_dir, card["number"])
-    assert sorted(image_id for image_id, _ in order) == sorted(made["open"])
-    assert {reason for _, reason in order} == {"variety"}  # no threshold: farthest first only
-
-
-def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
-    populate(kit, kept=0)
-    first = submit_learn(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.components,
-        kit.pid,
-        params={"delay_ms": 200},
-    )
-    second = submit_learn(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.components,
-        kit.pid,
-        params={"delay_ms": 200},
-    )
-    assert first.id == second.id
-    kit.scheduler.cancel(first.id)
-    ended = kit.scheduler.wait(first.id, timeout=60)
-    assert ended.state in ("cancelled", "done")
-    if ended.state == "cancelled":
-        assert list_cards(kit.project_dir, TYPE) == []
-        assert list_runs(kit.project_dir, TYPE)[0]["state"] == "cancelled"
-
-
-def reject(kit, image_id):
-    record = kit.labels.get(kit.pid, image_id, annotation_type=TYPE)
-    kit.labels.review(kit.pid, image_id, record.rev, [ReviewOp("s1", "reject")], annotation_type=TYPE)
-
-
-def test_a_rejection_flips_the_side_of_its_image_only(kit):
-    made = populate(kit)
-    assert kit.learn().state == "done"
-    abnormal, normal = made["open"][4], made["open"][0]
-    reject(kit, abnormal)
-    reject(kit, normal)
-    assert kit.learn().state == "done"
-    card = list_cards(kit.project_dir, TYPE)[-1]
-    shown = {
-        image_id: kit.labels.get(kit.pid, image_id, annotation_type=TYPE).suggestions[0]
-        for image_id in made["open"]
-    }
-    assert (shown[abnormal]["class"], shown[abnormal]["level"]) == (kit.normal, "uncertain")
-    assert (shown[normal]["class"], shown[normal]["level"]) == (kit.defect, "uncertain")
-    assert shown[made["open"][5]]["class"] == kit.defect  # an image nobody rejected is still flagged
-    assert card["rejections"] == 2
-    levels = sum(card["suggested"][level] for level in ("likely", "uncertain", "dont_know"))
-    assert levels == card["suggested"]["n"]
-
-
-def test_a_rejection_never_enters_the_bank(kit):
-    made = populate(kit)
-    assert kit.learn().state == "done"
-    first = list_cards(kit.project_dir, TYPE)[-1]
-    for image_id in made["open"]:
-        reject(kit, image_id)
-    assert kit.learn().state == "done"
-    second = list_cards(kit.project_dir, TYPE)[-1]
-    assert second["support"] == first["support"] and second["bank"] == first["bank"]
-    banked = bank_ids(version_dir(kit.project_dir, second["number"]))
-    assert sorted(banked) == sorted(made["normal"])  # only the images a person labelled Normal
-
-
-def test_rejections_never_change_the_measure(kit):
-    made = populate(kit)
-    assert kit.learn().state == "done"
-    first = list_cards(kit.project_dir, TYPE)[-1]
-    for image_id in made["open"]:
-        reject(kit, image_id)
-    assert kit.learn().state == "done"
-    second = list_cards(kit.project_dir, TYPE)[-1]
-    assert second["measure"] == first["measure"] and second["levels"] == first["levels"]
-    assert read_reference_scores(kit.project_dir, second["number"]) == read_reference_scores(
-        kit.project_dir, first["number"]
-    )
-
-
-def test_nearest_defects_uses_the_global_embeddings_of_the_worker():
-    vectors = {
-        name: np.asarray(row, dtype=np.float32)
-        for name, row in {"a": [1.0, 0.0], "b": [0.0, 1.0], "x": [0.9, 0.1], "y": [0.1, 0.9]}.items()
-    }
-    found = anomaly_learn.nearest_defects(vectors, ["x", "y", "z"], {"a": "d1", "b": "d2"})
-    assert found == {"x": "d1", "y": "d2"}
-    assert anomaly_learn.nearest_defects(vectors, ["z"], {"a": "d1"}) == {}
-    assert anomaly_learn.stack(vectors, []).shape == (0, 0)
-
-
-def test_read_vectors_normalises_and_refuses_a_file_that_does_not_match(tmp_path):
-    assert anomaly_learn.read_vectors(tmp_path, "v.npy", ["a"]) == {}
-    np.save(tmp_path / "v.npy", np.asarray([[3.0, 4.0], [0.0, 0.0]], dtype=np.float16))
-    found = anomaly_learn.read_vectors(tmp_path, "v.npy", ["a", "b"])
-    assert np.allclose(found["a"], [0.6, 0.8]) and np.allclose(found["b"], [0.0, 0.0])
-    assert anomaly_learn.read_vectors(tmp_path, "v.npy", ["a"]) == {}
-
-
-def test_bank_ids_reads_the_ids_of_the_bank(tmp_path):
-    assert anomaly_learn.bank_ids(tmp_path) == []
-    np.savez(tmp_path / "bank.npz", tokens=np.zeros((2, 3)), ids=np.asarray(["n1", "n2"]))
-    assert anomaly_learn.bank_ids(tmp_path) == ["n1", "n2"]
-    np.savez(tmp_path / "bank.npz", tokens=np.zeros((2, 3)))
-    assert anomaly_learn.bank_ids(tmp_path) == []
-
-
-def test_order_of_leaves_out_images_without_an_embedding_and_gives_reasons():
-    rng = np.random.default_rng(0)
-    rows = rng.standard_normal((12, 4)).astype(np.float32)
-    rows /= np.linalg.norm(rows, axis=1, keepdims=True)
-    vectors = {f"i{index}": row for index, row in enumerate(rows)}
-    candidates = [f"i{index}" for index in range(6, 12)] + ["no_vector"]
-    scores = {image_id: 0.1 * index for index, image_id in enumerate(candidates)}
-    levels = Levels(Threshold(0.3, 0.1, 6), 0.5, 0.05, {}, {}, None, None)
-    guesses = {image_id: {"level": "uncertain"} for image_id in candidates}
-    order = anomaly_learn.order_of(
-        candidates, scores, guesses, levels, vectors, (["i0", "i1", "i2"], ["i3"]), {}, 1
-    )
-    assert sorted(image_id for image_id, _ in order) == sorted(candidates[:-1])
-    assert {reason for _, reason in order} <= {"unsure", "variety", "looks_new"}
-    assert anomaly_learn.order_of(["no_vector"], scores, {}, levels, vectors, ([], []), {}, 1) == []
-
-
-def test_read_scores_without_the_files_is_empty(tmp_path):
-    assert anomaly_learn.read_scores(tmp_path, "s.npy", "ids.json") == {}
-    np.save(tmp_path / "s.npy", np.zeros(1))
-    (tmp_path / "ids.json").write_text(json.dumps({"no": "list"}), encoding="utf-8")
-    assert anomaly_learn.read_scores(tmp_path, "s.npy", "ids.json") == {}
 
 
 def real_fit(python, folder, items):

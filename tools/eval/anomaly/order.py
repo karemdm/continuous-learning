@@ -4,8 +4,8 @@ A person labels the images of an anomaly project (Normal or a defect class) in s
 again after every ``ROUND`` labels: the images labelled Normal are the bank. This harness replays that loop on
 real images with the app's own scoring (``ml/workers/_anomaly.py``: k-NN of the DINOv2 patch tokens
 against the bank, top 1% aggregation, foreground mask ``auto``), the app's own threshold and levels
-(``ml/anomaly.py``, leave-one-out by part) and the app's own order (``ml/anomaly_order.py``), and compares
-four ways of choosing the next ``ROUND`` images:
+(``ml/anomaly/anomaly.py``, leave-one-out by part) and the app's own order
+(``ml/anomaly/anomaly_order.py``), and compares four ways of choosing the next ``ROUND`` images:
 
 - **random**: a random order (the baseline).
 - **unsure**: the image scores closest to the threshold first (random while there is no threshold).
@@ -51,8 +51,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from continuous_learning.ml.anomaly import ABNORMAL, Levels, auroc, calibrate_levels, level_of
-from continuous_learning.ml.anomaly_order import anomaly_order
+from continuous_learning.ml.anomaly.anomaly import ABNORMAL, Levels, auroc, calibrate_levels, level_of
+from continuous_learning.ml.anomaly.anomaly_order import anomaly_order
 from continuous_learning.ml.heads import LIKELY
 from continuous_learning.ml.ranking import pool_of, spread_order
 from continuous_learning.ml.runner import RUN_SCRIPT

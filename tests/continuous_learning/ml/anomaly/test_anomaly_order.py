@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml import anomaly_order as order
-from continuous_learning.ml.anomaly import Threshold
+from continuous_learning.ml.anomaly import anomaly_order as order
+from continuous_learning.ml.anomaly.anomaly import Threshold
 from continuous_learning.ml.heads import DONT_KNOW_FROM, LIKELY, UNCERTAIN
 from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
 

@@ -1,10 +1,10 @@
 """Compare two versions of the anomaly type on the images kept to measure: is B better than A? (NumPy only).
 
 Every learning of the anomaly type keeps the image score of each image kept to measure it scored
-(``models/m<N>/reference_scores.json``, written by ``ml/anomaly_learn.py``; never shown, never a suggestion).
-The comparison takes the images that are still kept to measure **and** that both versions scored, so the two
-are judged on exactly the same images. The primary metric of the type is the image AUROC (Normal against
-every defect class, ``ml/anomaly.py``).
+(``models/m<N>/reference_scores.json``, written by ``ml/anomaly/anomaly_learn.py``; never shown, never a
+suggestion). The comparison takes the images that are still kept to measure **and** that both versions
+scored, so the two are judged on exactly the same images. The primary metric of the type is the image AUROC
+(Normal against every defect class, ``ml/anomaly/anomaly.py``).
 
 **Verdict.** A **paired** group bootstrap, as ``ml/compare.py``: the physical parts (the import folder joined
 with the near-duplicates, as the leave-one-out scores of the version) are resampled with replacement (the same
@@ -27,7 +27,7 @@ from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
+from continuous_learning.ml.anomaly.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
 from continuous_learning.ml.compare import NOT_ENOUGH_DATA, verdict_of
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.measure import RESAMPLES, SEED, estimate, interval

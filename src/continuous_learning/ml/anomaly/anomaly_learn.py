@@ -14,43 +14,39 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
    near-duplicates: two views of one part look alike without being near-duplicates, so the bank of the other
    views would make its score low and the threshold and the levels too optimistic for a part never seen.
 3. **Measuring**: the worker ``predict`` scores the images nobody labelled (those kept to measure among them)
-   and the defect images; ``ml/anomaly.py`` chooses the threshold and the levels from the out-of-sample
-   answers, weighted by the share of defect images expected among the images to predict (estimated from
-   their scores, never from those kept to measure), and measures the image AUROC on the images kept to
-   measure, with the shares at the threshold (defects found, Normal images flagged) and their Wilson
-   intervals.
+   and the defect images; ``ml/anomaly/anomaly.py`` chooses the threshold and the levels from the
+   out-of-sample answers, weighted by the share of defect images expected among the images to predict
+   (estimated from their scores, never from those kept to measure), and measures the image AUROC on the
+   images kept to measure, with the shares at the threshold (defects found, Normal images flagged) and their
+   Wilson intervals.
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
-   the level of ``ml/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the version
-   (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no level and
-   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A rejection
-   weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal" is suggested
-   Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts those images in
-   ``rejections``. A rejection is never an example: the bank is only the images a person labelled Normal, and
-   the measure reads the scores, never the suggestions. The version
-   also keeps the score of each image kept to measure (``reference_scores.json``, never shown), which Compare
-   reads (``ml/compare_anomaly.py``). The most useful order (``ml/anomaly_order.py``, on the global
-   embeddings the worker wrote with the scores, never with an image kept to measure) is kept only while
-   ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
+   the level of ``ml/anomaly/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the
+   version (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no
+   level and no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A
+   rejection weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal"
+   is suggested Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts
+   those images in ``rejections``. A rejection is never an example: the bank is only the images a person
+   labelled Normal, and the measure reads the scores, never the suggestions. The version also keeps the
+   score of each image kept to measure (``reference_scores.json``, never shown), which Compare reads
+   (``ml/anomaly/compare_anomaly.py``). The most useful order (``ml/anomaly/anomaly_order.py``, on the
+   global embeddings the worker wrote with the scores, never with an image kept to measure) is kept only
+   while ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
 
 The card (``models/m<N>/card.json``) has the artefact ``bank`` (``bank.npz``), the levels (cut points, the
 leave-one-out scores' median and threshold), the measure and the Normal images whose leave-one-out score is
 above the threshold (bank hygiene: a defect labelled Normal widens the bank).
 """
 
-import json
 import shutil
 import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_ml import FamilyNotTrainable, FamilyParamsInvalid, NotEnoughNormal
+from continuous_learning.core.errors_ml import NotEnoughNormal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
@@ -58,34 +54,49 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly import (
-    ABNORMAL,
+from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
-    Levels,
     calibrate_levels,
-    level_of,
-    map_values,
-    measure_auroc,
 )
-from continuous_learning.ml.anomaly_order import anomaly_order
-from continuous_learning.ml.compare_anomaly import write_reference_scores
-from continuous_learning.ml.components import Component, Components, Variant
+from continuous_learning.ml.anomaly.anomaly_choice import (
+    ANOMALY_FAMILY,
+    AnomalyChoice,
+    choose,
+    component_spec,
+)
+from continuous_learning.ml.anomaly.anomaly_parts import BY_PART, leave_out_groups, part_groups
+from continuous_learning.ml.anomaly.anomaly_scores import (
+    BANK_FILE,
+    MAPS_FOLDER,
+    NORMAL_VECTORS_FILE,
+    OUT,
+    VECTORS_FILE,
+    WRITES_ORDER,
+    bank_ids,
+    defect_class_of,
+    guess_of,
+    kept_to_measure,
+    measure_anomaly,
+    nearest_defects,
+    order_of,
+    read_scores,
+    read_vectors,
+)
+from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import licences_of
-from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
+from continuous_learning.ml.devices import AUTO, DeviceProbe
+from continuous_learning.ml.families import Families, Family
 from continuous_learning.ml.finetune import (
     data_fingerprint,
     items_of,
     open_entries,
-    version_card,
     worker_spec,
 )
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.heads import LEVELS, UNCERTAIN, wilson_lower
+from continuous_learning.ml.heads import LEVELS
 from continuous_learning.ml.learn import IMAGES_UNIT, LEARN, LEARNING, MEASURING, READING, WRITING, LearnState
-from continuous_learning.ml.measure import MEASURED
 from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
-from continuous_learning.ml.ranking import pool_of
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.versions import (
@@ -103,25 +114,13 @@ from continuous_learning.ml.versions import (
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.projects.project_models import ANOMALY, Project, require_type
 
-ANOMALY_FAMILY = "ano-anomalydino"  # the family of a learning of the anomaly type that names none
-ANOMALY_FUNCTIONALITY = "anomaly"
 MIN_NORMAL_TO_LEARN = 1  # Normal images the bank needs
+
+
 NEED_NORMAL = "need_normal"  # reasons of ``learn_state``
+
+
 NEED_NORMAL_FOR_SUGGESTIONS = "need_normal_for_suggestions"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"  # the global embeddings the worker writes with the scores (``predict``)
-NORMAL_VECTORS_FILE = "normal_vectors.npy"  # the same for the Normal images of the bank (``fit``)
-# The most useful order is kept only when it saves labels against random order; the replay of
-# tools/eval/anomaly/order.py did not, so the version keeps none (docs/models/anomaly.md)
-WRITES_ORDER = False
-MAPS_FOLDER = "maps"  # in the version folder: the score map of every image it suggested for
-OUT = "out"
-SHARE_Z = (
-    1.959964  # the Wilson interval of the shares at the threshold: 95%, the confidence of ``measure.py``
-)
-BY_PART = "part"  # how the leave-one-out scores were made: what was left out with each Normal image
-BY_NEAR_DUPLICATE = "near_duplicate"
-BY_IMAGE = "image"
 
 
 def normal_class(project: Project, annotation_type: str = ANOMALY) -> str:
@@ -203,533 +202,6 @@ def learn_state(
         min_classes=minimum,
         reason=reason,
         needed=needed,
-    )
-
-
-def folders_are_parts(folders: Sequence[str]) -> bool:
-    """Tell whether the import folders of the Normal images look like physical parts, not like classes.
-
-    A dataset kept one folder per part (``kos01/Part0.jpg`` ... ``kos01/Part7.jpg``) spreads its Normal images
-    over many folders; one kept one folder per class puts them all in one (``MT_Free``). Folders count as
-    parts when the Normal images come from at least ``MIN_NORMAL`` folders and no folder holds half of them,
-    so that leaving a folder out still leaves most of the bank.
-
-    Args:
-        folders: the import folder of each Normal image.
-
-    Returns:
-        True when the folders are parts.
-    """
-    counts = Counter(folders)
-    return len(counts) >= MIN_NORMAL and max(counts.values()) * 2 < len(folders)
-
-
-def root_of(parent: dict[str, str], item: str) -> str:
-    """Find the representative of an item in a union-find forest, halving the path on the way.
-
-    Args:
-        parent: item to its parent (a root is its own parent).
-        item: the item.
-
-    Returns:
-        Its root.
-    """
-    while parent[item] != item:
-        parent[item] = parent[parent[item]]
-        item = parent[item]
-    return item
-
-
-def joined(ids: Sequence[str], keys: Sequence[Mapping[str, str]]) -> dict[str, str]:
-    """Join the images that share a value of any key (connected components), named by their smallest id.
-
-    Args:
-        ids: the images.
-        keys: maps of image id to a value; an image missing from a map shares nothing through it.
-
-    Returns:
-        Image id to the smallest id of its component.
-    """
-    parent = {image_id: image_id for image_id in ids}
-    for key in keys:
-        first: dict[str, str] = {}
-        for image_id in ids:
-            value = key.get(image_id)
-            if value is None:
-                continue
-            if value in first:
-                a, b = root_of(parent, first[value]), root_of(parent, image_id)
-                parent[max(a, b)] = min(a, b)
-            else:
-                first[value] = image_id
-    return {image_id: root_of(parent, image_id) for image_id in ids}
-
-
-def leave_out_groups(
-    ids: Sequence[str], folders: Mapping[str, str], near: Mapping[str, str]
-) -> tuple[dict[str, str], str]:
-    """Give what is left out with each Normal image when it is scored against the others.
-
-    The whole physical part: the images of its import folder when the folders are parts
-    (``folders_are_parts``), joined with its near-duplicates. When that leaves a single group (nothing to
-    compare with), the near-duplicates alone; then the image alone.
-
-    Args:
-        ids: the Normal images.
-        folders: the import folder of each.
-        near: the near-duplicate group of each (``ml/groups.py``); an image without one is its own group.
-
-    Returns:
-        Image id to its group, and how it was made: ``part``, ``near_duplicate`` or ``image``.
-    """
-    choices: list[tuple[str, list[Mapping[str, str]]]] = []
-    if folders_are_parts([folders.get(image_id, "") for image_id in ids]):
-        choices.append((BY_PART, [folders, near]))
-    choices.append((BY_NEAR_DUPLICATE, [near]))
-    for name, keys in choices:
-        groups = joined(ids, keys)
-        if len(set(groups.values())) >= 2:
-            return groups, name
-    return {image_id: image_id for image_id in ids}, BY_IMAGE
-
-
-def part_groups(
-    ids: Sequence[str], folders: Mapping[str, str], near: Mapping[str, str], by_part: bool
-) -> dict[str, str]:
-    """Give the physical part of each image kept to measure, the group its resampling keeps whole.
-
-    The same rule as ``leave_out_groups``: when the scores were made leaving out whole parts (the import
-    folders are parts) an image belongs to its import folder joined with its near-duplicates; else to its
-    near-duplicates alone (an image without a group is its own).
-
-    Args:
-        ids: the images.
-        folders: the import folder of each.
-        near: the near-duplicate group of each (``ml/groups.py``).
-        by_part: whether the import folders are the parts (``left_out`` of the card is ``part``).
-
-    Returns:
-        Image id to its group.
-    """
-    if by_part:
-        return joined(ids, [folders, near])
-    return {image_id: near.get(image_id, image_id) for image_id in ids}
-
-
-def parts_were_used(project_dir: Path, annotation_type: str, numbers: Sequence[int]) -> bool:
-    """Tell whether a version left out whole parts (the import folders) when it scored the Normal images.
-
-    Args:
-        project_dir: the project folder.
-        annotation_type: the annotation type.
-        numbers: the versions.
-
-    Returns:
-        True when the bank of one of them was left out by ``part``.
-
-    Raises:
-        ModelNotFound: if a version does not exist.
-    """
-    return any(
-        version_card(project_dir, annotation_type, number).get("bank", {}).get("left_out") == BY_PART
-        for number in numbers
-    )
-
-
-@dataclass(frozen=True)
-class AnomalyChoice:
-    """What a learning of the anomaly type runs: family, variant, network, device and parameters.
-
-    Attributes:
-        family: the family.
-        variant: the variant of the manifest.
-        component: the backbone component.
-        component_variant: its variant.
-        device: the resolved device.
-        params: the resolved parameters.
-        extras: the other files the variant downloads (``extra_components``: ``component:variant``), such as
-            the images EfficientAD trains against.
-    """
-
-    family: Family
-    variant: dict[str, Any]
-    component: Component
-    component_variant: Variant
-    device: str
-    params: dict[str, Any]
-    extras: tuple[tuple[Component, Variant], ...] = ()
-
-
-def choose(
-    families: Families,
-    devices: DeviceProbe,
-    components: Components,
-    family_id: str = ANOMALY_FAMILY,
-    variant_id: str | None = None,
-    device: str = AUTO,
-    params: dict[str, Any] | None = None,
-) -> AnomalyChoice:
-    """Resolve the family, variant, backbone, device and parameters of a learning of the anomaly type.
-
-    Args:
-        families: the family catalogue.
-        devices: the device probe.
-        components: the component catalogue.
-        family_id: the family (an anomaly family whose ``fit`` and ``predict`` run in a worker).
-        variant_id: the variant, or None for the default of the device kind.
-        device: ``auto`` or a device id.
-        params: the parameter values given.
-
-    Returns:
-        The choice. A variant names its backbone variant with ``component_variant`` (``component:variant``),
-        else the backbone variant of the same id.
-
-    Raises:
-        FamilyNotFound: if the family does not exist.
-        FamilyNotTrainable: if it is not an anomaly family run by a worker.
-        DeviceUnavailable: if the device was not detected.
-        FamilyNotInstalled: if a module is missing.
-        FamilyParamsInvalid: if a parameter or the variant is not allowed.
-        ComponentNotFound: if the backbone or its variant is not in the catalogue.
-    """
-    family = families.get(family_id)
-    operations = family.operations
-    if (
-        family.functionality != ANOMALY_FUNCTIONALITY
-        or not family.components
-        or operations.get("fit", {}).get("where") != "worker"
-        or operations.get("predict", {}).get("where") != "worker"
-    ):
-        raise FamilyNotTrainable(family.id)
-    probe = devices.get()
-    resolved = resolve_device(device, probe, runnable_kinds(family))
-    check_ready(family, probe, resolved)
-    kind = device_kind(resolved)
-    values = resolve_params(family, params or {}, kind)
-    if variant_id is None:
-        variant = next((item for item in family.variants if kind in item.get("default_for", [])), None)
-        variant = variant or family.variants[0]
-    else:
-        variant = next((item for item in family.variants if item["id"] == variant_id), {})
-        if not variant:
-            raise FamilyParamsInvalid(family.id, "variant")
-    named, _, inner = str(variant.get("component_variant", "")).partition(":")
-    component = components.get(named or family.components[0])
-    extras = []
-    for name in variant.get("extra_components", []):
-        extra_id, _, extra_variant = str(name).partition(":")
-        extra = components.get(extra_id)
-        extras.append(
-            (extra, extra.variant(extra_variant) if extra_variant else extra.default_variant(resolved))
-        )
-    return AnomalyChoice(
-        family,
-        variant,
-        component,
-        component.variant(inner or str(variant["id"])),
-        resolved,
-        values,
-        tuple(extras),
-    )
-
-
-def component_spec(
-    weights: Path | None, choice: AnomalyChoice, extras: dict[str, Path] | None = None
-) -> JsonObject:
-    """Describe the backbone for the worker.
-
-    Args:
-        weights: the cached pretrained weights (None for a network without a download).
-        choice: the learning choice.
-        extras: the cached files of the extra components, by component id.
-
-    Returns:
-        ``{id, variant, model, weights, mean, std, interpolation}``, and ``extras`` (component id to path)
-        when the variant has any.
-    """
-    preprocessing = choice.component.preprocessing
-    found: JsonObject = {"extras": {name: str(path) for name, path in extras.items()}} if extras else {}
-    return {
-        **found,
-        "id": choice.component.id,
-        "variant": choice.component_variant.id,
-        "model": choice.component_variant.model,
-        "weights": None if weights is None else str(weights),
-        "mean": preprocessing["mean"],
-        "std": preprocessing["std"],
-        "interpolation": preprocessing["interpolation"],
-    }
-
-
-def share(hits: int, total: int) -> JsonObject:
-    """Give a share with its 95% Wilson interval.
-
-    Args:
-        hits: how many count.
-        total: out of how many.
-
-    Returns:
-        ``{hits, n, value, low, high}``; the three numbers null when ``total`` is 0.
-    """
-    if total <= 0:
-        return {"hits": hits, "n": total, "value": None, "low": None, "high": None}
-    low = float(wilson_lower(np.asarray(hits, np.float64), np.asarray(total, np.float64), SHARE_Z))
-    high = 1.0 - float(
-        wilson_lower(np.asarray(total - hits, np.float64), np.asarray(total, np.float64), SHARE_Z)
-    )
-    return {
-        "hits": hits,
-        "n": total,
-        "value": round(hits / total, 4),
-        "low": round(low, 4),
-        "high": round(high, 4),
-    }
-
-
-def measure_anomaly(
-    scores: Sequence[float], abnormal: Sequence[bool], groups: Sequence[str], threshold: float | None
-) -> JsonObject:
-    """Measure a version on the images kept to measure: image AUROC and the shares at the threshold.
-
-    Args:
-        scores: the image score of each image kept to measure.
-        abnormal: whether its reference is a defect class.
-        groups: its physical part (the import folder joined with its near-duplicates, or the near-duplicates).
-        threshold: the threshold of the version (None: no shares).
-
-    Returns:
-        ``measure_auroc`` (``ml/anomaly.py``) with, when measured and with a threshold, ``at_threshold``:
-        ``defects_found`` (defect images above it) and ``normal_flagged`` (Normal images above it), each a
-        ``share``.
-    """
-    result = measure_auroc(scores, abnormal, groups)
-    if result["status"] != MEASURED or threshold is None:
-        return result
-    values = np.asarray(scores, dtype=np.float64)
-    flags = np.asarray(abnormal, dtype=bool)
-    above = values > threshold
-    result["at_threshold"] = {
-        "defects_found": share(int((above & flags).sum()), int(flags.sum())),
-        "normal_flagged": share(int((above & ~flags).sum()), int((~flags).sum())),
-    }
-    return result
-
-
-def nearest_defects(
-    vectors: Mapping[str, np.ndarray], asked: Sequence[str], defects: Mapping[str, str]
-) -> dict[str, str]:
-    """Find, for each image, the class of the nearest labelled defect image on the global DINOv2 embedding.
-
-    Uses the global embeddings the worker wrote with the scores (``read_vectors``); an image or a defect image
-    without one is left out.
-
-    Args:
-        vectors: image id to its L2-normalised global embedding.
-        asked: the images.
-        defects: the labelled defect images and their class.
-
-    Returns:
-        Image id to the class of its nearest defect image (only the images that have one).
-    """
-    defect_ids = [image_id for image_id in defects if image_id in vectors]
-    ids = [image_id for image_id in asked if image_id in vectors]
-    if not defect_ids or not ids:
-        return {}
-    nearest = np.argmax(stack(vectors, ids) @ stack(vectors, defect_ids).T, axis=1)
-    return {image_id: defects[defect_ids[int(row)]] for image_id, row in zip(ids, nearest, strict=True)}
-
-
-def stack(vectors: Mapping[str, np.ndarray], ids: Sequence[str]) -> np.ndarray:
-    """Stack the global embeddings of some images.
-
-    Args:
-        vectors: image id to its global embedding.
-        ids: the images (each one has an embedding).
-
-    Returns:
-        float32 ``(len(ids), dim)``; ``(0, 0)`` without an image.
-    """
-    if not ids:
-        return np.zeros((0, 0), dtype=np.float32)
-    return np.stack([np.asarray(vectors[image_id], dtype=np.float32) for image_id in ids])
-
-
-def defect_class_of(
-    image_id: str, defect_classes: Sequence[str], nearest: Mapping[str, str]
-) -> tuple[str, bool]:
-    """Choose the defect class of an abnormal suggestion.
-
-    Args:
-        image_id: the image.
-        defect_classes: the defect classes of the type, in order.
-        nearest: the class of the nearest labelled defect image of each image (``nearest_defects``).
-
-    Returns:
-        The class and whether its level may stay Likely: with one defect class, that class; with several, the
-        class of the nearest labelled defect image, else the first, and never Likely (the class is a guess the
-        anomaly levels do not cover).
-    """
-    if len(defect_classes) == 1:
-        return defect_classes[0], True
-    return nearest.get(image_id, defect_classes[0]), False
-
-
-def guess_of(
-    score: float,
-    levels: Levels,
-    normal: str,
-    defect: tuple[str, bool],
-    number: int,
-    run: str,
-) -> JsonObject:
-    """Write the suggestion of one image: its class, its level and the other side (what a rejection gives).
-
-    Args:
-        score: the image score.
-        levels: the levels of the version.
-        normal: the id of the Normal class.
-        defect: the defect class of the image and whether it may be Likely (``defect_class_of``).
-        number: the version.
-        run: the job.
-
-    Returns:
-        ``class``, ``level``, ``score`` (on the scale of the map, 0 to 1, never shown), ``top`` (the class and
-        the other side), ``near`` (empty), ``model`` and ``run``.
-    """
-    side, level = level_of(score, levels)
-    scaled = round(float(map_values(np.asarray(score), levels.threshold)), 4)
-    defect_class, may_be_likely = defect
-    if side == ABNORMAL:
-        chosen, other = defect_class, normal
-        level = level if may_be_likely else UNCERTAIN
-        first, second = scaled, round(1.0 - scaled, 4)
-    else:
-        chosen, other = normal, defect_class
-        first, second = round(1.0 - scaled, 4), scaled
-    return {
-        "class": chosen,
-        "level": level,
-        "score": first,
-        "margin": round(first - second, 4),
-        "top": [{"class": chosen, "score": first}, {"class": other, "score": second}],
-        "near": [],
-        "model": number,
-        "run": run,
-    }
-
-
-def kept_to_measure(entry: LabelEntry | None) -> bool:
-    """Tell whether an image is kept to measure.
-
-    Args:
-        entry: its label index entry.
-
-    Returns:
-        True when it is in the evaluation.
-    """
-    return entry is not None and entry.in_evaluation
-
-
-def read_scores(folder: Path, scores_file: str, ids_file: str) -> dict[str, float]:
-    """Read the scores a worker wrote, with the ids they belong to.
-
-    Args:
-        folder: the output folder.
-        scores_file: the ``.npy`` of the scores.
-        ids_file: the JSON list of the ids.
-
-    Returns:
-        Image id to score (empty when the files are missing).
-    """
-    if not (folder / scores_file).is_file() or not (folder / ids_file).is_file():
-        return {}
-    values = np.load(folder / scores_file)
-    ids = json.loads((folder / ids_file).read_text(encoding="utf-8"))
-    if not isinstance(ids, list):
-        return {}
-    return {str(image_id): float(value) for image_id, value in zip(ids, values, strict=False)}
-
-
-def read_vectors(folder: Path, vectors_file: str, ids: Sequence[str]) -> dict[str, np.ndarray]:
-    """Read the global embeddings a worker wrote, with the ids they belong to.
-
-    Args:
-        folder: the output folder.
-        vectors_file: the ``.npy`` of the embeddings, one row per id.
-        ids: the ids, in the order of the rows.
-
-    Returns:
-        Image id to its float32 L2-normalised embedding (empty when the file is missing or does not match).
-    """
-    path = folder / vectors_file
-    if not path.is_file():
-        return {}
-    rows = np.load(path).astype(np.float32)
-    if rows.ndim != 2 or len(rows) != len(ids):
-        return {}
-    norms = np.linalg.norm(rows, axis=1, keepdims=True)
-    rows = rows / np.where(norms > 0, norms, 1.0)
-    return {str(image_id): row for image_id, row in zip(ids, rows, strict=True)}
-
-
-def bank_ids(folder: Path) -> list[str]:
-    """Read the ids of the Normal images a ``fit`` kept in its bank.
-
-    Args:
-        folder: the output folder.
-
-    Returns:
-        The ids, in the order of the bank (empty without a bank).
-    """
-    path = folder / BANK_FILE
-    if not path.is_file():
-        return []
-    with np.load(path, allow_pickle=False) as stored:
-        return [str(image_id) for image_id in stored["ids"]] if "ids" in stored.files else []
-
-
-def order_of(
-    candidates: Sequence[str],
-    scores: Mapping[str, float],
-    guesses: Mapping[str, JsonObject],
-    levels: Levels,
-    vectors: Mapping[str, np.ndarray],
-    labelled: tuple[Sequence[str], Sequence[str]],
-    near: Mapping[str, str],
-    number: int,
-) -> list[tuple[str, str | None]]:
-    """Give the most useful order of the images a version scored (``ml/anomaly_order.py``).
-
-    Args:
-        candidates: the images nobody labelled that are not kept to measure (the caller left those out).
-        scores: their image scores.
-        guesses: the suggestion of each one (none without a threshold).
-        levels: the levels of the version (its threshold).
-        vectors: image id to its global embedding.
-        labelled: the images labelled Normal and the images labelled with a defect class.
-        near: the near-duplicate group of each image.
-        number: the version (the round of the order, ``ranking.pool_of``).
-
-    Returns:
-        ``(image id, reason)``, most useful first; an image without an embedding is left out (it follows in
-        import order).
-    """
-    ids = [image_id for image_id in candidates if image_id in vectors and image_id in scores]
-    if not ids:
-        return []
-    normal_ids = [image_id for image_id in labelled[0] if image_id in vectors]
-    support_ids = normal_ids + [image_id for image_id in labelled[1] if image_id in vectors]
-    data = stack(vectors, ids)
-    return anomaly_order(
-        ids,
-        data,
-        np.asarray([scores[image_id] for image_id in ids]),
-        [str(guesses[image_id]["level"]) if image_id in guesses else UNCERTAIN for image_id in ids],
-        levels.threshold,
-        stack(vectors, normal_ids).reshape(-1, data.shape[1]),
-        stack(vectors, support_ids).reshape(-1, data.shape[1]),
-        [near.get(image_id, image_id) for image_id in ids],
-        pool=pool_of(number),
     )
 
 

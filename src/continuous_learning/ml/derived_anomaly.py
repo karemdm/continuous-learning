@@ -3,7 +3,7 @@
 The worker of the derived family runs the ``predict`` of the anomaly family on the images (the bank of
 the version is its input) and reads the patch maps it writes; this module writes that ``predict`` spec,
 with the backbone files of the version, and the scale the maps are put on: ``(median, threshold)`` of the
-version, where a map value at the threshold is 0.5 (``ml/anomaly.py``, ``map_values``), so the region
+version, where a map value at the threshold is 0.5 (``ml/anomaly/anomaly.py``, ``map_values``), so the region
 threshold of the derived family means the same thing as for a region model.
 """
 

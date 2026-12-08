@@ -9,9 +9,10 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly_learn import normal_class, part_groups, parts_were_used
+from continuous_learning.ml.anomaly.anomaly_learn import normal_class
+from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
+from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
 from continuous_learning.ml.compare import compare_versions
-from continuous_learning.ml.compare_anomaly import compare_anomaly
 from continuous_learning.ml.compare_boxes_cache import (
     BUDGET_SECONDS,
     COMPARE_JOB,
@@ -64,7 +65,7 @@ def compare(
 
     Returns:
         Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
-        anomaly type, ``ml/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
+        anomaly type, ``ml/anomaly/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
         ``ml/compare_segment.py``), the difference of
         the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``

@@ -9,7 +9,7 @@ import { localized } from "./families.js";
 import { formatDecimal, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 
-/** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly.py`). */
+/** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly/anomaly.py`). */
 const MIN_NORMAL_IMAGES = 5;
 
 /**
