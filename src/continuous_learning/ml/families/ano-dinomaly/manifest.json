@@ -1,0 +1,63 @@
+{
+  "manifest_version": 1,
+  "id": "ano-dinomaly",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "Dinomaly", "en": "Dinomaly"},
+  "summary": {
+    "pt": "Aprende como é o normal com imagens Normal: o DINOv2 (já treinado e parado) descreve cada pedaço da imagem e uma rede leve aprende a reconstruir essa descrição só com imagens Normal; onde ela não consegue reconstruir, o pedaço é marcado como diferente. É treinada para cada projeto e pede mais imagens Normal que o AnomalyDINO. Experimental.",
+    "en": "Learns what normal looks like from Normal images: DINOv2 (already trained and frozen) describes every piece of the image and a light network learns to rebuild that description from Normal images only; where it cannot rebuild it, the piece is marked as different. It is trained for each project and wants more Normal images than AnomalyDINO. Experimental."
+  },
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "components": ["dinov2reg"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/guojiajeremy/Dinomaly",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
+  "needs": {"data": ["normal_images"], "min_per_class": 10, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "vits14", "component_variant": "dinov2reg:vits14", "label": "ViT-S/14", "params_m": 22,
+     "default_for": ["cpu"]},
+    {"id": "vitb14", "component_variant": "dinov2reg:vitb14", "label": "ViT-B/14", "params_m": 86,
+     "default_for": ["cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer", "enum": [224, 448], "default": 224,
+        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 448 acha defeitos menores e custa várias vezes o tempo e a memória.",
+          "en": "Side of the image the network sees. 448 finds smaller defects and takes several times the time and memory."
+        }
+      },
+      "steps": {
+        "type": "integer", "minimum": 100, "maximum": 20000, "default": 1500,
+        "x-label": {"pt": "Passos de treino", "en": "Training steps"},
+        "x-help": {
+          "pt": "Quantas vezes a rede leve se corrige, com algumas imagens por passo. Mais passos reconstroem melhor o normal e demoram mais; 20000 é o do artigo.",
+          "en": "How many times the light network corrects itself, with a few images per step. More steps rebuild normal better and take longer; 20000 is the paper's."
+        }
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "recommended_for": [],
+  "worker": "../../workers/dinomaly.py"
+}
