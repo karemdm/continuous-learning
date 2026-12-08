@@ -2528,6 +2528,7 @@
   "ui.storage.weights.what.one": "{count} arquivo de pesos que nenhuma versão usa será apagado.",
   "ui.storage.weights.what.other": "{count} arquivos de pesos que nenhuma versão usa serão apagados.",
   "ui.models.picker.line.memory": "Aprende pelos exemplos, sem treinar a rede.",
+  "ui.models.picker.line.pool": "Compara cada imagem com as outras do conjunto, sem rótulos.",
   "ui.models.picker.line.finetune": "Treina a rede com os seus exemplos.",
   "ui.models.picker.line.derived": "Transforma as caixas da versão de detecção atual em masks; nenhuma rede é treinada.",
   "ui.models.picker.line.matching": "Aprende pelas suas caixas de exemplo, sem treinar a rede.",
