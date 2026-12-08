@@ -14,8 +14,8 @@ from continuous_learning.core.errors import SuggestionChanged
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.classes.review import ACTIONS, CORRECT, ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.review import ACTIONS, CORRECT, ReviewOp
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

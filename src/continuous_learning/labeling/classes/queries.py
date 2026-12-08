@@ -1,0 +1,485 @@
+"""Listing, counting and summarising the labels of a project."""
+
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
+from itertools import islice
+
+from continuous_learning.core.errors import (
+    AppError,
+)
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.images import ImageRecord
+from continuous_learning.labeling.boxes.box_labels import BoxLabels
+from continuous_learning.labeling.boxes.box_status import has_status
+from continuous_learning.labeling.classes.constants import (
+    CONFIRMED,
+    CORRECTED,
+    LABELED,
+    ROLE_REFERENCE,
+    BoxMarks,
+    LabelState,
+    Role,
+)
+from continuous_learning.labeling.classes.filters import (
+    class_filter,
+    derive_support,
+    ensure_image_class_type,
+    has_any_class,
+    has_class,
+    has_marks,
+    sort_useful,
+    status_filter,
+    suggests_any_class,
+)
+from continuous_learning.labeling.classes.label_index import (
+    BOX_REFERENCE,
+    LabelEntry,
+)
+from continuous_learning.labeling.classes.review import (
+    is_check,
+    is_kept,
+    is_pending,
+    review_rank,
+)
+from continuous_learning.labeling.classes.summaries import (
+    LabelCounts,
+    LabelSummary,
+    is_labeled,
+    is_settled,
+    reference_summary,
+    role_of,
+)
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    require_type,
+)
+
+
+def _choose(
+    records: Collection[ImageRecord],
+    entries: Mapping[str, LabelEntry],
+    state: LabelState,
+    wanted_classes: tuple[str, ...],
+    role: Role | None,
+    levels: tuple[str, ...],
+    marks: BoxMarks | None,
+    suggested: bool | None,
+    include_reference: bool,
+    review_order: bool,
+    check: bool,
+) -> list[ImageRecord]:
+    """Pick the images a list shows, by the filter that applies (see ``LabelQueries.list_images``).
+
+    Args:
+        records: the images that pass the ``only`` and name filters, in order.
+        entries: the label entries of the annotation type by image id.
+        state: ``all``, ``labeled`` or ``unlabeled``.
+        wanted_classes: the class ids of the filter (empty for none).
+        role: the role filter, or None.
+        levels: the suggestion levels of the filter (empty for none).
+        marks: the marks filter of an annotation type of boxes, or None.
+        suggested: True for the images pending review, False for the ones to label, None for neither.
+        include_reference: whether the images whose reference nobody has seen stay in a ``suggested`` filter.
+        review_order: with ``suggested``, whether to sort by review rank.
+        check: with ``suggested``, whether to keep only the images to check.
+
+    Returns:
+        The chosen images, before the status filter, the useful order and the page.
+    """
+    chosen: list[ImageRecord]
+    if marks is not None:
+        chosen = [item for item in records if has_marks(entries.get(item.id), marks)]
+    elif role is not None and suggested is None and not levels:
+        chosen = [item for item in records if role_of(entries.get(item.id)) == role]
+    elif suggested is False:
+        chosen = [
+            item
+            for item in records
+            if not is_labeled(entries.get(item.id))
+            and not is_pending(entries.get(item.id), (), include_reference)
+            and not is_kept(entries.get(item.id), include_reference)
+        ]
+        if wanted_classes:
+            chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
+    elif suggested or levels:
+        pending = [item for item in records if is_pending(entries.get(item.id), levels, include_reference)]
+        if wanted_classes:
+            pending = [item for item in pending if suggests_any_class(entries.get(item.id), wanted_classes)]
+        if check:
+            pending = [item for item in pending if is_check(entries.get(item.id))]
+        if suggested and review_order:
+            pending.sort(key=lambda item: review_rank(entries.get(item.id)))
+        chosen = pending
+    else:
+        chosen = [
+            item
+            for item in records
+            if state == "all" or is_settled(entries.get(item.id)) == (state == LABELED)
+        ]
+        if wanted_classes:
+            chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
+    return chosen
+
+
+class LabelQueries(BoxLabels):
+    """Listing, counting and summarising the labels of a project."""
+
+    def summary(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> LabelSummary:
+        """Count the labels of an annotation type from the index (no label file is read).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The totals, the count per class, the reference labels and the damaged label files.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        project = self.projects.get(project_id)
+        require_type(project, annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            index = self._index(project_id, annotation_type)
+            found = [entry for image_id, entry in index.entries.items() if image_id in known]
+            damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
+        counts = Counter(entry.class_id for entry in found if entry.class_id is not None)
+        boxes: Counter[str] = Counter()
+        for entry in found:
+            counts.update(class_id for class_id, _ in entry.boxes)
+            boxes.update(dict(entry.boxes))
+        # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
+        labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
+        class_ids = [item.id for item in project.classes_of(annotation_type)]
+        reference = reference_summary(found, class_ids)
+        if any(entry.reference == BOX_REFERENCE for entry in found):
+            reference = replace(
+                reference, per_class=self._reference_box_images(project_id, annotation_type, found, class_ids)
+            )
+        return LabelSummary(
+            annotation_type=annotation_type,
+            total_images=len(known),
+            labeled=labeled,
+            unlabeled=len(known) - labeled,
+            per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
+            damaged=damaged,
+            reference=reference,
+            boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
+            complete=sum(1 for entry in found if entry.complete),
+        )
+
+    def list_images(
+        self,
+        project_id: str,
+        state: LabelState,
+        offset: int,
+        limit: int,
+        class_id: str | Collection[str] | None = None,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        only: Sequence[str] | None = None,
+        role: Role | None = None,
+        level: str | Collection[str] | None = None,
+        marks: BoxMarks | None = None,
+        status: Collection[str] | None = None,
+        suggested: bool | None = None,
+        include_reference: bool = False,
+        review_order: bool = False,
+        useful_order: Sequence[str] | None = None,
+        check: bool = False,
+        name: str | None = None,
+    ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
+        """Give one page of the images of a project, filtered by label state or class in a type.
+
+        Args:
+            project_id: the project id.
+            state: ``all``, ``labeled`` or ``unlabeled``.
+            offset: how many matching images to skip.
+            limit: the most images to return.
+            class_id: a class id, or several (any of them): only the images labelled with it, or with a box
+                of it (in a ``suggested`` or ``level`` list: the images whose suggestion shown by the list is
+                of that class; an image kept to measure never matches by its hidden suggestion). It composes
+                (AND) with ``state``, ``suggested``, ``level`` and ``only``; ``role`` and ``marks`` ignore it.
+            annotation_type: the annotation type whose labels filter and go with each image.
+            only: when given, only these image ids (a task or a job), in this order; ids the project does not
+                have are skipped.
+            role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
+                ``role_of``); ``state`` and ``class_id`` are then ignored.
+            level: when given, only the images nobody labelled whose suggestion has this level, or one of
+                these levels (``likely``, ``uncertain`` or ``dont_know``); ``state`` is then ignored.
+            marks: when given, only the images of an annotation type of boxes that are ``complete``, have
+                ``boxes`` or are ``empty`` (no box and not complete); ``state`` and ``class_id`` are then
+                ignored.
+            status: for an annotation type of boxes, only the images in one of these states (``to_label``,
+                ``in_progress``, ``complete`` or ``no_object``, see ``box_status``); it composes (AND) with
+                the other filters but ``marks`` and ``role``, which ignore it. ``to_label`` leaves out the
+                images pending review (they are in Suggestions to review).
+            suggested: True for only the images pending review (no label and a suggestion, see
+                ``review.is_pending``), of ``level`` when given; False for only the images to label (no label
+                and not pending, and not kept to measure unless ``include_reference``); ``state`` and
+                ``role`` are then ignored.
+            include_reference: True to keep the images whose reference no person has seen in a ``suggested``
+                filter (by default they are held back, so the measure stays blind); they never match ``level``
+                and go after every level in the review order, so their level is not revealed.
+            review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
+                level); the order is stable, so a page boundary never repeats an image.
+            useful_order: with ``suggested`` (True or False), the most useful order of a version (image ids,
+                ``ml/ranking.py``): the images in it first in that order, then the others in import order, and
+                the images kept to measure last in import order whatever the file says, so their place reveals
+                nothing. It replaces ``review_order``; the filter and the total stay the same.
+            check: with ``suggested``, only the images to check: marked as having no object, with a suggested
+                box of a version (``review.is_check``).
+            name: when given (and not blank), only the images whose file name contains this text, ignoring
+                case; it composes (AND) with every other filter, ``role`` and ``marks`` included.
+
+        Returns:
+            The number of matching images and the page, in import order (the order of ``only`` when given,
+            the review order when asked), each image with its entry in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            InvalidRequest: if ``status`` is given for a type that is not of boxes, names an unknown state or
+                ``class_id`` has too many ids.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        statuses = status_filter(status, annotation_type)
+        known = self.images.load(project_id)
+        records: Collection[ImageRecord] = (
+            known.values() if only is None else [known[item] for item in only if item in known]
+        )
+        part = (name or "").strip().casefold()
+        if part:
+            records = [item for item in records if part in item.name.casefold()]
+        entries = self._index(project_id, annotation_type).entries
+        levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
+        wanted_classes = class_filter(class_id)
+        chosen = _choose(
+            records,
+            entries,
+            state,
+            wanted_classes,
+            role,
+            levels,
+            marks,
+            suggested,
+            include_reference,
+            review_order,
+            check,
+        )
+        if statuses and marks is None and not (role is not None and suggested is None and not levels):
+            chosen = [
+                item for item in chosen if has_status(entries.get(item.id), statuses, include_reference)
+            ]
+        if useful_order is not None and suggested is not None:
+            chosen = sort_useful(list(chosen), entries, useful_order)
+        total = len(chosen)
+        page = islice(chosen, offset, offset + limit)
+        return total, [(item, entries.get(item.id)) for item in page]
+
+    def support(
+        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
+    ) -> dict[str, str]:
+        """Derive the training support of an annotation type from its labels (see ``derive_support``).
+
+        Args:
+            project_id: the project id.
+            include_batch_accepted: True when the project accepted bulk-accepted labels as support.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to class id, in import order, only for images the project lists.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            found = [entries[image_id] for image_id in known if image_id in entries]
+        return derive_support(found, include_batch_accepted)
+
+    def labeled_ids(self, project_id: str, annotation_type: str) -> set[str]:
+        """Give the ids of the images with a label in an annotation type (from the index: no file is read).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The ids of the images of the project with a class or at least one object in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
+
+    def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:
+        """Give the origin of every label a person made from a suggestion, one by one (the review of a round).
+
+        Only the index is scanned; a label file is read only for the images whose label is ``confirmed`` or
+        ``corrected`` (an ``accepted_batch`` label is not a one-by-one answer and is left out).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            ``(source, origin)`` for each such image, ``origin`` being ``{model, run, level, class}`` of the
+            suggestion that was answered; a label file that cannot be read is left out.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_image_class_type(annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            ids = [
+                image_id
+                for image_id, entry in entries.items()
+                if entry.source in (CONFIRMED, CORRECTED) and image_id in known
+            ]
+            found: list[tuple[str, JsonObject]] = []
+            for image_id in ids:
+                try:
+                    item = self._read(project_id, image_id).record(annotation_type).class_label
+                except AppError:
+                    continue
+                if item is not None and item.origin is not None:
+                    found.append((item.source, item.origin))
+            return found
+
+    def evaluation_stamps(self, project_id: str, annotation_type: str) -> dict[str, tuple[int, int]]:
+        """Give the stamp of the label file of every image in the evaluation (a cheap way to see a change).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to (modified time, size) for the images that keep a reference no person has labelled.
+        """
+        with self.projects.lock(project_id):
+            index = self._index(project_id, annotation_type)
+            return {
+                image_id: index.stamps[image_id]
+                for image_id, entry in index.entries.items()
+                if entry.in_evaluation and image_id in index.stamps
+            }
+
+    def reference_ids(self, project_id: str, annotation_type: str) -> set[str]:
+        """Give the ids of the images that keep a reference label no person has labelled (the evaluation set).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The ids of the images of the project whose role is ``reference`` in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {
+                image_id
+                for image_id, entry in entries.items()
+                if role_of(entry) == ROLE_REFERENCE and image_id in known
+            }
+
+    def count_class(self, project_id: str, class_id: str, annotation_type: str = CLASSIFICATION) -> int:
+        """Count the images labelled with a class or with a box of it (to refuse deleting a used class).
+
+        Args:
+            project_id: the project id.
+            class_id: the class id.
+            annotation_type: the annotation type of the class.
+
+        Returns:
+            The number of images of the project whose label in the annotation type has that class (as the
+            class of the image or on a box).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return sum(
+                1 for image_id, entry in entries.items() if has_class(entry, class_id) and image_id in known
+            )
+
+    def count_labeled(self, project_id: str, annotation_type: str) -> int:
+        """Count the images that have a label in an annotation type (what removing the type would delete).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The number of images of the project with a class or objects in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return sum(1 for image_id, entry in entries.items() if entry.labeled and image_id in known)
+
+    def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
+        """Count the labels, references and suggestions of some images (what deleting them would delete).
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; ids the project does not have are ignored.
+
+        Returns:
+            The counts over every annotation type of the project, from the index (no label file is read).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        project = self.projects.get(project_id)
+        known = self.images.load(project_id)
+        wanted = {image_id for image_id in image_ids if image_id in known}
+        labels = references = suggestions = 0
+        with self.projects.lock(project_id):
+            for annotation_type in project.types:
+                entries = self._index(project_id, annotation_type).entries
+                found = [entries[image_id] for image_id in wanted if image_id in entries]
+                labels += sum(1 for entry in found if entry.labeled)
+                references += sum(1 for entry in found if entry.reference is not None)
+                suggestions += sum(1 for entry in found if entry.suggested is not None)
+        return LabelCounts(labels, references, suggestions)

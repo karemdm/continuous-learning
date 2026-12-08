@@ -39,7 +39,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.labeling.review import LIKELY, apply_rejections, side_rejections
+from continuous_learning.labeling.classes.review import LIKELY, apply_rejections, side_rejections
 from continuous_learning.ml.anomaly import MIN_NORMAL, Levels
 from continuous_learning.ml.anomaly_learn import guess_of
 from tools.eval.anomaly.order import Bank, Encoded, levels_of, load, measure

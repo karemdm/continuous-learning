@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors import DamagedFile, ModelsNotComparable
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml import compare_anomaly as cmp
 from continuous_learning.ml.compare import BETTER, NO_CLEAR_DIFFERENCE, NOT_ENOUGH_DATA, WORSE
 from continuous_learning.ml.models import reserve_number, version_dir, write_card

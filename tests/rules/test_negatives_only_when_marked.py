@@ -12,7 +12,8 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, dataset_item
-from continuous_learning.labeling.labels import REVIEWED_SOURCES, Labels
+from continuous_learning.labeling.classes.constants import REVIEWED_SOURCES
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

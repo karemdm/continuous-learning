@@ -5,7 +5,8 @@ import pytest
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import Candidate, Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.labels import ACCEPTED_BATCH, HUMAN, Labels
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, HUMAN
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.box_data import (
     NO_CLASS,
     VIEW_FILE,

@@ -1,0 +1,485 @@
+"""Tests of labeling.classes.queries."""
+
+import json
+import time
+
+import pytest
+
+from continuous_learning.core.errors import (
+    ClassInUse,
+    ImageNotFound,
+    InvalidRequest,
+    ProjectNotFound,
+    TypeNotAvailable,
+    TypeNotFound,
+)
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.images import ImageRecord, Images
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes import filters as labels_module
+from continuous_learning.labeling.classes.constants import (
+    CONFIRMED,
+    HUMAN,
+)
+from continuous_learning.labeling.classes.label_index import LabelEntry, LabelIndex, save_cache
+from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
+from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import LabelCounts
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+
+def image_id(number):
+    return f"{number:016x}"
+
+
+def fake_images(projects, project_id, count):
+    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
+    records = {
+        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
+        for n in range(1, count + 1)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project_id) / "images.json", data)
+    return list(records)
+
+
+def test_reference_ids_are_the_images_with_a_reference_nobody_labelled(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_all")
+    labels.import_reference(pid, ids[1], "c002", "measure_all")
+    assert labels.reference_ids(pid, "classification") == {ids[0], ids[1]}
+    labels.set_class(pid, ids[1], "c001", 0)  # a person labels it: it leaves the evaluation
+    assert labels.reference_ids(pid, "classification") == {ids[0]}
+    labels.discard(pid, [ids[0]])
+    assert labels.reference_ids(pid, "classification") == set()
+    with pytest.raises(TypeNotFound):
+        labels.reference_ids(pid, "detection")
+
+
+def test_the_list_can_be_limited_to_some_images_in_their_order(labels, pid, ids):
+    labels.set_class(pid, ids[1], "c001", 0)
+    labels.set_class(pid, ids[4], "c001", 0)
+    chosen = [ids[4], ids[1], ids[2], "f" * 16]  # an id the project lacks is skipped
+    total, page = labels.list_images(pid, "all", 0, 10, only=chosen)
+    assert total == 3 and [item.id for item, _ in page] == [ids[4], ids[1], ids[2]]
+    total, page = labels.list_images(pid, "labeled", 0, 10, only=chosen)
+    assert total == 2 and [item.id for item, _ in page] == [ids[4], ids[1]]
+    total, page = labels.list_images(pid, "unlabeled", 0, 10, only=chosen)
+    assert total == 1 and [item.id for item, _ in page] == [ids[2]]
+    total, page = labels.list_images(pid, "all", 1, 1, class_id="c001", only=chosen)
+    assert total == 2 and [item.id for item, _ in page] == [ids[1]]
+    assert labels.list_images(pid, "all", 0, 10, only=[]) == (0, [])
+
+
+def test_the_list_filters_by_class(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, class_id="c001")
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[3]]
+    assert labels.list_images(pid, "unlabeled", 0, 10, "c001") == (0, [])  # the class composes with the state
+    total, page = labels.list_images(pid, "labeled", 1, 10, "c001")
+    assert total == 2 and [item.id for item, _ in page] == [ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, "c099") == (0, [])
+
+
+def test_the_list_filters_by_part_of_the_file_name_and_composes_with_the_rest(labels, pid, ids):
+    labels.set_class(pid, ids[2], "c001", 0)
+    labels.set_class(pid, ids[4], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, name="3.jpg")
+    assert total == 1 and [item.id for item, _ in page] == [ids[2]]
+    total, page = labels.list_images(
+        pid, "all", 0, 10, name="  .JPG "
+    )  # case and surrounding spaces do not matter
+    assert total == 6 and len(page) == 6
+    assert (
+        labels.list_images(pid, "all", 0, 10, name="   ")[0] == 6
+        and labels.list_images(pid, "all", 0, 10, name="")[0] == 6
+    )
+    assert labels.list_images(pid, "all", 0, 10, name="nothing") == (0, [])
+    assert labels.list_images(pid, "unlabeled", 0, 10, name="3") == (
+        0,
+        [],
+    )  # the name composes with the state
+    total, page = labels.list_images(pid, "labeled", 0, 10, class_id="c001", name="5")
+    assert total == 1 and [item.id for item, _ in page] == [ids[4]]
+    total, page = labels.list_images(pid, "all", 0, 10, only=[ids[4], ids[2], ids[0]], name="jpg")
+    assert [item.id for item, _ in page] == [ids[4], ids[2], ids[0]]  # the order of the scope stays
+    assert labels.list_images(pid, "all", 0, 10, only=[ids[0]], name="3") == (0, [])
+    total, page = labels.list_images(pid, "all", 1, 1, name="jpg")
+    assert total == 6 and [item.id for item, _ in page] == [ids[1]]
+
+
+def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.unlabeled) == (0, 0, 0)
+    assert summary.per_class == {"c001": 0, "c002": 0}
+    assert labels.list_images(pid, "all", 0, 10) == (0, [])
+
+
+def test_removing_images_removes_their_labels(labels, images, pid, ids):
+    labels.bulk_set(pid, ids, "c001")
+    assert images.remove(pid, [ids[0], ids[1]]) == [ids[0], ids[1]]
+    assert not labels.path_of(pid, ids[0]).exists()
+    assert labels.path_of(pid, ids[2]).exists()
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.per_class["c001"]) == (4, 4, 4)
+    assert labels.count_class(pid, "c001") == 4
+
+
+def test_a_label_of_an_image_the_project_no_longer_lists_is_ignored(labels, projects, pid, ids):
+    labels.bulk_set(pid, ids, "c001")
+    fake_images(projects, pid, 4)  # the index lost two images behind the labels' back
+    summary = labels.summary(pid)
+    assert (summary.total_images, summary.labeled, summary.per_class["c001"]) == (4, 4, 4)
+    assert set(labels.support(pid)) == set(ids[:4]) and labels.count_class(pid, "c001") == 4
+    with pytest.raises(ImageNotFound):
+        labels.get(pid, ids[5])
+
+
+def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(projects, images, pid, monkeypatch):
+    count = 5000
+    ids = fake_images(projects, pid, count)
+    folder = projects.path_of(pid) / "labels"
+    folder.mkdir()
+    index = LabelIndex()
+    for position, key in enumerate(ids[: count // 2]):
+        item = LabelFile(key).with_record(LabelRecord(key, 1)).to_json()
+        class_id = f"c00{position % 2 + 1}"
+        item["image_classes"] = [{"class": class_id, "source": "human", "at": "t"}]
+        path = folder / f"{key}.json"
+        path.write_text(json.dumps(item), encoding="utf-8")
+        info = path.stat()
+        index.put(LabelEntry(key, 1, class_id, "human"), (info.st_mtime_ns, info.st_size))
+    # The index of a server that ran before (building it by reading the files is covered with few files above;
+    # reading thousands of cold files depends on the disk and the antivirus, so it is not timed here).
+    save_cache(index, projects.path_of(pid) / "labels.index.json")
+    reads = []
+    original = Labels._entry_of
+    monkeypatch.setattr(
+        Labels,
+        "_entry_of",
+        staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
+    )
+    restarted = Labels(projects, images)
+    started = time.perf_counter()
+    for _ in range(20):
+        summary = restarted.summary(pid)
+        total, page = restarted.list_images(pid, "unlabeled", 0, 200)
+        restarted.count_class(pid, "c001")
+        restarted.support(pid)
+    elapsed = time.perf_counter() - started
+    assert reads == []  # not one label file was opened after the restart
+    assert summary.per_class == {"c001": count // 4, "c002": count // 4}
+    assert total == count // 2 and len(page) == 200
+    assert elapsed < 5  # 20 rounds of four calls over 5,000 labels; a loose bound, normally ~0.2 s
+
+
+RELEASED_KEYS = [
+    "format_version",
+    "image_id",
+    "rev",
+    "state",
+    "image_classes",
+    "objects",
+    "suggestions",
+    "rejected_suggestions",
+    "updated",
+]
+
+
+@pytest.fixture
+def with_detection(monkeypatch):
+    """Make ``detection`` available and let it take image classes, so the code of a second type runs."""
+    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
+
+
+@pytest.fixture
+def two_types(projects, classes, labels, with_detection):
+    """A project with two types, two classes in each and four images."""
+    project = projects.create("Two", types=["classification", "detection"])
+    for name in ("A", "B"):
+        classes.add(project.id, name)
+        classes.add(project.id, name, annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def test_counts_filters_and_support_are_per_type(labels, two_types):
+    pid, ids = two_types
+    labels.bulk_set(pid, ids[:3], "c001")
+    labels.set_class(pid, ids[3], "c004", 0, annotation_type="detection")
+    detection = labels.summary(pid, annotation_type="detection")
+    assert (detection.labeled, detection.per_class) == (1, {"c002": 0, "c004": 1})
+    assert labels.summary(pid).labeled == 3
+    total, page = labels.list_images(pid, "labeled", 0, 10, annotation_type="detection")
+    assert total == 1 and page[0][0].id == ids[3]
+    assert list(labels.support(pid, annotation_type="detection")) == [ids[3]]
+    assert labels.count_class(pid, "c004", "detection") == 1 and labels.count_class(pid, "c004") == 0
+    assert labels.count_labeled(pid, "detection") == 1 and labels.count_labeled(pid, "classification") == 3
+
+
+def test_discard_removes_the_file_of_every_type(labels, images, two_types):
+    pid, ids = two_types
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[0], "c002", 0, annotation_type="detection")
+    labels.summary(pid, annotation_type="detection")
+    images.remove(pid, [ids[0]])
+    assert not labels.path_of(pid, ids[0]).exists()
+    assert labels.summary(pid).labeled == 0 and labels.summary(pid, annotation_type="detection").labeled == 0
+
+
+def test_a_type_the_project_does_not_have_is_refused(labels, pid, ids):
+    for call in (
+        lambda: labels.get(pid, ids[0], annotation_type="detection"),
+        lambda: labels.clear(pid, ids[0], 0, annotation_type="detection"),
+        lambda: labels.summary(pid, annotation_type="detection"),
+        lambda: labels.list_images(pid, "all", 0, 10, annotation_type="detection"),
+        lambda: labels.support(pid, annotation_type="detection"),
+    ):
+        with pytest.raises(TypeNotFound):
+            call()
+
+
+def test_a_person_labelling_an_image_with_a_reference_takes_it_out_of_the_evaluation(labels, pid, ids):
+    for image, reference in zip(ids[:4], ("c001", "c001", "c002", "c002"), strict=True):
+        labels.import_reference(pid, image, reference, "measure_all")
+    summary = labels.summary(pid).reference
+    assert (summary.total, summary.seen, summary.paired, summary.agree) == (4, 0, 0, 0)
+    assert summary.per_class == {"c001": 2, "c002": 2}
+    labels.set_class(pid, ids[0], "c001", 0)  # agrees
+    labels.set_class(pid, ids[2], "c001", 0)  # disagrees
+    summary = labels.summary(pid).reference
+    assert (summary.total, summary.seen, summary.paired, summary.agree) == (2, 2, 2, 1)
+    assert summary.per_class == {"c001": 1, "c002": 1}
+    record = labels.get(pid, ids[0])
+    assert record.reference.seen_at is not None and record.class_label.class_id == "c001"
+    roles = {
+        role: labels.list_images(pid, "all", 0, 10, role=role)[0]
+        for role in ("reference", "support", "unlabeled")
+    }
+    assert roles == {"reference": 2, "support": 2, "unlabeled": 2}
+    labels.clear(pid, ids[0], 1)  # the image stays seen: it does not come back to the evaluation
+    assert labels.summary(pid).reference.total == 2
+    assert labels.list_images(pid, "all", 0, 10, role="reference")[0] == 2
+
+
+def test_the_index_keeps_the_reference_after_a_restart(tmp_path):
+    root = tmp_path / "ws"
+    with Workspace.open(root) as workspace:
+        projects = Projects(workspace)
+        store = Labels(projects, Images(projects))
+        created = projects.create("P")
+        Classes(projects, store.count_class).add(created.id, "A")
+        found = fake_images(projects, created.id, 2)
+        store.import_reference(created.id, found[0], "c001", "measure_all")
+        store.flush()
+    with Workspace.open(root) as workspace:
+        projects = Projects(workspace)
+        store = Labels(projects, Images(projects))
+        summary = store.summary(created.id).reference
+        assert (summary.total, summary.per_class) == (1, {"c001": 1})
+
+
+def guess(class_id, level="likely", model=1):
+    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
+
+
+def test_a_guess_is_never_a_label_and_leaves_the_support_alone(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, CONFIRMED)
+    labels.suggest_many(pid, [(ids[i], guess("c001")) for i in range(1, 6)])
+    assert labels.support(pid) == {ids[0]: "c001"} and labels.summary(pid).labeled == 1
+
+
+def test_the_list_filters_by_the_level_of_the_guess_among_the_unlabelled(labels, pid, ids):
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain", "likely"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    labels.set_class(pid, ids[0], "c002", 0)  # a person labelled a "likely" one: it leaves the filter
+    total, page = labels.list_images(pid, "all", 0, 10, level="likely")
+    assert total == 2 and [item.id for item, _ in page] == [ids[3], ids[5]]
+    assert labels.list_images(pid, "all", 0, 10, level="dont_know")[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, level="uncertain")[0] == 2
+
+
+def test_the_review_list_holds_only_pending_images_in_review_order(labels, pid, ids):
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    labels.set_class(pid, ids[1], "c002", 0)  # validated: it leaves the list at once
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, review_order=True)
+    assert total == 4 and [item.id for item, _ in page] == [ids[4], ids[2], ids[0], ids[3]]
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, level=["likely", "dont_know"])
+    assert total == 3 and [item.id for item, _ in page] == [ids[0], ids[2], ids[3]]
+    # pages never repeat an image
+    first = labels.list_images(pid, "all", 0, 2, suggested=True, review_order=True)[1]
+    second = labels.list_images(pid, "all", 2, 2, suggested=True, review_order=True)[1]
+    assert [item.id for item, _ in first + second] == [ids[4], ids[2], ids[0], ids[3]]
+
+
+def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.suggest_many(pid, [(ids[0], guess("c001")), (ids[1], guess("c002"))])
+    assert labels.list_images(pid, "all", 0, 10, suggested=True)[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, level="likely")[0] == 1
+    total, page = labels.list_images(pid, "all", 0, 10, suggested=True, include_reference=True)
+    assert total == 2 and page[0][0].id == ids[0]
+    counts = labels.review_summary(pid)
+    assert (counts.to_review, counts.held_back, counts.to_label, counts.kept) == (1, 1, 4, 1)
+    to_label = labels.list_images(pid, "all", 0, 10, suggested=False)
+    assert to_label[0] == 4 and ids[0] not in [item.id for item, _ in to_label[1]]  # not work to do
+    assert labels.list_images(pid, "all", 0, 10, suggested=False, include_reference=True)[0] == 4
+    assert labels.review_summary(pid, include_reference=True).to_review == 2
+
+
+def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[1], "c002", 0)
+    labels.import_reference(pid, ids[2], "c001", "measure_all")
+    labels.suggest(pid, ids[3], "c001", 0.9, 1, "r1")
+    everything = labels.count_for(pid, ids)
+    assert (everything.labels, everything.references, everything.suggestions) == (2, 1, 1)
+    some = labels.count_for(pid, [ids[0], ids[2], image_id(99)])  # an id the project does not have is ignored
+    assert (some.labels, some.references, some.suggestions) == (1, 1, 0)
+    assert labels.count_for(pid, []) == LabelCounts(0, 0, 0)
+    with pytest.raises(ProjectNotFound):
+        labels.count_for("p9999", ids)
+
+
+@pytest.fixture
+def boxes_project(projects, classes):
+    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
+    project = projects.create("Boxes", types=["classification", "detection"])
+    classes.add(project.id, "A")
+    classes.add(project.id, "Scratch", annotation_type="detection")
+    classes.add(project.id, "Void", annotation_type="detection")
+    return project.id, fake_images(projects, project.id, 4)
+
+
+def box(class_id, bbox, box_id=None, source=HUMAN):
+    return BoxInput(box_id, class_id, bbox, source)
+
+
+def test_counts_per_class_filters_and_class_use_read_the_boxes(labels, classes, boxes_project):
+    pid, ids = boxes_project
+    two = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c002", [0.5, 0.5, 0.4, 0.4])]
+    labels.set_boxes(pid, ids[0], [*two, box("c003", [0.0, 0.0, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.2, 0.2, 0.5, 0.5])], 0)
+    summary = labels.summary(pid, annotation_type="detection")
+    assert summary.per_class == {"c002": 2, "c003": 1}
+    assert summary.boxes_per_class == {"c002": 3, "c003": 1}
+    assert labels.summary(pid).boxes_per_class == {"c001": 0}
+    total, page = labels.list_images(pid, "all", 0, 10, "c003", annotation_type="detection")
+    assert total == 1 and page[0][0].id == ids[0] and page[0][1].boxes == (("c002", 2), ("c003", 1))
+    total, _ = labels.list_images(pid, "labeled", 0, 10, annotation_type="detection")
+    assert total == 2
+    assert labels.count_class(pid, "c002", "detection") == 2
+    with pytest.raises(ClassInUse):
+        classes.delete(pid, "c003", annotation_type="detection")
+    assert labels.support(pid, annotation_type="detection") == {}  # boxes never enter the class support
+
+
+def test_a_released_workspace_takes_boxes_and_keeps_its_class_labels(released_workspace):
+    folder = released_workspace / "projects" / "p0001"
+    path = folder / "labels" / f"{image_id(2)}.json"
+    before = json.loads(path.read_text(encoding="utf-8"))
+    with Workspace.open(released_workspace) as opened:
+        projects = Projects(opened)
+        labels = Labels(projects, Images(projects))
+        projects.add_type("p0001", "detection")
+        scratch = Classes(projects, labels.count_class).add("p0001", "Scratch", annotation_type="detection")
+        labels.set_boxes("p0001", image_id(2), [box(scratch.id, [0.0, 0.0, 0.5, 0.5])], 0)
+        assert labels.summary("p0001").per_class == {"c001": 1, "c002": 2}
+        assert labels.summary("p0001", annotation_type="detection").boxes_per_class == {scratch.id: 1}
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["format_version"] == 2
+    kept = [key for key in RELEASED_KEYS if key != "format_version"]
+    assert {key: after[key] for key in kept} == {key: before[key] for key in kept}
+
+
+def box_answer(*boxes, model=2, run="j9"):
+    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
+
+
+LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
+
+
+UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"}
+
+
+def test_a_box_drawn_beside_a_pending_suggestion_never_makes_the_image_labeled(labels, boxes_project):
+    """Issue #646: a box drawn on an image in review made it labeled while its suggestion waited."""
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
+    labels.set_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)
+    summary = labels.summary(pid, annotation_type="detection")
+    assert (summary.labeled, summary.unlabeled) == (0, summary.total_images)
+    assert summary.per_class["c002"] == 1  # the drawn box still counts for its class
+    accepted = labels.review(pid, ids[0], 1, [ReviewOp("s2", "accept")], annotation_type="detection")
+    assert labels.summary(pid, annotation_type="detection").labeled == 0  # one suggestion still waits
+    labels.review(pid, ids[0], accepted.rev, [ReviewOp("s1", "reject")], annotation_type="detection")
+    assert labels.summary(pid, annotation_type="detection").labeled == 1  # every suggestion answered
+
+
+def test_several_classes_are_a_union_and_an_unknown_one_matches_nothing(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0)
+    labels.set_class(pid, ids[3], "c001", 0)
+    total, page = labels.list_images(pid, "all", 0, 10, ["c001", "c002"])
+    assert total == 3 and [item.id for item, _ in page] == [ids[0], ids[2], ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, ["c002", "c099"])[0] == 1
+    assert labels.list_images(pid, "all", 0, 10, ["c099"]) == (0, [])
+    assert labels.list_images(pid, "all", 0, 10, ["c001", "c001"])[0] == 2  # a repeated id counts once
+    assert labels.list_images(pid, "all", 0, 10, [])[0] == 6  # no id is no filter
+
+
+def test_the_class_filter_composes_with_suggested_level_and_scope(labels, pid, ids):
+    levels = [("c001", "likely"), ("c002", "uncertain"), ("c001", "uncertain"), ("c002", "likely")]
+    labels.suggest_many(pid, [(ids[i], guess(class_id, level)) for i, (class_id, level) in enumerate(levels)])
+    total, page = labels.list_images(pid, "all", 0, 10, "c001", suggested=True)
+    assert total == 2 and [item.id for item, _ in page] == [ids[0], ids[2]]
+    total, page = labels.list_images(pid, "all", 0, 10, "c001", level="uncertain")
+    assert total == 1 and page[0][0].id == ids[2]
+    total, page = labels.list_images(pid, "all", 0, 10, ["c001", "c002"], suggested=True, review_order=True)
+    assert [item.id for item, _ in page] == [ids[1], ids[2], ids[0], ids[3]]
+    assert labels.list_images(pid, "all", 0, 10, "c001", suggested=True, only=[ids[1], ids[2]])[0] == 1
+    labels.set_class(pid, ids[0], "c002", 0)  # labelled: it leaves the review and is of the class it got
+    assert labels.list_images(pid, "all", 0, 10, "c001", suggested=True)[0] == 1
+    assert labels.list_images(pid, "labeled", 0, 10, "c002")[0] == 1
+    assert labels.list_images(pid, "labeled", 0, 10, "c001")[0] == 0
+    assert (
+        labels.list_images(pid, "all", 0, 10, "c001", suggested=False)[0] == 0
+    )  # nothing to label has a class
+
+
+def test_more_than_fifty_class_ids_are_refused(labels, pid, ids):
+    many = [f"c{number:03d}" for number in range(51)]
+    with pytest.raises(InvalidRequest):
+        labels.list_images(pid, "all", 0, 10, many)
+    with pytest.raises(InvalidRequest):
+        labels.review_summary(pid, class_id=many)
+    assert labels.list_images(pid, "all", 0, 10, many[:50]) == (0, [])
+
+
+def test_the_most_useful_order_sorts_both_lists_and_keeps_the_held_images_last(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
+    labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
+    order = [ids[0], ids[3], ids[1], ids[4]]  # the held image is first in the file: it still goes last
+    total, page = labels.list_images(
+        pid, "all", 0, 10, suggested=True, include_reference=True, useful_order=order
+    )
+    assert total == 5 and [item.id for item, _ in page] == [ids[3], ids[1], ids[4], ids[2], ids[0]]
+    first = labels.list_images(pid, "all", 0, 2, suggested=True, useful_order=order)[1]
+    second = labels.list_images(pid, "all", 2, 2, suggested=True, useful_order=order)[1]
+    assert [item.id for item, _ in first + second] == [ids[3], ids[1], ids[4], ids[2]]
+    to_label = labels.list_images(pid, "all", 0, 50, suggested=False, useful_order=[ids[-1], ids[0]])[1]
+    assert [item.id for item, _ in to_label] == [ids[5]]  # the held image is not work to do
+    assert labels.list_images(pid, "all", 0, 3, useful_order=[ids[2]])[1][0][0].id == ids[0]  # no suggested
+
+
+def test_the_origins_of_a_type_that_labels_boxes_are_not_available(labels, boxes_project):
+    bpid, _ = boxes_project
+    with pytest.raises(TypeNotAvailable):
+        labels.reviewed_origins(bpid, "detection")

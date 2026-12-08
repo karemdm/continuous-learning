@@ -1,0 +1,220 @@
+"""Classes and reference labels that came with an imported dataset."""
+
+from collections.abc import Sequence
+from dataclasses import replace
+
+from continuous_learning.core.errors import (
+    AppError,
+    NoReference,
+)
+from continuous_learning.core.workspace import now_iso
+from continuous_learning.labeling.boxes.box_labels import BoxLabels
+from continuous_learning.labeling.classes.constants import (
+    BOX_TYPES,
+    HUMAN,
+    IMPORT,
+    KEPT,
+    OBJECT_TYPES,
+    REPLACED,
+    SAME,
+    SET,
+    SHAPE_TYPES,
+)
+from continuous_learning.labeling.classes.edits import ClassEdits
+from continuous_learning.labeling.classes.filters import ensure_image_class_type
+from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, ReferenceLabel, stamp_of
+from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport, ImportedLabel
+from continuous_learning.labeling.shapes.shape_labels import ShapeLabels
+from continuous_learning.projects.classes import find
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    require_type,
+)
+
+
+class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
+    """Classes and reference labels that came with an imported dataset."""
+
+    def import_class(
+        self,
+        project_id: str,
+        image_id: str,
+        class_id: str,
+        replace_existing: bool,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> ImportedLabel:
+        """Set the class that came with an imported dataset: ``human``, ``via: import``.
+
+        An image that already has a different class keeps it unless ``replace_existing`` is True; the answer
+        says which of the two happened so the import report can list the conflicts. Nothing is written when
+        the image already has the class.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_id: the class; it must be a class of the annotation type.
+            replace_existing: True to replace a different class, False to keep it.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            What was done and the class the image had before.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if the annotation type has no such class.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            find(self.projects.get(project_id), class_id, annotation_type)
+            ensure_image_class_type(annotation_type)
+            self._ensure_image(project_id, image_id)
+            before = self._read(project_id, image_id).record(annotation_type).class_label
+            if before is not None and before.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            if before is not None and not replace_existing:
+                return ImportedLabel(KEPT, before.class_id)
+            self._set_class(project_id, annotation_type, image_id, class_id, None, HUMAN, IMPORT)
+            return ImportedLabel(
+                SET if before is None else REPLACED, None if before is None else before.class_id
+            )
+
+    def import_reference(
+        self,
+        project_id: str,
+        image_id: str,
+        class_id: str,
+        via: str,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> ImportedLabel:
+        """Keep the class that came with an imported dataset to measure, not to teach.
+
+        The label of the image (``image_classes``) and its revision are not touched. An image that already
+        holds the same class from an earlier import as an example gets no reference (it is not both). A
+        reference with another class is replaced by the new one and ``seen_at`` is kept.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_id: the class; it must be a class of the annotation type.
+            via: the choice of the import, ``measure_some`` or ``measure_all``.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            ``set`` (a reference was written), ``replaced`` (it replaced another one, ``previous`` says which)
+            or ``same`` (nothing was written).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if the annotation type has no such class.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            find(self.projects.get(project_id), class_id, annotation_type)
+            ensure_image_class_type(annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored = self._read(project_id, image_id)
+            current = stored.record(annotation_type)
+            taught = current.class_label
+            if taught is not None and taught.via == IMPORT and taught.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            before = current.reference
+            if before is not None and before.class_id == class_id:
+                return ImportedLabel(SAME, class_id)
+            seen = None if before is None else before.seen_at
+            if before is None and taught is not None:
+                seen = now_iso()  # a person labelled it already: the pair counts from the start
+            reference = ReferenceLabel(class_id, now_iso(), via, seen)
+            changed = replace(current, reference=reference)
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return ImportedLabel(
+                SET if before is None else REPLACED, None if before is None else before.class_id
+            )
+
+    def promote_reference(
+        self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
+    ) -> BulkReport:
+        """Turn the reference labels of some images into examples (``human``, ``via: import``), by request.
+
+        The reference moves into the label: the image is no longer part of the evaluation. For the class of
+        the image that is its class; for boxes they are the boxes (each ``human`` with ``via: import``) and
+        the ``complete`` mark of the reference. An image without a reference, or that a person already
+        labelled, is not changed. Each image is its own write.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; repeated ids count once.
+            annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+
+        Returns:
+            The ids that were promoted, the ones that failed with the reason (``no_reference``) and the number
+            of boxes that became examples.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        if annotation_type not in OBJECT_TYPES:
+            ensure_image_class_type(annotation_type)
+        updated: list[str] = []
+        failed: list[BulkFailure] = []
+        boxes = 0
+        for image_id in dict.fromkeys(image_ids):
+            try:
+                changed = self._promote(project_id, annotation_type, image_id)
+            except AppError as error:
+                failed.append(BulkFailure(image_id, error.code, error.public_params))
+            else:
+                updated.append(image_id)
+                boxes += len(changed.objects)
+        return BulkReport(tuple(updated), tuple(failed), boxes)
+
+    def _promote(self, project_id: str, annotation_type: str, image_id: str) -> LabelRecord:
+        """Move the reference of an image into its label under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+
+        Returns:
+            The label as written.
+
+        Raises:
+            ImageNotFound: if the project does not list the image.
+            NoReference: if the image has no reference, or a person already labelled it.
+        """
+        with self.projects.lock(project_id):
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, None)
+            reference = current.reference
+            if annotation_type in BOX_TYPES:
+                return self._promote_boxes(project_id, stored, current, annotation_type)
+            if annotation_type in SHAPE_TYPES:
+                return self._promote_shapes(project_id, stored, current, annotation_type)
+            if reference is None or current.class_label is not None:
+                raise NoReference(image_id)
+            stamp = now_iso()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=(ClassLabel(reference.class_id, HUMAN, stamp, IMPORT),),
+                updated=stamp_of(HUMAN, stamp, IMPORT),
+                reference=None,
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed

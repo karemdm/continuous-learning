@@ -56,8 +56,9 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.labels import Labels, ensure_shape_type
+from continuous_learning.labeling.classes.filters import ensure_shape_type
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
 from continuous_learning.ml.box_data import VIEW_FILE, BoxSupport, main_class, view_lines, write_view

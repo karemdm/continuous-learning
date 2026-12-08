@@ -14,7 +14,7 @@ from continuous_learning.core.errors import (
     NotEnoughExamples,
     TypeNotFound,
 )
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml import finetune as ft
 from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.promote import make_current

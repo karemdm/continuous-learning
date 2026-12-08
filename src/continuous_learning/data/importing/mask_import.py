@@ -38,20 +38,11 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.labeling.labels import (
-    KEPT,
-    REPLACED,
-    SAME,
-    SET,
-    Labels,
-    ensure_shape_type,
-)
-from continuous_learning.labeling.labels import (
-    MEASURE_ALL as REFERENCE_ALL,
-)
-from continuous_learning.labeling.labels import (
-    MEASURE_SOME as REFERENCE_SOME,
-)
+from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
+from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
+from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
+from continuous_learning.labeling.classes.filters import ensure_shape_type
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.groups import load_groups

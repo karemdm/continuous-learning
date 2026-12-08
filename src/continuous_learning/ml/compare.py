@@ -29,7 +29,7 @@ import numpy as np
 
 from continuous_learning.core.errors import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.measure import (
     FLOOR_PER_CLASS,

@@ -13,7 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from continuous_learning.core.errors import DamagedFile, MaskInvalid, NoSuggestion
-from continuous_learning.labeling.labels import LabelRecord
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png

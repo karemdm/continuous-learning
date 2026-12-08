@@ -9,7 +9,7 @@ from continuous_learning.core.errors import (
     ShapeDegenerate,
 )
 from continuous_learning.labeling.boxes.box_review import BoxBlock
-from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.shapes.mask_answer import (
     PARTS_MAX,
     pieces_of,

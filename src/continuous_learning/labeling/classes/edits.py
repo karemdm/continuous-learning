@@ -1,0 +1,407 @@
+"""Setting, clearing and reserving the classes of images."""
+
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import replace
+
+from continuous_learning.core.errors import (
+    AppError,
+    LabelProtected,
+    NotReservable,
+)
+from continuous_learning.core.workspace import now_iso
+from continuous_learning.labeling.boxes.boxes import (
+    BOX,
+    BoxInput,
+    reference_objects,
+)
+from continuous_learning.labeling.classes.constants import (
+    ACCEPTED_BATCH,
+    BATCH,
+    BOX_TYPES,
+    HUMAN,
+    LABELED,
+    MEASURE_HAND,
+    OBJECT_TYPES,
+    REVIEWED_SOURCES,
+    SHAPE_TYPES,
+)
+from continuous_learning.labeling.classes.filters import (
+    _stratum,
+    clean_source,
+    ensure_image_class_type,
+    object_kinds,
+)
+from continuous_learning.labeling.classes.records import (
+    ClassLabel,
+    LabelRecord,
+    ReferenceLabel,
+    stamp_of,
+    with_history,
+)
+from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
+from continuous_learning.labeling.classes.store import LabelStore
+from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
+from continuous_learning.labeling.shapes.shapes import (
+    SHAPE_KINDS,
+    as_reference,
+)
+from continuous_learning.projects.classes import find
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    require_type,
+)
+
+
+class ClassEdits(LabelStore):
+    """Setting, clearing and reserving the classes of images."""
+
+    def set_class(
+        self,
+        project_id: str,
+        image_id: str,
+        class_id: str,
+        rev: int,
+        source: str = HUMAN,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        how: str | None = None,
+    ) -> LabelRecord:
+        """Set the class of an image.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_id: the class; it must be a class of the annotation type.
+            rev: the revision of the label in the annotation type that the client saw (0 when it had none).
+            source: the provenance; one of ``LABEL_SOURCES``. ``accepted_batch`` never replaces a label a
+                person made or reviewed.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+            how: how the person picked the class (``click`` or ``key``), kept in ``updated.via``; None when
+                not known.
+
+        Returns:
+            The label as written, with the next revision; when the image already has this class from the same
+            source it is returned as it is (no write, same revision).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if the annotation type has no such class.
+            InvalidProvenance: if ``source`` cannot be stored as a label.
+            LabelConflict: if ``rev`` is not the current revision; the error carries the current label.
+            LabelProtected: if ``accepted_batch`` would replace a reviewed label.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        return self._set_class(
+            project_id, annotation_type, image_id, class_id, rev, clean_source(source), None, how
+        )
+
+    def clear(
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        how: str | None = None,
+    ) -> LabelRecord:
+        """Remove the label of an image in an annotation type (the file, its revision and suggestions stay).
+
+        The class of the image is removed; for an annotation type of boxes (or of polygons and masks), the
+        boxes (the polygons and masks, whose files go), ``complete`` and ``absent`` too.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            rev: the revision of the label in the annotation type that the client saw.
+            annotation_type: the annotation type.
+            how: how the person cleared it (``click`` or ``key``), kept in ``updated.via``; None when not
+                known.
+
+        Returns:
+            The label as written (``unlabeled``, next revision); an image without a label in the annotation
+            type is returned as it is.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            ImageNotFound: if the project does not list the image.
+            LabelConflict: if ``rev`` is not the current revision.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        with self.projects.lock(project_id):
+            require_type(self.projects.get(project_id), annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            if not stored.has(annotation_type):
+                return current
+            kinds = object_kinds(annotation_type)
+            stamp = now_iso()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=(),
+                objects=tuple(item for item in current.objects if item.get("kind") not in kinds),
+                complete=False if kinds else current.complete,
+                absent=() if kinds else current.absent,
+                updated=stamp_of(HUMAN, stamp, how),
+                history=with_history(current, HUMAN, how, stamp),
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def bulk_set(
+        self,
+        project_id: str,
+        image_ids: Sequence[str],
+        class_id: str,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> BulkReport:
+        """Label a selection as a person (``human``, ``via: batch``); each image is one write.
+
+        A bulk write does not check revisions (the person chose the class for the whole selection and
+        replaces whatever each image had). An image that cannot be written does not stop the others.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; repeated ids count once.
+            class_id: the class; it must be a class of the annotation type.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            The ids that were labelled and the ones that failed with the reason.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ClassNotFound: if the annotation type has no such class.
+        """
+        find(self.projects.get(project_id), class_id, annotation_type)
+        ensure_image_class_type(annotation_type)
+        updated: list[str] = []
+        failed: list[BulkFailure] = []
+        for image_id in dict.fromkeys(image_ids):
+            try:
+                self._set_class(project_id, annotation_type, image_id, class_id, None, HUMAN, BATCH)
+            except AppError as error:
+                failed.append(BulkFailure(image_id, error.code, error.public_params))
+            else:
+                updated.append(image_id)
+        return BulkReport(tuple(updated), tuple(failed))
+
+    def reserve(
+        self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
+    ) -> BulkReport:
+        """Keep labelled images to measure the models: the label of each moves into its reference.
+
+        The reverse of ``promote_reference``: the class (or the boxes and the ``complete`` mark) the person
+        gave the image become its reference, the image stops teaching and the measure uses it. An image
+        with no label, or that already has a reference, is not changed. Each image is its own write.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images; repeated ids count once.
+            annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+
+        Returns:
+            The ids that were reserved, the ones that failed with the reason (``not_reservable``) and the
+            number of boxes that moved into references.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        if annotation_type not in OBJECT_TYPES:
+            ensure_image_class_type(annotation_type)
+        updated: list[str] = []
+        failed: list[BulkFailure] = []
+        boxes = 0
+        for image_id in dict.fromkeys(image_ids):
+            try:
+                boxes += self._reserve(project_id, annotation_type, image_id)
+            except AppError as error:
+                failed.append(BulkFailure(image_id, error.code, error.public_params))
+            else:
+                updated.append(image_id)
+        return BulkReport(tuple(updated), tuple(failed), boxes)
+
+    def reserve_share(
+        self, project_id: str, percent: int, *, annotation_type: str = CLASSIFICATION
+    ) -> BulkReport:
+        """Keep a share of the labelled images to measure, drawn at random and stratified by class.
+
+        Only images that have a label and no reference take part (see ``labeling/classes/reserve.py``).
+        For boxes an image counts for the rarest class it has.
+
+        Args:
+            project_id: the project id.
+            percent: the share of each class to keep, from 1 to 90.
+            annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+
+        Returns:
+            As ``reserve`` for the images drawn (none when no class has two labelled images).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        if annotation_type not in OBJECT_TYPES:
+            ensure_image_class_type(annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = [
+                entry
+                for image_id, entry in self._index(project_id, annotation_type).entries.items()
+                if image_id in known and entry.labeled and entry.reference is None
+            ]
+        totals: Counter[str] = Counter()
+        for entry in entries:
+            totals.update(dict(entry.boxes))
+        items = [(entry.image_id, _stratum(entry, totals)) for entry in entries]
+        chosen = choose_reserved(items, percent, default_seed(project_id))
+        return self.reserve(project_id, chosen, annotation_type=annotation_type)
+
+    def _set_class(
+        self,
+        project_id: str,
+        annotation_type: str,
+        image_id: str,
+        class_id: str,
+        rev: int | None,
+        source: str,
+        via: str | None,
+        how: str | None = None,
+    ) -> LabelRecord:
+        """Write the class of an image in an annotation type under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+            class_id: the class.
+            rev: the revision to expect, or None to not check it (bulk).
+            source: a valid provenance of a label.
+            via: ``batch`` for a selection, ``import`` for an imported dataset, else None.
+            how: how a person picked the class (``click`` or ``key``), or None; ``updated.via`` is ``how`` or
+                ``via``.
+
+        Returns:
+            The label as written.
+
+        Raises:
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+            ClassNotFound: if the annotation type has no such class.
+            LabelConflict: if ``rev`` is not the current revision.
+            LabelProtected: if ``accepted_batch`` would replace a reviewed label.
+        """
+        with self.projects.lock(project_id):
+            find(self.projects.get(project_id), class_id, annotation_type)
+            ensure_image_class_type(annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            before = current.class_label
+            if source == ACCEPTED_BATCH and before is not None and before.source in REVIEWED_SOURCES:
+                raise LabelProtected(image_id, before.source)
+            if before is not None and before.class_id == class_id and before.source == source:
+                return current  # same class and source: no change, no write
+            stamp = now_iso()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=(ClassLabel(class_id, source, stamp, via),),
+                updated=stamp_of(source, stamp, how or via),
+                reference=self._after_label(current.reference, via, stamp),
+                history=with_history(current, source, how or via, stamp),
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
+    def _reserve(self, project_id: str, annotation_type: str, image_id: str) -> int:
+        """Move the label of an image into its reference under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+
+        Returns:
+            The number of boxes that moved into the reference (0 for a class).
+
+        Raises:
+            ImageNotFound: if the project does not list the image.
+            NotReservable: if the image has no label of a person, or already has a reference.
+        """
+        with self.projects.lock(project_id):
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, None)
+            if current.reference is not None or current.state != LABELED:
+                raise NotReservable(image_id)
+            stamp = now_iso()
+            if annotation_type in BOX_TYPES:
+                record = self.images.load(project_id)[image_id]
+                mine = [item for item in current.objects if item.get("kind") == BOX]
+                if not mine and not current.complete:
+                    raise NotReservable(image_id)
+                held = reference_objects(
+                    [BoxInput(None, str(item["class"]), item["bbox"]) for item in mine],
+                    record.width,
+                    record.height,
+                )
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    objects=tuple(item for item in current.objects if item.get("kind") != BOX),
+                    complete=False,
+                    absent=(),
+                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+                    reference=ReferenceLabel(
+                        "", stamp, MEASURE_HAND, objects=held, complete=current.complete
+                    ),
+                )
+                boxes = len(held)
+            elif annotation_type in SHAPE_TYPES:
+                kept = as_reference(current.objects)
+                if not kept and not current.complete:
+                    raise NotReservable(image_id)
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    objects=tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS),
+                    complete=False,
+                    absent=(),
+                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+                    reference=ReferenceLabel(
+                        "", stamp, MEASURE_HAND, objects=kept, complete=current.complete
+                    ),
+                )
+                boxes = len(kept)
+            else:
+                label = current.class_label
+                if label is None:
+                    raise NotReservable(image_id)
+                changed = replace(
+                    current,
+                    rev=current.rev + 1,
+                    image_classes=(),
+                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+                    reference=ReferenceLabel(label.class_id, stamp, MEASURE_HAND),
+                )
+                boxes = 0
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return boxes

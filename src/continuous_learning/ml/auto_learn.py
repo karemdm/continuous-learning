@@ -52,13 +52,9 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.labels import (
-    CLASSIFIER_TYPES,
-    OBJECT_TYPES,
-    SHAPE_TYPES,
-    Labels,
-    ensure_classifier_type,
-)
+from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.filters import ensure_classifier_type
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import anomaly_learn, segment
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train

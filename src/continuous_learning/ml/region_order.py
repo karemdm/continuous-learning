@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.box_order import one_per_group
 from continuous_learning.ml.mask_predictions import read_regions
 from continuous_learning.ml.ranking import UNSURE

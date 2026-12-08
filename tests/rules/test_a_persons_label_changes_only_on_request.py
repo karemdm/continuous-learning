@@ -12,8 +12,9 @@ from continuous_learning.core.errors import LabelProtected
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
-from continuous_learning.labeling.labels import KEPT, Labels
-from continuous_learning.labeling.review import ReviewOp
+from continuous_learning.labeling.classes.constants import KEPT
+from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

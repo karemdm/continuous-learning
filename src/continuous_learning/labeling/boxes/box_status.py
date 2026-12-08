@@ -21,8 +21,8 @@ to measure, add up to the images in scope. The browser has the same table
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.review import is_kept, is_pending
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import is_kept, is_pending
 
 TO_LABEL = "to_label"
 IN_PROGRESS = "in_progress"

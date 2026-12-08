@@ -89,9 +89,10 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
-from continuous_learning.labeling.labels import IMPORT, KEPT, REPLACED, SAME, SET, Labels
-from continuous_learning.labeling.labels import MEASURE_ALL as REFERENCE_ALL
-from continuous_learning.labeling.labels import MEASURE_SOME as REFERENCE_SOME
+from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED, SAME, SET
+from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
+from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import DETECTION, ProjectClass

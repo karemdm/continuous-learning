@@ -6,7 +6,6 @@
     "data/importing/box_import.py",
     "data/importing/labeled_import.py",
     "data/importing/shape_import.py",
-    "labeling/labels.py",
     "ml/anomaly_learn.py",
     "ml/detect.py",
     "ml/finetune.py",
@@ -29,7 +28,6 @@
     "web/static/js/components/polygon-editor.js"
   ],
   "function": [
-    "labeling/labels.py::Labels.list_images",
     "ml/anomaly_learn.py::learn_steps",
     "ml/bench.py::run_interactive_bench",
     "ml/compare_boxes.py::compare_boxes",

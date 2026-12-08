@@ -10,7 +10,9 @@ import pytest
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.images import ImageRecord, Images
-from continuous_learning.labeling.labels import Labels, derive_support, is_labeled
+from continuous_learning.labeling.classes.filters import derive_support
+from continuous_learning.labeling.classes.summaries import is_labeled
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

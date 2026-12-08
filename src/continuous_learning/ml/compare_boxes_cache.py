@@ -17,7 +17,7 @@ from pathlib import Path
 from continuous_learning.core.errors import DamagedFile, ModelsNotComparable, UnsupportedFormatVersion
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.labeling.label_index import LabelEntry
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.box_matching import ImageBoxes, Reference
 from continuous_learning.ml.compare_boxes import METHOD, BoxSide, compare_boxes

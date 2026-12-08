@@ -2,8 +2,8 @@ import time
 
 import pytest
 
-from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.review import (
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import (
     REJECTED_MAX,
     TOP_KEPT,
     TOP_SHOWN,

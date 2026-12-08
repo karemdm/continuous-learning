@@ -54,9 +54,10 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.images import Images
-from continuous_learning.labeling.label_index import LabelEntry
-from continuous_learning.labeling.labels import Labels, ensure_classifier_type
-from continuous_learning.labeling.review import TOP_KEPT, shown_level_counts
+from continuous_learning.labeling.classes.filters import ensure_classifier_type
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds

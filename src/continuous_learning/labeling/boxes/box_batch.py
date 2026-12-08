@@ -22,7 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.review import LIKELY, UNCERTAIN
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 
 LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN)
 STEPS = 20  # the slider has this many positions above "everything"
