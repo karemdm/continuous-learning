@@ -5,7 +5,8 @@ images; a patch far from every Normal patch is abnormal. Nothing is trained and 
 server verified the DINOv2 weights file of the component (the same file the classification families use) and
 passes its path in ``component.weights``.
 
-Spec (written by the server, or by ``tools/eval_anomaly.py``): ``component`` (timm ``model``, ``weights``,
+Spec (written by the server, or by ``tools/eval/anomaly/measure.py``): ``component`` (timm ``model``,
+``weights``,
 ``mean``, ``std``, ``interpolation``), ``params`` (``resolution``, ``k``, ``foreground_mask``,
 ``batch_size``), ``inputs.images`` (``[{id, path, group}]``; ``group`` is the near-duplicate group,
 optional), ``inputs.bank`` (``predict``: the ``bank.npz`` of a ``fit``), ``device``, ``threads``, ``seed``,

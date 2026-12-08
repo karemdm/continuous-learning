@@ -221,7 +221,7 @@ the classes marked absent (a mask is right when it overlaps a reference mask of 
 its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A
 rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
 rejection is forgotten. A rejection never becomes a negative example: teaching the patches of the rejected regions as
-the background of the next version was replayed offline (`tools/eval_seg_rejections.py`, a simulated reviewer who
+the background of the next version was replayed offline (`tools/eval/segmentation/rejections.py`, a simulated reviewer who
 rejects the wrong regions, with and without careless rejections of right ones) and it did not raise the mIoU on the
 images kept apart steadily: on people it lowered it, because a rejected region often holds part of a right one, and on
 surface defects it either left more wrong regions or left fewer with a gain that was not steady across seeds; so a
@@ -331,8 +331,8 @@ its threshold falls at 0.5), most uncertain first (reason `unsure`), one image p
 images kept to measure never enter it.
 
 The order is **off**: a version of the segmentation type keeps no order (`WRITES_ORDER` in `ml/segment.py`), so
-the useful sort shows the default order. The offline replay `tools/eval_seg_order.py` (patch grids of the family
-from `tools/eval_seg_data.py`, with the family's own head) labels rounds of images with four orders (random, the
+the useful sort shows the default order. The offline replay `tools/eval/segmentation/order.py` (patch grids of the family
+from `tools/eval/segmentation/data.py`, with the family's own head) labels rounds of images with four orders (random, the
 most uncertain cells, farthest first on the mean patch token, and blocks of farthest first among the most
 uncertain) and measures the patch mIoU on images kept apart. The goal was at least 15% fewer labels than random
 order to reach the mIoU random reaches at the target, on 2 of 3 public sets (Penn-Fudan pedestrians,

@@ -161,7 +161,8 @@ WRITING = "writing"
 IOU = 0.5  # the overlap from which a mask or a region is right
 BASELINE_FOLDER = "baseline"  # in the run folder: the files of the position prior of a version of regions
 # The most useful order of regions is kept only when it saves labels against random order; the replay of
-# tools/eval_seg_order.py did not show a steady saving, so a version keeps none (docs/models/segmentation.md)
+# tools/eval/segmentation/order.py did not show a steady saving, so a version keeps none
+# (docs/models/segmentation.md)
 WRITES_ORDER = False
 
 __all__ = ["OUTPUTS", "is_segmenter", "output_of", "segment_learn_state", "submit_predict", "submit_train"]

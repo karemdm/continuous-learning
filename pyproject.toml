@@ -155,7 +155,7 @@ skip_covered = true
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 markers = [
     "integration: needs external services or the full stack",
     "gpu: needs a GPU",

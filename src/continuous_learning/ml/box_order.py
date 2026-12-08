@@ -4,7 +4,8 @@ A detection version by example keeps the regions of every image it predicted in 
 (``cache/matching/<choice>/<image id>.npz``, ``ml/workers/det_matching.py``). The vector of an image is the
 mean of its region vectors, normalised. The images nobody labelled are ordered by farthest-first traversal
 (k-center greedy, ``ranking.spread_order``) from the vectors of the support, so the first ones look least
-like the boxes already drawn. Measured offline (``tools/eval_det_order.py``, docs/models/detection.md): it
+like the boxes already drawn. Measured offline (``tools/eval/detection/order.py``,
+docs/models/detection.md): it
 reached the mAP50 of 20 random images with 33 to 66% fewer images on the three datasets, where the
 uncertainty of the boxes did not help.
 
