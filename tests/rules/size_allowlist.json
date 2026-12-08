@@ -1,6 +1,5 @@
 {
   "file": [
-    "ml/segmentation/segment.py",
     "ml/workers/det_finetune.py",
     "web/static/js/components/box-editor.js",
     "web/static/js/components/box-review.js",

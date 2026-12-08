@@ -30,7 +30,7 @@ from continuous_learning.ml.learning.auto_learn import (
 )
 from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.segmentation import segment
+from continuous_learning.ml.segmentation import segment, segment_predict, segment_state
 from continuous_learning.ml.segmentation.segment_derived import (
     boxes_of,
     derives,
@@ -162,7 +162,8 @@ def test_without_a_current_detection_version_it_cannot_run(kit):
     with pytest.raises(DetectionVersionMissing):
         kit.train()
     assert (
-        segment.segment_learn_state(kit.images, kit.labels, kit.pid, "segmentation").detection_ready is False
+        segment_state.segment_learn_state(kit.images, kit.labels, kit.pid, "segmentation").detection_ready
+        is False
     )
 
 
@@ -226,13 +227,13 @@ def test_predicting_again_reads_the_pinned_source_and_a_version_without_one_cann
     number = kit.segmentation_card()["number"]
     write_current(kit.project_dir, "segmentation", number)
     kit.detection_version(taught + unlabelled, number=9)  # a newer source: the version keeps reading its own
-    job = segment.submit_predict(
+    job = segment_predict.submit_predict(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, device="cpu", limits=FAST
     )
     done = kit.scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     assert done.result["predicted"] == len(unlabelled) and done.result["current"] is True
-    assert segment.predictable(kit.families.get(FAMILY), {"artefact": {"files": []}}) is False
+    assert segment_state.predictable(kit.families.get(FAMILY), {"artefact": {"files": []}}) is False
 
 
 def test_a_derived_version_is_learned_again_on_its_own_after_n_new_complete_images(kit):

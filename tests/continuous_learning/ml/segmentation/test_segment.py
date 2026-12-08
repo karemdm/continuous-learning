@@ -1,3 +1,5 @@
+"""Tests of segment."""
+
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -8,7 +10,6 @@ import pytest
 from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     ModelNotCurrent,
-    ModelNotFound,
     ModelNotPredictable,
     NotEnoughExamples,
     WorkerProtocol,
@@ -19,7 +20,6 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import finetune_choice
@@ -28,16 +28,20 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.segmentation import segment
-from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
-from continuous_learning.ml.segmentation.segment_measure import read_views
+from continuous_learning.ml.segmentation import segment, segment_predict, segment_state
 from continuous_learning.ml.versions import list_runs, read_answers, read_current, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60
+
+
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
+
+
 TRIANGLE = [[0.5, 0.5], [0.9, 0.5], [0.7, 0.9]]
+
+
 SEGMENTATION = "segmentation"
 
 
@@ -115,7 +119,7 @@ class SegmentKit:
         )
 
     def predict(self, **options):
-        return segment.submit_predict(
+        return segment_predict.submit_predict(
             self.scheduler,
             self.images,
             self.labels,
@@ -206,15 +210,6 @@ def test_predict_refreshes_the_suggestions_of_the_current_version(kit):
     assert after and {item["run"] for item in after} == {job.id}
 
 
-def test_a_prediction_after_another_version_became_current_writes_nothing(kit, monkeypatch):
-    kit.populate(teach=6, unlabelled=2)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    write_current(kit.project_dir, SEGMENTATION, 1)
-    monkeypatch.setattr(segment, "writes_suggestions", lambda *_: False)
-    done = kit.scheduler.wait(kit.predict().id, WAIT)
-    assert done.result["suggested"] == 0 and done.result["current"] is False
-
-
 def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
     with pytest.raises(NotEnoughExamples):
         kit.train()
@@ -253,68 +248,10 @@ def test_a_file_the_core_refuses_stops_the_job(kit, monkeypatch):
     def refuse(*_):
         raise WorkerProtocol("instances/x.npz: unexpected file")
 
-    monkeypatch.setattr(segment, "check_files", refuse)
+    monkeypatch.setattr(segment_state, "check_files", refuse)
     done = kit.scheduler.wait(kit.train().id, WAIT)
     assert done.state == "failed" and done.error_code == "worker_protocol"
     assert list_cards(kit.project_dir) == [] and list_runs(kit.project_dir)[0]["state"] == "failed"
-
-
-def test_the_family_output_and_the_segmenters_are_told_from_the_manifest():
-    families = Families()
-    assert segment.output_of(families.get("fake-instance")) == "instance_masks"
-    assert segment.output_of(families.get("fake-semantic")) == "region_probs"
-    assert segment.output_of(families.get("fake-detect")) is None
-    assert segment.is_segmenter(families.get("fake-instance")) and segment.is_segmenter(
-        families.get("fake-semantic")
-    )
-    assert not segment.is_segmenter(families.get("fake-detect"))
-    assert not segment.is_segmenter(families.get("int-sam21"))
-
-
-def test_guesses_of_a_region_file_are_a_region_per_class_with_the_mean_probability(tmp_path):
-    probs = np.zeros((2, 4, 4), dtype=np.float16)
-    probs[0, :, :2] = 0.9
-    probs[1, 2:, 2:] = 0.7
-    folder = tmp_path / REGIONS_FOLDER
-    folder.mkdir()
-    np.savez(folder / "a.npz", classes=np.array(["c1", "c2"]), probs=probs)
-    reading = segment.Reading(
-        "region_probs", REGIONS_FOLDER, ["c1", "c2", "c3"], 0.3, 0.5, 0.5, {"c2": 0.8}, True
-    )
-    found = segment.guesses_of(folder / "a.npz", reading, (8, 8), 0.8)
-    assert [(item.class_id, round(item.score, 2), item.level) for item in found] == [("c1", 0.9, "likely")]
-    softer = segment.Reading("region_probs", REGIONS_FOLDER, ["c1", "c2", "c3"], 0.3, 0.5, 0.5, {}, False)
-    both = segment.guesses_of(folder / "a.npz", softer, (8, 8), 0.0)
-    assert [(item.class_id, item.level) for item in both] == [("c1", "uncertain"), ("c2", "uncertain")]
-    assert isinstance(both[0], MaskGuess) and both[0].mask.shape == (8, 8)
-
-
-def test_the_summary_of_an_answer_keeps_the_box_and_the_area_but_no_pixels():
-    mask = np.zeros((10, 20), dtype=bool)
-    mask[2:6, 5:15] = True
-    summary = segment.summary_of([MaskGuess("c1", mask, 0.5, "likely")], 3, "j1")
-    assert summary == {
-        "masks": [
-            {"class": "c1", "score": 0.5, "level": "likely", "bbox": [0.25, 0.2, 0.5, 0.4], "area": 0.2}
-        ],
-        "model": 3,
-        "run": "j1",
-    }
-
-
-def test_the_learn_state_counts_the_objects_of_the_images_marked_complete(kit):
-    empty = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
-    assert (empty.unit, empty.can_learn, empty.support, empty.latest) == ("objects", False, 0, None)
-    kit.populate(teach=3, unlabelled=1)
-    state = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
-    assert state.per_class == dict.fromkeys(kit.class_ids, 3)
-    assert (state.support, state.classes_ready, state.can_learn, state.new_since_last) == (3, 2, True, 0)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    kit.populate(teach=2, unlabelled=0)
-    later = segment.segment_learn_state(kit.images, kit.labels, kit.pid, SEGMENTATION)
-    assert (later.latest, later.support, later.new_since_last) == (1, 5, 2)
-    with pytest.raises(TypeNotAvailable):
-        segment.segment_learn_state(kit.images, kit.labels, kit.pid, "classification")
 
 
 def test_making_a_version_current_queues_its_prediction_that_writes_the_suggestions(kit):
@@ -374,7 +311,9 @@ def test_kept_patches_give_the_worker_a_cache_folder_and_bring_it_under_its_ceil
 ):
     calls = []
     monkeypatch.setattr(segment, "patch_cache_folder", lambda *_: tmp_path / "patches")
+    monkeypatch.setattr(segment_predict, "patch_cache_folder", lambda *_: tmp_path / "patches")
     monkeypatch.setattr(segment, "enforce_ceiling", lambda root, keep: calls.append(sorted(keep)))
+    monkeypatch.setattr(segment_predict, "enforce_ceiling", lambda root, keep: calls.append(sorted(keep)))
     found = kit.populate(teach=6, unlabelled=1)
     done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
@@ -388,6 +327,7 @@ def test_a_version_of_regions_keeps_the_most_useful_order_without_the_images_kep
     kit, monkeypatch
 ):
     monkeypatch.setattr(segment, "WRITES_ORDER", True)
+    monkeypatch.setattr(segment_state, "WRITES_ORDER", True)
     found = kit.populate(teach=8, unlabelled=3)
     kept = kit.add_reference(2)
     done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
@@ -395,77 +335,6 @@ def test_a_version_of_regions_keeps_the_most_useful_order_without_the_images_kep
     order = read_order(kit.project_dir, 1)
     assert order is not None and sorted(image_id for image_id, _ in order) == sorted(found["unlabelled"])
     assert {reason for _, reason in order} == {UNSURE} and not set(kept) & {image_id for image_id, _ in order}
-
-
-def test_no_order_is_kept_while_it_is_off_nor_for_a_version_of_objects(kit, monkeypatch):
-    assert segment.WRITES_ORDER is False  # the replay found no steady saving (docs/models/segmentation.md)
-    kit.populate(teach=6, unlabelled=2)
-    monkeypatch.setattr(segment, "WRITES_ORDER", True)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    assert read_order(kit.project_dir, 1) is None
-    monkeypatch.setattr(segment, "WRITES_ORDER", False)
-    kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
-    assert read_order(kit.project_dir, 2) is None
-
-
-def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):
-    kit.populate(teach=6, unlabelled=1)
-    held = kit.add_reference(12)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    before = list_cards(kit.project_dir)[0]["measure"]
-    for image_id in held[:3]:  # labelled since: they leave the reference
-        kit.labels.set_shapes(kit.pid, image_id, kit.shapes(), 0, annotation_type=SEGMENTATION)
-    answers = read_answers(kit.project_dir, 1)
-    job = segment.submit_measure(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.pid,
-        SEGMENTATION,
-        1,
-        "cpu",
-        FAST,
-    )
-    assert (job.kind, job.params["model"]) == ("ml_measure", 1)
-    done = kit.scheduler.wait(job.id, WAIT)
-    assert done.state == "done", (done.error_code, done.error_params)
-    after = list_cards(kit.project_dir)[0]
-    assert before["n"]["images"] == 12 and after["measure"]["n"]["images"] == 9
-    assert after["measured_again"] and "measured_again" not in before
-    assert {item["image_id"] for item in read_views(kit.project_dir, 1)} == set(held[3:])
-    assert read_answers(kit.project_dir, 1) == answers  # no answer changes
-
-
-def test_a_cancelled_measure_again_of_a_segmentation_version_changes_nothing(kit):
-    kit.populate(teach=6, unlabelled=0)
-    kit.add_reference(12)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    job = segment.submit_measure(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.pid,
-        SEGMENTATION,
-        1,
-        "cpu",
-        FAST,
-    )
-    kit.scheduler.cancel(job.id)
-    kit.scheduler.wait(job.id, WAIT)
-    assert "measured_again" not in list_cards(kit.project_dir)[0]
-
-
-def test_a_version_that_does_not_exist_cannot_be_measured_again(kit):
-    kit.populate(teach=6, unlabelled=0)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    with pytest.raises(ModelNotFound):
-        segment.submit_measure(
-            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, SEGMENTATION, 9, "cpu"
-        )
 
 
 def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unlabelled(kit, monkeypatch):

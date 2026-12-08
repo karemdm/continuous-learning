@@ -27,7 +27,7 @@ from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.model_export import submit_model_export
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
-from continuous_learning.ml.segmentation import segment
+from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
 from continuous_learning.ml.versions import (
     list_runs,
     read_answers,
@@ -407,7 +407,7 @@ def predict(
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
-            segment.submit_predict(
+            segment_predict.submit_predict(
                 scheduler,
                 images,
                 labels,
@@ -485,7 +485,7 @@ def measure_again(
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
-            segment.submit_measure(
+            segment_measuring.submit_measure(
                 scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
             )
         )

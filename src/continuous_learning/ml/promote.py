@@ -25,7 +25,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.segmentation.segment import submit_predict
+from continuous_learning.ml.segmentation.segment_predict import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.project_models import require_type
 

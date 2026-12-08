@@ -1,0 +1,197 @@
+"""The prediction job of a segmentation version: regions or instances for the images nobody has drawn."""
+
+import shutil
+from functools import partial
+from pathlib import Path
+
+from continuous_learning.core.errors_ml import ModelNotCurrent, ModelNotPredictable
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.filters import ensure_shape_type
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.detection.detect_choice import (
+    DINO_ROLE,
+    DetectChoice,
+    component_specs,
+)
+from continuous_learning.ml.detection.detect_state import to_suggest
+from continuous_learning.ml.detection.finetune import PREDICT, version_card
+from continuous_learning.ml.detection.finetune_choice import worker_spec
+from continuous_learning.ml.detection.finetune_data import items_of, open_entries
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.models import (
+    read_support,
+)
+from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.segmentation.segment_state import (
+    is_segmenter,
+    level_counts,
+    predictable,
+    reading_of,
+    version_inputs,
+    write_answers_and_suggestions,
+)
+from continuous_learning.ml.versions import (
+    read_current,
+    writes_suggestions,
+)
+from continuous_learning.projects.project_models import SEGMENTATION, require_type
+
+
+def run_predict(
+    images: Images,
+    labels: Labels,
+    python: Path,
+    project_id: str,
+    annotation_type: str,
+    choice: DetectChoice,
+    card: JsonObject,
+    limits: Limits | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run the current segmentation version on the images nobody labelled (the function the scheduler calls).
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        python: the ML Python.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        choice: the family, variant, device and parameters of the version.
+        card: the card of the version.
+        limits: the watchdog times.
+        context: the job context.
+
+    Returns:
+        ``{cancelled, model, predicted, suggested, levels, current}``; ``suggested`` is 0 when another version
+        became current meanwhile.
+
+    Raises:
+        WorkerProtocol: if the worker wrote a file the core refuses.
+    """
+    project_dir = images.projects.path_of(project_id)
+    number = int(card["number"])
+    classes = [str(name) for name in card["classes"]]
+    reading = reading_of(choice, classes)
+    root = images.projects.workspace.root
+    folder = run_dir(root, context.job_id)
+    entries = open_entries(labels, project_id, annotation_type)
+    targets = to_suggest(entries)
+    inputs: JsonObject = {
+        "classes": classes,
+        **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
+        "predict": items_of(images, project_id, targets),
+    }
+    component = component_specs(root, choice, False, context)
+    cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
+    if cache is not None:
+        inputs["cache"] = str(cache)
+    spec = worker_spec(
+        context.job_id,
+        choice.family,
+        str(choice.variant["id"]),
+        choice.device,
+        "predict",
+        choice.params,
+        component,
+        inputs,
+    )
+    outcome = run_worker(python, spec, folder, context, limits)
+    if cache is not None:
+        enforce_ceiling(root, read_support(project_dir, number) or [])
+    if outcome.cancelled:
+        shutil.rmtree(folder, ignore_errors=True)
+        return {"cancelled": True, "model": number}
+    threshold = card.get("levels", {}).get("likely_from")
+    live = writes_suggestions(project_dir, annotation_type, number)
+    try:
+        answers = write_answers_and_suggestions(
+            images,
+            labels,
+            project_id,
+            annotation_type,
+            reading,
+            folder / "out" / reading.folder,
+            targets,
+            float("inf") if threshold is None else float(threshold),
+            number,
+            context.job_id,
+            live,
+        )
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return {
+        "cancelled": False,
+        "model": number,
+        "predicted": len(answers),
+        "suggested": len(answers) if live else 0,
+        "levels": level_counts(answers, entries),
+        "current": live,
+    }
+
+
+def submit_predict(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    families: Families,
+    devices: DeviceProbe,
+    project_id: str,
+    annotation_type: str = SEGMENTATION,
+    model: int | None = None,
+    device: str = AUTO,
+    limits: Limits | None = None,
+) -> Job:
+    """Queue the prediction of the current segmentation version: suggestions for the images nobody labelled.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type of polygons and masks.
+        model: the version (it must be the current one); None takes the current one.
+        device: ``auto`` or a device id.
+        limits: the watchdog times.
+
+    Returns:
+        The queued ``ml_predict`` job.
+
+    Raises:
+        ProjectNotFound: if the project does not exist.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+        ModelNotCurrent: if no version is current or another one is.
+        ModelNotFound: if the version does not exist.
+        ModelNotPredictable: if the version was not made by a segmenter that predicts in a worker.
+        FamilyNotFound: if its family is no longer in the catalogue.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    ensure_shape_type(annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    current = read_current(project_dir, annotation_type)
+    number = current if model is None else model
+    if number is None or number != current:
+        raise ModelNotCurrent(0 if number is None else number, current)
+    card = version_card(project_dir, annotation_type, number)
+    family = families.get(str(card["family"]))
+    if not is_segmenter(family) or not predictable(family, card):
+        raise ModelNotPredictable(number)
+    probe = devices.get()
+    resolved = resolve_device(device, probe, runnable_kinds(family))
+    check_ready(family, probe, resolved)
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    choice = DetectChoice(family, variant, resolved, dict(card["params"]))
+    run = partial(
+        run_predict, images, labels, devices.python, project_id, annotation_type, choice, card, limits
+    )
+    params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
+    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved)
