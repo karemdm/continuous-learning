@@ -103,11 +103,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .btn .icon { inline-size: 16px; block-size: 16px; }
 .btn-icon { padding-inline: var(--space-1_5); }
 .btn-lg { min-block-size: var(--control-lg); min-inline-size: var(--control-lg); padding-inline: var(--space-4); }
-.btn-small, .btn-sm { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); padding-inline: 10px; font-size: var(--text-base); }
-.btn-small .icon, .btn-sm .icon { inline-size: 14px; block-size: 14px; }
+.btn-sm { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); padding-inline: 10px; font-size: var(--text-base); }
+.btn-sm .icon { inline-size: 14px; block-size: 14px; }
 @media (pointer: coarse), (max-width: 767px) {
   .btn::after { content: ""; position: absolute; inset-inline: 0; inset-block: calc((var(--control-md) - var(--hit-min)) / 2); }
-  .btn-small::after, .btn-sm::after { inset-block: calc((var(--control-sm) - var(--hit-min)) / 2); }
+  .btn-sm::after { inset-block: calc((var(--control-sm) - var(--hit-min)) / 2); }
   .btn-lg::after { inset-block: calc((var(--control-lg) - var(--hit-min)) / 2); }
 }
 

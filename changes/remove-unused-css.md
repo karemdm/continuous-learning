@@ -1,0 +1,1 @@
+- Look: two style rules that no screen uses (`.picker-note` and the `.btn-small` alias of `.btn-sm`) are removed.

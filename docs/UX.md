@@ -1438,7 +1438,7 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 
 - **Button.** Primary (`.btn-primary`: the brand fill, one per region), secondary (`.btn-secondary`: surface with a 3:1
   border), ghost (`.btn-tertiary`, `.btn-ghost`: transparent, for toolbars, row actions and icon buttons), danger
-  (`.btn-danger`, in a confirmation; elsewhere `.btn-danger-outline`) and link (`.btn-link`). Sizes: `.btn-small` 28,
+  (`.btn-danger`, in a confirmation; elsewhere `.btn-danger-outline`) and link (`.btn-link`). Sizes: `.btn-sm` 28,
   default 32, `.btn-lg` 36 px. Weight 500, radius 4, a 16 px icon with a 6 px gap. Disabled is flat and grey and the
   reason is written beside it (`aria-describedby`).
 - **Input, select, textarea** (`.input`): 32 px (40 on touch), radius 4, a 3:1 border, the surface fill (one step up
