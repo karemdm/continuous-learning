@@ -4820,6 +4820,7 @@ def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
     css = read_static("css", "label.css")
     phone = css[css.index("@media (max-width: 767px) {  /* a phone: the legend sits below the image") :]
     assert ".anomaly-legend { position: static;" in phone.split("}")[0]
+    assert ".label-work > .anomaly-legend { flex: 1 0 100%; }" in phone
 
 
 def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():

@@ -289,6 +289,8 @@
 @media (max-width: 767px) {  /* a phone: the legend sits below the image, never on the map */
   .anomaly-legend { position: static; inline-size: auto; margin-block-start: var(--space-2); padding: var(--space-2); }
   .anomaly-legend .legend-note { display: none; }
+  .label-work:has(> .anomaly-legend:not([hidden])) { flex-wrap: wrap; align-content: flex-start; }
+  .label-work > .anomaly-legend { flex: 1 0 100%; }
 }
 .canvas-img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
 .canvas-img.is-loading { filter: blur(2px); }
