@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors import ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.ml import advice
 from continuous_learning.ml.advice import (
     EXAMPLES_PER_CLASS,

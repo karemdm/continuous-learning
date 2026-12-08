@@ -1,37 +1,23 @@
+"""Tests of projects.projects."""
+
 import json
 import threading
-from dataclasses import replace
 
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_projects import (
     DamagedFile,
-    InvalidName,
-    LastType,
     NameEmpty,
     NameTaken,
-    NameTooLong,
     ProjectBusy,
     ProjectNotFound,
     TypeExists,
     TypeNotAvailable,
-    TypeNotFound,
-    TypeRequired,
     WriteFailed,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects import projects as projects_module
-from continuous_learning.projects.projects import (
-    AVAILABLE_TYPES,
-    DESCRIPTION_MAX,
-    KNOWN_TYPES,
-    NAME_MAX,
-    ProjectClass,
-    Projects,
-    clean_name,
-    name_key,
-    require_type,
-)
+from continuous_learning.projects import project_models as projects_module
+from continuous_learning.projects.projects import Projects
 
 
 @pytest.fixture
@@ -73,16 +59,6 @@ def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     assert projects.list_projects() == []
 
 
-def test_names_are_trimmed_limited_and_not_empty(projects):
-    with pytest.raises(NameEmpty):
-        projects.create("   ")
-    with pytest.raises(NameTooLong):
-        projects.create("x" * (NAME_MAX + 1))
-    with pytest.raises(NameTooLong):
-        projects.create("ok", "d" * (DESCRIPTION_MAX + 1))
-    assert projects.create("x" * NAME_MAX).name == "x" * NAME_MAX
-
-
 def test_names_are_unique_ignoring_case(projects):
     projects.create("Flowers")
     with pytest.raises(NameTaken):
@@ -98,14 +74,6 @@ def test_rename_keeps_the_id_and_the_folder(projects):
     renamed = projects.rename(project.id, "New")
     assert renamed.id == project.id and projects.get(project.id).name == "New"
     assert [p.id for p in projects.list_projects()] == [project.id]
-
-
-def test_description_can_be_changed_and_emptied(projects):
-    project = projects.create("A", "first")
-    assert projects.set_description(project.id, " second ").description == "second"
-    assert projects.set_description(project.id, "").description == ""
-    with pytest.raises(NameTooLong):
-        projects.set_description(project.id, "d" * (DESCRIPTION_MAX + 1))
 
 
 def test_get_and_update_of_a_missing_project(projects):
@@ -273,36 +241,6 @@ def test_edit_changes_name_and_description_in_one_write(projects):
     assert projects.edit(project.id, description="").description == ""
 
 
-def test_edit_with_one_bad_value_changes_nothing(projects):
-    project = projects.create("A", "old")
-    projects.create("Taken")
-    with pytest.raises(NameTooLong):
-        projects.edit(project.id, name="ok", description="x" * (DESCRIPTION_MAX + 1))
-    with pytest.raises(NameTaken):
-        projects.edit(project.id, name="taken", description="new")
-    assert projects.get(project.id) == project
-
-
-def test_names_are_compared_in_nfc_and_stored_composed(projects):
-    created = projects.create("Ação")  # composed
-    with pytest.raises(NameTaken):
-        projects.create("Ac\u0327a\u0303o")  # combining cedilla and tilde (NFD)
-    other = projects.create("Birds")
-    assert projects.rename(other.id, "Ac\u0327a\u0303o2").name == "Ação2"
-    assert created.name == "Ação"
-    assert name_key("Ac\u0327a\u0303o") == name_key("AÇÃO")
-
-
-@pytest.mark.parametrize(
-    "name", ["a\u202eb", "a\u200bb", "a\u2066b", "a\ufeffb", "a\tb", "a\u0000b", "a\u2028b", ".", ".."]
-)
-def test_names_with_invisible_or_control_characters_or_only_dots_are_refused(projects, name):
-    with pytest.raises(InvalidName):
-        projects.create(name)
-    with pytest.raises(InvalidName):
-        clean_name(name)
-
-
 def test_ordinary_names_with_symbols_and_emoji_are_still_fine(projects):
     assert projects.create("a/b").name == "a/b"
     assert projects.create("😀").name == "😀"
@@ -368,16 +306,6 @@ def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(proj
     assert projects.get(project.id) == project
 
 
-def test_create_needs_a_type_and_only_available_ones(projects):
-    with pytest.raises(TypeRequired) as caught:
-        projects.create("A", types=[])
-    assert caught.value.code == "type_required"
-    with pytest.raises(TypeNotAvailable):
-        projects.create("A", types=["classification", "keypoints"])
-    assert projects.list_projects() == []
-    assert KNOWN_TYPES[0] == "classification" and set(AVAILABLE_TYPES) <= set(KNOWN_TYPES)
-
-
 def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection):
     project = projects.create("A")
     with pytest.raises(TypeNotAvailable):
@@ -386,39 +314,6 @@ def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection)
     with pytest.raises(TypeExists) as caught:
         projects.add_type(project.id, "detection")
     assert (caught.value.code, caught.value.params) == ("type_exists", {"type": "detection"})
-
-
-def test_remove_type_drops_its_classes_and_goes_back_to_format_1(projects, with_detection):
-    project = projects.create("A", types=["classification", "detection"])
-    stamp = project.created
-    classes = (
-        ProjectClass("c001", "Crack", "#0072b2"),
-        ProjectClass("c002", "Box", "#b87800", "detection"),
-    )
-    projects.update(project.id, lambda current: replace(current, classes=classes, next_class=3))
-    path = projects.path_of(project.id) / "project.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["classes"][1] == {"id": "c002", "name": "Box", "color": "#b87800", "type": "detection"}
-    left = projects.remove_type(project.id, "detection")
-    assert left.types == ("classification",) and left.classes == classes[:1] and left.next_class == 3
-    assert json.loads(path.read_text(encoding="utf-8"))["format_version"] == 1 and left.created == stamp
-
-
-def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_detection):
-    project = projects.create("A", types=["classification", "detection"])
-    with pytest.raises(TypeNotFound) as caught:
-        projects.remove_type(project.id, "segmentation")
-    assert (caught.value.code, caught.value.params) == ("type_not_found", {"type": "segmentation"})
-    projects.mark_busy(project.id, "import")
-    with pytest.raises(ProjectBusy):
-        projects.remove_type(project.id, "detection")
-    projects.clear_busy(project.id, "import")
-    projects.remove_type(project.id, "detection")
-    with pytest.raises(LastType) as last:
-        projects.remove_type(project.id, "classification")
-    assert last.value.code == "type_last"
-    with pytest.raises(TypeNotFound):
-        require_type(projects.get(project.id), "detection")
 
 
 def test_a_busy_source_adds_its_reasons_to_the_marks(projects):

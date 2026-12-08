@@ -4,11 +4,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors import (
-    ImageNotFound,
-    InvalidRequest,
-    SuggestionChanged,
-)
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import LABELED
@@ -31,10 +29,7 @@ from continuous_learning.labeling.shapes.mask_review import (
 )
 from continuous_learning.labeling.shapes.shape_labels import ShapeLabels
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    SEGMENTATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
 
 class ShapeAnswers(ShapeLabels):

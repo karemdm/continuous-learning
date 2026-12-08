@@ -3,10 +3,8 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    AppError,
-    NoReference,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import NoReference
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.boxes.box_labels import BoxLabels
 from continuous_learning.labeling.classes.constants import (
@@ -26,10 +24,7 @@ from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
 from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport, ImportedLabel
 from continuous_learning.labeling.shapes.shape_labels import ShapeLabels
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 
 class ClassImports(BoxLabels, ClassEdits, ShapeLabels):

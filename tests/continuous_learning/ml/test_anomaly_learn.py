@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import FamilyNotTrainable, NotEnoughNormal
+from continuous_learning.core.errors_ml import FamilyNotTrainable, NotEnoughNormal
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate
@@ -51,7 +51,8 @@ from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.versions import list_runs, read_answers, read_order
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import ANOMALY, Projects
+from continuous_learning.projects.project_models import ANOMALY
+from continuous_learning.projects.projects import Projects
 
 FAKE_ANOMALY = Path(__file__).parent / "fake_anomaly.py"
 TYPE = ANOMALY

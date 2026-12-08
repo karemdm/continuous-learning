@@ -18,7 +18,7 @@ import os
 import shutil
 from pathlib import Path
 
-from continuous_learning.core.errors import CacheNotClearable
+from continuous_learning.core.errors_projects import CacheNotClearable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import THUMBS_FOLDER

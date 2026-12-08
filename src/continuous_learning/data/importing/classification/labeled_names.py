@@ -4,10 +4,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from continuous_learning.projects.projects import (
-    ANOMALY,
-    ProjectClass,
-)
+from continuous_learning.projects.project_models import ANOMALY, ProjectClass
 
 EXISTING = "existing"
 NEW = "new"

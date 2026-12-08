@@ -1,6 +1,7 @@
 import pytest
 
-from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
+from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
+from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.labeling.boxes.box_review import (
     BoxBlock,
     box_iou,

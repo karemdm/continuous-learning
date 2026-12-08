@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import MaskInvalid, ShapeDegenerate, ShapeInvalid
+from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.labeling.shapes.geometry import Polygon
 from continuous_learning.labeling.shapes.mask_pixels import mask_extent, mask_name
 from continuous_learning.labeling.shapes.shapes import (

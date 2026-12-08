@@ -1,13 +1,8 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    AbsentHasShapes,
-    InvalidRequest,
-    NoSuggestion,
-    NothingToUndo,
-    ShapeDegenerate,
-)
+from continuous_learning.core.errors_labels import AbsentHasShapes, InvalidRequest, ShapeDegenerate
+from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.labeling.boxes.box_review import BoxBlock
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.shapes.mask_answer import (

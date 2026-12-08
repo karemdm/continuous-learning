@@ -5,9 +5,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from itertools import islice
 
-from continuous_learning.core.errors import (
-    AppError,
-)
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.box_labels import BoxLabels
@@ -50,10 +48,7 @@ from continuous_learning.labeling.classes.summaries import (
     reference_summary,
     role_of,
 )
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 
 def _choose(

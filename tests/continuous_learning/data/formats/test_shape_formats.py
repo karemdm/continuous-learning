@@ -14,7 +14,8 @@ from PIL import Image
 from pycocotools import mask as coco_mask
 from pycocotools.coco import COCO
 
-from continuous_learning.core.errors import BoxFormatUnknown, DamagedFile
+from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.dataset_export import submit_export
@@ -47,7 +48,8 @@ from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png, iou, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import ProjectClass, Projects
+from continuous_learning.projects.project_models import ProjectClass
+from continuous_learning.projects.projects import Projects
 
 WAIT = 30
 WIDTH, HEIGHT = 60, 40

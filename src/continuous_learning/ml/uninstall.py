@@ -25,14 +25,14 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    DamagedFile,
+from continuous_learning.core.errors_install import (
     ExtraInUse,
     ExtraUninstallFailed,
-    InvalidRequest,
     MlEnvExternal,
     UninstallConsentRequired,
 )
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe

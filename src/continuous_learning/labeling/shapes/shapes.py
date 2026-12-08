@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from continuous_learning.core.errors import MaskInvalid, ShapeDegenerate, ShapeInvalid
+from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import CORRECTED, FROM_MODEL, next_id
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, clean_ring

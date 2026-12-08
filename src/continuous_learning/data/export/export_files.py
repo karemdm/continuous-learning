@@ -8,16 +8,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    DamagedFile,
-    DiskFull,
+from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
     ExportParentNotFound,
     FolderNotFound,
-    WriteFailed,
 )
+from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso

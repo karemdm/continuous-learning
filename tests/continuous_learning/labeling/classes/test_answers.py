@@ -3,15 +3,9 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    InvalidRequest,
-    LabelConflict,
-    NoSuggestion,
-    NothingToUndo,
-    SuggestionChanged,
-    TypeNotFound,
-)
+from continuous_learning.core.errors_labels import InvalidRequest, LabelConflict
+from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, SuggestionChanged
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput

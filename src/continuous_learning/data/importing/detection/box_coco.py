@@ -15,7 +15,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import BoxFileNotReadable
+from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection.box_scan import (
     COCO,
     CROWD,

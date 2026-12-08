@@ -23,7 +23,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_data import (
     ColumnMissing,
     FileNotFound,
     FileNotReadable,

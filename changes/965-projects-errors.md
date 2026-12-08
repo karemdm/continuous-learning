@@ -1,0 +1,1 @@
+- Internal: the error classes are split by subject into `core/errors*.py`, and the project and task modules into their models and their stores (#965).

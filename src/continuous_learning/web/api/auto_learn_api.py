@@ -20,7 +20,7 @@ from continuous_learning.ml.auto_learn import (
     read_auto_learn,
     write_auto_learn,
 )
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.auto_learn_state import auto_learn_of
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict

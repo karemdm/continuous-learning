@@ -12,13 +12,8 @@ from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    Project,
-    ProjectClass,
-    Projects,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
+from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 
 router = APIRouter(prefix="/api")

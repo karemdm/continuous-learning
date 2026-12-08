@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import DerivedSourceMissing
+from continuous_learning.core.errors_ml import DerivedSourceMissing
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml import derived
 from continuous_learning.ml.components import Components

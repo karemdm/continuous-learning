@@ -34,12 +34,12 @@ from pathlib import Path
 
 import psutil
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
     ExtraInstallUnavailable,
     InstallConsentRequired,
-    MlPythonUnavailable,
 )
+from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.devices import CPU, DeviceProbe

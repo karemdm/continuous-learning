@@ -1,0 +1,154 @@
+"""Errors of images, folders, files, tables and the export of a dataset."""
+
+from collections.abc import Sequence
+
+from continuous_learning.core.errors import IMAGE_REFUSAL_CODES, AppError, Params
+
+
+class ImageRefused(AppError):
+    """A file of an import was refused; ``code`` says why (it is also the reason in the import report)."""
+
+    def __init__(self, code: str, params: Params | None = None) -> None:
+        if code not in IMAGE_REFUSAL_CODES:
+            raise ValueError(f"{code} is not an image refusal code")
+        super().__init__(code, params)
+
+
+class ImageNotFound(AppError):
+    """No project has an image with the id."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("image_not_found", {"image": image_id})
+
+
+class FolderNotFound(AppError):
+    """The folder to import does not exist or is not a folder."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_not_found", {"path": path})
+
+
+class FolderNotReadable(AppError):
+    """The folder to import exists but this program may not read it."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_not_readable", {"path": path})
+
+
+class FolderIsSystem(AppError):
+    """The folder chosen is a system folder (or in one): a warning the person can confirm."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_is_system", {"path": path})
+
+
+class FolderIsDriveRoot(AppError):
+    """The folder chosen is the root of a drive: a warning the person can confirm."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_is_drive_root", {"path": path})
+
+
+class FileNotFound(AppError):
+    """The file to import (a CSV) does not exist or is not a file."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("file_not_found", {"path": path})
+
+
+class FileNotReadable(AppError):
+    """The file to import exists but this program may not read it."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("file_not_readable", {"path": path})
+
+
+class TableNotReadable(AppError):
+    """The CSV is empty, has no header or is not text this program can read."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("table_not_readable", {"path": path})
+
+
+class BoxFileNotReadable(AppError):
+    """A file of boxes (COCO JSON, CVAT XML, a YOLO label) is too large, is not text or has not the format."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_not_readable", {"path": path})
+
+
+class BoxFileUnsafe(AppError):
+    """A CVAT XML declares a DOCTYPE or an entity, which is refused (entities could exhaust the memory)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_unsafe", {"path": path})
+
+
+class BoxFileUnsupported(AppError):
+    """The file is not a kind of file of boxes this program reads (for example a CVAT video export)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_file_unsupported", {"path": path})
+
+
+class BoxFormatUnknown(AppError):
+    """The format of a source of boxes was not named and cannot be told from its path."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("box_format_unknown", {"path": path})
+
+
+class ColumnMissing(AppError):
+    """A column chosen for the import is not in the CSV header."""
+
+    def __init__(self, column: str, columns: Sequence[str] = ()) -> None:
+        super().__init__("column_missing", {"column": column, "columns": ", ".join(columns)})
+
+
+class TooFewColumns(AppError):
+    """The CSV has fewer than the two columns an import needs (the file and the class)."""
+
+    def __init__(self, columns: Sequence[str]) -> None:
+        super().__init__("csv_too_few_columns", {"columns": ", ".join(columns), "count": len(columns)})
+
+
+class ExportFolderNotEmpty(AppError):
+    """The folder chosen for an export already has files: an export never overwrites anything."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_not_empty", {"path": path})
+
+
+class ExportFolderNotWritable(AppError):
+    """This program is not allowed to write in the folder chosen for an export (permissions)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_not_writable", {"path": path})
+
+
+class ExportParentNotFound(AppError):
+    """The folder chosen for an export is new, but the folder above it does not exist."""
+
+    def __init__(self, path: str, parent: str) -> None:
+        super().__init__("export_parent_not_found", {"path": path, "parent": parent})
+
+
+class ExportFolderInsideWorkspace(AppError):
+    """The folder chosen for an export is inside the workspace of the app."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_folder_inside_workspace", {"path": path})
+
+
+class NothingToExport(AppError):
+    """No image of the project matches what was asked to export."""
+
+    def __init__(self) -> None:
+        super().__init__("nothing_to_export")
+
+
+class ExportOutputFormat(AppError):
+    """A format of polygons and masks that does not write the output asked for."""
+
+    def __init__(self, export_format: str, output: str) -> None:
+        super().__init__("export_output_format", {"format": export_format, "output": output})

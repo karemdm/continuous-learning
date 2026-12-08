@@ -24,7 +24,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
 )
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_shape_type
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.boxes_import_api import BoxTarget
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out

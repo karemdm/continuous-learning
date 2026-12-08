@@ -7,7 +7,7 @@ import sys
 import psutil
 import pytest
 
-from continuous_learning.core.errors import MlEnvExternal
+from continuous_learning.core.errors_install import MlEnvExternal
 from continuous_learning.ml import env_files
 from continuous_learning.ml.env_files import (
     remove_env_dir,

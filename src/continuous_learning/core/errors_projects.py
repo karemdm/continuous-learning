@@ -1,0 +1,189 @@
+"""Errors of the workspace, projects, types, names and classes."""
+
+from pathlib import Path
+
+from continuous_learning.core.errors import LANGUAGES, AppError
+
+
+class DamagedFile(AppError):
+    """A file is unreadable or is not valid JSON of the expected shape."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__("damaged_file", {"path": str(path)})
+
+
+class UnsupportedFormatVersion(AppError):
+    """A file was written by a newer version, or no migration reaches the current one."""
+
+    def __init__(self, path: Path, found: int, supported: int) -> None:
+        super().__init__(
+            "unsupported_format_version", {"path": str(path), "found": found, "supported": supported}
+        )
+
+
+class WriteFailed(AppError):
+    """A file stayed locked by another program through every retry."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__("write_failed", {"path": str(path)})
+
+
+class DiskFull(AppError):
+    """There is no space left on the disk."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__("disk_full", {"path": str(path)})
+
+
+class InvalidPort(AppError):
+    """The configured port is not a valid port number."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__("invalid_port", {"value": value})
+
+
+class InvalidLanguage(AppError):
+    """The configured language is not supported."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__("invalid_language", {"value": value, "allowed": ", ".join(LANGUAGES)})
+
+
+class InvalidWorkspace(AppError):
+    """The configured workspace path is not a valid folder path."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__("invalid_workspace", {"value": value})
+
+
+class WorkspaceInUse(AppError):
+    """Another running instance holds the lock of the workspace."""
+
+    def __init__(self, path: Path, pid: int, host: str) -> None:
+        super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host})
+
+
+class ProjectNotFound(AppError):
+    """There is no project with the id."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__("project_not_found", {"project": project_id})
+
+
+class ProjectBusy(AppError):
+    """The project is used by a running job, so the operation is refused."""
+
+    def __init__(self, project: str, reason: str, project_id: str = "") -> None:
+        super().__init__("project_busy", {"project": project, "reason": reason, "project_id": project_id})
+
+
+class CacheBusy(AppError):
+    """A job is queued or running, so the caches are not cleared (a job may be reading them)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("cache_busy", {"reason": reason})
+
+
+class CacheNotClearable(AppError):
+    """A cache folder is a link or lies outside the home of the application, so nothing is deleted."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__("cache_not_clearable", {"kind": kind})
+
+
+class ImportInProgress(AppError):
+    """An import into the project is already queued or running: a project takes one import at a time."""
+
+    def __init__(self, project: str, project_id: str = "") -> None:
+        super().__init__("import_in_progress", {"project": project, "project_id": project_id})
+
+
+class TypeNotAvailable(AppError):
+    """The annotation type is not implemented yet."""
+
+    def __init__(self, annotation_type: str, available: str) -> None:
+        super().__init__("type_not_available", {"type": annotation_type, "available": available})
+
+
+class TypeNotFound(AppError):
+    """The project does not have the annotation type (it may have been removed)."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_not_found", {"type": annotation_type})
+
+
+class TypeExists(AppError):
+    """The project already has the annotation type (a project has at most one of each)."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_exists", {"type": annotation_type})
+
+
+class TypeRequired(AppError):
+    """A new project needs at least one annotation type."""
+
+    def __init__(self) -> None:
+        super().__init__("type_required")
+
+
+class LastType(AppError):
+    """The annotation type is the only one of the project, and a project keeps at least one."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_last", {"type": annotation_type})
+
+
+class TypeHasLabels(AppError):
+    """The annotation type has labels; removing it deletes them, so the request confirms with their number."""
+
+    def __init__(self, annotation_type: str, count: int) -> None:
+        super().__init__("type_has_labels", {"type": annotation_type, "count": count})
+
+
+class NameEmpty(AppError):
+    """A name is empty after trimming."""
+
+    def __init__(self) -> None:
+        super().__init__("name_empty")
+
+
+class NameTooLong(AppError):
+    """A name or description is longer than allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("name_too_long", {"length": length, "max": maximum})
+
+
+class InvalidName(AppError):
+    """A name has a character that cannot be part of a name, or is only dots."""
+
+    def __init__(self, found: str) -> None:
+        super().__init__("name_invalid", {"found": found})
+
+
+class NameTaken(AppError):
+    """Another project (or class of the project) already has the name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("name_taken", {"name": name})
+
+
+class ClassNotFound(AppError):
+    """The project has no class with the id."""
+
+    def __init__(self, project_id: str, class_id: str) -> None:
+        super().__init__("class_not_found", {"project": project_id, "class": class_id})
+
+
+class ClassInUse(AppError):
+    """The class has labels, so it cannot be deleted."""
+
+    def __init__(self, name: str, count: int) -> None:
+        super().__init__("class_in_use", {"name": name, "count": count})
+
+
+class ClassReserved(AppError):
+    """The class is reserved (Normal of the anomaly type): it cannot be renamed, deleted or moved."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("class_reserved", {"name": name})

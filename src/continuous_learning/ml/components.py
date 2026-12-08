@@ -22,12 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import (
-    LANGUAGES,
-    ComponentNotFound,
-    ComponentNotInstalled,
-    MlPythonUnavailable,
-)
+from continuous_learning.core.errors import LANGUAGES
+from continuous_learning.core.errors_ml import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
 from continuous_learning.ml.devices import DEVICE_KINDS, Probe
 from continuous_learning.paths import COMPONENTS_DIR, ML_DIR
 

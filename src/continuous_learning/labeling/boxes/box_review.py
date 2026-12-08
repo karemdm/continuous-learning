@@ -41,7 +41,8 @@ import math
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
-from continuous_learning.core.errors import AbsentHasBoxes, InvalidRequest, NoSuggestion, NothingToUndo
+from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
+from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import BOX, DIGITS, box_json, next_id
 from continuous_learning.labeling.classes.review import (

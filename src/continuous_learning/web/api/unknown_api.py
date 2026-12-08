@@ -12,7 +12,7 @@ from pydantic import Field
 
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.ml.unknown_report import ignore, unignore, unknown_report
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.labels_api import LabelsDep
 from continuous_learning.web.api.projects_api import TYPE_PATH, Strict

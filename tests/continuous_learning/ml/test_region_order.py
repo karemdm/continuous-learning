@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import WorkerProtocol
+from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.ranking import UNSURE
 from continuous_learning.ml.region_order import region_order, uncertainty

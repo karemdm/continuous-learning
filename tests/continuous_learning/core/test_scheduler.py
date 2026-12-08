@@ -6,7 +6,8 @@ from functools import partial
 import pytest
 
 from continuous_learning.core import scheduler as scheduler_module
-from continuous_learning.core.errors import DiskFull, JobFinished, JobNotFound, UnsupportedFormatVersion
+from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
+from continuous_learning.core.errors_projects import DiskFull, UnsupportedFormatVersion
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace

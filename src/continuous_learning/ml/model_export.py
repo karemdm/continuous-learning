@@ -38,13 +38,9 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    AnomalyNotExportable,
-    ExportFolderNotEmpty,
-    ExportNotInstalled,
-    MlPythonUnavailable,
-    ModelNotExportable,
-)
+from continuous_learning.core.errors_data import ExportFolderNotEmpty
+from continuous_learning.core.errors_install import ExportNotInstalled
+from continuous_learning.core.errors_ml import AnomalyNotExportable, MlPythonUnavailable, ModelNotExportable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.export_files import check_export_folder
@@ -67,7 +63,7 @@ from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.weights import require_consent, require_consent_all, weights_path
-from continuous_learning.projects.projects import ANOMALY, require_type
+from continuous_learning.projects.project_models import ANOMALY, require_type
 
 EXPORT = "ml_export_model"
 EXTRA = "onnx"

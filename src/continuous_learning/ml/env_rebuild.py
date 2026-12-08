@@ -18,7 +18,7 @@ import sys
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
     MlEnvCreateFailed,
     MlEnvExternal,

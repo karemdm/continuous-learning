@@ -30,10 +30,8 @@ from collections import Counter
 from collections.abc import Sequence
 from functools import partial
 
-from continuous_learning.core.errors import (
-    AppError,
-    InvalidRequest,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_names import (

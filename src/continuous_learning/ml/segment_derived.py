@@ -16,13 +16,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.core.errors import DetectionClassesMissing, DetectionVersionMissing
+from continuous_learning.core.errors_ml import DetectionClassesMissing, DetectionVersionMissing
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.families import Family
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.versions import read_answers, read_current
-from continuous_learning.projects.projects import DETECTION, Project, name_key
+from continuous_learning.projects.project_models import DETECTION, Project, name_key
 
 SOURCE_NEEDS = "source"
 BOXES_FILE = "source.boxes.json"

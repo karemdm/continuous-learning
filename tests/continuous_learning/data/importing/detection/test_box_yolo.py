@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors import BoxFileNotReadable
+from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection import box_yolo
 from continuous_learning.data.importing.detection.box_scan import RawBox
 from continuous_learning.data.importing.detection.box_yolo import (

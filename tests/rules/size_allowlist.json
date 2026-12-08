@@ -1,13 +1,10 @@
 {
   "file": [
-    "core/errors.py",
     "ml/anomaly_learn.py",
     "ml/detect.py",
     "ml/finetune.py",
     "ml/segment.py",
     "ml/workers/det_finetune.py",
-    "projects/projects.py",
-    "projects/tasks.py",
     "web/api/labels_api.py",
     "web/api/learn_api.py",
     "web/api/models_api.py",

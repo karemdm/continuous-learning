@@ -7,10 +7,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from continuous_learning.core.errors import (
-    FolderNotFound,
-    FolderNotReadable,
-)
+from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
 from continuous_learning.data.media.image_records import (
     BATCH,
     CHUNK,

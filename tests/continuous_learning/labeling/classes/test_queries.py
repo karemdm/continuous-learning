@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import (
     ClassInUse,
-    ImageNotFound,
-    InvalidRequest,
     ProjectNotFound,
     TypeNotAvailable,
     TypeNotFound,
@@ -28,7 +28,7 @@ from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import LabelCounts
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

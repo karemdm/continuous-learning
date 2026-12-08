@@ -30,147 +30,38 @@ Rules:
   deleted one move up, because job *k* is always the *k*-th slice.
 """
 
-import re
-import unicodedata
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    DamagedFile,
-    InvalidName,
+from continuous_learning.core.errors_jobs import (
     JobNotEmptyConfirm,
-    JobSizeInvalid,
     TaskClosed,
-    TaskJobNotFound,
-    TaskNameEmpty,
     TaskNameTaken,
-    TaskNameTooLong,
     TaskNotEmptyConfirm,
     TaskNotFound,
 )
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.images import Images
-from continuous_learning.projects.projects import FORBIDDEN_CATEGORIES, Projects
-
-FORMAT_VERSION = 1
-TASKS_FILE = "tasks.json"
-NAME_MAX = 100
-JOB_SIZE_MAX = 100_000
-STALE_UPLOAD_SECONDS = 1800  # an open task with no new batch for this long was cut off
-_DEFAULT_NAME = re.compile(r"task (\d+)", re.IGNORECASE)
-
-# (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
-Stamp = tuple[int, int]
-
-
-@dataclass(frozen=True)
-class Task:
-    """A package of images added together.
-
-    Attributes:
-        id: sequential in the project, never reused.
-        name: the visible name, unique in the project.
-        created: ISO time (UTC).
-        job_size: images per job, or None for one job with every image.
-        images: the image ids in the order of the task.
-        open: True while a batched upload may still append images.
-        incomplete: True when the upload was cut off, so images may be missing.
-        touched: ISO time (UTC) of the last batch of an open task; empty once closed.
-    """
-
-    id: int
-    name: str
-    created: str
-    job_size: int | None
-    images: tuple[str, ...]
-    open: bool = False
-    incomplete: bool = False
-    touched: str = ""
-
-    def to_json(self) -> JsonObject:
-        """Give the task as it is saved.
-
-        Returns:
-            The JSON object.
-        """
-        return {
-            "id": self.id,
-            "name": self.name,
-            "created": self.created,
-            "job_size": self.job_size,
-            "open": self.open,
-            "incomplete": self.incomplete,
-            "touched": self.touched,
-            "images": list(self.images),
-        }
-
-    @classmethod
-    def from_json(cls, data: JsonObject) -> "Task":
-        """Read a task from its saved form (fields this version does not know are ignored).
-
-        Args:
-            data: the JSON object.
-
-        Returns:
-            The task.
-
-        Raises:
-            KeyError: if ``id``, ``name`` or ``images`` is missing.
-            TypeError: if a field has the wrong type.
-            ValueError: if a number is not a number.
-        """
-        job_size = data.get("job_size")
-        return cls(
-            id=int(data["id"]),
-            name=str(data["name"]),
-            created=str(data.get("created", "")),
-            job_size=None if job_size is None else int(job_size),
-            images=tuple(str(item) for item in data["images"]),
-            open=bool(data.get("open", False)),
-            incomplete=bool(data.get("incomplete", False)),
-            touched=str(data.get("touched", "")),
-        )
-
-
-@dataclass(frozen=True)
-class TaskJob:
-    """A fixed-size chunk of a task.
-
-    Attributes:
-        n: the number of the job, from 1.
-        first: the position (from 1) of its first image in the task.
-        last: the position (from 1) of its last image in the task.
-        images: its image ids, in the order of the task.
-    """
-
-    n: int
-    first: int
-    last: int
-    images: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class JobCount:
-    """A job with how many of its images have a label in one annotation type.
-
-    Attributes:
-        n: the number of the job, from 1.
-        first: the position (from 1) of its first image in the task.
-        last: the position (from 1) of its last image in the task.
-        images: how many images it has.
-        labeled: how many of them have a label.
-        references: how many of them keep a hidden reference label (they measure; they are not work).
-    """
-
-    n: int
-    first: int
-    last: int
-    images: int
-    labeled: int
-    references: int = 0
+from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.task_models import (
+    FORMAT_VERSION,
+    STALE_UPLOAD_SECONDS,
+    TASKS_FILE,
+    Stamp,
+    Task,
+    TaskState,
+    check_job_size,
+    clean_task_name,
+    default_name,
+    job_of,
+    now_stamp,
+    task_key,
+    unique_name,
+)
 
 
 @dataclass(frozen=True)
@@ -192,205 +83,6 @@ class ImportTarget:
     keep_open: bool = False
 
 
-def clean_task_name(text: str) -> str:
-    """Validate the name of a task.
-
-    Args:
-        text: the name as typed.
-
-    Returns:
-        The name in Unicode NFC without spaces at the ends.
-
-    Raises:
-        TaskNameEmpty: if nothing is left after trimming.
-        TaskNameTooLong: if it has more than ``NAME_MAX`` characters.
-        InvalidName: if it has a control, invisible format or line separator character, or is only dots.
-    """
-    name = unicodedata.normalize("NFC", text).strip()
-    if not name:
-        raise TaskNameEmpty
-    if len(name) > NAME_MAX:
-        raise TaskNameTooLong(len(name), NAME_MAX)
-    for char in name:
-        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
-            raise InvalidName(f"U+{ord(char):04X}")
-    if not name.strip("."):
-        raise InvalidName(name)
-    return name
-
-
-def check_job_size(job_size: int | None) -> int | None:
-    """Validate the images per job.
-
-    Args:
-        job_size: a whole number from 1 to ``JOB_SIZE_MAX``, or None for one job with every image.
-
-    Returns:
-        ``job_size`` unchanged.
-
-    Raises:
-        JobSizeInvalid: if it is not a whole number in that range (a boolean is not one).
-    """
-    if job_size is None:
-        return None
-    if isinstance(job_size, bool) or not isinstance(job_size, int) or not 1 <= job_size <= JOB_SIZE_MAX:
-        raise JobSizeInvalid(JOB_SIZE_MAX)
-    return job_size
-
-
-def parse_job_size(text: str | None) -> int | None:
-    """Read the images per job of a form field (an empty field means one job with every image).
-
-    Args:
-        text: the field as received, or None.
-
-    Returns:
-        The validated number, or None when the field is missing or blank.
-
-    Raises:
-        JobSizeInvalid: if it is not a whole number from 1 to ``JOB_SIZE_MAX``.
-    """
-    if text is None or not text.strip():
-        return None
-    stripped = text.strip()
-    if not stripped.isascii() or not stripped.isdigit():
-        raise JobSizeInvalid(JOB_SIZE_MAX)
-    return check_job_size(int(stripped))
-
-
-def default_name(tasks: Iterable[Task]) -> str:
-    """Give the automatic name of a new task: ``Task <n>``, one more than the highest number in use.
-
-    The number comes from the names that exist, not from the ids, so a deleted task does not use one up.
-
-    Args:
-        tasks: the tasks of the project.
-
-    Returns:
-        ``Task 1`` when no task is named like that, else the next number.
-    """
-    numbers = [int(found[1]) for task in tasks if (found := _DEFAULT_NAME.fullmatch(task.name))]
-    return f"Task {max(numbers, default=0) + 1}"
-
-
-def jobs_of(task: Task) -> list[TaskJob]:
-    """Compute the jobs of a task: chunks of ``job_size`` images (one job when ``job_size`` is None).
-
-    Args:
-        task: the task.
-
-    Returns:
-        Its jobs in order; none for a task without images.
-    """
-    total = len(task.images)
-    size = task.job_size or total
-    return [
-        TaskJob(number, start + 1, min(start + size, total), task.images[start : start + size])
-        for number, start in enumerate(range(0, total, size), 1)
-    ]
-
-
-def job_of(task: Task, number: int) -> TaskJob:
-    """Compute one job of a task.
-
-    Args:
-        task: the task.
-        number: the job number, from 1.
-
-    Returns:
-        The job.
-
-    Raises:
-        TaskJobNotFound: if the task has no such job.
-    """
-    total = len(task.images)
-    size = task.job_size or total
-    count = -(-total // size) if size else 0
-    if not 1 <= number <= count:
-        raise TaskJobNotFound(task.id, number, count)
-    start = (number - 1) * size
-    return TaskJob(number, start + 1, min(start + size, total), task.images[start : start + size])
-
-
-def job_counts(task: Task, labeled: Collection[str], references: Collection[str] = ()) -> list[JobCount]:
-    """Count the labelled and the reference images of each job of a task (the sets come from the label index).
-
-    Args:
-        task: the task.
-        labeled: the ids of the images that have a label in the annotation type.
-        references: the ids of the images that keep a hidden reference label in the annotation type.
-
-    Returns:
-        One count per job, in order.
-    """
-    return [
-        JobCount(
-            job.n,
-            job.first,
-            job.last,
-            len(job.images),
-            sum(1 for item in job.images if item in labeled),
-            sum(1 for item in job.images if item in references),
-        )
-        for job in jobs_of(task)
-    ]
-
-
-def _unique(name: str, tasks: Iterable[Task]) -> str:
-    """Give ``name``, or ``name (2)``, ``name (3)``... when another task already has it.
-
-    Args:
-        name: the name wanted.
-        tasks: the tasks of the project.
-
-    Returns:
-        A name no task has, of at most ``NAME_MAX`` characters.
-    """
-    taken = {_key(task.name) for task in tasks}
-    candidate, number = name, 1
-    while _key(candidate) in taken:
-        number += 1
-        suffix = f" ({number})"
-        candidate = f"{name[: NAME_MAX - len(suffix)]}{suffix}"
-    return candidate
-
-
-def _key(name: str) -> str:
-    """Give the form of a name that is compared to find repeated names.
-
-    Args:
-        name: a task name.
-
-    Returns:
-        The name in NFC without case.
-    """
-    return unicodedata.normalize("NFC", name).casefold()
-
-
-def _now() -> str:
-    """Give the current time for the files.
-
-    Returns:
-        The ISO time in UTC.
-    """
-    return datetime.now(UTC).isoformat(timespec="seconds")
-
-
-@dataclass(frozen=True)
-class _State:
-    """The tasks of a project as read, with the ids they hold.
-
-    Attributes:
-        next_id: the id the next task gets.
-        tasks: the tasks in creation order.
-        placed: every image id that is in a task.
-    """
-
-    next_id: int
-    tasks: tuple[Task, ...]
-    placed: frozenset[str]
-
-
 class Tasks:
     """The tasks of the projects of a workspace: create, list, rename, delete and the jobs they give.
 
@@ -402,7 +94,7 @@ class Tasks:
     def __init__(self, projects: Projects, images: Images) -> None:
         self.projects = projects
         self.images = images
-        self._cache: dict[str, tuple[Stamp, _State]] = {}
+        self._cache: dict[str, tuple[Stamp, TaskState]] = {}
 
     # -- reading ----------------------------------------------------------------------------------
     def load(self, project_id: str) -> list[Task]:
@@ -560,7 +252,7 @@ class Tasks:
             if current is not None and current.open:
                 known = set(current.images)
                 joined = current.images + tuple(item for item in ids if item not in known)
-                touched = _now() if target.keep_open else ""
+                touched = now_stamp() if target.keep_open else ""
                 task = replace(current, images=joined, open=target.keep_open, touched=touched)
                 tasks = tuple(task if item.id == task.id else item for item in state.tasks)
                 self._save(project_id, state.next_id, tasks)
@@ -766,9 +458,9 @@ class Tasks:
         Raises:
             TaskNameTaken: if another task has the name.
         """
-        wanted = _key(name)
+        wanted = task_key(name)
         for task in self.load(project_id):
-            if task.id != own_id and _key(task.name) == wanted:
+            if task.id != own_id and task_key(task.name) == wanted:
                 raise TaskNameTaken(task.name)
 
     def _change(self, project_id: str, task_id: int, update: Callable[[Task], Task]) -> Task:
@@ -797,7 +489,7 @@ class Tasks:
     def _create(
         self,
         project_id: str,
-        state: _State,
+        state: TaskState,
         name: str | None,
         job_size: int | None,
         image_ids: list[str],
@@ -820,10 +512,10 @@ class Tasks:
             replace(task, open=False, incomplete=task.incomplete or task.open, touched="")
             for task in state.tasks
         )
-        now = _now()
+        now = now_stamp()
         task = Task(
             state.next_id,
-            _unique(name, others) if name else default_name(others),
+            unique_name(name, others) if name else default_name(others),
             now,
             job_size,
             tuple(image_ids),
@@ -834,7 +526,7 @@ class Tasks:
         self._save(project_id, state.next_id + 1, (*others, task))
         return task
 
-    def _state(self, project_id: str, registering: Iterable[str] = (), adopt_busy: bool = False) -> _State:
+    def _state(self, project_id: str, registering: Iterable[str] = (), adopt_busy: bool = False) -> TaskState:
         """Read the tasks, putting images that are in no task into a new task (the caller holds the lock).
 
         Args:
@@ -856,11 +548,11 @@ class Tasks:
         if not orphans:
             return state
         name = default_name(state.tasks)
-        task = Task(state.next_id, name, _now(), None, tuple(orphans))
+        task = Task(state.next_id, name, now_stamp(), None, tuple(orphans))
         self._save(project_id, state.next_id + 1, (*state.tasks, task))
         return self._read(project_id, path)
 
-    def _read(self, project_id: str, path: Path) -> _State:
+    def _read(self, project_id: str, path: Path) -> TaskState:
         """Read ``tasks.json`` (kept in memory until the file changes).
 
         Args:
@@ -878,7 +570,7 @@ class Tasks:
             info = path.stat()
         except OSError:
             self._cache.pop(project_id, None)
-            return _State(1, (), frozenset())
+            return TaskState(1, (), frozenset())
         stamp = (info.st_mtime_ns, info.st_size)
         cached = self._cache.get(project_id)
         if cached is not None and cached[0] == stamp:
@@ -886,7 +578,9 @@ class Tasks:
         data = read_json(path, FORMAT_VERSION)
         try:
             tasks = tuple(Task.from_json(item) for item in data["tasks"])
-            state = _State(int(data["next_id"]), tasks, frozenset(i for task in tasks for i in task.images))
+            state = TaskState(
+                int(data["next_id"]), tasks, frozenset(i for task in tasks for i in task.images)
+            )
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
         self._cache[project_id] = (stamp, state)
@@ -909,4 +603,4 @@ class Tasks:
         write_json(path, data)
         info = path.stat()
         placed = frozenset(item for task in tasks for item in task.images)
-        self._cache[project_id] = ((info.st_mtime_ns, info.st_size), _State(next_id, tasks, placed))
+        self._cache[project_id] = ((info.st_mtime_ns, info.st_size), TaskState(next_id, tasks, placed))

@@ -40,9 +40,8 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.core.errors import (
-    AppError,
-    DamagedFile,
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     FamilyParamsInvalid,
     ModelNotCurrent,
@@ -50,6 +49,7 @@ from continuous_learning.core.errors import (
     ModelNotPredictable,
     NotEnoughExamples,
 )
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
@@ -83,7 +83,7 @@ from continuous_learning.ml.versions import (
     writes_suggestions,
 )
 from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent
-from continuous_learning.projects.projects import CLASSIFICATION, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 TRAIN = "ml_train"
 PREDICT = "ml_predict"

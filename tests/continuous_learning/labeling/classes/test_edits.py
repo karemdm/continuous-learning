@@ -5,11 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_labels import LabelConflict, LabelProtected
+from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
-    LabelConflict,
-    LabelProtected,
     ProjectNotFound,
     TypeNotAvailable,
     TypeNotFound,
@@ -30,7 +29,7 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.filters import cache_name, ensure_image_class_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.projects import Projects
 
 

@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import ClassNotFound, InvalidRequest, TypeNotAvailable
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace

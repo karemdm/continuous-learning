@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_ml import (
     DetectionClassesMissing,
     DetectionVersionMissing,
     SuggestionChanged,

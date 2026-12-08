@@ -25,11 +25,7 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    ANOMALY,
-    CLASSIFICATION,
-    require_type,
-)
+from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, require_type
 
 
 class ClassSuggestions(LabelStore):

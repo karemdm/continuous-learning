@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import FolderIsDriveRoot, FolderIsSystem
+from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem
 from continuous_learning.core.system_folders import ensure_confirmed, folder_warning
 
 

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import ShapeDegenerate, ShapeInvalid
+from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.labeling.shapes import geometry as shapes_module
 from continuous_learning.labeling.shapes.geometry import (
     clean_ring,

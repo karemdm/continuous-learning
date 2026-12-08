@@ -22,13 +22,13 @@ or the rejected suggestion returns. A class marked "not here" on the image refus
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_labels import (
     AbsentHasShapes,
     InvalidRequest,
     MaskInvalid,
-    NothingToUndo,
     ShapeDegenerate,
 )
+from continuous_learning.core.errors_ml import NothingToUndo
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.box_review import (
     ACCEPTED_BATCH,

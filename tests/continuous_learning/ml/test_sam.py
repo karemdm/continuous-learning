@@ -8,11 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    ComponentNotInstalled,
-    WeightsChecksumMismatch,
-    WeightsConsentRequired,
-)
+from continuous_learning.core.errors_install import WeightsChecksumMismatch
+from continuous_learning.core.errors_ml import ComponentNotInstalled, WeightsConsentRequired
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate

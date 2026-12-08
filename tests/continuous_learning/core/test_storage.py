@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from continuous_learning.core import storage
-from continuous_learning.core.errors import DamagedFile, DiskFull, UnsupportedFormatVersion, WriteFailed
+from continuous_learning.core.errors_projects import (
+    DamagedFile,
+    DiskFull,
+    UnsupportedFormatVersion,
+    WriteFailed,
+)
 
 RACE_SECONDS = 3
 PAD = "x" * 20000  # a card is some kilobytes: the replace takes a moment

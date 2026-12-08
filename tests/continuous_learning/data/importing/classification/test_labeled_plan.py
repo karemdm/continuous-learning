@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import ClassNotFound, ImportInProgress, NameEmpty
+from continuous_learning.core.errors_projects import ClassNotFound, ImportInProgress, NameEmpty
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification import labeled_import as module

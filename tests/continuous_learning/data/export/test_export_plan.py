@@ -7,12 +7,8 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from continuous_learning.core.errors import (
-    BoxFormatUnknown,
-    ExportFolderNotEmpty,
-    NothingToExport,
-    TaskNotFound,
-)
+from continuous_learning.core.errors_data import BoxFormatUnknown, ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_jobs import TaskNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export import dataset_export as module

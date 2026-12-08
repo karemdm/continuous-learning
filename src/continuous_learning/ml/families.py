@@ -27,8 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import (
-    LANGUAGES,
+from continuous_learning.core.errors import LANGUAGES
+from continuous_learning.core.errors_ml import (
     FamilyDeviceNotSupported,
     FamilyLicenceGate,
     FamilyNotFound,

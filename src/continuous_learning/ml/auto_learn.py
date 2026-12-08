@@ -48,7 +48,8 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from continuous_learning.core.errors import UNKNOWN_CODE, AppError, DamagedFile
+from continuous_learning.core.errors import UNKNOWN_CODE, AppError
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.images import Images
@@ -68,7 +69,7 @@ from continuous_learning.ml.learn import LEARN, LearnState, MemoryFamily, learn_
 from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.versions import list_runs, read_current, run_of
 from continuous_learning.ml.weights import is_cached, missing_weights
-from continuous_learning.projects.projects import ANOMALY, require_type
+from continuous_learning.projects.project_models import ANOMALY, require_type
 
 FORMAT_VERSION = 1
 AUTO_FILE = "auto_learn.json"

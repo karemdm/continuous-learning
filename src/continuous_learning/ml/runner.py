@@ -35,9 +35,8 @@ from typing import IO, Protocol
 
 import psutil
 
-from continuous_learning.core.errors import (
-    ERROR_CODES,
-    AppError,
+from continuous_learning.core.errors import ERROR_CODES, AppError
+from continuous_learning.core.errors_ml import (
     WorkerCrashed,
     WorkerError,
     WorkerProtocol,

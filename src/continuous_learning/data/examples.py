@@ -22,8 +22,8 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from continuous_learning.core.errors import (
-    LANGUAGES,
+from continuous_learning.core.errors import LANGUAGES
+from continuous_learning.core.errors_install import (
     ExampleConsentRequired,
     ExampleDownloadFailed,
     ExampleInvalid,

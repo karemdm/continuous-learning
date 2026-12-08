@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors import NoSuggestion
+from continuous_learning.core.errors_ml import NoSuggestion
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord

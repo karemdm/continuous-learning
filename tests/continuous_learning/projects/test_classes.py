@@ -1,12 +1,11 @@
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors_labels import InvalidClassOrder, InvalidColor
+from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
     ClassReserved,
     DamagedFile,
-    InvalidClassOrder,
-    InvalidColor,
     InvalidName,
     NameEmpty,
     NameTaken,
@@ -15,9 +14,10 @@ from continuous_learning.core.errors import (
     TypeNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
-from continuous_learning.projects.projects import ANOMALY, NORMAL_NAME, Projects
+from continuous_learning.projects.project_models import ANOMALY, NORMAL_NAME
+from continuous_learning.projects.projects import Projects
 
 
 @pytest.fixture

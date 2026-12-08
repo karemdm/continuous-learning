@@ -11,11 +11,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import BinaryIO
 
-from continuous_learning.core.errors import (
-    DiskFull,
-    ImageRefused,
-    ProjectBusy,
-)
+from continuous_learning.core.errors_data import ImageRefused
+from continuous_learning.core.errors_projects import DiskFull, ProjectBusy
 from continuous_learning.core.storage import replace_file
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.image_collect import (

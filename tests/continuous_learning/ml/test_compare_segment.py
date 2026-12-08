@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.ml import compare_segment as cs
 from continuous_learning.ml.segment_measure import KeptMatches
 

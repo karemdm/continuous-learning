@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
-from continuous_learning.projects.projects import ProjectClass
+from continuous_learning.projects.project_models import ProjectClass
 
 COCO = "coco"
 YOLO = "yolo"

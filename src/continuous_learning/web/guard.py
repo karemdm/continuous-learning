@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from continuous_learning.core.errors import HostNotAllowed, OriginNotAllowed
+from continuous_learning.core.errors_labels import HostNotAllowed, OriginNotAllowed
 from continuous_learning.web.errors import error_response, pick_language
 
 LOOPBACK_NAMES: tuple[str, ...] = ("127.0.0.1", "localhost")

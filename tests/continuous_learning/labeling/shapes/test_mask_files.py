@@ -2,7 +2,7 @@ import errno
 
 import pytest
 
-from continuous_learning.core.errors import DiskFull
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.labeling.shapes import mask_files
 from continuous_learning.labeling.shapes.mask_files import (
     prune,

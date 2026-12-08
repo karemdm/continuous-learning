@@ -46,7 +46,7 @@ with box counts), ``missing``, ``missing_count``, ``unlisted`` and the split: ``
 from collections.abc import Sequence
 from functools import partial
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_names import normalize_name
@@ -94,7 +94,7 @@ from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFER
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import DETECTION
+from continuous_learning.projects.project_models import DETECTION
 from continuous_learning.projects.tasks import ImportTarget
 
 

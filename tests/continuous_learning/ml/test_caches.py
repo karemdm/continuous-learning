@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from continuous_learning.core.errors import CacheBusy, CacheNotClearable
+from continuous_learning.core.errors_projects import CacheBusy, CacheNotClearable
 from continuous_learning.ml import caches
 from continuous_learning.ml.families import Families
 

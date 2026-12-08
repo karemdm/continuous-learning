@@ -3,11 +3,8 @@
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import partial
 
-from continuous_learning.core.errors import (
-    InvalidProvenance,
-    InvalidRequest,
-    TypeNotAvailable,
-)
+from continuous_learning.core.errors_labels import InvalidProvenance, InvalidRequest
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.box_review import (
     BoxBlock,
@@ -40,9 +37,7 @@ from continuous_learning.labeling.shapes.shapes import (
     SHAPE_KINDS,
     mask_paths,
 )
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION
 
 
 def ensure_image_class_type(annotation_type: str) -> None:

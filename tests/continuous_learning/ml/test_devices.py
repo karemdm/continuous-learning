@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors import DeviceUnavailable
+from continuous_learning.core.errors_ml import DeviceUnavailable
 from continuous_learning.ml import devices
 from continuous_learning.ml.devices import (
     Device,

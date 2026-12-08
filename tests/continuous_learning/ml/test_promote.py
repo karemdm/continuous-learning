@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors import ModelNotFound
+from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.promote import APPLY, make_current, run_apply
 from continuous_learning.ml.versions import read_current, write_answers, write_current

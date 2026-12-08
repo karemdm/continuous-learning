@@ -2,12 +2,7 @@
 
 from typing import Literal
 
-from continuous_learning.projects.projects import (
-    ANOMALY,
-    CLASSIFICATION,
-    DETECTION,
-    SEGMENTATION,
-)
+from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, DETECTION, SEGMENTATION
 
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # a file with only the classification block (what the released versions write)

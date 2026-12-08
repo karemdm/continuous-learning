@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import MaskInvalid, MaskTooLarge
+from continuous_learning.core.errors_labels import MaskInvalid, MaskTooLarge
 from continuous_learning.labeling.shapes import mask_pixels as shapes_module
 from continuous_learning.labeling.shapes.mask_pixels import (
     decode_png,

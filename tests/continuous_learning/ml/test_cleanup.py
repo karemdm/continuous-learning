@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import CacheBusy, ProjectNotFound
+from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.ml.cleanup import (
     busy_reason,
     clear_embeddings,

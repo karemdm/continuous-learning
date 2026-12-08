@@ -26,7 +26,7 @@ from continuous_learning.ml.families import Families
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.segment import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 
 APPLY = "ml_apply_model"
 

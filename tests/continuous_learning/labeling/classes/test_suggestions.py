@@ -2,11 +2,8 @@
 
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    ImageNotFound,
-    TypeNotFound,
-)
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED
 from continuous_learning.labeling.classes.review import ReviewOp
 

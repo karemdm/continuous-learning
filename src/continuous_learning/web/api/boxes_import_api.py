@@ -25,7 +25,7 @@ from continuous_learning.data.importing.detection.box_plan import (
 )
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_box_type
-from continuous_learning.projects.projects import DETECTION, require_type
+from continuous_learning.projects.project_models import DETECTION, require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labeled_import_api import (

@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from continuous_learning.core.errors import InvalidRequest
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import AUTO, resolve_device

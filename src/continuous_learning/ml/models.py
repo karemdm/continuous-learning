@@ -26,7 +26,8 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import AppError, DamagedFile
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 
 FORMAT_VERSION = 1

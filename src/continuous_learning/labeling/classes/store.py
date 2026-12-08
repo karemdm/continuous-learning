@@ -5,13 +5,10 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors import (
-    AppError,
-    DamagedFile,
-    ImageNotFound,
-    LabelConflict,
-    WriteFailed,
-)
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import LabelConflict
+from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.images import Images
@@ -31,11 +28,8 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.summaries import is_image_id
 from continuous_learning.labeling.shapes.mask_files import prune, remove_image
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    Projects,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+from continuous_learning.projects.projects import Projects
 
 
 class LabelStore:

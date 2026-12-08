@@ -23,7 +23,8 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import DamagedFile, ModelsNotComparable
+from continuous_learning.core.errors_ml import ModelsNotComparable
+from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc

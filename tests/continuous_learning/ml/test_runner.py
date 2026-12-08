@@ -7,8 +7,8 @@ from pathlib import Path
 import psutil
 import pytest
 
-from continuous_learning.core.errors import (
-    AppError,
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import (
     WorkerCrashed,
     WorkerError,
     WorkerProtocol,

@@ -8,16 +8,15 @@ from pathlib import Path
 import psutil
 import pytest
 
-from continuous_learning.core.errors import (
+from continuous_learning.core.errors import message, private_keys
+from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
     ExtraInstallUnavailable,
     InstallConsentRequired,
     MlEnvBusy,
     MlEnvExternal,
-    MlPythonUnavailable,
-    message,
-    private_keys,
 )
+from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml import envs, install

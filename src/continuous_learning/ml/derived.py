@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import DerivedSourceMissing, FamilyNotFound, ModelNotFound
+from continuous_learning.core.errors_ml import DerivedSourceMissing, FamilyNotFound, ModelNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.devices import Probe
@@ -27,7 +27,7 @@ from continuous_learning.ml.families import Families, Family, check_ready
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.models import list_cards, version_dir
 from continuous_learning.ml.versions import read_current
-from continuous_learning.projects.projects import SEGMENTATION, Project
+from continuous_learning.projects.project_models import SEGMENTATION, Project
 
 DERIVED = "derived"  # the approach of a family computed from the output of another functionality
 SOURCE_TYPE = SEGMENTATION  # the annotation type whose versions give the region maps

@@ -3,12 +3,8 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import (
-    InvalidRequest,
-    NoSuggestion,
-    NothingToUndo,
-    SuggestionChanged,
-)
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, SuggestionChanged
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.boxes.box_answers import BoxAnswers
@@ -43,11 +39,7 @@ from continuous_learning.labeling.shapes.mask_review import (
 )
 from continuous_learning.labeling.shapes.shape_answers import ShapeAnswers
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.projects import (
-    CLASSIFICATION,
-    Project,
-    require_type,
-)
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 
 
 class ClassAnswers(BoxAnswers, ShapeAnswers):

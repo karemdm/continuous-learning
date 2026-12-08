@@ -8,7 +8,7 @@ every replacement keeps the class it replaced, with who and when, in the history
 
 import pytest
 
-from continuous_learning.core.errors import LabelProtected
+from continuous_learning.core.errors_labels import LabelProtected
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord

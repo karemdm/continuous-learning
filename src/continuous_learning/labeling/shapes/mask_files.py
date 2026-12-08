@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Collection
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.errors import DiskFull
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.storage import replace_file
 
 MASKS_FOLDER = "masks"

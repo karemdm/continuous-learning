@@ -3,11 +3,8 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors import (
-    ClassNotFound,
-    InvalidRequest,
-    TypeNotAvailable,
-)
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.shapes.mask_review import MaskGuess

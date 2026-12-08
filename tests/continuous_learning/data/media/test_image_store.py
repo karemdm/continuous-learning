@@ -9,12 +9,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors import (
-    DamagedFile,
-    ImageNotFound,
-    ProjectBusy,
-    ProjectNotFound,
-)
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy, ProjectNotFound
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media import image_collect, image_ingest
 from continuous_learning.data.media.image_collect import collect, hash_file

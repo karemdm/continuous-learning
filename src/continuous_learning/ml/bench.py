@@ -38,7 +38,9 @@ import numpy as np
 import psutil
 from PIL import Image
 
-from continuous_learning.core.errors import AppError, ComponentNotFound, FolderNotFound
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import FolderNotFound
+from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.image_collect import collect

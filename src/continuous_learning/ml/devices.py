@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import AppError, DeviceUnavailable, MlPythonUnavailable
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import DeviceUnavailable, MlPythonUnavailable
 from continuous_learning.ml.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.paths import WORKERS_DIR
 

@@ -34,7 +34,8 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.errors import AppError, WorkerProtocol
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import BBox, clean_bbox
 from continuous_learning.ml.box_matching import MAX_DETECTIONS, iou_matrix

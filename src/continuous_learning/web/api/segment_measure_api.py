@@ -14,11 +14,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
 
-from continuous_learning.core.errors import ErrorsNotAvailable
+from continuous_learning.core.errors_ml import ErrorsNotAvailable
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.segment_measure import overlay_png, read_views
-from continuous_learning.projects.projects import require_type
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.labels_api import LabelsDep
 from continuous_learning.web.api.projects_api import TYPE_PATH
