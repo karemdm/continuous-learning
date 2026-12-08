@@ -53,18 +53,7 @@ from pathlib import Path
 from continuous_learning.core.errors import BoxFormatUnknown, FileNotFound, FileNotReadable, InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.importing.box_coco import scan_coco
-from continuous_learning.data.importing.box_cvat import scan_cvat
-from continuous_learning.data.importing.box_scan import COCO, CVAT, FORMATS, YOLO, BoxScan, ImageBoxes
-from continuous_learning.data.importing.box_yolo import scan_yolo
-from continuous_learning.data.importing.jobs import (
-    ensure_no_import,
-    place_in_task,
-    report_result,
-    submit_import,
-    target_params,
-)
-from continuous_learning.data.importing.labeled_import import (
+from continuous_learning.data.importing.classification.labeled_import import (
     CONFLICTS_KEPT,
     KEEP,
     MISSING_KEPT,
@@ -76,6 +65,24 @@ from continuous_learning.data.importing.labeled_import import (
     shared_prefix,
     strip_prefix,
     suggest_class,
+)
+from continuous_learning.data.importing.detection.box_coco import scan_coco
+from continuous_learning.data.importing.detection.box_cvat import scan_cvat
+from continuous_learning.data.importing.detection.box_scan import (
+    COCO,
+    CVAT,
+    FORMATS,
+    YOLO,
+    BoxScan,
+    ImageBoxes,
+)
+from continuous_learning.data.importing.detection.box_yolo import scan_yolo
+from continuous_learning.data.importing.jobs import (
+    ensure_no_import,
+    place_in_task,
+    report_result,
+    submit_import,
+    target_params,
 )
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,

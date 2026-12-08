@@ -1,8 +1,13 @@
 import pytest
 
 from continuous_learning.core.errors import BoxFileNotReadable, BoxFileUnsupported
-from continuous_learning.data.importing.shape_cvat import scan_cvat_shapes
-from continuous_learning.data.importing.shape_scan import CVAT_MASK, RINGS, SHAPE_INVALID, SHAPE_KIND
+from continuous_learning.data.importing.segmentation.shape_cvat import scan_cvat_shapes
+from continuous_learning.data.importing.segmentation.shape_scan import (
+    CVAT_MASK,
+    RINGS,
+    SHAPE_INVALID,
+    SHAPE_KIND,
+)
 
 SIZE = (100, 50)
 LABELS = "<label><name>Cell</name></label><label><name>Dust</name></label>"

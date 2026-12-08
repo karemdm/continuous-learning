@@ -23,16 +23,16 @@ from continuous_learning.data.export.export_plan import (
 )
 from continuous_learning.data.formats import box_formats
 from continuous_learning.data.importing import jobs
-from continuous_learning.data.importing.box_import import scan_boxes, submit_import_boxes
-from continuous_learning.data.importing.labeled_csv import scan_csv
-from continuous_learning.data.importing.labeled_folder import FILE, ROOT, scan_folder
-from continuous_learning.data.importing.labeled_import import (
+from continuous_learning.data.importing.classification.labeled_csv import scan_csv
+from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
+from continuous_learning.data.importing.classification.labeled_import import (
     NEW,
     UNLABELED,
     ClassChoice,
     build_preview,
     submit_import_labeled,
 )
+from continuous_learning.data.importing.detection.box_import import scan_boxes, submit_import_boxes
 from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.image_records import Candidate, ImageRecord
 from continuous_learning.data.media.images import Images

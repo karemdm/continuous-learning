@@ -31,10 +31,10 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.data.importing.box_scan import image_size
-from continuous_learning.data.importing.box_yolo import read_names
-from continuous_learning.data.importing.mask_import import mask_values
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.detection.box_scan import image_size
+from continuous_learning.data.importing.detection.box_yolo import read_names
+from continuous_learning.data.importing.segmentation.mask_import import mask_values
+from continuous_learning.data.importing.segmentation.shape_scan import (
     MASKS,
     SHAPE_INVALID,
     VALUES,

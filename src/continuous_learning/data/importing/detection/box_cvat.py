@@ -19,7 +19,7 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors import BoxFileNotReadable, BoxFileUnsafe, BoxFileUnsupported
-from continuous_learning.data.importing.box_scan import (
+from continuous_learning.data.importing.detection.box_scan import (
     CVAT,
     INVALID,
     SHAPE,

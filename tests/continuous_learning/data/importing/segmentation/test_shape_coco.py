@@ -1,7 +1,12 @@
 import json
 
-from continuous_learning.data.importing.shape_coco import coco_shape, scan_coco_shapes
-from continuous_learning.data.importing.shape_scan import COCO_RLE, RINGS, SHAPE_INVALID, SHAPE_KIND
+from continuous_learning.data.importing.segmentation.shape_coco import coco_shape, scan_coco_shapes
+from continuous_learning.data.importing.segmentation.shape_scan import (
+    COCO_RLE,
+    RINGS,
+    SHAPE_INVALID,
+    SHAPE_KIND,
+)
 
 SIZE = (100, 50)
 SQUARE = [10, 10, 30, 10, 30, 30, 10, 30]

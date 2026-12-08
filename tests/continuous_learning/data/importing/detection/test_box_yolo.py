@@ -1,9 +1,14 @@
 import pytest
 
 from continuous_learning.core.errors import BoxFileNotReadable
-from continuous_learning.data.importing import box_yolo
-from continuous_learning.data.importing.box_scan import RawBox
-from continuous_learning.data.importing.box_yolo import label_path, parse_line, parse_yaml_names, scan_yolo
+from continuous_learning.data.importing.detection import box_yolo
+from continuous_learning.data.importing.detection.box_scan import RawBox
+from continuous_learning.data.importing.detection.box_yolo import (
+    label_path,
+    parse_line,
+    parse_yaml_names,
+    scan_yolo,
+)
 
 SIZE = (100, 50)
 

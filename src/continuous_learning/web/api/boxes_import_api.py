@@ -13,7 +13,8 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.data.importing.box_import import (
+from continuous_learning.data.importing.classification.labeled_import import REPLACE
+from continuous_learning.data.importing.detection.box_import import (
     BoxGroup,
     BoxPreview,
     build_box_preview,
@@ -22,7 +23,6 @@ from continuous_learning.data.importing.box_import import (
     scan_boxes,
     submit_import_boxes,
 )
-from continuous_learning.data.importing.labeled_import import REPLACE
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.projects.projects import DETECTION, require_type

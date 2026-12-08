@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.data.importing.box_scan import ImageIndex
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.detection.box_scan import ImageIndex
+from continuous_learning.data.importing.segmentation.shape_scan import (
     COCO_RLE,
     CVAT_MASK,
     RINGS,

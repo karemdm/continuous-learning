@@ -44,15 +44,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.importing.box_scan import COCO, YOLO
-from continuous_learning.data.importing.jobs import (
-    ensure_no_import,
-    place_in_task,
-    report_result,
-    submit_import,
-    target_params,
-)
-from continuous_learning.data.importing.labeled_import import (
+from continuous_learning.data.importing.classification.labeled_import import (
     CONFLICTS_KEPT,
     KEEP,
     MISSING_KEPT,
@@ -65,7 +57,14 @@ from continuous_learning.data.importing.labeled_import import (
     strip_prefix,
     suggest_class,
 )
-from continuous_learning.data.importing.mask_import import parts
+from continuous_learning.data.importing.detection.box_scan import COCO, YOLO
+from continuous_learning.data.importing.jobs import (
+    ensure_no_import,
+    place_in_task,
+    report_result,
+    submit_import,
+    target_params,
+)
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     MEASURE_ALL,
@@ -76,10 +75,11 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.importing.shape_coco import scan_coco_shapes
-from continuous_learning.data.importing.shape_cvat import scan_cvat_shapes
-from continuous_learning.data.importing.shape_masks import scan_mask_folder
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.segmentation.mask_import import parts
+from continuous_learning.data.importing.segmentation.shape_coco import scan_coco_shapes
+from continuous_learning.data.importing.segmentation.shape_cvat import scan_cvat_shapes
+from continuous_learning.data.importing.segmentation.shape_masks import scan_mask_folder
+from continuous_learning.data.importing.segmentation.shape_scan import (
     MASKS,
     RINGS,
     SHAPE_CROWD,
@@ -92,7 +92,7 @@ from continuous_learning.data.importing.shape_scan import (
     ShapeScan,
     shape_mask,
 )
-from continuous_learning.data.importing.shape_yolo import scan_yolo_shapes
+from continuous_learning.data.importing.segmentation.shape_yolo import scan_yolo_shapes
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET

@@ -6,7 +6,7 @@ from continuous_learning.core.errors import ClassNotFound, InvalidRequest, TypeN
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.importing.mask_import import (
+from continuous_learning.data.importing.segmentation.mask_import import (
     mask_values,
     parts,
     shapes_of,

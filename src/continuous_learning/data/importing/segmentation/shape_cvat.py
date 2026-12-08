@@ -18,9 +18,9 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors import BoxFileNotReadable, BoxFileUnsupported
-from continuous_learning.data.importing.box_cvat import FILE_MAX, declared_labels, parse_xml
-from continuous_learning.data.importing.box_scan import CVAT, ImageIndex, annotation_roots
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.detection.box_cvat import FILE_MAX, declared_labels, parse_xml
+from continuous_learning.data.importing.detection.box_scan import CVAT, ImageIndex, annotation_roots
+from continuous_learning.data.importing.segmentation.shape_scan import (
     CVAT_MASK,
     RINGS,
     SHAPE_INVALID,

@@ -3,8 +3,8 @@ import json
 import numpy as np
 from PIL import Image
 
-from continuous_learning.data.importing import shape_masks
-from continuous_learning.data.importing.shape_masks import (
+from continuous_learning.data.importing.segmentation import shape_masks
+from continuous_learning.data.importing.segmentation.shape_masks import (
     instance_shapes,
     is_smoothed,
     mask_counts,
@@ -12,7 +12,7 @@ from continuous_learning.data.importing.shape_masks import (
     scan_mask_folder,
     value_shapes,
 )
-from continuous_learning.data.importing.shape_scan import SHAPE_INVALID, VALUES
+from continuous_learning.data.importing.segmentation.shape_scan import SHAPE_INVALID, VALUES
 
 SIZE = (40, 30)
 

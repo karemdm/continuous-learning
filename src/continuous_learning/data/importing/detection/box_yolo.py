@@ -21,7 +21,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import BoxFileNotReadable
-from continuous_learning.data.importing.box_scan import INVALID, SHAPE, YOLO, BoxScan, ImageBoxes, RawBox
+from continuous_learning.data.importing.detection.box_scan import (
+    INVALID,
+    SHAPE,
+    YOLO,
+    BoxScan,
+    ImageBoxes,
+    RawBox,
+)
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 
 NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")

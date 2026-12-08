@@ -7,9 +7,9 @@ from PIL import Image
 from continuous_learning.core.errors import ClassNotFound, ImportInProgress, InvalidRequest, NameEmpty
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.importing import labeled_import as module
-from continuous_learning.data.importing.labeled_folder import FILE, ROOT, scan_folder
-from continuous_learning.data.importing.labeled_import import (
+from continuous_learning.data.importing.classification import labeled_import as module
+from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
+from continuous_learning.data.importing.classification.labeled_import import (
     EXISTING,
     IGNORE,
     NEW,

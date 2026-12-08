@@ -7,8 +7,8 @@ from continuous_learning.core.errors import (
     TableNotReadable,
     TooFewColumns,
 )
-from continuous_learning.data.importing import labeled_csv
-from continuous_learning.data.importing.labeled_csv import (
+from continuous_learning.data.importing.classification import labeled_csv
+from continuous_learning.data.importing.classification.labeled_csv import (
     check_csv,
     column_key,
     detect_delimiter,

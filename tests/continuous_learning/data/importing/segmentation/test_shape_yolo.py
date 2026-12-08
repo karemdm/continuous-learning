@@ -1,5 +1,5 @@
-from continuous_learning.data.importing.shape_scan import RINGS, SHAPE_INVALID, SHAPE_KIND
-from continuous_learning.data.importing.shape_yolo import parse_seg_line, scan_yolo_shapes
+from continuous_learning.data.importing.segmentation.shape_scan import RINGS, SHAPE_INVALID, SHAPE_KIND
+from continuous_learning.data.importing.segmentation.shape_yolo import parse_seg_line, scan_yolo_shapes
 
 SIZE = (100, 50)
 

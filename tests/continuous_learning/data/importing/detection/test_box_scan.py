@@ -1,4 +1,9 @@
-from continuous_learning.data.importing.box_scan import ImageIndex, annotation_roots, image_size, relative_box
+from continuous_learning.data.importing.detection.box_scan import (
+    ImageIndex,
+    annotation_roots,
+    image_size,
+    relative_box,
+)
 
 
 def test_the_size_is_the_one_the_app_shows(tmp_path, make_image):

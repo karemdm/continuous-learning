@@ -30,7 +30,7 @@ from continuous_learning.core.errors import (
     TableNotReadable,
     TooFewColumns,
 )
-from continuous_learning.data.importing.labeled_import import Scan
+from continuous_learning.data.importing.classification.labeled_import import Scan
 from continuous_learning.data.media.image_records import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark

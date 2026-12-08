@@ -16,9 +16,9 @@ with no ``segmentation`` (a box only) is refused (``shape_kind``). The annotatio
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.data.importing.box_coco import coco_categories, finite_number, load_coco
-from continuous_learning.data.importing.box_scan import COCO, ImageIndex, annotation_roots
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.detection.box_coco import coco_categories, finite_number, load_coco
+from continuous_learning.data.importing.detection.box_scan import COCO, ImageIndex, annotation_roots
+from continuous_learning.data.importing.segmentation.shape_scan import (
     COCO_RLE,
     RINGS,
     SHAPE_INVALID,

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.data.importing.labeled_folder import (
+from continuous_learning.data.importing.classification.labeled_folder import (
     FILE,
     ROOT,
     Level,

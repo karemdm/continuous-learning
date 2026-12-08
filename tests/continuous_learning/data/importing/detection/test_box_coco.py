@@ -3,8 +3,8 @@ import json
 import pytest
 
 from continuous_learning.core.errors import BoxFileNotReadable
-from continuous_learning.data.importing.box_coco import scan_coco
-from continuous_learning.data.importing.box_scan import RawBox
+from continuous_learning.data.importing.detection.box_coco import scan_coco
+from continuous_learning.data.importing.detection.box_scan import RawBox
 
 SIZE = (100, 50)
 

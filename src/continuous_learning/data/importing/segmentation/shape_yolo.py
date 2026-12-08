@@ -10,8 +10,8 @@ the objects of each image. An image with no label file is not imported
 import os
 from pathlib import Path
 
-from continuous_learning.data.importing.box_scan import YOLO, image_size
-from continuous_learning.data.importing.box_yolo import (
+from continuous_learning.data.importing.detection.box_scan import YOLO, image_size
+from continuous_learning.data.importing.detection.box_yolo import (
     BOX_VALUES,
     LABELS,
     WITH_CONFIDENCE,
@@ -19,7 +19,7 @@ from continuous_learning.data.importing.box_yolo import (
     read_lines,
     read_names,
 )
-from continuous_learning.data.importing.shape_scan import (
+from continuous_learning.data.importing.segmentation.shape_scan import (
     RINGS,
     SHAPE_INVALID,
     SHAPE_KIND,
