@@ -67,8 +67,8 @@ def pool_scores(
 
     Args:
         rows: float32 ``(P, D)`` per image, L2-normalised (the same ``P`` for every image).
-        groups: the group of each image; the images of its own group are never compared with it (near-duplicates
-            would look like proof that a defect is normal).
+        groups: the group of each image; the images of its own group are never compared with it
+            (near-duplicates would look like proof that a defect is normal).
         share: the share of the other images averaged (``mutual``).
         targets: the indices of the images to score (all by default).
 
