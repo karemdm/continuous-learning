@@ -35,7 +35,7 @@ const LEARN = "learn_and_suggest";
 /** The area of the texts of the consent dialog for each thing that can be downloaded. */
 const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.ano-padim", "ano-efficientad": "ui.learn.head.ano-efficientad", "ano-winclip": "ui.learn.head.ano-winclip" };
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
 const REASON_KEYS = {
   need_normal: "ui.learn.reason.need_normal",
@@ -52,7 +52,7 @@ function headKind(card) {
   if (card.approach === "finetune") {
     return "finetune";
   }
-  return card.head?.head ?? "bank";
+  return card.head?.head ?? (card.family in NAMES ? card.family : "bank");
 }
 
 /**
@@ -239,6 +239,9 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
   function learnLabel(newest, state) {
     if (type === "anomaly" && state) {
       const count = normalId === null ? 0 : (state.per_class[normalId] ?? 0);
+      if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
+        return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
+      }
       return newest
         ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
         : t("ui.learn.button_normal", { count, shown: formatNumber(count) });

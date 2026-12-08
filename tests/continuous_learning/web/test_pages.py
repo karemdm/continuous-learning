@@ -4674,7 +4674,10 @@ def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_regio
 
 def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
     learn = read_static("js", "components", "learn-panel.js")
-    assert 'return card.head?.head ?? "bank";' in learn and "ui.learn.result.measured_auroc" in learn
+    assert (
+        'card.head?.head ?? (card.family in NAMES ? card.family : "bank")' in learn
+        and "ui.learn.result.measured_auroc" in learn
+    )
     card = read_static("js", "components", "version-card.js")
     assert "if (measure.auroc) {" in card and 'part(t("ui.models.compare.auroc"), "auroc")' in card
     panel = read_static("js", "components", "compare-panel.js")
@@ -4784,6 +4787,39 @@ def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
     assert 't("ui.learn.button_normal", { count, shown: formatNumber(count) })' in panel
     assert 't("ui.learn.button_again_normal"' in panel
     assert "learnLabel(newest, state)" in panel
+
+
+def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "count === 0 && state.min_classes === 0" in panel
+    assert 't("ui.learn.button_prompts")' in panel and 't("ui.learn.button_again_prompts"' in panel
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        assert "{count}" not in words["ui.learn.button_prompts"]
+        assert "{model}" in words["ui.learn.button_again_prompts"]
+
+
+def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "card.family in NAMES ? card.family" in panel
+    for family in ("ano-padim", "ano-efficientad", "ano-winclip"):
+        assert f'"{family}": "ui.learn.head.{family}"' in panel
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for family in ("ano-padim", "ano-efficientad", "ano-winclip"):
+            assert (
+                words[f"ui.learn.head.{family}"] and "patch" not in words[f"ui.learn.head.{family}"].lower()
+            )
+
+
+def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
+    css = read_static("css", "label.css")
+    phone = css[css.index("@media (max-width: 767px) {  /* a phone: the legend sits below the image") :]
+    assert ".anomaly-legend { position: static;" in phone.split("}")[0]
 
 
 def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():

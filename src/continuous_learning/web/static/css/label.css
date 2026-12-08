@@ -286,8 +286,8 @@
 .canvas-layer .anomaly-region[hidden] { display: none; }
 .anomaly-legend { position: absolute; z-index: 3; inset-block-end: var(--space-2); inset-inline-end: var(--space-2); inline-size: min(16rem, calc(100% - 44px - var(--space-6))); }
 .anomaly-legend[hidden] { display: none; }
-@media (max-width: 767px) {  /* a phone: a compact legend at the top of the image, clear of the answer bar */
-  .anomaly-legend { inset-block-end: auto; inset-block-start: var(--space-2); padding: var(--space-2); }
+@media (max-width: 767px) {  /* a phone: the legend sits below the image, never on the map */
+  .anomaly-legend { position: static; inline-size: auto; margin-block-start: var(--space-2); padding: var(--space-2); }
   .anomaly-legend .legend-note { display: none; }
 }
 .canvas-img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
