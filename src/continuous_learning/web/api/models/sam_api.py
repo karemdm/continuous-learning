@@ -10,7 +10,6 @@ embedding cache; ``POST /api/projects/{id}/ml/sam/encode`` answers 409 ``weights
 
 import base64
 import binascii
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -19,31 +18,39 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SamNotPrepared
-from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png
 from continuous_learning.ml.bench import INTERACTIVE_FAMILIES, measured
-from continuous_learning.ml.catalog.components import Component, Components, check_installed
 from continuous_learning.ml.catalog.weights import is_cached, require_consent, weights_path
-from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.ml.segmentation.sam import (
     DEFAULT_COMPONENT,
-    SAM_ENCODE,
-    SamChoice,
-    choose,
     submit_encode,
 )
 from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers, best_index
+from continuous_learning.ml.segmentation.sam_jobs import (
+    covering_job,
+    family_of,
+    interactive_choice,
+    interactive_component,
+)
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, ProjectsDep
 
 router = APIRouter(prefix="/api")
+
+
 ACCEPTED = 202
+
+
 MAX_PREPARE = 4  # images prepared in one call: the one on screen and the next ones
+
+
 MAX_POINTS = 64  # clicks in one prompt
-INTERACTIVE_COMPONENTS = frozenset(INTERACTIVE_FAMILIES.values())
+
+
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
 
 
@@ -101,24 +108,6 @@ class SamEngineOut(BaseModel):
     licence: str
     research_only: bool
     default: bool
-
-
-def interactive_component(components: Components, component_id: str) -> Component:
-    """Find a segmenter click-to-segment can run.
-
-    Args:
-        components: the component catalogue.
-        component_id: ``sam21`` or ``mobilesam``.
-
-    Returns:
-        The component.
-
-    Raises:
-        InvalidRequest: if the component is not one of the click-to-segment networks.
-    """
-    if component_id not in INTERACTIVE_COMPONENTS:
-        raise InvalidRequest("component")
-    return components.get(component_id)
 
 
 @router.get("/ml/sam/engines")
@@ -361,76 +350,6 @@ class SamCloseOut(BaseModel):
     """Answer of ``POST /api/ml/sam/close``: how many warm workers were running."""
 
     stopped: int
-
-
-def interactive_choice(
-    components: Components, devices: DeviceProbe, device: str, component_id: str = DEFAULT_COMPONENT
-) -> tuple[SamChoice, str, Path]:
-    """Choose the network of click-to-segment for a device.
-
-    Args:
-        components: the component catalogue.
-        devices: the device probe.
-        device: ``auto`` or a device id.
-        component_id: the network (``sam21`` or ``mobilesam``).
-
-    Returns:
-        The choice (the default variant of the device, half precision), the resolved device and the ML Python.
-
-    Raises:
-        InvalidRequest: if the component is not a click-to-segment network.
-        DeviceUnavailable: if the device was not detected.
-        MlPythonUnavailable: if the ML Python does not answer.
-        ComponentNotInstalled: if the ML Python lacks a module (the answer names the ``sam`` extra).
-    """
-    component = interactive_component(components, component_id)
-    probe = devices.get()
-    resolved = resolve_device(device, probe)
-    check_installed(component, probe)
-    return choose(component, None, resolved), resolved, devices.python
-
-
-def family_of(component_id: str) -> str:
-    """Give the click-to-segment family that runs a component (the key its bench result is recorded under).
-
-    Args:
-        component_id: ``sam21`` or ``mobilesam``.
-
-    Returns:
-        The family id (``int-sam21``, ``int-mobilesam``).
-    """
-    return next(family for family, found in INTERACTIVE_FAMILIES.items() if found == component_id)
-
-
-def covering_job(
-    scheduler: Scheduler, project_id: str, choice: SamChoice, device: str, missing: list[str]
-) -> Job | None:
-    """Find an encoding still queued or running that computes all the missing images.
-
-    Args:
-        scheduler: the job queue.
-        project_id: the project.
-        choice: the network.
-        device: the device.
-        missing: the images without an embedding.
-
-    Returns:
-        The job, or None.
-    """
-    found = scheduler.find_active(
-        SAM_ENCODE,
-        project_id,
-        {
-            "component": choice.component.id,
-            "variant": choice.variant.id,
-            "device": device,
-            "precision": choice.precision,
-        },
-    )
-    if found is None:
-        return None
-    covered = found.params.get("images")
-    return found if covered is None or set(missing) <= set(str(covered).split(",")) else None
 
 
 @router.post("/projects/{project_id}/ml/sam/prepare")
