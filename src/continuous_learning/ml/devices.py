@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import AppError, DeviceUnavailable, MlPythonUnavailable
-from continuous_learning.ml.runner import CREATION_FLAGS, WORKERS_DIR, mask_secrets
+from continuous_learning.ml.runner import CREATION_FLAGS, mask_secrets
+from continuous_learning.paths import WORKERS_DIR
 
 PROBE_SCRIPT = WORKERS_DIR / "probe.py"
 PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is slow

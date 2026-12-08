@@ -29,11 +29,10 @@ from continuous_learning.core.errors import (
     MlPythonUnavailable,
 )
 from continuous_learning.ml.devices import DEVICE_KINDS, Probe
-from continuous_learning.ml.families import ML_DIR
+from continuous_learning.paths import COMPONENTS_DIR, ML_DIR
 
 LOGGER = logging.getLogger(__name__)
 
-COMPONENTS_DIR = ML_DIR / "components"
 COMPONENT_VERSION = 1
 # a backbone gives one vector per image; a segmenter (SAM 2.1) gives an image embedding that a decoder turns
 # into masks from prompts; a detector is a whole pretrained detection network a family fine-tunes (RF-DETR) or

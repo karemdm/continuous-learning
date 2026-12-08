@@ -38,11 +38,10 @@ from continuous_learning.core.errors import (
     MlPythonUnavailable,
 )
 from continuous_learning.ml.devices import DEVICE_KINDS, Probe, device_kind
+from continuous_learning.paths import FAMILIES_DIR, ML_DIR
 
 LOGGER = logging.getLogger(__name__)
 
-FAMILIES_DIR = Path(__file__).resolve().parent / "families"
-ML_DIR = FAMILIES_DIR.parent
 MANIFEST_FILE = "manifest.json"
 MANIFEST_VERSION = 1
 DEFAULT_WORKER = "worker.py"
