@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from continuous_learning.web.api.labels_api import PNG_TEXT_MAX
+from continuous_learning.web.api.labels_schemas import PNG_TEXT_MAX
 from continuous_learning.web.api.learn_schemas import NearOut, TopOut
 from continuous_learning.web.api.mask_suggestions import (
     MaskSuggestionOut,

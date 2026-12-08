@@ -8,43 +8,20 @@ suggestions; ``DELETE .../models/{n}`` removes a version that is not the current
 same reference images; a fine-tuned version is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
-from functools import partial
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Query, status
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ErrorsNotAvailable, RunNotFound
 from continuous_learning.core.errors_projects import TypeNotAvailable
-from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import detect, segment
-from continuous_learning.ml.anomaly_learn import normal_class, part_groups, parts_were_used
-from continuous_learning.ml.box_errors import errors_page
-from continuous_learning.ml.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.box_matching import ImageBoxes
-from continuous_learning.ml.compare import compare_versions
-from continuous_learning.ml.compare_anomaly import compare_anomaly
-from continuous_learning.ml.compare_boxes import saved_threshold
-from continuous_learning.ml.compare_boxes_cache import (
-    BUDGET_SECONDS,
-    COMPARE_JOB,
-    box_sides,
-    compare_key,
-    read_cached,
-    run_compare,
-)
-from continuous_learning.ml.compare_segment import compare_segment
 from continuous_learning.ml.delete import delete_version, version_impact
-from continuous_learning.ml.devices import AUTO
 from continuous_learning.ml.finetune import (
-    DEFAULT_FAMILY,
-    open_entries,
     submit_predict,
     submit_train,
     version_card,
@@ -60,79 +37,27 @@ from continuous_learning.ml.versions import (
     read_current,
     rebuild_runs,
     reconcile_runs,
-    record_reference_look,
     run_of,
     run_summary,
     runs_page,
 )
-from continuous_learning.projects.project_models import ANOMALY, require_type
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.labels_api import LabelsDep
 from continuous_learning.web.api.ml_api import ComponentsDep, DevicesDep, FamiliesDep
-from continuous_learning.web.api.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.model_schemas import (
+    CurrentOut,
+    ModelExportIn,
+    PredictIn,
+    RoundOut,
+    RoundsOut,
+    RunsOut,
+    TrainIn,
+)
+from continuous_learning.web.api.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
-
-
-class TrainIn(Strict):
-    """Body of ``POST .../train``; everything has a default (the family's defaults for the device).
-
-    ``consent`` must be true when the pretrained weights are not downloaded yet: the answer is then 409
-    ``weights_consent_required`` with the size and the licence to show first.
-    """
-
-    family: str = DEFAULT_FAMILY
-    variant: str | None = None
-    device: str = AUTO
-    params: dict[str, Any] = Field(default_factory=dict)
-    consent: bool = False
-
-
-class PredictIn(Strict):
-    """Body of ``POST .../predict``: the version (the current one; none takes it) and the device."""
-
-    model: int | None = Field(default=None, ge=1)
-    device: str = AUTO
-
-
-class ModelExportIn(Strict):
-    """Body of ``POST .../models/{n}/export``: a folder (new or empty, out of the workspace)."""
-
-    folder: str = Field(min_length=1)
-    confirmed: bool = False
-
-
-class RunsOut(BaseModel):
-    """Answer of ``GET .../runs``: one page of the learnings, newest first, the total and the next page."""
-
-    runs: list[dict[str, Any]]
-    total: int = 0
-    next: int | None = None
-
-
-class RoundOut(BaseModel):
-    """What a person did with the suggestions of one round (one version)."""
-
-    model: int
-    accepted: int
-    corrected: int
-    reviewed: int
-    fraction: float
-    strategy: str
-
-
-class RoundsOut(BaseModel):
-    """The rounds of a type with at least one suggestion answered one by one, oldest first."""
-
-    rounds: list[RoundOut]
-
-
-class CurrentOut(BaseModel):
-    """The current version of a type and the job that writes its suggestions (None when there is nothing)."""
-
-    current: int | None
-    job: JobOut | None = None
 
 
 @router.post(TYPE_PATH + "/train", status_code=status.HTTP_202_ACCEPTED)
@@ -334,122 +259,6 @@ def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> R
     return RoundsOut(rounds=[RoundOut(**item) for item in round_stats(origins)])
 
 
-@router.get(TYPE_PATH + "/models/compare")
-def compare(
-    project_id: str,
-    annotation_type: str,
-    images: ImagesDep,
-    labels: LabelsDep,
-    scheduler: SchedulerDep,
-    response: Response,
-    a: Annotated[int, Query(ge=1)],
-    b: Annotated[int, Query(ge=1)],
-) -> dict[str, Any]:
-    """Compare two versions on the reference images both answered: is B better than A?
-
-    Classification, the anomaly type and segmentation are answered at once. Boxes are answered from the cache
-    of the pair when it is still valid, else by the light job ``ml_compare`` when it ends within
-    ``BUDGET_SECONDS``; otherwise the answer is 202 with the job, and the client asks again once it is done.
-    Nothing but that cache is written.
-
-    Args:
-        project_id: the project.
-        annotation_type: the annotation type.
-        images: the image store.
-        labels: the label store.
-        scheduler: the job queue.
-        response: the response (its status becomes 202 while the job runs).
-        a: the version compared against.
-        b: the version judged.
-
-    Returns:
-        Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
-        anomaly type, ``ml/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
-        ``ml/compare_segment.py``), the difference of
-        the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
-        ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
-        (``ml/compare.py``, ``ml/compare_boxes.py``); 202 ``{job}`` while a comparison of boxes runs; 404
-        ``model_not_found``; 409 ``models_not_comparable``.
-    """
-    require_type(images.projects.get(project_id), annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    found = load_groups(project_dir)
-    groups = {} if found is None else found.by_image
-    if annotation_type in BOX_TYPES:
-        answer = compare_boxes_answer(labels, scheduler, project_id, annotation_type, a, b, groups)
-        if "job" in answer:
-            response.status_code = status.HTTP_202_ACCEPTED
-        return answer
-    entries = open_entries(labels, project_id, annotation_type)
-    if annotation_type in SHAPE_TYPES:
-        return compare_segment(
-            labels,
-            images.load(project_id),
-            project_id,
-            annotation_type,
-            a,
-            b,
-            entries,
-            groups,
-            found is not None,
-        )
-    if annotation_type == ANOMALY:
-        normal = normal_class(images.projects.get(project_id), annotation_type)
-        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
-        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
-        by_part = parts_were_used(project_dir, annotation_type, [a, b])
-        parts = part_groups(ids, folders, groups, by_part)
-        return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal)
-    return compare_versions(project_dir, annotation_type, a, b, entries, groups)
-
-
-def compare_boxes_answer(
-    labels: Labels,
-    scheduler: Scheduler,
-    project_id: str,
-    annotation_type: str,
-    a: int,
-    b: int,
-    groups: dict[str, str],
-) -> dict[str, Any]:
-    """Answer a comparison of boxes from the cache, from a short job, or with the job still running.
-
-    Args:
-        labels: the label store.
-        scheduler: the job queue.
-        project_id: the project.
-        annotation_type: the annotation type of boxes.
-        a: the version compared against.
-        b: the version judged.
-        groups: image id to near-duplicate group.
-
-    Returns:
-        The comparison, or ``{job}`` while it runs (or after it was cancelled).
-
-    Raises:
-        AppError: the error the job ended with (``models_not_comparable`` and others).
-    """
-    project_dir = labels.projects.path_of(project_id)
-    box_sides(project_dir, annotation_type, a, b)
-    key = compare_key(
-        project_dir, annotation_type, a, b, labels.evaluation_stamps(project_id, annotation_type)
-    )
-    cached = read_cached(project_dir, a, b, key)
-    if cached is not None:
-        return cached
-    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
-    job = scheduler.find_active(COMPARE_JOB, project_id, params)
-    if job is None:
-        run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
-        job = scheduler.submit(COMPARE_JOB, run, project_id, params, lane=LIGHT)
-    job = scheduler.wait(job.id, BUDGET_SECONDS)
-    if job.state == FAILED:
-        raise AppError(job.error_code or "unknown", job.error_params)
-    if job.state == DONE and job.result is not None and "cancelled" not in job.result:
-        return job.result
-    return {"job": job_out(job).model_dump()}
-
-
 def read_view(
     labels: Labels, project_id: str, annotation_type: str, number: int
 ) -> tuple[list[ImageBoxes], dict[str, list[str]]]:
@@ -475,107 +284,6 @@ def read_view(
     return detect.reference_boxes(
         labels, project_id, annotation_type, answers, {} if found is None else found.by_image
     )
-
-
-@router.get(TYPE_PATH + "/models/{number}/errors")
-def model_errors(
-    project_id: str,
-    annotation_type: str,
-    number: int,
-    images: ImagesDep,
-    labels: LabelsDep,
-    threshold: Annotated[float | None, Query(ge=0.0, le=1.0)] = None,
-    class_id: Annotated[list[str] | None, Query()] = None,
-    kind: Annotated[
-        list[Literal["extra", "duplicate", "wrong_class", "poor_fit", "missed"]] | None, Query()
-    ] = None,
-    sort: Literal["worst", "missed", "extra"] = "worst",
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> dict[str, Any]:
-    """Give one page of the errors of a version of boxes on the reference images (read only).
-
-    The errors are worked out on demand from the answers of the version and the reference boxes of the images
-    still in the evaluation (the frozen subset of the measure). No label or threshold is written; the first
-    look at the errors of a version is recorded once (``models/m<N>/looked.json``).
-
-    Args:
-        project_id: the project.
-        annotation_type: the annotation type of boxes.
-        number: the version.
-        images: the image store.
-        labels: the label store.
-        threshold: the score from which a box is shown (looking only); never under the saved threshold, the
-            least score the answers keep.
-        class_id: only the errors of these classes (repeat the parameter).
-        kind: only these kinds (repeat the parameter).
-        sort: ``worst``, ``missed`` or ``extra``.
-        offset: the images skipped.
-        limit: the most images given.
-
-    Returns:
-        ``{total, counts_by_kind, images, threshold, saved_threshold, looked}`` (``ml/box_errors.py``;
-        ``looked``: when the reference of this version was first looked at); 404
-        ``model_not_found``; 409 ``errors_not_available`` for a version made before its answers were kept;
-        422 ``type_not_available`` for a type that is not of boxes.
-
-    Raises:
-        ErrorsNotAvailable: if the version has no answers.
-    """
-    require_type(images.projects.get(project_id), annotation_type)
-    ensure_box_type(annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    card = version_card(project_dir, annotation_type, number)
-    saved = saved_threshold(card)
-    looking = saved if threshold is None else max(saved, threshold)
-    key = (
-        str(project_dir),
-        annotation_type,
-        number,
-        fingerprint(project_dir, number, labels.evaluation_stamps(project_id, annotation_type)),
-    )
-
-    view = CACHE.get(key, partial(read_view, labels, project_id, annotation_type, number))
-    page = errors_page(
-        view.images, view.levels, looking, class_id or (), kind or (), sort, offset, limit, view.matches
-    )
-    looked = record_reference_look(project_dir, number)
-    return {**page, "threshold": looking, "saved_threshold": saved, "looked": looked}
-
-
-@router.get(TYPE_PATH + "/models/{number}/image-errors/{image_id}")
-def image_errors(
-    project_id: str,
-    annotation_type: str,
-    number: int,
-    image_id: str,
-    images: ImagesDep,
-    labels: LabelsDep,
-) -> dict[str, Any]:
-    """Compare what a version answered with the boxes a person drew on one image (read only; Label's layer).
-
-    Args:
-        project_id: the project.
-        annotation_type: the annotation type of boxes.
-        number: the version.
-        image_id: the image.
-        images: the image store.
-        labels: the label store.
-
-    Returns:
-        ``{available, saved_threshold, image}``: ``image`` has ``reference`` (the boxes of the person),
-        ``model``, ``errors`` and ``counts`` as in Evaluate; ``available`` is false (``image`` None)
-        when the version kept no answer for the image, the person drew no box on it, or it is still kept to
-        measure (blind); 404 ``model_not_found``; 422 ``type_not_available`` for a type that is not of boxes.
-    """
-    require_type(images.projects.get(project_id), annotation_type)
-    ensure_box_type(annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    card = version_card(project_dir, annotation_type, number)
-    saved = saved_threshold(card)
-    answers = read_answers(project_dir, number) or {}
-    row = detect.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
-    return {"available": row is not None, "saved_threshold": saved, "image": row}
 
 
 @router.get(TYPE_PATH + "/models/{number}")

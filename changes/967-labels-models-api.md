@@ -1,0 +1,1 @@
+- Internal: the label and model routes are split by area (shape labels, comparing versions, version errors), with their models and the views of a label in their own modules (#952, #967).
