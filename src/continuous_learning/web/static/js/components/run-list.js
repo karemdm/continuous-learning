@@ -61,14 +61,18 @@ export function runName(run) {
 }
 
 /**
- * Pick the primary number of a measure: macro-F1, mAP50 for a version of boxes, or the image AUROC of the anomaly type.
+ * Pick the primary number of a measure: macro-F1, mAP50 for a version of boxes, mask mAP50 or mIoU for polygons and
+ * masks (the version says which in `output`), or the image AUROC of the anomaly type.
  * @param {Object|null} measure - the measure of the version of a run.
  * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
  *   of its name.
  */
 export function primaryOf(measure) {
+  if (measure?.output === "region_probs") {
+    return { estimate: measure.miou ?? null, n: measure.n?.images ?? 0, key: "ui.evaluate.region.miou" };
+  }
   if (isBoxMeasure(measure)) {
-    return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: "ui.evaluate.box.map" };
+    return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: measure.output === "instance_masks" ? "ui.evaluate.mask.map" : "ui.evaluate.box.map" };
   }
   if (measure?.auroc) {
     return { estimate: measure.auroc, n: measure.n ?? 0, key: "ui.models.compare.auroc" };
@@ -82,6 +86,9 @@ export function primaryOf(measure) {
  * @returns {string} the key of the text.
  */
 export function measureNoteKey(runs) {
+  if (runs.some((run) => run.measure?.output === "region_probs")) {
+    return "ui.models.runs.measure_note_miou";
+  }
   if (runs.some((run) => isBoxMeasure(run.measure))) {
     return "ui.models.runs.measure_note_map";
   }
@@ -368,8 +375,8 @@ export function createRunList(ctx) {
     const current = runs.find((run) => run.job === selected) ?? runs[0];
     selected = current.job;
     const showMeasure = runs.some(isMeasured);
-    const boxes = runs.some((run) => isBoxMeasure(run.measure));
-    const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure).map(([key, label, cls]) => [key, key === "measure" && boxes ? "ui.models.runs.col_measure_map" : label, cls]);
+    const measureColumn = runs.some((run) => run.measure?.output === "region_probs") ? "ui.models.runs.col_measure_miou" : runs.some((run) => isBoxMeasure(run.measure)) ? "ui.models.runs.col_measure_map" : null;
+    const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure).map(([key, label, cls]) => [key, key === "measure" && measureColumn ? measureColumn : label, cls]);
     const rows = runs.map((run, index) => {
       const family = ctx.families.find((item) => item.id === run.family);
       const familyText = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;

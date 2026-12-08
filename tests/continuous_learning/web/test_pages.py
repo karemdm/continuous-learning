@@ -3707,6 +3707,33 @@ def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_auroc"]
 
 
+@needs_node
+def test_a_segmentation_run_names_its_own_measure_in_the_tile_the_note_and_the_column():
+    regions = "{status: 'none', output: 'region_probs', n: {images: 8}}"
+    masks = "{status: 'measured', output: 'instance_masks', n: {images: 8}, map50: {value: 0.5}}"
+    boxes = "{status: 'none', n: {images: 8}}"
+    measured = "{status: 'measured', output: 'region_probs', n: {images: 8}, miou: {value: 0.7}}"
+    expression = (
+        f"[primaryOf({regions}).key, primaryOf({masks}).key, primaryOf({boxes}).key,"
+        f" primaryOf({measured}).estimate.value,"
+        f" measureNoteKey([{{measure: {regions}}}]), measureNoteKey([{{measure: {masks}}}])]"
+    )
+    keys = node_json(("components", "run-list.js"), "primaryOf, measureNoteKey", expression)
+    assert keys == [
+        "ui.evaluate.region.miou",
+        "ui.evaluate.mask.map",
+        "ui.evaluate.box.map",
+        0.7,
+        "ui.models.runs.measure_note_miou",
+        "ui.models.runs.measure_note_map",
+    ]
+    assert "ui.models.runs.col_measure_miou" in read_static("js", "components", "run-list.js")
+    for language in ("en", "pt"):
+        assert "mIoU" in texts(language)["ui.models.runs.col_measure_miou"]
+        assert "mIoU" in texts(language)["ui.models.runs.measure_note_miou"]
+        assert "mAP50" not in texts(language)["ui.models.runs.measure_note_miou"]
+
+
 def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_the_screen_reader():
     panel = read_static("js", "components", "train-panel.js")
     assert (

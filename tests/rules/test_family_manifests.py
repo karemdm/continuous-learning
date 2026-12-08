@@ -3,7 +3,22 @@
 import json
 from collections import Counter
 
+from continuous_learning.ml.components import Components
 from continuous_learning.ml.families import FAMILIES_DIR, GROUPS, MANIFEST_FILE, Families
+
+VARIANT_KEYS = {
+    "id",
+    "label",
+    "params_m",
+    "default_for",
+    "component_variant",
+    "component_variants",
+    "extra_components",
+}
+ONE_BACKBONE = {
+    "classification",
+    "anomaly",
+}  # trained and read by finetune.py / anomaly_learn.py: one `component:variant`
 
 
 def test_every_family_folder_has_a_manifest():
@@ -42,3 +57,32 @@ def test_a_recommended_family_is_never_experimental():
     for family in Families().families.values():
         if family.recommended_for:
             assert family.maturity != "experimental", family.id
+
+
+def manifest_variants():
+    for folder in sorted(FAMILIES_DIR.iterdir()):
+        if folder.is_dir() and not folder.name.startswith("_"):
+            data = json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
+            for variant in data["variants"]:
+                yield data, variant
+
+
+def test_a_variant_has_only_the_keys_the_code_reads():
+    for data, variant in manifest_variants():
+        assert set(variant) <= VARIANT_KEYS, (data["id"], set(variant) - VARIANT_KEYS)
+
+
+def test_the_backbone_of_a_variant_is_named_the_way_its_kind_of_family_reads_it():
+    components = Components()
+    for data, variant in manifest_variants():
+        one = data["functionality"] in ONE_BACKBONE
+        where = (data["id"], variant["id"])
+        assert ("component_variants" not in variant) if one else ("component_variant" not in variant), where
+        names = (
+            [variant["component_variant"]]
+            if "component_variant" in variant
+            else variant.get("component_variants", [])
+        )
+        assert isinstance(names, list) and all(isinstance(name, str) for name in names), where
+        for name in names:
+            assert components.find(name)[1] is not None, (where, name)
