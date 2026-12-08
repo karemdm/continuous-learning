@@ -27,7 +27,7 @@ HARD_QUANTILE = 0.999  # the patches whose distance is above this quantile train
 PAD = 3  # padding of the first two convolutions, so the map is the input over 4 (64 x 64)
 
 
-class PDN(nn.Module):
+class PDN(nn.Module):  # type: ignore[misc,unused-ignore]
     """The patch description network, with the layer names of the authors' files (``conv1`` ...).
 
     Args:
