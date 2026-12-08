@@ -1,0 +1,324 @@
+/**
+ * Drawing of click-to-segment: the strip, the markers, the preview, the candidates and the pill.
+ * @module components/shapes/sam-paint
+ */
+
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { writeSetting } from "../../shell/store.js";
+import { channels } from "./mask-layer.js";
+import { unpack } from "./mask-pixels.js";
+import { ENGINE_KEY, PREVIEW_ALPHA, THUMB_PX } from "./sam-config.js";
+import { candidateKey, isWide, preparingText } from "./sam-helpers.js";
+import { prepare } from "./sam-job.js";
+
+/**
+ * Tell whether the tool takes the pointer.
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true while it is the tool.
+ */
+export function active(s) {
+  return s.tool === "segment" && s.service !== null;
+}
+
+/**
+ * Write the picker of the network: one button per network with the licence of its weights as a chip.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintEngines(s) {
+  s.enginePicker.hidden = s.engines.length < 2;
+  s.enginePicker.setAttribute("aria-label", t("ui.sam.engine.label"));
+  s.enginePicker.replaceChildren(
+    ...s.engines.map((item) => {
+      const chip = el("span", { class: `sam-engine-licence${item.research_only ? " is-restricted" : ""}`, text: item.licence });
+      const button = el("button", { type: "button", class: "segmented-btn sam-engine", "data-engine": item.component, "aria-pressed": String(item.component === s.engine), title: `${t("ui.sam.engine.licence")} ${item.licence}` }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip);
+      return button;
+    }),
+  );
+}
+
+/**
+ * Switch the network (the embeddings of the other one do not apply): prepare the image on screen again, the
+ * points stay and are decoded by the new network when it is ready.
+ * @param {Object} s - the state of the editor.
+ * @param {string} next - the component id.
+ */
+export function setEngine(s, next) {
+  s.engine = next;
+  writeSetting(ENGINE_KEY, s.engine);
+  window.clearTimeout(s.pollTimer);
+  const running = s.job;
+  s.job = null;
+  if (running) {
+    s.service.cancel(running.id).catch(() => undefined);
+  }
+  s.ready.clear();
+  s.candidates = [];
+  s.asked += 1;
+  s.status = "idle";
+  paintEngines(s);
+  paint(s);
+  prepare(s, false);
+}
+
+/**
+ * Write the option strip.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintOptions(s) {
+  s.options.hidden = !active(s);
+  s.pointsButton.textContent = t("ui.sam.mode.points");
+  s.boxButton.textContent = t("ui.sam.mode.box");
+  s.pointsButton.setAttribute("aria-pressed", String(s.mode === "points"));
+  s.boxButton.setAttribute("aria-pressed", String(s.mode === "box"));
+  s.modes.setAttribute("aria-label", t("ui.sam.mode.label"));
+  s.keepMask.textContent = t("ui.sam.keep.mask");
+  s.keepPolygon.textContent = t("ui.sam.keep.polygon");
+  s.keepMask.setAttribute("aria-pressed", String(s.keep === "mask"));
+  s.keepPolygon.setAttribute("aria-pressed", String(s.keep === "polygon"));
+  s.keeps.setAttribute("aria-label", t("ui.sam.keep.label"));
+  s.signButton.hidden = !s.host.coarse();
+  s.signButton.textContent = t(s.negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");
+  s.signButton.setAttribute("aria-pressed", String(s.negative));
+  s.signButton.title = t("ui.sam.sign.hint");
+  s.acceptButton.textContent = t("ui.sam.accept");
+  s.acceptButton.title = t("ui.sam.accept_hint");
+  s.acceptButton.disabled = s.candidates.length === 0 || s.tracing;
+  s.discardButton.textContent = t("ui.sam.discard");
+  s.discardButton.disabled = s.points.length === 0 && s.box === null;
+  const wide = s.candidates.length > 0 && isWide(s.candidates[s.chosen].area);
+  const text = s.failure ?? (s.slow ? t("ui.sam.decoding") : wide ? t("ui.sam.wide") : "");
+  s.strip.textContent = text;
+  s.strip.title = text;
+  s.strip.hidden = text === "";
+  s.strip.classList.toggle("is-error", s.failure !== null);
+  s.retryButton.hidden = s.status !== "failed";
+  s.regionButton.hidden = !s.host.hasRegion();
+  s.regionButton.textContent = t("ui.sam.region.use");
+  s.regionButton.title = t("ui.sam.region.hint");
+  s.retryButton.textContent = t("ui.retry");
+}
+
+/**
+ * Write the pill of the encoder.
+ * @param {Object} s - the state of the editor.
+ */
+function paintPill(s) {
+  s.pill.hidden = !active(s) || s.status !== "preparing";
+  const text = preparingText(s.seconds);
+  s.pillText.textContent = t(text.key, text.params);
+  s.pillCancel.textContent = t("ui.sam.cancel");
+  s.pillCancel.hidden = s.job === null;
+}
+
+/**
+ * Draw the points as markers: a circle with a plus or a diamond with a minus, hollow while the image is prepared.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintMarkers(s) {
+  const waiting = s.status !== "ready" || s.slow;
+  s.markers.replaceChildren(...s.points.map((item, index) => {
+    const marker = el("button", {
+      type: "button",
+      class: `sam-marker ${item.positive ? "is-positive" : "is-negative"}${waiting ? " is-waiting" : ""}`,
+      "data-index": String(index),
+      "aria-label": t(item.positive ? "ui.sam.marker.positive" : "ui.sam.marker.negative", { index: formatNumber(index + 1), total: formatNumber(s.points.length) }),
+      title: t("ui.sam.marker.remove"),
+    }, el("span", { class: "sam-glyph", "aria-hidden": "true", text: item.positive ? "+" : "−" }));
+    marker.style.left = `${item.point[0] * 100}%`;
+    marker.style.top = `${item.point[1] * 100}%`;
+    marker.hidden = !active(s);
+    return marker;
+  }));
+  const shown = s.gesture?.box ?? s.box;
+  s.boxMark.hidden = !active(s) || !shown;
+  if (shown) {
+    s.boxMark.style.left = `${shown[0] * 100}%`;
+    s.boxMark.style.top = `${shown[1] * 100}%`;
+    s.boxMark.style.width = `${(shown[2] - shown[0]) * 100}%`;
+    s.boxMark.style.height = `${(shown[3] - shown[1]) * 100}%`;
+  }
+}
+
+/**
+ * Draw the current candidate on the preview canvas: the class colour at half opacity and its edge solid.
+ * @param {Object} s - the state of the editor.
+ */
+function paintPreview(s) {
+  const item = s.candidates[s.chosen];
+  s.preview.hidden = !active(s) || !item?.bits;
+  if (s.preview.hidden) {
+    return;
+  }
+  const grid = s.layer.grid();
+  s.preview.width = grid.width;
+  s.preview.height = grid.height;
+  const context = s.preview.getContext("2d");
+  const [r, g, b] = channels(s.host.classOf(s.host.currentClass()?.id)?.color ?? s.host.currentClass()?.color ?? "#808080");
+  const bits = item.bits;
+  const values = unpack(bits);
+  const picture = context.createImageData(bits.w, bits.h);
+  for (let row = 0; row < bits.h; row += 1) {
+    for (let column = 0; column < bits.w; column += 1) {
+      const index = row * bits.w + column;
+      if (!values[index]) {
+        continue;
+      }
+      const edge = row === 0 || column === 0 || row === bits.h - 1 || column === bits.w - 1
+        || !values[index - 1] || !values[index + 1] || !values[index - bits.w] || !values[index + bits.w];
+      picture.data.set([r, g, b, edge ? 255 : Math.round(255 * PREVIEW_ALPHA)], index * 4);
+    }
+  }
+  context.putImageData(picture, bits.x, bits.y);
+}
+
+/**
+ * Draw the thumbnail of a candidate: the crop of the image around the masks with the mask on it.
+ * @param {Object} s - the state of the editor.
+ * @param {HTMLCanvasElement} canvas - the thumbnail.
+ * @param {Object} bits - the bits of the candidate.
+ * @param {Object} around - the box that holds every candidate, on the grid.
+ */
+function drawThumb(s, canvas, bits, around) {
+  canvas.width = THUMB_PX;
+  canvas.height = THUMB_PX;
+  const context = canvas.getContext("2d");
+  const grid = s.layer.grid();
+  const side = Math.max(around.w, around.h, 1);
+  const x = around.x + around.w / 2 - side / 2;
+  const y = around.y + around.h / 2 - side / 2;
+  const picture = s.host.picture();
+  if (picture?.naturalWidth) {
+    const sx = picture.naturalWidth / grid.width;
+    const sy = picture.naturalHeight / grid.height;
+    context.drawImage(picture, x * sx, y * sy, side * sx, side * sy, 0, 0, THUMB_PX, THUMB_PX);
+  }
+  const tint = document.createElement("canvas");
+  tint.width = grid.width;
+  tint.height = grid.height;
+  const color = s.host.classOf(s.host.currentClass()?.id)?.color ?? s.host.currentClass()?.color ?? "#808080";
+  tint.getContext("2d").drawImage(s.layer.tinted(bits, color), bits.x, bits.y);
+  context.globalAlpha = 0.6;
+  context.drawImage(tint, x, y, side, side, 0, 0, THUMB_PX, THUMB_PX);
+  context.globalAlpha = 1;
+}
+
+/**
+ * Build the button of one candidate in the popover: its thumbnail, its name and the mark of the best guess.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} item - the candidate.
+ * @param {number} index - its place.
+ * @param {{x: number, y: number, w: number, h: number}} around - the box that holds every candidate.
+ * @returns {HTMLElement} the button.
+ */
+function candidateButton(s, item, index, around) {
+  const thumb = el("canvas", { class: "sam-thumb", "aria-hidden": "true" });
+  drawThumb(s, thumb, item.bits, around);
+  const name = t(candidateKey(index, s.candidates.length));
+  const button = el("button", {
+    type: "button",
+    class: "sam-candidate",
+    role: "radio",
+    "aria-checked": String(index === s.chosen),
+    "data-index": String(index),
+  }, thumb, el("span", { class: "sam-candidate-name", text: `${formatNumber(index + 1)} ${name}` }));
+  if (index === s.best) {
+    button.append(el("span", { class: "sam-best", text: t("ui.sam.best") }));
+  }
+  return button;
+}
+
+/**
+ * Write the popover of the candidates next to the last point (closed with fewer than two candidates).
+ * @param {Object} s - the state of the editor.
+ */
+function paintPopover(s) {
+  s.popover.hidden = !active(s) || s.candidates.length < 2 || s.candidates.some((item) => !item.bits);
+  if (s.popover.hidden) {
+    return;
+  }
+  const around = s.candidates.map((item) => ({ x: item.bits.x, y: item.bits.y, w: item.bits.w, h: item.bits.h })).reduce((a, b) => {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+  });
+  s.popoverList.setAttribute("aria-label", t("ui.sam.candidates"));
+  s.popoverList.replaceChildren(...s.candidates.map((item, index) => candidateButton(s, item, index, around)));
+  s.popoverHint.textContent = t("ui.sam.candidates_hint");
+  placePopover(s);
+}
+
+/**
+ * Put the popover beside the prompts (every point and the box), inside the canvas: right, else left, else below or above.
+ * @param {Object} s - the state of the editor.
+ */
+function placePopover(s) {
+  const frame = s.host.frame;
+  const rects = [...s.markers.children, ...(s.boxMark.hidden ? [] : [s.boxMark])].map((item) => item.getBoundingClientRect());
+  if (!frame || rects.length === 0) {
+    return;
+  }
+  const outer = frame.getBoundingClientRect();
+  const mark = {
+    left: Math.min(...rects.map((item) => item.left)) - outer.left,
+    right: Math.max(...rects.map((item) => item.right)) - outer.left,
+    top: Math.min(...rects.map((item) => item.top)) - outer.top,
+    bottom: Math.max(...rects.map((item) => item.bottom)) - outer.top,
+  };
+  const width = s.popover.offsetWidth || 3 * (THUMB_PX + 16);
+  const height = s.popover.offsetHeight || THUMB_PX + 48;
+  const middle = Math.min(Math.max(8, (mark.top + mark.bottom) / 2 - height / 2), Math.max(8, outer.height - height - 8));
+  let left = mark.right + 12;
+  let top = middle;
+  if (left + width > outer.width - 8) {
+    left = mark.left - width - 12;
+  }
+  if (left < 8) {
+    left = Math.min(Math.max(8, (mark.left + mark.right) / 2 - width / 2), Math.max(8, outer.width - width - 8));
+    top = mark.bottom + 12 + height <= outer.height - 8 ? mark.bottom + 12 : Math.max(8, mark.top - height - 12);
+  }
+  s.popover.style.left = `${left}px`;
+  s.popover.style.top = `${top}px`;
+}
+
+/**
+ * Tell the screen whether the encoding of the next image is cached (it shows "Next image ready" near the counter).
+ * It is only said for the tool on screen, and it goes when the next image changes or its encoding fails.
+ * @param {Object} s - the state of the editor.
+ */
+function paintNext(s) {
+  const now = active(s) && s.nextId !== null && s.ready.has(s.nextId);
+  if (now !== s.nextShown) {
+    s.nextShown = now;
+    s.host.nextReady(now);
+  }
+}
+
+/**
+ * Draw everything of the tool again.
+ * @param {Object} s - the state of the editor.
+ */
+export function paint(s) {
+  paintNext(s);
+  paintMarkers(s);
+  paintPreview(s);
+  paintPopover(s);
+  paintPill(s);
+  paintOptions(s);
+  s.host.paintHud();
+}
+
+/**
+ * Choose a candidate.
+ * @param {Object} s - the state of the editor.
+ * @param {number} index - its place.
+ */
+export function choose(s, index) {
+  if (index < 0 || index >= s.candidates.length) {
+    return;
+  }
+  s.chosen = index;
+  paint(s);
+  s.host.say(candidateKey(index, s.candidates.length), {});
+}

@@ -424,6 +424,13 @@ def read_static(*parts):
     return STATIC_DIR.joinpath(*parts).read_text(encoding="utf-8")
 
 
+def read_shapes_group(name):
+    """A tool of `components/shapes` (`mask-<name>.js` and its parts `<name>-*.js`) joined."""
+    folder = STATIC_DIR / "js" / "components" / "shapes"
+    files = [folder / f"mask-{name}.js", *sorted(folder.glob(f"{name}-*.js"))]
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+
+
 def read_polygon_editor():
     """The modules of the polygon editor joined (the editor is split in `components/shapes/polygon-*.js`)."""
     folder = STATIC_DIR / "js" / "components" / "shapes"
@@ -636,12 +643,18 @@ def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_im
 
 def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
     """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict (#915)."""
-    for name in ("box-review.js", "shapes/mask-review.js"):
-        script = read_static("js", *("components", *name.split("/")))
-        body = script[script.index("async function undo(id)") :]
-        body = body[: body.index("\n  }\n")]
-        assert body.index("undoable.delete(id);") < body.index("await (chains.get(id)"), name
-        assert body.count("undoable.delete(id)") == 1 and "undoable.add(id);" in body, name
+    boxes = read_static("js", "components", "box-review.js")
+    masks = read_shapes_group("review")
+    for script, signature, end, held in (
+        (boxes, "async function undo(id)", "\n  }\n", ""),
+        (masks, "async function undo(s, id)", "\n}\n", "s."),
+    ):
+        body = script[script.index(signature) :]
+        body = body[: body.index(end)]
+        assert body.index(f"{held}undoable.delete(id);") < body.index(f"await ({held}chains.get(id)"), (
+            signature
+        )
+        assert body.count(f"{held}undoable.delete(id)") == 1 and f"{held}undoable.add(id);" in body, signature
 
 
 def test_the_queue_can_be_scoped_by_extra_query_parameters():
@@ -2811,7 +2824,7 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
     screen = read_static("js", "components", "box-screen.js")
     assert "shaped ? createMaskReview : createBoxReview" in screen
     assert "shaped ? createMaskThreshold : createBoxThreshold" in screen
-    review = read_static("js", "components", "shapes", "mask-review.js")
+    review = read_shapes_group("review")
     assert "provides_scores === true" in review and "/suggestions/${id}/review" in review
     assert '"correct"' in review and "accepted_all" in review and "batch: true" in review
     bar = read_static("js", "components", "shapes", "mask-threshold.js")
@@ -2883,14 +2896,14 @@ def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_
         False,
         False,
     )  # painted, nothing (its own message) and nothing erased
-    review = read_static("js", "components", "shapes", "mask-review.js")
+    review = read_shapes_group("review")
     assert "onlyCrumb(item.set, item.original)" in review and "ui.maskreview.fix.crumb" in review
 
 
 def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with_the_answer():
-    review = read_static("js", "components", "shapes", "mask-review.js")
+    review = read_shapes_group("review")
     assert "createMaskFix({" in review and "fix.element" in review
-    assert 'action: "correct", png: pngOf(item)' in review and "fix.touched(item)" in review
+    assert 'action: "correct", png: pngOf(s, item)' in review and "fix.touched(item)" in review
     # nothing left of the suggestion is not an answer; Esc gives the pixels back as the model made them
     assert "ui.maskreview.fix.empty" in review and "fix.restore(item)" in review
     pad = read_static("js", "components", "shapes", "mask-fix.js")
@@ -4484,7 +4497,7 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
     assert "maskPng: (imageId, item, before) => editor.maskPng(" in screen
     editor = read_polygon_editor()
     assert "createMaskBrush(" in editor and "createMaskLayer(" in editor
-    brush = read_static("js", "components", "shapes", "mask-brush.js")
+    brush = read_shapes_group("brush")
     assert "ringOffset(" in brush
     assert 'showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT })' in screen
     css = read_static("css", "overlays.css")
@@ -4525,7 +4538,7 @@ def test_click_to_segment_names_the_candidates_and_walks_them():
         "[[0, 1, 2].map((index) => candidateKey(index, 3)), candidateKey(0, 1),"
         " stepCandidate(2, 1, 3), stepCandidate(0, -1, 3), stepCandidate(0, 1, 0)]"
     )
-    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
     assert shown == [
         ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"],
         "ui.sam.candidate.single",
@@ -4543,7 +4556,7 @@ def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
         " {point: [0.3, 0.4], positive: false}], null),"
         " decodeBody('i1', [], [0, 0, 1, 1], 'mobilesam')]"
     )
-    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
     assert shown == [
         False,
         True,
@@ -4556,13 +4569,13 @@ def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
 @needs_node
 def test_click_to_segment_says_about_n_seconds_only_when_measured_and_warns_on_a_wide_mask():
     expression = "[preparingText(null), preparingText(0), preparingText(7.6).key, isWide(0.81), isWide(0.8)]"
-    shown = node_json(("components", "shapes", "mask-sam.js"), SAM_NAMES, expression)
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
     assert shown[0] == {"key": "ui.sam.preparing.unknown", "params": {}} and shown[1] == shown[0]
     assert shown[2:] == ["ui.sam.preparing.about", True, False]
 
 
 def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_texts():
-    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    sam = read_shapes_group("sam")
     editor = read_polygon_editor()
     screen = read_static("js", "components", "box-screen.js")
     assert "createMaskSam(" in editor and "segment: segmentService()," in screen
@@ -4570,10 +4583,10 @@ def test_click_to_segment_is_a_tool_of_the_segmentation_types_with_its_keys_and_
     assert 'window.addEventListener("pagehide", closeSegment, { signal });' in screen
     assert 'navigator.sendBeacon?.("/api/ml/sam/close")' in screen
     # a label of the person is never changed: an accepted mask is a new object
-    assert "const list = [...host.shapes(), made];" in sam and "semantic" not in sam
+    assert "const list = [...s.host.shapes(), made];" in sam and "semantic" not in sam
     assert 'source: "human"' in sam
     # "Best guess" only when the server rated every candidate (best is null otherwise)
-    assert "if (index === best) {" in sam
+    assert "if (index === s.best) {" in sam
     draw = read_static("js", "components", "draw-mode.js")
     assert 'segment: "ui.label.tool.segment_short"' in draw and 'segment: "segment"' in draw
     assert "segment:" in read_static("js", "shell", "icons.js")
@@ -4635,7 +4648,7 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
         " item.source, item.points.length, item.outline[0].length, item.tolerance])]; })()"
     )
     names = SAM_NAMES + ", idsFrom, polygonsOf"
-    shown = node_json(("components", "shapes", "mask-sam.js"), names, expression)
+    shown = node_json(("components", "shapes", "sam-helpers.js"), names, expression)
     assert shown[:2] == [["o3", "o4", "o5"], []]
     assert shown[2] == [
         ["o3", "polygon", "c001", "human", 4, 5, 0.5],
@@ -4645,14 +4658,14 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
 
 def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_mask():
     editor = read_polygon_editor()
-    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    sam = read_shapes_group("sam")
     screen = read_static("js", "components", "box-screen.js")
     assert (
         'commit(s, s.shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");' in editor
     )
     assert 'kind !== "simplify"' in editor  # an edited polygon no longer follows its traced outline
     assert 's.simplifySlider.addEventListener("change"' in editor  # one undo step per release
-    assert "service.outline({ image_id: target, png: item.png })" in sam
+    assert "s.service.outline({ image_id: target, png: item.png })" in sam
     assert 'readSetting(KEEP_KEY, "mask")' in sam
     assert "outline: (body) => api(`${path}/outline`" in screen
     css = read_static("css", "label.css")
@@ -4697,7 +4710,7 @@ def test_a_mask_gets_an_outline_that_is_the_same_width_on_screen_at_any_zoom():
 
 def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc_act_on_it():
     screen = read_static("js", "components", "box-screen.js")
-    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    sam = read_shapes_group("sam")
     editor = read_polygon_editor()
     layer = read_static("js", "components", "shapes", "mask-layer.js")
     assert "if (rail.element.contains(document.activeElement)) {" in screen
@@ -4710,20 +4723,20 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
 
 
 def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_region_suggestion():
-    sam = read_static("js", "components", "shapes", "mask-sam.js")
+    sam = read_shapes_group("sam")
     screen = read_static("js", "components", "box-screen.js")
-    review = read_static("js", "components", "shapes", "mask-review.js")
+    review = read_shapes_group("review")
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     # the tick is for the tool on screen only, and it is said once per change
-    assert "const now = active() && nextId !== null && ready.has(nextId);" in sam
-    assert "if (now !== nextShown) {" in sam
+    assert "const now = active(s) && s.nextId !== null && s.ready.has(s.nextId);" in sam
+    assert "if (now !== s.nextShown) {" in sam
     assert 'id="label-next-ready" class="label-next-ready" role="status"' in page
     assert "onNextReady: (on) => paintNextReady(on)," in screen
     # the link shows only for an image with a suggested region, and accepting goes on with the brush
-    assert "regionButton.hidden = !host.hasRegion();" in sam
+    assert "s.regionButton.hidden = !s.host.hasRegion();" in sam
     assert 'hasRegion: () => review.list().some((item) => item.kind === "region"),' in screen
     assert "if (review.acceptRegion()) {" in screen and 'setTool("brush");' in screen
-    assert 'reachable().find((item) => item.kind === "region")' in review
+    assert 'reachable(s).find((item) => item.kind === "region")' in review
     assert "editor.refreshSegment?.();" in screen
     texts = {
         language: json.loads(

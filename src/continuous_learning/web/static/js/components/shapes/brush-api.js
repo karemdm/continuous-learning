@@ -1,0 +1,121 @@
+/**
+ * The methods of the brush.
+ * @module components/shapes/brush-api
+ */
+
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { placeRing, refresh, setSize, setTool } from "./brush-ring.js";
+import { begin, cancel, extend, fillHolesOfTarget, finish } from "./brush-stroke.js";
+import { stepSize } from "./mask-pixels.js";
+
+/**
+ * The methods of the brush that the polygon editor and the screen call.
+ * @param {Object} s - the state of the brush.
+ * @returns {Object} the methods.
+ */
+export function brushApi(s) {
+  return {
+    options: s.options,
+    setTool: (next) => setTool(s, next),
+    tool: () => s.tool,
+    active: () => s.tool === "brush" || s.tool === "eraser",
+    painting: () => s.stroke !== null,
+    /**
+     * Give the id of the mask the stroke canvas shows instead of the layer (while one mask is painted).
+     * @returns {string|null} the id, or null.
+     */
+    hidden: () => (s.stroke?.single && s.stroke.targets[0] ? s.stroke.targets[0].id : null),
+    /**
+     * Give what the HUD says with the brush or the eraser.
+     * @param {boolean} focused - the canvas has the keyboard focus.
+     * @returns {{key: string, params: Object, count: string}} the text key, its values and the counter text.
+     */
+    hud(focused) {
+      const chosen = s.host.selected();
+      const item = s.host.currentClass();
+      const digit = item ? s.host.digitOf(item.id) : null;
+      const name = item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
+      const key = s.tool === "eraser" ? "ui.brush.hud.eraser" : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
+      const sizeText = t("ui.brush.size_value", { size: formatNumber(s.size) });
+      const penText = focused && (s.pen || s.byKeys) ? t(s.pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
+      const altText = s.tool === "brush" && !s.host.coarse() ? t("ui.brush.alt_hint") : "";
+      return { key, params: { name, size: sizeText }, count: [sizeText, penText, altText].filter(Boolean).join(" · ") };
+    },
+    /**
+     * Make the brush bigger or smaller (`[` and `]`).
+     * @param {boolean} grow - true for bigger.
+     * @param {boolean} big - Shift: 50 %.
+     */
+    resize(grow, big) {
+      setSize(s, stepSize(s.size, grow, big), true);
+    },
+    /**
+     * Lower or lift the keyboard pen (Enter): down then up without moving is one stamp; up ends the stroke.
+     */
+    penToggle() {
+      s.byKeys = true;
+      if (s.pen) {
+        s.pen = false;
+        finish(s);
+      } else {
+        s.cursor ??= [0.5, 0.5];
+        s.showRing = true;
+        s.pen = begin(s, s.tool === "eraser" ? "eraser" : "brush", s.cursor, { id: "keyboard", touch: false, keyboard: true });
+      }
+      placeRing(s);
+      s.host.paintHud();
+    },
+    /**
+     * Move the ring with the arrows; with the pen down it paints.
+     * @param {number} dx - pixels of the image to the right.
+     * @param {number} dy - pixels of the image down.
+     */
+    penMove(dx, dy) {
+      s.byKeys = true;
+      const image = s.host.image();
+      s.cursor ??= [0.5, 0.5];
+      s.cursor = [Math.min(1, Math.max(0, s.cursor[0] + dx / image.width)), Math.min(1, Math.max(0, s.cursor[1] + dy / image.height))];
+      s.showRing = true;
+      if (s.pen && s.stroke !== null) {
+        extend(s, s.cursor, true);
+      }
+      placeRing(s);
+    },
+    penDown: () => s.pen,
+    /**
+     * Esc: lift the keyboard pen (ending its stroke), or drop a stroke being dragged.
+     * @returns {boolean} true when there was one.
+     */
+    escape() {
+      if (s.pen) {
+        s.pen = false;
+        finish(s);
+        s.host.paintHud();
+        return true;
+      }
+      return cancel(s);
+    },
+    cancel: () => cancel(s),
+    fillHoles: () => fillHolesOfTarget(s),
+    /**
+     * Keep the ring at its size on screen after a zoom.
+     */
+    setZoom() {
+      placeRing(s);
+    },
+    /**
+     * Show or hide the ring when the canvas gets or loses the keyboard focus.
+     * @param {boolean} on - the canvas has the focus.
+     */
+    setFocus(on) {
+      if (on && s.cursor !== null) {
+        s.showRing = true;
+      }
+      placeRing(s);
+      s.host.paintHud();
+    },
+    refresh: () => refresh(s),
+    size: () => s.size
+  };
+}

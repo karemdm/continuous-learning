@@ -1,0 +1,239 @@
+/**
+ * The work of click-to-segment: preparing the image, following the job, decoding the prompts and clearing them.
+ * @module components/shapes/sam-job
+ */
+
+import { errorText } from "../../shell/api.js";
+import { t } from "../../shell/i18n.js";
+import { ENDED, POLL_MS, SLOW_MS } from "./sam-config.js";
+import { decodeBody } from "./sam-helpers.js";
+import { active, paint } from "./sam-paint.js";
+
+/**
+ * Ask the server to prepare the image on screen (and the next one), and follow the encoder until it is done.
+ * @param {Object} s - the state of the editor.
+ * @param {boolean} consent - the person agreed to download the weights.
+ * @returns {Promise<void>} resolves when the answer is in.
+ */
+export async function prepare(s, consent) {
+  if (!active(s) || s.imageId === null) {
+    return;
+  }
+  const target = s.imageId;
+  if (s.ready.has(target)) {
+    s.status = "ready";
+    paint(s);
+    return;
+  }
+  s.status = "preparing";
+  s.failure = null;
+  paint(s);
+  let answer;
+  try {
+    answer = await s.service.prepare([target, ...(s.nextId && !s.ready.has(s.nextId) ? [s.nextId] : [])], consent, s.engine);
+  } catch (error) {
+    if (s.imageId !== target) {
+      return;
+    }
+    if (error?.code === "weights_consent_required" && !consent && (await s.service.consent(error))) {
+      prepare(s, true);
+      return;
+    }
+    fail(s, error);
+    return;
+  }
+  if (s.imageId !== target) {
+    return;
+  }
+  s.seconds = answer.encode_seconds ?? null;
+  for (const [id, done] of Object.entries(answer.ready ?? {})) {
+    if (done) {
+      s.ready.add(id);
+    }
+  }
+  s.job = answer.job ?? null;
+  if (s.ready.has(target)) {
+    s.status = "ready";
+    s.job = null;
+    paint(s);
+    decode(s);
+    return;
+  }
+  paint(s);
+  follow(s, target);
+}
+
+/**
+ * Ask about the encoder job again after a moment.
+ * @param {Object} s - the state of the editor.
+ * @param {string} target - the image it prepares.
+ */
+function follow(s, target) {
+  window.clearTimeout(s.pollTimer);
+  s.pollTimer = window.setTimeout(() => poll(s, target), POLL_MS);
+}
+
+/**
+ * Ask the server how the encoder job is doing and act on the answer: follow it again, prepare the image or fail.
+ * @param {Object} s - the state of the editor.
+ * @param {string} target - the image it prepares.
+ */
+async function poll(s, target) {
+  if (s.imageId !== target || s.job === null || !active(s)) {
+    return;
+  }
+  let now;
+  try {
+    now = await s.service.job(s.job.id);
+  } catch (error) {
+    fail(s, error);
+    return;
+  }
+  if (s.imageId !== target) {
+    return;
+  }
+  if (!ENDED.has(now.state)) {
+    follow(s, target);
+    return;
+  }
+  s.job = null;
+  if (now.state === "done") {
+    prepare(s, false);  // the cache answers: ready, or one more job when the next image was not in this one
+    return;
+  }
+  s.status = now.state === "cancelled" ? "idle" : "failed";
+  s.failure = now.state === "cancelled" ? null : t("ui.sam.failed");
+  paint(s);
+}
+
+/**
+ * Show that the image could not be prepared or decoded.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} error - the refusal of the API.
+ */
+function fail(s, error) {
+  s.status = "failed";
+  s.job = null;
+  s.failure = error?.code ? `${t("ui.sam.failed")} ${errorText(error)}` : t("ui.sam.failed");
+  paint(s);
+}
+
+/**
+ * Stop the encoder of the image on screen (Cancel of the pill); the points stay.
+ * @param {Object} s - the state of the editor.
+ */
+export async function cancelJob(s) {
+  const running = s.job;
+  s.job = null;
+  window.clearTimeout(s.pollTimer);
+  s.status = "idle";
+  paint(s);
+  if (running) {
+    await s.service.cancel(running.id).catch(() => undefined);
+  }
+}
+
+/**
+ * Turn the prompts into candidates (when the image is ready and there is a prompt).
+ * @param {Object} s - the state of the editor.
+ * @returns {Promise<void>} resolves when the answer is in.
+ */
+export async function decode(s) {
+  if (s.status !== "ready" || (s.points.length === 0 && s.box === null)) {
+    s.slow = false;
+    s.candidates = [];
+    paint(s);
+    return;
+  }
+  const mine = (s.asked += 1);
+  const target = s.imageId;
+  const late = setTimeout(() => {
+    if (mine === s.asked) {
+      s.slow = true;
+      paint(s);
+    }
+  }, SLOW_MS);
+  let answer;
+  try {
+    answer = await s.service.decode(decodeBody(target, s.points, s.box, s.engine));
+  } catch (error) {
+    clearTimeout(late);
+    if (mine !== s.asked || s.imageId !== target) {
+      return;
+    }
+    s.slow = false;
+    if (error?.code === "sam_not_prepared") {
+      s.ready.delete(target);
+      prepare(s, false);
+      return;
+    }
+    s.failure = error?.code ? `${t("ui.sam.decode_failed")} ${errorText(error)}` : t("ui.sam.decode_failed");
+    s.candidates = [];
+    paint(s);
+    return;
+  }
+  clearTimeout(late);
+  const read = await Promise.all((answer.candidates ?? []).map(async (item) => ({ area: item.area, png: item.png, bits: await s.layer.decode(`data:image/png;base64,${item.png}`) })));
+  if (mine !== s.asked || s.imageId !== target) {
+    return;
+  }
+  s.slow = false;
+  s.failure = null;
+  s.candidates = read.filter((item) => item.bits);
+  s.best = answer.best ?? null;
+  s.chosen = s.best !== null && s.best < s.candidates.length ? s.best : s.candidates.length - 1;
+  s.chosen = Math.max(0, s.chosen);
+  paint(s);
+}
+
+/**
+ * Forget the prompts and the candidates; the next tap adds again.
+ * @param {Object} s - the state of the editor.
+ */
+export function clearPrompts(s) {
+  s.points = [];
+  s.negative = false;
+  s.box = null;
+  s.candidates = [];
+  s.best = null;
+  s.chosen = 0;
+  s.gesture = null;
+  s.asked += 1;
+  s.slow = false;
+  if (s.status === "ready") {
+    s.failure = null;
+  }
+  paint(s);
+}
+
+/**
+ * Drop the prompts (Esc).
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true when there was something to drop.
+ */
+export function discard(s) {
+  if (s.points.length === 0 && s.box === null && s.gesture === null) {
+    return false;
+  }
+  clearPrompts(s);
+  s.host.say("ui.sam.discarded", {});
+  return true;
+}
+
+/**
+ * Add a prompt and decode again.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} change - `{point, positive}` or `{box}`.
+ */
+export function addPrompt(s, change) {
+  if (change.box) {
+    s.box = change.box;
+  } else {
+    s.points = [...s.points, change];
+  }
+  if (s.status === "idle" || s.status === "failed") {
+    prepare(s, false);
+  }
+  paint(s);
+  decode(s);
+}
