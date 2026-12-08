@@ -31,7 +31,9 @@ from continuous_learning.ml.versions import suggesting_version
 from continuous_learning.web.api.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.labels_api import LabelOut, LabelsDep, label_out
+from continuous_learning.web.api.labels_api import LabelsDep
+from continuous_learning.web.api.labels_schemas import LabelOut
+from continuous_learning.web.api.labels_views import label_out
 from continuous_learning.web.api.mask_suggestions import (
     decoded_pixels,
     suggestion_png,

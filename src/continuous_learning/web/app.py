@@ -42,10 +42,13 @@ from continuous_learning.web.api import (
     maps_api,
     masks_import_api,
     ml_api,
+    model_compare_api,
+    model_errors_api,
     models_api,
     projects_api,
     sam_api,
     segment_measure_api,
+    shape_labels_api,
     shapes_import_api,
     suggestions_api,
     tasks_api,
@@ -150,6 +153,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
+    app.include_router(shape_labels_api.router)
     app.include_router(labeled_import_api.router)
     app.include_router(boxes_import_api.router)
     app.include_router(masks_import_api.router)
@@ -164,7 +168,10 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(suggestions_api.router)
     app.include_router(maps_api.router)
     app.include_router(auto_learn_api.router)
+    # the static ``models/compare`` goes before ``models/{number}``
+    app.include_router(model_compare_api.router)
     app.include_router(models_api.router)
+    app.include_router(model_errors_api.router)
     app.include_router(segment_measure_api.router)
     app.include_router(unknown_api.router)
     app.include_router(examples_api.router)
