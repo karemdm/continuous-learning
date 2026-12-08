@@ -20,6 +20,9 @@
 - **Tests mirror the source**: `src/continuous_learning/x/y.py` -> `tests/continuous_learning/x/test_y.py`. A rule
   test enforces it. The rule test does not check JavaScript, and there are no JavaScript tests.
 - **No nested `def` or `class`.**
+- **Small files and functions**: about 600 lines for a Python module, 500 for a JavaScript module and 80 for a
+  function; a rule test fails above 800 (Python), 700 (JavaScript), 800 (CSS) and 120 per function. Split at a
+  natural seam, never just to hit a number.
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).
 - **Typing everywhere**, checked with strict `mypy`.

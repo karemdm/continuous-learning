@@ -1,0 +1,1 @@
+- Internal: the size rule enforces the final ceilings (Python modules 800 lines, JavaScript 700, CSS 800, functions 120), and CONTRIBUTING says the reference sizes (#952).
