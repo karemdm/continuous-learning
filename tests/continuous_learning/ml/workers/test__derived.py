@@ -66,3 +66,13 @@ def test_an_anomaly_map_is_put_on_the_scale_of_its_version_with_the_threshold_at
 def test_a_threshold_not_above_the_median_splits_the_map_at_the_median():
     values = np.array([0.1, 0.2, 0.9], dtype=np.float32)
     assert derived.anomaly_plane(values, 0.2, 0.2).tolist() == [0.0, 0.0, 1.0]
+
+
+def test_a_blob_under_the_share_of_the_largest_is_left_out():
+    plane = np.zeros((6, 6), dtype=np.float32)
+    plane[:3, :3] = 0.9  # 9 cells
+    plane[5, 5] = 0.9  # 1 cell
+    assert len(derived.plane_boxes(plane, 0.5, 0.0, "none")) == 2
+    assert len(derived.plane_boxes(plane, 0.5, 0.0, "none", relative=0.1)) == 2  # 1 is exactly a tenth
+    assert len(derived.plane_boxes(plane, 0.5, 0.0, "none", relative=0.2)) == 1
+    assert derived.plane_boxes(np.zeros((4, 4), dtype=np.float32), 0.5, 0.0, "none", relative=0.5) == []

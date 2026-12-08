@@ -437,6 +437,17 @@ def test_only_detectors_that_train_in_a_worker_are_detectors():
     assert json.dumps(detect.to_suggest({"a": None})) == '["a"]'
 
 
+def test_an_image_labelled_in_another_type_is_still_to_suggest_for_the_boxes(kit):
+    """The labels of two types are separate: a class of images (Normal, Defect...) never answers for boxes."""
+    unlabelled = kit.add_images(3)
+    other = kit.classes.add(kit.pid, "Defect", annotation_type="classification").id
+    for image_id in unlabelled[:2]:
+        kit.labels.set_class(kit.pid, image_id, other, 0, annotation_type="classification")
+    entries = detect.open_entries(kit.labels, kit.pid, "detection")
+    assert sorted(detect.to_suggest(entries)) == sorted(unlabelled)
+    assert detect.to_check(entries) == []
+
+
 def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_the_last_version(kit):
     empty = detect.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
     assert (empty.unit, empty.support, empty.can_learn, empty.latest) == ("boxes", 0, False, None)

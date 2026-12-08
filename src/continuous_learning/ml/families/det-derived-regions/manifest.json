@@ -116,6 +116,20 @@
           "en": "The share of the image a piece must cover to become a box (0.001 is 0.1%). Smaller pieces are left out."
         }
       },
+      "min_relative_area": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.15,
+        "x-label": {
+          "pt": "Tamanho mínimo frente ao maior",
+          "en": "Minimum size against the largest"
+        },
+        "x-help": {
+          "pt": "Só para mapas de anomalia: um pedaço menor que esta parte do maior pedaço da imagem fica de fora. Tira os fragmentos pequenos que um defeito deixa; 0 mantém todos.",
+          "en": "For anomaly maps only: a piece smaller than this share of the largest piece of the image is left out. It removes the small fragments a defect leaves; 0 keeps them all."
+        }
+      },
       "morphology": {
         "type": "string",
         "enum": [

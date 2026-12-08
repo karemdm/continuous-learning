@@ -251,3 +251,42 @@ def test_a_map_below_the_threshold_of_its_version_gives_no_box(detection_contrac
         anomaly={"median": 0.1, "threshold": 1.5},  # the hot block (0.9) is under 0.5 of the scale
     )
     assert worker.Family(spec).fit(contract.session()[0])["boxes"] == 0
+
+
+def test_the_manifest_drops_fragments_of_an_anomaly_map_by_default():
+    params = defaults()
+    assert params["min_relative_area"] == 0.15
+
+
+def fragments_spec(folder):
+    """An anomaly source whose maps have a block of 4 cells and a lone cell far from it."""
+    spec = anomaly_spec(folder)
+    path = Path(spec["worker"])
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "grid[:2, :2] = 0.9", "grid[:2, :2] = 0.9\n            grid[3, 3] = 0.9"
+        ),
+        encoding="utf-8",
+    )
+    return spec
+
+
+def fragment_boxes(contract, tmp_path, relative):
+    targets = contract.write_images(tmp_path / "predict", 2, start=20)
+    spec = contract.build_spec(
+        tmp_path,
+        {**defaults(), "min_relative_area": relative},
+        predict=targets,
+        class_map={"c001": "abnormal"},
+        source=fragments_spec(tmp_path / "src"),
+        anomaly={"median": 0.1, "threshold": 0.5},
+    )
+    worker.Family(spec).fit(contract.session()[0])
+    return contract.read_output(tmp_path, "boxes.jsonl", targets)
+
+
+def test_a_fragment_smaller_than_the_share_of_the_largest_blob_is_dropped(detection_contract, tmp_path):
+    kept = fragment_boxes(detection_contract, tmp_path / "all", 0.0)
+    assert all(len(boxes) == 2 for boxes in kept.values())
+    dropped = fragment_boxes(detection_contract, tmp_path / "some", 0.5)
+    assert all(len(boxes) == 1 and tuple(boxes[0].bbox) == (0.0, 0.0, 0.5, 0.5) for boxes in dropped.values())
