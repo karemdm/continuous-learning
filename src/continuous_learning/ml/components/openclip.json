@@ -3,7 +3,7 @@
   "id": "openclip",
   "kind": "backbone",
   "name": {"pt": "OpenCLIP", "en": "OpenCLIP"},
-  "extra": "winclip",
+  "extra": "openclip",
   "requires": ["torch", "open_clip"],
   "worker": "../workers/backbone.py",
   "licence": {

@@ -202,7 +202,7 @@ levels, the option "Images have no orientation", the measure on the reference la
   parameters, the default on CPU) and BioCLIP 2 ViT-L/14 (304 M, the default on CUDA, slow on CPU). The first learning
   asks for the consent to download the weights and shows the size and the licence first; the file holds both towers,
   so it is larger than the image tower alone.
-- **Library.** The towers are built with OpenCLIP (`open_clip_torch`, in the `ml` extra) from the pinned checkpoint, and
+- **Library.** The towers are built with OpenCLIP (`open_clip_torch`, in the `openclip` extra, shared with WinCLIP) from the pinned checkpoint, and
   the text tower is dropped. A `.bin` checkpoint is read as tensors only (`weights_only`), no code is run from it.
 - **Input.** 224 px, the whole image squashed, the CLIP mean and std. The embedding is the projected image vector.
 - **Near-duplicate groups.** Like the other CLIP-style backbones, the component file says `"near_duplicates": false`.

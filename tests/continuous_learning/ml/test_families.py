@@ -346,7 +346,7 @@ def test_the_efficientad_family_trains_a_student_against_its_teacher_and_downloa
 def test_the_winclip_family_works_from_prompts_and_needs_no_normal_image():
     family = load_manifest(FAMILIES_DIR / "ano-winclip")
     assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
-    assert family.components == ("openclip",) and family.group == "clip" and family.extra == "winclip"
+    assert family.components == ("openclip",) and family.group == "clip" and family.extra == "openclip"
     assert family.needs["min_per_class"] == 0 and family.needs["uses_normal_class"] is True
     assert family.maturity == "experimental" and family.worker.name == "winclip.py"
     assert resolve_params(family, {}, "cpu") == {"object_name": "object", "shots": 4}

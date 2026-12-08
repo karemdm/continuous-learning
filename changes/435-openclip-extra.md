@@ -1,0 +1,1 @@
+- OpenCLIP extra (#435): `open_clip_torch` is no longer in the base `ml` extra; Anomaly with WinCLIP and the BioCLIP memory family share one extra, `openclip` (it replaces `winclip`), so only the people who use those families install it.
