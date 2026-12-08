@@ -4804,13 +4804,13 @@ def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
 def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
     panel = read_static("js", "components", "learn-panel.js")
     assert "card.family in NAMES ? card.family" in panel
-    for family in ("ano-padim", "ano-efficientad", "ano-winclip"):
+    for family in ("ano-padim", "ano-efficientad", "ano-winclip", "ano-dinomaly", "ano-musc"):
         assert f'"{family}": "ui.learn.head.{family.removeprefix("ano-")}"' in panel
     for language in ("en", "pt"):
         words = json.loads(
             (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         )
-        for family in ("ano-padim", "ano-efficientad", "ano-winclip"):
+        for family in ("ano-padim", "ano-efficientad", "ano-winclip", "ano-dinomaly", "ano-musc"):
             assert words[f"ui.learn.head.{family.removeprefix('ano-')}"]
 
 

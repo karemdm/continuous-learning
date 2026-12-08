@@ -13,7 +13,7 @@
   "requires": ["torch", "timm"],
   "components": ["dinov2"],
   "licence": {
-    "code": "MIT (a commercial licence is offered by the authors)",
+    "code": "MIT / commercial",
     "weights": "Apache-2.0",
     "kind": "custom",
     "gated": false,

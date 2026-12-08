@@ -35,7 +35,7 @@ const LEARN = "learn_and_suggest";
 /** The area of the texts of the consent dialog for each thing that can be downloaded. */
 const CONSENT_AREA = { weights: "learn", example: "example" };
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip", "ano-musc": "ui.learn.head.musc", "ano-dinomaly": "ui.learn.head.dinomaly" };
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
 const REASON_KEYS = {
   need_normal: "ui.learn.reason.need_normal",

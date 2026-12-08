@@ -1153,6 +1153,8 @@
   "ui.learn.head.bank": "Normal patch bank",
   "ui.learn.head.padim": "distribution of the Normal images",
   "ui.learn.head.efficientad": "network trained on the Normal images",
+  "ui.learn.head.dinomaly": "decoder trained on the Normal images",
+  "ui.learn.head.musc": "comparison with the other images",
   "ui.learn.head.winclip": "CLIP sentences and windows",
   "ui.learn.again.text.one": "{count} new example since m{model}.",
   "ui.learn.again.text.other": "{count} new examples since m{model}.",
