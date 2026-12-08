@@ -9,7 +9,8 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly.anomaly_learn import normal_class, part_groups, parts_were_used
+from continuous_learning.ml.anomaly.anomaly_learn import normal_class
+from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
 from continuous_learning.ml.compare import compare_versions
 from continuous_learning.ml.compare_boxes_cache import (

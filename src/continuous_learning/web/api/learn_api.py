@@ -14,9 +14,10 @@ from continuous_learning.labeling.classes.constants import (
     CLASSIFIER_TYPES,
     SHAPE_TYPES,
 )
+from continuous_learning.ml import derived
 from continuous_learning.ml.advice import finetune_advice
-from continuous_learning.ml.anomaly import anomaly_learn, derived
-from continuous_learning.ml.anomaly.anomaly_learn import ANOMALY_FAMILY
+from continuous_learning.ml.anomaly import anomaly_learn
+from continuous_learning.ml.anomaly.anomaly_choice import ANOMALY_FAMILY
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.families import families_to_reinstall
 from continuous_learning.ml.finetune import open_entries

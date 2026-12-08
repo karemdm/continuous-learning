@@ -13,7 +13,7 @@ import numpy as np
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
-from continuous_learning.ml.anomaly.anomaly_learn import kept_to_measure, order_of
+from continuous_learning.ml.anomaly.anomaly_scores import kept_to_measure, order_of
 from continuous_learning.ml.heads import fit
 from continuous_learning.ml.learn import useful_order
 from continuous_learning.web.api.images_views import reason_out

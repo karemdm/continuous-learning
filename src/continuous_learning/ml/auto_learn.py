@@ -56,7 +56,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly import anomaly_learn, segment
+from continuous_learning.ml import segment
+from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe
@@ -557,7 +558,7 @@ class AutoLearn:
             The state and, when it is ``ready``, the card.
         """
         try:
-            choice = anomaly_learn.choose(
+            choice = anomaly_choice.choose(
                 self.families,
                 self.devices,
                 self.components,
