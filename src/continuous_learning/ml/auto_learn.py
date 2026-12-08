@@ -58,18 +58,18 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import segment
 from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.weights import is_cached, missing_weights
 from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train
-from continuous_learning.ml.devices import AUTO, DeviceProbe
 from continuous_learning.ml.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.finetune import TRAIN
 from continuous_learning.ml.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.learn import LEARN, LearnState, MemoryFamily, learn_state, submit_learn
 from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.versions import list_runs, read_current, run_of
-from continuous_learning.ml.weights import is_cached, missing_weights
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 FORMAT_VERSION = 1

@@ -8,14 +8,14 @@ import psutil
 import pytest
 
 from continuous_learning.core.errors_install import MlEnvExternal
-from continuous_learning.ml import env_files
-from continuous_learning.ml.env_files import (
+from continuous_learning.ml.envs import env_files
+from continuous_learning.ml.envs.env_files import (
     remove_env_dir,
     safe_env_dir,
     same_or_inside,
     stop_env_processes,
 )
-from continuous_learning.ml.envs import env_dir
+from continuous_learning.ml.envs.envs import env_dir
 
 LINKS = ["junction", "symlink"]
 REAL_RMTREE = shutil.rmtree

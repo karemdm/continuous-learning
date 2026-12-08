@@ -10,7 +10,7 @@ from PIL import Image
 
 from continuous_learning.ml.anomaly.anomaly import Threshold, map_values
 from continuous_learning.ml.anomaly.anomaly_scores import MAPS_FOLDER
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.models import read_card, version_dir
 
 WAIT = 60

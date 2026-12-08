@@ -1,8 +1,9 @@
 """Which devices the workers can use, asked of the ML Python by a probe; the server never imports torch.
 
 The **ML Python** is the interpreter that runs the workers: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``,
-else the environment the application manages (``ml/envs.py``) when it was made, else the Python that runs the
-server. The probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until a refresh.
+else the environment the application manages (``ml/envs/envs.py``) when it was made, else the Python that
+runs the server. The probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until
+a refresh.
 
 Device ids are ``cpu``, ``mps`` and ``cuda:N``; each is also the name of its queue lane. ``auto`` resolves to
 the best detected device, **cuda > mps > cpu**, when a job is queued; the choice is recorded in the job, never

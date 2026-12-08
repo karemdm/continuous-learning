@@ -20,11 +20,11 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import learn as learn_module
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import DeviceProbe
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.embed import choose_extractor
 from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.heads import HEADS, LEVELS
 from continuous_learning.ml.learn import (
     FAMILY_ID,

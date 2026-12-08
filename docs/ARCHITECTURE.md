@@ -747,7 +747,7 @@ pixels only when it is needed, so a large file is never held as masks in memory)
 
 ### 3.3 Embedding cache
 
-Shared networks are **components** (`ml/components/<id>.json`, read by `ml/components.py` without torch): the
+Shared networks are **components** (`ml/components/<id>.json`, read by `ml/catalog/components.py` without torch): the
 preprocessing, the output, the worker module and, per variant, the timm model and the pinned weights. Today
 there is one, `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Apache-2.0).
 
@@ -993,7 +993,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
 State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py` (kinds in `data/importing/jobs.py`
-and `ml/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
+and `ml/catalog/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
 `light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
 job on a device lane records that lane as its `device` (`null` for a light job). A job is a function that gets a `JobContext` (`progress(done, total)` and
 `cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
@@ -1282,8 +1282,8 @@ removed by `gc`.
   memory, MPS, the CPU threads) and the installed version of each module the families `require`; the answer is
   cached until `GET /api/devices?refresh=true`. A family whose modules are missing shows `needs_extra` with the
   extra to install. The app installs it only when the person asks and agrees (`POST /api/ml/install` with
-  `consent: true`, `ml/install.py`). The requirements of each extra are one table in the package
-  (`ml/extras.py`, versions pinned), and a test keeps it equal to the extras of `pyproject.toml`; so the install
+  `consent: true`, `ml/catalog/install.py`). The requirements of each extra are one table in the package
+  (`ml/catalog/extras.py`, versions pinned), and a test keeps it equal to the extras of `pyproject.toml`; so the install
   works when the app runs from a source tree or was installed before the extra existed. The `ml_install_extra` job
   runs on the `cpu` lane and calls `pip install` of the ML Python with those requirements, with its own cache
   folder under the home of the app (`cache/pip`), without the `PIP_*` variables of the environment and with
@@ -1300,7 +1300,7 @@ removed by `gc`.
 - On Linux the default torch wheel pulls CUDA (GBs): the README documents the CUDA install for GPU machines and
   `--extra-index-url https://download.pytorch.org/whl/cpu` for CPU-only ones; on Windows PyPI already ships the
   CPU wheel. CI uses the CPU index.
-- **Managed ML environment** (`ml/envs.py`): `POST /api/envs/ml/create` with `consent: true` queues
+- **Managed ML environment** (`ml/envs/envs.py`): `POST /api/envs/ml/create` with `consent: true` queues
   `ml_env_create` on the `cpu` lane (one at a time, `ml_env_busy` like the install). The job runs
   `python -m venv <home>/envs/ml` with the Python of the server and without the `PIP_*`, `PYTHONPATH`,
   `PYTHONHOME` and `VIRTUAL_ENV` variables, checks that the venv has pip, writes `state.json`
@@ -1318,10 +1318,10 @@ removed by `gc`.
   `ml_env_create_failed` with no path or output (they go to the log). In the family card, when the ML Python is
   the server's and cannot receive packages, Install makes the environment first and then installs, under one
   consent that says so.
-- **Removing an extra** (`ml/uninstall.py`): `POST /api/ml/uninstall` `{extra, consent, force}` queues
+- **Removing an extra** (`ml/catalog/uninstall.py`): `POST /api/ml/uninstall` `{extra, consent, force}` queues
   `ml_uninstall_extra` on the `cpu` lane, only in the managed environment (any other is `ml_env_external`) and
   only for an extra its `state.json` records. It removes the **exclusive** top-level packages of the extra
-  (`removable_packages` of `ml/extras.py`): its requirements minus those of the extras that stay, the core
+  (`removable_packages` of `ml/catalog/extras.py`): its requirements minus those of the extras that stay, the core
   (`CORE_REQUIREMENTS`, equal to `dependencies` of `pyproject.toml`) and the app itself, so removing `ml` while
   `sam` stays keeps torch. Without `consent` the answer is `uninstall_consent_required` with the versions whose
   family needs the extra, how many are current and the projects; when one is current the request also needs
@@ -1330,7 +1330,7 @@ removed by `gc`.
   then forgets the extra in `state.json` and runs the probe again (after a cancel or a failure too). Labels,
   images and versions are never deleted; `GET .../models` marks each card `needs_reinstall` when its family lacks
   its extra, and predicting with it is `family_not_installed`.
-- **Rebuilding and deleting the managed environment** (`ml/env_rebuild.py`, `ml/env_files.py`):
+- **Rebuilding and deleting the managed environment** (`ml/envs/env_rebuild.py`, `ml/envs/env_files.py`):
   `POST /api/envs/ml/rebuild` and `DELETE /api/envs/ml`, both `{consent}`, queue `ml_env_rebuild` and
   `ml_env_delete` (`uninstall_consent_required`, `ml_env_external` when `CONTINUOUS_LEARNING_ML_PYTHON` is set,
   `ml_env_busy`). Only `<home>/envs/ml` is deleted: it is resolved and must stay inside the resolved home, and a

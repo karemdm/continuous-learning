@@ -9,9 +9,9 @@ import pytest
 from PIL import Image
 
 from continuous_learning.ml.anomaly.anomaly_learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.ml.models import card_path, write_card
 from continuous_learning.ml.versions import write_current
 

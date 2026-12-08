@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 
-from continuous_learning.ml.devices import PROBE_SCRIPT
+from continuous_learning.ml.envs.devices import PROBE_SCRIPT
 from continuous_learning.ml.workers import probe
 
 

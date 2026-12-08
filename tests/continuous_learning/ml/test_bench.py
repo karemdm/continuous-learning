@@ -23,10 +23,10 @@ from continuous_learning.ml.bench import (
     run_family_bench,
     run_interactive_bench,
 )
-from continuous_learning.ml.components import COMPONENTS_DIR, Components, variant_parts
+from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components, variant_parts
+from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.detect import DetectChoice
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families, resolve_params
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.runner import Limits
 
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)

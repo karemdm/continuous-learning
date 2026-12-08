@@ -4,7 +4,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_ml import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
-from continuous_learning.ml.components import (
+from continuous_learning.ml.catalog.components import (
     COMPONENTS_DIR,
     ComponentError,
     Components,
@@ -14,7 +14,7 @@ from continuous_learning.ml.components import (
     load_component,
     validate_component,
 )
-from continuous_learning.ml.devices import Device, Probe
+from continuous_learning.ml.envs.devices import Device, Probe
 
 DINOV2 = COMPONENTS_DIR / "dinov2.json"
 SIGLIP2 = COMPONENTS_DIR / "siglip2.json"

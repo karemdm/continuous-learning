@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.runner import RUN_SCRIPT
 
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))

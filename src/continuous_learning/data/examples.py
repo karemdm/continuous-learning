@@ -31,7 +31,7 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, replace_file
-from continuous_learning.ml.weights import Cancelled, DownloadCancelled, Progress, stream_download
+from continuous_learning.ml.catalog.weights import Cancelled, DownloadCancelled, Progress, stream_download
 from continuous_learning.paths import EXAMPLES_DIR
 
 LOGGER = logging.getLogger(__name__)

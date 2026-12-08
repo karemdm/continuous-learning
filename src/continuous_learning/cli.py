@@ -24,9 +24,9 @@ from continuous_learning.ml.bench import (
     run_family_bench,
     run_interactive_bench,
 )
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import AUTO, DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened

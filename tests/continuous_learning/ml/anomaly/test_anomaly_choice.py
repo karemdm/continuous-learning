@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from continuous_learning.ml.anomaly.anomaly_choice import component_spec
-from continuous_learning.ml.components import Components
+from continuous_learning.ml.catalog.components import Components
 
 
 def test_the_component_spec_carries_the_cached_files_of_the_extra_components():

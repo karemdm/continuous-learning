@@ -13,9 +13,9 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml import envs
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.envs import (
+from continuous_learning.ml.envs import envs
+from continuous_learning.ml.envs.devices import Device, Probe
+from continuous_learning.ml.envs.envs import (
     CREATE,
     EnvState,
     can_receive_packages,

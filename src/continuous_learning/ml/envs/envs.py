@@ -34,7 +34,7 @@ from pathlib import Path
 from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.devices import CPU, CUDA, DeviceProbe, Probe
+from continuous_learning.ml.envs.devices import CPU, CUDA, DeviceProbe, Probe
 from continuous_learning.ml.runner import CREATION_FLAGS
 
 LOGGER = logging.getLogger(__name__)

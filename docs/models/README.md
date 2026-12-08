@@ -238,7 +238,7 @@ src/continuous_learning/ml/
 | `operations` | Which operations exist, where they run (`core` = NumPy in the server, `worker` = subprocess) and on which queue lane |
 | `artefact` | What a model version stores: `head` (`head.npz`), `bank` (patch bank `bank.npz`), `references` (exemplar list, no weights), `weights` (fine-tuned checkpoint in `weights/`) |
 | `maturity` | `proven`, `practical` or `experimental`, taken from [RESEARCH.md](../RESEARCH.md); `experimental` families are under "More families" in the UI |
-| `group` | The family the picker shows the network under: `dino`, `clip`, `distilled`, `cnn`, `domain` or `other` (the closed list `GROUPS` of `ml/families.py`; a manifest without it is `other`). Its name and its line on when to use it are the texts `ui.models.group.<id>.name` and `.when` |
+| `group` | The family the picker shows the network under: `dino`, `clip`, `distilled`, `cnn`, `domain` or `other` (the closed list `GROUPS` of `ml/catalog/families.py`; a manifest without it is `other`). Its name and its line on when to use it are the texts `ui.models.group.<id>.name` and `.when` |
 | `recommended_for` | The device kinds (`cpu`, `mps`, `cuda`) on which this is the recommended network of its functionality; at most one per functionality and device kind, never a research-only or gated one (tested) |
 | `provides_scores` | Required in a family that produces `region_probs`: `true` when they are real per-pixel probabilities, `false` for hard masks (the planes are 0 or 1). The core exposes it (`GET /api/families`), so the review shows the threshold slider and the region levels only when it is `true`; `true` is refused in a family that does not produce regions |
 | `worker` | The worker module (section 2.3), relative to the family folder, as `../../workers/det_finetune.py` (default `worker.py` in the folder); it must lie inside `ml/`; it imports torch and its own dependencies |
@@ -248,7 +248,7 @@ section 2.4; `produces` in section 2.3.2 plus `embeddings`; `operations` keys in
 `export`, `encode`, `decode`, `self_check`, each with `where` (`core` or `worker`) and `lane` (`light`, `device`
 or `cpu`); `artefact` also `none`; every variant has a unique `id`, a `label` and `default_for` device kinds.
 
-**Component file** (`ml/components/dinov2.json`, validated by `ml/components.py`): `component_version`, `id`
+**Component file** (`ml/components/dinov2.json`, validated by `ml/catalog/components.py`): `component_version`, `id`
 (equal to the file name), `kind` (`backbone`, `segmenter` and `detector`), `name` (pt and en),
 `extra`, `requires`, `worker` (inside `ml/`), `licence`, `preprocessing` (`decode_mode`, `resize`,
 `interpolation`, `size`, `sizes`, `multiple_of`, `mean`, `std`), `output` (`token`, `normalise`, `dtype`) and the

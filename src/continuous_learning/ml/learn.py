@@ -51,11 +51,11 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, resolve_device
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.embed import DEFAULT_COMPONENT, EMBED, Extractor, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.families import Families, Family
+from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
     DONT_KNOW,

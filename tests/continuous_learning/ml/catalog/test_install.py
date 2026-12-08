@@ -19,12 +19,10 @@ from continuous_learning.core.errors_install import (
 from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml import envs, install
-from continuous_learning.ml.devices import Device, Probe
-from continuous_learning.ml.envs import EnvState, env_dir, read_state, venv_python, write_state
-from continuous_learning.ml.extras import extra_requirements
-from continuous_learning.ml.families import Families, availability
-from continuous_learning.ml.install import (
+from continuous_learning.ml.catalog import install
+from continuous_learning.ml.catalog.extras import extra_requirements
+from continuous_learning.ml.catalog.families import Families, availability
+from continuous_learning.ml.catalog.install import (
     INSTALL,
     can_install,
     failure_cause,
@@ -33,6 +31,9 @@ from continuous_learning.ml.install import (
     run_install,
     submit_install,
 )
+from continuous_learning.ml.envs import envs
+from continuous_learning.ml.envs.devices import Device, Probe
+from continuous_learning.ml.envs.envs import EnvState, env_dir, read_state, venv_python, write_state
 
 WAIT = 30
 FAILURE_CODES = (

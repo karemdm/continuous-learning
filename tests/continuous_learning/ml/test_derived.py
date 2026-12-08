@@ -7,9 +7,9 @@ import pytest
 from continuous_learning.core.errors_ml import DerivedSourceMissing
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml import derived
-from continuous_learning.ml.components import Components
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import version_dir, write_card
 from continuous_learning.ml.versions import write_current
 from continuous_learning.projects.classes import Classes

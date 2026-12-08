@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.cleanup import (
     busy_reason,
     clear_embeddings,
@@ -17,7 +18,6 @@ from continuous_learning.ml.cleanup import (
     weights_files,
 )
 from continuous_learning.ml.embeddings import EmbeddingStore
-from continuous_learning.ml.families import Families
 
 FAMILIES = Families()
 

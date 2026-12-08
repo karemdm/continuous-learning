@@ -58,9 +58,17 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.components import Component, Components, Variant
-from continuous_learning.ml.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.families import Families, Family, check_ready, resolve_params, runnable_kinds
+from continuous_learning.ml.catalog.components import Component, Components, Variant
+from continuous_learning.ml.catalog.families import (
+    Families,
+    Family,
+    check_ready,
+    resolve_params,
+    runnable_kinds,
+)
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
+from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.heads import (
     LIKELY,
@@ -73,7 +81,6 @@ from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.models import read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.protocol import EPOCH, PROTOCOL_VERSION, Message
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.self_check import run_dir
 from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions import (
     FINETUNE_RUN,
@@ -82,7 +89,6 @@ from continuous_learning.ml.versions import (
     write_answers,
     writes_suggestions,
 )
-from continuous_learning.ml.weights import DownloadCancelled, ensure_weights, require_consent
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 TRAIN = "ml_train"

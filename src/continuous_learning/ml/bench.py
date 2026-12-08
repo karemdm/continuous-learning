@@ -45,18 +45,18 @@ from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.masks import find_pairs
-from continuous_learning.ml.components import Components, check_installed
+from continuous_learning.ml.catalog.components import Components, check_installed
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.weights import ensure_weights, require_consent, require_consent_all
 from continuous_learning.ml.detect import choose, component_specs
-from continuous_learning.ml.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.embed import build_spec, choose_extractor
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.finetune import worker_spec
 from continuous_learning.ml.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.sam import DEFAULT_COMPONENT as SAM_COMPONENT
 from continuous_learning.ml.sam import build_spec as sam_spec
 from continuous_learning.ml.sam import choose as sam_choose
-from continuous_learning.ml.weights import ensure_weights, require_consent, require_consent_all
 
 FORMAT_VERSION = 1
 BENCH_FILE = "bench.json"

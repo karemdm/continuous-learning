@@ -6,12 +6,12 @@ from continuous_learning.core import errors, errors_data, errors_labels
 from continuous_learning.core.errors import AppError, message, texts
 from continuous_learning.data.export.export_plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
+from continuous_learning.ml.catalog.self_check import SELF_CHECK
 from continuous_learning.ml.embed import EMBED
 from continuous_learning.ml.finetune import PREDICT, TRAIN
 from continuous_learning.ml.learn import LEARN
 from continuous_learning.ml.model_export import EXPORT
 from continuous_learning.ml.promote import APPLY
-from continuous_learning.ml.self_check import SELF_CHECK
 
 
 def test_texts_give_a_copy_of_all_the_texts_of_a_language():

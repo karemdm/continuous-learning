@@ -8,8 +8,8 @@ from PIL import Image
 
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.ml.bench import record
-from continuous_learning.ml.components import COMPONENTS_DIR, Components
-from continuous_learning.ml.devices import Probe, core_cpu
+from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components
+from continuous_learning.ml.envs.devices import Probe, core_cpu
 from continuous_learning.ml.sam_cache import SamCache
 
 WAIT = 60

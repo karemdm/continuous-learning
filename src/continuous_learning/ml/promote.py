@@ -21,8 +21,8 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.devices import DeviceProbe
-from continuous_learning.ml.families import Families
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.finetune import version_card
 from continuous_learning.ml.segment import submit_predict
 from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
