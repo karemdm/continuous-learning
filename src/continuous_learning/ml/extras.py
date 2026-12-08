@@ -42,7 +42,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
         "timm>=1.0",
         "mobile_sam @ git+https://github.com/ChaoningZhang/MobileSAM@f706ad9c4eb7f219c00d9050e46328518ffb65d2",
     ),
-    "samhq": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0.20", "segment-anything-hq==0.3"),
+    "samhq": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0.20", "segment-anything-hq>=0.3,<0.4"),
     "onnx": ("onnx>=1.16", "onnxruntime>=1.17"),
     "rfdetr": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
     "dfine": ("torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"),
