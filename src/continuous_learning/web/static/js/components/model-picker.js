@@ -25,6 +25,15 @@ const REASON_TEXT = {
   derived_no_common_class: "ui.models.reason.derived_no_common_class",
 };
 const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived" };
+/**
+ * Choose the one-line description of a family: by its approach, except that a family that is trained per project
+ * without being a fine-tuning one (it has a number of training `steps`, as EfficientAD) says that it trains.
+ * @param {Object} family - a family of the catalogue.
+ * @returns {string} the text key.
+ */
+function lineOf(family) {
+  return family.params?.properties?.steps ? LINE_TEXT.finetune : (LINE_TEXT[family.approach] ?? LINE_TEXT.memory);
+}
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
 const MATURITY_TEXT = { proven: "ui.models.maturity.proven", practical: "ui.models.maturity.practical", experimental: "ui.models.maturity.experimental" };
 const APPROACH_ORDER = { memory: 0, finetune: 1 };
@@ -270,7 +279,7 @@ export function createModelPicker({ type, families, state, kind: startKind, onCh
   function familyBody(item, reason) {
     const advised = (item.id === state?.advice?.family && state.advice.recommended === true) || prefer(item);
     const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, state));
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(item), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(LINE_TEXT[item.approach] ?? LINE_TEXT.memory) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
+    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(item), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(lineOf(item)) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
   }
 
   /**

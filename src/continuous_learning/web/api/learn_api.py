@@ -88,6 +88,8 @@ class LearnIn(Strict):
     ``cls-memory-siglip2`` or ``cls-memory-timm``); ``variant`` is a variant of the family, which names
     its backbone (``convnext-t`` or ``efficientnet-b0``), or of the backbone; without a variant the backbone
     is the first component of the family, unless ``component`` names another one.
+    ``params`` are the parameters of an anomaly family the person changed (``steps``, ``coreset_ratio``,
+    ``shots``...); they are checked against its schema, and ``size`` is the ``resolution`` among them.
     """
 
     consent: bool = False
@@ -96,6 +98,7 @@ class LearnIn(Strict):
     variant: str | None = None
     device: str = AUTO
     size: int | None = None
+    params: dict[str, Any] | None = None
     head: HeadName = "auto"
     no_orientation: bool = False
     symmetries: Literal[4, 8] = 4
@@ -575,7 +578,7 @@ def learn(
             ANOMALY_FAMILY if body.family == FAMILY_ID else body.family,
             body.variant,
             body.device,
-            None if body.size is None else {"resolution": body.size},
+            {**(body.params or {}), **({} if body.size is None else {"resolution": body.size})} or None,
             consent=body.consent,
         )
         return job_out(anomaly_job)
