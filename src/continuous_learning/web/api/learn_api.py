@@ -14,9 +14,9 @@ from continuous_learning.labeling.classes.constants import (
     CLASSIFIER_TYPES,
     SHAPE_TYPES,
 )
-from continuous_learning.ml import anomaly_learn, derived
 from continuous_learning.ml.advice import finetune_advice
-from continuous_learning.ml.anomaly_learn import ANOMALY_FAMILY
+from continuous_learning.ml.anomaly import anomaly_learn, derived
+from continuous_learning.ml.anomaly.anomaly_learn import ANOMALY_FAMILY
 from continuous_learning.ml.detect import box_learn_state
 from continuous_learning.ml.families import families_to_reinstall
 from continuous_learning.ml.finetune import open_entries
@@ -96,10 +96,10 @@ def learn(
         ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
-        The anomaly type learns its bank (``ml/anomaly_learn.py``; ``family`` defaults to ``ano-anomalydino``,
-        ``size`` is the ``resolution`` of the family; ``head`` and the orientation do not apply): 409
-        ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a family that is not an
-        anomaly family and ``family_params_invalid`` for a size it does not have.
+        The anomaly type learns its bank (``ml/anomaly/anomaly_learn.py``; ``family`` defaults to
+        ``ano-anomalydino``, ``size`` is the ``resolution`` of the family; ``head`` and the orientation do
+        not apply): 409 ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a
+        family that is not an anomaly family and ``family_params_invalid`` for a size it does not have.
     """
     if annotation_type == ANOMALY:
         anomaly_job = anomaly_learn.submit_learn(

@@ -23,8 +23,8 @@ automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does 
 The anomaly type (#652) follows the same rule with its own learning: an example is an image labelled Normal or
 with a defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
 threshold, so no suggestion), the job is the ``learn_and_suggest`` of the family of the newest version
-(``ml/anomaly_learn.py``) with its variant and parameters, and "the weights are on this computer" means the
-backbone of that variant; there is no embedding to wait for.
+(``ml/anomaly/anomaly_learn.py``) with its variant and parameters, and "the weights are on this computer"
+means the backbone of that variant; there is no embedding to wait for.
 
 A type of boxes (#215) follows the same rule with its own unit and job: an example is an image of the
 support, Complete or No object (the images a detection family learns from; an In progress image does not
@@ -56,7 +56,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import anomaly_learn, segment
+from continuous_learning.ml.anomaly import anomaly_learn, segment
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.detect import box_learn_state, choose, is_detector, submit_train
 from continuous_learning.ml.devices import AUTO, DeviceProbe

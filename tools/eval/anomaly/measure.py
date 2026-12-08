@@ -8,9 +8,9 @@ server does) on a folder laid out like MVTec AD::
     <data>/test/<category>/<good or defect>/*.png
 
 For every category and seed it draws ``--shots`` Normal images from ``train/<category>/good`` (seeded), builds
-the bank (``fit``), scores every test image (``predict``) and measures the image AUROC of the test images with
-``ml/anomaly.py``. The table gives the mean over the seeds per category and the mean of the categories, the
-foreground mask decision of ``auto`` and the images per second.
+the bank (``fit``), scores every test image (``predict``) and measures the image AUROC of the test images
+with ``ml/anomaly/anomaly.py``. The table gives the mean over the seeds per category and the mean of the
+categories, the foreground mask decision of ``auto`` and the images per second.
 
 Usage::
 
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.anomaly import auroc
+from continuous_learning.ml.anomaly.anomaly import auroc
 from continuous_learning.ml.runner import RUN_SCRIPT
 
 GOOD = "good"

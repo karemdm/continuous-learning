@@ -21,7 +21,7 @@ Parameters: `variant`, `resolution` (448 default; `ano-patchcore`: 256), `k` (1)
 `foreground_mask` (on), `features` (`ano-padim`, 100), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
 check set).
 
-**Levels, in words** (`ml/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
+**Levels, in words** (`ml/anomaly/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
 guarantee as in classification and for boxes. The out-of-sample answers are the leave-one-out scores of the Normal
 images and the scores of the images labelled with a defect class (never in the bank). **Likely abnormal** starts at
 the lowest score above the threshold from which the answers are at least 10 and two bounds reach 0.9:
@@ -47,7 +47,7 @@ threshold and no suggestion. There is no "Don't know": an image unlike everythin
 The score map is drawn on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped,
 never stretched per image.
 
-**Leave-one-out by physical part** (`ml/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
+**Leave-one-out by physical part** (`ml/anomaly/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
 every image of the same physical part, not only the image itself. The part is the import folder when the Normal
 images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
 near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`). The measure of the image AUROC and Compare resample
@@ -124,7 +124,7 @@ Measured by the core from standard prediction files, with the primary metric abo
 
 ### Comparing two versions
 
-Compare (`ml/compare_anomaly.py`) works on the images kept to measure that both versions scored: each version
+Compare (`ml/anomaly/compare_anomaly.py`) works on the images kept to measure that both versions scored: each version
 keeps the score of every such image (`reference_scores.json`, never shown). The difference is the image AUROC
 of B minus that of A, with a paired group bootstrap (the images of one physical part, as in the leave-one-out above, are drawn together,
 1000 resamples, fixed seed), and the verdict follows the rule of every type ([evaluation.md](evaluation.md#24-comparing-two-versions)):
@@ -143,14 +143,14 @@ with Learn. The learning uses the family, variant and parameters of the newest v
 
 ### Most useful first
 
-`ml/anomaly_order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of
+`ml/anomaly/anomaly_order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of
 the distance between the threshold and the median Normal score (reason `unsure`); an image whose global embedding
 is farther from every labelled Normal image than the Normal images are from each other comes first (`looks_new`,
 from 5 Normal images); the ranking is mixed in blocks with farthest-first variety on the global embeddings
 (`variety`, `ml/ranking.py`). Without a threshold the order is variety only. The images kept to measure never
 enter it.
 
-The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly_learn.py`), so
+The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly/anomaly_learn.py`), so
 the useful sort shows the default order. The offline replay `tools/eval/anomaly/order.py` labels rounds of 10
 images up to 100 with four orders (random, unsure, farthest first, the mix), 5 seeds, and measures the image
 AUROC on 50 images per set kept apart. The goal was at least 15% fewer labels than random order to reach the

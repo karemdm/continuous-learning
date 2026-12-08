@@ -17,9 +17,9 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml import anomaly_learn
-from continuous_learning.ml.anomaly import MIN_NORMAL, Levels, Threshold
-from continuous_learning.ml.anomaly_learn import (
+from continuous_learning.ml.anomaly import anomaly_learn
+from continuous_learning.ml.anomaly.anomaly import MIN_NORMAL, Levels, Threshold
+from continuous_learning.ml.anomaly.anomaly_learn import (
     BY_IMAGE,
     BY_NEAR_DUPLICATE,
     BY_PART,
@@ -43,7 +43,7 @@ from continuous_learning.ml.anomaly_learn import (
     share,
     submit_learn,
 )
-from continuous_learning.ml.compare_anomaly import read_reference_scores
+from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
 from continuous_learning.ml.components import Components
 from continuous_learning.ml.devices import DeviceProbe
 from continuous_learning.ml.families import Families
@@ -54,7 +54,7 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.projects.projects import Projects
 
-FAKE_ANOMALY = Path(__file__).parent / "fake_anomaly.py"
+FAKE_ANOMALY = Path(__file__).parents[1] / "fake_anomaly.py"
 TYPE = ANOMALY
 
 

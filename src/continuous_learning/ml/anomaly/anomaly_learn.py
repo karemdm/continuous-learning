@@ -14,23 +14,23 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
    near-duplicates: two views of one part look alike without being near-duplicates, so the bank of the other
    views would make its score low and the threshold and the levels too optimistic for a part never seen.
 3. **Measuring**: the worker ``predict`` scores the images nobody labelled (those kept to measure among them)
-   and the defect images; ``ml/anomaly.py`` chooses the threshold and the levels from the out-of-sample
-   answers, weighted by the share of defect images expected among the images to predict (estimated from
-   their scores, never from those kept to measure), and measures the image AUROC on the images kept to
-   measure, with the shares at the threshold (defects found, Normal images flagged) and their Wilson
-   intervals.
+   and the defect images; ``ml/anomaly/anomaly.py`` chooses the threshold and the levels from the
+   out-of-sample answers, weighted by the share of defect images expected among the images to predict
+   (estimated from their scores, never from those kept to measure), and measures the image AUROC on the
+   images kept to measure, with the shares at the threshold (defects found, Normal images flagged) and their
+   Wilson intervals.
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
-   the level of ``ml/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the version
-   (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no level and
-   no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A rejection
-   weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal" is suggested
-   Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts those images in
-   ``rejections``. A rejection is never an example: the bank is only the images a person labelled Normal, and
-   the measure reads the scores, never the suggestions. The version
-   also keeps the score of each image kept to measure (``reference_scores.json``, never shown), which Compare
-   reads (``ml/compare_anomaly.py``). The most useful order (``ml/anomaly_order.py``, on the global
-   embeddings the worker wrote with the scores, never with an image kept to measure) is kept only while
-   ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
+   the level of ``ml/anomaly/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the
+   version (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no
+   level and no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A
+   rejection weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal"
+   is suggested Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts
+   those images in ``rejections``. A rejection is never an example: the bank is only the images a person
+   labelled Normal, and the measure reads the scores, never the suggestions. The version also keeps the
+   score of each image kept to measure (``reference_scores.json``, never shown), which Compare reads
+   (``ml/anomaly/compare_anomaly.py``). The most useful order (``ml/anomaly/anomaly_order.py``, on the
+   global embeddings the worker wrote with the scores, never with an image kept to measure) is kept only
+   while ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
 
 The card (``models/m<N>/card.json``) has the artefact ``bank`` (``bank.npz``), the levels (cut points, the
 leave-one-out scores' median and threshold), the measure and the Normal images whose leave-one-out score is
@@ -58,7 +58,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly import (
+from continuous_learning.ml.anomaly.anomaly import (
     ABNORMAL,
     MIN_NORMAL,
     Levels,
@@ -67,8 +67,8 @@ from continuous_learning.ml.anomaly import (
     map_values,
     measure_auroc,
 )
-from continuous_learning.ml.anomaly_order import anomaly_order
-from continuous_learning.ml.compare_anomaly import write_reference_scores
+from continuous_learning.ml.anomaly.anomaly_order import anomaly_order
+from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.components import Component, Components, Variant
 from continuous_learning.ml.detect import licences_of
 from continuous_learning.ml.devices import AUTO, DeviceProbe, device_kind, resolve_device
@@ -498,9 +498,9 @@ def measure_anomaly(
         threshold: the threshold of the version (None: no shares).
 
     Returns:
-        ``measure_auroc`` (``ml/anomaly.py``) with, when measured and with a threshold, ``at_threshold``:
-        ``defects_found`` (defect images above it) and ``normal_flagged`` (Normal images above it), each a
-        ``share``.
+        ``measure_auroc`` (``ml/anomaly/anomaly.py``) with, when measured and with a threshold,
+        ``at_threshold``: ``defects_found`` (defect images above it) and ``normal_flagged`` (Normal images
+        above it), each a ``share``.
     """
     result = measure_auroc(scores, abnormal, groups)
     if result["status"] != MEASURED or threshold is None:
@@ -698,7 +698,7 @@ def order_of(
     near: Mapping[str, str],
     number: int,
 ) -> list[tuple[str, str | None]]:
-    """Give the most useful order of the images a version scored (``ml/anomaly_order.py``).
+    """Give the most useful order of the images a version scored (``ml/anomaly/anomaly_order.py``).
 
     Args:
         candidates: the images nobody labelled that are not kept to measure (the caller left those out).

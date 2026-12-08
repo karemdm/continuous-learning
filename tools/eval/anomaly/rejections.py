@@ -2,7 +2,7 @@
 
 A rejection says one thing about one image: "not this side here". This harness replays it on the sets
 encoded by ``tools/eval/anomaly/order.py encode`` with the app's own scoring (``ml/workers/_anomaly.py``),
-threshold and levels (``ml/anomaly.py``), suggestion (``anomaly_learn.guess_of``) and mask
+threshold and levels (``ml/anomaly/anomaly.py``), suggestion (``anomaly_learn.guess_of``) and mask
 (``review.side_rejections`` then ``review.apply_rejections``), and compares two ways of using a rejected
 "abnormal" in the next learning:
 
@@ -40,8 +40,8 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.labeling.classes.review import LIKELY, apply_rejections, side_rejections
-from continuous_learning.ml.anomaly import MIN_NORMAL, Levels
-from continuous_learning.ml.anomaly_learn import guess_of
+from continuous_learning.ml.anomaly.anomaly import MIN_NORMAL, Levels
+from continuous_learning.ml.anomaly.anomaly_learn import guess_of
 from tools.eval.anomaly.order import Bank, Encoded, levels_of, load, measure
 from tools.eval.classification.data import split_groups, write_table
 
