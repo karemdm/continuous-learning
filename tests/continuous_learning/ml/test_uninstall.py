@@ -166,10 +166,12 @@ def test_the_impact_counts_the_versions_and_the_current_ones(monkeypatch):
 
 
 def test_removing_ml_with_sam_installed_keeps_torch(tmp_path, managed, monkeypatch):
-    monkeypatch.setattr(uninstall, "follow_pip", FollowPip())
+    follow = FollowPip(ok())
+    monkeypatch.setattr(uninstall, "follow_pip", follow)
     devices = Devices(managed)
     result = run_uninstall(tmp_path, devices, "ml", Context())
-    assert result == {"extra": "ml", "cancelled": False, "removed": 0}
+    assert result == {"extra": "ml", "cancelled": False, "removed": 1}
+    assert follow.commands[0][-1] == "open-clip-torch"  # only what no other extra needs: not torch or timm
     assert read_state(env_dir(tmp_path)) == EnvState(("sam",), "cu126") and devices.refreshed == 1
 
 
