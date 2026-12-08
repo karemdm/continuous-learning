@@ -6,6 +6,10 @@ the classes (``inputs.class_map``: class of the boxes to class of the regions). 
 the images, reads the ``regions/<image id>.npz`` files it wrote and turns the connected components of each
 mapped class into boxes (``_derived.py``); the score of a box is the mean probability of its cells.
 
+With ``inputs.anomaly`` (``{median, threshold}``) the source is a version of an anomaly family instead: its
+``predict`` gets the images, writes ``anomaly/<image id>.npy`` (the patch map) and the worker puts each map on
+the scale of the version (0.5 at its threshold) and treats it as the one plane of the class ``abnormal``.
+
 - ``fit``: predicts the images of the dataset view, the validation and ``inputs.predict`` at once, then writes
   ``validation.boxes.jsonl``, ``support.boxes.jsonl`` (the dataset images: nothing was learned from them, so
   they are not scored without themselves) and ``boxes.jsonl``, and ``weights/derived.json`` (the parameters
@@ -25,6 +29,8 @@ import _derived
 import numpy as np
 
 REGIONS = "regions"
+ANOMALY_FOLDER = "anomaly"
+ABNORMAL = "abnormal"
 SOURCE_FOLDER = "source"
 WEIGHTS_FILE = "weights/derived.json"
 BOXES_FILE = "boxes.jsonl"
@@ -69,6 +75,7 @@ class Family:
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.class_map = {str(key): str(value) for key, value in (self.inputs.get("class_map") or {}).items()}
+        self.anomaly: dict[str, Any] | None = self.inputs.get("anomaly")
         self.threshold = float(self.params.get("region_threshold", 0.5))
         self.min_area = float(self.params.get("min_area", 0.001))
         self.morphology = str(self.params.get("morphology", "none"))
@@ -159,7 +166,11 @@ class Family:
             The ids of the images the source could not read.
         """
         spec = dict(self.inputs["source"])
-        spec["inputs"] = {**spec.get("inputs", {}), "predict": items}
+        if self.anomaly is None:
+            spec["inputs"] = {**spec.get("inputs", {}), "predict": items}
+        else:
+            images = [{"id": item["id"], "path": item["path"], "group": item["id"]} for item in items]
+            spec["inputs"] = {**spec.get("inputs", {}), "images": images}
         spec["out_dir"] = str(self.out_dir / SOURCE_FOLDER)
         result = load_source(spec).predict(session)
         return [str(name) for name in result.get("skipped") or []]
@@ -178,14 +189,49 @@ class Family:
         images = boxes = 0
         with (self.out_dir / name).open("w", encoding="utf-8") as out:
             for item in items:
-                path = self.out_dir / SOURCE_FOLDER / REGIONS / f"{item['id']}.npz"
+                path = self.map_path(str(item["id"]))
                 if not path.is_file():
                     continue
-                found = self.image_boxes(path)
+                found = self.anomaly_boxes(path) if self.anomaly is not None else self.image_boxes(path)
                 out.write(json.dumps({"image_id": item["id"], "boxes": found}) + "\n")
                 images += 1
                 boxes += len(found)
         return {"images": images, "boxes": boxes}
+
+    def map_path(self, image_id: str) -> Path:
+        """Give where the source wrote the map of an image.
+
+        Args:
+            image_id: the image.
+
+        Returns:
+            The ``.npz`` of a region source or the ``.npy`` of an anomaly source.
+        """
+        if self.anomaly is not None:
+            return self.out_dir / SOURCE_FOLDER / ANOMALY_FOLDER / f"{image_id}.npy"
+        return self.out_dir / SOURCE_FOLDER / REGIONS / f"{image_id}.npz"
+
+    def anomaly_boxes(self, path: Path) -> list[dict[str, Any]]:
+        """Give the boxes of one image from its anomaly map.
+
+        Args:
+            path: the ``.npy`` file of the source.
+
+        Returns:
+            ``[{class, bbox, score}]`` for every blob of the map above the region threshold, for each class of
+            the boxes paired with ``abnormal``.
+        """
+        scale = self.anomaly or {}
+        plane = _derived.anomaly_plane(
+            np.load(str(path)).astype(np.float32), float(scale["median"]), float(scale["threshold"])
+        )
+        blobs = _derived.plane_boxes(plane, self.threshold, self.min_area, self.morphology)
+        return [
+            {"class": target, "bbox": bbox, "score": score}
+            for target, source in self.class_map.items()
+            if target in self.classes and source == ABNORMAL
+            for bbox, score in blobs
+        ]
 
     def image_boxes(self, path: Path) -> list[dict[str, Any]]:
         """Give the boxes of one image from its region file.

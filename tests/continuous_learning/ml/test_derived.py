@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -16,11 +17,11 @@ from continuous_learning.projects.projects import Projects
 
 
 class Kit:
-    """A project with a type of boxes and one of segmentation, and the in-tree catalogue."""
+    """A project with a type of boxes, one of segmentation and one of anomaly, and the in-tree catalogue."""
 
     def __init__(self, workspace, probe) -> None:
         self.projects = Projects(workspace)
-        self.pid = self.projects.create("Parts", types=["detection", "segmentation"]).id
+        self.pid = self.projects.create("Parts", types=["detection", "segmentation", "anomaly"]).id
         self.classes = Classes(self.projects, lambda *_: 0)
         self.families = Families()
         self.dir = self.projects.path_of(self.pid)
@@ -42,7 +43,11 @@ class Kit:
         }
         write_card(self.dir, number, card)
 
-    def open(self, number=None, mapped=None):
+    def relax(self, family_id):
+        """Let a family run on a probe that has only numpy (its worker is not run here)."""
+        self.families.families[family_id] = replace(self.families.families[family_id], requires=())
+
+    def open(self, number=None, mapped=None, kind="segmentation"):
         return derived.open_source(
             self.projects.get(self.pid),
             self.dir,
@@ -53,6 +58,7 @@ class Kit:
             "cpu",
             number,
             mapped,
+            kind,
         )
 
 
@@ -154,6 +160,119 @@ def test_availability_gives_the_state_the_picker_reads(kit):
     kit.add_version(1)
     assert check(kit.projects.get(kit.pid), kit.dir, kit.families, "detection")["reason"] == "no_common_class"
     kit.add_classes("segmentation", "scratch")
+    assert check(kit.projects.get(kit.pid), kit.dir, kit.families, "detection") == {
+        "available": True,
+        "reason": None,
+        "model": 1,
+    }
+
+
+def add_anomaly_version(
+    kit, number, family="ano-anomalydino", median=0.1, threshold=0.5, files=("bank.npz",)
+):
+    folder = version_dir(kit.dir, number)
+    folder.mkdir(parents=True, exist_ok=True)
+    write_card(
+        kit.dir,
+        number,
+        {
+            "type": "anomaly",
+            "family": family,
+            "variant": "vits14",
+            "params": {"resolution": 224},
+            "artefact": {"kind": "bank", "files": list(files)},
+            "levels": {"threshold": threshold, "median": median},
+        },
+    )
+
+
+def test_an_anomaly_source_pairs_only_a_defect_class_with_a_namesake_and_never_the_normal_class(kit):
+    boxes = kit.add_classes("detection", "Normal", "Defect", "Scratch")
+    project = kit.projects.get(kit.pid)
+    assert derived.class_map(project, "detection", "anomaly") == {boxes[1]: derived.ABNORMAL}
+    assert derived.class_map(project, "detection") == {}
+
+
+def test_a_version_of_an_anomaly_family_is_usable_with_a_threshold_and_an_artefact(kit):
+    add_anomaly_version(kit, 1)
+    add_anomaly_version(kit, 2, files=())
+    add_anomaly_version(kit, 3, threshold=None)
+    add_anomaly_version(kit, 4, family="cls-memory-dinov2")
+    assert derived.latest_region_version(kit.dir, kit.families, "anomaly") == 1
+    write_current(kit.dir, "anomaly", 1)
+    assert derived.latest_region_version(kit.dir, kit.families, "anomaly") == 1
+    assert derived.latest_region_version(kit.dir, kit.families) is None
+
+
+def test_the_kind_of_source_is_what_was_recorded_then_asked_then_the_one_that_exists(kit):
+    check = derived.kind_of_source
+    assert (
+        check(kit.dir, kit.families, "auto") == "segmentation"
+    )  # nothing exists: regions, which will say so
+    add_anomaly_version(kit, 1)
+    assert check(kit.dir, kit.families, "auto") == "anomaly"
+    assert check(kit.dir, kit.families, "regions") == "segmentation"
+    kit.add_version(2)
+    assert check(kit.dir, kit.families, "auto") == "segmentation"
+    assert check(kit.dir, kit.families, "anomaly") == "anomaly"
+    assert check(kit.dir, kit.families, "regions", "anomaly") == "anomaly"
+    assert check(kit.dir, kit.families, "anomaly", "segmentation") == "segmentation"
+
+
+def test_an_anomaly_source_describes_its_plane_scale_and_networks(kit):
+    kit.relax("ano-anomalydino")
+    boxes = kit.add_classes("detection", "Defect")
+    add_anomaly_version(kit, 1, median=0.2, threshold=0.6)
+    source = kit.open(kind="anomaly")
+    assert source.kind == "anomaly" and source.scale == (0.2, 0.6) and source.classes == ["abnormal"]
+    assert source.class_map == {boxes[0]: "abnormal"}
+    assert source.weights == version_dir(kit.dir, 1) / "bank.npz"
+    assert [component.id for component, _ in source.parts] == ["dinov2"]
+    assert source.describe() == {
+        "type": "anomaly",
+        "model": 1,
+        "family": "ano-anomalydino",
+        "variant": "vits14",
+        "class_map": {boxes[0]: "abnormal"},
+    }
+
+
+def test_the_networks_of_an_anomaly_source_include_the_extra_files_of_its_variant(kit):
+    family = kit.families.get("ano-efficientad")
+    variant = family.variants[0]
+    parts = derived.source_parts(Components(), family, variant)
+    assert [component.id for component, _ in parts] == ["efficientad", "imagenette"]
+    assert (
+        derived.source_parts(Components(), kit.families.get("det-derived-regions"), {"id": "components"})
+        == ()
+    )
+
+
+def test_an_anomaly_source_without_a_namesake_or_a_version_gives_the_reason(kit):
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.open(kind="anomaly")
+    assert error.value.params["reason"] == derived.NO_VERSION
+    kit.add_classes("detection", "Scratch")
+    add_anomaly_version(kit, 1)
+    with pytest.raises(DerivedSourceMissing) as error:
+        kit.open(kind="anomaly")
+    assert error.value.params["reason"] == derived.NO_COMMON_CLASS
+
+
+def test_a_card_that_follows_an_anomaly_version_is_stale_when_a_newer_one_exists(kit):
+    add_anomaly_version(kit, 1)
+    card = {"source": {"type": "anomaly", "model": 1}}
+    assert not derived.stale(kit.dir, kit.families, card)
+    add_anomaly_version(kit, 2)
+    assert derived.stale(kit.dir, kit.families, card)
+    kit.add_version(5)  # a region version does not change what an anomaly card follows
+    assert not derived.stale(kit.dir, kit.families, {"source": {"type": "anomaly", "model": 2}})
+
+
+def test_availability_counts_an_anomaly_version_too(kit):
+    check = derived.availability
+    kit.add_classes("detection", "Defect")
+    add_anomaly_version(kit, 1)
     assert check(kit.projects.get(kit.pid), kit.dir, kit.families, "detection") == {
         "available": True,
         "reason": None,

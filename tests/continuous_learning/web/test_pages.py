@@ -5087,3 +5087,13 @@ def test_the_picker_line_of_a_family_that_compares_the_images_with_each_other_sa
             "ui.models.picker.line.pool"
         ]
     )
+
+
+def test_a_version_that_follows_an_anomaly_version_says_so():
+    card = read_static("js", "components", "version-card.js")
+    assert 'card.source.type === "anomaly" ? "ui.models.versions.follows_anomaly"' in card
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        assert "{model}" in words["ui.models.versions.follows_anomaly"]

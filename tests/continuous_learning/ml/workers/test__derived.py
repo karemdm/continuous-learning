@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from continuous_learning.ml.workers import _derived as derived
 
@@ -53,3 +54,15 @@ def test_a_blob_under_the_minimum_area_is_left_out():
 
 def test_cells_below_the_threshold_make_no_box():
     assert derived.plane_boxes(np.full((4, 4), 0.4, dtype=np.float32), 0.5, 0.0, "none") == []
+
+
+def test_an_anomaly_map_is_put_on_the_scale_of_its_version_with_the_threshold_at_half():
+    values = np.array([0.1, 0.3, 0.5, 0.9, 2.0], dtype=np.float32)
+    plane = derived.anomaly_plane(values, 0.1, 0.5)
+    assert plane.tolist() == pytest.approx([0.0, 0.25, 0.5, 1.0, 1.0])
+    assert plane.dtype == np.float32
+
+
+def test_a_threshold_not_above_the_median_splits_the_map_at_the_median():
+    values = np.array([0.1, 0.2, 0.9], dtype=np.float32)
+    assert derived.anomaly_plane(values, 0.2, 0.2).tolist() == [0.0, 0.0, 1.0]
