@@ -25,7 +25,7 @@ the application: what it does, how it is built, the models it uses and how to wo
 | Boxes | Draw, select, move, resize and delete boxes with the mouse or with the keyboard alone; undo and redo; autosave; mark an image complete or a class "not here" so the model learns what is background | available for detection |
 | Polygons and brush | Own annotation editor for segmentation: draw polygons with holes and snapping; paint and erase masks with a sized brush, fill holes or inside an outline, keyboard pen and phone ring; undo and autosave; masks saved as 1-bit PNG at the size of the image | available for segmentation |
 | Polygons and masks from other tools | Export polygons and masks to COCO (polygons and run-length), YOLO-seg, CVAT XML or mask PNG from the same Export menu; importing an export gives the same pixels | available for segmentation |
-| Click-to-segment | Click on an object and SAM 2.1 (`int-sam21`, or MobileSAM as the fast mode, `int-mobilesam`) proposes its mask: positive and negative clicks or a box, three candidates to choose from, accept or discard; the image is encoded once and the next one ahead; a +/- toggle on a phone | available for segmentation |
+| Click-to-segment | Click on an object and SAM 2.1 (`int-sam21`, MobileSAM as the fast mode, `int-mobilesam`, or SAM-HQ for fine edges, `int-samhq`) proposes its mask: positive and negative clicks or a box, three candidates to choose from, accept or discard; the image is encoded once and the next one ahead; a +/- toggle on a phone | available for segmentation |
 | Boxes from regions | A project that already has a region model gets boxes for its blobs with no new network: the connected pieces of each class map become boxes (`det-derived-regions`); region threshold, minimum area and clean-up; the version records its source and is marked stale when the source changes | available for detection |
 | Detection by example | Find boxes from a few drawn ones with no training: SAM 2.1 and DINOv2 (`det-matching-ntt`) or OWLv2 (`det-matching-owlv2`, experimental); thresholds and the Likely level are calibrated on the examples; learns again on its own after enough new images | available for detection |
 | Regions by example | The class of each pixel from a few masks, without training the network: DINOv2 describes every patch and a small head learns the classes (`sem-memory-dense`); a threshold per class chosen on the examples; good for stains, corrosion and opacities | available for segmentation |
@@ -56,6 +56,7 @@ Then, with the environment active:
 pip install .            # from a checkout
 pip install ".[ml]"      # adds torch and timm, for the models
 pip install ".[sam]"     # adds SAM 2.1, for Detection by example with SAM 2.1 + DINOv2 (needs git)
+pip install ".[samhq]"   # adds SAM-HQ, for Click-to-segment with fine edges (int-samhq)
 pip install ".[owl]"     # adds transformers, for Detection by example with OWLv2 (experimental)
 pip install ".[rfdetr]"  # adds transformers and scipy, for fine-tuning with RF-DETR (experimental)
 pip install ".[maskrcnn]" # adds torchvision, for fine-tuning objects with Mask R-CNN (experimental)

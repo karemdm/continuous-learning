@@ -1,0 +1,106 @@
+{
+  "manifest_version": 1,
+  "id": "int-samhq",
+  "family_version": 1,
+  "functionality": "interactive",
+  "approach": "none",
+  "name": {
+    "pt": "Clique para segmentar, bordas finas (SAM-HQ)",
+    "en": "Click-to-segment, fine edges (SAM-HQ)"
+  },
+  "summary": {
+    "pt": "O mesmo clique ou caixa do SAM, com um token de alta qualidade que afia a mask em estruturas finas e bordas (fios, contornos, peças pequenas): o decoder devolve a melhor mask. A imagem é calculada uma vez e cada clique só roda o decoder. É uma ferramenta, não um modelo: cada mask aceita é sua e nenhuma versão é criada.",
+    "en": "The same click or box as SAM, with a high-quality output token that sharpens the mask on thin structures and fine edges (wires, outlines, small parts): the decoder returns its best mask. The image is computed once and each click only runs the decoder. A tool, not a model: every mask you accept is yours and no version is made."
+  },
+  "extra": "samhq",
+  "requires": [
+    "torch",
+    "segment_anything_hq"
+  ],
+  "components": [
+    "samhq"
+  ],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/SysCV/sam-hq",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "none"
+    ],
+    "min_per_class": 0,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "instance_masks"
+  ],
+  "operations": {
+    "encode": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "decode": {
+      "where": "worker",
+      "lane": "light"
+    }
+  },
+  "artefact": "none",
+  "variants": [
+    {
+      "id": "tiny",
+      "label": "Light HQ-SAM (ViT-Tiny)",
+      "params_m": 10.6,
+      "component_variants": [
+        "samhq:tiny"
+      ],
+      "default_for": [
+        "cpu"
+      ]
+    },
+    {
+      "id": "base",
+      "label": "HQ-SAM ViT-B",
+      "params_m": 94.8,
+      "component_variants": [
+        "samhq:base"
+      ],
+      "default_for": [
+        "cuda",
+        "mps"
+      ]
+    },
+    {
+      "id": "large",
+      "label": "HQ-SAM ViT-L",
+      "params_m": 313.7,
+      "component_variants": [
+        "samhq:large"
+      ]
+    },
+    {
+      "id": "huge",
+      "label": "HQ-SAM ViT-H",
+      "params_m": 642.7,
+      "component_variants": [
+        "samhq:huge"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {}
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "worker": "../../workers/sam.py"
+}

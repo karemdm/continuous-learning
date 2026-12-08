@@ -190,6 +190,16 @@ def test_the_fast_mode_bench_runs_mobilesam_and_records_its_own_family(tmp_path,
     assert measured(tmp_path, "int-sam21:tiny:cpu") is None
 
 
+def test_the_fine_edges_bench_runs_samhq_and_records_its_own_family(tmp_path, devices):
+    components = sam_catalogue(tmp_path / "c", "samhq")
+    result = run_interactive_bench(
+        tmp_path, components, devices, "cpu", 1, limits=FAST, test={"fake": True}, family="int-samhq"
+    )
+    assert (result["family"], result["variant"]) == ("int-samhq", "tiny")
+    assert measured(tmp_path, "int-samhq:tiny:cpu") == result
+    assert measured(tmp_path, "int-sam21:tiny:cpu") is None
+
+
 def test_the_interactive_bench_refuses_a_family_that_is_not_click_to_segment(tmp_path, devices):
     with pytest.raises(ComponentNotFound):
         run_interactive_bench(tmp_path, sam_catalogue(tmp_path / "c"), devices, family="det-matching-ntt")

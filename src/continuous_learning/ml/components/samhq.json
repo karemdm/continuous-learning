@@ -1,0 +1,142 @@
+{
+  "component_version": 1,
+  "id": "samhq",
+  "kind": "segmenter",
+  "name": {
+    "pt": "SAM-HQ",
+    "en": "SAM-HQ"
+  },
+  "extra": "samhq",
+  "requires": [
+    "torch",
+    "segment_anything_hq"
+  ],
+  "worker": "../workers/sam.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://github.com/SysCV/sam-hq",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "pad",
+    "interpolation": "bilinear",
+    "size": 1024,
+    "sizes": [
+      1024
+    ],
+    "multiple_of": 16,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "features",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "tiny",
+      "alias": "hq-sam-t",
+      "label": "Light HQ-SAM (ViT-Tiny)",
+      "model": "vit_tiny",
+      "dim": 256,
+      "params_m": 10.6,
+      "default_for": [
+        "cpu"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 2,
+        "cuda": 8
+      },
+      "weights": {
+        "file": "sam_hq_vit_tiny.pth",
+        "repo": "lkeab/hq-sam",
+        "revision": "09b02a333b37772133eff3997bdba997867374b7",
+        "sha256": "0f32c075ccdd870ae54db2f7630e7a0878ede5a2b06d05d6fe02c65a82fb7196",
+        "bytes": 42526881,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "base",
+      "alias": "hq-sam-b",
+      "label": "HQ-SAM ViT-B",
+      "model": "vit_b",
+      "dim": 256,
+      "params_m": 94.8,
+      "default_for": [
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 4
+      },
+      "weights": {
+        "file": "sam_hq_vit_b.pth",
+        "repo": "lkeab/hq-sam",
+        "revision": "09b02a333b37772133eff3997bdba997867374b7",
+        "sha256": "14a9d662cd6f5a9c2dba6d40ab0058d88d287e4a18fd6fdc6ad5fb1a3fdeaa57",
+        "bytes": 379335069,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "large",
+      "alias": "hq-sam-l",
+      "label": "HQ-SAM ViT-L",
+      "model": "vit_l",
+      "dim": 256,
+      "params_m": 313.7,
+      "default_for": [],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 2
+      },
+      "weights": {
+        "file": "sam_hq_vit_l.pth",
+        "repo": "lkeab/hq-sam",
+        "revision": "09b02a333b37772133eff3997bdba997867374b7",
+        "sha256": "e1a6c385d62bf005ded91a54d5ec55c985cfc4103ef89c08d90f39f04934c343",
+        "bytes": 1254865805,
+        "licence": "Apache-2.0"
+      }
+    },
+    {
+      "id": "huge",
+      "alias": "hq-sam-h",
+      "label": "HQ-SAM ViT-H",
+      "model": "vit_h",
+      "dim": 256,
+      "params_m": 642.7,
+      "default_for": [],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 1
+      },
+      "weights": {
+        "file": "sam_hq_vit_h.pth",
+        "repo": "lkeab/hq-sam",
+        "revision": "09b02a333b37772133eff3997bdba997867374b7",
+        "sha256": "a7ac14a085326d9fa6199c8c698c4f0e7280afdbb974d2c4660ec60877b45e35",
+        "bytes": 2570940653,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}

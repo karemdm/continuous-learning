@@ -205,6 +205,8 @@ def test_the_worker_picks_the_network_of_the_component_in_the_spec():
     mobile = sam.real_adapter({"component": {"id": "mobilesam", "model": "vit_t"}})
     assert type(mobile).__name__ == "MobileSamAdapter" and mobile.model_type == "vit_t"
     assert type(sam.real_adapter({"component": {"id": "sam21", "model": "m"}})).__name__ == "Sam2Adapter"
+    hq = sam.real_adapter({"component": {"id": "samhq", "model": "vit_tiny"}})
+    assert type(hq).__name__ == "SamHqAdapter" and hq.config == "vit_tiny"
 
 
 def test_the_mobilesam_worker_keeps_the_contract_on_the_fake_network(tmp_path, picture):

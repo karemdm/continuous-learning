@@ -1200,7 +1200,7 @@ network; loading the network is reported apart) and the peak resident memory of 
 detection family instead (20 images by default): its worker runs `predict` with the networks of the default
 variant for the device, without the region cache and against references with no exemplar, so the figure is
 the cost of the regions of a new image (SAM 2.1 automatic masks and DINOv2 tokens pooled per mask); it is
-recorded under `<family>:<variant>:<device>`. `--family int-sam21` (or `int-mobilesam`) measures click-to-segment: the SAM 2.1 or MobileSAM
+recorded under `<family>:<variant>:<device>`. `--family int-sam21` (or `int-mobilesam`, `int-samhq`) measures click-to-segment: the SAM 2.1 or MobileSAM
 encoder per image (the time the annotation view announces while an image is prepared), the decoder per click
 (five random clicks per image) and, when the images have one mask next to them, the clicks a simulated person
 needs to reach IoU 0.9 (each click on the middle of the largest error).

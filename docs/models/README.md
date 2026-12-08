@@ -32,7 +32,7 @@ that use the same component at the same preprocessing share one cache.
 
 Every family below has a manifest and a worker and can be used in the application. Those marked experimental
 (`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
-table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `pe`, `convnext`, `efficientnet`, `sam21`, `owlv2`,
+table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `pe`, `convnext`, `efficientnet`, `sam21`, `samhq`, `owlv2`,
 `rfdetr`, `dfine`) with their consented weights download.
 
 - Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-pe` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2, Perception Encoder Core or
@@ -45,7 +45,7 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches) and `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
-- Helper: `int-sam21` and `int-mobilesam` (click-to-segment with SAM 2.1, or MobileSAM as the fast mode, [interactive.md](interactive.md#click-to-segment-int-sam21)).
+- Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
   predicts boxes around the mean box of each class, and `fake-instance` and `fake-semantic`, which do the same for
   the masks and regions of segmentation.
@@ -82,6 +82,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
 | Interactive | none | click-to-segment with SAM 2.1 (`int-sam21`) | Apache-2.0 | good | Hiera-S on GPU, Hiera-T on CPU | available |
+| Interactive | none | click-to-segment for fine edges with SAM-HQ (`int-samhq`) | Apache-2.0 code and weights | good | Light HQ-SAM (ViT-Tiny) on CPU, ViT-B on GPU | available (experimental) |
 | Interactive | none | click-to-segment in fast mode with MobileSAM (`int-mobilesam`) | Apache-2.0 code, MIT weights | good | TinyViT-5M | available |
 
 Never integrated: DINOv2 XRay-DINO and Cell-DINO weights (FAIR Noncommercial), cloud-only detectors (DINO-X, T-Rex2,
@@ -218,7 +219,7 @@ src/continuous_learning/ml/
 | `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever, equal to the folder name. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int`; `fake` is reserved for test families |
 | `name`, `summary` | Texts in pt and en carried by the manifest, so a family brings its own texts |
 | `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
-| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `owl`, `anomalib`, `segtrain`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `owl`, `anomalib`, `segtrain`, `samhq`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
 | `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
 | `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
 | `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |
