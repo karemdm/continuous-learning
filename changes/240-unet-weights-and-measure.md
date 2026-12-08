@@ -1,0 +1,1 @@
+- U-Net fine-tuning finds the weights of its encoder again, and the top tile, the note and the column of a segmentation run name its own measure (mIoU or mask mAP50).

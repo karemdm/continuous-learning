@@ -33,11 +33,11 @@
   },
   "artefact": "weights",
   "variants": [
-    {"id": "resnet18", "label": "U-Net ResNet-18", "params_m": 14.3, "component_variant": "resnet:r18",
+    {"id": "resnet18", "label": "U-Net ResNet-18", "params_m": 14.3, "component_variants": ["resnet:r18"],
      "default_for": ["cpu"]},
-    {"id": "resnet34", "label": "U-Net ResNet-34", "params_m": 24.4, "component_variant": "resnet:r34",
+    {"id": "resnet34", "label": "U-Net ResNet-34", "params_m": 24.4, "component_variants": ["resnet:r34"],
      "default_for": ["cuda", "mps"]},
-    {"id": "efficientnet-b0", "label": "U-Net EfficientNet-B0", "params_m": 6.3, "component_variant": "efficientnet:b0"}
+    {"id": "efficientnet-b0", "label": "U-Net EfficientNet-B0", "params_m": 6.3, "component_variants": ["efficientnet:b0"]}
   ],
   "params": {
     "type": "object",
