@@ -81,6 +81,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Anomaly | normal_only | PaDiM (Gaussian per position on ResNet-18 or WideResNet-50-2; `ano-padim`) | Apache-2.0 (WideResNet-50-2: BSD-3-Clause; ImageNet-1k) | good | aligned images, light baseline | available |
 | Anomaly | normal_only | EfficientAD S or M (student trained against a frozen teacher, plus an autoencoder; `ano-efficientad`) | Apache-2.0 (teacher distilled from an ImageNet network; Imagenette penalty images) | slow, warned | trained per project, fast per image | available |
 | Anomaly | normal_only | WinCLIP (CLIP windows against prompts, optional few-shot bank; `ano-winclip`) | Apache-2.0 (OpenCLIP weights MIT) | good | works with no Normal image, experimental | available (experimental) |
+| Anomaly | normal_only | Dinomaly (frozen DINOv2 with registers and a trained decoder; `ano-dinomaly`) | Apache-2.0 | slow, warned | many Normal images, experimental | available (experimental) |
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |

@@ -381,6 +381,20 @@ def test_the_in_tree_openclip_is_a_pinned_safetensors_file_of_its_own_extra():
     assert component.size_of(None) == 224
 
 
+def test_the_in_tree_dinov2_with_registers_is_pinned_and_has_the_sizes_of_dinomaly():
+    component = load_component(COMPONENTS_DIR / "dinov2reg.json")
+    assert (
+        component.default_variant("cpu").id == "vits14" and component.default_variant("cuda").id == "vitb14"
+    )
+    for variant in component.variants:
+        assert "reg4_dinov2" in variant.model and variant.weights is not None
+        assert variant.weights.licence == "Apache-2.0" and len(variant.weights.sha256) == 64
+        assert len(variant.weights.revision) == 40
+    assert component.size_of(None) == 224 and component.size_of(448) == 448
+    with pytest.raises(ValueError):
+        component.size_of(336)
+
+
 def test_a_file_that_is_not_an_object_or_not_json_is_refused(tmp_path):
     with pytest.raises(ComponentError):
         validate_component([], tmp_path / "x.json")

@@ -354,6 +354,21 @@ def test_the_winclip_family_works_from_prompts_and_needs_no_normal_image():
     assert resolve_params(family, {"shots": 0}, "cuda")["shots"] == 0
 
 
+def test_the_dinomaly_family_trains_a_decoder_on_a_dinov2_with_registers():
+    family = load_manifest(FAMILIES_DIR / "ano-dinomaly")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert (
+        family.components == ("dinov2reg",) and family.group == "dino" and family.maturity == "experimental"
+    )
+    assert family.devices["cpu"] == "slow" and family.needs["min_per_class"] == 10
+    assert [(item["id"], item["component_variant"]) for item in family.variants] == [
+        ("vits14", "dinov2reg:vits14"),
+        ("vitb14", "dinov2reg:vitb14"),
+    ]
+    assert resolve_params(family, {}, "cpu") == {"resolution": 224, "steps": 1500}
+    assert family.worker.name == "dinomaly.py"
+
+
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
     family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")
