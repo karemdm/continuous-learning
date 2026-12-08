@@ -12,15 +12,19 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.data.importing.labeled_csv import CsvScan, check_csv, scan_csv
-from continuous_learning.data.importing.labeled_folder import MAX_LEVEL, FolderScan, scan_folder
-from continuous_learning.data.importing.labeled_import import (
+from continuous_learning.data.importing.classification.labeled_csv import CsvScan, check_csv, scan_csv
+from continuous_learning.data.importing.classification.labeled_folder import (
+    MAX_LEVEL,
+    FolderScan,
+    scan_folder,
+)
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_plan import (
     REPLACE,
     ClassChoice,
     Preview,
     PreviewGroup,
     build_preview,
-    submit_import_labeled,
 )
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS
 from continuous_learning.data.media.image_collect import check_folder

@@ -1,9 +1,6 @@
 {
   "file": [
     "core/errors.py",
-    "data/importing/box_import.py",
-    "data/importing/labeled_import.py",
-    "data/importing/shape_import.py",
     "ml/anomaly_learn.py",
     "ml/detect.py",
     "ml/finetune.py",

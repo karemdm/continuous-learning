@@ -1,0 +1,406 @@
+"""Planning the import of a labelled dataset: what was scanned, the preview, the choices and the plan."""
+
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
+
+from continuous_learning.data.importing.classification.labeled_names import (
+    EXISTING,
+    NEW,
+    NO_CLASS,
+    UNLABELED,
+    Suggestion,
+    normalize_name,
+    shared_prefix,
+    strip_prefix,
+    suggest_class,
+)
+from continuous_learning.data.importing.reference_split import (
+    DEFAULT_PER_CLASS,
+    TEACH_ALL,
+)
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
+from continuous_learning.labeling.classes.filters import (
+    ensure_box_type,
+    ensure_image_class_type,
+    ensure_shape_type,
+)
+from continuous_learning.projects.classes import Classes, find
+from continuous_learning.projects.projects import (
+    CLASSIFICATION,
+    ProjectClass,
+    clean_name,
+    name_key,
+    require_type,
+)
+
+KEEP = "keep"
+
+
+REPLACE = "replace"
+
+
+CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
+
+
+MISSING_KEPT = 200
+
+
+@dataclass(frozen=True)
+class Scan:
+    """What a reader found: the files to import and the class name of each.
+
+    Attributes:
+        candidates: the files, in a stable order (masks next to photos are among them; the import pairs them).
+        keys: for each candidate, the class name found for it (a folder name or a CSV cell), or None when
+            there is none (a file too near the root, an empty cell).
+        ignored: files left out by the reader because they are not images (counted only).
+        missing: names of the files a CSV listed that were not found (empty for a folder).
+    """
+
+    candidates: list[Candidate]
+    keys: list[str | None]
+    ignored: int = 0
+    missing: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class PreviewGroup:
+    """One name found, with what it holds.
+
+    Attributes:
+        name: the name as first found (a folder or a CSV cell).
+        label: the name without the common prefix when the person asked to strip it, else the name.
+        images: images with this name (masks kept with a photo are not counted).
+        masks: masks that go with them.
+        example: the file name of the first image, to recognise the group.
+        suggestion: the proposed mapping.
+    """
+
+    name: str
+    label: str
+    images: int
+    masks: int
+    example: str
+    suggestion: Suggestion
+
+
+@dataclass(frozen=True)
+class Preview:
+    """The dry run of an import with classes.
+
+    Attributes:
+        groups: the names found, in the order of first appearance.
+        unclassified: files with no class name (they would not be imported).
+        total_images: images in all groups.
+        total_masks: masks in all groups.
+        prefix: the prefix shared by every name (``MT_``), or None; only a suggestion.
+        strip_prefix: True when the suggestions were made with the prefix removed.
+        ignored: files left out by the reader because they are not images.
+        missing: the CSV files not found, up to ``MISSING_KEPT``.
+        missing_count: how many were not found.
+        masks_unsure: files named like the mask of a photo that the import will not keep as masks (not a mask
+            by content, another size, several possible photos): they count as images, as in the result.
+    """
+
+    groups: list[PreviewGroup]
+    unclassified: int
+    total_images: int
+    total_masks: int
+    prefix: str | None
+    strip_prefix: bool
+    ignored: int
+    missing: list[str]
+    missing_count: int
+    masks_unsure: int = 0
+
+
+@dataclass(frozen=True)
+class ClassChoice:
+    """What to do with one name found.
+
+    Attributes:
+        name: the name as found (matched ignoring case and accents).
+        action: ``existing``, ``new``, ``ignore`` or ``unlabeled`` (import the images with no label).
+        class_id: the class, for ``existing``.
+        new_name: the name of the class to create, for ``new`` (default: ``name``).
+    """
+
+    name: str
+    action: str
+    class_id: str | None = None
+    new_name: str | None = None
+
+
+@dataclass(frozen=True)
+class Resolved:
+    """The choices turned into classes (the new ones created).
+
+    Attributes:
+        by_name: normalized name found -> class id, ``NO_CLASS`` to import without a label, or None when it
+            is ignored.
+        created: the names of the classes created.
+        annotation_type: the annotation type the classes belong to.
+    """
+
+    by_name: dict[str, str | None]
+    created: tuple[str, ...]
+    annotation_type: str = CLASSIFICATION
+
+
+@dataclass(frozen=True)
+class LabeledPlan:
+    """The files to import and the class of each, ready for the job.
+
+    Attributes:
+        candidates: the files of the names that were not ignored.
+        class_ids: the class id of each candidate (``NO_CLASS`` to import it with no label).
+        ignored: non-image files the reader left out.
+        skipped: files not imported because they have no class name or their name is ignored.
+        missing: CSV files not found.
+        replace_existing: True to replace a different class an image already has.
+        detect_masks: keep masks with their photos.
+        created: names of the classes created for this import.
+        annotation_type: the annotation type the classes and labels belong to.
+        purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw of the images that teach.
+    """
+
+    candidates: list[Candidate]
+    class_ids: list[str]
+    ignored: int
+    skipped: int
+    missing: list[str]
+    replace_existing: bool
+    detect_masks: bool
+    created: tuple[str, ...]
+    annotation_type: str = CLASSIFICATION
+    purpose: str = TEACH_ALL
+    per_class: int = DEFAULT_PER_CLASS
+    seed: int = 0
+
+
+@dataclass
+class _Tally:
+    """A name being counted.
+
+    Attributes:
+        name: the name as first found.
+        images: images counted.
+        masks: masks counted.
+        example: file name of the first image.
+    """
+
+    name: str
+    images: int = 0
+    masks: int = 0
+    example: str = ""
+
+
+def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
+    """Count the images and masks of each name.
+
+    Args:
+        scan: what the reader found.
+        pairs: the masks paired with photos.
+
+    Returns:
+        The tallies by normalized name (in order of first appearance) and the files with no name that are not
+        masks of a photo.
+    """
+    tallies: dict[str, _Tally] = {}
+    unclassified = 0
+    for position, key in enumerate(scan.keys):
+        is_mask = position in pairs.masks
+        if key is None:
+            unclassified += 0 if is_mask else 1
+            continue
+        entry = tallies.setdefault(normalize_name(key), _Tally(key))
+        if is_mask:
+            entry.masks += 1
+            continue
+        entry.images += 1
+        entry.example = entry.example or scan.candidates[position].name
+    return tallies, unclassified
+
+
+def build_preview(
+    scan: Scan, classes: Sequence[ProjectClass], detect_masks: bool, use_prefix: bool = False
+) -> Preview:
+    """Make the dry run of an import with classes: nothing is copied or hashed.
+
+    The masks are paired by name and then checked by content, as the import does (``confirm_pairs``), so the
+    counts of the preview are the ones of the result. The check reads each mask once (cached).
+
+    Args:
+        scan: what the reader found.
+        classes: the classes of the project.
+        detect_masks: count masks that go with a photo apart from the images.
+        use_prefix: make the suggestions with the shared prefix removed from the names.
+
+    Returns:
+        The preview.
+    """
+    pairs, unsure = Pairs(), 0
+    if detect_masks:
+        found = find_pairs([(item.group, item.name) for item in scan.candidates])
+        pairs, unsure = confirm_pairs(found, [item.path for item in scan.candidates])
+        unsure += len(found.ambiguous)
+    tallies, unclassified = _tally(scan, pairs)
+    prefix = shared_prefix([entry.name for entry in tallies.values()])
+    groups = []
+    for entry in tallies.values():
+        label = strip_prefix(entry.name, prefix) if use_prefix else entry.name
+        groups.append(
+            PreviewGroup(
+                entry.name,
+                label,
+                entry.images,
+                entry.masks,
+                entry.example,
+                suggest_class(classes, entry.name, label),
+            )
+        )
+    return Preview(
+        groups=groups,
+        unclassified=unclassified,
+        total_images=sum(item.images for item in groups),
+        total_masks=sum(item.masks for item in groups),
+        prefix=prefix,
+        strip_prefix=use_prefix and prefix is not None,
+        ignored=scan.ignored,
+        missing=scan.missing[:MISSING_KEPT],
+        missing_count=len(scan.missing),
+        masks_unsure=unsure,
+    )
+
+
+def resolve_choices(
+    classes: Classes,
+    project_id: str,
+    choices: Sequence[ClassChoice],
+    found: Collection[str] | None = None,
+    annotation_type: str = CLASSIFICATION,
+    boxes: bool = False,
+    shapes: bool = False,
+) -> Resolved:
+    """Turn the choices into classes: validate all of them, then create the new classes.
+
+    A new class whose name an existing class already has (ignoring case) uses that class; two choices that
+    create the same name create it once. Nothing is created when any choice is not valid.
+
+    Args:
+        classes: the classes of the workspace.
+        project_id: the project id.
+        choices: the choices, one per name found.
+        found: the normalized names the scan found; a choice for any other name is left out (its class is not
+            created), None to keep every choice.
+        annotation_type: the annotation type whose classes are matched and created.
+        boxes: True when the annotation type is one of boxes (``detection``), whose classes name the boxes
+            instead of the whole image.
+        shapes: True when the annotation type is one of polygons and masks (a segmentation type).
+
+    Returns:
+        The class of each name (None for an ignored one) and the names of the classes created.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, with
+            ``boxes``, is not a set of boxes; with ``shapes``, a set of polygons and masks).
+        ClassNotFound: if an ``existing`` choice names a class the annotation type does not have (or names
+            none).
+        NameEmpty: if a new class has an empty name.
+        NameTooLong: if a new class has a name that is too long.
+    """
+    project = classes.projects.get(project_id)
+    require_type(project, annotation_type)
+    if shapes:
+        ensure_shape_type(annotation_type)
+    elif boxes:
+        ensure_box_type(annotation_type)
+    else:
+        ensure_image_class_type(annotation_type)
+    wanted: dict[str, str] = {}
+    for choice in choices:
+        if choice.action == EXISTING:
+            find(project, choice.class_id or "", annotation_type)
+        elif choice.action == NEW:
+            clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
+            if found is None or normalize_name(choice.name) in found:
+                wanted.setdefault(name_key(clean), clean)
+    known = {name_key(item.name): item.id for item in project.classes_of(annotation_type)}
+    created: list[str] = []
+    for folded, name in wanted.items():
+        if folded not in known:
+            known[folded] = classes.add(project_id, name, annotation_type=annotation_type).id
+            created.append(name)
+    by_name: dict[str, str | None] = {}
+    for choice in choices:
+        if choice.action == NEW and found is not None and normalize_name(choice.name) not in found:
+            continue
+        if choice.action == EXISTING:
+            by_name[normalize_name(choice.name)] = choice.class_id
+        elif choice.action == NEW:
+            clean = clean_name(choice.new_name if choice.new_name is not None else choice.name)
+            by_name[normalize_name(choice.name)] = known[name_key(clean)]
+        elif choice.action == UNLABELED:
+            by_name[normalize_name(choice.name)] = NO_CLASS
+        else:
+            by_name[normalize_name(choice.name)] = None
+    return Resolved(by_name, tuple(created), annotation_type)
+
+
+def build_plan(
+    scan: Scan,
+    resolved: Resolved,
+    replace_existing: bool,
+    detect_masks: bool,
+    import_unclassified: bool = False,
+    purpose: str = TEACH_ALL,
+    per_class: int = DEFAULT_PER_CLASS,
+    seed: int = 0,
+) -> LabeledPlan:
+    """Keep the files whose name maps to a class (or to no label).
+
+    Args:
+        scan: what the reader found.
+        resolved: the classes of the names.
+        replace_existing: True to replace a different class an image already has.
+        detect_masks: keep masks with their photos.
+        import_unclassified: True to import the files that have no class name, without a label.
+        purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw of the images that teach.
+
+    Returns:
+        The plan: files with an ignored name or with no choice are counted as skipped, and so are the files
+        without a name unless ``import_unclassified``.
+    """
+    candidates: list[Candidate] = []
+    class_ids: list[str] = []
+    skipped = 0
+    for candidate, key in zip(scan.candidates, scan.keys, strict=True):
+        class_id = NO_CLASS if key is None and import_unclassified else None
+        if key is not None:
+            class_id = resolved.by_name.get(normalize_name(key))
+        if class_id is None:
+            skipped += 1
+            continue
+        candidates.append(candidate)
+        class_ids.append(class_id)
+    return LabeledPlan(
+        candidates,
+        class_ids,
+        scan.ignored,
+        skipped,
+        scan.missing,
+        replace_existing,
+        detect_masks,
+        resolved.created,
+        resolved.annotation_type,
+        purpose,
+        per_class,
+        seed,
+    )

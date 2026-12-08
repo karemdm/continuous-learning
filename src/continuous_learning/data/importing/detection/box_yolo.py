@@ -1,0 +1,265 @@
+"""Reading boxes from a YOLO folder: one ``.txt`` per image with ``class cx cy w h`` lines, all relative.
+
+The folder is walked for images. The label file of an image is the ``.txt`` with the same name next to it, or
+in the ``labels`` folder that mirrors the ``images`` folder (``dataset/images/train/a.jpg`` and
+``dataset/labels/train/a.txt``, the layout of Ultralytics and of this app's export); choosing the ``images``
+folder itself works too. An image with no label file is not annotated and is not imported (it is counted in
+``unlisted``). An image whose label file exists and is empty is imported with no box (it has no object when
+the import says the files list every object).
+
+The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the ``names`` of a
+``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its parent; without
+any, a class is named by its number. A line has five numbers (``class cx cy w h``) or six when a confidence
+follows; more numbers is a polygon, refused as ``box_shape``, or read as the box around it when the import
+asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``.
+"""
+
+import math
+import os
+import re
+from collections.abc import Sequence
+from pathlib import Path
+
+from continuous_learning.core.errors import BoxFileNotReadable
+from continuous_learning.data.importing.detection.box_scan import (
+    INVALID,
+    SHAPE,
+    YOLO,
+    BoxScan,
+    ImageBoxes,
+    RawBox,
+)
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
+
+NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")
+LABELS = "labels"
+IMAGES = "images"
+LABEL_MAX = 64 * 1024 * 1024  # a label file larger than this is refused
+BOX_VALUES = 5  # class cx cy w h
+WITH_CONFIDENCE = 6
+MIN_POLYGON_VALUES = 6  # three points, x and y of each
+KEY_LINE = re.compile(r"^names\s*:\s*(.*)$")
+ITEM_LINE = re.compile(r"^\s+(?:-\s*(?P<item>.+)|(?P<index>\d+)\s*:\s*(?P<name>.+))$")
+
+
+def _unquote(text: str) -> str:
+    """Remove the quotes and a trailing comment from a YAML scalar.
+
+    Args:
+        text: the scalar as written.
+
+    Returns:
+        The text without quotes.
+    """
+    text = text.strip()
+    if text[:1] in ("'", '"') and text.find(text[0], 1) > 0:
+        return text[1 : text.find(text[0], 1)]
+    return text.split(" #")[0].strip()
+
+
+def parse_yaml_names(text: str) -> list[str] | None:
+    """Read the ``names`` of a YOLO ``data.yaml`` (a list or a map of number to name; nothing else is read).
+
+    Args:
+        text: the content of the file.
+
+    Returns:
+        The names ordered by class number (a gap is named by its number), or None when the file has none.
+    """
+    lines = text.splitlines()
+    for position, line in enumerate(lines):
+        match = KEY_LINE.match(line)
+        if match is None:
+            continue
+        inline = match.group(1).strip()
+        if inline.startswith("["):
+            body = inline.strip("[]")
+            return [_unquote(part) for part in body.split(",") if part.strip()] or None
+        found: dict[int, str] = {}
+        sequence: list[str] = []
+        for after in lines[position + 1 :]:
+            item = ITEM_LINE.match(after)
+            if item is None:
+                if after.strip() and not after.lstrip().startswith("#"):
+                    break
+                continue
+            if item.group("item") is not None:
+                sequence.append(_unquote(item.group("item")))
+            else:
+                found[int(item.group("index"))] = _unquote(item.group("name"))
+        if sequence:
+            return sequence
+        if found:
+            return [found.get(number, str(number)) for number in range(max(found) + 1)]
+        return None
+    return None
+
+
+def read_names(folders: list[Path]) -> tuple[list[str], str | None]:
+    """Find the class names of a YOLO dataset.
+
+    Args:
+        folders: where to look, in order of preference.
+
+    Returns:
+        The names (empty when no file gives any) and the file they came from.
+    """
+    for folder in folders:
+        for file_name in NAMES_FILES:
+            file = folder / file_name
+            if not file.is_file():
+                continue
+            try:
+                text = file.read_text(encoding="utf-8-sig")
+            except (OSError, ValueError):
+                continue
+            if file.suffix in (".yaml", ".yml"):
+                names = parse_yaml_names(text)
+            else:
+                names = [line.strip() for line in text.splitlines() if line.strip()]
+            if names:
+                return names, str(file)
+    return [], None
+
+
+def label_path(image: Path, root: Path) -> list[Path]:
+    """Give where the label file of an image may be.
+
+    Args:
+        image: the image file under ``root``.
+        root: the folder the person chose.
+
+    Returns:
+        The ``.txt`` next to the image and the one in the mirrored ``labels`` folder (when the image is under
+        an ``images`` folder, or ``root`` is one), in that order.
+    """
+    stem = image.with_suffix(".txt")
+    found = [stem]
+    relative = image.relative_to(root)
+    parts = relative.parts
+    inside = [number for number, part in enumerate(parts[:-1]) if part.lower() == IMAGES]
+    if inside:
+        at = inside[-1]
+        found.append(root.joinpath(*parts[:at], LABELS, *parts[at + 1 :]).with_suffix(".txt"))
+    elif root.name.lower() == IMAGES:
+        found.append(root.parent / LABELS / relative.with_suffix(".txt"))
+    return found
+
+
+def read_lines(file: Path) -> list[str]:
+    """Read the non-empty lines of a label file.
+
+    Args:
+        file: the label file.
+
+    Returns:
+        The lines, stripped.
+
+    Raises:
+        BoxFileNotReadable: if the file is too large or not text.
+    """
+    try:
+        if file.stat().st_size > LABEL_MAX:
+            raise BoxFileNotReadable(str(file))
+        text = file.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError) as error:
+        raise BoxFileNotReadable(str(file)) from error
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def polygon_box(tokens: Sequence[str], names: Sequence[str]) -> RawBox | str:
+    """Read the box around a polygon: the smallest one that holds all of its points.
+
+    Args:
+        tokens: ``class x1 y1 x2 y2 ...``, all relative, as a YOLO-seg label file writes it.
+        names: the class names by number.
+
+    Returns:
+        The box around the polygon, or ``box_invalid`` when the line is not a polygon of three points or more,
+        or holds a value that is not a finite number.
+    """
+    points = tokens[1:]
+    if not tokens[0].isdigit() or len(points) < MIN_POLYGON_VALUES or len(points) % 2:
+        return INVALID
+    try:
+        values = [float(item) for item in points]
+    except ValueError:
+        return INVALID
+    if not all(math.isfinite(value) for value in values):
+        return INVALID
+    left, top = min(values[0::2]), min(values[1::2])
+    number = int(tokens[0])
+    name = names[number] if number < len(names) else tokens[0]
+    return RawBox(name, (left, top, max(values[0::2]) - left, max(values[1::2]) - top))
+
+
+def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> RawBox | str:
+    """Read one line of a label file.
+
+    Args:
+        line: ``class cx cy w h`` (and optionally a confidence).
+        names: the class names by number.
+        polygons_as_boxes: read a polygon (a YOLO-seg line) as the box around it instead of refusing it.
+
+    Returns:
+        The box, or the reason it was refused (``box_shape`` for a polygon that was not asked for,
+        ``box_invalid`` otherwise).
+    """
+    tokens = line.split()
+    if len(tokens) > WITH_CONFIDENCE:
+        return polygon_box(tokens, names) if polygons_as_boxes else SHAPE
+    if len(tokens) not in (BOX_VALUES, WITH_CONFIDENCE) or not tokens[0].isdigit():
+        return INVALID
+    try:
+        cx, cy, width, height = (float(token) for token in tokens[1:BOX_VALUES])
+    except ValueError:
+        return INVALID
+    if not all(math.isfinite(value) for value in (cx, cy, width, height)):
+        return INVALID
+    number = int(tokens[0])
+    name = names[number] if number < len(names) else tokens[0]
+    return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
+
+
+def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
+    """Read a YOLO folder: the images that have a label file, with their boxes.
+
+    Args:
+        root: the folder (it holds the images and labels, or ``images`` and ``labels``).
+        polygons_as_boxes: read a YOLO-seg polygon as the box around it (a detection project), instead of
+            counting it as a refused shape; nothing else changes, a polygon of fewer than three points is
+            still refused.
+
+    Returns:
+        The scan, with the class names found and the file they came from.
+
+    Raises:
+        BoxFileNotReadable: if a label file is too large or is not text.
+    """
+    names, names_file = read_names([root, root / LABELS, root.parent])
+    items: list[ImageBoxes] = []
+    unlisted = labels_seen = polygons = 0
+    for folder, subfolders, files in os.walk(root):
+        subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
+        for file_name in sorted(files):
+            image = Path(folder) / file_name
+            if image.suffix.lower() == ".txt" and image.name != (names_file and Path(names_file).name):
+                labels_seen += 1
+            if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
+                continue
+            label = next((item for item in label_path(image, root) if item.is_file()), None)
+            if label is None:
+                unlisted += 1
+                continue
+            lines = read_lines(label)
+            entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
+            for line in lines:
+                polygons += len(line.split()) > WITH_CONFIDENCE
+                made = parse_line(line, names, polygons_as_boxes)
+                if isinstance(made, str):
+                    entry.refused.append(made)
+                else:
+                    entry.boxes.append(made)
+            items.append(entry)
+    orphans = max(0, labels_seen - len(items))
+    return BoxScan(YOLO, items, names, [], unlisted, names_file, orphans=orphans, polygons=polygons)

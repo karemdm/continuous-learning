@@ -1,0 +1,499 @@
+"""Planning the import of a polygon or mask dataset: what the files hold, a preview and the plan."""
+
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+import numpy as np
+
+from continuous_learning.core.errors import (
+    BoxFormatUnknown,
+    ShapeDegenerate,
+    ShapeInvalid,
+)
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.importing.classification.labeled_names import (
+    Suggestion,
+    normalize_name,
+    shared_prefix,
+    strip_prefix,
+    suggest_class,
+)
+from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
+from continuous_learning.data.importing.detection.box_scan import COCO, YOLO
+from continuous_learning.data.importing.reference_split import (
+    DEFAULT_PER_CLASS,
+    TEACH_ALL,
+)
+from continuous_learning.data.importing.segmentation.mask_import import parts
+from continuous_learning.data.importing.segmentation.shape_coco import scan_coco_shapes
+from continuous_learning.data.importing.segmentation.shape_cvat import scan_cvat_shapes
+from continuous_learning.data.importing.segmentation.shape_masks import scan_mask_folder
+from continuous_learning.data.importing.segmentation.shape_scan import (
+    MASKS,
+    RINGS,
+    SHAPE_CROWD,
+    SHAPE_EMPTY,
+    SHAPE_FORMATS,
+    SHAPE_INVALID,
+    VALUES,
+    RawShape,
+    Rings,
+    ShapeScan,
+    shape_mask,
+)
+from continuous_learning.data.importing.segmentation.shape_yolo import scan_yolo_shapes
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.labeling.shapes.geometry import clean_ring
+from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
+from continuous_learning.projects.projects import ProjectClass
+
+REFUSED_KEPT = 200  # refused shapes listed in the result; the counts cover all
+
+
+NO_SHAPE = ""  # the class of the draw for an image with no shape
+
+
+@dataclass(frozen=True)
+class ShapeGroup:
+    """One class name found, with what it holds.
+
+    Attributes:
+        name: the name as first found.
+        label: the name without the common prefix when the person asked to strip it, else the name.
+        shapes: shapes with this name.
+        images: images that have at least one.
+        example: the file name of the first such image.
+        suggestion: the proposed mapping.
+        known: False when the source declares class names and this one is not among them (a value or a class
+            number with no name).
+    """
+
+    name: str
+    label: str
+    shapes: int
+    images: int
+    example: str
+    suggestion: Suggestion
+    known: bool = True
+
+
+@dataclass(frozen=True)
+class ShapePreview:
+    """The dry run of an import with polygons and masks.
+
+    Attributes:
+        format: ``coco``, ``yolo``, ``cvat`` or ``masks``.
+        groups: the names found, in the order of first appearance.
+        images: images the source lists that were found.
+        with_shapes: of those, the ones with at least one shape.
+        without_shapes: the ones with none.
+        complete: the ones that would be marked complete when the files list every object.
+        shapes: shapes in all groups.
+        polygons: of those, the polygons of one ring (a polygon in several parts counts as a mask).
+        masks: the others: run-lengths, CVAT masks, regions of mask files and polygons in several parts.
+        refused: shapes that cannot be used, by reason.
+        prefix: the prefix shared by every name, or None.
+        strip_prefix: True when the suggestions were made with the prefix removed.
+        missing: the images listed that were not found, up to ``MISSING_KEPT``.
+        missing_count: how many were not found.
+        unlisted: images of a folder with no label or mask file (not imported).
+        names: the class names the source declares.
+        names_file: the file the names of a folder came from, or None.
+        ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
+        ambiguous_count: how many.
+        orphans: label files with no image (YOLO-seg) or masks that matched several images (mask folder).
+    """
+
+    format: str
+    groups: list[ShapeGroup]
+    images: int
+    with_shapes: int
+    without_shapes: int
+    complete: int
+    shapes: int
+    polygons: int
+    masks: int
+    refused: dict[str, int]
+    prefix: str | None
+    strip_prefix: bool
+    missing: list[str]
+    missing_count: int
+    unlisted: int
+    names: list[str]
+    names_file: str | None
+    ambiguous: list[str] = field(default_factory=list)
+    ambiguous_count: int = 0
+    orphans: int = 0
+
+
+@dataclass(frozen=True)
+class PlannedShapes:
+    """One image to import with the shapes of the names that were not ignored.
+
+    Attributes:
+        candidate: the image file.
+        shapes: ``(class id, shape)`` of each shape kept, in the order of the source.
+        complete: True when the image is marked complete.
+        refused: the reasons the reader refused shapes of the image.
+    """
+
+    candidate: Candidate
+    shapes: list[tuple[str, RawShape]]
+    complete: bool
+    refused: list[str]
+
+
+@dataclass(frozen=True)
+class ShapePlan:
+    """The images to import and their shapes, ready for the job.
+
+    Attributes:
+        images: the images, in the order of the scan.
+        skipped: shapes whose name is ignored.
+        missing: images the source listed that were not found.
+        unlisted: images with no label or mask file.
+        replace_existing: True to replace a different label an image already has.
+        created: names of the classes created for this import.
+        format: the format read.
+        annotation_type: the segmentation type the labels go to.
+        purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw.
+        all_listed: True when the files list every object of each image.
+    """
+
+    images: list[PlannedShapes]
+    skipped: int
+    missing: list[str]
+    unlisted: int
+    replace_existing: bool
+    created: tuple[str, ...]
+    format: str
+    annotation_type: str
+    purpose: str = TEACH_ALL
+    per_class: int = DEFAULT_PER_CLASS
+    seed: int = 0
+    all_listed: bool = True
+
+
+@dataclass(frozen=True)
+class Objects:
+    """The objects of one image, ready for the label store.
+
+    Attributes:
+        shapes: the polygons and masks.
+        refused: the reason of each shape that could not be used.
+    """
+
+    shapes: list[ShapeInput]
+    refused: list[str]
+
+
+@dataclass
+class ShapeItem:
+    """An image waiting for the draw.
+
+    Attributes:
+        image_id: the image id.
+        planned: the image as planned.
+        group: the group the draw spreads over.
+        stratum: the class the draw counts it for.
+    """
+
+    image_id: str
+    planned: PlannedShapes
+    group: str
+    stratum: str = NO_SHAPE
+
+
+@dataclass
+class ShapeTally:
+    """What the apply counted.
+
+    Attributes:
+        outcomes: images by outcome and role.
+        objects: objects written as examples.
+        reference_objects: objects kept as reference.
+        complete: images marked complete.
+        refused: shapes refused, by reason.
+        items: the first refused shapes with their image.
+        conflicts: the images that had another label.
+    """
+
+    outcomes: Counter[str] = field(default_factory=Counter)
+    objects: int = 0
+    reference_objects: int = 0
+    complete: int = 0
+    refused: Counter[str] = field(default_factory=Counter)
+    items: list[JsonObject] = field(default_factory=list)
+    conflicts: list[JsonObject] = field(default_factory=list)
+
+    def refuse(self, image: str, reason: str) -> None:
+        """Count a refused shape and keep the first ones with their image.
+
+        Args:
+            image: the file name of the image.
+            reason: the reason code.
+        """
+        self.refused[reason] += 1
+        if len(self.items) < REFUSED_KEPT:
+            self.items.append({"image": image, "reason": reason})
+
+
+def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None = None) -> ShapeScan:
+    """Read a source of polygons and masks with the reader of its format.
+
+    Args:
+        path: the COCO JSON or CVAT XML file, or the YOLO-seg or mask folder.
+        annotation_format: ``coco``, ``yolo``, ``cvat`` or ``masks``.
+        images_folder: the folder of the images when they are not next to the file (COCO and CVAT).
+
+    Returns:
+        The scan.
+
+    Raises:
+        BoxFormatUnknown: if the format is not one of ``SHAPE_FORMATS`` or does not fit the path (a folder
+            for YOLO-seg and mask files, a file for COCO and CVAT).
+        BoxFileNotReadable: if the source is not in the format.
+        BoxFileUnsafe: if a CVAT XML declares a DOCTYPE or an entity.
+        BoxFileUnsupported: if the XML is not CVAT for images.
+    """
+    folder = path.is_dir()
+    if annotation_format not in SHAPE_FORMATS or folder != (annotation_format in (YOLO, MASKS)):
+        raise BoxFormatUnknown(str(path))
+    if annotation_format == YOLO:
+        return scan_yolo_shapes(path)
+    if annotation_format == MASKS:
+        return scan_mask_folder(path)
+    if annotation_format == COCO:
+        return scan_coco_shapes(path, images_folder)
+    return scan_cvat_shapes(path, images_folder)
+
+
+def is_polygon(shape: RawShape) -> bool:
+    """Tell whether a shape is stored as a polygon.
+
+    Args:
+        shape: the shape.
+
+    Returns:
+        True for a polygon of one ring.
+    """
+    return shape.kind == RINGS and len(shape.data) == 1
+
+
+def _instance(
+    class_id: str, shape: RawShape, width: int, height: int, files: dict[Path, np.ndarray]
+) -> list[ShapeInput] | str:
+    """Turn one shape into its objects.
+
+    Args:
+        class_id: the class.
+        shape: the shape.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+        files: the mask files already read.
+
+    Returns:
+        The objects (one, or one per part of the value of a mask file), or the reason it was refused.
+
+    Raises:
+        ValueError: if the geometry does not fit the image.
+        OSError: if a mask file cannot be read.
+    """
+    if shape.crowd:
+        return SHAPE_CROWD
+    if is_polygon(shape):
+        ring = cast(Rings, shape.data)[0]
+        try:
+            clean_ring(ring, 0, width, height)
+        except ShapeDegenerate:
+            return SHAPE_EMPTY
+        except ShapeInvalid:
+            pass  # more vertices than a polygon keeps: stored as a mask
+        else:
+            return [ShapeInput(None, class_id, POLYGON, points=[list(point) for point in ring], via=IMPORT)]
+    mask = shape_mask(shape, width, height, files)
+    if not mask.any():
+        return SHAPE_EMPTY
+    pieces = parts(mask) if shape.kind == VALUES else [mask]
+    return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces]
+
+
+def build_objects(
+    shapes: Sequence[tuple[str, RawShape]], annotation_type: str, width: int, height: int
+) -> Objects:
+    """Turn the shapes of an image into the objects of its label.
+
+    Args:
+        shapes: ``(class id, shape)`` in the order of the source.
+        annotation_type: the segmentation type (each object kept).
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The objects and the reasons of the shapes refused.
+    """
+    files: dict[Path, np.ndarray] = {}
+    refused: list[str] = []
+    found: list[ShapeInput] = []
+    for class_id, shape in shapes:
+        try:
+            made = _instance(class_id, shape, width, height, files)
+        except (ValueError, OSError, SyntaxError):
+            refused.append(SHAPE_INVALID)
+            continue
+        if isinstance(made, str):
+            refused.append(made)
+        else:
+            found.extend(made)
+    return Objects(found, refused)
+
+
+def _lists_all(refused: Sequence[str], has_kept: bool, had_shapes: bool) -> bool:
+    """Tell whether an image can be marked complete when the files list every object.
+
+    Args:
+        refused: the reasons the reader refused shapes of the image.
+        has_kept: True when at least one of its shapes is kept.
+        had_shapes: True when the source gave it shapes.
+
+    Returns:
+        True when no shape was refused and it either has no shape (No object) or keeps one.
+    """
+    return not refused and (has_kept or not had_shapes)
+
+
+def build_shape_preview(
+    scan: ShapeScan,
+    classes: Sequence[ProjectClass],
+    annotation_type: str,
+    use_prefix: bool = False,
+    all_listed: bool = True,
+) -> ShapePreview:
+    """Make the dry run of an import with polygons and masks: nothing is copied or hashed.
+
+    Args:
+        scan: what the reader found.
+        classes: the classes of the annotation type of the project.
+        annotation_type: the segmentation type.
+        use_prefix: make the suggestions with the shared prefix removed from the names.
+        all_listed: True when the files list every object of each image.
+
+    Returns:
+        The preview.
+    """
+    names: dict[str, list[str | int]] = {}
+    first: dict[str, str] = {}
+    refused: Counter[str] = Counter()
+    with_shapes = complete = polygons = 0
+    for entry in scan.images:
+        refused.update(entry.refused)
+        usable = [shape for shape in entry.shapes if not shape.crowd]
+        refused[SHAPE_CROWD] += len(entry.shapes) - len(usable)
+        polygons += sum(1 for shape in usable if is_polygon(shape))
+        with_shapes += 1 if usable else 0
+        complete += 1 if all_listed and _lists_all(entry.refused, bool(usable), bool(entry.shapes)) else 0
+        seen: set[str] = set()
+        for shape in usable:
+            key = normalize_name(shape.name)
+            if key not in names:
+                names[key] = [shape.name, 0, 0]
+                first[key] = entry.candidate.name
+            names[key][1] = int(names[key][1]) + 1
+            if key not in seen:
+                seen.add(key)
+                names[key][2] = int(names[key][2]) + 1
+    declared = {normalize_name(name) for name in scan.names}
+    prefix = shared_prefix([str(item[0]) for item in names.values()])
+    groups = []
+    for key, (name, count, images) in names.items():
+        label = strip_prefix(str(name), prefix) if use_prefix else str(name)
+        suggestion = suggest_class(classes, str(name), label)
+        known = not declared or key in declared
+        groups.append(ShapeGroup(str(name), label, int(count), int(images), first[key], suggestion, known))
+    total = sum(group.shapes for group in groups)
+    return ShapePreview(
+        format=scan.format,
+        groups=groups,
+        images=len(scan.images),
+        with_shapes=with_shapes,
+        without_shapes=len(scan.images) - with_shapes,
+        complete=complete,
+        shapes=total,
+        polygons=polygons,
+        masks=total - polygons,
+        refused={reason: count for reason, count in refused.items() if count},
+        prefix=prefix,
+        strip_prefix=use_prefix and prefix is not None,
+        missing=scan.missing[:MISSING_KEPT],
+        missing_count=len(scan.missing),
+        unlisted=scan.unlisted,
+        names=scan.names,
+        names_file=scan.names_file,
+        ambiguous=scan.ambiguous[:MISSING_KEPT],
+        ambiguous_count=len(scan.ambiguous),
+        orphans=scan.orphans,
+    )
+
+
+def build_shape_plan(
+    scan: ShapeScan,
+    by_name: dict[str, str | None],
+    created: tuple[str, ...],
+    replace_existing: bool,
+    annotation_type: str,
+    purpose: str = TEACH_ALL,
+    per_class: int = DEFAULT_PER_CLASS,
+    seed: int = 0,
+    all_listed: bool = True,
+) -> ShapePlan:
+    """Keep the shapes whose name maps to a class.
+
+    Args:
+        scan: what the reader found.
+        by_name: the class id of each normalized name; None or empty for a name that is ignored.
+        created: names of the classes created for this import.
+        replace_existing: True to replace a different label an image already has.
+        annotation_type: the segmentation type the labels go to.
+        purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw.
+        all_listed: True when the files list every object of each image.
+
+    Returns:
+        The plan: every image of the scan with the shapes of the names that were not ignored; a crowd region
+        is refused, and the shapes of an ignored name are counted as skipped.
+    """
+    skipped = 0
+    planned: list[PlannedShapes] = []
+    for entry in scan.images:
+        kept: list[tuple[str, RawShape]] = []
+        refused = list(entry.refused)
+        for shape in entry.shapes:
+            class_id = by_name.get(normalize_name(shape.name))
+            if not class_id:
+                skipped += 1
+            elif shape.crowd:
+                refused.append(SHAPE_CROWD)
+            else:
+                kept.append((class_id, shape))
+        complete = all_listed and _lists_all(refused, bool(kept), bool(entry.shapes))
+        planned.append(PlannedShapes(entry.candidate, kept, complete, refused))
+    return ShapePlan(
+        planned,
+        skipped,
+        [*scan.missing, *scan.ambiguous],
+        scan.unlisted,
+        replace_existing,
+        created,
+        scan.format,
+        annotation_type,
+        purpose,
+        per_class,
+        seed,
+        all_listed,
+    )

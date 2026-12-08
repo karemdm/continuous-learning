@@ -13,14 +13,14 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.data.importing.box_import import check_source
-from continuous_learning.data.importing.labeled_import import REPLACE
-from continuous_learning.data.importing.shape_import import (
+from continuous_learning.data.importing.classification.labeled_plan import REPLACE
+from continuous_learning.data.importing.detection.box_plan import check_source
+from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
+from continuous_learning.data.importing.segmentation.shape_plan import (
     ShapeGroup,
     ShapePreview,
     build_shape_preview,
     scan_shapes,
-    submit_import_shapes,
 )
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_shape_type

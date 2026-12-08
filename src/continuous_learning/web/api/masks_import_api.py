@@ -12,8 +12,8 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors import InvalidRequest
-from continuous_learning.data.importing.labeled_import import REPLACE
-from continuous_learning.data.importing.mask_import import submit_label_masks, values_found
+from continuous_learning.data.importing.classification.labeled_plan import REPLACE
+from continuous_learning.data.importing.segmentation.mask_import import submit_label_masks, values_found
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.images_api import ImagesDep

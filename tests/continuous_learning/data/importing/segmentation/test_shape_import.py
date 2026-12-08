@@ -1,0 +1,242 @@
+"""Tests of segmentation.shape_import."""
+
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.importing.classification.labeled_names import IGNORE, NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.segmentation.shape_import import (
+    submit_import_shapes,
+)
+from continuous_learning.data.importing.segmentation.shape_plan import (
+    scan_shapes,
+)
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.mask_pixels import decode_png, iou, rle_encode
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+WIDTH, HEIGHT = 60, 40
+
+
+WAIT = 30
+
+
+SEGMENTATION = "segmentation"
+
+
+CELL_RECT = (4, 4, 24, 24)
+
+
+DUST_RECT = (16, 10, 40, 30)
+
+
+def rect_mask(x0, y0, x1, y1):
+    mask = np.zeros((HEIGHT, WIDTH), dtype=bool)
+    mask[y0:y1, x0:x1] = True
+    return mask
+
+
+def ring_mask():
+    """A Cell with a hole, only expressible as a run-length or a mask."""
+    mask = rect_mask(44, 4, 58, 36)
+    mask[10:30, 48:54] = False
+    return mask
+
+
+def corners(x0, y0, x1, y1):
+    return [x0, y0, x1, y0, x1, y1, x0, y1]
+
+
+@pytest.fixture
+def stack(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        labels = Labels(projects, images)
+        images.add_removal_listener(labels.discard)
+        classes = Classes(projects, labels.count_class)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        yield projects, images, labels, classes, scheduler
+        scheduler.shutdown()
+
+
+@pytest.fixture
+def pid(stack):
+    return stack[0].create("Cells", types=[SEGMENTATION, "detection"]).id
+
+
+@pytest.fixture
+def pictures(tmp_path, make_image):
+    root = tmp_path / "set"
+    make_image(root / "images" / "a.jpg", seed=1, size=(WIDTH, HEIGHT))
+    make_image(root / "images" / "b.jpg", seed=2, size=(WIDTH, HEIGHT))
+    return root
+
+
+def write_coco(root):
+    ring = rle_encode(ring_mask())
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg"}, {"id": 2, "file_name": "b.jpg"}],
+        "annotations": [
+            {"id": 3, "image_id": 1, "category_id": 1, "segmentation": ring},
+            {"id": 1, "image_id": 1, "category_id": 1, "segmentation": [corners(*CELL_RECT)]},
+            {"id": 2, "image_id": 1, "category_id": 2, "segmentation": [corners(*DUST_RECT)]},
+        ],
+        "categories": [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}],
+    }
+    path = root / "ann.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def write_yolo(root):
+    (root / "labels").mkdir()
+    lines = []
+    for number, (x0, y0, x1, y1) in enumerate((CELL_RECT, DUST_RECT)):
+        values = corners(x0 / WIDTH, y0 / HEIGHT, x1 / WIDTH, y1 / HEIGHT)
+        lines.append(" ".join([str(number), *(f"{value:.6f}" for value in values)]))
+    (root / "labels" / "a.txt").write_text("\n".join(lines), encoding="utf-8")
+    (root / "labels" / "b.txt").write_text("", encoding="utf-8")
+    (root / "classes.txt").write_text("Cell\nDust\n", encoding="utf-8")
+    return root
+
+
+def cvat_runs(mask, x0, y0, x1, y1):
+    """The runs of a CVAT mask inside its box, row by row, background first."""
+    flat = mask[y0:y1, x0:x1].ravel()
+    return rle_encode(flat.reshape(1, -1))["counts"]
+
+
+def write_cvat(root):
+    runs = ", ".join(str(value) for value in cvat_runs(ring_mask(), 44, 4, 58, 36))
+    points = ";".join(f"{x},{y}" for x, y in zip(*[iter(corners(*CELL_RECT))] * 2, strict=True))
+    dust = ";".join(f"{x},{y}" for x, y in zip(*[iter(corners(*DUST_RECT))] * 2, strict=True))
+    body = (
+        '<image id="0" name="a.jpg">'
+        f'<polygon label="Dust" points="{dust}" z_order="1"/>'
+        f'<polygon label="Cell" points="{points}" z_order="0"/>'
+        f'<mask label="Cell" rle="{runs}" left="44" top="4" width="14" height="32" z_order="2"/>'
+        '</image><image id="1" name="b.jpg"/>'
+    )
+    path = root / "ann.xml"
+    path.write_text(f'<?xml version="1.0"?><annotations><version>1.1</version>{body}</annotations>', "utf-8")
+    return path
+
+
+def write_masks(root):
+    pixels = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
+    pixels[rect_mask(*CELL_RECT)] = 1
+    pixels[rect_mask(*DUST_RECT)] = 2
+    pixels[ring_mask()] = 1
+    Image.fromarray(pixels).save(root / "images" / "a.png")
+    Image.fromarray(np.zeros((HEIGHT, WIDTH), dtype=np.uint8)).save(root / "images" / "b.png")
+    (root / "classes.txt").write_text("background\nCell\nDust\n", encoding="utf-8")
+    return root
+
+
+WRITERS = {"coco": write_coco, "yolo": write_yolo, "cvat": write_cvat, "masks": write_masks}
+
+
+def stored_masks(stack, pid, image_id, annotation_type, reference=False):
+    projects, _, labels, _, _ = stack
+    label = labels.get(pid, image_id, annotation_type=annotation_type)
+    objects = label.reference.objects if reference else label.objects
+    names = {item.id: item.name for item in projects.get(pid).classes_of(annotation_type)}
+    found = []
+    for item in objects:
+        if item["kind"] == POLYGON:
+            mask = polygon_to_mask(polygon_of(item), WIDTH, HEIGHT)
+        else:
+            path = resolve(projects.path_of(pid), image_id, item["png"])
+            mask = decode_png(path.read_bytes(), WIDTH, HEIGHT)
+        found.append((names[item["class"]], item["kind"], mask))
+    return found, label
+
+
+def ids_by_name(stack, pid):
+    return {record.name: image_id for image_id, record in stack[1].load(pid).items()}
+
+
+def run(stack, pid, fmt, source, annotation_type, purpose="teach_all", choices=None, **options):
+    _, images, labels, classes, scheduler = stack
+    scan = scan_shapes(source, fmt)
+    picked = choices or [ClassChoice("Cell", NEW), ClassChoice("Dust", NEW)]
+    job = submit_import_shapes(
+        scheduler,
+        images,
+        labels,
+        classes,
+        pid,
+        scan,
+        picked,
+        False,
+        {"source": "shapes"},
+        annotation_type,
+        purpose=purpose,
+        **options,
+    )
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "done", done.error
+    return done
+
+
+@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat"])
+def test_round_trip_instances_keeps_every_object_and_its_kind(stack, pid, pictures, fmt):
+    source = WRITERS[fmt](pictures)
+    done = run(stack, pid, fmt, source, SEGMENTATION)
+    assert "overlaps" not in done.result["labels"]  # overlapping objects are kept as they are
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    wanted = [("Cell", POLYGON, rect_mask(*CELL_RECT)), ("Dust", POLYGON, rect_mask(*DUST_RECT))]
+    if fmt != "yolo":
+        wanted.append(("Cell", MASK, ring_mask()))
+    assert sorted((name, kind) for name, kind, _ in found) == sorted((name, kind) for name, kind, _ in wanted)
+    for name, kind, mask in wanted:
+        assert (
+            max(iou(mask, got) for other, other_kind, got in found if (other, other_kind) == (name, kind))
+            > 0.99
+        )
+
+
+def test_a_mask_folder_gives_one_instance_per_part_of_a_value(stack, pid, pictures):
+    run(stack, pid, "masks", write_masks(pictures), SEGMENTATION)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
+
+
+def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing(stack, pid, pictures):
+    source = write_coco(pictures)
+    done = run(stack, pid, "coco", source, SEGMENTATION, purpose="measure_all")
+    counts = done.result["labels"]
+    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (0, 2, 3)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION, reference=True)
+    assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
+    again = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_all")
+    assert again.result["labels"]["set"] == 2
+    third = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_all")
+    assert third.result["labels"]["same"] == 2  # idempotent
+
+
+def test_an_ignored_name_and_a_label_kept_are_reported(stack, pid, pictures):
+    source = write_coco(pictures)
+    run(
+        stack,
+        pid,
+        "coco",
+        source,
+        SEGMENTATION,
+        choices=[ClassChoice("Cell", NEW), ClassChoice("Dust", IGNORE)],
+    )
+    done = run(stack, pid, "coco", source, SEGMENTATION)
+    counts = done.result["labels"]
+    assert counts["kept"] == 1 and counts["conflicts"][0]["kept"] and counts["skipped"] == 0
