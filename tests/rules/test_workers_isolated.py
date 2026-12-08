@@ -12,7 +12,18 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "continuous_learning"
 WORKERS = SOURCE / "ml" / "workers"
 FAMILIES = SOURCE / "ml" / "families"
-ALLOWED_THIRD_PARTY = {"numpy", "torch", "torchvision", "timm", "sklearn", "cv2", "onnxruntime", "PIL"}
+ALLOWED_THIRD_PARTY = {
+    "numpy",
+    "torch",
+    "torchvision",
+    "timm",
+    "sklearn",
+    "cv2",
+    "onnxruntime",
+    "PIL",
+    "open_clip",
+    "safetensors",
+}
 
 
 def imported_roots(tree: ast.AST) -> list[str]:

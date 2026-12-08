@@ -23,6 +23,7 @@ from continuous_learning.ml.anomaly_learn import (
     BY_NEAR_DUPLICATE,
     BY_PART,
     MAPS_FOLDER,
+    MIN_NORMAL_TO_LEARN,
     NEED_NORMAL,
     NEED_NORMAL_FOR_SUGGESTIONS,
     bank_ids,
@@ -34,6 +35,7 @@ from continuous_learning.ml.anomaly_learn import (
     learn_state,
     leave_out_groups,
     measure_anomaly,
+    minimum_normal,
     normal_class,
     part_groups,
     parts_were_used,
@@ -266,6 +268,15 @@ def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(
         )
     with pytest.raises(FamilyNotTrainable):
         choose(kit.families, kit.devices, kit.components, "cls-memory-dinov2")
+
+
+def test_a_family_that_works_from_prompts_needs_no_normal_image(kit):
+    assert minimum_normal(Families().get("ano-winclip")) == 0
+    assert minimum_normal(Families().get("ano-anomalydino")) == MIN_NORMAL_TO_LEARN
+    state = learn_state(kit.images, kit.labels, kit.pid, minimum=0)
+    assert state.can_learn and state.reason is None and state.min_classes == 0
+    default = learn_state(kit.images, kit.labels, kit.pid)
+    assert not default.can_learn and default.reason == NEED_NORMAL and default.needed == 1
 
 
 def test_the_component_spec_carries_the_cached_files_of_the_extra_components():

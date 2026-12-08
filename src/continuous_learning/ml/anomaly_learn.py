@@ -139,8 +139,25 @@ def normal_class(project: Project, annotation_type: str = ANOMALY) -> str:
     return next(item.id for item in project.classes_of(annotation_type) if item.reserved)
 
 
+def minimum_normal(family: Family) -> int:
+    """Give the Normal images a family needs to learn.
+
+    Args:
+        family: the family.
+
+    Returns:
+        ``needs.min_per_class`` of the manifest (0 for a family that works from its prompts alone, such as
+        ``ano-winclip``), ``MIN_NORMAL_TO_LEARN`` when it names none.
+    """
+    return max(0, int(family.needs.get("min_per_class", MIN_NORMAL_TO_LEARN)))
+
+
 def learn_state(
-    images: Images, labels: Labels, project_id: str, annotation_type: str = ANOMALY
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str = ANOMALY,
+    minimum: int = MIN_NORMAL_TO_LEARN,
 ) -> LearnState:
     """Say whether the anomaly type can learn, can suggest, and how far it is from its last version.
 
@@ -149,9 +166,10 @@ def learn_state(
         labels: the label store.
         project_id: the project.
         annotation_type: the annotation type.
+        minimum: the Normal images the chosen family needs (``minimum_normal``).
 
     Returns:
-        The state: ``can_learn`` from ``MIN_NORMAL_TO_LEARN`` Normal image; ``reason`` ``need_normal`` before
+        The state: ``can_learn`` from ``minimum`` Normal images; ``reason`` ``need_normal`` before
         it (``needed`` Normal images more), ``need_normal_for_suggestions`` while there are fewer than
         ``MIN_NORMAL`` (no threshold, so no suggestion), else None. ``per_class`` counts images.
 
@@ -169,19 +187,19 @@ def learn_state(
     last = cards[-1] if cards else None
     learned = 0 if last is None else int(last["support"]["n"])
     reason, needed = None, None
-    if normal < MIN_NORMAL_TO_LEARN:
-        reason, needed = NEED_NORMAL, MIN_NORMAL_TO_LEARN - normal
-    elif normal < MIN_NORMAL:
+    if normal < minimum:
+        reason, needed = NEED_NORMAL, minimum - normal
+    elif normal < MIN_NORMAL and minimum > 0:
         reason, needed = NEED_NORMAL_FOR_SUGGESTIONS, MIN_NORMAL - normal
     return LearnState(
         support=len(support),
         per_class=per_class,
         classes_ready=sum(1 for count in per_class.values() if count > 0),
-        can_learn=normal >= MIN_NORMAL_TO_LEARN,
+        can_learn=normal >= minimum,
         latest=None if last is None else int(last["number"]),
         new_since_last=0 if last is None else max(0, len(support) - learned),
         unit=IMAGES_UNIT,
-        min_classes=MIN_NORMAL_TO_LEARN,
+        min_classes=minimum,
         reason=reason,
         needed=needed,
     )
@@ -880,8 +898,8 @@ def learn_steps(
     support = labels.support(project_id, annotation_type=annotation_type)
     normal_ids = [image_id for image_id, class_id in support.items() if class_id == normal]
     defects = {image_id: class_id for image_id, class_id in support.items() if class_id != normal}
-    if len(normal_ids) < MIN_NORMAL_TO_LEARN:
-        raise NotEnoughNormal(len(normal_ids), MIN_NORMAL_TO_LEARN)
+    if len(normal_ids) < minimum_normal(choice.family):
+        raise NotEnoughNormal(len(normal_ids), minimum_normal(choice.family))
     records = images.load(project_id)
     found = load_groups(project_dir)
     near = {} if found is None else found.by_image
@@ -1139,10 +1157,11 @@ def submit_learn(
         FamilyNotTrainable: if the family is not an anomaly family run by a worker.
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
     """
-    state = learn_state(images, labels, project_id, annotation_type)
+    needed = minimum_normal(families.get(family_id))
+    state = learn_state(images, labels, project_id, annotation_type, needed)
     if not state.can_learn:
         normal = normal_class(images.projects.get(project_id), annotation_type)
-        raise NotEnoughNormal(state.per_class.get(normal, 0), MIN_NORMAL_TO_LEARN)
+        raise NotEnoughNormal(state.per_class.get(normal, 0), needed)
     choice = choose(families, devices, components, family_id, variant_id, device, params)
     require_consent_all(
         scheduler.workspace.root,

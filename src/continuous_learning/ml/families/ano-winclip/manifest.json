@@ -1,0 +1,63 @@
+{
+  "manifest_version": 1,
+  "id": "ano-winclip",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {"pt": "WinCLIP", "en": "WinCLIP"},
+  "summary": {
+    "pt": "Acha o que foge do normal sem treinar: o CLIP compara pequenas janelas da imagem com frases que descrevem o objeto normal e o objeto com defeito, e, quando há imagens Normal, também com janelas delas. Já funciona sem nenhuma imagem Normal; com 1 a 4 fica mais firme.",
+    "en": "Finds what departs from normal without training: CLIP compares small windows of the image with sentences that describe the normal object and the defective one, and, when there are Normal images, also with windows of them. It already works with no Normal image; with 1 to 4 it is steadier."
+  },
+  "extra": "winclip",
+  "requires": ["torch", "open_clip"],
+  "components": ["openclip"],
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "MIT",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/open-edge-platform/anomalib",
+    "verified": true
+  },
+  "devices": {"cuda": "good", "mps": "good", "cpu": "good"},
+  "needs": {"data": ["normal_images"], "min_per_class": 0, "uses_normal_class": true},
+  "produces": ["anomaly_maps"],
+  "operations": {
+    "fit": {"where": "worker", "lane": "device"},
+    "predict": {"where": "worker", "lane": "device"}
+  },
+  "artefact": "bank",
+  "variants": [
+    {"id": "vitb16", "component_variant": "openclip:vitb16", "label": "ViT-B/16 (LAION-2B)", "params_m": 150,
+     "default_for": ["cpu", "cuda", "mps"]}
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "object_name": {
+        "type": "string",
+        "enum": ["object", "product", "part", "surface", "fabric", "wood", "metal", "leather", "tile", "bottle", "pill", "screw"],
+        "default": "object",
+        "x-label": {"pt": "O que a imagem mostra", "en": "What the image shows"},
+        "x-help": {
+          "pt": "A palavra usada nas frases que descrevem o normal e o defeito. Uma palavra mais próxima do que a imagem mostra costuma achar melhor.",
+          "en": "The word used in the sentences that describe normal and defective. A word closer to what the image shows usually finds better."
+        }
+      },
+      "shots": {
+        "type": "integer", "enum": [0, 1, 2, 4], "default": 4,
+        "x-label": {"pt": "Imagens Normal usadas", "en": "Normal images used"},
+        "x-help": {
+          "pt": "Quantas imagens Normal entram na comparação além das frases. 0 usa só as frases.",
+          "en": "How many Normal images join the comparison besides the sentences. 0 uses the sentences only."
+        }
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "clip",
+  "recommended_for": [],
+  "worker": "../../workers/winclip.py"
+}

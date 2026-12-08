@@ -242,6 +242,7 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
     )
     assert catalogue.requires() == [
         "mobile_sam",
+        "open_clip",
         "sam2",
         "scipy",
         "segment_anything_hq",
@@ -331,6 +332,16 @@ def test_weights_can_have_their_own_https_address_instead_of_a_hub_commit():
     penalty = load_component(COMPONENTS_DIR / "imagenette.json")
     assert penalty.kind == "dataset" and penalty.variant("160").weights is not None
     assert penalty.variant("160").weights.file.endswith(".tgz")
+
+
+def test_the_in_tree_openclip_is_a_pinned_safetensors_file_of_its_own_extra():
+    component = load_component(COMPONENTS_DIR / "openclip.json")
+    variant = component.variant("vitb16")
+    assert component.extra == "winclip" and component.requires == ("torch", "open_clip")
+    assert variant.model == "ViT-B-16" and variant.weights is not None
+    assert variant.weights.file == "open_clip_model.safetensors" and variant.weights.licence == "MIT"
+    assert len(variant.weights.sha256) == 64 and len(variant.weights.revision) == 40
+    assert component.size_of(None) == 224
 
 
 def test_a_file_that_is_not_an_object_or_not_json_is_refused(tmp_path):
