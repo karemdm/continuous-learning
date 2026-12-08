@@ -609,6 +609,7 @@ def models(
     labels: LabelsDep,
     families: FamiliesDep,
     devices: DevicesDep,
+    family: str | None = None,
 ) -> ModelsOut:
     """List the models learned for a type (their cards, with what was measured) and whether it can learn.
 
@@ -620,6 +621,8 @@ def models(
         labels: the label store.
         families: the family catalogue.
         devices: the device probe (which families lack their extra).
+        family: the family the person chose (anomaly only): the state asks the Normal images it needs, which
+            is none for a family that works from prompts; an unknown family gives the default minimum.
 
     Returns:
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
@@ -639,7 +642,16 @@ def models(
     elif annotation_type in SHAPE_TYPES:
         state = segment_learn_state(images, labels, project_id, annotation_type)
     elif annotation_type == ANOMALY:
-        state = anomaly_learn.learn_state(images, labels, project_id, annotation_type)
+        needed = (
+            anomaly_learn.minimum_normal(families.families[family]) if family in families.families else None
+        )
+        state = anomaly_learn.learn_state(
+            images,
+            labels,
+            project_id,
+            annotation_type,
+            anomaly_learn.MIN_NORMAL_TO_LEARN if needed is None else needed,
+        )
     else:
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)

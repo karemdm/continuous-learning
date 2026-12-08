@@ -478,6 +478,19 @@ def test_anomaly_versions_are_compared_on_the_image_auroc(client, tmp_path, colo
     assert result["b"]["auroc"] == 1.0 and [side["n"] for side in result["sides"]] == [12, 12]
 
 
+def test_the_anomaly_state_asks_the_normal_images_of_the_chosen_family(client):
+    pid = client.post("/api/projects", json={"name": "N", "types": [ANOMALY]}).json()["id"]
+    url = f"/api/projects/{pid}/types/{ANOMALY}/models"
+    default = client.get(url).json()["state"]
+    assert default["can_learn"] is False and default["reason"] == "need_normal" and default["needed"] == 1
+    dino = client.get(url, params={"family": "ano-anomalydino"}).json()["state"]
+    assert dino["can_learn"] is False and dino["min_classes"] == 1
+    prompts = client.get(url, params={"family": "ano-winclip"}).json()["state"]
+    assert prompts["can_learn"] is True and prompts["reason"] is None and prompts["min_classes"] == 0
+    unknown = client.get(url, params={"family": "ano-nothing"}).json()["state"]
+    assert unknown["can_learn"] is False and unknown["needed"] == 1
+
+
 def test_the_state_of_boxes_says_whether_boxes_can_be_derived_and_a_derived_card_can_be_stale(client):
     state = client.app.state
     pid = client.post("/api/projects", json={"name": "D", "types": ["detection", "segmentation"]}).json()[
