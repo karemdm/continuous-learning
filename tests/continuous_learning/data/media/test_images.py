@@ -5,5 +5,5 @@ from continuous_learning.data.media.images import Images
 
 def test_images_has_the_store_and_the_ingest():
     assert issubclass(Images, (ImageStore, ImageIngest))
-    for name in ("load", "remove", "ingest", "ingest_uploads"):
+    for name in ("load", "remove", "ingest"):
         assert callable(getattr(Images, name))

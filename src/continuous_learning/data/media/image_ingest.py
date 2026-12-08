@@ -98,37 +98,6 @@ class ImageIngest(ImageStore):
             with self._guard:
                 self._active.discard(project_id)
 
-    def ingest_uploads(
-        self,
-        project_id: str,
-        uploads: Sequence[tuple[str, BinaryIO]],
-        progress: Progress | None = None,
-        cancelled: Cancelled | None = None,
-        detect_masks: bool = True,
-    ) -> ImportReport:
-        """Import files sent by a browser: they are spooled to a temporary folder, imported and removed.
-
-        Args:
-            project_id: the project id.
-            uploads: pairs of the name sent by the browser and the open stream of its bytes.
-            progress: as in ``ingest``.
-            cancelled: as in ``ingest``.
-            detect_masks: as in ``ingest`` (a mask is only paired with an image sent in the same call).
-
-        Returns:
-            The report; the names are the plain file names (no folders).
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            ProjectBusy: if another import into the project is running.
-            DiskFull: if the disk has no space left.
-        """
-        spooled = self.spool_uploads(project_id, uploads)
-        try:
-            return self.ingest(project_id, spooled.candidates, progress, cancelled, detect_masks=detect_masks)
-        finally:
-            shutil.rmtree(spooled.folder, ignore_errors=True)
-
     def spool_uploads(
         self, project_id: str, uploads: Sequence[tuple[str, BinaryIO]], paths: Sequence[str] = ()
     ) -> Spooled:

@@ -268,7 +268,7 @@ def test_a_change_writes_format_1_with_types_and_the_released_class_shape(releas
     path = released_workspace / "projects" / "p0001" / "project.json"
     before = json.loads(path.read_text(encoding="utf-8"))
     with Workspace.open(released_workspace) as opened:
-        Projects(opened).set_description("p0001", "Tiles of a press")
+        Projects(opened).edit("p0001", description="Tiles of a press")
     after = json.loads(path.read_text(encoding="utf-8"))
     assert after["format_version"] == 1 and after["types"] == ["classification"] and "tasks" not in after
     assert after["classes"] == before["classes"]  # no "type" key for classification: the released shape
