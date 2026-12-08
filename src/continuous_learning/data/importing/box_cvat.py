@@ -31,7 +31,7 @@ from continuous_learning.data.importing.box_scan import (
     image_size,
     relative_box,
 )
-from continuous_learning.data.media.images import EXTENSIONS, Candidate
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 
 FILE_MAX = 1024 * 1024 * 1024
 SHAPES: frozenset[str] = frozenset({"polygon", "polyline", "points", "mask", "ellipse", "cuboid", "skeleton"})

@@ -13,7 +13,9 @@ from pathlib import Path
 from continuous_learning.core.errors import ImportInProgress, Params
 from continuous_learning.core.scheduler import ACTIVE_STATES, Cleanup, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.images import Candidate, Images, ImportReport, Spooled, collect
+from continuous_learning.data.media.image_collect import collect
+from continuous_learning.data.media.image_records import Candidate, ImportReport, Spooled
+from continuous_learning.data.media.images import Images
 from continuous_learning.projects.tasks import ImportTarget
 
 IMPORT_IMAGES = "import_images"

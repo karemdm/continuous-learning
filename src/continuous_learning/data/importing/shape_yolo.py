@@ -28,7 +28,7 @@ from continuous_learning.data.importing.shape_scan import (
     ShapeScan,
     relative_ring,
 )
-from continuous_learning.data.media.images import EXTENSIONS, Candidate
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 
 
 def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str:

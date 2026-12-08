@@ -33,7 +33,7 @@ import numpy as np
 
 from continuous_learning.data.importing.box_scan import COCO, CVAT, YOLO, ImageIndex, Size, image_size
 from continuous_learning.data.importing.mask_import import mask_values
-from continuous_learning.data.media.images import Candidate
+from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.shapes.geometry import Mask, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import rle_decode
 

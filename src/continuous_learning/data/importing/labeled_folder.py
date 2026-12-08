@@ -27,15 +27,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.data.export.dataset_export import (
-    CSV,
-    CSV_FILE,
-    FOLDERS,
-    IMAGES_FOLDER,
-    MANIFEST_FILE,
-)
+from continuous_learning.data.export.export_plan import CSV, CSV_FILE, FOLDERS, IMAGES_FOLDER, MANIFEST_FILE
 from continuous_learning.data.importing.labeled_import import Scan
-from continuous_learning.data.media.images import collect
+from continuous_learning.data.media.image_collect import collect
 
 ROOT = "root"
 FILE = "file"

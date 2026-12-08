@@ -71,7 +71,8 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.media.images import Candidate, Images
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL

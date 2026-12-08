@@ -23,7 +23,7 @@ from continuous_learning.data.importing.box_import import (
     submit_import_boxes,
 )
 from continuous_learning.data.importing.labeled_import import REPLACE
-from continuous_learning.data.media.images import check_folder
+from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.projects.projects import DETECTION, require_type
 from continuous_learning.web.api.images_api import ImagesDep

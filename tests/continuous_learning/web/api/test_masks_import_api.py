@@ -3,7 +3,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.images import ImageRecord, MaskRef
+from continuous_learning.data.media.image_records import ImageRecord, MaskRef
 
 WAIT = 20
 SEGMENTATION = "segmentation"

@@ -4,7 +4,7 @@ import pytest
 
 from continuous_learning.core import errors
 from continuous_learning.core.errors import AppError, DamagedFile, message, texts
-from continuous_learning.data.export.dataset_export import EXPORT_DATASET
+from continuous_learning.data.export.export_plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.embed import EMBED
 from continuous_learning.ml.finetune import PREDICT, TRAIN

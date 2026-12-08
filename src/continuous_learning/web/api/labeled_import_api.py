@@ -23,7 +23,7 @@ from continuous_learning.data.importing.labeled_import import (
     submit_import_labeled,
 )
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS
-from continuous_learning.data.media.images import check_folder
+from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.projects.projects import CLASSIFICATION, require_type
 from continuous_learning.web.api.images_api import ImagesDep
 from continuous_learning.web.api.jobs_api import JobOut, SchedulerDep, job_out

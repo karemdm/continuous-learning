@@ -22,7 +22,7 @@ from continuous_learning.data.importing.shape_import import (
     scan_shapes,
     submit_import_shapes,
 )
-from continuous_learning.data.media.images import check_folder
+from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.projects.projects import require_type
 from continuous_learning.web.api.boxes_import_api import BoxTarget

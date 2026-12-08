@@ -1,11 +1,12 @@
 import hashlib
 import io
+import os
 import threading
 
 import pytest
 from PIL import Image
 
-from continuous_learning.data.media import images as images_module
+from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.ml.models import reserve_number, write_card
 from continuous_learning.ml.versions import write_order
 
@@ -108,7 +109,7 @@ def test_unreadable_folder_is_reported(client, pid, folder, monkeypatch):
     def deny(path):
         raise PermissionError
 
-    monkeypatch.setattr(images_module.os, "scandir", deny)
+    monkeypatch.setattr(os, "scandir", deny)
     response = import_folder(client, pid, folder)
     assert (response.status_code, response.json()["code"]) == (422, "folder_not_readable")
 

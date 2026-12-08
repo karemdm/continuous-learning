@@ -37,7 +37,8 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.media.images import ImageRecord, Images
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME

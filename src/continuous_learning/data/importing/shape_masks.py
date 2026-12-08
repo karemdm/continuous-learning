@@ -42,7 +42,7 @@ from continuous_learning.data.importing.shape_scan import (
     RawShape,
     ShapeScan,
 )
-from continuous_learning.data.media.images import EXTENSIONS, Candidate
+from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.data.media.masks import (
     IMAGE_FOLDERS,
     MASK_EXTENSIONS,

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
-from continuous_learning.data.media.images import collect
+from continuous_learning.data.media.image_collect import collect
 from continuous_learning.ml.embeddings import EmbeddingStore
 
 WAIT = 20

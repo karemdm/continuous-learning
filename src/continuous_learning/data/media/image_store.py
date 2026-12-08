@@ -1,0 +1,339 @@
+"""The store of the images: the index of a project, the paths of the files, listing and removal."""
+
+import threading
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+
+from continuous_learning.core.errors import (
+    AppError,
+    DamagedFile,
+    ImageNotFound,
+    ProjectBusy,
+)
+from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.media.image_records import (
+    FORMAT_VERSION,
+    ID_PATTERN,
+    IMAGES_FILE,
+    MASKS_FOLDER,
+    STORE_FOLDER,
+    THUMBS_FOLDER,
+    FreeListener,
+    ImageRecord,
+    RemovalListener,
+    _Run,
+)
+from continuous_learning.data.media.thumbnails import read_image, thumb_name
+from continuous_learning.projects.projects import TRASH_FOLDER, Projects
+
+
+class ImageStore:
+    """The store of the images: the index of a project, the paths of the files, listing and removal."""
+
+    def __init__(self, projects: Projects) -> None:
+        self.projects = projects
+        self._guard = threading.Lock()
+        self._active: set[str] = set()
+        self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
+        self._removal_listeners: list[RemovalListener] = []
+        self._free_listeners: list[FreeListener] = []
+
+    def add_free_listener(self, listener: FreeListener) -> None:
+        """Register a function to call after the files of images no project uses were deleted.
+
+        Args:
+            listener: called with the ids whose files were freed (the embedding cache drops their vectors).
+        """
+        self._free_listeners.append(listener)
+
+    def add_removal_listener(self, listener: RemovalListener) -> None:
+        """Register a function to call after images are removed from a project (the label store uses it).
+
+        Args:
+            listener: called with the project id and the removed ids, under the lock of the project.
+        """
+        self._removal_listeners.append(listener)
+
+    @property
+    def store(self) -> Path:
+        """The folder of the original files.
+
+        Returns:
+            ``<workspace>/store``.
+        """
+        return self.projects.workspace.root / STORE_FOLDER
+
+    @property
+    def thumbs(self) -> Path:
+        """The folder of the thumbnails.
+
+        Returns:
+            ``<workspace>/cache/thumbs``.
+        """
+        return self.projects.workspace.root / THUMBS_FOLDER
+
+    def original_path(self, image_id: str, extension: str) -> Path:
+        """Give where the original of an image is (or would be) stored.
+
+        Args:
+            image_id: the image id.
+            extension: the extension of the real format.
+
+        Returns:
+            ``<workspace>/store/<id[:2]>/<id><ext>``.
+        """
+        return self.store / image_id[:2] / f"{image_id}{extension}"
+
+    def mask_path(self, mask_id: str, extension: str) -> Path:
+        """Give where a stored mask is (or would be).
+
+        Args:
+            mask_id: the mask id (the hash of its bytes).
+            extension: the extension of the stored file.
+
+        Returns:
+            ``<workspace>/store/masks/<id[:2]>/<id><ext>``.
+        """
+        return self.store / MASKS_FOLDER / mask_id[:2] / f"{mask_id}{extension}"
+
+    def thumb_path(self, image_id: str) -> Path:
+        """Give where the thumbnail of an image is (or would be) cached.
+
+        Args:
+            image_id: the image id.
+
+        Returns:
+            ``<workspace>/cache/thumbs/<id[:2]>/<id>.webp``.
+        """
+        return self.thumbs / image_id[:2] / thumb_name(image_id)
+
+    def load(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Read the image index of a project (cached until the file changes).
+
+        Args:
+            project_id: the project id.
+
+        Returns:
+            The images by id, in import order. Do not change it.
+
+        Raises:
+            DamagedFile: if ``images.json`` cannot be read or has not the expected shape.
+            UnsupportedFormatVersion: if it is newer than this version understands.
+        """
+        path = self.projects.path_of(project_id) / IMAGES_FILE
+        try:
+            stat = path.stat()
+        except OSError:
+            self._cache.pop(project_id, None)
+            return {}
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        cached = self._cache.get(project_id)
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+        data = read_json(path, FORMAT_VERSION)
+        try:
+            records = {key: ImageRecord.from_json(key, value) for key, value in data["images"].items()}
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise DamagedFile(path) from error
+        self._cache[project_id] = (stamp, records)
+        return records
+
+    def page(self, project_id: str, offset: int, limit: int) -> tuple[int, list[ImageRecord]]:
+        """Give one page of the images of a project.
+
+        Args:
+            project_id: the project id.
+            offset: how many images to skip.
+            limit: the most images to return.
+
+        Returns:
+            The total number of images and the images of the page, in import order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+        """
+        self.projects.get(project_id)
+        records = list(self.load(project_id).values())
+        return len(records), records[offset : offset + limit]
+
+    def find(self, image_id: str) -> ImageRecord | None:
+        """Find an image by id in any project.
+
+        Args:
+            image_id: the image id; anything that is not 16 lower-case hex digits finds nothing.
+
+        Returns:
+            The record, or None when no project has it. A project with a damaged index is skipped.
+        """
+        if not ID_PATTERN.match(image_id) or not self.projects.folder.is_dir():
+            return None
+        for folder in sorted(self.projects.folder.iterdir()):
+            if not folder.is_dir():
+                continue
+            try:
+                record = self.load(folder.name).get(image_id)
+            except AppError:
+                continue
+            if record is not None:
+                return record
+        return None
+
+    def original_of(self, image_id: str) -> tuple[ImageRecord, Path]:
+        """Give the stored original of an image that some project uses.
+
+        Args:
+            image_id: the image id.
+
+        Returns:
+            The record and the path of the original.
+
+        Raises:
+            ImageNotFound: if no project has the image.
+            DamagedFile: if the original is missing from the store.
+        """
+        record = self.find(image_id)
+        if record is None:
+            raise ImageNotFound(image_id)
+        path = self.original_path(record.id, record.extension)
+        if not path.is_file():
+            raise DamagedFile(path)
+        return record, path
+
+    def thumbnail_of(self, image_id: str) -> Path:
+        """Give the thumbnail of an image, making it again when the cache lost it.
+
+        Args:
+            image_id: the image id.
+
+        Returns:
+            The path of the WebP file.
+
+        Raises:
+            ImageNotFound: if no project has the image.
+            DamagedFile: if the original is missing from the store.
+            ImageRefused: if the stored original can no longer be decoded.
+        """
+        record, original = self.original_of(image_id)
+        thumb = self.thumb_path(record.id)
+        if not thumb.is_file():
+            read_image(original, thumb)
+        return thumb
+
+    def remove(self, project_id: str, image_ids: Iterable[str], *, free: bool = False) -> list[str]:
+        """Remove images from a project.
+
+        The index of the project changes and the listeners (the label store) are told, so the labels of the
+        images go too. By default the original stays in the store because another project may use the same
+        bytes, and the thumbnail stays in the cache; freeing what no project uses is then left to the garbage
+        collection of the disk budget. With ``free`` the files of the images that no other project lists
+        (a project in the trash counts as listing them) are deleted now, and the free listeners are told.
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids to remove; ids the project does not have are ignored.
+            free: also delete the files of the removed images that nothing else uses.
+
+        Returns:
+            The ids that were removed, in index order.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        project = self.projects.get(project_id)
+        wanted = set(image_ids)
+        with self.projects.lock(project_id):
+            reason = self.projects.busy_reason(project_id)
+            if reason is not None:
+                raise ProjectBusy(project.name, reason, project_id)
+            records = dict(self.load(project_id))
+            removed = [key for key in records if key in wanted]
+            gone = [records[key] for key in removed]
+            for key in removed:
+                del records[key]
+            if removed:
+                self._write(project_id, records)
+                for listener in self._removal_listeners:
+                    listener(project_id, removed)
+                if free:
+                    self._free(gone)
+            return removed
+
+    def _used_elsewhere(self) -> tuple[set[str], set[str]] | None:
+        """Collect the image ids and the mask ids that the projects list, in the workspace and in the trash.
+
+        Returns:
+            ``(image ids, mask ids)``, or None when an index cannot be read (then nothing may be freed).
+        """
+        root = self.projects.workspace.root
+        indexes = [folder / IMAGES_FILE for folder in sorted(self.projects.folder.glob("*"))]
+        indexes += sorted((root / TRASH_FOLDER).glob(f"*/{IMAGES_FILE}"))
+        used: set[str] = set()
+        masks: set[str] = set()
+        for path in indexes:
+            if not path.is_file():
+                continue
+            try:
+                entries = read_json(path, FORMAT_VERSION)["images"]
+                for key, entry in entries.items():
+                    used.add(key)
+                    masks.update(str(mask["id"]) for mask in entry.get("masks", []))
+            except (AppError, KeyError, TypeError, AttributeError):
+                return None
+        return used, masks
+
+    def _free(self, gone: Sequence[ImageRecord]) -> None:
+        """Delete the files of removed images that no project lists, and tell the free listeners.
+
+        A file that cannot be deleted (another program has it open) is left for the garbage collection.
+
+        Args:
+            gone: the records of the images just removed from a project (their index is already written).
+        """
+        used = self._used_elsewhere()
+        if used is None:
+            return
+        images, masks = used
+        freed: list[str] = []
+        for record in gone:
+            if record.id in images:
+                continue
+            paths = [self.original_path(record.id, record.extension), self.thumb_path(record.id)]
+            paths += [self.mask_path(mask.id, mask.ext) for mask in record.masks if mask.id not in masks]
+            for path in paths:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    continue
+            freed.append(record.id)
+        if freed:
+            for listener in self._free_listeners:
+                listener(freed)
+
+    def _commit(self, project_id: str, run: _Run) -> None:
+        """Write the index when the run changed it since the last write.
+
+        Args:
+            project_id: the project id.
+            run: the state of the import.
+        """
+        if run.dirty:
+            with self.projects.lock(project_id):
+                self._write(project_id, run.known)
+            run.dirty = 0
+
+    def _write(self, project_id: str, records: Mapping[str, ImageRecord]) -> None:
+        """Write ``images.json`` and refresh the cache.
+
+        Args:
+            project_id: the project id.
+            records: all the images of the project, in order.
+        """
+        path = self.projects.path_of(project_id) / IMAGES_FILE
+        data: JsonObject = {
+            "format_version": FORMAT_VERSION,
+            "images": {key: record.to_json() for key, record in records.items()},
+        }
+        write_json(path, data)
+        stat = path.stat()
+        self._cache[project_id] = ((stat.st_mtime_ns, stat.st_size), dict(records))

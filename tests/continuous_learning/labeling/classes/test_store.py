@@ -21,7 +21,8 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.images import ImageRecord, Images
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.classes.constants import (

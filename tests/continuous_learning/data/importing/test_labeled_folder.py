@@ -11,7 +11,7 @@ from continuous_learning.data.importing.labeled_folder import (
     scan_folder,
     suggest,
 )
-from continuous_learning.data.media.images import check_folder
+from continuous_learning.data.media.image_collect import check_folder
 
 
 def test_class_name_counts_from_the_root_or_from_the_file():

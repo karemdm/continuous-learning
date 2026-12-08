@@ -47,7 +47,7 @@ from continuous_learning.core.errors import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.data.export.dataset_export import check_export_folder
+from continuous_learning.data.export.export_files import check_export_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.components import Components, variant_parts
 from continuous_learning.ml.detect import DETECTOR_ROLE, DetectChoice, component_specs, is_detector

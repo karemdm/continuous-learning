@@ -31,7 +31,8 @@ from continuous_learning.data.importing.labeled_import import (
     ClassChoice,
     resolve_choices,
 )
-from continuous_learning.data.media.images import Candidate, Images
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

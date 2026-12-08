@@ -20,7 +20,9 @@ from continuous_learning.data.importing.jobs import (
     submit_import_folder,
     submit_import_uploads,
 )
-from continuous_learning.data.media.images import ImageRecord, Images, check_folder
+from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.labeling.classes.label_index import LabelEntry

@@ -8,7 +8,7 @@ from continuous_learning.core.errors import (
     InvalidRequest,
     TypeNotAvailable,
 )
-from continuous_learning.data.media.images import ImageRecord
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.box_review import (
     BoxBlock,
 )

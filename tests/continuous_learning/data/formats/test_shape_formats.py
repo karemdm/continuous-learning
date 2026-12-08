@@ -17,8 +17,9 @@ from pycocotools.coco import COCO
 from continuous_learning.core.errors import BoxFormatUnknown, DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.export import dataset_export as module
-from continuous_learning.data.export.dataset_export import ExportOptions, plan_export, submit_export
+from continuous_learning.data.export.dataset_export import submit_export
+from continuous_learning.data.export.export_plan import ExportOptions, plan_export
+from continuous_learning.data.formats import shape_formats
 from continuous_learning.data.formats.shape_formats import (
     FORMATS,
     ShapeImage,
@@ -337,7 +338,7 @@ def explode(*args, **kwargs):
 
 
 def test_a_failed_write_leaves_nothing_of_a_shape_export(stack, tmp_path, instances, monkeypatch):
-    monkeypatch.setattr(module.shape_formats, "coco_text", explode)
+    monkeypatch.setattr(shape_formats, "coco_text", explode)
     done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="coco")
     assert done.state == "failed" and not (tmp_path / "out").exists()
 

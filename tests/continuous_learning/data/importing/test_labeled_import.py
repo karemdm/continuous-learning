@@ -26,7 +26,9 @@ from continuous_learning.data.importing.labeled_import import (
     submit_import_labeled,
     suggest_class,
 )
-from continuous_learning.data.media.images import Candidate, Images, check_folder, hash_file
+from continuous_learning.data.media.image_collect import check_folder, hash_file
+from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.groups import save_groups
 from continuous_learning.projects.classes import Classes

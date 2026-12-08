@@ -1,0 +1,92 @@
+"""Tests of media.image_collect."""
+
+import errno
+import hashlib
+import os
+
+import pytest
+
+from continuous_learning.core.errors import (
+    FolderNotFound,
+    FolderNotReadable,
+)
+from continuous_learning.data.media import image_collect
+from continuous_learning.data.media.image_collect import (
+    batch_size,
+    check_folder,
+    clean_upload_name,
+    collect,
+    hash_file,
+    upload_folder,
+)
+from continuous_learning.data.media.image_records import BATCH, Candidate
+
+
+@pytest.fixture
+def src(tmp_path):
+    folder = tmp_path / "src"
+    folder.mkdir()
+    return folder
+
+
+def test_collect_is_sorted_and_counts_other_files(src, make_image):
+    make_image(src / "b.png", seed=1)
+    make_image(src / "a.png", seed=2)
+    make_image(src / "sub" / "c.png", seed=3)
+    (src / "x.txt").write_text("x", encoding="utf-8")
+    found = collect([src])
+    assert [c.name for c in found.candidates] == ["a.png", "b.png", "c.png"]
+    assert found.ignored == 1
+
+
+def test_collect_of_a_single_file_uses_its_folder_as_group(src, make_image):
+    path = make_image(src / "a.png")
+    assert collect([path]).candidates == [Candidate(path, "a.png", str(src))]
+
+
+def test_hash_reads_in_chunks_and_matches_sha256(tmp_path, monkeypatch):
+    monkeypatch.setattr(image_collect, "CHUNK", 7)
+    path = tmp_path / "big.bin"
+    path.write_bytes(bytes(range(256)) * 20)
+    assert hash_file(path) == hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def test_check_folder(tmp_path, src, monkeypatch):
+    assert check_folder(str(src)) == src.resolve()
+    with pytest.raises(FolderNotFound):
+        check_folder(str(tmp_path / "nowhere"))
+    with pytest.raises(FolderNotFound):
+        check_folder(str(src / "file.txt"))
+    (src / "file.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(FolderNotFound):
+        check_folder(str(src / "file.txt"))
+
+    def deny(path):
+        raise PermissionError(errno.EACCES, "denied")
+
+    monkeypatch.setattr(os, "scandir", deny)
+    with pytest.raises(FolderNotReadable):
+        check_folder(str(src))
+
+
+def test_clean_upload_name_and_batch_size():
+    assert clean_upload_name("a/b\\c d.png") == "c d.png"
+    assert clean_upload_name("   ") == "image"
+    assert len(clean_upload_name("x" * 400 + ".png")) == 255
+    assert batch_size(10) == BATCH
+    assert batch_size(10_000) == 500
+
+
+@pytest.mark.parametrize(
+    ("path", "folder"),
+    [
+        ("a.jpg", ""),
+        ("set/masks/a.png", "set/masks"),
+        ("set\\masks\\a.png", "set/masks"),
+        ("../../x//./a.png", "x"),
+        ("/abs/a.png", "abs"),
+        ("", ""),
+    ],
+)
+def test_upload_folder_keeps_only_safe_folder_parts(path, folder):
+    assert upload_folder(path) == folder
