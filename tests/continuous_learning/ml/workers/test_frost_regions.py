@@ -152,8 +152,6 @@ def test_the_manifest_declares_regions_with_scores_and_two_dinov3_sizes():
         ("region_probs",),
         "references",
     )
-    assert (
-        family.provides_scores is True and family.approach == "matching" and family.maturity == "experimental"
-    )
+    assert family.provides_scores is True and family.approach == "matching" and family.maturity == "practical"
     assert [item["component_variants"][0] for item in family.variants] == ["dinov3:vits16", "dinov3:vitl16"]
     assert family.licence["kind"] == "custom" and family.recommended_for == ("cpu", "mps")

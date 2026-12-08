@@ -133,5 +133,5 @@ def test_the_manifest_declares_regions_with_scores_and_references():
         "references",
     )
     assert family.provides_scores is True and family.approach == "matching"
-    assert family.maturity == "experimental" and family.recommended_for == ("cuda",)
+    assert family.maturity == "practical" and family.recommended_for == ("cuda",)
     assert family.extra == "seggpt" and family.devices["cpu"] == "slow"

@@ -30,7 +30,7 @@ candidate gate, and 448 or 672 px instead of the 1024 px of the paper. It is not
 | `vitl16` | ViT-L/16, 303 M parameters | GPU |
 
 - **Licence**: Apache-2.0 code; DINOv3 weights under the DINOv3 License (custom, `dinov3-license`), ungated timm copies.
-- Experimental. It is the recommended family for regions on CPU and on an Apple GPU (ViT-S/16), and `sem-matching-seggpt` on CUDA; compare them with `sem-memory-dense` and `sem-matching-patchknn` on your own images.
+- It is the recommended family for regions on CPU and on an Apple GPU (ViT-S/16), and `sem-matching-seggpt` on CUDA; compare them with `sem-memory-dense` and `sem-matching-patchknn` on your own images.
 
 Worker: `ml/workers/frost_regions.py` (statistics in `_frost.py`). Sources: https://github.com/jhpark-ai/FROST,
 https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m.

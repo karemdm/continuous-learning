@@ -44,7 +44,7 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
 - Objects: `ins-matching-ntt`, `ins-derived-boxsam` and `ins-finetune-rfdetr` (the segmentation head of RF-DETR, experimental), see [segmentation.md](segmentation.md).
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
-  `sem-matching-seggpt` (SegGPT paints the region from a few of your masks, experimental) and `sem-matching-frost` (DINOv3 patches compared by a density ratio, experimental), see [segmentation.md](segmentation.md).
+  `sem-matching-seggpt` (SegGPT paints the region from a few of your masks) and `sem-matching-frost` (DINOv3 patches compared by a density ratio), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
 - Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
@@ -87,8 +87,8 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
-| Segmentation | matching | SegGPT in context: your masks are the prompt (`sem-matching-seggpt`) | Apache-2.0 weights, MIT code | slow | ViT-L/16 on every device, experimental | available (experimental) |
-| Segmentation | matching | DINOv3 patches compared with the labelled patches by a density ratio, FROST style (`sem-matching-frost`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on CPU, ViT-L/16 on GPU, experimental | available (experimental) |
+| Segmentation | matching | SegGPT in context: your masks are the prompt (`sem-matching-seggpt`) | Apache-2.0 weights, MIT code | slow | ViT-L/16 on every device | available |
+| Segmentation | matching | DINOv3 patches compared with the labelled patches by a density ratio, FROST style (`sem-matching-frost`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on CPU, ViT-L/16 on GPU | available |
 | Interactive | none | click-to-segment with SAM 2.1 (`int-sam21`) | Apache-2.0 | good | Hiera-S on GPU, Hiera-T on CPU | available |
 | Interactive | none | click-to-segment for fine edges with SAM-HQ (`int-samhq`) | Apache-2.0 code and weights | good | Light HQ-SAM (ViT-Tiny) on CPU, ViT-B on GPU | available (experimental) |
 | Interactive | none | click-to-segment in fast mode with MobileSAM (`int-mobilesam`) | Apache-2.0 code, MIT weights | good | TinyViT-5M | available |
