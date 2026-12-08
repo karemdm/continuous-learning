@@ -16,7 +16,7 @@ from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
 from continuous_learning.ml.anomaly.anomaly_scores import kept_to_measure, order_of
 from continuous_learning.ml.heads import fit
 from continuous_learning.ml.learn import useful_order
-from continuous_learning.web.api.images_views import reason_out
+from continuous_learning.web.api.images.images_views import reason_out
 
 DIM = 16
 
