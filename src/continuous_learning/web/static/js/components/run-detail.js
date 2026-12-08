@@ -16,7 +16,7 @@ import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shel
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
-import { drawCurves } from "./run-chart.js";
+import { drawCurves, metricOf } from "./run-chart.js";
 
 /** The steps of a detection training, in order (the `step` of its run log). */
 const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
@@ -198,7 +198,8 @@ export function drawRunDetail(run, options) {
   const { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true } = options;
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
-  const best = bestEpoch(history);
+  const metric = metricOf(history);
+  const best = bestEpoch(history, metric.key);
   const last = history[history.length - 1];
   const left = run.state === "running" ? secondsLeft(run, now) : null;
   const bestRow = history.find((row) => row.epoch === best);
@@ -207,7 +208,7 @@ export function drawRunDetail(run, options) {
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null), cancel);
   const split = run.split ?? {};
-  const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), run.state === "running" ? t("ui.models.run.at_most") : ""), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t("ui.models.run.best_macro"), bestRow ? formatDecimal(bestRow.val_macro_f1, 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
+  const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), run.state === "running" ? t("ui.models.run.at_most") : ""), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key], 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;

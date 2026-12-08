@@ -283,14 +283,15 @@ export function secondsLeft(run, now) {
 }
 
 /**
- * Find the epoch with the best validation macro-F1.
- * @param {Array<Object>} history - the epochs (`epoch`, `val_macro_f1`).
+ * Find the epoch with the best value of a validation measure.
+ * @param {Array<Object>} history - the epochs (`epoch` and the measure, `val_macro_f1` by default).
+ * @param {string} [key] - the field of the measure (`val_miou`, `val_ap50`...; see `metricOf` in run-chart).
  * @returns {number|null} the epoch number, or null for an empty history.
  */
-export function bestEpoch(history) {
+export function bestEpoch(history, key = "val_macro_f1") {
   let best = null;
   for (const row of history ?? []) {
-    if (best === null || row.val_macro_f1 > best.val_macro_f1) {
+    if (best === null || row[key] > best[key]) {
       best = row;
     }
   }

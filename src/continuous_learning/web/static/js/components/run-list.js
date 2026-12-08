@@ -16,7 +16,7 @@ import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/for
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isBoxMeasure, measureStatus } from "../shell/measure.js";
-import { drawCurves } from "./run-chart.js";
+import { drawCurves, metricOf } from "./run-chart.js";
 import { boxSteps, isBoxRun, paramRows, stateBadge, tile } from "./run-detail.js";
 import { examplesList } from "./train-panel.js";
 
@@ -318,7 +318,7 @@ export function createRunList(ctx) {
     }
     const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
     const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
-    const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history), view) : null;
+    const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history).key), view) : null;
     const params = paramRows(run, family);
     const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
     return el("section", { class: "run-card", "aria-label": runName(run) }, head, meta, reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, chart, perClass, facts, used);

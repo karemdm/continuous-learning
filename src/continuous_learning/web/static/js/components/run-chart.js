@@ -10,6 +10,14 @@ import { el } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
+/** The validation measure each kind of run writes per epoch, the first one a run has is the one it is judged by. */
+const METRICS = [
+  { key: "val_miou", title: "ui.models.chart.miou", best: "ui.models.run.best_miou" },
+  { key: "val_ap50", title: "ui.models.chart.mask_ap", best: "ui.models.run.best_mask_ap" },
+  { key: "val_map50", title: "ui.models.chart.box_map", best: "ui.models.run.best_box_map" },
+  { key: "val_macro_f1", title: "ui.models.chart.macro", best: "ui.models.run.best_macro" },
+];
+
 const SVG = "http://www.w3.org/2000/svg";
 const BOX = { width: 400, height: 150, left: 36, right: 10, top: 10, bottom: 24 };
 
@@ -34,6 +42,18 @@ export function chartLayout(points, epochs, domain, box = BOX) {
   const xTicks = Array.from({ length: epochs }, (_, index) => index + 1).filter((epoch) => epoch === 1 || epoch === epochs || (epoch % every === 0 && epochs - epoch >= every / 2)).map((epoch) => ({ x: x(epoch), epoch }));
   const yTicks = [low, (low + high) / 2, high].map((value) => ({ y: y(value), value }));
   return { points: points.map((point) => ({ x: x(point.epoch), y: y(point.value), ...point })), xTicks, yTicks };
+}
+
+/**
+ * Find the measure a run is judged by: mIoU for regions (U-Net), mask AP50 for objects, mAP50 for boxes, the
+ * macro-F1 for the classification runs (and for a run with no epoch yet).
+ * @param {Array<Object>} history - the epochs of the run.
+ * @returns {{key: string, title: string, best: string}} the field of the epoch, and the text keys of the name of
+ *   the measure and of "best" for it.
+ */
+export function metricOf(history) {
+  const rows = history ?? [];
+  return METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? METRICS[METRICS.length - 1];
 }
 
 /**
@@ -99,9 +119,9 @@ function drawChart({ title, points, epochs, domain, tone, best = null }) {
 }
 
 /**
- * Draw the two charts of a training and the table of the same numbers.
+ * Draw the two charts of a training (the loss and the measure the run is judged by) and the table of the same numbers.
  * @param {Object} run - a run of `GET .../runs` (`history`, `params`, `epochs`).
- * @param {number|null} best - the epoch with the best validation macro-F1.
+ * @param {number|null} best - the epoch with the best value of the measure of the run (`metricOf`).
  * @param {{open: boolean}} view - whether the table is shown; kept by the caller, so a redraw while the training
  *   goes on does not close it.
  * @returns {HTMLElement} the charts, a toggle and the (initially hidden) table.
@@ -110,9 +130,11 @@ export function drawCurves(run, best, view = { open: false }) {
   const history = run.history ?? [];
   const epochs = Math.max(Number(run.epochs ?? run.params?.epochs ?? 1), history.length, 2);
   const loss = history.map((row) => ({ epoch: row.epoch, value: row.loss }));
-  const f1 = history.map((row) => ({ epoch: row.epoch, value: row.val_macro_f1 }));
-  const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t("ui.models.chart.macro"), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
-  const table = el("div", { class: "table-frame chart-table", hidden: !view.open }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t("ui.models.chart.macro") }), el("th", { class: "num", text: t("ui.models.chart.accuracy") }))), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row.val_macro_f1, 3) }), el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }))))));
+  const metric = metricOf(history);
+  const f1 = history.map((row) => ({ epoch: row.epoch, value: row[metric.key] }));
+  const accuracy = history.some((row) => row.val_accuracy !== undefined);
+  const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t(metric.title), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
+  const table = el("div", { class: "table-frame chart-table", hidden: !view.open }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row[metric.key], 3) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }) : null)))));
   const toggle = el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": String(view.open), text: view.open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table"), onclick: () => {
     view.open = !view.open;
     table.hidden = !view.open;
