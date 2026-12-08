@@ -22,10 +22,11 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml import learn as learn_module
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.embed import choose_extractor
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embed import choose_extractor
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
+from continuous_learning.ml.embeddings.ranking import REASONS
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.heads import HEADS, LEVELS
 from continuous_learning.ml.learn import (
     FAMILY_ID,
     LEARN,
@@ -38,7 +39,6 @@ from continuous_learning.ml.learn import (
 )
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.models import HEAD_FILE, card_path, list_cards, version_dir
-from continuous_learning.ml.ranking import REASONS
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes

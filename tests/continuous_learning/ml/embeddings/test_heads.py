@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml import heads as h
+from continuous_learning.ml.embeddings import heads as h
 
 
 def unit(rows):

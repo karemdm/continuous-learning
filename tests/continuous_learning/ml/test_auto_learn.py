@@ -32,7 +32,7 @@ from continuous_learning.ml.auto_learn import (
 )
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.embed import EMBED
+from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learn import LEARN
 from continuous_learning.ml.models import list_cards

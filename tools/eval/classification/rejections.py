@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.heads import LIKELY, Model, fit, level_of, top_and_margin, unit_rows
+from continuous_learning.ml.embeddings.heads import LIKELY, Model, fit, level_of, top_and_margin, unit_rows
 from continuous_learning.ml.measure.compare import paired_difference
 from tools.eval.classification.data import EvalData, load_project, pick_support, split_groups, write_table
 

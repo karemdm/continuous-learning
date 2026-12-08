@@ -36,7 +36,7 @@ from continuous_learning.ml.box_matching import (
     match_image_class,
 )
 from continuous_learning.ml.box_predictions import PredictedBox
-from continuous_learning.ml.heads import (
+from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,

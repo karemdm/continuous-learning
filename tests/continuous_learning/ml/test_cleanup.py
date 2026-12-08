@@ -17,7 +17,7 @@ from continuous_learning.ml.cleanup import (
     report,
     weights_files,
 )
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 FAMILIES = Families()
 

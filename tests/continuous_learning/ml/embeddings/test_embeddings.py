@@ -7,7 +7,7 @@ import threading
 import numpy as np
 import pytest
 
-from continuous_learning.ml.embeddings import STALE_SECONDS, EmbeddingStore, drop_everywhere
+from continuous_learning.ml.embeddings.embeddings import STALE_SECONDS, EmbeddingStore, drop_everywhere
 
 
 def unit(count, dim=8, seed=0):

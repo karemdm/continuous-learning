@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 60
 

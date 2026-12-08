@@ -765,7 +765,7 @@ there is one, `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Ap
   classifiers on it; mean-pooled patches are left to the dense heads, which will read patches themselves.
 - Workspace level, not project level: the key is `(image_id, extractor_fp)` and the image id is the hash of the
   bytes, so the same image in two projects is embedded once.
-- **Atomic segments** (`EmbeddingStore`, `ml/embeddings.py`, NumPy only): vectors written to a temporary file and
+- **Atomic segments** (`EmbeddingStore`, `ml/embeddings/embeddings.py`, NumPy only): vectors written to a temporary file and
   moved into place, then the commit `.json` the same way; only a segment with its commit counts. Segment names
   are random, so two device lanes can add to the same extractor at once. Files left by an unfinished write are
   ignored and removed after an hour (`prune`). Reads use `mmap`.
@@ -820,7 +820,7 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 
 Each learning from examples keeps, next to its answers, the order in which labelling its images teaches most:
 `models/m<N>/order.json` `{"format_version": 1, "images": [["<image id>", "<reason>"], ...]}`, most useful
-first, with the reason `unsure`, `looks_new`, `variety` or null (`ml/ranking.py`, method and measure in
+first, with the reason `unsure`, `looks_new`, `variety` or null (`ml/embeddings/ranking.py`, method and measure in
 [models/classification.md](models/classification.md#most-useful-first-which-image-to-label-next)). It is
 computed in the learning job (the embeddings, margins, levels and groups are in hand), never in a request. The
 images kept to measure are left out before ranking, so the order of every other image does not depend on them.

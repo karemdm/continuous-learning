@@ -6,7 +6,7 @@ import sys
 
 import numpy as np
 
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from tools.eval.classification import data as eval_data
 from tools.eval.classification import order as eval_order
 

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml import unknown
+from continuous_learning.ml.embeddings import unknown
 
 
 def blobs(sizes, dim=16, seed=0, spread=0.03):

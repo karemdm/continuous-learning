@@ -45,7 +45,7 @@ from continuous_learning.ml.catalog.weights import (
     is_cached,
     require_consent,
 )
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 from continuous_learning.ml.groups import (
     DEFAULT_THRESHOLD,

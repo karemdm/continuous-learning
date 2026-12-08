@@ -14,8 +14,9 @@ candidates nor examples: the blind rule) with ``ranking.most_useful_order`` as i
   block does not spend its labels on look-alikes (reason ``variety``).
 
 Without a threshold (fewer than ``MIN_NORMAL`` Normal images) there is no score to be unsure about: the order
-is farthest-first from the labelled images (the cold start of ``ml/ranking.py``), every reason ``variety``.
-The global embeddings are the class tokens the worker writes with the patch scores (``predict`` and ``fit``).
+is farthest-first from the labelled images (the cold start of ``ml/embeddings/ranking.py``), every reason
+``variety``. The global embeddings are the class tokens the worker writes with the patch scores (``predict``
+and ``fit``).
 
 Measured offline by ``tools/eval/anomaly/order.py`` against a random order (``docs/models/anomaly.md``).
 """
@@ -25,8 +26,13 @@ from collections.abc import Sequence
 import numpy as np
 
 from continuous_learning.ml.anomaly.anomaly import Threshold
-from continuous_learning.ml.heads import DISTANCE_HEADROOM, DISTANCE_QUANTILE, DONT_KNOW, DONT_KNOW_FROM
-from continuous_learning.ml.ranking import (
+from continuous_learning.ml.embeddings.heads import (
+    DISTANCE_HEADROOM,
+    DISTANCE_QUANTILE,
+    DONT_KNOW,
+    DONT_KNOW_FROM,
+)
+from continuous_learning.ml.embeddings.ranking import (
     POOL,
     SPREAD_LIMIT,
     VARIETY,

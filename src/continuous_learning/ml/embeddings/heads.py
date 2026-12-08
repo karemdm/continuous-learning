@@ -1,8 +1,8 @@
 """The heads of the example-based classifier (family ``cls-memory-dinov2``): prototype, ridge and k-NN.
 
 NumPy only: the head runs in the server, never in the ML Python, so the core never imports torch. The input
-is the L2-normalised embedding of each image (``ml/embeddings.py``), so the dot product of two vectors is
-their cosine.
+is the L2-normalised embedding of each image (``ml/embeddings/embeddings.py``), so the dot product of two
+vectors is their cosine.
 
 Heads (every one gives a score per class; the largest is the answer):
 

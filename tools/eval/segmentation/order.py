@@ -13,7 +13,7 @@ compares four ways of choosing the next ``ROUND`` images once a version exists:
 - **k-center**: farthest-first traversal of the image vectors (the mean of the patch tokens, normalised),
   from the labelled images.
 - **mix**: blocks of ``ROUND`` picked farthest-first among the next ``POOL`` images of the uncertain ranking
-  (the shape of ``ml/ranking.py``).
+  (the shape of ``ml/embeddings/ranking.py``).
 
 The app keeps an order only with a version, so before the first version every arm labels the same random
 images. Protocol per seed: a random reference (``TEST_SHARE`` of the images) is never chosen from; every arm
@@ -38,7 +38,7 @@ from typing import Any
 
 import numpy as np
 
-from continuous_learning.ml.ranking import nearest_distance
+from continuous_learning.ml.embeddings.ranking import nearest_distance
 from tools.eval.classification.data import write_table
 from tools.eval.classification.order import labels_to_reach
 from tools.eval.segmentation.data import (

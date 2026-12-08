@@ -10,8 +10,8 @@ ever downloaded.
 The **extractor fingerprint** (``extractor_fp``) names what produced an embedding: the component, its
 version, the variant, the model, the SHA-256 of the weights, the input size and every preprocessing and output
 choice (decode mode, resize policy, interpolation, mean, std, token, normalisation, dtype). Changing any of
-them gives another fingerprint, so the embedding cache (``ml/embeddings.py``) never mixes vectors of two
-extractors.
+them gives another fingerprint, so the embedding cache (``ml/embeddings/embeddings.py``) never mixes vectors
+of two extractors.
 """
 
 import hashlib

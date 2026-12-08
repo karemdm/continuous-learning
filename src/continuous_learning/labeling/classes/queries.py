@@ -223,9 +223,9 @@ class LabelQueries(BoxLabels):
             review_order: with ``suggested``, sort Uncertain, Don't know, then Likely (import order inside a
                 level); the order is stable, so a page boundary never repeats an image.
             useful_order: with ``suggested`` (True or False), the most useful order of a version (image ids,
-                ``ml/ranking.py``): the images in it first in that order, then the others in import order, and
-                the images kept to measure last in import order whatever the file says, so their place reveals
-                nothing. It replaces ``review_order``; the filter and the total stay the same.
+                ``ml/embeddings/ranking.py``): the images in it first in that order, then the others in import
+                order, and the images kept to measure last in import order whatever the file says, so their
+                place reveals nothing. It replaces ``review_order``; the filter and the total stay the same.
             check: with ``suggested``, only the images to check: marked as having no object, with a suggested
                 box of a version (``review.is_check``).
             name: when given (and not blank), only the images whose file name contains this text, ignoring

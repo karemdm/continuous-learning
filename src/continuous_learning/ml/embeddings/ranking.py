@@ -37,7 +37,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from continuous_learning.ml.heads import DONT_KNOW, LIKELY
+from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY
 
 BLOCK = 10  # images picked together for spread (the size of a round of labels)
 POOL = 30  # candidates a block is picked from, in the uncertainty ranking

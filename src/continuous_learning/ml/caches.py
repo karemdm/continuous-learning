@@ -26,7 +26,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml import cleanup
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
-from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 
 WEIGHTS = "weights"
 PIP = "pip"

@@ -3,8 +3,8 @@ import pytest
 
 from continuous_learning.ml.anomaly import anomaly_order as order
 from continuous_learning.ml.anomaly.anomaly import Threshold
-from continuous_learning.ml.heads import DONT_KNOW_FROM, LIKELY, UNCERTAIN
-from continuous_learning.ml.ranking import LOOKS_NEW, UNSURE, VARIETY
+from continuous_learning.ml.embeddings.heads import DONT_KNOW_FROM, LIKELY, UNCERTAIN
+from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 
 DIM = 8
 THRESHOLD = Threshold(0.5, 0.3, 20)

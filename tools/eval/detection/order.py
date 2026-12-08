@@ -12,7 +12,7 @@ on real images (the regions of ``detection.data.precompute``) with the family's 
 - **k-center**: farthest-first traversal of the image vectors (the mean of the region vectors of the image,
   normalised), from the labelled images, with or without a version.
 - **mix**: farthest-first before the first version, then blocks of ``ROUND`` picked farthest-first among the
-  next ``POOL`` images of the uncertain ranking (the shape of ``ml/ranking.py``).
+  next ``POOL`` images of the uncertain ranking (the shape of ``ml/embeddings/ranking.py``).
 
 Protocol per seed: a random reference (``TEST_SHARE`` of the images) is never chosen from; every arm starts
 with no label and labels ``ROUND`` images per round up to ``BUDGET`` (or the pool); the mAP50 on the reference
@@ -35,7 +35,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.ranking import nearest_distance
+from continuous_learning.ml.embeddings.ranking import nearest_distance
 from tools.eval.classification.data import write_table
 from tools.eval.classification.order import labels_to_reach
 from tools.eval.detection.data import DetData, load, split_images

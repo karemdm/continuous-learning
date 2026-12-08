@@ -28,7 +28,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER
 from continuous_learning.ml.delete import folder_bytes
-from continuous_learning.ml.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
+from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.models import list_cards
 
 FLOAT_BYTES = 4  # a vector is float32

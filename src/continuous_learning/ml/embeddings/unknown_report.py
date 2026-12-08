@@ -1,10 +1,10 @@
 """The report of what the model does not know: clusters of "Don't know" and odd batches.
 
 Reads the suggestions of the version that writes them (the index, no label file) and the cached
-embeddings of that version's extractor, and groups the images that are "Don't know" (``ml/unknown.py``).
-Images kept to measure are never part of it (their level stays hidden), a labelled image is not "Don't
-know" any more, and an image a person chose to *Ignore* is left out until it is labelled or the ignore is
-taken back. Nothing here writes a label.
+embeddings of that version's extractor, and groups the images that are "Don't know"
+(``ml/embeddings/unknown.py``). Images kept to measure are never part of it (their level stays hidden), a
+labelled image is not "Don't know" any more, and an image a person chose to *Ignore* is left out until it is
+labelled or the ignore is taken back. Nothing here writes a label.
 """
 
 import re
@@ -16,9 +16,9 @@ from continuous_learning.core.workspace import now_iso
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.unknown import batch_shares, cluster_id, cluster_unknown
 from continuous_learning.ml.models import read_card
-from continuous_learning.ml.unknown import batch_shares, cluster_id, cluster_unknown
 from continuous_learning.ml.versions import suggesting_version
 
 FORMAT_VERSION = 1

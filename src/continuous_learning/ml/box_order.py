@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.ranking import VARIETY, spread_order
+from continuous_learning.ml.embeddings.ranking import VARIETY, spread_order
 
 
 def image_vector(cache: Path, image_id: str) -> np.ndarray | None:
