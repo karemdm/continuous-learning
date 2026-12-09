@@ -25,6 +25,277 @@ import { LEVEL_ICONS, levelText } from "../provenance-chip.js";
 const LEVELS = ["likely", "uncertain"];
 
 /**
+ * Build the state of the bar: the options, the steps, the tally and the elements.
+ * @param {Object} options - how it works (see `createMaskThreshold`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const levelsKey = `mask_levels_${options.projectId}`;
+  const saved = readSetting(levelsKey, LEVELS.join(",")).split(",").filter((level) => LEVELS.includes(level));
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, levelsKey, shownLevels: new Set(saved.length > 0 ? saved : LEVELS), steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, asking: false, seen: "", scopeSteps: false, batchCount: 0 };
+  // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
+  s.levelButtons = new Map(LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(s, level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
+  s.toggles = el("div", { class: "threshold-levels", role: "group" }, ...s.levelButtons.values());
+  s.few = el("span", { class: "threshold-end" });
+  s.many = el("span", { class: "threshold-end" });
+  s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
+  s.line = el("div", { class: "threshold-line" }, s.few, s.slider, s.many, s.toggles);
+  s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
+  s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
+  s.accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll(s) });
+  s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
+  s.why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });
+  s.accept.setAttribute("aria-describedby", s.why.id);
+  s.batch.setAttribute("aria-describedby", s.why.id);
+  s.note = el("p", { class: "threshold-note muted", hidden: true });
+  s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
+  s.actions = el("span", { class: "threshold-actions" }, s.accept, s.batch);
+  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
+  s.element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, s.line, s.note, s.foot, s.ask);
+  return s;
+}
+
+/**
+ * Move the slider to a place and tell the screen.
+ * @param {Object} s - the state of the bar.
+ * @param {number} next - the index of the cutoff: 0 shows every suggestion, the last only the best ones.
+ */
+function move(s, next) {
+  s.place = Math.max(0, Math.min(s.steps.length - 1, next));
+  if (s.scopeSteps) {
+    writeSetting(s.key, String(s.place));
+  }
+  paint(s);
+  s.onChange(s.steps[s.place]);
+}
+
+/**
+ * "Show more": every level on and the slider at the lowest cutoff.
+ * @param {Object} s - the state of the bar.
+ */
+function showMore(s) {
+  if (s.shownLevels.size < LEVELS.length) {
+    s.shownLevels = new Set(LEVELS);
+    writeSetting(s.levelsKey, LEVELS.join(","));
+    s.onLevels(new Set(s.shownLevels));
+  }
+  move(s, 0);
+}
+
+/**
+ * Turn a level on or off (at least one stays on) and tell the screen.
+ * @param {Object} s - the state of the bar.
+ * @param {string} level - `likely` or `uncertain`.
+ */
+function toggle(s, level) {
+  const next = new Set(s.shownLevels);
+  if (next.has(level)) {
+    next.delete(level);
+  } else {
+    next.add(level);
+  }
+  if (next.size === 0) {
+    return;
+  }
+  s.shownLevels = next;
+  writeSetting(s.levelsKey, LEVELS.filter((item) => next.has(item)).join(","));
+  paint(s);
+  s.onLevels(new Set(next));
+}
+
+/**
+ * Draw the slider line: the level toggles, the two ends and the slider.
+ * @param {Object} s - the state of the bar.
+ * @param {string} text - the count of the slider, for screen readers.
+ */
+function paintLine(s, text) {
+  s.line.hidden = !s.scored;
+  s.toggles.setAttribute("aria-label", t("ui.maskreview.levels"));
+  for (const [level, button] of s.levelButtons) {
+    button.setAttribute("aria-pressed", String(s.shownLevels.has(level)));
+    button.setAttribute("aria-label", levelText(level));
+    button.title = levelText(level);
+    button.lastChild.textContent = levelText(level);
+  }
+  s.few.textContent = t("ui.maskreview.threshold.few");
+  s.many.textContent = t("ui.maskreview.threshold.many");
+  s.slider.max = String(s.steps.length - 1);
+  s.slider.value = String(s.steps.length - 1 - s.place);
+  s.slider.setAttribute("aria-label", t("ui.maskreview.threshold.label"));
+  s.slider.setAttribute("aria-valuetext", text);
+  s.slider.disabled = s.steps.length <= 1;
+}
+
+/**
+ * Draw the two accept buttons and the reason they are off.
+ * @param {Object} s - the state of the bar.
+ */
+function paintActions(s) {
+  const { accept, batch, tally, batchCount } = s;
+  accept.textContent = t("ui.maskreview.accept_all");
+  accept.disabled = tally.acceptable === 0;
+  accept.title = tally.acceptable === 0 ? t("ui.maskreview.accept_all.none") : "";
+  accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
+  batch.textContent = t("ui.maskbatch.button");
+  batch.disabled = batchCount === 0;
+  batch.title = batchCount === 0 ? t("ui.maskreview.accept_all.none") : "";
+  batch.setAttribute("aria-disabled", String(batchCount === 0));
+  s.why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
+  s.why.hidden = s.why.textContent === "";
+}
+
+/**
+ * Draw the bar again.
+ * @param {Object} s - the state of the bar.
+ */
+function paint(s) {
+  const { tally, scored } = s;
+  s.note.hidden = scored || tally.total === 0;
+  s.note.textContent = t("ui.maskreview.no_scores");
+  const text = t("ui.maskreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
+  paintLine(s, text);
+  const hidden = scored && tally.total > 0 && tally.shown === 0;
+  s.count.textContent = hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
+  s.more.textContent = t("ui.maskreview.threshold.more");
+  s.more.hidden = !hidden;
+  paintActions(s);
+  s.element.hidden = tally.total === 0 && s.batchCount === 0;
+  s.actions.hidden = s.element.hidden;
+  s.element.classList.toggle("is-batch-only", tally.total === 0);
+  s.ask.hidden = !s.asking;
+}
+
+/**
+ * Close the question of "Accept Likely in this image".
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} yes - the person accepted.
+ */
+function answer(s, yes) {
+  s.asking = false;
+  paint(s);
+  if (yes) {
+    s.onAcceptAll();
+  } else {
+    s.accept.focus();
+  }
+}
+
+/**
+ * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
+ * @param {Object} s - the state of the bar.
+ */
+function askAcceptAll(s) {
+  if (s.tally.acceptable === 0) {
+    return;
+  }
+  s.asking = true;
+  const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => answer(s, true) });
+  const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => answer(s, false) });
+  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.maskreview.accept_all.ask", { count: s.tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
+  paint(s);
+  yes.focus();
+}
+
+/**
+ * Close the question with Escape.
+ * @param {Object} s - the state of the bar.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onAskKey(s, event) {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    answer(s, false);
+  }
+}
+
+/**
+ * Put the accept buttons back in the foot of the bar.
+ * @param {Object} s - the state of the bar.
+ */
+function dock(s) {
+  if (s.actions.parentElement !== s.foot) {
+    s.foot.append(s.actions);
+  }
+}
+
+/**
+ * Take the cutoffs of the scope (the slider keeps the place the person left it, as far as the new steps reach).
+ * @param {Object} s - the state of the bar.
+ * @param {number[]} thresholds - the cutoffs, ascending from 0, placed by rank of the scores of the scope.
+ */
+function setSteps(s, thresholds) {
+  s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.scopeSteps = true;
+  const saved = Number(readSetting(s.key, "0"));
+  s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
+  paint(s);
+}
+
+/**
+ * Take the number of Likely masks and regions the scope has (the batch dialog needs at least one).
+ * @param {Object} s - the state of the bar.
+ * @param {number} count - the Likely suggestions pending review in the scope.
+ */
+function setBatch(s, count) {
+  s.batchCount = count;
+  paint(s);
+}
+
+/**
+ * Say whether the version that suggested gives real scores: the slider and the levels show only when it does.
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} on - `provides_scores` of the version.
+ */
+function setScored(s, on) {
+  if (s.scored !== on) {
+    s.scored = on;
+    paint(s);
+  }
+}
+
+/**
+ * Take the scores of the suggestions of the image on screen: they are the steps of the slider (the lowest step
+ * shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
+ * the same.
+ * @param {Object} s - the state of the bar.
+ * @param {number[]} scores - the scores, ascending.
+ */
+function setScores(s, scores) {
+  const joined = scores.join(",");
+  if (s.scopeSteps || joined === s.seen) {
+    return;
+  }
+  s.seen = joined;
+  s.steps = [0, ...new Set(scores)];
+  s.place = 0;
+  paint(s);
+}
+
+/**
+ * Take the counts of the suggestions of the image on screen.
+ * @param {Object} s - the state of the bar.
+ * @param {{shown: number, total: number, acceptable: number}} next - the counts.
+ */
+function setTally(s, next) {
+  s.tally = next;
+  if (s.tally.acceptable === 0) {
+    s.asking = false;
+  }
+  paint(s);
+}
+
+/**
+ * Move the slider one step when the version gives scores.
+ * @param {Object} s - the state of the bar.
+ * @param {number} direction - 1 shows fewer suggestions, -1 more.
+ */
+function step(s, direction) {
+  if (s.scored) {
+    move(s, s.place - direction);
+  }
+}
+
+/**
  * Create the bar.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the levels shown are kept per project).
@@ -37,217 +308,23 @@ const LEVELS = ["likely", "uncertain"];
  *   `setScored(on)` and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
 export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
-  const key = `mask_threshold_${projectId}`;
-  const levelsKey = `mask_levels_${projectId}`;
-  const saved = readSetting(levelsKey, LEVELS.join(",")).split(",").filter((level) => LEVELS.includes(level));
-  let shownLevels = new Set(saved.length > 0 ? saved : LEVELS);
-  let steps = [0];
-  let place = 0;
-  let tally = { shown: 0, total: 0, acceptable: 0 };
-  let scored = false;
-  let asking = false;
-  let seen = "";
-  let scopeSteps = false;  // true once the scope gave its cutoffs: the scores of the image no longer set the steps
-  let batchCount = 0;
-  const levelButtons = new Map(LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
-  const toggles = el("div", { class: "threshold-levels", role: "group" }, ...levelButtons.values());
-  const few = el("span", { class: "threshold-end" });
-  const many = el("span", { class: "threshold-end" });
-  const slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(steps.length - 1 - Number(slider.value)) });
-  const line = el("div", { class: "threshold-line" }, few, slider, many, toggles);
-  const count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
-  const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore() });
-  const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
-  const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
-  const why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });
-  accept.setAttribute("aria-describedby", why.id);
-  batch.setAttribute("aria-describedby", why.id);
-  const note = el("p", { class: "threshold-note muted", hidden: true });
-  const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  const actions = el("span", { class: "threshold-actions" }, accept, batch);
-  const foot = el("div", { class: "threshold-foot" }, count, more, why, actions);
-  const element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, line, note, foot, ask);
-
-  /**
-   * Move the slider to a place and tell the screen.
-   * @param {number} next - the index of the cutoff: 0 shows every suggestion, the last only the best ones.
-   */
-  function move(next) {
-    place = Math.max(0, Math.min(steps.length - 1, next));
-    if (scopeSteps) {
-      writeSetting(key, String(place));
-    }
-    paint();
-    onChange(steps[place]);
-  }
-
-  /**
-   * "Show more": every level on and the slider at the lowest cutoff.
-   */
-  function showMore() {
-    if (shownLevels.size < LEVELS.length) {
-      shownLevels = new Set(LEVELS);
-      writeSetting(levelsKey, LEVELS.join(","));
-      onLevels(new Set(shownLevels));
-    }
-    move(0);
-  }
-
-  /**
-   * Turn a level on or off (at least one stays on) and tell the screen.
-   * @param {string} level - `likely` or `uncertain`.
-   */
-  function toggle(level) {
-    const next = new Set(shownLevels);
-    if (next.has(level)) {
-      next.delete(level);
-    } else {
-      next.add(level);
-    }
-    if (next.size === 0) {
-      return;
-    }
-    shownLevels = next;
-    writeSetting(levelsKey, LEVELS.filter((item) => next.has(item)).join(","));
-    paint();
-    onLevels(new Set(next));
-  }
-
-  /**
-   * Draw the bar again.
-   */
-  function paint() {
-    line.hidden = !scored;
-    note.hidden = scored || tally.total === 0;
-    note.textContent = t("ui.maskreview.no_scores");
-    toggles.setAttribute("aria-label", t("ui.maskreview.levels"));
-    for (const [level, button] of levelButtons) {
-      button.setAttribute("aria-pressed", String(shownLevels.has(level)));
-      button.setAttribute("aria-label", levelText(level));
-      button.title = levelText(level);
-      button.lastChild.textContent = levelText(level);
-    }
-    few.textContent = t("ui.maskreview.threshold.few");
-    many.textContent = t("ui.maskreview.threshold.many");
-    slider.max = String(steps.length - 1);
-    slider.value = String(steps.length - 1 - place);
-    slider.setAttribute("aria-label", t("ui.maskreview.threshold.label"));
-    const text = t("ui.maskreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
-    slider.setAttribute("aria-valuetext", text);
-    const hidden = scored && tally.total > 0 && tally.shown === 0;
-    count.textContent = hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
-    more.textContent = t("ui.maskreview.threshold.more");
-    more.hidden = !hidden;
-    accept.textContent = t("ui.maskreview.accept_all");
-    accept.disabled = tally.acceptable === 0;
-    accept.title = tally.acceptable === 0 ? t("ui.maskreview.accept_all.none") : "";
-    accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
-    batch.textContent = t("ui.maskbatch.button");
-    batch.disabled = batchCount === 0;
-    batch.title = batchCount === 0 ? t("ui.maskreview.accept_all.none") : "";
-    batch.setAttribute("aria-disabled", String(batchCount === 0));
-    why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
-    why.hidden = why.textContent === "";
-    element.hidden = tally.total === 0 && batchCount === 0;
-    actions.hidden = element.hidden;
-    element.classList.toggle("is-batch-only", tally.total === 0);
-    ask.hidden = !asking;
-    slider.disabled = steps.length <= 1;
-  }
-
-  /**
-   * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
-   */
-  function askAcceptAll() {
-    if (tally.acceptable === 0) {
-      return;
-    }
-    asking = true;
-    const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => { asking = false; paint(); onAcceptAll(); } });
-    const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => { asking = false; paint(); accept.focus(); } });
-    ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.maskreview.accept_all.ask", { count: tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
-    paint();
-    yes.focus();
-  }
-
-  ask.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      asking = false;
-      paint();
-      accept.focus();
-    }
-  });
-  paint();
+  const s = createState({ projectId, onChange, onAcceptAll, onBatch, onLevels });
+  s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
+  paint(s);
   return {
-    element,
-    actions,
-    dock() {
-      if (actions.parentElement !== foot) {
-        foot.append(actions);
-      }
-    },
-    /**
-     * Take the cutoffs of the scope (the slider keeps the place the person left it, as far as the new steps reach).
-     * @param {number[]} thresholds - the cutoffs, ascending from 0, placed by rank of the scores of the scope.
-     */
-    setSteps(thresholds) {
-      steps = thresholds.length > 0 ? [...thresholds] : [0];
-      scopeSteps = true;
-      const saved = Number(readSetting(key, "0"));
-      place = Math.max(0, Math.min(steps.length - 1, Number.isFinite(saved) ? saved : 0));
-      paint();
-    },
-    /**
-     * Take the number of Likely masks and regions the scope has (the batch dialog needs at least one).
-     * @param {number} count - the Likely suggestions pending review in the scope.
-     */
-    setBatch(count) {
-      batchCount = count;
-      paint();
-    },
-    /**
-     * Say whether the version that suggested gives real scores: the slider and the levels show only when it does.
-     * @param {boolean} on - `provides_scores` of the version.
-     */
-    setScored(on) {
-      if (scored !== on) {
-        scored = on;
-        paint();
-      }
-    },
-    /**
-     * Take the scores of the suggestions of the image on screen: they are the steps of the slider (the lowest step
-     * shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
-     * the same.
-     * @param {number[]} scores - the scores, ascending.
-     */
-    setScores(scores) {
-      const joined = scores.join(",");
-      if (scopeSteps || joined === seen) {
-        return;
-      }
-      seen = joined;
-      steps = [0, ...new Set(scores)];
-      place = 0;
-      paint();
-    },
-    setTally(next) {
-      tally = next;
-      if (tally.acceptable === 0) {
-        asking = false;
-      }
-      paint();
-    },
-    value: () => (scored ? steps[place] : 0),
-    levels: () => (scored ? new Set(shownLevels) : new Set(LEVELS)),
-    step(direction) {
-      if (scored) {
-        move(place - direction);
-      }
-    },
-    askAcceptAll,
-    asking: () => asking,
-    refresh: paint,
+    element: s.element,
+    actions: s.actions,
+    dock: () => dock(s),
+    setSteps: (thresholds) => setSteps(s, thresholds),
+    setBatch: (count) => setBatch(s, count),
+    setScored: (on) => setScored(s, on),
+    setScores: (scores) => setScores(s, scores),
+    setTally: (next) => setTally(s, next),
+    value: () => (s.scored ? s.steps[s.place] : 0),
+    levels: () => (s.scored ? new Set(s.shownLevels) : new Set(LEVELS)),
+    step: (direction) => step(s, direction),
+    askAcceptAll: () => askAcceptAll(s),
+    asking: () => s.asking,
+    refresh: () => paint(s),
   };
 }
