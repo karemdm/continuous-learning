@@ -1,6 +1,7 @@
 """The examples and answers of a fine-tuning: the entries it learns from and the guesses it writes."""
 
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -14,8 +15,10 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     UNCERTAIN,
+    margin_calibration,
 )
 from continuous_learning.ml.measure.measure import measure
+from continuous_learning.ml.split import Split
 
 EVERYTHING = 10**9
 
@@ -183,3 +186,51 @@ def measure_answers(
     result = measure(truth, answered, levels, group_ids)
     result["without_answer"] = reference_total - len(truth)
     return result
+
+
+def calibrate_margin(
+    out: Path, classes: Sequence[str], support: Mapping[str, str]
+) -> tuple[float, dict[str, object]]:
+    """Calibrate the margin from which an answer is Likely on the validation images.
+
+    Args:
+        out: the ``out`` folder of the worker.
+        classes: the classes the worker learned, in the order of its scores.
+        support: the class of each image it learned from (the validation ones give the truth).
+
+    Returns:
+        The margin threshold and how it was calibrated.
+    """
+    valid_ids, valid_scores = read_scores(out, "validation", len(classes))
+    position = {name: index for index, name in enumerate(classes)}
+    valid_y = np.array([position[support[image_id]] for image_id in valid_ids], dtype=np.int64)
+    return margin_calibration(valid_scores, valid_y)
+
+
+def train_inputs(
+    images: Images,
+    project_id: str,
+    classes: Sequence[str],
+    split: Split,
+    support: dict[str, str],
+    entries: dict[str, LabelEntry | None],
+) -> JsonObject:
+    """Give the worker the images to train on, to validate on and to predict for.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        classes: the classes it learns.
+        split: the train and validation images.
+        support: the class of each image it learns from.
+        entries: the label entries of the type, to find the unlabelled images.
+
+    Returns:
+        ``{classes, train, validation, predict}``.
+    """
+    return {
+        "classes": classes,
+        "train": items_of(images, project_id, split.train, support),
+        "validation": items_of(images, project_id, split.validation, support),
+        "predict": items_of(images, project_id, unlabelled(entries)),
+    }

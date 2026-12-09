@@ -27,6 +27,7 @@ from continuous_learning.ml.protocol import PROTOCOL_VERSION
 FINETUNE = "finetune"
 
 
+WEIGHTS_FILE = "weights/model.pt"
 DEFAULT_FAMILY = "cls-finetune-timm"
 
 
