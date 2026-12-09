@@ -21,137 +21,176 @@ import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell
  * Create the Versions tab.
  * @param {Object} ctx - what the page knows (`project`, `base`, `signal`, `families`, `info`, `current`, `reload`,
  *   `openTrain`).
- * @returns {{element: HTMLElement, repaint: Function}} the tab and a function that draws it again.
+ * @returns {{element: HTMLElement, repaint: Function, open: Function}} the tab, a function that draws it again and one
+ *   that opens the card of a version.
  */
 export function createVersionList(ctx) {
-  let opened = null;
-  let predicting = null;
-  let rounds = new Map();
-  const view = { open: false };
-  const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
-  const banner = el("p", { class: "versions-line", hidden: true });
-  const table = el("div", { class: "table-frame versions-table" });
-  const detail = el("div", { class: "runs-detail" });
-  const compare = createComparePanel(ctx);
-  const unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
-  const element = el("div", { class: "runs" }, empty, banner, table, detail, compare.element, ...(unknown ? [unknown.element] : []));
-
-  /**
-   * Ask, then make a version current.
-   * @param {number} number - the version.
-   * @returns {Promise<void>} resolves when it is done or was not confirmed.
-   */
-  async function ask(number) {
-    const card = ctx.info().models.find((item) => item.number === number);
-    const confirmed = await confirmMakeCurrent({ number, current: ctx.current(), answers: card?.suggested !== undefined });
-    if (confirmed) {
-      await makeCurrent(ctx, number);
-    }
-  }
-
-  /**
-   * Run the current fine-tuned version again.
-   * @param {number} number - the version.
-   * @returns {Promise<void>} resolves when the job ended.
-   */
-  async function predict(number) {
-    predicting = { busy: true, text: t("ui.models.predict.working") };
-    paint();
-    await predictCurrent(ctx, number, (job) => {
-      const total = job.progress?.total ?? 0;
-      predicting = { busy: true, text: total > 0 ? t("ui.models.predict.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : t("ui.models.predict.working") };
-      paint();
-    });
-    predicting = null;
-    paint();
-  }
-
-  const actions = {
-    makeCurrent: ask,
-    predict,
+  const s = { ctx, opened: null, predicting: null, rounds: new Map(), view: { open: false } };
+  s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  s.banner = el("p", { class: "versions-line", hidden: true });
+  s.table = el("div", { class: "table-frame versions-table" });
+  s.detail = el("div", { class: "runs-detail" });
+  s.compare = createComparePanel(ctx);
+  s.unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
+  s.actions = {
+    makeCurrent: (number) => ask(s, number),
+    predict: (number) => predict(s, number),
     export: (number) => openModelExport(ctx, number),
     openRun: (job) => ctx.openRun(job),
     remove: (number) => deleteVersionDialog(ctx, number),
-    compare: (number) => {
-      const cards = ctx.info().models;
-      const other = cards.find((card) => card.number === ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
-      if (other) {
-        compare.setPair(other.number, number);
-        compare.element.classList.add("is-pinned");  // tall enough for the title to reach the top of the view on a short page
-        compare.element.scrollIntoView({ block: "start" });  // its title at the top of the view, not at the bottom edge
-      }
-    },
+    compare: (number) => compareWith(s, number),
   };
+  const element = el("div", { class: "runs" }, s.empty, s.banner, s.table, s.detail, s.compare.element, ...(s.unknown ? [s.unknown.element] : []));
+  paint(s);
+  readRounds(s);
+  return { element, repaint: () => repaint(s), open: (number) => openVersion(s, number) };
+}
 
-  /**
-   * Read what was done with the suggestions of each round (accepted without edit) and draw the card again.
-   * @returns {Promise<void>} resolves when the rounds were read (what was shown stays if they cannot be).
-   */
-  async function readRounds() {
-    try {
-      const answer = await api(`${ctx.base}/review/rounds`, { quiet: true });
-      rounds = new Map(answer.rounds.map((item) => [item.model, item]));
-      paint();
-    } catch (error) {
-      /* the line is optional */
-    }
+/**
+ * Ask, then make a version current.
+ * @param {Object} s - the state of the tab.
+ * @param {number} number - the version.
+ * @returns {Promise<void>} resolves when it is done or was not confirmed.
+ */
+async function ask(s, number) {
+  const card = s.ctx.info().models.find((item) => item.number === number);
+  const confirmed = await confirmMakeCurrent({ number, current: s.ctx.current(), answers: card?.suggested !== undefined });
+  if (confirmed) {
+    await makeCurrent(s.ctx, number);
   }
+}
 
-  /**
-   * Draw the table, the card of the version opened and the line about the current version.
-   */
-  function paint() {
-    const cards = ctx.info().models;
-    const current = ctx.current();
-    empty.hidden = cards.length > 0;
-    table.hidden = cards.length === 0;
-    detail.hidden = cards.length === 0;
-    banner.hidden = cards.length === 0;
-    if (cards.length === 0) {
-      return;
-    }
-    banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
-    opened = cards.some((card) => card.number === opened) ? opened : (current ?? Math.max(...cards.map((card) => card.number)));
-    const boxes = isObjectType(ctx.project.type);
-    const shapes = SHAPE_TYPES.has(ctx.project.type);
-    const rows = cards.map((card) => {
-      const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
-      const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === opened ? "true" : null, text: `m${card.number}`, onclick: () => {
-        opened = card.number;
-        paint();
-      } });
-      const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
-      const items = [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }];
-      if (card.number !== current) {
-        items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(card.number) });
-      }
-      return el("tr", { "aria-selected": card.number === opened ? "true" : "false" }, el("td", {}, open, runLink, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
-    });
-    const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type: ctx.project.type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
-    const narrow = new Set([3]);
-    table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows)));
-    const card = cards.find((item) => item.number === opened);
-    detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view, actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? predicting : null, review: rounds.get(card.number) ?? null }));
+/**
+ * Run the current fine-tuned version again.
+ * @param {Object} s - the state of the tab.
+ * @param {number} number - the version.
+ * @returns {Promise<void>} resolves when the job ended.
+ */
+async function predict(s, number) {
+  s.predicting = { busy: true, text: t("ui.models.predict.working") };
+  paint(s);
+  await predictCurrent(s.ctx, number, (job) => showPrediction(s, job));
+  s.predicting = null;
+  paint(s);
+}
+
+/**
+ * Show how far the run of the current version got.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} job - the job of the run.
+ */
+function showPrediction(s, job) {
+  const total = job.progress?.total ?? 0;
+  s.predicting = { busy: true, text: total > 0 ? t("ui.models.predict.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : t("ui.models.predict.working") };
+  paint(s);
+}
+
+/**
+ * Compare a version with the current one (or with another one when it is the current one).
+ * @param {Object} s - the state of the tab.
+ * @param {number} number - the version.
+ */
+function compareWith(s, number) {
+  const cards = s.ctx.info().models;
+  const other = cards.find((card) => card.number === s.ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
+  if (other) {
+    s.compare.setPair(other.number, number);
+    s.compare.element.classList.add("is-pinned");  // tall enough for the title to reach the top of the view on a short page
+    s.compare.element.scrollIntoView({ block: "start" });  // its title at the top of the view, not at the bottom edge
   }
+}
 
-  /**
-   * Draw everything again after the versions changed.
-   */
-  function repaint() {
-    paint();
-    compare.repaint();
-    readRounds();
-    unknown?.refresh();
+/**
+ * Open the card of a version.
+ * @param {Object} s - the state of the tab.
+ * @param {number} number - the version.
+ */
+function openVersion(s, number) {
+  s.opened = number;
+  paint(s);
+}
+
+/**
+ * Read what was done with the suggestions of each round (accepted without edit) and draw the card again.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when the rounds were read (what was shown stays if they cannot be).
+ */
+async function readRounds(s) {
+  try {
+    const answer = await api(`${s.ctx.base}/review/rounds`, { quiet: true });
+    s.rounds = new Map(answer.rounds.map((item) => [item.model, item]));
+    paint(s);
+  } catch (error) {
+    /* the line is optional */
   }
+}
 
-  paint();
-  readRounds();
-  return {
-    element,
-    repaint,
-    open: (number) => {
-      opened = number;
-      paint();
-    },
-  };
+/**
+ * Build the row of a version in the table.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} card - the version.
+ * @param {number|null} current - the current version.
+ * @returns {HTMLElement} the row.
+ */
+function versionRow(s, card, current) {
+  const { ctx } = s;
+  const boxes = isObjectType(ctx.project.type);
+  const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
+  const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === s.opened ? "true" : null, text: `m${card.number}`, onclick: () => openVersion(s, card.number) });
+  const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
+  const items = [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => s.actions.remove(card.number) }];
+  if (card.number !== current) {
+    items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(s, card.number) });
+  }
+  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
+}
+
+/**
+ * Build the table of the versions.
+ * @param {Object} s - the state of the tab.
+ * @param {Object[]} cards - the versions.
+ * @param {number|null} current - the current version.
+ * @returns {HTMLElement} the table.
+ */
+function versionTable(s, cards, current) {
+  const type = s.ctx.project.type;
+  const boxes = isObjectType(type);
+  const shapes = SHAPE_TYPES.has(type);
+  const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current", "ui.models.versions.col_actions"];
+  const narrow = new Set([3]);
+  const rows = cards.map((card) => versionRow(s, card, current));
+  return el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, index === head.length - 1 ? el("span", { class: "sr-only", text: t(key) }) : t(key))))), el("tbody", {}, ...rows));
+}
+
+/**
+ * Draw the table, the card of the version opened and the line about the current version.
+ * @param {Object} s - the state of the tab.
+ */
+function paint(s) {
+  const { ctx } = s;
+  const cards = ctx.info().models;
+  const current = ctx.current();
+  s.empty.hidden = cards.length > 0;
+  s.table.hidden = cards.length === 0;
+  s.detail.hidden = cards.length === 0;
+  s.banner.hidden = cards.length === 0;
+  if (cards.length === 0) {
+    return;
+  }
+  s.banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
+  s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
+  s.table.replaceChildren(versionTable(s, cards, current));
+  const card = cards.find((item) => item.number === s.opened);
+  s.detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null }));
+}
+
+/**
+ * Draw everything again after the versions changed.
+ * @param {Object} s - the state of the tab.
+ */
+function repaint(s) {
+  paint(s);
+  s.compare.repaint();
+  readRounds(s);
+  s.unknown?.refresh();
 }

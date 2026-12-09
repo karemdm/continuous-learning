@@ -2358,7 +2358,7 @@ def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_e
     assert writers == ["components/version-actions.js"]  # the one place that makes a version current
     lists = (js / "components" / "version-list.js").read_text(encoding="utf-8")
     assert "confirmMakeCurrent(" in lists and lists.index("confirmMakeCurrent(") < lists.index(
-        "makeCurrent(ctx"
+        "makeCurrent(s.ctx"
     )
     for name in ("compare-panel.js", "learning-curve.js", "evaluate-measure.js", "train-panel.js"):
         assert "makeCurrent" not in (js / "components" / name).read_text(encoding="utf-8"), name

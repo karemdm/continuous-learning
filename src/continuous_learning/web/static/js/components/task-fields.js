@@ -74,9 +74,31 @@ export function jobCount(images, size) {
  * @returns {{element: HTMLElement, values: Function, validate: Function, remember: Function, showError: Function,
  *   input: HTMLElement}} the block to place; `values()` gives `{task_name, job_size}` for the request;
  *   `validate()` writes the error of a wrong field and returns false; `remember()` keeps the images per job;
- *   `showError(error)` writes a refusal of the server where it belongs; `input` is the name field.
+ *   `showError(error, text)` writes a refusal of the server where it belongs; `input` is the name field.
  */
 export function createTaskFields({ projectId, tasks, images = null, idPrefix = "task" }) {
+  const s = buildFields(projectId, tasks, images, idPrefix);
+  s.size.addEventListener("input", () => paintPlan(s));
+  paintPlan(s);
+  return {
+    element: s.element,
+    input: s.name,
+    values: () => values(s),
+    validate: () => validate(s),
+    remember: () => writeSetting(KEY_PREFIX + projectId, s.size.value.trim()),
+    showError: (error, text) => showError(s, error, text),
+  };
+}
+
+/**
+ * Build the controls of the two fields and the state that holds them.
+ * @param {string} projectId - the project.
+ * @param {Array<{name: string}>} tasks - its tasks.
+ * @param {number|null} images - how many images will be added, when known.
+ * @param {string} idPrefix - the prefix of the ids.
+ * @returns {Object} the state of the fields.
+ */
+function buildFields(projectId, tasks, images, idPrefix) {
   const nameId = `${idPrefix}-name`;
   const sizeId = `${idPrefix}-job-size`;
   const nameError = el("p", { class: "field-error", id: `${nameId}-error`, role: "alert" });
@@ -101,24 +123,6 @@ export function createTaskFields({ projectId, tasks, images = null, idPrefix = "
     "aria-describedby": `${sizeId}-hint ${plan.id} ${sizeError.id}`,
     value: readSetting(KEY_PREFIX + projectId, "") ?? "",
   });
-
-  /**
-   * Say how many jobs the images make with the images per job typed now.
-   */
-  function paintPlan() {
-    const { size: typed, valid } = parseJobSize(size.value);
-    if (images === null || images <= 0 || !valid) {
-      plan.textContent = "";
-      return;
-    }
-    plan.textContent =
-      typed === null || typed >= images
-        ? t("ui.tasks.plan.single", { count: images })
-        : t("ui.tasks.plan.jobs", { count: jobCount(images, typed), size: typed });
-  }
-
-  size.addEventListener("input", paintPlan);
-  paintPlan();
   const element = el(
     "div",
     { class: "form task-fields" },
@@ -133,80 +137,94 @@ export function createTaskFields({ projectId, tasks, images = null, idPrefix = "
       sizeError,
     ),
   );
+  return { tasks, images, name, size, nameError, sizeError, plan, element };
+}
 
-  /**
-   * Clear both errors.
-   */
-  function clearErrors() {
-    nameError.textContent = "";
-    sizeError.textContent = "";
-    name.removeAttribute("aria-invalid");
-    size.removeAttribute("aria-invalid");
+/**
+ * Say how many jobs the images make with the images per job typed now.
+ * @param {Object} s - the state of the fields.
+ */
+function paintPlan(s) {
+  const { size: typed, valid } = parseJobSize(s.size.value);
+  if (s.images === null || s.images <= 0 || !valid) {
+    s.plan.textContent = "";
+    return;
   }
+  s.plan.textContent =
+    typed === null || typed >= s.images
+      ? t("ui.tasks.plan.single", { count: s.images })
+      : t("ui.tasks.plan.jobs", { count: jobCount(s.images, typed), size: typed });
+}
 
-  /**
-   * Write an error under a field and mark it.
-   * @param {HTMLElement} input - the control.
-   * @param {HTMLElement} holder - the element that receives the text.
-   * @param {string} text - the translated text.
-   */
-  function fail(input, holder, text) {
-    holder.textContent = text;
-    input.setAttribute("aria-invalid", "true");
-    input.focus();
+/**
+ * Clear both errors.
+ * @param {Object} s - the state of the fields.
+ */
+function clearErrors(s) {
+  s.nameError.textContent = "";
+  s.sizeError.textContent = "";
+  s.name.removeAttribute("aria-invalid");
+  s.size.removeAttribute("aria-invalid");
+}
+
+/**
+ * Write an error under a field and mark it.
+ * @param {HTMLElement} input - the control.
+ * @param {HTMLElement} holder - the element that receives the text.
+ * @param {string} text - the translated text.
+ */
+function fail(input, holder, text) {
+  holder.textContent = text;
+  input.setAttribute("aria-invalid", "true");
+  input.focus();
+}
+
+/**
+ * Give the fields as the request needs them.
+ * @param {Object} s - the state of the fields.
+ * @returns {{task_name: string|undefined, job_size: number|null}} an empty name is left out (the server suggests one)
+ *   and an empty size is null (one job).
+ */
+function values(s) {
+  const name = s.name.value.trim();
+  return { task_name: name === "" ? undefined : name, job_size: parseJobSize(s.size.value).size };
+}
+
+/**
+ * Check the fields and write the error of the first wrong one.
+ * @param {Object} s - the state of the fields.
+ * @returns {boolean} true when both are fine.
+ */
+function validate(s) {
+  clearErrors(s);
+  const typed = s.name.value.trim().toLowerCase();
+  if (typed !== "" && s.tasks.some((task) => task.name.trim().toLowerCase() === typed)) {
+    fail(s.name, s.nameError, codeText("task_name_taken", { name: s.name.value.trim() }));
+    return false;
   }
+  if (!parseJobSize(s.size.value).valid) {
+    fail(s.size, s.sizeError, codeText("job_size_invalid", { max: JOB_SIZE_MAX }));
+    return false;
+  }
+  return true;
+}
 
-  return {
-    element,
-    input: name,
-    /**
-     * Give the fields as the request needs them.
-     * @returns {{task_name: string|undefined, job_size: number|null}} an empty name is left out (the server suggests
-     *   one) and an empty size is null (one job).
-     */
-    values() {
-      return { task_name: name.value.trim() === "" ? undefined : name.value.trim(), job_size: parseJobSize(size.value).size };
-    },
-    /**
-     * Check the fields and write the error of the first wrong one.
-     * @returns {boolean} true when both are fine.
-     */
-    validate() {
-      clearErrors();
-      const typed = name.value.trim().toLowerCase();
-      if (typed !== "" && tasks.some((task) => task.name.trim().toLowerCase() === typed)) {
-        fail(name, nameError, codeText("task_name_taken", { name: name.value.trim() }));
-        return false;
-      }
-      if (!parseJobSize(size.value).valid) {
-        fail(size, sizeError, codeText("job_size_invalid", { max: JOB_SIZE_MAX }));
-        return false;
-      }
-      return true;
-    },
-    /**
-     * Keep the images per job for the next import of this project.
-     */
-    remember() {
-      writeSetting(KEY_PREFIX + projectId, size.value.trim());
-    },
-    /**
-     * Write a refusal of the server under the field it is about.
-     * @param {{code: string, message: string}} error - the error of the API.
-     * @param {string} text - its translated text.
-     * @returns {boolean} true when it belonged to one of the fields (false: show it elsewhere).
-     */
-    showError(error, text) {
-      clearErrors();
-      if (["task_name_taken", "task_name_empty", "task_name_too_long", "name_invalid"].includes(error.code)) {
-        fail(name, nameError, text);
-        return true;
-      }
-      if (error.code === "job_size_invalid") {
-        fail(size, sizeError, text);
-        return true;
-      }
-      return false;
-    },
-  };
+/**
+ * Write a refusal of the server under the field it is about.
+ * @param {Object} s - the state of the fields.
+ * @param {{code: string, message: string}} error - the error of the API.
+ * @param {string} text - its translated text.
+ * @returns {boolean} true when it belonged to one of the fields (false: show it elsewhere).
+ */
+function showError(s, error, text) {
+  clearErrors(s);
+  if (["task_name_taken", "task_name_empty", "task_name_too_long", "name_invalid"].includes(error.code)) {
+    fail(s.name, s.nameError, text);
+    return true;
+  }
+  if (error.code === "job_size_invalid") {
+    fail(s.size, s.sizeError, text);
+    return true;
+  }
+  return false;
 }
