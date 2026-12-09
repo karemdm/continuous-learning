@@ -159,6 +159,249 @@ function errorItem(error, classes) {
 }
 
 /**
+ * Hide the strip that says the errors are recorded, for good.
+ * @param {Object} s - the state of the view.
+ */
+function gotIt(s) {
+  writeSetting(SEEN_KEY, true);
+  s.strip.hidden = true;
+}
+
+/**
+ * Build the filters of the view: the kinds, the class, the order and the threshold.
+ * @param {Object} s - the state of the view.
+ * @returns {HTMLElement} the filters.
+ */
+function buildFilters(s) {
+  const number = s.number;
+  s.kindBar = el("div", { class: "errors-kinds", role: "group", "aria-label": t("ui.evaluate.errors.kinds") });
+  s.classSelect = el("select", { class: "input", id: `errors-class-${number}`, onchange: () => reload(s, { classId: s.classSelect.value }) }, el("option", { value: "", text: t("ui.evaluate.errors.all_classes") }), ...s.classes.map((item) => el("option", { value: item.id, text: item.name })));
+  s.classSelect.value = s.query.classId;
+  s.sortSelect = el("select", { class: "input", id: `errors-sort-${number}`, onchange: () => reload(s, { sort: s.sortSelect.value }) }, ...["worst", "missed", "extra"].map((sort) => el("option", { value: sort, text: t(`ui.evaluate.errors.sort.${sort}`) })));
+  s.sliderValue = el("output", { class: "mono", for: `errors-threshold-${number}` });
+  s.slider = el("input", { type: "range", id: `errors-threshold-${number}`, min: "0", max: "1", step: "0.05", "aria-describedby": `errors-threshold-help-${number}` });
+  s.slider.addEventListener("input", () => (s.sliderValue.textContent = formatDecimal(Number(s.slider.value))));
+  s.slider.addEventListener("change", () => reload(s, { threshold: Number(s.slider.value) }));
+  return el("div", { class: "errors-filters" }, s.kindBar, el("div", { class: "field" }, el("label", { class: "field-label", for: s.classSelect.id, text: t("ui.evaluate.class") }), s.classSelect), el("div", { class: "field" }, el("label", { class: "field-label", for: s.sortSelect.id, text: t("ui.evaluate.errors.sort_label") }), s.sortSelect), el("div", { class: "field errors-slider" }, el("label", { class: "field-label", for: s.slider.id }, el("span", { text: t("ui.evaluate.errors.threshold") }), s.sliderValue), s.slider, el("p", { class: "muted field-help", id: `errors-threshold-help-${number}`, text: t("ui.evaluate.errors.looking_only") })));
+}
+
+/**
+ * Build the state of the view: what it shows, the query, the page read and the elements.
+ * @param {Object} options - what it shows (see `createBoxErrors`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const number = options.number;
+  const s = { ...options, query: { threshold: null, saved: null, classId: options.classId, kinds: new Set(KINDS), sort: "worst", offset: 0, mode: "side", hidden: false }, rows: [], total: 0, at: 0, asked: 0 };
+  const summary = el("p", { class: "errors-summary", text: t("ui.evaluate.errors.summary") });
+  s.strip = el("div", { class: "notice notice-info errors-strip", hidden: readSetting(SEEN_KEY, false) === true }, el("p", { text: t("ui.evaluate.errors.recorded") }), el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.got_it"), onclick: () => gotIt(s) }));
+  s.filters = buildFilters(s);
+  s.grid = el("ul", { class: "errors-grid", "aria-label": t("ui.evaluate.errors.images") });
+  s.more = el("button", { type: "button", class: "btn btn-secondary btn-sm", hidden: true, text: t("ui.evaluate.errors.more"), onclick: () => load(s, true) });
+  s.viewer = el("section", { class: "errors-viewer", tabindex: "-1", "aria-label": t("ui.evaluate.errors.viewer") });
+  s.status = el("div", { class: "errors-status", role: "status" });
+  s.body = el("div", { class: "errors-body" }, el("div", { class: "errors-list" }, s.grid, s.more), s.viewer);
+  s.element = el("section", { class: "models-section errors", "aria-labelledby": `errors-title-${number}` }, el("h2", { id: `errors-title-${number}`, text: t("ui.evaluate.errors.title", { model: number }) }), summary, s.strip, s.filters, s.status, s.body);
+  return s;
+}
+
+/**
+ * Draw the kind toggles with their counts.
+ * @param {Object} s - the state of the view.
+ * @param {Object} counts - `counts_by_kind` of the page.
+ */
+function paintKinds(s, counts) {
+  s.kindBar.replaceChildren(...KINDS.map((kind, index) => el("button", { type: "button", class: "chip errors-kind", "aria-pressed": String(s.query.kinds.has(kind)), "aria-keyshortcuts": String(index + 1), onclick: () => toggle(s, kind) }, kindLabel(kind, counts?.[kind]?.boxes ?? 0))));
+}
+
+/**
+ * Turn a kind on or off (one kind always stays on).
+ * @param {Object} s - the state of the view.
+ * @param {string} kind - the kind.
+ */
+function toggle(s, kind) {
+  const next = new Set(s.query.kinds);
+  if (next.has(kind) && next.size > 1) {
+    next.delete(kind);
+  } else {
+    next.add(kind);
+  }
+  reload(s, { kinds: next });
+}
+
+/**
+ * Draw the list of the images.
+ * @param {Object} s - the state of the view.
+ */
+function paintGrid(s) {
+  s.grid.replaceChildren(...s.rows.map((row, index) => el("li", {}, el("button", { type: "button", class: "errors-thumb", "aria-current": index === s.at ? "true" : null, onclick: () => show(s, index, true) }, el("img", { src: `/api/images/${row.image_id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "errors-thumb-counts" }, ...countParts(row.counts).map((part) => el("span", { text: t("ui.evaluate.errors.count", { n: formatNumber(part.count), kind: t(`ui.evaluate.errors.short.${part.kind}`) }) })))))));
+  s.more.hidden = s.rows.length >= s.total;
+}
+
+/**
+ * Show the image of the viewer in another mode.
+ * @param {Object} s - the state of the view.
+ * @param {string} mode - "side", "reference", "model" or "overlay".
+ */
+function setMode(s, mode) {
+  s.query.mode = mode;
+  show(s, s.at, true);
+}
+
+/**
+ * Draw the stages of an image in the mode chosen: side by side, one side, or one over the other.
+ * @param {Object} s - the state of the view.
+ * @param {Object} row - the image and its boxes.
+ * @returns {Array<HTMLElement|null>} the figures.
+ */
+function stagesOf(s, row) {
+  const reference = [["reference", row.reference]];
+  const model = [["model", row.model]];
+  const mode = s.query.mode;
+  if (mode === "overlay") {
+    return [el("figure", {}, el("figcaption", { text: t("ui.evaluate.errors.mode.overlay") }), drawStage(row.image_id, [...reference, ...model], "overlay", row, s.classes))];
+  }
+  return [mode !== "model" ? el("figure", { class: "errors-pane-reference" }, el("figcaption", { text: t("ui.evaluate.errors.side.reference") }), drawStage(row.image_id, reference, "reference", row, s.classes)) : null, mode !== "reference" ? el("figure", { class: "errors-pane-model" }, el("figcaption", { text: t("ui.evaluate.errors.side.model") }), drawStage(row.image_id, model, "model", row, s.classes)) : null];
+}
+
+/**
+ * Open one image in the viewer.
+ * @param {Object} s - the state of the view.
+ * @param {number} index - its position in the list.
+ * @param {boolean} [focus] - move the focus to the viewer.
+ */
+function show(s, index, focus = false) {
+  s.at = index;
+  paintGrid(s);
+  const row = s.rows[index];
+  if (!row) {
+    s.viewer.replaceChildren();
+    return;
+  }
+  const modes = [["side", "ui.evaluate.errors.mode.side"], ["reference", "ui.evaluate.errors.side.reference"], ["model", "ui.evaluate.errors.side.model"], ["overlay", "ui.evaluate.errors.mode.overlay"]];
+  const segmented = el("div", { class: "segmented errors-modes", role: "group", "aria-label": t("ui.evaluate.errors.mode.label") }, ...modes.map(([mode, key]) => el("button", { type: "button", class: `errors-mode-${mode}`, "aria-pressed": String(s.query.mode === mode), text: t(key), onclick: () => setMode(s, mode) })));
+  const nav = el("div", { class: "errors-nav" }, el("button", { type: "button", class: "btn btn-secondary", disabled: index === 0, onclick: () => show(s, index - 1, true) }, icon("back"), el("span", { text: t("ui.evaluate.errors.previous") })), el("span", { class: "muted", text: t("ui.evaluate.errors.position", { at: formatNumber(index + 1), total: formatNumber(s.total) }) }), el("button", { type: "button", class: "btn btn-secondary", disabled: index >= s.rows.length - 1, onclick: () => show(s, index + 1, true) }, el("span", { text: t("ui.evaluate.errors.next") }), icon("open")));
+  const list = el("ul", { class: "errors-items", "aria-label": t("ui.evaluate.errors.of_image") }, ...row.errors.map((error) => errorItem(error, s.classes)));
+  s.viewer.classList.toggle("errors-hide", s.query.hidden);
+  s.viewer.replaceChildren(segmented, el("div", { class: `errors-stages errors-stages-${s.query.mode}` }, ...stagesOf(s, row).filter(Boolean)), list, nav, el("p", { class: "muted errors-keys", text: t("ui.evaluate.errors.keys") }));
+  if (focus) {
+    s.viewer.focus({ preventScroll: false });
+  }
+}
+
+/**
+ * Draw a page of errors that was read.
+ * @param {Object} s - the state of the view.
+ * @param {Object} page - the answer of the errors route.
+ * @param {boolean} append - add to the list (Show more) instead of starting again.
+ */
+function paintPage(s, page, append) {
+  s.query.saved = page.saved_threshold;
+  s.slider.min = String(page.saved_threshold);
+  s.slider.value = String(page.threshold);
+  s.sliderValue.textContent = formatDecimal(page.threshold);
+  s.rows = append ? [...s.rows, ...page.images] : page.images;
+  s.total = page.total;
+  paintKinds(s, page.counts_by_kind);
+  s.status.replaceChildren(s.total === 0 ? el("p", { class: "muted", text: t("ui.evaluate.errors.none") }) : el("p", { class: "muted", text: t("ui.evaluate.errors.total", { count: s.total, shown: formatNumber(s.total) }) }));
+  s.body.hidden = s.total === 0;
+  show(s, append ? s.at : 0);
+}
+
+/**
+ * Say that a page could not be read: the errors are not kept for the version, or a failure to try again.
+ * @param {Object} s - the state of the view.
+ * @param {Error} error - why it failed.
+ * @param {boolean} append - the read was Show more.
+ */
+function paintFailure(s, error, append) {
+  s.body.hidden = true;
+  if (error.code === "errors_not_available") {
+    s.filters.hidden = true;
+    s.status.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.errors.unavailable") }));
+    return;
+  }
+  s.status.replaceChildren(el("p", { class: "field-error", text: `${t("ui.evaluate.errors.failed")} ${errorText(error)}` }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.errors.retry"), onclick: () => load(s, append) }));
+}
+
+/**
+ * Read a page of errors.
+ * @param {Object} s - the state of the view.
+ * @param {boolean} append - add to the list (Show more) instead of starting again.
+ * @returns {Promise<void>} resolves when it is drawn.
+ */
+async function load(s, append) {
+  const ticket = ++s.asked;
+  s.query.offset = append ? s.rows.length : 0;
+  s.status.replaceChildren(el("p", { class: "muted", text: t("ui.loading") }));
+  try {
+    const page = await api(`${s.base}/models/${s.number}/errors?${errorsQuery(s.query)}`, { quiet: true });
+    if (ticket === s.asked) {
+      paintPage(s, page, append);
+    }
+  } catch (error) {
+    if (ticket === s.asked) {
+      paintFailure(s, error, append);
+    }
+  }
+}
+
+/**
+ * Change the filters and read the first page again.
+ * @param {Object} s - the state of the view.
+ * @param {Object} changes - the filters that changed.
+ */
+function reload(s, changes) {
+  Object.assign(s.query, changes);
+  load(s, false);
+}
+
+/**
+ * Hide or show the boxes of the viewer while H is held.
+ * @param {Object} s - the state of the view.
+ * @param {boolean} on - hide them.
+ */
+function holdHidden(s, on) {
+  s.query.hidden = on;
+  s.viewer.classList.toggle("errors-hide", on);
+}
+
+/**
+ * Answer the keys of the view: the arrows move between images, 1 to 5 turn a kind on or off, H hides the boxes.
+ * @param {Object} s - the state of the view.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onKey(s, event) {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const next = moveWithKey(s.rows.length, s.at, event.key);
+  if (next !== null) {
+    event.preventDefault();
+    show(s, next, true);
+    return;
+  }
+  const kind = KINDS[Number(event.key) - 1];
+  if (kind) {
+    event.preventDefault();
+    toggle(s, kind);
+  } else if (event.key === "h" || event.key === "H") {
+    holdHidden(s, true);
+  }
+}
+
+/**
+ * Show the boxes again when H is let go.
+ * @param {Object} s - the state of the view.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onKeyUp(s, event) {
+  if (event.key === "h" || event.key === "H") {
+    holdHidden(s, false);
+  }
+}
+
+/**
  * Create the errors view of a version.
  * @param {Object} options - what it shows.
  * @param {string} options.base - the type path of the API.
@@ -168,168 +411,10 @@ function errorItem(error, classes) {
  * @returns {{element: HTMLElement, open: Function}} the section and a function that reads the first page.
  */
 export function createBoxErrors({ base, number, classes, classId = "" }) {
-  const state = { threshold: null, saved: null, classId, kinds: new Set(KINDS), sort: "worst", offset: 0, mode: "side", hidden: false };
-  let rows = [];
-  let total = 0;
-  let at = 0;
-  let asked = 0;
-  const summary = el("p", { class: "errors-summary", text: t("ui.evaluate.errors.summary") });
-  const seen = readSetting(SEEN_KEY, false);
-  const strip = el("div", { class: "notice notice-info errors-strip", hidden: seen === true }, el("p", { text: t("ui.evaluate.errors.recorded") }), el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.got_it"), onclick: () => {
-    writeSetting(SEEN_KEY, true);
-    strip.hidden = true;
-  } }));
-  const kindBar = el("div", { class: "errors-kinds", role: "group", "aria-label": t("ui.evaluate.errors.kinds") });
-  const classSelect = el("select", { class: "input", id: `errors-class-${number}`, onchange: () => reload({ classId: classSelect.value }) }, el("option", { value: "", text: t("ui.evaluate.errors.all_classes") }), ...classes.map((item) => el("option", { value: item.id, text: item.name })));
-  classSelect.value = classId;
-  const sortSelect = el("select", { class: "input", id: `errors-sort-${number}`, onchange: () => reload({ sort: sortSelect.value }) }, ...["worst", "missed", "extra"].map((sort) => el("option", { value: sort, text: t(`ui.evaluate.errors.sort.${sort}`) })));
-  const sliderValue = el("output", { class: "mono", for: `errors-threshold-${number}` });
-  const slider = el("input", { type: "range", id: `errors-threshold-${number}`, min: "0", max: "1", step: "0.05", "aria-describedby": `errors-threshold-help-${number}` });
-  slider.addEventListener("input", () => {
-    sliderValue.textContent = formatDecimal(Number(slider.value));
-  });
-  slider.addEventListener("change", () => reload({ threshold: Number(slider.value) }));
-  const filters = el("div", { class: "errors-filters" }, kindBar, el("div", { class: "field" }, el("label", { class: "field-label", for: classSelect.id, text: t("ui.evaluate.class") }), classSelect), el("div", { class: "field" }, el("label", { class: "field-label", for: sortSelect.id, text: t("ui.evaluate.errors.sort_label") }), sortSelect), el("div", { class: "field errors-slider" }, el("label", { class: "field-label", for: slider.id }, el("span", { text: t("ui.evaluate.errors.threshold") }), sliderValue), slider, el("p", { class: "muted field-help", id: `errors-threshold-help-${number}`, text: t("ui.evaluate.errors.looking_only") })));
-  const grid = el("ul", { class: "errors-grid", "aria-label": t("ui.evaluate.errors.images") });
-  const more = el("button", { type: "button", class: "btn btn-secondary btn-sm", hidden: true, text: t("ui.evaluate.errors.more"), onclick: () => load(true) });
-  const viewer = el("section", { class: "errors-viewer", tabindex: "-1", "aria-label": t("ui.evaluate.errors.viewer") });
-  const status = el("div", { class: "errors-status", role: "status" });
-  const body = el("div", { class: "errors-body" }, el("div", { class: "errors-list" }, grid, more), viewer);
-  const element = el("section", { class: "models-section errors", "aria-labelledby": `errors-title-${number}` }, el("h2", { id: `errors-title-${number}`, text: t("ui.evaluate.errors.title", { model: number }) }), summary, strip, filters, status, body);
-
-  /**
-   * Draw the kind toggles with their counts.
-   * @param {Object} counts - `counts_by_kind` of the page.
-   */
-  function paintKinds(counts) {
-    kindBar.replaceChildren(...KINDS.map((kind, index) => el("button", { type: "button", class: "chip errors-kind", "aria-pressed": String(state.kinds.has(kind)), "aria-keyshortcuts": String(index + 1), onclick: () => toggle(kind) }, kindLabel(kind, counts?.[kind]?.boxes ?? 0))));
-  }
-
-  /**
-   * Turn a kind on or off (one kind always stays on).
-   * @param {string} kind - the kind.
-   */
-  function toggle(kind) {
-    const next = new Set(state.kinds);
-    if (next.has(kind) && next.size > 1) {
-      next.delete(kind);
-    } else {
-      next.add(kind);
-    }
-    reload({ kinds: next });
-  }
-
-  /**
-   * Draw the list of the images.
-   */
-  function paintGrid() {
-    grid.replaceChildren(...rows.map((row, index) => el("li", {}, el("button", { type: "button", class: "errors-thumb", "aria-current": index === at ? "true" : null, onclick: () => show(index, true) }, el("img", { src: `/api/images/${row.image_id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "errors-thumb-counts" }, ...countParts(row.counts).map((part) => el("span", { text: t("ui.evaluate.errors.count", { n: formatNumber(part.count), kind: t(`ui.evaluate.errors.short.${part.kind}`) }) })))))));
-    more.hidden = rows.length >= total;
-  }
-
-  /**
-   * Open one image in the viewer.
-   * @param {number} index - its position in the list.
-   * @param {boolean} [focus] - move the focus to the viewer.
-   */
-  function show(index, focus = false) {
-    at = index;
-    paintGrid();
-    const row = rows[index];
-    if (!row) {
-      viewer.replaceChildren();
-      return;
-    }
-    const modes = [["side", "ui.evaluate.errors.mode.side"], ["reference", "ui.evaluate.errors.side.reference"], ["model", "ui.evaluate.errors.side.model"], ["overlay", "ui.evaluate.errors.mode.overlay"]];
-    const segmented = el("div", { class: "segmented errors-modes", role: "group", "aria-label": t("ui.evaluate.errors.mode.label") }, ...modes.map(([mode, key]) => el("button", { type: "button", class: `errors-mode-${mode}`, "aria-pressed": String(state.mode === mode), text: t(key), onclick: () => {
-      state.mode = mode;
-      show(at, true);
-    } })));
-    const reference = [["reference", row.reference]];
-    const model = [["model", row.model]];
-    const stages = state.mode === "overlay" ? [el("figure", {}, el("figcaption", { text: t("ui.evaluate.errors.mode.overlay") }), drawStage(row.image_id, [...reference, ...model], "overlay", row, classes))] : [state.mode !== "model" ? el("figure", { class: "errors-pane-reference" }, el("figcaption", { text: t("ui.evaluate.errors.side.reference") }), drawStage(row.image_id, reference, "reference", row, classes)) : null, state.mode !== "reference" ? el("figure", { class: "errors-pane-model" }, el("figcaption", { text: t("ui.evaluate.errors.side.model") }), drawStage(row.image_id, model, "model", row, classes)) : null];
-    const nav = el("div", { class: "errors-nav" }, el("button", { type: "button", class: "btn btn-secondary", disabled: index === 0, onclick: () => show(index - 1, true) }, icon("back"), el("span", { text: t("ui.evaluate.errors.previous") })), el("span", { class: "muted", text: t("ui.evaluate.errors.position", { at: formatNumber(index + 1), total: formatNumber(total) }) }), el("button", { type: "button", class: "btn btn-secondary", disabled: index >= rows.length - 1, onclick: () => show(index + 1, true) }, el("span", { text: t("ui.evaluate.errors.next") }), icon("open")));
-    const list = el("ul", { class: "errors-items", "aria-label": t("ui.evaluate.errors.of_image") }, ...row.errors.map((error) => errorItem(error, classes)));
-    viewer.classList.toggle("errors-hide", state.hidden);
-    viewer.replaceChildren(segmented, el("div", { class: `errors-stages errors-stages-${state.mode}` }, ...stages.filter(Boolean)), list, nav, el("p", { class: "muted errors-keys", text: t("ui.evaluate.errors.keys") }));
-    if (focus) {
-      viewer.focus({ preventScroll: false });
-    }
-  }
-
-  /**
-   * Read a page of errors.
-   * @param {boolean} append - add to the list (Show more) instead of starting again.
-   * @returns {Promise<void>} resolves when it is drawn.
-   */
-  async function load(append) {
-    const ticket = ++asked;
-    state.offset = append ? rows.length : 0;
-    status.replaceChildren(el("p", { class: "muted", text: t("ui.loading") }));
-    try {
-      const page = await api(`${base}/models/${number}/errors?${errorsQuery(state)}`, { quiet: true });
-      if (ticket !== asked) {
-        return;
-      }
-      state.saved = page.saved_threshold;
-      slider.min = String(page.saved_threshold);
-      slider.value = String(page.threshold);
-      sliderValue.textContent = formatDecimal(page.threshold);
-      rows = append ? [...rows, ...page.images] : page.images;
-      total = page.total;
-      paintKinds(page.counts_by_kind);
-      status.replaceChildren(total === 0 ? el("p", { class: "muted", text: t("ui.evaluate.errors.none") }) : el("p", { class: "muted", text: t("ui.evaluate.errors.total", { count: total, shown: formatNumber(total) }) }));
-      body.hidden = total === 0;
-      show(append ? at : 0);
-    } catch (error) {
-      if (ticket !== asked) {
-        return;
-      }
-      body.hidden = true;
-      if (error.code === "errors_not_available") {
-        filters.hidden = true;
-        status.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.errors.unavailable") }));
-        return;
-      }
-      status.replaceChildren(el("p", { class: "field-error", text: `${t("ui.evaluate.errors.failed")} ${errorText(error)}` }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.errors.retry"), onclick: () => load(append) }));
-    }
-  }
-
-  /**
-   * Change the filters and read the first page again.
-   * @param {Object} changes - the filters that changed.
-   */
-  function reload(changes) {
-    Object.assign(state, changes);
-    load(false);
-  }
-
-  element.addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    const next = moveWithKey(rows.length, at, event.key);
-    if (next !== null) {
-      event.preventDefault();
-      show(next, true);
-      return;
-    }
-    const kind = KINDS[Number(event.key) - 1];
-    if (kind) {
-      event.preventDefault();
-      toggle(kind);
-    } else if (event.key === "h" || event.key === "H") {
-      state.hidden = true;
-      viewer.classList.add("errors-hide");
-    }
-  });
-  element.addEventListener("keyup", (event) => {
-    if (event.key === "h" || event.key === "H") {
-      state.hidden = false;
-      viewer.classList.remove("errors-hide");
-    }
-  });
-  paintKinds(null);
-  body.hidden = true;
-  return { element, open: () => load(false) };
+  const s = createState({ base, number, classes, classId });
+  s.element.addEventListener("keydown", (event) => onKey(s, event));
+  s.element.addEventListener("keyup", (event) => onKeyUp(s, event));
+  paintKinds(s, null);
+  s.body.hidden = true;
+  return { element: s.element, open: () => load(s, false) };
 }
