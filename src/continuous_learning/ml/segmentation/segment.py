@@ -75,7 +75,7 @@ from continuous_learning.ml.detection.detect_choice import (
 )
 from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
 from continuous_learning.ml.detection.detect_state import to_suggest
-from continuous_learning.ml.detection.finetune import TRAIN, EpochLog
+from continuous_learning.ml.detection.finetune import TRAIN, start_log
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import finite_or_none
@@ -129,7 +129,6 @@ from continuous_learning.ml.segmentation.segment_state import (
 )
 from continuous_learning.ml.split import Split, split_support
 from continuous_learning.ml.versions import (
-    FINETUNE_RUN,
     TRAIN_ORIGIN,
     write_answers,
     write_order,
@@ -188,26 +187,15 @@ def run_train(
         split = split_support(main, groups, float(choice.params.get("validation_share", 0.2)), seed)
     else:  # nothing is trained, so every image with masks is free to calibrate the levels
         split = Split([], sorted(by_image), seed, 1.0)
-    log = EpochLog(
+    log = start_log(
         project_dir,
         context.job_id,
-        {
-            "type": annotation_type,
-            "family": family.id,
-            "variant": choice.variant["id"],
-            "device": choice.device,
-            "params": choice.params,
-            "state": "running",
-            "started": now_iso(),
-            "split": split.describe(main, groups),
-            "kind": FINETUNE_RUN,
-            "origin": origin,
-            "support": {"images": len(support.lines), "objects": int(support.counts()["instances"])},
-            "model": None,
-            "step": READING,
-        },
+        annotation_type,
+        choice,
+        split.describe(main, groups),
+        {"images": len(support.lines), "objects": int(support.counts()["instances"])},
+        {"origin": origin, "step": READING},
     )
-    log.write()
     folder = run_dir(root, context.job_id)
     prepare: Callable[[Sequence[JsonObject]], list[JsonObject]] = (
         partial(rasterise, folder=folder) if rasterised(family.needs) else list

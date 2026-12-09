@@ -28,13 +28,10 @@ nobody labelled and writes their suggestions; a cancel keeps what was there.
 
 import shutil
 import time
-from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any
-
-import numpy as np
+from typing import Any, Protocol
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
@@ -60,32 +57,32 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
+from continuous_learning.ml.detection.finetune_card import train_card, train_result
 from continuous_learning.ml.detection.finetune_choice import (
     DEFAULT_FAMILY,
     FINETUNE,
+    WEIGHTS_FILE,
     Choice,
     choose,
     component_spec,
-    data_fingerprint,
     trainable_support,
     worker_spec,
 )
 from continuous_learning.ml.detection.finetune_data import (
-    LEVEL_RULE,
+    calibrate_margin,
     guesses_from,
     items_of,
     measure_answers,
     open_entries,
     read_scores,
     rejected_by_image,
+    train_inputs,
     unlabelled,
 )
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     MIN_CLASSES,
     UNCERTAIN,
-    finite_or_none,
-    margin_calibration,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
@@ -111,7 +108,28 @@ PREDICT = "ml_predict"
 MEASURE = "ml_measure"
 
 
-WEIGHTS_FILE = "weights/model.pt"
+class ChoiceLike(Protocol):
+    """What a training choice gives its run log: the family, the variant, the device and the parameters."""
+
+    @property
+    def family(self) -> Family:
+        """The family."""
+        ...
+
+    @property
+    def variant(self) -> Mapping[str, Any]:
+        """The variant of the family."""
+        ...
+
+    @property
+    def device(self) -> str:
+        """The device."""
+        ...
+
+    @property
+    def params(self) -> Mapping[str, Any]:
+        """The parameters."""
+        ...
 
 
 class EpochLog(RunLog):
@@ -133,6 +151,51 @@ class EpochLog(RunLog):
             return
         self.history.append({"epoch": message.fields["epoch"], **message.fields["metrics"]})
         self.write(epochs=message.fields["epochs"])
+
+
+def start_log(
+    project_dir: Path,
+    job_id: str,
+    annotation_type: str,
+    choice: ChoiceLike,
+    described: JsonObject,
+    support: JsonObject,
+    extra: JsonObject | None = None,
+) -> EpochLog:
+    """Open the run log of a training: who learns, from what, on which device; its state is ``running``.
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+        annotation_type: the annotation type.
+        choice: the family, variant, device and parameters.
+        described: the split, as ``Split.describe`` gives it.
+        support: how many images (and objects) the training learns from.
+        extra: other fields of the log (``origin`` and ``step`` of a training of boxes or regions).
+
+    Returns:
+        The log, already written.
+    """
+    log = EpochLog(
+        project_dir,
+        job_id,
+        {
+            "type": annotation_type,
+            "kind": FINETUNE_RUN,
+            "family": choice.family.id,
+            "variant": choice.variant["id"],
+            "device": choice.device,
+            "params": choice.params,
+            "state": "running",
+            "started": now_iso(),
+            "split": described,
+            "support": support,
+            "model": None,
+            **(extra or {}),
+        },
+    )
+    log.write()
+    return log
 
 
 def run_train(
@@ -182,24 +245,14 @@ def run_train(
     split = split_support(
         support, groups, float(choice.params["validation_share"]), int(choice.params["seed"])
     )
-    log = EpochLog(
+    log = start_log(
         project_dir,
         context.job_id,
-        {
-            "type": annotation_type,
-            "kind": FINETUNE_RUN,
-            "family": family.id,
-            "variant": choice.variant["id"],
-            "device": choice.device,
-            "params": choice.params,
-            "state": "running",
-            "started": now_iso(),
-            "split": split.describe(support, groups),
-            "support": {"images": len(support)},
-            "model": None,
-        },
+        annotation_type,
+        choice,
+        split.describe(support, groups),
+        {"images": len(support)},
     )
-    log.write()
     try:
         weights = ensure_weights(
             root, choice.component, choice.component_variant, consent, context.progress, context.cancelled
@@ -208,12 +261,7 @@ def run_train(
         log.write(state="cancelled", finished=now_iso())
         return {"cancelled": True, "history": []}
     entries = open_entries(labels, project_id, annotation_type)
-    inputs: JsonObject = {
-        "classes": classes,
-        "train": items_of(images, project_id, split.train, support),
-        "validation": items_of(images, project_id, split.validation, support),
-        "predict": items_of(images, project_id, unlabelled(entries)),
-    }
+    inputs = train_inputs(images, project_id, classes, split, support, entries)
     spec = worker_spec(
         context.job_id,
         family,
@@ -236,10 +284,7 @@ def run_train(
         log.write(state="cancelled", finished=now_iso())
         return {"cancelled": True, "history": log.history}
     out = folder / "out"
-    valid_ids, valid_scores = read_scores(out, "validation", len(classes))
-    position = {name: index for index, name in enumerate(classes)}
-    valid_y = np.array([position[support[image_id]] for image_id in valid_ids], dtype=np.int64)
-    threshold, calibration = margin_calibration(valid_scores, valid_y)
+    threshold, calibration = calibrate_margin(out, classes, support)
     ids, scores = read_scores(out, "scores", len(classes))
     number = reserve_number(project_dir)
     answers = guesses_from(ids, scores, classes, threshold, number, context.job_id)
@@ -249,74 +294,29 @@ def run_train(
     shutil.move(str(out / WEIGHTS_FILE), str(target))
     write_answers(project_dir, number, answers)
     levels = shown_level_counts(answers, rejected_by_image(entries))
-    weights_info = choice.component_variant.weights
-    card: JsonObject = {
-        "type": annotation_type,
-        "family": family.id,
-        "family_version": family.version,
-        "approach": FINETUNE,
-        "created": now_iso(),
-        "job": context.job_id,
-        "variant": choice.variant["id"],
-        "component": {
-            "id": choice.component.id,
-            "variant": choice.component_variant.id,
-            "model": choice.component_variant.model,
-            "weights": None
-            if weights_info is None
-            else {
-                "repo": weights_info.repo,
-                "revision": weights_info.revision,
-                "sha256": weights_info.sha256,
-                "licence": weights_info.licence,
-            },
-            "licence_verified": bool(choice.component.licence.get("verified")),
-        },
-        "params": choice.params,
-        "classes": classes,
-        "support": {
-            "n": len(support),
-            "per_class": dict(sorted(Counter(support.values()).items())),
-            "left_out": left_out,
-            "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), support),
-        },
-        "split": split.describe(support, groups),
-        "history": result.get("history", []),
-        "epochs_run": result.get("epochs_run"),
-        "best_epoch": result.get("best_epoch"),
-        "validation": result.get("validation"),
-        "head": {"margin_threshold": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
-        "suggested": {"n": len(answers), **{level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}},
-        "measure": measured,
-        "artefact": {"kind": "weights", "file": WEIGHTS_FILE, "bytes": target.stat().st_size},
-        "env": {
-            "device": choice.device,
-            "python": outcome.hello.get("python"),
-            "torch": result.get("torch"),
-            "timm": result.get("timm"),
-        },
-        "timing": {
-            "train_seconds": result.get("train_seconds"),
-            "predict_seconds": result.get("predict_seconds"),
-            "seconds": round(time.monotonic() - started, 2),
-        },
-    }
+    card = train_card(
+        annotation_type=annotation_type,
+        choice=choice,
+        job_id=context.job_id,
+        started=started,
+        support=support,
+        left_out=left_out,
+        classes=classes,
+        split=split,
+        groups=groups,
+        result=result,
+        python=outcome.hello.get("python"),
+        threshold=threshold,
+        calibration=calibration,
+        answers=answers,
+        levels=levels,
+        measured=measured,
+        target=target,
+    )
     write_card(project_dir, number, card, list(support))
     shutil.rmtree(folder, ignore_errors=True)
     log.write(state="done", finished=now_iso(), model=number)
-    return {
-        "cancelled": False,
-        "model": number,
-        "type": annotation_type,
-        "family": family.id,
-        "variant": choice.variant["id"],
-        "epochs_run": result.get("epochs_run"),
-        "best_epoch": result.get("best_epoch"),
-        "validation": result.get("validation"),
-        "measure": measured,
-        "levels": {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)},
-        "seconds": card["timing"]["seconds"],
-    }
+    return train_result(number, annotation_type, choice, result, measured, levels, card)
 
 
 def submit_train(
