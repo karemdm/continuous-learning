@@ -1,0 +1,425 @@
+/**
+ * What the Label screen draws: the class names, the save state, the queue, the current label, the held strip and the empty states.
+ * @module components/label/label-paint
+ */
+
+import { canRetry, errorText } from "../../shell/api.js";
+import { sectionHref, setCurrentProject } from "../../shell/current-project.js";
+import { el } from "../../shell/dom.js";
+import { formatDate, formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
+import { ANOMALY } from "../../shell/types.js";
+import { historyLines } from "../label-history.js";
+import { createScopeStrip } from "../label-scope.js";
+import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
+import { emptyList } from "../review-empty.js";
+import { accept, reject } from "./label-answer.js";
+import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
+import { checkVersion, chooseReview, readReview, refreshSummary } from "./label-review.js";
+import { q } from "./label-state.js";
+
+/**
+ * Say what choosing a class does, for a screen reader and for the tooltip.
+ * @param {Object} s - the state of the editor.
+ * @param {{id: string, name: string}} item - the class.
+ * @param {number} count - images with this class.
+ * @param {number} place - its position in the project order.
+ * @returns {string} for example "Label as Crack, 12 images, key 3".
+ */
+export function describeClass(s, item, count, place) {
+  const label = s.queue?.current()?.label ?? null;
+  const verb = label?.class_id === item.id ? "ui.label.class.current" : label ? "ui.label.class.replace" : "ui.label.class.assign";
+  return [t(verb, { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", ");
+}
+
+/**
+ * Write the saving / saved / error state.
+ * @param {Object} s - the state of the editor.
+ * @param {"saving"|"saved"|"error"} state - what the writes are doing.
+ * @param {Error} [error] - the error, for "error".
+ */
+export function paintSave(s, state, error) {
+  const box = q(s, "#label-save");
+  box.dataset.state = state;
+  if (state === "error") {
+    const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
+    const gone = error?.code === "project_not_found";
+    const action = canRetry(error)
+      ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => s.retryLast?.() })
+      : gone
+        ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.soon.go_projects"), onclick: () => setCurrentProject(null) })
+        : null;
+    box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
+  } else {
+    s.retryLast = null;
+    box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
+  }
+}
+
+/**
+ * Show the queue count and enable the buttons that depend on the position.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintQueue(s) {
+  const { total } = s.queue.state();
+  const index = s.queue.index();
+  q(s, "#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+  q(s, "#label-prev").disabled = index <= 0;
+  q(s, "#label-next").disabled = index < 0 || index >= total - 1;
+  q(s, "#label-queue-count").textContent = t("ui.data.count", { count: total });
+  s.reviewFilter.setOrderReady(s.queue.state().orderReady);
+  if (!s.queue.state().loading) {
+    s.filters.announce(total);
+  }
+}
+
+/**
+ * Show the zoom and enable the zoom buttons.
+ * @param {Object} s - the state of the editor.
+ * @param {number} zoom - 1 is "fit".
+ */
+export function paintZoom(s, zoom) {
+  q(s, "#label-zoom").textContent = `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zoom)}×`;
+  q(s, "#label-fit").disabled = zoom === 1;
+  q(s, "#label-zoom-out").disabled = zoom === 1;
+}
+
+/**
+ * Draw the "current label" strip of the image on screen (the class, how it was set and when) and the Info tab.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintCurrent(s) {
+  const image = s.queue.current();
+  const holder = q(s, "#label-current");
+  const item = image?.label ? s.byId.get(image.label.class_id) : null;
+  holder.classList.toggle("is-labeled", Boolean(item));
+  holder.style.setProperty("--c", item ? item.color : "transparent");
+  q(s, "#label-clear").disabled = !item;
+  q(s, "#label-undo").disabled = !s.session.canUndo();
+  const guess = image && !item && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
+  paintHeld(s, image && !item ? image : null);
+  const guessed = guess && guess.level !== DONT_KNOW ? (s.byId.get(guess.class_id) ?? null) : null;
+  if (guess) {
+    s.outline.show(guess.level);
+  } else {
+    s.outline.hide();
+  }
+  if (!image) {
+    holder.replaceChildren();
+    s.info.update(null);
+    return;
+  }
+  let how = "";
+  const cached = item ? s.session.cached(image.id) : null;
+  const source = item ? (image.label.source ?? cached?.source ?? "human") : null;
+  if (item) {
+    how = [t(`ui.label.source.${source}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
+  }
+  s.info.update({
+    name: image.name,
+    size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+    position: t("ui.label.position", { index: formatNumber(s.queue.index() + 1), total: formatNumber(s.queue.state().total) }),
+    item: item ?? null,
+    source,
+    via: cached?.via ?? null,
+    how,
+    hasReference: Boolean(image.reference),
+    history: historyLines(s.session.cached(image.id), s.byId),
+    rejected: (s.session.cached(image.id)?.rejected ?? [])
+      .filter((row) => !row.forgotten_at && s.byId.has(row.class_id))
+      .map((row) => ({ item: s.byId.get(row.class_id), model: row.model, at: row.at })),
+    suggestion: guess
+      ? {
+          item: guessed,
+          level: guess.level,
+          anomaly: s.project.type === ANOMALY,
+          second: s.byId.get(guess.top[1]?.class_id) ?? null,
+          model: guess.model,
+          near: guess.near.filter((example) => s.byId.has(example.class_id)).map((example) => ({ imageId: example.image_id, item: s.byId.get(example.class_id) })),
+        }
+      : null,
+  });
+  if (!item) {
+    // the sentence "no label yet" is dropped next to a suggestion: the chip and the answers already say it, and the
+    // room goes to the chip and the note of the rejected classes
+    holder.replaceChildren(
+      ...(guess
+        ? [strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)].filter(Boolean)
+        : [el("span", { class: "current-state", text: t("ui.label.current.none") })]),
+    );
+    return;
+  }
+  holder.replaceChildren(
+    el("span", { class: "current-state", text: t("ui.label.current.is") }),
+    personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" }),
+    el("span", { class: "muted current-how", text: how }),
+  );
+}
+
+/**
+ * Build the chip of the suggestion in the strip; it is described by the note of the classes rejected there.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion on screen.
+ * @param {Object|null} guessed - the suggested class, or null.
+ * @returns {HTMLElement} the chip.
+ */
+function strip(s, guess, guessed) {
+  const chip = suggestionChip(guessed, guess.level, "", rejectedItems(s, guess), s.project.type === ANOMALY);
+  if (rejectedItems(s, guess).length > 0) {
+    chip.setAttribute("aria-describedby", "label-suggest-note");
+  }
+  return chip;
+}
+
+/**
+ * Give the classes the person rejected on the image of a suggestion (those that still exist).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion.
+ * @returns {Array<Object>} the classes.
+ */
+function rejectedItems(s, guess) {
+  const label = s.session.cached(s.queue.current()?.id);
+  const forgotten = new Set((label?.rejected ?? []).filter((row) => row.forgotten_at).map((row) => row.class_id));
+  return (guess.rejected ?? []).filter((id) => !forgotten.has(id)).map((id) => s.byId.get(id)).filter(Boolean);
+}
+
+/**
+ * Build the line under the chip that says the suggestion is a second guess ("You rejected Snow before.").
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion.
+ * @param {Object|null} guessed - the suggested class, or null when every class was rejected.
+ * @returns {HTMLElement|null} the line, or null when nothing was rejected there.
+ */
+function rejectedLine(s, guess, guessed) {
+  const text = rejectedNote(rejectedItems(s, guess), guessed === null && !guess.class_id);
+  return text ? el("p", { class: "suggest-note", id: "label-suggest-note", title: text }, el("span", { "aria-hidden": "true" }, icon("x_circle")), el("span", { text })) : null;
+}
+
+/**
+ * Show the legend only when there is something to explain: a label of a person or a suggestion.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintLegend(s) {
+  s.legend.element.hidden = !s.review || (s.review.to_review ?? 0) + (s.review.labeled ?? 0) === 0;
+}
+
+/**
+ * Draw the band above the image when it is kept to measure and the review includes it.
+ * @param {Object} s - the state of the editor.
+ * @param {Object|null} image - the image on screen without a label, or null.
+ */
+function paintHeld(s, image) {
+  const shown = Boolean(image && s.includeHeld && isHeld(s, image));
+  s.heldStrip.hidden = !shown;
+  if (!shown) {
+    s.heldStrip.replaceChildren();
+    return;
+  }
+  s.heldStrip.replaceChildren(
+    el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")),
+    el("span", { class: "held-text", text: t("ui.review.held_strip") }),
+    ...(s.revealed.has(image.id)
+      ? []
+      : [el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.show_suggestion"), onclick: () => paintHeldOnclick(s, image) })]),
+  );
+}
+
+/**
+ * The `onclick` callback of `paintHeld`.
+ * @param {Object} s - the state of the screen.
+ */
+function paintHeldOnclick(s, image) {
+  s.revealed.add(image.id); loadSuggestion(s, image); paintCurrent(s);
+}
+
+/**
+ * Build the buttons that answer the suggestion on screen: Accept, another class and Reject; a Don't know offers
+ * only "Pick a class" (it has no guess to accept or reject).
+ * @param {Object} s - the state of the editor.
+ * @param {Object|null} guessed - the suggested class, or null for Don't know.
+ * @returns {HTMLElement} the group of buttons.
+ */
+function answerButtons(s, guessed) {
+  return el(
+    "span",
+    { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
+    guessed ? el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: () => accept(s) }) : null,
+    el(
+      "button",
+      { type: "button", class: "btn btn-secondary answer-pick", onclick: () => openSearch(s) },
+      el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
+      el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
+    ),
+    guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => reject(s) }) : null,
+  );
+}
+
+/**
+ * Show a sentence and a link instead of the screen (no classes yet, no images yet).
+ * @param {Object} s - the state of the editor.
+ * @param {string} textKey - the text.
+ * @param {string} linkKey - the text of the link.
+ * @param {string} href - where the link goes.
+ */
+export function showEmpty(s, textKey, linkKey, href) {
+  q(s, "#label-empty-text").textContent = t(textKey);
+  q(s, "#label-empty-link").textContent = t(linkKey);
+  q(s, "#label-empty-link").setAttribute("href", href);
+  q(s, "#label-empty").hidden = false;
+}
+
+/**
+ * Show the empty state of the list where the image was (one sentence and the one button that helps), or hide it.
+ * @param {Object} s - the state of the editor.
+ * @param {string|null} text - the sentence, or null to hide the empty state.
+ * @param {{label: string, onClick: Function}} [action] - the button.
+ */
+export function showEmptyState(s, text, action) {
+  q(s, "#label-empty-state").hidden = text === null;
+  if (text !== null) {
+    q(s, "#label-empty-state-text").textContent = text;
+    const button = q(s, "#label-empty-state-action");
+    button.textContent = action.label;
+    button.onclick = action.onClick;
+  }
+}
+
+/**
+ * Show a note under the label strip (end of the queue, everything labelled), with an optional button.
+ * @param {Object} s - the state of the editor.
+ * @param {string|null} text - the text, or null to hide the note.
+ * @param {{label: string, onClick: Function}} [action] - a button.
+ */
+export function showNote(s, text, action) {
+  s.endNote = false;
+  const note = q(s, "#label-note");
+  note.hidden = text === null;
+  note.replaceChildren(...(text === null ? [] : [el("span", { text }), action ? el("button", { type: "button", class: "btn btn-secondary", text: action.label, onclick: action.onClick }) : null].filter(Boolean)));
+}
+
+/**
+ * Show the suggestions of a newer version (Show, Shift+N): the list and the counts are read again for the same
+ * filter, the open image is selected again (else the nearest next by its old place) at the same scroll offset, and
+ * its suggestion is drawn again. A label already stored is never touched.
+ * @param {Object} s - the state of the editor.
+ * @param {number} model - the version to show.
+ * @returns {Promise<void>} resolves when the list is in; rejects when it could not be read (the line stays).
+ */
+export async function showNewer(s, model) {
+  const image = s.queue.current();
+  const keep = image ? { id: image.id, index: s.queue.index() } : { id: "", index: 0 };
+  s.suggestions.clear();
+  const loaded = await s.queue.reload(s.filter, keep);
+  if (!loaded) {
+    throw new Error("not loaded");
+  }
+  if (!s.queue.focus()) {
+    q(s, "#label-canvas .canvas")?.focus({ preventScroll: true });  // the focus stays on the open image
+  }
+  s.loadedModel = model;
+  s.review = (await readReview(s)) ?? s.review;
+  s.reviewFilter.setCounts(s.review, s.loadedModel);
+  paintLegend(s);
+  checkVersion(s);
+}
+
+/**
+ * Say that the list ended, from the counts now: how many images are still not labeled, that the job is done, or
+ * that everything is. The note follows the counts while it is on screen (`endNote`).
+ * @param {Object} s - the state of the editor.
+ */
+export function showEnd(s) {
+  if (s.summary.unlabeled > 0) {
+    showNote(s, t("ui.label.end.more", { count: s.summary.unlabeled }), s.filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => s.queue.reload(s.filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => showEndOnClick(s) });
+  } else if (s.scope?.job != null) {
+    const next = s.scopeInfo.jobs[s.scopeInfo.jobs.indexOf(s.scope.job) + 1];
+    showNote(s, 
+      t("ui.label.end.job_done", { job: s.scope.job }),
+      next === undefined ? { label: t("ui.label.go_data"), onClick: () => showEndOnClick2(s) } : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(s, next) },
+    );
+  } else {
+    showNote(s, t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => showEndOnClick3(s) });
+  }
+  s.endNote = true;
+}
+
+/**
+ * The `onClick` callback of `showEnd`.
+ * @param {Object} s - the state of the screen.
+ */
+function showEndOnClick(s) {
+  s.filter = withClassIds({ kind: "unlabeled", classIds: [] }, s.classIds); s.filters.set(s.filter); s.queue.reload(s.filter);
+}
+
+/**
+ * The `onClick` callback of `showEnd`.
+ * @param {Object} s - the state of the screen.
+ */
+function showEndOnClick2(s) {
+  window.location.hash = sectionHref("data");
+}
+
+/**
+ * The `onClick` callback of `showEnd`.
+ * @param {Object} s - the state of the screen.
+ */
+function showEndOnClick3(s) {
+  window.location.hash = sectionHref("data");
+}
+
+/**
+ * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
+ * @param {Object} s - the state of the editor.
+ */
+function showAllClasses(s) {
+  s.classIds = [];
+  s.filter = withClassIds(s.filter, []);
+  keepClassesInRoute(s.filter, s.classes);
+  s.filters.set(s.filter);
+  s.queue.reload(s.filter);
+  refreshSummary(s);
+}
+
+/**
+ * Say why the list is empty, with the one button that helps (the sentence and the button come from `emptyList`).
+ * @param {Object} s - the state of the editor.
+ */
+export function showListEmpty(s) {
+  const classNames = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
+  const empty = emptyList({ kind: s.filter.kind, hasModel: s.hasModel, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.review, waiting: s.summary?.unlabeled ?? 0, classNames });
+  showEmptyState(s, empty.text, { label: empty.label, onClick: () => (empty.next === null ? s.learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses(s) : chooseReview(s, empty.next)) });
+}
+
+/**
+ * Show the scope in the header: the Task and Job selects and, on a job, the buttons for the previous and the next one.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintScope(s) {
+  const holder = q(s, "#label-scope");
+  holder.hidden = false;
+  s.scopeBar.refresh();
+  const strip = s.scope?.job != null && s.scopeInfo !== null ? createScopeStrip({ task: s.scopeInfo.task, job: s.scope.job, jobs: s.scopeInfo.jobs, onJob: (...args) => goToJob(s, ...args) }) : null;
+  holder.replaceChildren(s.scopeBar.element, ...(strip ? [strip] : []));
+}
+
+/**
+ * Tell whether an image is kept to measure (a reference nobody has seen): its suggestion is held back.
+ * @param {Object} s - the state of the editor.
+ * @param {Object|null} image - the image of the queue.
+ * @returns {boolean} true when it measures.
+ */
+export function isHeld(s, image) {
+  return Boolean(image?.reference && !image.reference.seen);
+}
+
+/**
+ * Tell whether the suggestion of an image kept to measure is still hidden (the person did not ask to see it).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image of the queue.
+ * @returns {boolean} true while it stays blind.
+ */
+export function hiddenHeld(s, image) {
+  return isHeld(s, image) && !s.revealed.has(image.id);
+}

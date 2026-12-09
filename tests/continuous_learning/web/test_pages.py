@@ -400,7 +400,7 @@ def test_the_class_picker_goes_compact_above_thirty_classes_in_script_and_styles
 
 
 def test_the_label_page_registers_every_shortcut_it_documents():
-    script = (STATIC_DIR / "js" / "components" / "label-screen.js").read_text(encoding="utf-8")
+    script = read_label_screen()
     described = set(re.findall(r't\("(ui\.label\.keys\.[a-z_]+)"\)', script))
     expected = {
         "pick",
@@ -438,6 +438,12 @@ def read_label_css():
     return "\n".join(read_static("css", name) for name in names)
 
 
+def read_label_screen():
+    """The modules of the Label screen joined (`components/label/label-*.js`)."""
+    folder = STATIC_DIR / "js" / "components" / "label"
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(folder.glob("label-*.js")))
+
+
 def read_polygon_editor():
     """The modules of the polygon editor joined (the editor is split in `components/shapes/polygon-*.js`)."""
     folder = STATIC_DIR / "js" / "components" / "shapes"
@@ -471,6 +477,8 @@ def read_component(name):
     """A component by file name; the files of the box screens live in `components/boxes`."""
     if name == "box-screen.js":
         return read_box_screen()
+    if name == "label-screen.js":
+        return read_label_screen()
     if name in BOX_SCREEN_MODULES or name in ("box-review.js", "box-editor.js", "boxes-dialog.js"):
         return read_static("js", "components", "boxes", name)
     return read_static("js", "components", *name.split("/"))
@@ -504,7 +512,7 @@ def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_scree
     # phones: image 45 to 49% of the height
     assert re.search(r"grid-template-rows: auto auto auto 4[5-9]dvh auto", css)
     assert '.label-layout[data-queue="open"]' in css
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert 'document.body.dataset.workspace = "label"' in screen
     assert "delete document.body.dataset.workspace" in screen
 
@@ -547,7 +555,7 @@ def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that
         "pan",
     ]
     assert "segmentation: SHAPE_TOOLS" in tools and "instance_segmentation" not in tools
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
     assert ids == ["classes", "info"]
 
@@ -565,8 +573,8 @@ def test_the_image_adjustments_are_kept_per_project_and_can_go_back_to_the_origi
 def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_only():
     picker = read_static("js", "components", "class-picker.js")
     assert "onCreate" in picker and "ui.picker.create" in picker
-    screen = read_static("js", "components", "label-screen.js")
-    assert "onCreate: createClass" in screen and "${base}/classes" in screen
+    screen = read_label_screen()
+    assert "onCreate: (...args) => createClass(s, ...args)" in screen and "${s.base}/classes" in screen
     # the dialogs of the Data screen only choose
     assert "onCreate" not in read_static("js", "components", "class-dialog.js")
 
@@ -597,7 +605,7 @@ def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_c
 def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_on_a_phone():
     panel = read_static("js", "components", "learn-panel.js")
     assert 'el("details", { class: "learn-fold"' in panel and "ui.learn.fold.details" in panel
-    assert "fold: true" in read_static("js", "components", "label-screen.js")
+    assert "fold: true" in read_label_screen()
     assert "ui.review.segment_short.review" in read_static("js", "components", "review-filter.js")
     css = read_label_css()
     phone = css[
@@ -610,7 +618,7 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
 
 
 def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert (
         "canvas.clear();" in screen
         and '#label-save").hidden = !image' in screen
@@ -665,7 +673,7 @@ def test_the_legend_draws_the_suggestion_as_a_neutral_chip_and_the_data_button_i
 
 def test_the_label_calls_use_the_routes_of_the_classification_type():
     for name in ("label-screen.js", "label-session.js"):
-        script = read_static("js", *("components", *name.split("/")))
+        script = read_component(name)
         assert "/labels/" in script
         assert not re.search(r"/api/projects/\$\{[a-zA-Z.]+\}/(labels|classes)", script), name
 
@@ -675,8 +683,8 @@ def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_im
     session = read_static("js", "components", "label-session.js")
     assert "changes += 1;" in session
     assert "if (at === changes) {" in session and "    changes: () => changes," in session
-    screen = read_static("js", "components", "label-screen.js")
-    assert "const wrote = session.changes();" in screen and "session.changes() !== wrote" in screen
+    screen = read_label_screen()
+    assert "const wrote = s.session.changes();" in screen and "s.session.changes() !== wrote" in screen
 
 
 def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
@@ -829,7 +837,7 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     assert "grid-template-rows: auto auto auto 46dvh auto auto auto" in css
     assert ".label-toolbar { grid-row: 6;" in css
     assert "@media (max-width: 479px) {\n  .answer-long { display: none; }" in css
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert '"ui.review.pick_short"' in screen and '"ui.review.pick_class_short"' in screen
 
 
@@ -844,7 +852,7 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
     assert "createAutoLearnBar({ content: [folded, autoRow.element] })" in panel
     assert "autoRow && !autoBar ?" in panel and "autoBar: autoBar?.element ?? null" in panel
     assert 'id="label-auto"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    assert '#label-auto").append(learn.autoBar)' in read_static("js", "components", "label-screen.js")
+    assert 'q(s, "#label-auto").append(s.learn.autoBar)' in read_label_screen()
     css = read_label_css()
     popover = css[css.index(".auto-pop {") :]
     assert "position: absolute" in popover[: popover.index("}")]  # not part of the page flow
@@ -884,13 +892,13 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
 
 
 def test_reject_is_not_offered_on_a_dont_know_and_the_key_does_nothing_there():
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert (
         'guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.rej'
         in screen
     )
-    reject = screen[screen.index("function canReject() {") :]
-    assert "return hasSuggestion() && openSuggestion.level !== DONT_KNOW;" in reject[: reject.index("}")]
+    reject = screen[screen.index("function canReject(s) {") :]
+    assert "return hasSuggestion(s) && s.openSuggestion.level !== DONT_KNOW;" in reject[: reject.index("}")]
 
 
 def node_json(module: tuple[str, ...], names: str, expression: str):
@@ -1065,21 +1073,23 @@ def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the
 
 
 def test_the_end_of_list_note_of_label_is_written_again_when_the_counts_change():
-    screen = read_static("js", "components", "label-screen.js")
-    assert "let endNote = false;" in screen and "function showEnd() {" in screen
-    refresh = screen[screen.index("async function refreshSummary()") :]
-    refresh = refresh[: refresh.index("learn.refresh();")]
-    assert "if (endNote) {" in refresh and "showEnd();" in refresh
-    assert "endNote = false;" in screen[screen.index("function showNote(") :][:200]
+    screen = read_label_screen()
+    assert "s.endNote = false;" in screen and "function showEnd(s) {" in screen
+    refresh = screen[screen.index("async function refreshSummary(s)") :]
+    refresh = refresh[: refresh.index("s.learn.refresh();")]
+    assert "if (s.endNote) {" in refresh and "showEnd(s);" in refresh
+    assert "s.endNote = false;" in screen[screen.index("function showNote(") :][:200]
 
 
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
     router = read_static("js", "main.js")
     assert "showLabel(page, () => renderRoute(false), route.scope)" in router
     assert "#/p/<id>/<section>" in read_static("js", "shell", "routes.js")
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert (
-        "scope: queueScope" in screen and "readScopeSummary(" in screen and "ui.label.end.job_done" in screen
+        "scope: s.queueScope" in screen
+        and "readScopeSummary(" in screen
+        and "ui.label.end.job_done" in screen
     )
     scope = read_static("js", "components", "label-scope.js")
     assert (
@@ -1095,10 +1105,9 @@ def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the
     assert "export function showLabelError(root, message, projectId, scoped)" in scope
     assert 'link.href = projectHref(projectId, "label");' in scope
     assert 'root.querySelector("#label-keys").hidden = true;' in scope
-    screen = read_static("js", "components", "label-screen.js")
-    assert "project.id, scope !== null);" in screen and "showLabelError" in screen
-    opened = read_component("box-open.js")
-    assert "s.project.id, s.scope !== null);" in opened and "showLabelError" in opened
+    for name in ("label-screen.js", "box-open.js"):
+        screen = read_component(name)
+        assert "s.project.id, s.scope !== null);" in screen and "showLabelError" in screen, name
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'id="label-error-link"' in page
 
@@ -1191,7 +1200,7 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
 def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
     panel = read_static("js", "components", "learn-panel.js")
     assert "refresh();\n  adopt();\n  return {" in panel
-    label = read_static("js", "components", "label-screen.js")
+    label = read_label_screen()
     assert "createLearnPanel(" in label  # Label relies on the panel's own first read
 
 
@@ -1220,7 +1229,7 @@ def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_imag
     suggestion = read_static("js", "components", "label-suggestion.js")
     assert "suggest-overlay" not in css and "suggest-overlay" not in suggestion
     assert "suggestionChip" not in suggestion and "createSuggestionOutline" in suggestion
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert screen.count("suggestionChip(") == 1  # the strip of the answer bar
     phone = css[css.index("@media (max-width: 767px)") :]
     assert ".label-current { flex-wrap: wrap;" in phone and ".current-chip { flex: 0 1 auto;" in phone
@@ -1271,9 +1280,9 @@ def test_an_image_with_objects_or_marked_complete_counts_as_labeled_in_the_scope
 
 
 def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it():
-    screen = read_static("js", "components", "label-screen.js")
-    assert "createScopeBar({ projectId: project.id" in screen and "function changeScope(next)" in screen
-    assert "label_scope_${project.id}" in screen and "window.location.replace(sectionHref(" in screen
+    screen = read_label_screen()
+    assert "createScopeBar({ projectId: s.project.id" in screen and "function changeScope(s, next)" in screen
+    assert "label_scope_${s.project.id}" in screen and "window.location.replace(sectionHref(" in screen
     assert "scopeExists(" in screen  # a task or job that is gone is not opened again
     css = read_label_css()
     assert ".label-scope-host .scope-bar" in css and ".label-scope-host[hidden]" in css
@@ -3343,8 +3352,12 @@ def test_the_accept_key_never_starts_a_class_search_even_before_the_suggestion_i
         ' isAcceptKey({code: "KeyA", key: "A", shiftKey: true}),'
         ' isAcceptKey({code: "KeyS", key: "s", shiftKey: false})]'
     )
-    assert node_json(("components", "label-screen.js"), "isAcceptKey", expression) == [True, False, False]
-    script = read_static("js", "components", "label-screen.js")
+    assert node_json(("components", "label", "label-helpers.js"), "isAcceptKey", expression) == [
+        True,
+        False,
+        False,
+    ]
+    script = read_label_screen()
     # A matches whatever the suggestion is doing and comes before the letters that open the search
     assert '{ match: isAcceptKey, label: "A"' in script
     assert script.index("match: isAcceptKey") < script.index("match: isLetter")
@@ -3434,7 +3447,7 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
     assert "ordering" in script and "ui.review.order.help_useful" in script and "setOrderReady" in script
     queue = read_static("js", "components", "label-queue.js")
     assert "ui.review.reason." in queue and "data.order" in queue
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert "ordering: true" in screen and "label_order" in screen
     for language in ("en", "pt"):
         words = texts(language)
@@ -3482,7 +3495,7 @@ def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_t
 
 
 def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a_ghost_button():
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     answers = screen[screen.index("ui.review.accept") - 200 : screen.index("ui.review.reject") + 200]
     assert "btn-sm" not in answers
     review_filter = read_static("js", "components", "review-filter.js")
@@ -3986,12 +3999,12 @@ def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
     review = read_static("js", "components", "review-filter.js")
     assert '"aria-disabled": disabled ? "true" : null' in review and "learnNote.hidden = hasModel" in review
     assert "disabled," not in review.split("function segmentButton")[1].split("function levelChip")[0]
-    assert "paintLegend();" in read_static("js", "components", "label-screen.js")
+    assert "paintLegend(s);" in read_label_screen()
 
 
 def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total_is_written_again():
     """The Undo message is anchored here too (#382) and a restored row quotes the total (#386)."""
-    assert 'anchorToasts(q(".label-toolbar"), signal)' in read_static("js", "components", "label-screen.js")
+    assert 'anchorToasts(q(s, ".label-toolbar"), s.signal)' in read_label_screen()
     queue = read_static("js", "components", "label-queue.js")
     assert 'list.children[index].setAttribute("aria-label", describe(items[index], index))' in queue
     assert queue.index("total += 1;") < queue.index("list.insertBefore(buildBox(image, at)")
@@ -4586,7 +4599,7 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
 def test_answering_the_last_suggestion_keeps_the_image_open_until_it_is_marked_complete():
     screen = read_box_screen()
     assert 'q("#label-advance")' in screen
-    assert 'q("#label-advance")' in read_static("js", "components", "label-screen.js")
+    assert 'q(s, "#label-advance")' in read_label_screen()
     said = screen[screen.index("export function sayAllAnswered") :]
     assert '"ui.boxreview.all_answered"' in said[: said.index("\n}\n")]
     for name in ("function rejectSuggestion", "function answerSuggestion", "function acceptAll"):
@@ -4841,9 +4854,9 @@ def test_the_anomaly_suggestion_chip_says_the_side_first():
     chip = read_static("js", "components", "provenance-chip.js")
     assert 'anomaly && !item.reserved ? t("ui.learn.suggestion.abnormal"' in chip
     assert "suggestedName(named, anomaly)" in chip
-    screen = read_static("js", "components", "label-screen.js")
-    assert "rejectedItems(guess), project.type === ANOMALY)" in screen
-    assert "anomaly: project.type === ANOMALY" in screen
+    screen = read_label_screen()
+    assert "rejectedItems(s, guess), s.project.type === ANOMALY)" in screen
+    assert "anomaly: s.project.type === ANOMALY" in screen
     info = read_static("js", "components", "label-info.js")
     assert "suggestion.anomaly === true" in info
 
@@ -4870,7 +4883,7 @@ def test_show_where_is_off_by_default_remembered_and_says_why_it_is_disabled():
     assert 'writeSetting(KEY + projectId, on ? "on" : "off")' in code
     for reason in ("kept_to_measure", "no_version", "no_map"):
         assert f"ui.anomaly.where.{reason}" in code
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert 'event.code === "KeyM"' in screen and 'canvas.layer("heatmap")' in screen
     assert "rail.setDisabled" in screen
 
@@ -4882,7 +4895,7 @@ def test_show_where_does_not_toggle_without_a_map_and_the_defect_region_says_why
     assert 'readSetting(KEY + projectId, "on") !== "off"' in region
     assert 'writeSetting(KEY + projectId, on ? "on" : "off")' in region
     assert "/defect-region.png" in region and 'onBlocked(t("ui.anomaly.region.none"))' in region
-    screen = read_static("js", "components", "label-screen.js")
+    screen = read_label_screen()
     assert 'rail.setPressed("where", on && reason === null)' in screen
     assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
     assert 'event.code === "KeyD"' in screen
@@ -5116,8 +5129,8 @@ def test_the_check_note_has_its_own_line_at_any_width():
 
 def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_the_chip_and_the_note():
     # issue #829: at 900 px the sentence took the room and the chip and the rejection note were cut
-    screen = read_static("js", "components", "label-screen.js")
-    assert "strip(guess, guessed), answerButtons(guessed), rejectedLine(guess, guessed)" in screen
+    screen = read_label_screen()
+    assert "strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)" in screen
     assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen
 
 
