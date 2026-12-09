@@ -16,6 +16,7 @@ from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import review_counts
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect, detect_choice, detect_state
 from continuous_learning.ml.detection.box_predictions import (
@@ -136,12 +137,12 @@ def test_answers_keep_the_threshold_and_the_level():
         }
     }
     assert choice.nms_iou == 0.5
-    assert detect.level_counts(answers, {}) == {"likely": 1, "uncertain": 0}
+    assert review_counts.level_counts(answers, {}, "boxes") == {"likely": 1, "uncertain": 0}
     kept = LabelEntry("a", 0, None, None, reference="box_reference")
-    assert detect.level_counts(answers, {"a": kept}) == {"likely": 0, "uncertain": 0}
+    assert review_counts.level_counts(answers, {"a": kept}, "boxes") == {"likely": 0, "uncertain": 0}
     assert (
-        detect_state.reviewable_images(answers, {}) == 1
-        and detect_state.reviewable_images(answers, {"a": kept}) == 0
+        review_counts.reviewable_images(answers, {}, "boxes") == 1
+        and review_counts.reviewable_images(answers, {"a": kept}, "boxes") == 0
     )
 
 
@@ -153,7 +154,7 @@ def test_answers_leave_out_an_uncertain_part_of_a_better_box_of_its_class():
     legs = PredictedBox("c1", (0.22, 0.5, 0.26, 0.38), 0.4)
     answers = detect.answers_from({"a": [person, legs]}, choice, 0.8, 3, "j1")
     assert [item["bbox"] for item in answers["a"]["boxes"]] == [[0.2, 0.1, 0.3, 0.8]]
-    assert detect.level_counts(answers, {}) == {"likely": 0, "uncertain": 1}
+    assert review_counts.level_counts(answers, {}, "boxes") == {"likely": 0, "uncertain": 1}
 
 
 def test_an_image_labelled_in_another_type_is_still_to_suggest_for_the_boxes(kit):

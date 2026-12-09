@@ -220,6 +220,7 @@ class Family:
         self.device = str(spec.get("device") or "cpu")
         self.threads = int(spec.get("threads") or 0)
         self.seed = int(self.params.get("seed", spec.get("seed") or 0))
+        self.batch_size = max(1, int(self.params.get("batch_size", 16)))
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.classes: list[str] = [str(name) for name in self.inputs.get("classes") or []]
@@ -456,6 +457,87 @@ class Family:
                 if not any(param.requires_grad for param in module.parameters()):
                     module.eval()
 
+    def class_numbers(self, items: list[dict[str, Any]]) -> np.ndarray:
+        """Give the class number of every labelled image.
+
+        Args:
+            items: the images, each with its ``label``.
+
+        Returns:
+            ``(n,)`` int64, the place of each label in ``classes``.
+        """
+        index = {name: number for number, name in enumerate(self.classes)}
+        return np.array([index[str(item["label"])] for item in items], dtype=np.int64)
+
+    def save_weights(self, model: Any) -> None:
+        """Write the weights of the network into ``weights/model.pt``.
+
+        Args:
+            model: the network, its LoRA merged.
+        """
+        weights = self.out_dir / WEIGHTS_FILE
+        weights.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(model.state_dict(), str(weights))
+
+    def train_epoch(
+        self,
+        model: Any,
+        step: tuple[Any, Any],
+        data: tuple[np.ndarray, np.ndarray],
+        epoch: tuple[int, int],
+        rng: np.random.Generator,
+        session: Any,
+    ) -> list[float]:
+        """Learn from one epoch of augmented batches, drawn class-balanced.
+
+        Args:
+            model: the network.
+            step: the optimiser and the loss function.
+            data: the training pixels and their class numbers.
+            epoch: the epoch (from 1) and the epochs of the training, for the progress.
+            rng: the random generator of the draw and the augmentation.
+            session: the protocol session (cancel and progress).
+
+        Returns:
+            The loss of every batch; it stops early when the job is cancelled.
+        """
+        optimizer, loss_of = step
+        pixels, labels = data
+        level = str(self.params.get("augmentation", "light"))
+        rotations = bool(self.params.get("rotations", False))
+        batches = max(1, -(-len(labels) // self.batch_size))
+        self.train_mode(model)
+        order = self.draw(labels, rng)
+        losses: list[float] = []
+        for number, start in enumerate(range(0, len(order), self.batch_size)):
+            if session.cancelled():
+                break
+            chosen = order[start : start + self.batch_size]
+            views = np.stack([augment(pixels[item], rng, level, rotations) for item in chosen])
+            optimizer.zero_grad(set_to_none=True)
+            loss = loss_of(model(self.tensor(views)), torch.from_numpy(labels[chosen]).to(self.device))
+            loss.backward()
+            optimizer.step()
+            losses.append(float(loss.detach().cpu()))
+            session.progress("train", (epoch[0] - 1) * batches + number + 1, epoch[1] * batches)
+        return losses
+
+    def score_targets(self, model: Any, session: Any) -> tuple[int, int]:
+        """Write the scores of ``inputs.predict`` into ``scores.jsonl``.
+
+        Args:
+            model: the network.
+            session: the protocol session.
+
+        Returns:
+            ``(predicted, skipped)``: the images scored and the unreadable ones.
+        """
+        items = list(self.inputs.get("predict") or [])
+        kept, pixels = load_pixels(items, self.size, session)
+        scores = self.scores(model, pixels, self.batch_size, session, "predict")
+        self.write_scores("scores", [str(item["id"]) for item in kept][: len(scores)], scores)
+        return len(scores), len(items) - len(kept)
+
     def fit(self, session: Any) -> dict[str, Any]:
         """Fine-tune, keep the best epoch, write the weights and the scores.
 
@@ -467,23 +549,17 @@ class Family:
             predicted, skipped, device, torch, timm, weights}``.
         """
         started = time.perf_counter()
-        index = {name: number for number, name in enumerate(self.classes)}
         train, train_pixels = load_pixels(list(self.inputs.get("train") or []), self.size, session)
         valid, valid_pixels = load_pixels(list(self.inputs.get("validation") or []), self.size, session)
-        train_y = np.array([index[str(item["label"])] for item in train], dtype=np.int64)
-        valid_y = np.array([index[str(item["label"])] for item in valid], dtype=np.int64)
+        train_y, valid_y = self.class_numbers(train), self.class_numbers(valid)
         epochs = int(self.params.get("epochs", 10))
-        batch_size = max(1, int(self.params.get("batch_size", 16)))
         patience = int(self.params.get("patience", 0))
-        level = str(self.params.get("augmentation", "light"))
-        rotations = bool(self.params.get("rotations", False))
         rng = np.random.default_rng(self.seed)
         model = self.build(len(self.classes), pretrained=True)
         trained = self.prepare_training(model)
         optimizer = self.optimizer(model)
         schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
         loss_of = torch.nn.CrossEntropyLoss(label_smoothing=LABEL_SMOOTHING)
-        batches = max(1, -(-len(train) // batch_size))
         history: list[dict[str, Any]] = []
         best: tuple[float, int, dict[str, Any]] | None = None
         session.log(f"{self.model_name}: {len(trained)} trained tensors, {len(train)} + {len(valid)} images")
@@ -491,24 +567,13 @@ class Family:
             if session.cancelled():
                 break
             epoch_start = time.perf_counter()
-            self.train_mode(model)
-            order = self.draw(train_y, rng)
-            losses: list[float] = []
-            for number, start in enumerate(range(0, len(order), batch_size)):
-                if session.cancelled():
-                    break
-                chosen = order[start : start + batch_size]
-                views = np.stack([augment(train_pixels[item], rng, level, rotations) for item in chosen])
-                optimizer.zero_grad(set_to_none=True)
-                loss = loss_of(model(self.tensor(views)), torch.from_numpy(train_y[chosen]).to(self.device))
-                loss.backward()
-                optimizer.step()
-                losses.append(float(loss.detach().cpu()))
-                session.progress("train", (epoch - 1) * batches + number + 1, epochs * batches)
+            losses = self.train_epoch(
+                model, (optimizer, loss_of), (train_pixels, train_y), (epoch, epochs), rng, session
+            )
             if session.cancelled():
                 break
             schedule.step()
-            valid_scores = self.scores(model, valid_pixels, batch_size, session, "validate")
+            valid_scores = self.scores(model, valid_pixels, self.batch_size, session, "validate")
             f1, accuracy = macro_f1(valid_y, np.argmax(valid_scores, axis=1), len(self.classes))
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
@@ -528,17 +593,11 @@ class Family:
             return {"epochs_run": len(history), "history": history, "trained": False}
         model.load_state_dict(best[2])
         self.merge_lora(model)
-        weights = self.out_dir / WEIGHTS_FILE
-        weights.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(model.state_dict(), str(weights))
+        self.save_weights(model)
         predict_start = time.perf_counter()
-        valid_scores = self.scores(model, valid_pixels, batch_size, session, "validate")
+        valid_scores = self.scores(model, valid_pixels, self.batch_size, session, "validate")
         self.write_scores("validation", [str(item["id"]) for item in valid], valid_scores)
-        targets, target_pixels = load_pixels(list(self.inputs.get("predict") or []), self.size, session)
-        target_scores = self.scores(model, target_pixels, batch_size, session, "predict")
-        self.write_scores(
-            "scores", [str(item["id"]) for item in targets][: len(target_scores)], target_scores
-        )
+        predicted, _ = self.score_targets(model, session)
         f1, accuracy = macro_f1(valid_y, np.argmax(valid_scores, axis=1), len(self.classes))
         return {
             "epochs_run": len(history),
@@ -548,7 +607,7 @@ class Family:
             "trained": True,
             "trained_tensors": len(trained),
             "train_n": len(train),
-            "predicted": len(target_scores),
+            "predicted": predicted,
             "seconds": round(time.perf_counter() - started, 2),
             "train_seconds": round(train_seconds, 2),
             "predict_seconds": round(time.perf_counter() - predict_start, 2),
@@ -570,14 +629,10 @@ class Family:
             ``{predicted, skipped, seconds, device}``.
         """
         started = time.perf_counter()
-        model = self.load_trained()
-        items = list(self.inputs.get("predict") or [])
-        kept, pixels = load_pixels(items, self.size, session)
-        scores = self.scores(model, pixels, int(self.params.get("batch_size", 16)), session, "predict")
-        self.write_scores("scores", [str(item["id"]) for item in kept][: len(scores)], scores)
+        predicted, skipped = self.score_targets(self.load_trained(), session)
         return {
-            "predicted": len(scores),
-            "skipped": len(items) - len(kept),
+            "predicted": predicted,
+            "skipped": skipped,
             "seconds": round(time.perf_counter() - started, 2),
             "device": self.device,
         }

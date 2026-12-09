@@ -42,125 +42,160 @@ export function nearestDetent(share) {
  * @returns {{open: Function, close: Function, isOpen: Function, refresh: Function}} the sheet.
  */
 export function createDrawSheet({ stage, onClose }) {
-  let detent = 1;
-  let home = null;
-  let content = null;
   const grab = el("button", { type: "button", class: "draw-grab" }, el("span", { class: "draw-grab-bar", "aria-hidden": "true" }));
   const title = el("h2", { class: "draw-sheet-title" });
   const body = el("div", { class: "draw-sheet-body" });
   const sheet = el("div", { class: "draw-sheet", role: "dialog", "aria-modal": "true", tabindex: "-1", hidden: true }, grab, title, body);
   const scrim = el("div", { class: "draw-scrim", hidden: true });
   stage.append(scrim, sheet);
-
-  /**
-   * Put the sheet at a detent.
-   * @param {number} index - the index in `DETENTS`.
-   */
-  function setDetent(index) {
-    detent = index;
-    sheet.style.blockSize = `${DETENTS[index] * 100}%`;
-    sheet.dataset.detent = String(index);
-    if (index === DETENTS.length - 1) {
-      body.querySelector(".picker-input")?.focus({ preventScroll: true });
-    }
-  }
-
-  /**
-   * Close the sheet and give the picker back to its place.
-   */
-  function close() {
-    if (sheet.hidden) {
-      return;
-    }
-    sheet.hidden = true;
-    scrim.hidden = true;
-    if (content !== null && home !== null) {
-      home.append(content);
-    }
-    onClose();
-  }
-
-  let drag = null;
-  grab.addEventListener("pointerdown", (event) => {
-    grab.setPointerCapture(event.pointerId);
-    drag = { y: event.clientY, height: sheet.getBoundingClientRect().height, moved: false };
-    sheet.classList.add("is-dragging");
-  });
-  grab.addEventListener("pointermove", (event) => {
-    if (drag === null) {
-      return;
-    }
-    const dy = event.clientY - drag.y;
-    drag.moved = drag.moved || Math.abs(dy) >= TAP_PX;
-    sheet.style.blockSize = `${Math.min(stage.clientHeight * DETENTS[2], Math.max(0, drag.height - dy))}px`;
-  });
-  const drop = (event) => {
-    if (drag === null) {
-      return;
-    }
-    const moved = drag.moved;
-    drag = null;
-    sheet.classList.remove("is-dragging");
-    if (event.type === "pointercancel") {
-      setDetent(detent);
-      return;
-    }
-    if (!moved) {
-      setDetent((detent + 1) % DETENTS.length);  // a tap goes to the next detent
-      return;
-    }
-    const next = nearestDetent(sheet.getBoundingClientRect().height / stage.clientHeight);
-    if (next === -1) {
-      close();
-    } else {
-      setDetent(next);
-    }
-  };
-  grab.addEventListener("pointerup", drop);
-  grab.addEventListener("pointercancel", drop);
-  grab.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      setDetent(Math.min(DETENTS.length - 1, Math.max(0, detent + (event.key === "ArrowUp" ? 1 : -1))));
-    }
-  });
-  scrim.addEventListener("click", close);
-  sheet.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    }
-  });
-
-  /**
-   * Write the texts of the sheet (again after a change of the language).
-   */
-  function refresh() {
-    title.textContent = t("ui.draw.sheet");
-    sheet.setAttribute("aria-label", t("ui.draw.sheet"));
-    grab.setAttribute("aria-label", t("ui.draw.sheet_grab"));
-    grab.title = t("ui.draw.sheet_grab");
-  }
-  refresh();
-
+  const s = { stage, onClose, grab, title, body, sheet, scrim, detent: 1, home: null, content: null, drag: null };
+  grab.addEventListener("pointerdown", (event) => startDrag(s, event));
+  grab.addEventListener("pointermove", (event) => moveDrag(s, event));
+  grab.addEventListener("pointerup", (event) => drop(s, event));
+  grab.addEventListener("pointercancel", (event) => drop(s, event));
+  grab.addEventListener("keydown", (event) => onGrabKey(s, event));
+  scrim.addEventListener("click", () => close(s));
+  sheet.addEventListener("keydown", (event) => onSheetKey(s, event));
+  refresh(s);
   return {
-    /**
-     * Open the sheet with the picker in it.
-     * @param {HTMLElement} picker - the element of the class picker.
-     * @param {HTMLElement} placeOfPicker - where the picker lives when the sheet is closed.
-     */
-    open(picker, placeOfPicker) {
-      content = picker;
-      home = placeOfPicker;
-      body.replaceChildren(picker);
-      sheet.hidden = false;
-      scrim.hidden = false;
-      setDetent(1);
-      sheet.focus({ preventScroll: true });
-    },
-    close,
+    open: (picker, placeOfPicker) => open(s, picker, placeOfPicker),
+    close: () => close(s),
     isOpen: () => !sheet.hidden,
-    refresh,
+    refresh: () => refresh(s),
   };
+}
+
+/**
+ * Put the sheet at a detent.
+ * @param {Object} s - the state of the sheet.
+ * @param {number} index - the index in `DETENTS`.
+ */
+function setDetent(s, index) {
+  s.detent = index;
+  s.sheet.style.blockSize = `${DETENTS[index] * 100}%`;
+  s.sheet.dataset.detent = String(index);
+  if (index === DETENTS.length - 1) {
+    s.body.querySelector(".picker-input")?.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Open the sheet with the picker in it.
+ * @param {Object} s - the state of the sheet.
+ * @param {HTMLElement} picker - the element of the class picker.
+ * @param {HTMLElement} placeOfPicker - where the picker lives when the sheet is closed.
+ */
+function open(s, picker, placeOfPicker) {
+  s.content = picker;
+  s.home = placeOfPicker;
+  s.body.replaceChildren(picker);
+  s.sheet.hidden = false;
+  s.scrim.hidden = false;
+  setDetent(s, 1);
+  s.sheet.focus({ preventScroll: true });
+}
+
+/**
+ * Close the sheet and give the picker back to its place.
+ * @param {Object} s - the state of the sheet.
+ */
+function close(s) {
+  if (s.sheet.hidden) {
+    return;
+  }
+  s.sheet.hidden = true;
+  s.scrim.hidden = true;
+  if (s.content !== null && s.home !== null) {
+    s.home.append(s.content);
+  }
+  s.onClose();
+}
+
+/**
+ * Start dragging the handle.
+ * @param {Object} s - the state of the sheet.
+ * @param {PointerEvent} event - the press.
+ */
+function startDrag(s, event) {
+  s.grab.setPointerCapture(event.pointerId);
+  s.drag = { y: event.clientY, height: s.sheet.getBoundingClientRect().height, moved: false };
+  s.sheet.classList.add("is-dragging");
+}
+
+/**
+ * Follow the pointer with the height of the sheet while the handle is dragged.
+ * @param {Object} s - the state of the sheet.
+ * @param {PointerEvent} event - the move.
+ */
+function moveDrag(s, event) {
+  if (s.drag === null) {
+    return;
+  }
+  const dy = event.clientY - s.drag.y;
+  s.drag.moved = s.drag.moved || Math.abs(dy) >= TAP_PX;
+  s.sheet.style.blockSize = `${Math.min(s.stage.clientHeight * DETENTS[2], Math.max(0, s.drag.height - dy))}px`;
+}
+
+/**
+ * End a drag of the handle: a tap goes to the next detent, a drag to the nearest one, or closes the sheet.
+ * @param {Object} s - the state of the sheet.
+ * @param {PointerEvent} event - the release or the cancel.
+ */
+function drop(s, event) {
+  if (s.drag === null) {
+    return;
+  }
+  const moved = s.drag.moved;
+  s.drag = null;
+  s.sheet.classList.remove("is-dragging");
+  if (event.type === "pointercancel") {
+    setDetent(s, s.detent);
+    return;
+  }
+  if (!moved) {
+    setDetent(s, (s.detent + 1) % DETENTS.length);  // a tap goes to the next detent
+    return;
+  }
+  const next = nearestDetent(s.sheet.getBoundingClientRect().height / s.stage.clientHeight);
+  if (next === -1) {
+    close(s);
+  } else {
+    setDetent(s, next);
+  }
+}
+
+/**
+ * Move the sheet one detent up or down with the arrows on the handle.
+ * @param {Object} s - the state of the sheet.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onGrabKey(s, event) {
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    event.preventDefault();
+    setDetent(s, Math.min(DETENTS.length - 1, Math.max(0, s.detent + (event.key === "ArrowUp" ? 1 : -1))));
+  }
+}
+
+/**
+ * Close the sheet with Esc.
+ * @param {Object} s - the state of the sheet.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onSheetKey(s, event) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    close(s);
+  }
+}
+
+/**
+ * Write the texts of the sheet (again after a change of the language).
+ * @param {Object} s - the state of the sheet.
+ */
+function refresh(s) {
+  s.title.textContent = t("ui.draw.sheet");
+  s.sheet.setAttribute("aria-label", t("ui.draw.sheet"));
+  s.grab.setAttribute("aria-label", t("ui.draw.sheet_grab"));
+  s.grab.title = t("ui.draw.sheet_grab");
 }

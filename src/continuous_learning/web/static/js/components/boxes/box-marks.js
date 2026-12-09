@@ -3,12 +3,11 @@
  * @module components/boxes/box-marks
  */
 
-import { openDialog } from "../../shell/dialog.js";
-import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "../box-keys.js";
+import { openConflict } from "../conflict-dialog.js";
 import { refreshSummary } from "./box-data.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
 import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP, UNDO_TOAST_MS } from "./box-state.js";
@@ -310,13 +309,12 @@ export function reviewSaved(s, imageId, state) {
  */
 export function askConflict(s, imageId, theirs, mine) {
   const choice = { mineKept: false };
-  openDialog({
+  openConflict({
     title: s.say("ui.boxes.conflict.title"),
-    body: el("div", { class: "form" }, el("p", { text: s.say("ui.boxes.conflict.body", { theirs: theirs.boxes.length, mine: mine.boxes.length }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
-    actions: [
-      { label: s.say("ui.boxes.conflict.keep_theirs"), kind: "secondary" },
-      { label: s.say("ui.boxes.conflict.keep_mine"), kind: "primary", onClick: () => keepMine(s, choice, imageId, theirs, mine) },
-    ],
+    text: s.say("ui.boxes.conflict.body", { theirs: theirs.boxes.length, mine: mine.boxes.length }),
+    keepTheirs: s.say("ui.boxes.conflict.keep_theirs"),
+    keepMine: s.say("ui.boxes.conflict.keep_mine"),
+    onKeepMine: () => keepMine(s, choice, imageId, theirs, mine),
     // any other way out (the first button, Close, Esc) keeps what the other tab saved, as the hint says
     onClose: () => closeConflict(s, choice, imageId, theirs),
   });

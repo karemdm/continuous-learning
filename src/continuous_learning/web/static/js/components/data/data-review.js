@@ -4,12 +4,11 @@
  * @module components/data/data-review
  */
 
-import { api } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { ALL, keepClassesInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
 import { typePath } from "../../shell/types.js";
-import { scopeQuery } from "../scope-bar.js";
 import { startReserveShare } from "../reserve-dialog.js";
+import { readLabelSummary } from "../review-scope.js";
 import { paint } from "./data-paint.js";
 import { FILTER_SEGMENTS } from "./data-state.js";
 
@@ -27,16 +26,10 @@ export function focusLearn(s) {
  * @returns {Promise<void>} resolves when they are shown (the numbers stay when they cannot be read).
  */
 export async function readReview(s) {
-  const query = new URLSearchParams(scopeQuery(s.scope));
-  for (const id of s.filter.classIds ?? []) {
-    query.append("class_id", id);
-  }
-  try {
-    const data = await api(`${typePath(s.project.id, s.project.type)}/labels/summary?${query}`, { quiet: true });
+  const data = await readLabelSummary(typePath(s.project.id, s.project.type), s.scope, s.filter.classIds ?? []);
+  if (data) {  // else the numbers on screen stay
     s.review = data.suggestions ? { ...data.suggestions, status: data.status ?? null } : null;
     s.reviewFilter.setCounts(s.review, s.currentModel);
-  } catch (error) {
-    /* the numbers on screen stay */
   }
 }
 

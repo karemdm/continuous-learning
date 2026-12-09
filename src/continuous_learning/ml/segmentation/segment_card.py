@@ -3,12 +3,13 @@
 import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.box_levels import LEVEL_RULE
 from continuous_learning.ml.detection.detect_card import licences_of
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.region_baseline import baseline_summary
-from continuous_learning.ml.segmentation.segment_state import SegmentRun, reviewable_images
+from continuous_learning.ml.segmentation.segment_state import SegmentRun
 
 
 def segment_card(run: SegmentRun) -> JsonObject:
@@ -61,7 +62,7 @@ def segment_card(run: SegmentRun) -> JsonObject:
             "rule": LEVEL_RULE,
         },
         "suggested": {
-            "n": reviewable_images(run.answers, run.entries),
+            "n": reviewable_images(run.answers, run.entries, "masks"),
             "masks": sum(run.levels.values()),
             **run.levels,
         },

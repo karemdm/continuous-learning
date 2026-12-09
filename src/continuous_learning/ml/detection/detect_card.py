@@ -4,11 +4,11 @@ import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.box_levels import LEVEL_RULE
 from continuous_learning.ml.detection.detect_state import (
     DetectRun,
     found_checks,
-    reviewable_images,
 )
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
@@ -74,7 +74,7 @@ def detect_card(run: DetectRun) -> JsonObject:
             "rule": LEVEL_RULE,
         },
         "suggested": {
-            "n": reviewable_images(run.answers, run.entries),
+            "n": reviewable_images(run.answers, run.entries, "boxes"),
             "boxes": sum(run.levels.values()),
             **run.levels,
         },

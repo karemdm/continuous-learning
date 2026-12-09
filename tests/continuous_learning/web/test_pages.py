@@ -446,10 +446,14 @@ def read_label_css():
     return "\n".join(read_static("css", name) for name in names)
 
 
+REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
+
+
 def read_label_screen():
-    """The modules of the Label screen joined (`components/label/label-*.js`)."""
+    """The modules of the Label screen joined (`components/label/label-*.js`), with the review modules it shares."""
     folder = STATIC_DIR / "js" / "components" / "label"
-    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(folder.glob("label-*.js")))
+    paths = [*sorted(folder.glob("label-*.js")), *(folder.parent / name for name in REVIEW_SHARED)]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def read_polygon_editor():
@@ -457,6 +461,12 @@ def read_polygon_editor():
     folder = STATIC_DIR / "js" / "components" / "shapes"
     names = ("editor", "state", "dom", "view", "query", "edit", "pointer", "api", "helpers", "config")
     return "\n".join((folder / f"polygon-{name}.js").read_text(encoding="utf-8") for name in names)
+
+
+def read_labeled_dialog():
+    """The labelled import: the source dialog, the preview dialog and what the previews of the imports share."""
+    names = ("labeled-dialog.js", "labeled-preview.js", "import-preview.js")
+    return "\n".join(read_static("js", "components", name) for name in names)
 
 
 BOX_SCREEN_MODULES = (
@@ -476,9 +486,9 @@ BOX_SCREEN_MODULES = (
 
 
 def read_box_screen():
-    """The source of the box Label screen: its modules in `components/boxes`, one after the other."""
+    """The source of the box Label screen: its modules in `components/boxes`, then the review modules it shares."""
     source = "\n".join(read_static("js", "components", "boxes", name) for name in BOX_SCREEN_MODULES)
-    return source
+    return "\n".join([source, *(read_static("js", "components", name) for name in REVIEW_SHARED)])
 
 
 BOX_REVIEW_MODULES = (
@@ -802,7 +812,7 @@ def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_co
 def test_importing_asks_for_the_task_name_and_the_images_per_job_and_remembers_them():
     fields = read_static("js", "components", "task-fields.js")
     assert 'KEY_PREFIX = "job_size_"' in fields and "writeSetting(KEY_PREFIX + projectId" in fields
-    for name in ("folder-dialog.js", "labeled-dialog.js", "task-dialogs.js"):
+    for name in ("folder-dialog.js", "labeled-preview.js", "task-dialogs.js"):
         assert "createTaskFields" in read_static("js", "components", name), name
     assert "addFilesDialog(" in read_data_page()
 
@@ -1034,6 +1044,19 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
     )
     result = node_json(("components", "scope-bar.js"), "scopeQuery, WHOLE", expression)
     assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]
+
+
+@needs_node
+def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_status():
+    expression = (
+        "[segmentFilter({classIds: ['a'], includeHeld: true, order: 'useful'}, 'review', 'low'),"
+        " segmentFilter({classIds: [], includeHeld: false, order: 'default'}, 'labeled', null, 'complete')]"
+    )
+    result = node_json(("components", "review-scope.js"), "segmentFilter", expression)
+    assert result == [
+        {"kind": "review", "classIds": ["a"], "level": "low", "includeReference": True, "order": "useful"},
+        {"kind": "status", "classIds": [], "status": ["complete"], "includeReference": False},
+    ]
 
 
 @needs_node
@@ -1340,8 +1363,8 @@ def test_a_name_with_no_class_picked_is_not_counted_as_labelled_and_blocks_the_i
     )
     total = node_json(("components", "labeled-mapping.js"), "summarize", expression)
     assert (total["labelled"], total["unassigned"], total["ignored"]) == (2, 3, 0)
-    dialog = read_static("js", "components", "labeled-dialog.js")
-    assert "sum.unassigned > 0" in dialog and 'failure.textContent = t("ui.labeled.unassigned")' in dialog
+    dialog = read_labeled_dialog()
+    assert "sum.unassigned > 0" in dialog and 'return t("ui.labeled.unassigned")' in dialog
 
 
 @needs_node
@@ -1359,8 +1382,8 @@ def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
     ]
     assert (anomaly["taught"], anomaly["reference"]) == (10, 16)
     assert plain["taught"] == 20 and everything["taught"] == 26
-    dialog = read_static("js", "components", "labeled-dialog.js")
-    assert "createPurposeChooser({ onChange: () => {}, anomaly })" in dialog and "teachKeys" in dialog
+    dialog = read_labeled_dialog()
+    assert "createPurposeChooser({ onChange: ignore, anomaly })" in dialog and "teachKeys" in dialog
 
 
 @needs_node
@@ -2358,7 +2381,7 @@ def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_e
     assert writers == ["components/version-actions.js"]  # the one place that makes a version current
     lists = (js / "components" / "version-list.js").read_text(encoding="utf-8")
     assert "confirmMakeCurrent(" in lists and lists.index("confirmMakeCurrent(") < lists.index(
-        "makeCurrent(ctx"
+        "makeCurrent(s.ctx"
     )
     for name in ("compare-panel.js", "learning-curve.js", "evaluate-measure.js", "train-panel.js"):
         assert "makeCurrent" not in (js / "components" / name).read_text(encoding="utf-8"), name
@@ -4007,10 +4030,10 @@ def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
 
 def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports_or_exports():
     """Classification alone has no mask option in the labeled import or the class folders export (#885)."""
-    labeled = read_static("js", "components", "labeled-dialog.js")
+    labeled = read_labeled_dialog()
     assert "detectMasks: offersMasks(project) && " in labeled
     assert 'masksRow.hidden = state.kind !== "folder" || !offersMasks(project);' in labeled
-    assert "const masksRow2 = offersMasks(project) ?" in labeled
+    assert "const masksRow2 = offersMasks(s.project) ?" in labeled
     export = read_static("js", "components", "export-dialog.js")
     assert "hidden: boxes || !offersMasks(project)" in export
     assert "masks: !boxes && offersMasks(project) && masks.checked" in export

@@ -1,0 +1,1 @@
+- Internal: boxes and regions count the suggestions a person can review with one shared helper (#961).

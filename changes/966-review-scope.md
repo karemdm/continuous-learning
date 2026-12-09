@@ -1,0 +1,1 @@
+- The Label screens and the Data page read the review summary, build the segment filters and ask about conflicts through shared modules.

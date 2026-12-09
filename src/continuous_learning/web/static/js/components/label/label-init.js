@@ -35,6 +35,7 @@ import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
 import { createReviewFilter, SEGMENTS } from "../review-filter.js";
+import { segmentFilter } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
@@ -48,7 +49,6 @@ import {
   readSummary,
   refreshSummary,
   scheduleSummary,
-  segmentFilter,
 } from "./label-review.js";
 import { q } from "./label-state.js";
 

@@ -27,8 +27,7 @@ from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.detection.detect_choice import (
     DetectChoice,
 )
-from continuous_learning.ml.detection.detect_state import held_back
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN
+from continuous_learning.ml.embeddings.heads import UNCERTAIN
 from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.segmentation.mask_data import (
     reference_masks,
@@ -510,42 +509,6 @@ def write_answers_and_suggestions(
                 annotation_type=annotation_type,
             )
     return answers
-
-
-def level_counts(
-    answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]
-) -> dict[str, int]:
-    """Count the suggestions per level that a person can review (the images kept to measure are left out).
-
-    Args:
-        answers: image id to the summary of its answer.
-        entries: image id to label index entry.
-
-    Returns:
-        ``{likely, uncertain}``.
-    """
-    levels = Counter(
-        str(item["level"])
-        for image_id, answer in answers.items()
-        if not held_back(entries.get(image_id))
-        for item in answer["masks"]
-    )
-    return {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}
-
-
-def reviewable_images(answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]) -> int:
-    """Count the images with at least one suggestion that a person can review.
-
-    Args:
-        answers: image id to the summary of its answer.
-        entries: image id to label index entry.
-
-    Returns:
-        How many images are not kept to measure and have a suggestion.
-    """
-    return sum(
-        1 for image_id, answer in answers.items() if answer["masks"] and not held_back(entries.get(image_id))
-    )
 
 
 def measure_baseline(
