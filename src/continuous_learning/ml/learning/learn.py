@@ -104,7 +104,6 @@ FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Lab
 FAMILY_VERSION = 1
 MEMORY = "memory"
 CLASSIFICATION_FUNCTIONALITY = "classification"
-NEW_LABELS_HINT = 5  # new examples since the last model from which the screens offer to learn again
 EVERYTHING = 10**9
 READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
 LEARNING = "learning"
