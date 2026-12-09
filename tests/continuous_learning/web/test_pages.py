@@ -3234,9 +3234,8 @@ def test_the_class_sheet_of_draw_mode_has_three_detents_and_reuses_the_picker():
 
 def test_the_box_session_saves_the_whole_image_with_its_revision():
     session = read_static("js", "components", "box-session.js")
-    assert (
-        '`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`' in session and 'method: "PUT"' in session
-    )
+    assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
+    assert 'method: "PUT"' in session
     assert "rev: saved.rev" in session and 'error.code === "label_conflict"' in session
     assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values
 
@@ -4535,7 +4534,7 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
     ]
     assert shown[3] == 0.123457
     session = read_static("js", "components", "box-session.js")
-    assert '`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`' in session
+    assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
 
 
 @needs_node

@@ -105,6 +105,241 @@ function reasonLines(skipped) {
 }
 
 /**
+ * Build the state of the dialog: the options, the marks of the sample and the elements.
+ * @param {Object} options - how it works (see `openBoxBatch`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const { scope, likely, shaped } = options;
+  const own = shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
+  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), running: false, boundTimer: null, sampled: 0, written: false, closing: new AbortController(), dialog: null };
+  s.sampleHost = el("div", { class: "batch-sample", hidden: true });
+  s.verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
+  s.example = el("input", { type: "checkbox", id: "batch-example" });
+  const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, s.example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
+  s.openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample(s) });
+  s.progress = el("div", { class: "batch-progress", hidden: true });
+  s.form = el(
+    "div",
+    { class: "form batch-form" },
+    el("p", { text: t(`${own}intro`, { boxes: formatNumber(likely.boxes), images: formatNumber(likely.images) }) }),
+    el("p", { class: "muted", text: t(`${own}note`) }),
+    s.openSample,
+    s.sampleHost,
+    ...(shaped ? [] : [exampleRow]),
+    s.verdict,
+  );
+  s.body = el("div", { class: "batch-dialog" }, s.form, s.progress);
+  return s;
+}
+
+/**
+ * Say how rare the wrong boxes may still be, from the boxes marked so far.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<void>} resolves when the sentence is on screen.
+ */
+async function paintVerdict(s) {
+  const checked = s.marks.size;
+  const wrong = [...s.marks.values()].filter((right) => !right).length;
+  if (checked === 0) {
+    s.verdict.textContent = s.sampled > 0 ? t(`${s.own}bound.none`) : "";
+    return;
+  }
+  try {
+    const out = await api(`${s.base}/suggestions/bound?checked=${checked}&wrong=${wrong}`, { quiet: true });
+    if (s.marks.size !== checked) {
+      return;  // another mark came in: its answer paints
+    }
+    s.verdict.textContent = wrong === 0 ? t("ui.boxbatch.bound.right", { n: checked, k: out.k }) : t("ui.boxbatch.bound.wrong", { w: wrong, n: checked, k: out.k });
+  } catch (error) {
+    s.verdict.textContent = errorText(error);
+  }
+}
+
+/**
+ * Give the weight to the two buttons: opening the sample is the main step until a box is marked, then accepting is.
+ * @param {Object} s - the state of the dialog.
+ */
+function paintWeight(s) {
+  const marked = s.marks.size > 0;
+  s.openSample.classList.toggle("btn-primary", !marked);
+  s.openSample.classList.toggle("btn-secondary", marked);
+  const accepting = s.dialog.element.querySelector(".dialog-foot .btn");
+  accepting?.classList.toggle("btn-primary", marked);
+  accepting?.classList.toggle("btn-secondary", !marked);
+}
+
+/**
+ * Mark a sampled box right or wrong and say what that means for the batch.
+ * @param {Object} s - the state of the dialog.
+ * @param {number} place - the position in the sample.
+ * @param {boolean} right - true for right.
+ * @param {HTMLElement} card - the card of the box.
+ */
+function mark(s, place, right, card) {
+  s.marks.set(place, right);
+  for (const button of card.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String((button.dataset.right === "true") === right));
+  }
+  card.dataset.mark = right ? "right" : "wrong";
+  paintWeight(s);
+  window.clearTimeout(s.boundTimer);
+  s.boundTimer = window.setTimeout(() => paintVerdict(s), 120);
+}
+
+/**
+ * Draw one card of the sample: the crop, the class and the two buttons.
+ * @param {Object} s - the state of the dialog.
+ * @param {Object} item - the sampled box.
+ * @param {number} place - its position in the sample.
+ * @returns {HTMLElement} the card.
+ */
+function cardOf(s, item, place) {
+  const card = el("li", { class: "batch-card" });
+  const right = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.right"), onclick: () => mark(s, place, true, card) });
+  const wrong = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.wrong"), onclick: () => mark(s, place, false, card) });
+  right.dataset.right = "true";
+  wrong.dataset.right = "false";
+  card.append(cropOf(item, s.shaped ? `${s.base}/suggestions/${item.image_id}/masks/${item.id}.png` : null), el("span", { class: "batch-class", text: s.className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
+  return card;
+}
+
+/**
+ * Open the sample: the seeded draw of 30 Likely boxes, class by class.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<void>} resolves when the cards are shown.
+ */
+async function drawSample(s) {
+  s.openSample.disabled = true;
+  try {
+    const params = new URLSearchParams(s.query);
+    params.set("level", "likely");
+    params.set("n", String(SAMPLE));
+    params.set("seed", String(Math.floor(Math.random() * 1_000_000)));
+    const out = await api(`${s.base}/suggestions/sample?${params}`, { quiet: true });
+    s.marks.clear();
+    paintWeight(s);
+    const drawn = s.shaped ? out.masks : out.boxes;
+    s.sampled = drawn.length;
+    s.sampleHost.hidden = false;
+    s.sampleHost.replaceChildren(
+      el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : t(`${s.own}sample_note`, { count: drawn.length }) }),
+      el("ul", { class: "batch-grid" }, ...drawn.map((item, place) => cardOf(s, item, place))),
+    );
+    await paintVerdict(s);
+  } catch (error) {
+    s.sampleHost.hidden = false;
+    s.sampleHost.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
+  } finally {
+    s.openSample.disabled = false;
+  }
+}
+
+/**
+ * Show the end of the job: how many boxes were accepted and which images were left out and why.
+ * @param {Object} s - the state of the dialog.
+ * @param {Object} job - the finished job.
+ */
+function showEnd(s, job) {
+  if (job.state === "failed") {
+    s.progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: job.error_code ? codeText(job.error_code, job.error_params) : t(`${s.own}failed`) }));
+    return;
+  }
+  const result = job.result ?? {};
+  const text = t(result.cancelled ? `${s.own}stopped` : `${s.own}done`, { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
+  const skipped = result.skipped ?? [];
+  s.progress.replaceChildren(el("p", { role: "status", text }));
+  if (skipped.length > 0) {
+    s.progress.append(el("p", { class: "muted", text: t("ui.boxbatch.skipped", { count: skipped.length }) }), el("ul", { class: "refused-list" }, ...reasonLines(skipped).map((line) => el("li", { text: line }))));
+  }
+  s.written = s.written || (result.accepted ?? 0) > 0;
+}
+
+/**
+ * Ask the server to stop the job.
+ * @param {HTMLButtonElement} cancel - the Cancel button.
+ * @param {string} id - the job.
+ * @returns {Promise<void>} resolves when the server answered.
+ */
+async function cancelJob(cancel, id) {
+  cancel.disabled = true;
+  try {
+    await api(`/api/jobs/${id}/cancel`, { method: "POST", quiet: true });
+  } catch (error) {
+    /* the job may have ended meanwhile: the poll shows how */
+  }
+}
+
+/**
+ * Say how far the job is.
+ * @param {Object} s - the state of the dialog.
+ * @param {HTMLElement} line - the line of the progress.
+ * @param {Object} now - the job as the poll read it.
+ */
+function paintRunning(s, line, now) {
+  const total = now.progress?.total ?? 0;
+  line.textContent = total > 0 ? t(`${s.own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${s.own}running`);
+}
+
+/**
+ * Give the body of the request of the job: the example choice and the task and job worked on.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Object} the body.
+ */
+function requestOf(s) {
+  const request = s.shaped ? {} : { use_as_example: s.example.checked };
+  if (s.scope?.task) {
+    request.task = s.scope.task;
+    if (s.scope.job) {
+      request.job = s.scope.job;
+    }
+  }
+  return request;
+}
+
+/**
+ * Queue the job and follow it with progress and Cancel.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<boolean>} false: the dialog stays open to show the progress and the end.
+ */
+async function accept(s) {
+  if (s.running) {
+    return false;
+  }
+  s.running = true;
+  s.dialog.element.querySelector(".dialog-foot .btn-primary")?.setAttribute("hidden", "");
+  s.form.hidden = true;
+  s.progress.hidden = false;
+  const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel") });
+  const line = el("p", { role: "status", "aria-live": "polite", text: t(`${s.own}running`) });
+  s.progress.replaceChildren(line, cancel);
+  try {
+    const job = await api(`${s.base}/suggestions/accept-likely`, { method: "POST", body: requestOf(s), quiet: true });
+    cancel.addEventListener("click", () => cancelJob(cancel, job.id));
+    const ended = await pollJob(job.id, (now) => paintRunning(s, line, now), s.closing.signal);
+    if (ended !== null) {
+      showEnd(s, ended);
+    }
+  } catch (error) {
+    s.progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
+  }
+  s.running = false;
+  return false;
+}
+
+/**
+ * Stop the timer and the poll when the dialog closes, and tell the screen when the job wrote some boxes.
+ * @param {Object} s - the state of the dialog.
+ */
+function onClose(s) {
+  window.clearTimeout(s.boundTimer);
+  s.closing.abort();
+  if (s.written) {
+    s.onDone();
+  }
+}
+
+/**
  * Open the dialog of the batch.
  * @param {Object} options - how it works.
  * @param {string} options.base - the type path of the project (`/api/projects/{id}/types/{type}`).
@@ -118,206 +353,13 @@ function reasonLines(skipped) {
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
 export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false }) {
-  const own = shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
-  const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
-  const marks = new Map();  // the position in the sample to true (right) or false (wrong)
-  const sampleHost = el("div", { class: "batch-sample", hidden: true });
-  const verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
-  const example = el("input", { type: "checkbox", id: "batch-example" });
-  const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
-  const openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample() });
-  const progress = el("div", { class: "batch-progress", hidden: true });
-  const form = el(
-    "div",
-    { class: "form batch-form" },
-    el("p", { text: t(`${own}intro`, { boxes: formatNumber(likely.boxes), images: formatNumber(likely.images) }) }),
-    el("p", { class: "muted", text: t(`${own}note`) }),
-    openSample,
-    sampleHost,
-    ...(shaped ? [] : [exampleRow]),
-    verdict,
-  );
-  const body = el("div", { class: "batch-dialog" }, form, progress);
-  let running = false;
-  let boundTimer = null;
-  let sampled = 0;
-  let written = false;
-
-  /**
-   * Say how rare the wrong boxes may still be, from the boxes marked so far.
-   * @returns {Promise<void>} resolves when the sentence is on screen.
-   */
-  async function paintVerdict() {
-    const checked = marks.size;
-    const wrong = [...marks.values()].filter((right) => !right).length;
-    if (checked === 0) {
-      verdict.textContent = sampled > 0 ? t(`${own}bound.none`) : "";
-      return;
-    }
-    try {
-      const out = await api(`${base}/suggestions/bound?checked=${checked}&wrong=${wrong}`, { quiet: true });
-      if (marks.size !== checked) {
-        return;  // another mark came in: its answer paints
-      }
-      verdict.textContent = wrong === 0 ? t("ui.boxbatch.bound.right", { n: checked, k: out.k }) : t("ui.boxbatch.bound.wrong", { w: wrong, n: checked, k: out.k });
-    } catch (error) {
-      verdict.textContent = errorText(error);
-    }
-  }
-
-  /**
-   * Give the weight to the two buttons: opening the sample is the main step until a box is marked, then accepting is.
-   */
-  function paintWeight() {
-    const marked = marks.size > 0;
-    openSample.classList.toggle("btn-primary", !marked);
-    openSample.classList.toggle("btn-secondary", marked);
-    const accepting = dialog.element.querySelector(".dialog-foot .btn");
-    accepting?.classList.toggle("btn-primary", marked);
-    accepting?.classList.toggle("btn-secondary", !marked);
-  }
-
-  /**
-   * Mark a sampled box right or wrong and say what that means for the batch.
-   * @param {number} place - the position in the sample.
-   * @param {boolean} right - true for right.
-   * @param {HTMLElement} card - the card of the box.
-   */
-  function mark(place, right, card) {
-    marks.set(place, right);
-    for (const button of card.querySelectorAll("button")) {
-      button.setAttribute("aria-pressed", String((button.dataset.right === "true") === right));
-    }
-    card.dataset.mark = right ? "right" : "wrong";
-    paintWeight();
-    window.clearTimeout(boundTimer);
-    boundTimer = window.setTimeout(paintVerdict, 120);
-  }
-
-  /**
-   * Draw one card of the sample: the crop, the class and the two buttons.
-   * @param {Object} item - the sampled box.
-   * @param {number} place - its position in the sample.
-   * @returns {HTMLElement} the card.
-   */
-  function cardOf(item, place) {
-    const card = el("li", { class: "batch-card" });
-    const right = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.right"), onclick: () => mark(place, true, card) });
-    const wrong = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.wrong"), onclick: () => mark(place, false, card) });
-    right.dataset.right = "true";
-    wrong.dataset.right = "false";
-    card.append(cropOf(item, shaped ? `${base}/suggestions/${item.image_id}/masks/${item.id}.png` : null), el("span", { class: "batch-class", text: className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
-    return card;
-  }
-
-  /**
-   * Open the sample: the seeded draw of 30 Likely boxes, class by class.
-   * @returns {Promise<void>} resolves when the cards are shown.
-   */
-  async function drawSample() {
-    openSample.disabled = true;
-    try {
-      const params = new URLSearchParams(query);
-      params.set("level", "likely");
-      params.set("n", String(SAMPLE));
-      params.set("seed", String(Math.floor(Math.random() * 1_000_000)));
-      const out = await api(`${base}/suggestions/sample?${params}`, { quiet: true });
-      marks.clear();
-      paintWeight();
-      const drawn = shaped ? out.masks : out.boxes;
-      sampled = drawn.length;
-      sampleHost.hidden = false;
-      sampleHost.replaceChildren(
-        el("p", { class: "muted", text: drawn.length === 0 ? t(`${own}sample_empty`) : t(`${own}sample_note`, { count: drawn.length }) }),
-        el("ul", { class: "batch-grid" }, ...drawn.map(cardOf)),
-      );
-      await paintVerdict();
-    } catch (error) {
-      sampleHost.hidden = false;
-      sampleHost.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
-    } finally {
-      openSample.disabled = false;
-    }
-  }
-
-  /**
-   * Show the end of the job: how many boxes were accepted and which images were left out and why.
-   * @param {Object} job - the finished job.
-   */
-  function showEnd(job) {
-    if (job.state === "failed") {
-      progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: job.error_code ? codeText(job.error_code, job.error_params) : t(`${own}failed`) }));
-      return;
-    }
-    const result = job.result ?? {};
-    const text = t(result.cancelled ? `${own}stopped` : `${own}done`, { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
-    const skipped = result.skipped ?? [];
-    progress.replaceChildren(el("p", { role: "status", text }));
-    if (skipped.length > 0) {
-      progress.append(el("p", { class: "muted", text: t("ui.boxbatch.skipped", { count: skipped.length }) }), el("ul", { class: "refused-list" }, ...reasonLines(skipped).map((line) => el("li", { text: line }))));
-    }
-    written = written || (result.accepted ?? 0) > 0;
-  }
-
-  /**
-   * Queue the job and follow it with progress and Cancel.
-   * @returns {Promise<boolean>} false: the dialog stays open to show the progress and the end.
-   */
-  async function accept() {
-    if (running) {
-      return false;
-    }
-    running = true;
-    dialog.element.querySelector(".dialog-foot .btn-primary")?.setAttribute("hidden", "");
-    form.hidden = true;
-    progress.hidden = false;
-    const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel") });
-    const line = el("p", { role: "status", "aria-live": "polite", text: t(`${own}running`) });
-    progress.replaceChildren(line, cancel);
-    try {
-      const request = shaped ? {} : { use_as_example: example.checked };
-      if (scope?.task) {
-        request.task = scope.task;
-        if (scope.job) {
-          request.job = scope.job;
-        }
-      }
-      const job = await api(`${base}/suggestions/accept-likely`, { method: "POST", body: request, quiet: true });
-      cancel.addEventListener("click", async () => {
-        cancel.disabled = true;
-        try {
-          await api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true });
-        } catch (error) {
-          /* the job may have ended meanwhile: the poll shows how */
-        }
-      });
-      const ended = await pollJob(job.id, (now) => {
-        const total = now.progress?.total ?? 0;
-        line.textContent = total > 0 ? t(`${own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${own}running`);
-      }, closing.signal);
-      if (ended !== null) {
-        showEnd(ended);
-      }
-    } catch (error) {
-      progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
-    }
-    running = false;
-    return false;
-  }
-
-  const closing = new AbortController();
-  const dialog = openDialog({
-    title: t(`${own}title`),
-    body,
-    actions: [{ label: t("ui.boxbatch.accept"), kind: "primary", onClick: accept }],
-    onClose: () => {
-      window.clearTimeout(boundTimer);
-      closing.abort();
-      if (written) {
-        onDone();
-      }
-    },
+  const s = createState({ base, scope, likely, className, onDone, shaped });
+  s.dialog = openDialog({
+    title: t(`${s.own}title`),
+    body: s.body,
+    actions: [{ label: t("ui.boxbatch.accept"), kind: "primary", onClick: () => accept(s) }],
+    onClose: () => onClose(s),
   });
-  paintWeight();
-  return dialog;
+  paintWeight(s);
+  return s.dialog;
 }
