@@ -5,7 +5,8 @@ The routes are ``/api/projects/{id}/types/{annotation_type}/...``. A version is 
 fine-tuning family; only the **current** version, chosen by a person (``POST .../models/{n}/current``), writes
 suggestions; ``DELETE .../models/{n}`` removes a version that is not the current one (``GET
 .../models/{n}/impact`` says what goes first); ``GET .../models/compare?a=&b=`` judges two versions on the
-same reference images; a fine-tuned version is exported to ONNX with ``POST .../models/{n}/export``.
+same reference images; a fine-tuned version, a memory version with its head or a version of regions with a
+dense head is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
 from typing import Annotated, Any
@@ -492,7 +493,10 @@ def export_model(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Export a fine-tuned version to ONNX (``model.onnx`` and ``model.json``) in a folder.
+    """Export a version to ONNX (``model.onnx`` and ``model.json``) in a folder.
+
+    A fine-tuned version, a memory version with its head and a version of regions with a dense head export;
+    the other versions answer 409 ``model_not_exportable`` (an anomaly version ``anomaly_not_exportable``).
 
     Args:
         project_id: the project.

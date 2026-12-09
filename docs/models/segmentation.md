@@ -102,7 +102,7 @@ Data.
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | Input | ONNX | Maturity | Status |
 |---|---|---|---|---|---|---|---|---|
-| `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | no | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
+| `sem-memory-dense` | Logistic regression or one-layer MLP per patch on frozen DINOv2 patches; bilinear upsampling, optional edge refinement ([card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448 (32x32 patches), 672; patch label = mask fraction | yes (`model.onnx` + `model.json`, the patch grid) | proven (DINOv3 linear 47.0 ADE20k with S/16) | available |
 | `sem-matching-patchknn` | k-NN of each patch against the labelled patches of the masks (a bank), on the same frozen DINOv2 patches; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-patchknn/README.md)) | Apache-2.0 | DINOv2 ViT-S/14, ViT-B/14 | good at 448 / good | 448, 672; patch label = mask fraction | no | proven (k-NN on DINOv2 patches) | available |
 | `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
 | `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | practical | available |
@@ -131,6 +131,17 @@ the grids are kept in `cache/embeddings/patches/` (cleared with the cache of emb
 card of every version of regions also measures a trivial baseline on the same reference images, the position prior
 of the support (`baseline`), for context. Method, variants and limits: the
 [card](../../src/continuous_learning/ml/families/sem-memory-dense/README.md).
+
+**Export.** `POST .../models/{n}/export` (Models > Versions, "Export to ONNX") writes a version as one ONNX graph
+(opset 17): the DINOv2 backbone of its variant followed by the head kept in `models/m<N>/weights/head.npz`.
+`model.onnx` takes `image`, float32 `(N, 3, size, size)` after the squash resize to `resolution` and the mean and std
+of DINOv2, and gives `probs`, float32 `(N, classes, h, w)`, the probability of each class on the patch grid (the
+background left out) with the same steps as the worker: the patch tokens rounded to half precision, the
+standardisation, the layers, the softmax and the remap that moves the threshold of each class to 0.5. `model.json`
+holds the classes in the order of the planes, the preprocessing, how the application stretches the planes (bilinear,
+pixel centres aligned) and gives each pixel a class (`region_threshold`, `class_thresholds`), the check and the card.
+The edge refinement of `refine_edges` is not in the graph. A test compares the output of the file with the NumPy head
+of the worker on random weights. The other families of regions and of separate objects answer `model_not_exportable`.
 
 ### The family `sem-matching-patchknn` (available)
 

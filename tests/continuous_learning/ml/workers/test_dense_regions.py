@@ -16,7 +16,7 @@ from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
 from continuous_learning.ml.workers._protocol import Session
 
-pytest.importorskip("torch")
+torch = pytest.importorskip("torch")
 pytest.importorskip("timm")
 pytestmark = pytest.mark.ml
 
@@ -109,6 +109,83 @@ def test_the_manifest_declares_regions_with_real_scores_and_a_head():
         "head",
     )
     assert family.provides_scores is True and family.approach == "memory"
+    assert family.operations["export"]["lane"] == "cpu"
+
+
+def random_head(kind, dim, rng):
+    """A head with random layers and a threshold on each side of 0.5, so the remap uses both of its lines."""
+    count = 4  # the background and three classes
+    shapes = [(dim, count), (count,)] if kind == "logistic" else [(dim, 16), (16,), (16, count), (count,)]
+    return worker._dense_head.Head(
+        rng.normal(0.0, 1.0, dim).astype(np.float32),
+        rng.uniform(0.5, 2.0, dim).astype(np.float32),
+        tuple(rng.normal(0.0, 1.0, shape).astype(np.float32) for shape in shapes),
+        np.array([0.15, 0.5, 0.8], np.float32),
+    )
+
+
+def run_onnx(path, name, array):
+    onnxruntime = pytest.importorskip("onnxruntime")
+    session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    return np.asarray(session.run(["probs"], {name: array})[0])
+
+
+@pytest.mark.parametrize("kind", ["logistic", "mlp"])
+def test_the_onnx_graph_of_the_head_gives_the_probabilities_of_the_worker(kind, tmp_path):
+    """The contract of the export: the graph of the head is the NumPy head of the worker, to rounding."""
+    pytest.importorskip("onnx")
+    pytest.importorskip("onnxruntime")
+    rng = np.random.default_rng(5)
+    head, grid = random_head(kind, 24, rng), (3, 5)
+    tokens = rng.normal(0.0, 3.0, (2, grid[0] * grid[1], 24)).astype(np.float32)
+    target = tmp_path / "head.onnx"
+    torch.onnx.export(
+        worker.RegionHead(head, grid).eval(),
+        (torch.from_numpy(tokens),),
+        str(target),
+        input_names=["tokens"],
+        output_names=["probs"],
+        dynamic_axes={"tokens": {0: "batch"}, "probs": {0: "batch"}},
+        opset_version=worker.ONNX_OPSET,
+        dynamo=False,
+    )
+    exported = run_onnx(target, "tokens", tokens)
+    rounded = tokens.astype(np.float16).astype(np.float32)  # the worker keeps the tokens in half precision
+    family = worker.Family(spec(tmp_path))
+    expected = np.stack([family.planes(head, item.reshape(grid[0], grid[1], -1)) for item in rounded])
+    assert exported.shape == (2, 3, 3, 5) and exported.dtype == np.float32
+    assert float(np.max(np.abs(exported - expected))) <= 1e-5
+    assert (expected < 0.5).any() and (expected > 0.5).any()
+
+
+@pytest.mark.parametrize("kind", ["logistic", "mlp"])
+def test_the_export_writes_one_graph_that_answers_like_the_predictions(kind, tmp_path):
+    pytest.importorskip("onnx")
+    pytest.importorskip("onnxruntime")
+    view, items = dataset(tmp_path)
+    worker.Family(spec(tmp_path, {"head": kind}, dataset=str(view), predict=items)).fit(
+        Session("j1", io.StringIO())
+    )
+    head_file = tmp_path / "out" / "weights" / "head.npz"
+    exporting = worker.Family(spec(tmp_path / "e", {"resolution": 448}, weights=str(head_file)))
+    result = exporting.export(Session("j1", io.StringIO()))
+    assert (result["classes"], result["size"], result["grid"], result["opset"]) == (["a"], 56, [4, 4], 17)
+    assert result["check"] == "passed" and result["max_difference"] <= worker.ONNX_TOLERANCE
+    pictures = [Image.open(item["path"]).convert("RGB") for item in items]
+    batch = np.stack(
+        [
+            worker._embedding.preprocess(image, 56, exporting.mean, exporting.std, "bicubic")
+            for image in pictures
+        ]
+    )
+    exported = run_onnx(tmp_path / "e" / "out" / "model.onnx", "image", batch)
+    head = exporting.read_head()
+    expected = np.stack([exporting.planes(head, exporting.encode(image)) for image in pictures])
+    assert exported.shape == (3, 1, 4, 4)
+    assert float(np.max(np.abs(exported - expected))) <= worker.ONNX_TOLERANCE
+    for item, planes in zip(items, exported, strict=True):  # the files the application reads
+        written = read_regions(tmp_path / "out" / "regions" / f"{item['id']}.npz", ["a"]).probs
+        assert float(np.max(np.abs(planes - written.astype(np.float32)))) <= worker.ONNX_TOLERANCE
 
 
 def test_a_second_fit_reads_every_image_from_the_cache_and_gives_the_same_files(tmp_path):
