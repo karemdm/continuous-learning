@@ -334,6 +334,12 @@ def test_a_worker_in_a_workspace_gets_the_caches_of_the_app(tmp_path):
     assert environment["PYTHONIOENCODING"] == "utf-8"
 
 
+def test_a_worker_never_fetches_hub_kernels(tmp_path, monkeypatch):
+    monkeypatch.setenv("USE_HUB_KERNELS", "YES")
+    assert runner.worker_environment(tmp_path / "loose")["USE_HUB_KERNELS"] == "NO"
+    assert runner.worker_environment()["USE_HUB_KERNELS"] == "NO"
+
+
 def test_a_worker_outside_a_workspace_keeps_the_caches_it_had(tmp_path, monkeypatch):
     monkeypatch.setenv("TORCH_HOME", "kept")
     environment = runner.worker_environment(tmp_path / "loose")

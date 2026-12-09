@@ -1361,7 +1361,9 @@ removed by `gc`.
   delete makes the Python of the server the ML Python again. The probe runs again at the end.
 - **Caches of the workers**: `ml/core/runner.py` gives each worker `TORCH_HOME`, `HF_HOME` and `HF_HUB_CACHE` under
   `<home>/cache/` (`torch`, `hf`, `hf/hub`), so a library that downloads on its own never writes to the global
-  caches of the person.
+  caches of the person. It also sets `USE_HUB_KERNELS=NO`: transformers 5 would otherwise fetch compiled layers
+  from the Hub at each load and at each switch between training and inference, without the consent of the
+  download, and a training would ask the Hub once per step until the Hub refuses.
 - **Clearing the caches** (`ml/core/caches.py`): the kind is an allowlist, never a path. Each folder is joined to the home,
   resolved and must stay inside the resolved home (`is_relative_to`); the folder, or one above it inside the home, that
   is a symbolic link or a junction is refused (`cache_not_clearable`) before anything is deleted, and a link found

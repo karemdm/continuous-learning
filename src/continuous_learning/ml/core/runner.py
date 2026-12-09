@@ -70,6 +70,10 @@ CACHE_VARIABLES: dict[str, tuple[str, ...]] = {
     "HF_HOME": ("cache", "hf"),
     "HF_HUB_CACHE": ("cache", "hf", "hub"),
 }
+# transformers 5 fetches compiled layers from the Hub ("hub kernels") when it loads a network and again at
+# each switch between training and inference: code downloaded without the consent the app asks for every
+# download, and one call to the Hub per step of a training (the Hub then answers 429 and the training fails)
+FIXED_VARIABLES = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "USE_HUB_KERNELS": "NO"}
 WORKER_ERROR = "worker_error"
 LOG_FILE = "worker.log"
 STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
@@ -272,17 +276,17 @@ def worker_caches(root: Path) -> dict[str, str]:
 
 
 def worker_environment(run_dir: Path | None = None) -> dict[str, str]:
-    """Give the environment of a worker: the server's, with UTF-8, unbuffered output and the app's caches.
+    """Give the environment of a worker: the server's, with UTF-8 output, no hub kernels and the app's caches.
 
     Args:
         run_dir: the run folder; when it is inside a workspace the caches go under its ``cache`` folder.
 
     Returns:
-        The variables.
+        The variables; ``FIXED_VARIABLES`` win over the server's.
     """
     root = None if run_dir is None else workspace_of(run_dir)
     caches = {} if root is None else worker_caches(root)
-    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", **caches}
+    return {**os.environ, **FIXED_VARIABLES, **caches}
 
 
 class _Run:
