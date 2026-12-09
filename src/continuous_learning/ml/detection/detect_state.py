@@ -217,7 +217,7 @@ def answers_from(
 
 
 @dataclass
-class DetectRun(TrainRun):
+class DetectRun(TrainRun[DetectChoice, BoxSupport]):
     """The state of a detection training: what the shared run keeps, and what only boxes need.
 
     Attributes:

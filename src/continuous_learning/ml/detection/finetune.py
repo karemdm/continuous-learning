@@ -27,8 +27,8 @@ images nobody labelled and writes their suggestions; a cancel keeps what was the
 """
 
 import shutil
-import time
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -57,7 +57,7 @@ from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_wei
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import PREDICT, TRAIN, start_log
+from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, start_log
 from continuous_learning.ml.detection.finetune_card import train_card, train_result
 from continuous_learning.ml.detection.finetune_choice import (
     DEFAULT_FAMILY,
@@ -88,11 +88,177 @@ from continuous_learning.ml.embeddings.heads import (
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.versions.models import reserve_number, version_card, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
+    TRAIN_ORIGIN,
     read_current,
     write_answers,
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+
+
+@dataclass
+class ClassifyRun(TrainRun[Choice, dict[str, str]]):
+    """The state of a fine-tuning of classes: what the shared run keeps, and what only classes need.
+
+    ``support`` maps each image a person labelled to its class.
+
+    Attributes:
+        left_out: the classes with too few examples, and how many each has.
+        classes: the classes it learns, sorted.
+        weights: the pretrained weights of the component, or None when it needs none.
+        target: the weights file of the version.
+        levels: how many answers are in each level.
+    """
+
+    left_out: dict[str, int] = field(init=False)
+    classes: list[str] = field(init=False)
+    weights: Path | None = field(init=False)
+    target: Path = field(init=False)
+    levels: dict[str, int] = field(init=False)
+
+
+def read_examples(run: ClassifyRun) -> None:
+    """Read the examples, leave out the classes with too few, split them and open the run log.
+
+    Args:
+        run: the state; it gets ``support``, ``left_out``, ``classes``, ``groups``, ``split`` and ``log``.
+
+    Raises:
+        NotEnoughExamples: if fewer than two classes have enough examples.
+    """
+    minimum = int(run.choice.family.needs.get("min_per_class", 1))
+    found = run.labels.support(run.project_id, annotation_type=run.annotation_type)
+    run.support, run.left_out = trainable_support(found, minimum)
+    run.classes = sorted(set(run.support.values()))
+    if len(run.classes) < MIN_CLASSES:
+        raise NotEnoughExamples(len(run.classes), MIN_CLASSES, minimum)
+    groups = load_groups(run.project_dir)
+    run.groups = {} if groups is None else groups.by_image
+    params = run.choice.params
+    run.split = split_support(run.support, run.groups, float(params["validation_share"]), int(params["seed"]))
+    run.log = start_log(
+        run.project_dir,
+        run.context.job_id,
+        run.annotation_type,
+        run.choice,
+        run.split.describe(run.support, run.groups),
+        {"images": len(run.support)},
+    )
+
+
+def fetch_weights(run: ClassifyRun) -> bool:
+    """Download the pretrained weights of the component once, with consent.
+
+    Args:
+        run: the state; it gets ``weights``.
+
+    Returns:
+        False when the person cancelled the download (the run log says so).
+    """
+    choice, context = run.choice, run.context
+    try:
+        run.weights = ensure_weights(
+            run.root,
+            choice.component,
+            choice.component_variant,
+            run.consent,
+            context.progress,
+            context.cancelled,
+        )
+    except DownloadCancelled:
+        run.log.write(state="cancelled", finished=utc_now())
+        return False
+    return True
+
+
+def fit_worker(run: ClassifyRun) -> bool:
+    """Write the inputs of the worker, run it and keep what it answered.
+
+    Args:
+        run: the state; it gets ``entries``, ``inputs``, ``spec``, ``folder``, ``outcome``, ``result`` and
+            ``out``.
+
+    Returns:
+        False when the worker was cancelled or did not train (the run log says so).
+
+    Raises:
+        AppError: if the worker failed (the run log says so).
+    """
+    choice = run.choice
+    run.entries = open_entries(run.labels, run.project_id, run.annotation_type)
+    run.inputs = train_inputs(run.images, run.project_id, run.classes, run.split, run.support, run.entries)
+    variant = str(choice.variant["id"])
+    component = component_spec(choice, run.weights)
+    run.spec = worker_spec(
+        run.context.job_id, choice.family, variant, choice.device, "fit", choice.params, component, run.inputs
+    )
+    run.folder = run_dir(run.root, run.context.job_id)
+    try:
+        run.outcome = run_worker(run.python, run.spec, run.folder, run.context, run.limits, run.log)
+    except AppError as error:
+        run.log.write(state="failed", finished=utc_now(), error=error.code)
+        raise
+    run.result = run.outcome.result
+    if run.outcome.cancelled or not run.result.get("trained"):
+        shutil.rmtree(run.folder, ignore_errors=True)
+        run.log.write(state="cancelled", finished=utc_now())
+        return False
+    run.out = run.folder / "out"
+    return True
+
+
+def measure_version(run: ClassifyRun) -> None:
+    """Calibrate the levels on the validation answers, then answer and measure on the reference.
+
+    Args:
+        run: the state; it gets ``threshold``, ``calibration``, ``number``, ``answers`` and ``measured``.
+    """
+    run.threshold, run.calibration = calibrate_margin(run.out, run.classes, run.support)
+    ids, scores = read_scores(run.out, "scores", len(run.classes))
+    run.number = reserve_number(run.project_dir)
+    run.answers = guesses_from(ids, scores, run.classes, run.threshold, run.number, run.context.job_id)
+    run.measured = measure_answers(run.answers, run.entries, run.groups)
+
+
+def write_version(run: ClassifyRun) -> JsonObject:
+    """Write the weights, the answers and the card of the version, and close the run log.
+
+    Args:
+        run: the state, after the version was measured; it gets ``target`` and ``levels``.
+
+    Returns:
+        The result of the job (``train_result``).
+    """
+    run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FILE
+    run.target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(run.out / WEIGHTS_FILE), str(run.target))
+    write_answers(run.project_dir, run.number, run.answers)
+    run.levels = shown_level_counts(run.answers, rejected_by_image(run.entries))
+    card = train_card(
+        annotation_type=run.annotation_type,
+        choice=run.choice,
+        job_id=run.context.job_id,
+        started=run.started,
+        support=run.support,
+        left_out=run.left_out,
+        classes=run.classes,
+        split=run.split,
+        groups=run.groups,
+        result=run.result,
+        python=run.outcome.hello.get("python"),
+        threshold=run.threshold,
+        calibration=run.calibration,
+        answers=run.answers,
+        levels=run.levels,
+        measured=run.measured,
+        target=run.target,
+    )
+    write_card(run.project_dir, run.number, card, list(run.support))
+    shutil.rmtree(run.folder, ignore_errors=True)
+    run.log.write(state="done", finished=utc_now(), model=run.number)
+    return train_result(
+        run.number, run.annotation_type, run.choice, run.result, run.measured, run.levels, card
+    )
 
 
 def run_train(
@@ -102,11 +268,11 @@ def run_train(
     project_id: str,
     annotation_type: str,
     choice: Choice,
-    consent: bool,
     limits: Limits | None,
     context: JobContext,
+    consent: bool = False,
 ) -> JsonObject:
-    """Run a training (the function the scheduler calls).
+    """Run a training (the function the scheduler calls): one step after the other on one ``ClassifyRun``.
 
     Args:
         images: the image store.
@@ -115,9 +281,9 @@ def run_train(
         project_id: the project.
         annotation_type: the annotation type.
         choice: the family, variant, device and parameters.
-        consent: whether the person agreed to download the weights.
         limits: the watchdog times; None uses the defaults.
         context: the job context.
+        consent: whether the person agreed to download the weights.
 
     Returns:
         ``{cancelled, model, type, family, variant, epochs_run, best_epoch, validation, measure, levels,
@@ -126,94 +292,16 @@ def run_train(
     Raises:
         NotEnoughExamples: if fewer than two classes have enough examples when the job starts.
     """
-    started = time.monotonic()
-    root = images.projects.workspace.root
-    project_dir = images.projects.path_of(project_id)
-    family = choice.family
-    minimum = int(family.needs.get("min_per_class", 1))
-    support, left_out = trainable_support(
-        labels.support(project_id, annotation_type=annotation_type), minimum
+    run = ClassifyRun(
+        images, labels, python, project_id, annotation_type, choice, limits, context, consent, TRAIN_ORIGIN
     )
-    classes = sorted(set(support.values()))
-    if len(classes) < MIN_CLASSES:
-        raise NotEnoughExamples(len(classes), MIN_CLASSES, minimum)
-    groups_found = load_groups(project_dir)
-    groups = {} if groups_found is None else groups_found.by_image
-    split = split_support(
-        support, groups, float(choice.params["validation_share"]), int(choice.params["seed"])
-    )
-    log = start_log(
-        project_dir,
-        context.job_id,
-        annotation_type,
-        choice,
-        split.describe(support, groups),
-        {"images": len(support)},
-    )
-    try:
-        weights = ensure_weights(
-            root, choice.component, choice.component_variant, consent, context.progress, context.cancelled
-        )
-    except DownloadCancelled:
-        log.write(state="cancelled", finished=utc_now())
+    read_examples(run)
+    if not fetch_weights(run):
         return {"cancelled": True, "history": []}
-    entries = open_entries(labels, project_id, annotation_type)
-    inputs = train_inputs(images, project_id, classes, split, support, entries)
-    spec = worker_spec(
-        context.job_id,
-        family,
-        str(choice.variant["id"]),
-        choice.device,
-        "fit",
-        choice.params,
-        component_spec(choice, weights),
-        inputs,
-    )
-    folder = run_dir(root, context.job_id)
-    try:
-        outcome = run_worker(python, spec, folder, context, limits, log)
-    except AppError as error:
-        log.write(state="failed", finished=utc_now(), error=error.code)
-        raise
-    result = outcome.result
-    if outcome.cancelled or not result.get("trained"):
-        shutil.rmtree(folder, ignore_errors=True)
-        log.write(state="cancelled", finished=utc_now())
-        return {"cancelled": True, "history": log.history}
-    out = folder / "out"
-    threshold, calibration = calibrate_margin(out, classes, support)
-    ids, scores = read_scores(out, "scores", len(classes))
-    number = reserve_number(project_dir)
-    answers = guesses_from(ids, scores, classes, threshold, number, context.job_id)
-    measured = measure_answers(answers, entries, groups)
-    target = version_dir(project_dir, number) / WEIGHTS_FILE
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(out / WEIGHTS_FILE), str(target))
-    write_answers(project_dir, number, answers)
-    levels = shown_level_counts(answers, rejected_by_image(entries))
-    card = train_card(
-        annotation_type=annotation_type,
-        choice=choice,
-        job_id=context.job_id,
-        started=started,
-        support=support,
-        left_out=left_out,
-        classes=classes,
-        split=split,
-        groups=groups,
-        result=result,
-        python=outcome.hello.get("python"),
-        threshold=threshold,
-        calibration=calibration,
-        answers=answers,
-        levels=levels,
-        measured=measured,
-        target=target,
-    )
-    write_card(project_dir, number, card, list(support))
-    shutil.rmtree(folder, ignore_errors=True)
-    log.write(state="done", finished=utc_now(), model=number)
-    return train_result(number, annotation_type, choice, result, measured, levels, card)
+    if not fit_worker(run):
+        return {"cancelled": True, "history": run.log.history}
+    measure_version(run)
+    return write_version(run)
 
 
 def submit_train(
@@ -270,7 +358,15 @@ def submit_train(
         raise NotEnoughExamples(ready, MIN_CLASSES, minimum)
     require_consent(scheduler.workspace.root, choice.component, choice.component_variant, consent)
     run = partial(
-        run_train, images, labels, devices.python, project_id, annotation_type, choice, consent, limits
+        run_train,
+        images,
+        labels,
+        devices.python,
+        project_id,
+        annotation_type,
+        choice,
+        limits,
+        consent=consent,
     )
     job_params = {
         "type": annotation_type,
