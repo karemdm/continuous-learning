@@ -38,7 +38,6 @@ their suggestions; a cancel keeps what was there.
 """
 
 import shutil
-import time
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
@@ -64,11 +63,9 @@ from continuous_learning.ml.detection.box_data import (
     write_view,
 )
 from continuous_learning.ml.detection.box_levels import (
-    LEVEL_RULE,
     calibration_outcomes,
     score_calibration,
 )
-from continuous_learning.ml.detection.detect_card import licences_of
 from continuous_learning.ml.detection.detect_choice import (
     DINO_ROLE,
     MATCHING,
@@ -79,9 +76,8 @@ from continuous_learning.ml.detection.detect_choice import (
 from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
 from continuous_learning.ml.detection.detect_state import to_suggest
 from continuous_learning.ml.detection.finetune import TRAIN, start_log
-from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
-from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.segmentation.mask_data import (
     rasterise,
@@ -90,8 +86,8 @@ from continuous_learning.ml.segmentation.mask_data import (
 from continuous_learning.ml.segmentation.mask_predictions import (
     DEFAULT_REGION_THRESHOLD,
 )
-from continuous_learning.ml.segmentation.region_baseline import baseline_summary
 from continuous_learning.ml.segmentation.region_order import region_order
+from continuous_learning.ml.segmentation.segment_card import segment_card, segment_result
 from continuous_learning.ml.segmentation.segment_derived import (
     BOXES_FILE,
     derives,
@@ -113,13 +109,13 @@ from continuous_learning.ml.segmentation.segment_state import (
     WEIGHTS_FOLDER,
     WRITES_ORDER,
     WRITING,
+    SegmentRun,
     is_segmenter,
     level_counts,
     mask_support,
     measure_baseline,
     outcomes_of,
     reading_of,
-    reviewable_images,
     write_answers_and_suggestions,
 )
 from continuous_learning.ml.versions.models import reserve_number, version_dir, write_card
@@ -130,6 +126,224 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
+
+
+def read_examples(run: SegmentRun) -> None:
+    """Read the examples, split them and open the run log.
+
+    Args:
+        run: the state; it gets the source, the support, the reading, the groups, the split and the log.
+
+    Raises:
+        NotEnoughExamples: if no class has enough objects.
+    """
+    family = run.choice.family
+    images, project_id = run.images, run.project_id
+    run.source = read_source(images, project_id, run.annotation_type) if derives(family) else None
+    run.support = mask_support(run.labels, project_id, run.annotation_type, family, run.source)
+    run.reading = reading_of(run.choice, run.support.classes)
+    run.by_image = {str(line["image_id"]): line for line in run.support.lines}
+    found_groups = load_groups(run.project_dir)
+    run.groups = {} if found_groups is None else found_groups.by_image
+    run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
+    seed = int(run.choice.params.get("seed", 0))
+    if run.source is None:
+        share = float(run.choice.params.get("validation_share", 0.2))
+        run.split = split_support(run.main, run.groups, share, seed)
+    else:  # nothing is trained, so every image with masks is free to calibrate the levels
+        run.split = Split([], sorted(run.by_image), seed, 1.0)
+    run.log = start_log(
+        run.project_dir,
+        run.context.job_id,
+        run.annotation_type,
+        run.choice,
+        run.split.describe(run.main, run.groups),
+        {"images": len(run.support.lines), "objects": int(run.support.counts()["instances"])},
+        {"origin": run.origin, "step": READING},
+    )
+
+
+def write_inputs(run: SegmentRun) -> None:
+    """Write the dataset views and gather the inputs of the worker that need no component.
+
+    Args:
+        run: the state; it gets the run folder, the views, the targets and the inputs.
+    """
+    family = run.choice.family
+    folder = run.folder = run_dir(run.root, run.context.job_id)
+    prepare: Callable[[Sequence[JsonObject]], list[JsonObject]] = (
+        partial(rasterise, folder=folder) if rasterised(family.needs) else list
+    )
+    pick = run.split
+    rows = [run.by_image[i] for i in pick.train]
+    run.trained_on = prepare(view_lines(run.images, run.project_id, rows, run.groups))
+    rows = [run.by_image[i] for i in pick.validation]
+    run.validation = prepare(view_lines(run.images, run.project_id, rows, run.groups))
+    write_view(folder / VIEW_FILE, run.trained_on)
+    run.entries = open_entries(run.labels, run.project_id, run.annotation_type)
+    run.targets = to_suggest(run.entries)
+    run.inputs = {
+        "classes": run.support.classes,
+        "dataset": str(folder / VIEW_FILE),
+        "validation": items_of(run.images, run.project_id, pick.validation),
+        "predict": items_of(run.images, run.project_id, run.targets),
+    }
+    if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation images
+        write_view(folder / "validation.jsonl", run.validation)
+        run.inputs["validation_dataset"] = str(folder / "validation.jsonl")
+
+
+def make_spec(run: SegmentRun) -> None:
+    """Resolve the components, add the caches and the source boxes and make the worker spec.
+
+    Args:
+        run: the state; it gets the full inputs, the patch cache and the spec.
+    """
+    choice, family, folder = run.choice, run.choice.family, run.folder
+    component = component_specs(run.root, choice, run.consent, run.context)
+    run.cache = patch_cache_folder(run.root, choice.params, component.get(DINO_ROLE) or {})
+    if run.cache is not None:
+        run.inputs["cache"] = str(run.cache)
+    if run.source is not None:
+        write_boxes(folder / BOXES_FILE, run.source)
+        run.inputs["boxes"] = str(folder / BOXES_FILE)
+        run.inputs.update(cache_inputs(run.root, choice))
+        run.inputs.pop("cache", None)
+    elif family.approach == MATCHING:  # the SAM embeddings of the support images; the regions keep masks
+        run.inputs.update(
+            {name: value for name, value in cache_inputs(run.root, choice).items() if name == "sam_cache"}
+        )
+    run.spec = worker_spec(
+        run.context.job_id,
+        family,
+        str(choice.variant["id"]),
+        choice.device,
+        "fit",
+        choice.params,
+        component,
+        run.inputs,
+    )
+    run.log.write(step=FINDING)
+
+
+def fit_worker(run: SegmentRun) -> bool:
+    """Run the worker and keep the caches it used.
+
+    Args:
+        run: the state; it gets the outcome, the result and the output folder.
+
+    Returns:
+        False when the job was cancelled or the worker did not train (the run is then cancelled).
+    """
+    outcome = run_worker(run.python, run.spec, run.folder, run.context, run.limits, run.log)
+    run.outcome, run.result = outcome, outcome.result
+    if run.cache is not None:
+        enforce_ceiling(run.root, list(run.by_image))
+    if run.source is not None or run.choice.family.approach == MATCHING:
+        keep_sam_cache(run.root, run.choice, list(run.by_image) if run.source is None else [])
+    if outcome.cancelled or not run.result.get("trained"):
+        shutil.rmtree(run.folder, ignore_errors=True)
+        run.log.write(state="cancelled", finished=utc_now())
+        return False
+    run.out = run.folder / "out"
+    return True
+
+
+def calibrate_levels(run: SegmentRun) -> None:
+    """Calibrate the score from which a suggestion is Likely on the validation images.
+
+    Args:
+        run: the state; it gets the threshold and its calibration.
+    """
+    reading = run.reading
+    folder = run.out / f"{VALIDATION}{reading.folder}"
+    scores, right = calibration_outcomes(outcomes_of(run.validation, folder, reading))
+    run.threshold, run.calibration = score_calibration(scores, right)
+
+
+def measure_version(run: SegmentRun) -> None:
+    """Reserve the number, write the answers and suggestions and measure the version and its baseline.
+
+    Args:
+        run: the state; it gets the number, the answers, the measure and the baseline.
+    """
+    reading, images = run.reading, run.images
+    run.number = reserve_number(run.project_dir)
+    run.live = writes_suggestions(run.project_dir, run.annotation_type, run.number)
+    run.answers = write_answers_and_suggestions(
+        images,
+        run.labels,
+        run.project_id,
+        run.annotation_type,
+        reading,
+        run.out / reading.folder,
+        run.targets,
+        run.threshold,
+        run.number,
+        run.context.job_id,
+        run.live,
+    )
+    run.log.write(step=MEASURING)
+    ids = (run.labels, run.project_dir, run.project_id, run.annotation_type, images.load(run.project_id))
+    run.measured = measure_reference(
+        MeasureReading(
+            *ids,
+            run.out / reading.folder,
+            reading.classes,
+            {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
+            reading.nms_iou,
+        ),
+        reading.output,
+        run.entries,
+        run.groups,
+        reading.score_threshold,
+    )
+    run.baseline = measure_baseline(
+        MeasureReading(
+            *ids,
+            run.folder / BASELINE_FOLDER,
+            reading.classes,
+            dict.fromkeys(reading.classes, DEFAULT_REGION_THRESHOLD),
+            reading.nms_iou,
+        ),
+        reading.output,
+        run.trained_on,
+        run.entries,
+        run.groups,
+    )
+
+
+def write_version(run: SegmentRun) -> JsonObject:
+    """Write the artefact, the answers, the order, the card and the views of the version.
+
+    Args:
+        run: the state.
+
+    Returns:
+        The result of the job.
+    """
+    reading = run.reading
+    run.log.write(step=WRITING)
+    run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FOLDER
+    run.files = []
+    if run.source is None:
+        shutil.move(str(run.out / WEIGHTS_FOLDER), str(run.target))
+        run.files = sorted(path for path in run.target.rglob("*") if path.is_file())
+    write_answers(run.project_dir, run.number, run.answers)
+    if WRITES_ORDER and reading.output == "region_probs" and reading.provides_scores:
+        ordered = region_order(
+            run.out / reading.folder, run.targets, reading.classes, run.entries, run.groups
+        )
+        write_order(run.project_dir, run.number, ordered)
+    run.levels = level_counts(run.answers, run.entries)
+    card = segment_card(run)
+    write_card(run.project_dir, run.number, card, list(run.by_image))
+    measured = run.measured
+    write_views(run.project_dir, run.number, measured.images, measured.maps)
+    write_matches(run.project_dir, run.number, measured.matches)
+    shutil.rmtree(run.folder, ignore_errors=True)
+    run.log.write(state="done", finished=utc_now(), model=run.number)
+    return segment_result(run, card)
 
 
 def run_train(
@@ -166,225 +380,21 @@ def run_train(
         NotEnoughExamples: if no class has enough objects when the job starts.
         WorkerProtocol: if the worker wrote a file the core refuses.
     """
-    started = time.monotonic()
-    root = images.projects.workspace.root
-    project_dir = images.projects.path_of(project_id)
-    family = choice.family
-    source = read_source(images, project_id, annotation_type) if derives(family) else None
-    support = mask_support(labels, project_id, annotation_type, family, source)
-    reading = reading_of(choice, support.classes)
-    by_image = {str(line["image_id"]): line for line in support.lines}
-    found_groups = load_groups(project_dir)
-    groups = {} if found_groups is None else found_groups.by_image
-    main = {image_id: main_class(line) for image_id, line in by_image.items()}
-    seed = int(choice.params.get("seed", 0))
-    if source is None:
-        split = split_support(main, groups, float(choice.params.get("validation_share", 0.2)), seed)
-    else:  # nothing is trained, so every image with masks is free to calibrate the levels
-        split = Split([], sorted(by_image), seed, 1.0)
-    log = start_log(
-        project_dir,
-        context.job_id,
-        annotation_type,
-        choice,
-        split.describe(main, groups),
-        {"images": len(support.lines), "objects": int(support.counts()["instances"])},
-        {"origin": origin, "step": READING},
+    run = SegmentRun(
+        images, labels, python, project_id, annotation_type, choice, limits, context, consent, origin
     )
-    folder = run_dir(root, context.job_id)
-    prepare: Callable[[Sequence[JsonObject]], list[JsonObject]] = (
-        partial(rasterise, folder=folder) if rasterised(family.needs) else list
-    )
-    trained_on = prepare(view_lines(images, project_id, [by_image[i] for i in split.train], groups))
-    validation = prepare(view_lines(images, project_id, [by_image[i] for i in split.validation], groups))
-    write_view(folder / VIEW_FILE, trained_on)
-    entries = open_entries(labels, project_id, annotation_type)
-    targets = to_suggest(entries)
-    inputs: JsonObject = {
-        "classes": support.classes,
-        "dataset": str(folder / VIEW_FILE),
-        "validation": items_of(images, project_id, split.validation),
-        "predict": items_of(images, project_id, targets),
-    }
-    if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation images
-        write_view(folder / "validation.jsonl", validation)
-        inputs["validation_dataset"] = str(folder / "validation.jsonl")
-    component = component_specs(root, choice, consent, context)
-    cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
-    if cache is not None:
-        inputs["cache"] = str(cache)
-    if source is not None:
-        write_boxes(folder / BOXES_FILE, source)
-        inputs["boxes"] = str(folder / BOXES_FILE)
-        inputs.update(cache_inputs(root, choice))
-        inputs.pop("cache", None)
-    elif family.approach == MATCHING:  # the SAM embeddings of the support images; the regions keep masks
-        inputs.update(
-            {name: value for name, value in cache_inputs(root, choice).items() if name == "sam_cache"}
-        )
-    spec = worker_spec(
-        context.job_id,
-        family,
-        str(choice.variant["id"]),
-        choice.device,
-        "fit",
-        choice.params,
-        component,
-        inputs,
-    )
-    log.write(step=FINDING)
+    read_examples(run)
+    write_inputs(run)
+    make_spec(run)
     try:
-        outcome = run_worker(python, spec, folder, context, limits, log)
-        result = outcome.result
-        if cache is not None:
-            enforce_ceiling(root, list(by_image))
-        if source is not None or family.approach == MATCHING:
-            keep_sam_cache(root, choice, list(by_image) if source is None else [])
-        if outcome.cancelled or not result.get("trained"):
-            shutil.rmtree(folder, ignore_errors=True)
-            log.write(state="cancelled", finished=utc_now())
+        if not fit_worker(run):
             return {"cancelled": True}
-        out = folder / "out"
-        scores, right = calibration_outcomes(
-            outcomes_of(validation, out / f"{VALIDATION}{reading.folder}", reading)
-        )
-        threshold, calibration = score_calibration(scores, right)
-        number = reserve_number(project_dir)
-        live = writes_suggestions(project_dir, annotation_type, number)
-        answers = write_answers_and_suggestions(
-            images,
-            labels,
-            project_id,
-            annotation_type,
-            reading,
-            out / reading.folder,
-            targets,
-            threshold,
-            number,
-            context.job_id,
-            live,
-        )
-        log.write(step=MEASURING)
-        measured = measure_reference(
-            MeasureReading(
-                labels,
-                project_dir,
-                project_id,
-                annotation_type,
-                images.load(project_id),
-                out / reading.folder,
-                reading.classes,
-                {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
-                reading.nms_iou,
-            ),
-            reading.output,
-            entries,
-            groups,
-            reading.score_threshold,
-        )
-        baseline = measure_baseline(
-            MeasureReading(
-                labels,
-                project_dir,
-                project_id,
-                annotation_type,
-                images.load(project_id),
-                folder / BASELINE_FOLDER,
-                reading.classes,
-                dict.fromkeys(reading.classes, DEFAULT_REGION_THRESHOLD),
-                reading.nms_iou,
-            ),
-            reading.output,
-            trained_on,
-            entries,
-            groups,
-        )
+        calibrate_levels(run)
+        measure_version(run)
     except AppError as error:
-        log.write(state="failed", finished=utc_now(), error=error.code)
+        run.log.write(state="failed", finished=utc_now(), error=error.code)
         raise
-    log.write(step=WRITING)
-    target = version_dir(project_dir, number) / WEIGHTS_FOLDER
-    files: list[Path] = []
-    if source is None:
-        shutil.move(str(out / WEIGHTS_FOLDER), str(target))
-        files = sorted(path for path in target.rglob("*") if path.is_file())
-    write_answers(project_dir, number, answers)
-    if WRITES_ORDER and reading.output == "region_probs" and reading.provides_scores:
-        ordered = region_order(out / reading.folder, targets, reading.classes, entries, groups)
-        write_order(project_dir, number, ordered)
-    levels = level_counts(answers, entries)
-    counts = support.counts()
-    predict_seconds = float(result.get("predict_seconds") or 0.0)
-    own_licences, research_only = licences_of(family)
-    inherited = (
-        {}
-        if source is None
-        else {
-            "source": source.pointer(),
-            "licences": list(dict.fromkeys([*own_licences, *source.licences])),
-            "research_only": research_only or source.research_only,
-        }
-    )
-    card: JsonObject = {
-        "type": annotation_type,
-        "family": family.id,
-        "family_version": family.version,
-        "approach": family.approach,
-        "output": reading.output,
-        "provides_scores": reading.provides_scores,
-        "created": utc_now(),
-        "job": context.job_id,
-        "variant": choice.variant["id"],
-        "params": choice.params,
-        "classes": support.classes,
-        "counts": {key: counts[key] for key in ("classes", "support_images", "instances")},
-        "support": {
-            "n": counts["support_images"],
-            "per_class": counts["per_class"],
-            "left_out": support.left_out,
-            "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), main),
-        },
-        "split": split.describe(main, groups),
-        "levels": {"likely_from": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
-        "suggested": {
-            "n": reviewable_images(answers, entries),
-            "masks": sum(levels.values()),
-            **levels,
-        },
-        "measure": measured.summary,
-        **({} if baseline is None else {"baseline": baseline_summary(baseline.summary)}),
-        "artefact": {
-            "kind": family.artefact,
-            "files": [path.relative_to(target.parent).as_posix() for path in files],
-            "bytes": sum(path.stat().st_size for path in files),
-        },
-        "env": {"device": choice.device, "python": outcome.hello.get("python")},
-        "timing": {
-            "fit_s": result.get("train_seconds"),
-            "predict_ms_per_image": round(1000.0 * predict_seconds / max(1, len(answers)), 2),
-            "device": choice.device,
-            "seconds": round(time.monotonic() - started, 2),
-        },
-        "warnings": len(outcome.warnings),
-        **inherited,
-    }
-    write_card(project_dir, number, card, list(by_image))
-    write_views(project_dir, number, measured.images, measured.maps)
-    write_matches(project_dir, number, measured.matches)
-    shutil.rmtree(folder, ignore_errors=True)
-    log.write(state="done", finished=utc_now(), model=number)
-    return {
-        "cancelled": False,
-        "model": number,
-        "type": annotation_type,
-        "family": family.id,
-        "variant": choice.variant["id"],
-        "output": reading.output,
-        "counts": card["counts"],
-        "measure": measured.summary,
-        "levels": levels,
-        "seconds": card["timing"]["seconds"],
-    }
+    return write_version(run)
 
 
 def submit_train(

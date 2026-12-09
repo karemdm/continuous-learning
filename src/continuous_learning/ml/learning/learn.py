@@ -33,7 +33,6 @@ previous ones.
 
 import hashlib
 import json
-import time
 from collections import Counter
 from collections.abc import Iterator
 from functools import partial
@@ -62,9 +61,7 @@ from continuous_learning.ml.embeddings.embed import (
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import (
-    DONT_KNOW,
     HEAD_AUTO,
-    LEVELS,
     MIN_CLASSES,
     MIN_PER_CLASS,
     Model,
@@ -73,6 +70,7 @@ from continuous_learning.ml.embeddings.heads import (
 )
 from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
+from continuous_learning.ml.learning.learn_run import LearnRun, learn_card, learn_result
 from continuous_learning.ml.learning.learn_state import (
     BOXES_UNIT,
     IMAGES_UNIT,
@@ -80,10 +78,9 @@ from continuous_learning.ml.learning.learn_state import (
     LearnState,
     learn_state,
 )
-from continuous_learning.ml.learning.memory_family import MEMORY, MemoryFamily, memory_family
+from continuous_learning.ml.learning.memory_family import MemoryFamily, memory_family
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
-    HEAD_FILE,
     reserve_number,
     write_card,
     write_head,
@@ -385,6 +382,124 @@ def run_learn(
     return result
 
 
+def read_examples(run: LearnRun) -> None:
+    """Read the labelled examples that are embedded and refuse too few.
+
+    Args:
+        run: the state; it gets the support, its embeddings and the class counts.
+
+    Raises:
+        NotEnoughExamples: if fewer than two classes have two examples that are embedded.
+    """
+    run.support = run.labels.support(run.project_id, annotation_type=run.annotation_type)
+    run.support_ids, run.vectors = run.store.load(list(run.support))
+    run.support_classes = [run.support[image_id] for image_id in run.support_ids]
+    run.counts = dict(Counter(run.support_classes))
+    ready = sum(1 for count in run.counts.values() if count >= MIN_PER_CLASS)
+    if ready < MIN_CLASSES:
+        raise NotEnoughExamples(ready, MIN_CLASSES, MIN_PER_CLASS)
+
+
+def predict_unlabelled(run: LearnRun) -> None:
+    """Fit the head and answer for the images nobody labelled.
+
+    Args:
+        run: the state; it gets the head, the entries and the predictions.
+    """
+    run.log.write(step=LEARNING, support={"images": len(run.support_ids)})
+    run.model = fit(run.vectors, run.support_classes, run.head)
+    _, page = run.labels.list_images(
+        run.project_id, "all", 0, EVERYTHING, annotation_type=run.annotation_type
+    )
+    run.entries = {record.id: entry for record, entry in page}
+    todo = [image_id for image_id, entry in run.entries.items() if entry is None or entry.class_id is None]
+    run.ids, run.targets = run.store.load(todo)
+    run.predictions = (
+        run.model.predict(run.targets)
+        if run.ids
+        else run.model.predict(np.zeros((0, run.vectors.shape[1]), np.float32))
+    )
+
+
+def measure_head(run: LearnRun) -> bool:
+    """Measure the head on the images kept to measure.
+
+    Args:
+        run: the state; it gets the groups and the measure.
+
+    Returns:
+        False when the job was cancelled.
+    """
+    run.log.write(step=MEASURING)
+    stored = load_groups(run.project_dir)
+    run.by_image = {} if stored is None else stored.by_image
+    reference_total = sum(1 for entry in run.entries.values() if entry is not None and entry.in_evaluation)
+    run.measured = measure_model(
+        run.model, run.predictions, run.ids, run.entries, run.by_image, reference_total
+    )
+    return not run.context.cancelled()
+
+
+def make_guesses(run: LearnRun) -> None:
+    """Reserve the number of the version and make the suggestions and the levels a person will see.
+
+    Args:
+        run: the state; it gets the number, the suggestions, the levels and the rejections.
+    """
+    entries = run.entries
+    # images whose suggestion skips a class a person rejected (never one kept to measure: a count of those
+    # would tell which images are in the reference)
+    run.rejections = sum(
+        1
+        for image_id in run.ids
+        if (entry := entries.get(image_id)) is not None and entry.rejected and not entry.in_evaluation
+    )
+    run.log.write(step=WRITING)
+    run.number = reserve_number(run.project_dir)
+    run.guesses = [
+        (
+            image_id,
+            guess_of(
+                row, run.predictions, run.support_ids, run.support_classes, run.number, run.context.job_id
+            ),
+        )
+        for row, image_id in enumerate(run.ids)
+    ]
+    # the levels a person will see: after the rejections and their cap (the same count as the Label list)
+    run.levels = shown_level_counts(
+        dict(run.guesses),
+        {image_id: entry.rejected for image_id, entry in entries.items() if entry is not None},
+    )
+
+
+def write_version(run: LearnRun) -> JsonObject:
+    """Write the head, the card, the answers, the order and the suggestions of the version.
+
+    Args:
+        run: the state, after the suggestions were made.
+
+    Returns:
+        What ``run_learn`` returns.
+    """
+    project_dir, number = run.project_dir, run.number
+    run.head_file = write_head(project_dir, number, head_arrays(run.model))
+    run.support_fp = support_fingerprint(
+        run.extractor.fingerprint, dict(zip(run.support_ids, run.support_classes, strict=True))
+    )
+    card = learn_card(run)
+    write_card(project_dir, number, card, run.support_ids)
+    write_answers(project_dir, number, dict(run.guesses))
+    ordered = useful_order(
+        run.ids, run.targets, run.vectors, run.predictions, run.entries, run.by_image, number
+    )
+    write_order(project_dir, number, ordered)
+    written = 0
+    if writes_suggestions(project_dir, run.annotation_type, number):
+        pairs = suggestions_of(run.guesses, run.context)
+        written = run.labels.suggest_many(run.project_id, pairs, annotation_type=run.annotation_type)
+    return learn_result(run, card, written)
+
+
 def learn_steps(
     images: Images,
     labels: Labels,
@@ -415,103 +530,13 @@ def learn_steps(
     Raises:
         NotEnoughExamples: if fewer than two classes have two examples that are embedded.
     """
-    started = time.monotonic()
-    project_dir = images.projects.path_of(project_id)
-    store = EmbeddingStore(images.projects.workspace.root, extractor.fingerprint)
-    support = labels.support(project_id, annotation_type=annotation_type)
-    support_ids, vectors = store.load(list(support))
-    support_classes = [support[image_id] for image_id in support_ids]
-    counts = Counter(support_classes)
-    ready = sum(1 for count in counts.values() if count >= MIN_PER_CLASS)
-    if ready < MIN_CLASSES:
-        raise NotEnoughExamples(ready, MIN_CLASSES, MIN_PER_CLASS)
-    log.write(step=LEARNING, support={"images": len(support_ids)})
-    model = fit(vectors, support_classes, head)
-    _, page = labels.list_images(project_id, "all", 0, EVERYTHING, annotation_type=annotation_type)
-    entries = {record.id: entry for record, entry in page}
-    todo = [image_id for image_id, entry in entries.items() if entry is None or entry.class_id is None]
-    ids, targets = store.load(todo)
-    predictions = (
-        model.predict(targets) if ids else model.predict(np.zeros((0, vectors.shape[1]), np.float32))
-    )
-    log.write(step=MEASURING)
-    stored = load_groups(project_dir)
-    by_image = {} if stored is None else stored.by_image
-    reference_total = sum(1 for entry in entries.values() if entry is not None and entry.in_evaluation)
-    measured = measure_model(model, predictions, ids, entries, by_image, reference_total)
-    if context.cancelled():
+    run = LearnRun(images, labels, project_id, annotation_type, extractor, head, family, context, log)
+    read_examples(run)
+    predict_unlabelled(run)
+    if not measure_head(run):
         return {"cancelled": True}
-    # images whose suggestion skips a class a person rejected (never one kept to measure: a count of those
-    # would tell which images are in the reference)
-    rejections = sum(
-        1
-        for image_id in ids
-        if (entry := entries.get(image_id)) is not None and entry.rejected and not entry.in_evaluation
-    )
-    log.write(step=WRITING)
-    number = reserve_number(project_dir)
-    guesses = [
-        (image_id, guess_of(row, predictions, support_ids, support_classes, number, context.job_id))
-        for row, image_id in enumerate(ids)
-    ]
-    # the levels a person will see: after the rejections and their cap (the same count as the Label list)
-    levels = shown_level_counts(
-        dict(guesses), {image_id: entry.rejected for image_id, entry in entries.items() if entry is not None}
-    )
-    head_file = write_head(project_dir, number, head_arrays(model))
-    per_class = {name: int(counts.get(name, 0)) for name in sorted(counts)}
-    card: JsonObject = {
-        "type": annotation_type,
-        "family": family.id,
-        "family_version": family.version,
-        "approach": MEMORY,
-        "artefact": {"kind": "head", "files": [HEAD_FILE], "bytes": head_file.stat().st_size},
-        "created": utc_now(),
-        "job": context.job_id,
-        "extractor": {
-            "fingerprint": extractor.fingerprint,
-            "component": extractor.component.id,
-            "variant": extractor.variant.id,
-            "size": extractor.size,
-            "views": extractor.views,
-        },
-        "head": model.describe(),
-        "support": {
-            "n": len(support_ids),
-            "per_class": per_class,
-            "fingerprint": support_fingerprint(
-                extractor.fingerprint, dict(zip(support_ids, support_classes, strict=True))
-            ),
-        },
-        "suggested": {"n": len(ids), **{level: levels.get(level, 0) for level in LEVELS}},
-        "rejections": rejections,
-        "measure": measured,
-        "seconds": round(time.monotonic() - started, 2),
-    }
-    write_card(project_dir, number, card, support_ids)
-    write_answers(project_dir, number, dict(guesses))
-    ordered = useful_order(ids, targets, vectors, predictions, entries, by_image, number)
-    write_order(project_dir, number, ordered)
-    written = 0
-    if writes_suggestions(project_dir, annotation_type, number):
-        written = labels.suggest_many(
-            project_id, suggestions_of(guesses, context), annotation_type=annotation_type
-        )
-    return {
-        "cancelled": False,
-        "model": number,
-        "type": annotation_type,
-        "family": family.id,
-        "head": model.head,
-        "support": len(support_ids),
-        "per_class": per_class,
-        "suggested": written,
-        "levels": {level: levels.get(level, 0) for level in LEVELS},
-        "dont_know": levels.get(DONT_KNOW, 0),
-        "measure": measured,
-        "extractor_fp": extractor.fingerprint,
-        "seconds": round(time.monotonic() - started, 2),
-    }
+    make_guesses(run)
+    return write_version(run)
 
 
 def chain_learn(

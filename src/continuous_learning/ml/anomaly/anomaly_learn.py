@@ -38,7 +38,6 @@ above the threshold (bank hygiene: a defect labelled Normal widens the bank).
 """
 
 import shutil
-import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from functools import partial
@@ -64,6 +63,7 @@ from continuous_learning.ml.anomaly.anomaly_choice import (
     component_spec,
 )
 from continuous_learning.ml.anomaly.anomaly_parts import BY_PART, leave_out_groups, part_groups
+from continuous_learning.ml.anomaly.anomaly_run import AnomalyRun, learn_card, learn_result
 from continuous_learning.ml.anomaly.anomaly_scores import (
     BANK_FILE,
     MAPS_FOLDER,
@@ -88,10 +88,8 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.runner import Limits, run_worker
-from continuous_learning.ml.detection.detect_card import licences_of
-from continuous_learning.ml.detection.finetune_choice import data_fingerprint, worker_spec
+from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
-from continuous_learning.ml.embeddings.heads import LEVELS
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import (
     IMAGES_UNIT,
@@ -331,6 +329,187 @@ def run_learn(
     return result
 
 
+def read_examples(run: AnomalyRun) -> None:
+    """Read the labelled examples, the groups of the Normal images and the images nobody labelled.
+
+    Args:
+        run: the state; it gets the support, the Normal images, the groups and the images to predict.
+
+    Raises:
+        NotEnoughNormal: if too few images are labelled Normal.
+    """
+    images, project_id = run.images, run.project_id
+    run.project = images.projects.get(project_id)
+    run.normal = normal_class(run.project, run.annotation_type)
+    run.support = run.labels.support(project_id, annotation_type=run.annotation_type)
+    run.normal_ids = [image_id for image_id, class_id in run.support.items() if class_id == run.normal]
+    run.defects = {image_id: class_id for image_id, class_id in run.support.items() if class_id != run.normal}
+    if len(run.normal_ids) < minimum_normal(run.choice.family):
+        raise NotEnoughNormal(len(run.normal_ids), minimum_normal(run.choice.family))
+    run.records = images.load(project_id)
+    found = load_groups(run.project_dir)
+    run.near = {} if found is None else found.by_image
+    folders = {i: run.records[i].group for i in run.normal_ids if i in run.records}
+    run.groups, run.left_out = leave_out_groups(run.normal_ids, folders, run.near)
+    run.entries = open_entries(run.labels, project_id, run.annotation_type)
+    run.todo = [i for i, entry in run.entries.items() if entry is None or entry.class_id is None]
+
+
+def fetch_component(run: AnomalyRun) -> bool:
+    """Download the weights of the component and its extras and make the component spec.
+
+    Args:
+        run: the state; it gets the component spec.
+
+    Returns:
+        False when the person cancelled the download.
+    """
+    choice, context = run.choice, run.context
+    try:
+        weights = ensure_weights(
+            run.root,
+            choice.component,
+            choice.component_variant,
+            run.consent,
+            context.progress,
+            context.cancelled,
+        )
+        extra_files = {}
+        for extra, extra_variant in choice.extras:
+            found_file = ensure_weights(
+                run.root, extra, extra_variant, run.consent, context.progress, context.cancelled
+            )
+            if found_file is not None:
+                extra_files[extra.id] = found_file
+    except DownloadCancelled:
+        return False
+    run.component = component_spec(weights, choice, extra_files)
+    return True
+
+
+def score_images(run: AnomalyRun) -> bool:
+    """Learn the bank, then score the images nobody labelled and the defect images.
+
+    Args:
+        run: the state; it gets the leave-out scores, the vectors and the scores.
+
+    Returns:
+        False when the job was cancelled.
+    """
+    run.log.write(step=LEARNING)
+    items = items_of(run.images, run.project_id, run.normal_ids)
+    bank_items = [{**item, "group": run.groups[str(item["id"])]} for item in items]
+    ask = (run.python, run.choice, "fit", run.component)
+    fitted = worker_op(*ask, {"images": bank_items}, run.folder, run.context, run.limits)
+    if fitted is None:
+        return False
+    run.fitted = fitted
+    run.out = run.folder / OUT
+    run.leave_one_out = read_scores(run.out, "normal_scores.npy", "normal_ids.json")
+    run.vectors = read_vectors(run.out, NORMAL_VECTORS_FILE, bank_ids(run.out))
+    run.log.write(step=MEASURING)
+    inputs: JsonObject = {
+        "images": items_of(run.images, run.project_id, [*run.todo, *run.defects]),
+        "bank": str(run.out / BANK_FILE),
+    }
+    ask = (run.python, run.choice, "predict", run.component)
+    if worker_op(*ask, inputs, run.folder, run.context, run.limits) is None:
+        return False
+    run.scores = read_scores(run.out, "image_scores.npy", "ids.json")
+    run.vectors.update(read_vectors(run.out, VECTORS_FILE, list(run.scores)))
+    return True
+
+
+def calibrate_and_measure(run: AnomalyRun) -> None:
+    """Choose the threshold and the levels and measure the images kept to measure.
+
+    Args:
+        run: the state; it gets the images to predict, the levels, the threshold and the measure.
+    """
+    scores, entries = run.scores, run.entries
+    run.to_predict = [
+        image_id for image_id in run.todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
+    ]
+    run.levels = calibrate_levels(
+        list(run.leave_one_out.values()),
+        [scores[image_id] for image_id in run.defects if image_id in scores],
+        [scores[image_id] for image_id in run.to_predict],
+    )
+    run.threshold = run.levels.threshold.value
+    run.measured_ids = kept_ids(entries, run.todo, scores)
+    folders = {i: run.records[i].group for i in run.measured_ids if i in run.records}
+    parts = part_groups(run.measured_ids, folders, run.near, run.left_out == BY_PART)
+    run.measured = measure_kept(entries, run.measured_ids, scores, run.normal, parts, run.threshold)
+
+
+def make_guesses(run: AnomalyRun) -> None:
+    """Reserve the number of the version, write its bank and maps and make the suggestions.
+
+    Args:
+        run: the state; it gets the number, the folder of the version and the suggestions.
+    """
+    run.log.write(step=WRITING)
+    run.number = reserve_number(run.project_dir)
+    run.target = version_dir(run.project_dir, run.number)
+    shutil.copyfile(run.out / BANK_FILE, run.target / BANK_FILE)
+    run.suggested_ids = [] if run.threshold is None else run.to_predict
+    run.defect_classes = [
+        item.id for item in run.project.classes_of(run.annotation_type) if not item.reserved
+    ]
+    many = len(run.defect_classes) > 1
+    nearest = nearest_defects(run.vectors, run.suggested_ids, run.defects) if many else {}
+    run.guesses = [
+        (
+            image_id,
+            guess_of(
+                run.scores[image_id],
+                run.levels,
+                run.normal,
+                defect_class_of(image_id, run.defect_classes, nearest),
+                run.number,
+                run.context.job_id,
+            ),
+        )
+        for image_id in run.suggested_ids
+    ]
+    keep_maps(run.out, run.target, run.suggested_ids)
+    run.rejected = {
+        image_id: side_rejections(entry.rejected, run.defect_classes)
+        for image_id, entry in run.entries.items()
+        if entry is not None and entry.rejected
+    }
+    run.counts = shown_level_counts(dict(run.guesses), run.rejected)
+
+
+def write_version(run: AnomalyRun) -> JsonObject:
+    """Write the card, the answers, the reference scores, the order and the suggestions of the version.
+
+    Args:
+        run: the state, after the suggestions were made.
+
+    Returns:
+        The result of the job.
+    """
+    card = learn_card(run)
+    project_dir, number, guesses = run.project_dir, run.number, dict(run.guesses)
+    write_card(project_dir, number, card, list(run.support))
+    write_answers(project_dir, number, guesses)
+    write_reference_scores(project_dir, number, {i: run.scores[i] for i in run.measured_ids})
+    if WRITES_ORDER:
+        pair = (run.normal_ids, list(run.defects))
+        ordered = order_of(
+            run.to_predict, run.scores, guesses, run.levels, run.vectors, pair, run.near, number
+        )
+        if ordered:
+            write_order(project_dir, number, ordered)
+    written = 0
+    if writes_suggestions(project_dir, run.annotation_type, number):
+        written = run.labels.suggest_many(
+            run.project_id, iter(run.guesses), annotation_type=run.annotation_type
+        )
+    return learn_result(run, card, written)
+
+
 def learn_steps(
     images: Images,
     labels: Labels,
@@ -366,160 +545,15 @@ def learn_steps(
     Raises:
         NotEnoughNormal: if no image is labelled Normal.
     """
-    started = time.monotonic()
-    root = images.projects.workspace.root
-    project_dir = images.projects.path_of(project_id)
-    project = images.projects.get(project_id)
-    normal = normal_class(project, annotation_type)
-    support = labels.support(project_id, annotation_type=annotation_type)
-    normal_ids = [image_id for image_id, class_id in support.items() if class_id == normal]
-    defects = {image_id: class_id for image_id, class_id in support.items() if class_id != normal}
-    if len(normal_ids) < minimum_normal(choice.family):
-        raise NotEnoughNormal(len(normal_ids), minimum_normal(choice.family))
-    records = images.load(project_id)
-    found = load_groups(project_dir)
-    near = {} if found is None else found.by_image
-    folders = {image_id: records[image_id].group for image_id in normal_ids if image_id in records}
-    groups, left_out = leave_out_groups(normal_ids, folders, near)
-    entries = open_entries(labels, project_id, annotation_type)
-    todo = [image_id for image_id, entry in entries.items() if entry is None or entry.class_id is None]
-    try:
-        weights = ensure_weights(
-            root, choice.component, choice.component_variant, consent, context.progress, context.cancelled
-        )
-        extra_files = {}
-        for extra, extra_variant in choice.extras:
-            found_file = ensure_weights(
-                root, extra, extra_variant, consent, context.progress, context.cancelled
-            )
-            if found_file is not None:
-                extra_files[extra.id] = found_file
-    except DownloadCancelled:
-        return {"cancelled": True}
-    component = component_spec(weights, choice, extra_files)
-    log.write(step=LEARNING)
-    bank_items = [
-        {**item, "group": groups[str(item["id"])]} for item in items_of(images, project_id, normal_ids)
-    ]
-    fitted = worker_op(python, choice, "fit", component, {"images": bank_items}, folder, context, limits)
-    if fitted is None:
-        return {"cancelled": True}
-    out = folder / OUT
-    leave_one_out = read_scores(out, "normal_scores.npy", "normal_ids.json")
-    vectors = read_vectors(out, NORMAL_VECTORS_FILE, bank_ids(out))
-    log.write(step=MEASURING)
-    inputs: JsonObject = {
-        "images": items_of(images, project_id, [*todo, *defects]),
-        "bank": str(out / BANK_FILE),
-    }
-    if worker_op(python, choice, "predict", component, inputs, folder, context, limits) is None:
-        return {"cancelled": True}
-    scores = read_scores(out, "image_scores.npy", "ids.json")
-    vectors.update(read_vectors(out, VECTORS_FILE, list(scores)))
-    to_predict = [
-        image_id for image_id in todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
-    ]
-    levels = calibrate_levels(
-        list(leave_one_out.values()),
-        [scores[image_id] for image_id in defects if image_id in scores],
-        [scores[image_id] for image_id in to_predict],
+    run = AnomalyRun(
+        images, labels, python, project_id, annotation_type, choice, limits, context, consent, log, folder
     )
-    threshold = levels.threshold.value
-    measured_ids = kept_ids(entries, todo, scores)
-    measure_folders = {image_id: records[image_id].group for image_id in measured_ids if image_id in records}
-    parts = part_groups(measured_ids, measure_folders, near, left_out == BY_PART)
-    measured = measure_kept(entries, measured_ids, scores, normal, parts, threshold)
-    log.write(step=WRITING)
-    number = reserve_number(project_dir)
-    target = version_dir(project_dir, number)
-    shutil.copyfile(out / BANK_FILE, target / BANK_FILE)
-    suggested_ids = [] if threshold is None else to_predict
-    defect_classes = [item.id for item in project.classes_of(annotation_type) if not item.reserved]
-    nearest = nearest_defects(vectors, suggested_ids, defects) if len(defect_classes) > 1 else {}
-    guesses = [
-        (
-            image_id,
-            guess_of(
-                scores[image_id],
-                levels,
-                normal,
-                defect_class_of(image_id, defect_classes, nearest),
-                number,
-                context.job_id,
-            ),
-        )
-        for image_id in suggested_ids
-    ]
-    keep_maps(out, target, suggested_ids)
-    rejected = {
-        image_id: side_rejections(entry.rejected, defect_classes)
-        for image_id, entry in entries.items()
-        if entry is not None and entry.rejected
-    }
-    counts = shown_level_counts(dict(guesses), rejected)
-    licences, research_only = licences_of(choice.family)
-    per_class = {name: int(count) for name, count in sorted(Counter(support.values()).items())}
-    card: JsonObject = {
-        "type": annotation_type,
-        "family": choice.family.id,
-        "family_version": choice.family.version,
-        "approach": choice.family.approach,
-        "created": utc_now(),
-        "job": context.job_id,
-        "variant": choice.variant["id"],
-        "params": choice.params,
-        "artefact": {"kind": "bank", "files": [BANK_FILE], "bytes": (target / BANK_FILE).stat().st_size},
-        "support": {
-            "n": len(support),
-            "per_class": per_class,
-            "normal": len(normal_ids),
-            "defect": len(defects),
-            "fingerprint": data_fingerprint(choice.family.id, str(choice.variant["id"]), support),
-        },
-        "bank": {
-            "normal_images": int(fitted.get("normal_images") or 0),
-            "grid": fitted.get("grid"),
-            "foreground_mask": bool(fitted.get("foreground_mask")),
-            "left_out": left_out,
-            "groups": len(set(groups.values())),
-        },
-        "levels": levels.to_json(),
-        "normal_above_threshold": sorted(
-            image_id
-            for image_id, value in leave_one_out.items()
-            if threshold is not None and value > threshold
-        ),
-        "suggested": {"n": len(guesses), **{level: counts.get(level, 0) for level in LEVELS}},
-        "rejections": sum(1 for image_id in suggested_ids if rejected.get(image_id)),
-        "measure": measured,
-        "env": {"device": choice.device},
-        "licences": licences,
-        "research_only": research_only,
-        "seconds": round(time.monotonic() - started, 2),
-    }
-    write_card(project_dir, number, card, list(support))
-    write_answers(project_dir, number, dict(guesses))
-    write_reference_scores(project_dir, number, {image_id: scores[image_id] for image_id in measured_ids})
-    if WRITES_ORDER:
-        ordered = order_of(
-            to_predict, scores, dict(guesses), levels, vectors, (normal_ids, list(defects)), near, number
-        )
-        if ordered:
-            write_order(project_dir, number, ordered)
-    written = 0
-    if writes_suggestions(project_dir, annotation_type, number):
-        written = labels.suggest_many(project_id, iter(guesses), annotation_type=annotation_type)
-    return {
-        "cancelled": False,
-        "model": number,
-        "type": annotation_type,
-        "family": choice.family.id,
-        "support": len(support),
-        "levels": {level: counts.get(level, 0) for level in LEVELS},
-        "suggested": written,
-        "measure": measured,
-        "seconds": card["seconds"],
-    }
+    read_examples(run)
+    if not fetch_component(run) or not score_images(run):
+        return {"cancelled": True}
+    calibrate_and_measure(run)
+    make_guesses(run)
+    return write_version(run)
 
 
 def kept_ids(

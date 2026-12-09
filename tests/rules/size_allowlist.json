@@ -3,10 +3,7 @@
     "ml/workers/det_finetune.py"
   ],
   "function": [
-    "ml/anomaly/anomaly_learn.py::learn_steps",
     "ml/core/bench.py::run_interactive_bench",
-    "ml/learning/learn.py::learn_steps",
-    "ml/segmentation/segment.py::run_train",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",
     "web/static/js/components/box-batch.js::openBoxBatch",
     "web/static/js/components/box-errors.js::createBoxErrors",

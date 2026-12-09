@@ -2,8 +2,9 @@
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -15,6 +16,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.core.train_run import TrainRun
 from continuous_learning.ml.detection.box_data import (
     BoxSupport,
 )
@@ -570,3 +572,26 @@ def measure_baseline(
     prior = position_prior(lines, list(reading.classes))
     write_prior(reading.folder, reference_images(entries), reading.classes, prior)
     return measure_reference(reading, output, entries, groups, 0.0)
+
+
+@dataclass
+class SegmentRun(TrainRun):
+    """The state of a segmentation training: what the shared run keeps, and what only masks need.
+
+    Attributes:
+        source: the detection version the masks derive from, or None when the family trains.
+        reading: how the worker's files are read (output, classes and thresholds).
+        cache: the patch cache folder, or None.
+        live: whether the version writes the suggestions (no version was made current).
+        baseline: the measure of the baseline of regions, or None.
+        levels: how many answers are in each level.
+        target: the weights folder of the version.
+    """
+
+    source: Source | None = field(init=False, default=None)
+    reading: Reading = field(init=False)
+    cache: Path | None = field(init=False, default=None)
+    live: bool = field(init=False, default=False)
+    baseline: Any = field(init=False, default=None)
+    levels: dict[str, int] = field(init=False)
+    target: Path = field(init=False)
