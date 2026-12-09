@@ -6,9 +6,6 @@ from functools import partial
 from continuous_learning.core.errors_labels import InvalidProvenance, InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.media.image_records import ImageRecord
-from continuous_learning.labeling.boxes.box_review import (
-    BoxBlock,
-)
 from continuous_learning.labeling.boxes.box_status import STATUSES
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
@@ -33,6 +30,7 @@ from continuous_learning.labeling.classes.reserve import NO_CLASS
 from continuous_learning.labeling.classes.review import (
     shows_suggestion,
 )
+from continuous_learning.labeling.review import AnswerBlock
 from continuous_learning.labeling.shapes.shapes import (
     SHAPE_KINDS,
     mask_paths,
@@ -354,7 +352,7 @@ def clean_source(source: str) -> str:
     return source
 
 
-def box_block(record: LabelRecord) -> BoxBlock:
+def box_block(record: LabelRecord) -> AnswerBlock:
     """Give what a review of boxes reads from the label of an image.
 
     Args:
@@ -363,6 +361,6 @@ def box_block(record: LabelRecord) -> BoxBlock:
     Returns:
         Its objects, suggestions, rejected suggestions, absent classes and ``complete`` mark.
     """
-    return BoxBlock(
+    return AnswerBlock(
         record.objects, record.suggestions, record.rejected_suggestions, record.absent, record.complete
     )
