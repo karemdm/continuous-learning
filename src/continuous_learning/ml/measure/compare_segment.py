@@ -77,7 +77,6 @@ from continuous_learning.ml.measure.measure_regions import (
     reference_from_objects,
     scores,
 )
-from continuous_learning.ml.models import version_dir
 from continuous_learning.ml.segment_measure import (
     INSTANCES,
     MAPS_FOLDER,
@@ -88,6 +87,7 @@ from continuous_learning.ml.segment_measure import (
     read_map,
     read_matches,
 )
+from continuous_learning.ml.versions.models import version_dir
 
 IOU = 0.5
 METHOD = 1  # changes when the numbers of a comparison change

@@ -1,24 +1,15 @@
 """The errors of a version: what it got wrong on the images kept to measure."""
 
-from functools import partial
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 
 from continuous_learning.labeling.classes.filters import ensure_box_type
-from continuous_learning.ml.detection import detect_measure
-from continuous_learning.ml.detection.box_errors import errors_page
-from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
-from continuous_learning.ml.detection.finetune import version_card
-from continuous_learning.ml.measure.compare_boxes import saved_threshold
-from continuous_learning.ml.versions import (
-    read_answers,
-    record_reference_look,
-)
+from continuous_learning.ml.versions.version_errors import image_errors as errors_of_image
+from continuous_learning.ml.versions.version_errors import model_errors as errors_of_version
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.models.models_api import read_view
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -71,23 +62,18 @@ def model_errors(
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    card = version_card(project_dir, annotation_type, number)
-    saved = saved_threshold(card)
-    looking = saved if threshold is None else max(saved, threshold)
-    key = (
-        str(project_dir),
+    return errors_of_version(
+        labels,
+        project_id,
         annotation_type,
         number,
-        fingerprint(project_dir, number, labels.evaluation_stamps(project_id, annotation_type)),
+        threshold,
+        class_id or (),
+        kind or (),
+        sort,
+        offset,
+        limit,
     )
-
-    view = CACHE.get(key, partial(read_view, labels, project_id, annotation_type, number))
-    page = errors_page(
-        view.images, view.levels, looking, class_id or (), kind or (), sort, offset, limit, view.matches
-    )
-    looked = record_reference_look(project_dir, number)
-    return {**page, "threshold": looking, "saved_threshold": saved, "looked": looked}
 
 
 @router.get(TYPE_PATH + "/models/{number}/image-errors/{image_id}")
@@ -117,9 +103,4 @@ def image_errors(
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    card = version_card(project_dir, annotation_type, number)
-    saved = saved_threshold(card)
-    answers = read_answers(project_dir, number) or {}
-    row = detect_measure.image_errors(labels, project_id, annotation_type, image_id, answers, saved)
-    return {"available": row is not None, "saved_threshold": saved, "image": row}
+    return errors_of_image(labels, project_id, annotation_type, number, image_id)

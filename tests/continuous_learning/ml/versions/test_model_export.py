@@ -13,13 +13,13 @@ from continuous_learning.core.errors_ml import (
     ModelNotExportable,
     WeightsConsentRequired,
 )
-from continuous_learning.ml import model_export as me
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import finetune as ft
 from continuous_learning.ml.embeddings.heads import fit, head_arrays
-from continuous_learning.ml.models import HEAD_FILE, version_dir, write_card, write_head
 from continuous_learning.ml.runner import Limits
+from continuous_learning.ml.versions import model_export as me
+from continuous_learning.ml.versions.models import HEAD_FILE, version_dir, write_card, write_head
 
 WAIT = 60
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)

@@ -60,8 +60,8 @@ from continuous_learning.ml.detection.finetune_choice import FINETUNE, Choice, c
 from continuous_learning.ml.embeddings.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
-from continuous_learning.ml.models import HEAD_FILE, version_dir
 from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.versions.models import HEAD_FILE, version_dir
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 EXPORT = "ml_export_model"

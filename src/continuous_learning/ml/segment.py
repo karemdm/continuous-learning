@@ -105,14 +105,6 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.models import (
-    list_cards,
-    read_support,
-    reserve_number,
-    version_dir,
-    write_card,
-    write_measure,
-)
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
 from continuous_learning.ml.region_order import region_order
@@ -134,7 +126,15 @@ from continuous_learning.ml.segment_measure import (
     write_views,
 )
 from continuous_learning.ml.split import Split, split_support
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import (
+    list_cards,
+    read_support,
+    reserve_number,
+    version_dir,
+    write_card,
+    write_measure,
+)
+from continuous_learning.ml.versions.versions import (
     FINETUNE_RUN,
     TRAIN_ORIGIN,
     read_current,

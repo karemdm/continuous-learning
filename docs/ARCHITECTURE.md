@@ -859,9 +859,9 @@ last in import order. The order is not recomputed per label: the next learning w
 Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled
 (`answers.json`), the ids of the images it learned from (`support.json`, written with the card, so the card can say how many of them no longer exist after a delete: `support_missing` in `GET .../models`, null for a version made before the list was kept) and, for a fine-tuned one, its weights; `models/current.json` names the current version of
 each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
-examples writes the suggestions (`ml/versions.py`).
+examples writes the suggestions (`ml/versions/versions.py`).
 
-**Runs** (`models/runs/<job>.json`, `ml/versions.py`): every learning of a type writes its log from the start through
+**Runs** (`models/runs/<job>.json`, `ml/versions/versions.py`): every learning of a type writes its log from the start through
 `RunLog`, a learning from examples (`kind: memory`) and a training (`kind: finetune`, with its history per epoch):
 `seq` (per type, from 1, never reused), `origin` (`train`, or `rebuilt` for a version made before runs were kept,
 whose run is rebuilt from its card on the first `GET .../runs`, key `m<N>` when the card has no job), `state`, `step`,
@@ -955,8 +955,8 @@ mask mAP50; semantic mIoU; anomaly image AUROC (AUPRO informative). Fixed before
 - Changing the class set, merging (sum of columns) and deleting a class (needs a destination) are all tested.
 - First version: the verdict is informative only (the baseline is "no model").
 
-**Making a version current**: `POST .../models/{n}/current` (`ml/promote.py`, `make_current`) records the choice
-in `models/current.json` (`write_current` in `ml/versions.py`) and queues the job that writes its answers as
+**Making a version current**: `POST .../models/{n}/current` (`ml/versions/promote.py`, `make_current`) records the choice
+in `models/current.json` (`write_current` in `ml/versions/versions.py`) and queues the job that writes its answers as
 suggestions. **No code path does it by itself.** Choosing an earlier version again is the same call; nothing is
 deleted. A version can be deleted only if it is not the current one.
 

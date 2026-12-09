@@ -37,11 +37,11 @@ from continuous_learning.ml.detection.finetune import PREDICT, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.models import (
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.versions.models import (
     version_dir,
 )
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.versions import (
     read_current,
     writes_suggestions,
 )

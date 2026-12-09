@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
-from continuous_learning.ml.models import MEASURE_FILE, version_dir
-from continuous_learning.ml.versions import ANSWERS_FILE
+from continuous_learning.ml.versions.models import MEASURE_FILE, version_dir
+from continuous_learning.ml.versions.versions import ANSWERS_FILE
 
 KEPT = 8
 

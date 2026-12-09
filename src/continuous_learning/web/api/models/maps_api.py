@@ -8,8 +8,8 @@ from continuous_learning.core.errors_ml import NoAnomalyMap
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.ml.anomaly.anomaly import Threshold, map_values
 from continuous_learning.ml.anomaly.anomaly_scores import MAPS_FOLDER
-from continuous_learning.ml.models import read_card, version_dir
-from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.ml.versions.models import read_card, version_dir
+from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.web.api.labels.labels_api import LabelsDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH

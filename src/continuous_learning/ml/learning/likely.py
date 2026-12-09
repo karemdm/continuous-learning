@@ -4,7 +4,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.models import read_card
+from continuous_learning.ml.versions.models import read_card
 
 
 def likely_calibration(project_dir: Path, number: int | None) -> JsonObject | None:

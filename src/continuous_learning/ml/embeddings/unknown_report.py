@@ -18,8 +18,8 @@ from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.unknown import batch_shares, cluster_id, cluster_unknown
-from continuous_learning.ml.models import read_card
-from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.ml.versions.models import read_card
+from continuous_learning.ml.versions.versions import suggesting_version
 
 FORMAT_VERSION = 1
 IGNORED_FILE = "unknown_ignored.json"

@@ -7,9 +7,9 @@ import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.detection import finetune as ft
-from continuous_learning.ml.models import list_cards, version_dir
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers
+from continuous_learning.ml.versions.models import list_cards, version_dir
+from continuous_learning.ml.versions.versions import list_runs, read_answers
 
 WAIT = 60
 

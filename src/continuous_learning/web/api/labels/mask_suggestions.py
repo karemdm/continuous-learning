@@ -20,7 +20,7 @@ from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png
 from continuous_learning.labeling.shapes.mask_review import KINDS, standing_mask_rejections
-from continuous_learning.ml.models import read_card
+from continuous_learning.ml.versions.models import read_card
 
 
 class MaskSuggestionOut(BaseModel):

@@ -38,9 +38,9 @@ from continuous_learning.ml.learning.learn import (
     support_fingerprint,
 )
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
-from continuous_learning.ml.models import HEAD_FILE, card_path, list_cards, version_dir
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
+from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, version_dir
+from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

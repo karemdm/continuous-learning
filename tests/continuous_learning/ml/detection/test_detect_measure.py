@@ -19,9 +19,9 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import detect, detect_measure
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import read_answers
+from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
+from continuous_learning.ml.versions.versions import read_answers
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

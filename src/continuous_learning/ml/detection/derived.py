@@ -30,8 +30,8 @@ from continuous_learning.ml.catalog.components import Component, Components, Var
 from continuous_learning.ml.catalog.families import Families, Family, check_ready
 from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.envs.devices import Probe
-from continuous_learning.ml.models import list_cards, version_dir
-from continuous_learning.ml.versions import read_current
+from continuous_learning.ml.versions.models import list_cards, version_dir
+from continuous_learning.ml.versions.versions import read_current
 from continuous_learning.projects.project_models import ANOMALY, SEGMENTATION, Project
 
 DERIVED = "derived"  # the approach of a family computed from the output of another functionality

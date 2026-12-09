@@ -1,28 +1,18 @@
 """Comparing two versions of a project, or a version with the reference."""
 
-from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 
-from continuous_learning.core.errors import AppError
-from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Scheduler
+from continuous_learning.core.scheduler import Job
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly_learn import normal_class
 from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.measure.compare import compare_versions
-from continuous_learning.ml.measure.compare_boxes_cache import (
-    BUDGET_SECONDS,
-    COMPARE_JOB,
-    box_sides,
-    compare_key,
-    read_cached,
-    run_compare,
-)
+from continuous_learning.ml.measure.compare_boxes_cache import compare_boxes_answer
 from continuous_learning.ml.measure.compare_segment import compare_segment
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.images.images_api import ImagesDep
@@ -76,8 +66,9 @@ def compare(
     groups = {} if found is None else found.by_image
     if annotation_type in BOX_TYPES:
         answer = compare_boxes_answer(labels, scheduler, project_id, annotation_type, a, b, groups)
-        if "job" in answer:
+        if isinstance(answer, Job):
             response.status_code = status.HTTP_202_ACCEPTED
+            return {"job": job_out(answer).model_dump()}
         return answer
     entries = open_entries(labels, project_id, annotation_type)
     if annotation_type in SHAPE_TYPES:
@@ -100,50 +91,3 @@ def compare(
         parts = part_groups(ids, folders, groups, by_part)
         return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)
-
-
-def compare_boxes_answer(
-    labels: Labels,
-    scheduler: Scheduler,
-    project_id: str,
-    annotation_type: str,
-    a: int,
-    b: int,
-    groups: dict[str, str],
-) -> dict[str, Any]:
-    """Answer a comparison of boxes from the cache, from a short job, or with the job still running.
-
-    Args:
-        labels: the label store.
-        scheduler: the job queue.
-        project_id: the project.
-        annotation_type: the annotation type of boxes.
-        a: the version compared against.
-        b: the version judged.
-        groups: image id to near-duplicate group.
-
-    Returns:
-        The comparison, or ``{job}`` while it runs (or after it was cancelled).
-
-    Raises:
-        AppError: the error the job ended with (``models_not_comparable`` and others).
-    """
-    project_dir = labels.projects.path_of(project_id)
-    box_sides(project_dir, annotation_type, a, b)
-    key = compare_key(
-        project_dir, annotation_type, a, b, labels.evaluation_stamps(project_id, annotation_type)
-    )
-    cached = read_cached(project_dir, a, b, key)
-    if cached is not None:
-        return cached
-    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
-    job = scheduler.find_active(COMPARE_JOB, project_id, params)
-    if job is None:
-        run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
-        job = scheduler.submit(COMPARE_JOB, run, project_id, params, lane=LIGHT)
-    job = scheduler.wait(job.id, BUDGET_SECONDS)
-    if job.state == FAILED:
-        raise AppError(job.error_code or "unknown", job.error_params)
-    if job.state == DONE and job.result is not None and "cancelled" not in job.result:
-        return job.result
-    return {"job": job_out(job).model_dump()}

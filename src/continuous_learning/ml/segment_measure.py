@@ -57,7 +57,7 @@ from continuous_learning.ml.measure.measure_regions import (
     measure_regions,
     reference_from_objects,
 )
-from continuous_learning.ml.models import version_dir
+from continuous_learning.ml.versions.models import version_dir
 
 FORMAT_VERSION = 1
 VIEWS_FILE = "measure_views.json"

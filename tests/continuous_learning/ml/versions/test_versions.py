@@ -3,8 +3,8 @@ import json
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.ml.models import reserve_number, write_card
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import reserve_number, write_card
+from continuous_learning.ml.versions.versions import (
     RunLog,
     best_of,
     current_path,
