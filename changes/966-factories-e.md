@@ -1,0 +1,1 @@
+- The shape list, Train panel, task list and model picker are built from one state object and module functions.

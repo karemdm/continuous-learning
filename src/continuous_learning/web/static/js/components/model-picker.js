@@ -197,6 +197,364 @@ export function networkFacts(family) {
 }
 
 /**
+ * Tell if a network is preferred: a derived one when the project can derive a model.
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the network.
+ * @returns {boolean} true when it is preferred.
+ */
+function prefer(s, item) {
+  return item.approach === "derived" && s.state?.derived?.available === true;
+}
+
+/**
+ * Give why a network cannot be chosen now, or null (the reason of the rows).
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the network.
+ * @returns {string|null} the sentence.
+ */
+function reasonOf(s, item) {
+  return familyReason(item, s.state, true);
+}
+
+/**
+ * Give the network recommended among some networks for the kind of device.
+ * @param {Object} s - the state of the picker.
+ * @param {Array<Object>} members - the networks.
+ * @returns {Object|null} the network.
+ */
+function recommendedOf(s, members) {
+  return recommendedNetwork(members, (item) => reasonOf(s, item), s.kind, (item) => prefer(s, item));
+}
+
+/**
+ * Build the state of the picker: the options, the choice, and the elements.
+ * @param {Object} options - how it works (see `createModelPicker`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const list = sortFamilies(offered(options.families, options.type), options.state);
+  const s = { ...options, list, kind: options.kind, way: "all", placing: false, form: null, numbers: stepNumbers(), grouped: shouldGroup(list) };
+  s.asked = readChoice(options.query, list);
+  const wanted = list.find((item) => item.id === s.asked.network && reasonOf(s, item) === null) ?? null;
+  s.family = wanted ?? recommendedOf(s, list);
+  s.group = s.family ? groupOf(s.family) : (list[0] ? groupOf(list[0]) : null);
+  s.variant = s.family ? defaultsFor(s.family, s.kind).variant : "";
+  s.summary = el("p", { class: "picker-summary" });
+  s.said = el("span", { class: "sr-only", "aria-live": "polite" });
+  s.reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(s, s.family?.id ?? null, true) });
+  s.stepFamily = el("div", { class: "picker-step" });
+  s.stepSize = el("div", { class: "picker-step" });
+  s.stepParams = el("div", { class: "picker-step" });
+  s.element = el("div", { class: "picker" }, el("div", { class: "picker-top" }, s.summary, s.said, s.reset), s.stepFamily, s.stepSize, s.stepParams);
+  return s;
+}
+
+/**
+ * Make a numbered heading of a step.
+ * @param {number} number - the step number.
+ * @param {string} key - the text key of its title.
+ * @param {string} id - the id of the heading.
+ * @returns {HTMLElement} the heading.
+ */
+function heading(number, key, id) {
+  return el("h3", { class: "picker-heading", id }, el("span", { class: "picker-number", "aria-hidden": "true", text: String(number) }), el("span", { text: t(key) }));
+}
+
+/**
+ * Draw one row of the family step.
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the family.
+ * @returns {HTMLElement} the row.
+ */
+function familyRow(s, item) {
+  const reason = reasonOf(s, item);
+  const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-labelledby": `pick-family-${item.id}-name`, "aria-describedby": `pick-family-${item.id}-text` });
+  input.checked = s.family?.id === item.id;
+  input.addEventListener("change", () => choose(s, item.id, true));
+  return el("label", { class: "pick-row", for: input.id }, input, familyBody(s, item, reason));
+}
+
+/**
+ * Draw the name of a family card; an installed family whose extra can be removed has its "more" menu next to it.
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the family.
+ * @returns {HTMLElement} the name, or the name and the menu.
+ */
+function familyName(s, item) {
+  const name = el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) });
+  return item.can_remove ? el("span", { class: "pick-head" }, name, createRemoveMenu({ family: item, families: s.families, onRemoved: s.onInstalled, signal: s.signal })) : name;
+}
+
+/**
+ * Draw what a family card says: its name, at most two badges, one line about how it learns, one muted line of facts and
+ * the reason it cannot be chosen; the long description, the sizes, the cost and the advice are behind "Details".
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the family.
+ * @param {string|null} reason - why it cannot be chosen, or null.
+ * @returns {HTMLElement} the body of the row.
+ */
+function familyBody(s, item, reason) {
+  const advised = (item.id === s.state?.advice?.family && s.state.advice.recommended === true) || prefer(s, item);
+  const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, s.state));
+  return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(s, item), familyChips(item, s.kind, advised), el("span", { class: "muted pick-text", text: t(lineOf(item)) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled: s.onInstalled, signal: s.signal }) : null, details);
+}
+
+/**
+ * Move between the group chips with the arrow keys.
+ * @param {Object} s - the state of the picker.
+ * @param {Array<Object>} groups - the groups drawn.
+ * @param {number} index - the chip the key was pressed on.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onGroupKey(s, groups, index, event) {
+  const target = radioMove(groups.length, index, event.key);
+  if (target !== null) {
+    event.preventDefault();
+    chooseGroup(s, groups[target].id);
+    s.stepFamily.querySelector(`[data-group="${groups[target].id}"]`)?.focus();
+  }
+}
+
+/**
+ * Draw one chip of the group filter.
+ * @param {Object} s - the state of the picker.
+ * @param {Array<Object>} groups - the groups drawn.
+ * @param {Object|null} recommended - the network recommended among all.
+ * @param {Object} item - the group.
+ * @param {number} index - its place.
+ * @returns {HTMLElement} the chip.
+ */
+function groupChip(s, groups, recommended, item, index) {
+  const on = item.id === s.group;
+  const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: recommended && groupOf(recommended) === item.id ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})`, onclick: () => chooseGroup(s, item.id) });
+  card.addEventListener("keydown", (event) => onGroupKey(s, groups, index, event));
+  return card;
+}
+
+/**
+ * Draw the group filter of the family step in the grouped mode: one chip per group of networks (the recommended
+ * one marked), Domain last; the sentence of the chosen group is under the row. A group with nothing usable stays
+ * choosable so its reasons can be read.
+ * @param {Object} s - the state of the picker.
+ * @returns {HTMLElement|null} the filter and its sentence, or null when the networks are not grouped.
+ */
+function groupFilter(s) {
+  if (!s.grouped) {
+    return null;
+  }
+  const groups = groupNetworks(s.list, (item) => reasonOf(s, item));
+  const recommended = recommendedOf(s, s.list);
+  const buttons = groups.map((item, index) => groupChip(s, groups, recommended, item, index));
+  return el("div", { class: "group-filter" }, el("div", { class: "segmented way-filter", role: "radiogroup", "aria-label": t("ui.models.picker.group") }, ...buttons), el("p", { class: "muted group-when", text: t(`ui.models.group.${s.group}.when`) }));
+}
+
+/**
+ * Choose a group: its recommended network, else its first usable one, else its first.
+ * @param {Object} s - the state of the picker.
+ * @param {string} id - the group.
+ */
+function chooseGroup(s, id) {
+  s.group = id;
+  s.way = "all";
+  const members = s.list.filter((item) => groupOf(item) === id);
+  const pick = recommendedOf(s, members) ?? members[0] ?? null;
+  choose(s, pick?.id ?? null, true);
+}
+
+/**
+ * Show the networks of one way of learning.
+ * @param {Object} s - the state of the picker.
+ * @param {string} item - the way ("all", "memory" or "finetune").
+ */
+function chooseWay(s, item) {
+  s.way = item;
+  drawFamilies(s);
+}
+
+/**
+ * Draw the filter of the ways of learning, only when the group has networks of both ways.
+ * @param {Object} s - the state of the picker.
+ * @param {Array<Object>} members - the networks of the group.
+ * @returns {HTMLElement|null} the filter.
+ */
+function wayFilter(s, members) {
+  const fine = members.filter((item) => item.approach === FINETUNE).length;
+  if (fine === 0 || fine === members.length) {
+    return null;
+  }
+  const counts = { all: members.length, memory: members.length - fine, finetune: fine };
+  return el("div", { class: "segmented way-filter", role: "group", "aria-label": t("ui.models.picker.way") }, ...WAYS.map((item) => el("button", { type: "button", "aria-pressed": String(s.way === item), text: t(`ui.models.picker.way_${item}`, { n: counts[item] }), onclick: () => chooseWay(s, item) })));
+}
+
+/**
+ * Draw the family step in the grouped mode: the group filter, the filter of the ways and the rows of the group.
+ * @param {Object} s - the state of the picker.
+ */
+function drawGrouped(s) {
+  s.stepFamily.append(groupFilter(s));
+  const members = s.list.filter((item) => groupOf(item) === s.group);
+  const filter = wayFilter(s, members);
+  const shown = networksOfWay(members, filter ? s.way : "all");
+  if (filter) {
+    s.stepFamily.append(filter);
+  }
+  if (shown.length === 0) {
+    s.stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.no_way") }));
+    return;
+  }
+  s.stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...orderNetworks(shown, (item) => reasonOf(s, item), s.kind).map((item) => familyRow(s, item))));
+}
+
+/**
+ * Draw the family step: one radio row per family (of the chosen group in the grouped mode, through the filters of
+ * the group and of the ways of learning), or, when the functionality has only one network and it can be used, a line that
+ * names it.
+ * @param {Object} s - the state of the picker.
+ */
+function drawFamilies(s) {
+  s.stepFamily.replaceChildren(heading(s.numbers.family, "ui.models.step.family", "pick-family"));
+  if (s.grouped) {
+    drawGrouped(s);
+    return;
+  }
+  if (s.list.length === 0) {
+    s.stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
+    return;
+  }
+  const only = s.list.length === 1 ? s.list[0] : null;
+  if (only && reasonOf(s, only) === null) {
+    s.stepFamily.append(el("div", { class: "pick-only" }, el("p", { class: "pick-only-line", text: t("ui.models.picker.only_one", { name: localized(only.name), functionality: t(`ui.type.${s.type}.chip`) }) }), familyBody(s, only, null)));
+    return;
+  }
+  const rows = orderNetworks(s.list, (item) => reasonOf(s, item), s.kind);
+  s.stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...rows.map((item) => familyRow(s, item))));
+}
+
+/**
+ * Choose a size of the family.
+ * @param {Object} s - the state of the picker.
+ * @param {string} id - the variant.
+ */
+function chooseSize(s, id) {
+  s.variant = id;
+  drawSummary(s);
+  s.onChange();
+}
+
+/**
+ * Draw one row of the size step.
+ * @param {Object} s - the state of the picker.
+ * @param {Object} item - the variant of the family.
+ * @returns {HTMLElement} the row.
+ */
+function sizeRow(s, item) {
+  const input = el("input", { type: "radio", name: "pick-size", id: `pick-size-${item.id}`, value: item.id, "aria-labelledby": `pick-size-${item.id}-name` });
+  input.checked = s.variant === item.id;
+  input.addEventListener("change", () => chooseSize(s, item.id));
+  const recommended = defaultsFor(s.family, s.kind).variant === item.id;
+  const { title, partner } = splitSize(item.label);
+  const meta = partner ? t("ui.models.picker.size_with", { name: partner, millions: item.params_m }) : t("ui.models.picker.size_params", { millions: item.params_m });
+  return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-title" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: title }), recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended") })) : null), el("span", { class: "muted pick-meta", text: meta })));
+}
+
+/**
+ * Draw the summary line of the choice.
+ * @param {Object} s - the state of the picker.
+ */
+function drawSummary(s) {
+  const variantLabel = s.family?.variants.find((item) => item.id === s.variant)?.label;
+  const all = [[t(`ui.type.${s.type}.chip`), null], [s.grouped && s.group ? t(`ui.models.group.${s.group}.name`) : null, null], [s.family ? localized(s.family.name) : null, s.stepFamily], [variantLabel, s.stepSize]].filter(([text]) => Boolean(text));
+  const parts = all.slice(-2);
+  s.summary.title = all.map(([text]) => text).join(" › ");
+  const items = parts.flatMap(([text, step], index) => [index > 0 ? el("span", { class: "picker-sep", "aria-hidden": "true", text: "›" }) : null, step ? el("button", { type: "button", class: "btn btn-link picker-crumb", text, onclick: () => focusStep(step) }) : el("span", { class: "picker-crumb-text", text })]).filter(Boolean);
+  s.summary.replaceChildren(...items);
+  s.said.textContent = all.slice(1).map(([text]) => text).join(", ");
+  if (s.placing) {
+    s.onPlace({ group: s.grouped ? s.group : null, network: s.family?.id ?? null, size: s.variant || null });
+  }
+}
+
+/**
+ * Scroll to a step and move the focus to its heading.
+ * @param {HTMLElement} step - the step.
+ */
+function focusStep(step) {
+  const title = step.querySelector(".picker-heading");
+  if (title) {
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+    title.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/**
+ * Draw the size step of the family chosen.
+ * @param {Object} s - the state of the picker.
+ */
+function drawSizes(s) {
+  s.stepSize.replaceChildren(
+    heading(s.numbers.size, "ui.models.step.size", "pick-size"),
+    ...(s.family
+      ? [el("p", { class: "muted", text: t("ui.models.picker.size_hint") }), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...s.family.variants.map((item) => sizeRow(s, item)))]
+      : [el("p", { class: "muted", text: t("ui.models.picker.pick_family") })]),
+  );
+}
+
+/**
+ * Choose a family (the first choice, a click, or Reset) and draw the steps that depend on it.
+ * @param {Object} s - the state of the picker.
+ * @param {string|null} id - the family id.
+ * @param {boolean} defaults - take the defaults of the device (a new choice or Reset).
+ * @param {boolean} [keepForm=false] - keep the form of the parameters (the device changed, not the family).
+ * @param {boolean} [notify=true] - tell `onChange` (not at the first drawing, when the caller is still being built).
+ */
+function choose(s, id, defaults, keepForm = false, notify = true) {
+  s.family = s.list.find((item) => item.id === id) ?? null;
+  if (s.family) {
+    s.group = groupOf(s.family);
+  }
+  if (defaults && s.family) {
+    s.variant = defaultsFor(s.family, s.kind).variant;
+  }
+  drawFamilies(s);
+  drawSizes(s);
+  if (keepForm && s.form && s.family) {
+    s.form.reset(defaultsFor(s.family, s.kind).params);
+  } else {
+    s.form = s.family ? createParamForm({ schema: s.family.params, defaults: defaultsFor(s.family, s.kind).params, idPrefix: `param-${s.family.id}`, onChange: s.onChange }) : null;
+  }
+  s.stepParams.replaceChildren(heading(s.numbers.params, "ui.models.step.params", "pick-params"), s.form ? s.form.element : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
+  drawSummary(s);
+  if (notify) {
+    s.onChange();
+  }
+}
+
+/**
+ * Give the choice: the family, the size, the parameters that differ from the defaults, and the defaults.
+ * @param {Object} s - the state of the picker.
+ * @returns {{family: string|null, variant: string, params: Object, defaults: Object}} the choice.
+ */
+function choiceOf(s) {
+  const defaults = s.family ? defaultsFor(s.family, s.kind) : { variant: "", params: {} };
+  return { family: s.family?.id ?? null, variant: s.variant, params: s.form ? changedParams(s.form.values(), defaults.params) : {}, defaults: defaults.params };
+}
+
+/**
+ * Move the defaults to another kind of device, keeping the family when it can still be used.
+ * @param {Object} s - the state of the picker.
+ * @param {string} next - the kind of device.
+ */
+function setDevice(s, next) {
+  if (next === s.kind) {
+    return;
+  }
+  s.kind = next;
+  const keep = s.family && reasonOf(s, s.family) === null ? s.family : recommendedOf(s, s.list);
+  choose(s, keep?.id ?? s.family?.id ?? null, true, keep?.id === s.family?.id);
+}
+
+/**
  * Create the picker.
  * @param {Object} options - how it works.
  * @param {string} options.type - the annotation type worked on (its functionality is the one chosen).
@@ -215,282 +573,19 @@ export function networkFacts(family) {
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ type, families, state, kind: startKind, onChange, query = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
-  const list = sortFamilies(offered(families, type), state);
-  const prefer = (item) => item.approach === "derived" && state?.derived?.available === true;
-  const asked = readChoice(query, list);
-  let kind = startKind;
-  const wanted = list.find((item) => item.id === asked.network && familyReason(item, state, true) === null) ?? null;
-  let family = wanted ?? recommendedNetwork(list, (item) => familyReason(item, state, true), kind, prefer);
-  const grouped = shouldGroup(list);
-  let group = family ? groupOf(family) : (list[0] ? groupOf(list[0]) : null);
-  let way = "all";
-  let placing = false;  // the address follows the choice once the person changes it, not at the first drawing
-  let variant = family ? defaultsFor(family, kind).variant : "";
-  let form = null;
-  const numbers = stepNumbers();
-
-  const summary = el("p", { class: "picker-summary" });
-  const said = el("span", { class: "sr-only", "aria-live": "polite" });
-  const reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(family?.id ?? null, true) });
-  const top = el("div", { class: "picker-top" }, summary, said, reset);
-  const stepFamily = el("div", { class: "picker-step" });
-  const stepSize = el("div", { class: "picker-step" });
-  const stepParams = el("div", { class: "picker-step" });
-  const element = el("div", { class: "picker" }, top, stepFamily, stepSize, stepParams);
-
-  /**
-   * Make a numbered heading of a step.
-   * @param {number} number - the step number.
-   * @param {string} key - the text key of its title.
-   * @param {string} id - the id of the heading.
-   * @returns {HTMLElement} the heading.
-   */
-  function heading(number, key, id) {
-    return el("h3", { class: "picker-heading", id }, el("span", { class: "picker-number", "aria-hidden": "true", text: String(number) }), el("span", { text: t(key) }));
+export function createModelPicker({ type, families, state, kind, onChange, query = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
+  const s = createState({ type, families, state, kind, onChange, query, onPlace, onInstalled, signal });
+  choose(s, s.family?.id ?? null, true, false, false);
+  if (s.family && s.asked.size && s.family.id === s.asked.network) {
+    s.variant = s.asked.size;
+    choose(s, s.family.id, false, false, false);
   }
-
-  /**
-   * Draw one row of the family step.
-   * @param {Object} item - the family.
-   * @returns {HTMLElement} the row.
-   */
-  function familyRow(item) {
-    const reason = familyReason(item, state, true);
-    const input = el("input", { type: "radio", name: "pick-family", id: `pick-family-${item.id}`, value: item.id, disabled: reason !== null, "aria-labelledby": `pick-family-${item.id}-name`, "aria-describedby": `pick-family-${item.id}-text` });
-    input.checked = family?.id === item.id;
-    input.addEventListener("change", () => choose(item.id, true));
-    return el("label", { class: "pick-row", for: input.id }, input, familyBody(item, reason));
-  }
-
-  /**
-   * Draw the name of a family card; an installed family whose extra can be removed has its "more" menu next to it.
-   * @param {Object} item - the family.
-   * @returns {HTMLElement} the name, or the name and the menu.
-   */
-  function familyName(item) {
-    const name = el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) });
-    return item.can_remove ? el("span", { class: "pick-head" }, name, createRemoveMenu({ family: item, families, onRemoved: onInstalled, signal })) : name;
-  }
-
-  /**
-   * Draw what a family card says: its name, at most two badges, one line about how it learns, one muted line of facts and
-   * the reason it cannot be chosen; the long description, the sizes, the cost and the advice are behind "Details".
-   * @param {Object} item - the family.
-   * @param {string|null} reason - why it cannot be chosen, or null.
-   * @returns {HTMLElement} the body of the row.
-   */
-  function familyBody(item, reason) {
-    const advised = (item.id === state?.advice?.family && state.advice.recommended === true) || prefer(item);
-    const details = el("details", { class: "pick-details" }, el("summary", { text: t("ui.models.picker.details") }), el("p", { class: "muted", text: localized(item.summary) }), el("p", { class: "muted", text: networkFacts(item) }), adviceLine(item, state));
-    return el("span", { class: "pick-body", id: `pick-family-${item.id}-text` }, familyName(item), familyChips(item, kind, advised), el("span", { class: "muted pick-text", text: t(lineOf(item)) }), el("span", { class: "muted pick-meta", text: familyMeta(item) }), item.licence?.research_only && !reason ? el("span", { class: "pick-note", text: t("ui.models.picker.research_note") }) : null, reason ? el("span", { class: "pick-reason", text: reason }) : null, item.status === "needs_extra" ? createInstallBox({ family: item, onInstalled, signal }) : null, details);
-  }
-
-  /**
-   * Give why a network cannot be chosen now, or null (the reason of the rows).
-   * @param {Object} item - the network.
-   * @returns {string|null} the sentence.
-   */
-  function reasonOf(item) {
-    return familyReason(item, state, true);
-  }
-
-  /**
-   * Draw the group filter of the family step in the grouped mode: one chip per group of networks (the recommended
-   * one marked), Domain last; the sentence of the chosen group is under the row. A group with nothing usable stays
-   * choosable so its reasons can be read.
-   * @returns {HTMLElement|null} the filter and its sentence, or null when the networks are not grouped.
-   */
-  function groupFilter() {
-    if (!grouped) {
-      return null;
-    }
-    const groups = groupNetworks(list, reasonOf);
-    const recommended = recommendedNetwork(list, reasonOf, kind, prefer);
-    const buttons = groups.map((item, index) => {
-      const on = item.id === group;
-      const card = el("button", { type: "button", role: "radio", "data-group": item.id, "aria-checked": String(on), tabindex: on ? "0" : "-1", title: recommended && groupOf(recommended) === item.id ? t("ui.models.picker.recommended") : null, text: `${t(`ui.models.group.${item.id}.name`)} (${item.networks.length})`, onclick: () => chooseGroup(item.id) });
-      card.addEventListener("keydown", (event) => {
-        const target = radioMove(groups.length, index, event.key);
-        if (target !== null) {
-          event.preventDefault();
-          chooseGroup(groups[target].id);
-          stepFamily.querySelector(`[data-group="${groups[target].id}"]`)?.focus();
-        }
-      });
-      return card;
-    });
-    return el("div", { class: "group-filter" }, el("div", { class: "segmented way-filter", role: "radiogroup", "aria-label": t("ui.models.picker.group") }, ...buttons), el("p", { class: "muted group-when", text: t(`ui.models.group.${group}.when`) }));
-  }
-
-  /**
-   * Choose a group: its recommended network, else its first usable one, else its first.
-   * @param {string} id - the group.
-   */
-  function chooseGroup(id) {
-    group = id;
-    way = "all";
-    const members = list.filter((item) => groupOf(item) === id);
-    const pick = recommendedNetwork(members, reasonOf, kind, prefer) ?? members[0] ?? null;
-    choose(pick?.id ?? null, true);
-  }
-
-  /**
-   * Draw the filter of the ways of learning, only when the group has networks of both ways.
-   * @param {Array<Object>} members - the networks of the group.
-   * @returns {HTMLElement|null} the filter.
-   */
-  function wayFilter(members) {
-    const fine = members.filter((item) => item.approach === FINETUNE).length;
-    if (fine === 0 || fine === members.length) {
-      return null;
-    }
-    const counts = { all: members.length, memory: members.length - fine, finetune: fine };
-    return el("div", { class: "segmented way-filter", role: "group", "aria-label": t("ui.models.picker.way") }, ...WAYS.map((item) => el("button", { type: "button", "aria-pressed": String(way === item), text: t(`ui.models.picker.way_${item}`, { n: counts[item] }), onclick: () => {
-      way = item;
-      drawFamilies();
-    } })));
-  }
-
-  /**
-   * Draw the family step: one radio row per family (of the chosen group in the grouped mode, through the filters of
-   * the group and of the ways of learning), or, when the functionality has only one network and it can be used, a line that
-   * names it.
-   */
-  function drawFamilies() {
-    stepFamily.replaceChildren(heading(numbers.family, "ui.models.step.family", "pick-family"));
-    if (grouped) {
-      stepFamily.append(groupFilter());
-      const members = list.filter((item) => groupOf(item) === group);
-      const filter = wayFilter(members);
-      const shown = networksOfWay(members, filter ? way : "all");
-      if (filter) {
-        stepFamily.append(filter);
-      }
-      if (shown.length === 0) {
-        stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.no_way") }));
-        return;
-      }
-      stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...orderNetworks(shown, reasonOf, kind).map(familyRow)));
-      return;
-    }
-    if (list.length === 0) {
-      stepFamily.append(el("p", { class: "muted", text: t("ui.models.picker.none") }));
-      return;
-    }
-    const only = list.length === 1 ? list[0] : null;
-    if (only && familyReason(only, state, true) === null) {
-      stepFamily.append(el("div", { class: "pick-only" }, el("p", { class: "pick-only-line", text: t("ui.models.picker.only_one", { name: localized(only.name), functionality: t(`ui.type.${type}.chip`) }) }), familyBody(only, null)));
-      return;
-    }
-    const rows = orderNetworks(list, (item) => familyReason(item, state, true), kind);
-    stepFamily.append(el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-family" }, ...rows.map(familyRow)));
-  }
-
-  /**
-   * Draw one row of the size step.
-   * @param {Object} item - the variant of the family.
-   * @returns {HTMLElement} the row.
-   */
-  function sizeRow(item) {
-    const input = el("input", { type: "radio", name: "pick-size", id: `pick-size-${item.id}`, value: item.id, "aria-labelledby": `pick-size-${item.id}-name` });
-    input.checked = variant === item.id;
-    input.addEventListener("change", () => {
-      variant = item.id;
-      drawSummary();
-      onChange();
-    });
-    const recommended = defaultsFor(family, kind).variant === item.id;
-    const { title, partner } = splitSize(item.label);
-    const meta = partner ? t("ui.models.picker.size_with", { name: partner, millions: item.params_m }) : t("ui.models.picker.size_params", { millions: item.params_m });
-    return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-title" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: title }), recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended") })) : null), el("span", { class: "muted pick-meta", text: meta })));
-  }
-
-  /**
-   * Draw the summary line of the choice.
-   */
-  function drawSummary() {
-    const variantLabel = family?.variants.find((item) => item.id === variant)?.label;
-    const all = [[t(`ui.type.${type}.chip`), null], [grouped && group ? t(`ui.models.group.${group}.name`) : null, null], [family ? localized(family.name) : null, stepFamily], [variantLabel, stepSize]].filter(([text]) => Boolean(text));
-    const parts = all.slice(-2);
-    summary.title = all.map(([text]) => text).join(" › ");
-    const items = parts.flatMap(([text, step], index) => [index > 0 ? el("span", { class: "picker-sep", "aria-hidden": "true", text: "›" }) : null, step ? el("button", { type: "button", class: "btn btn-link picker-crumb", text, onclick: () => focusStep(step) }) : el("span", { class: "picker-crumb-text", text })]).filter(Boolean);
-    summary.replaceChildren(...items);
-    said.textContent = all.slice(1).map(([text]) => text).join(", ");
-    if (placing) {
-      onPlace({ group: grouped ? group : null, network: family?.id ?? null, size: variant || null });
-    }
-  }
-
-  /**
-   * Scroll to a step and move the focus to its heading.
-   * @param {HTMLElement} step - the step.
-   */
-  function focusStep(step) {
-    const title = step.querySelector(".picker-heading");
-    if (title) {
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-      title.scrollIntoView({ block: "nearest" });
-    }
-  }
-
-  /**
-   * Choose a family (the first choice, a click, or Reset) and draw the steps that depend on it.
-   * @param {string|null} id - the family id.
-   * @param {boolean} defaults - take the defaults of the device (a new choice or Reset).
-   * @param {boolean} [keepForm=false] - keep the form of the parameters (the device changed, not the family).
-   * @param {boolean} [notify=true] - tell `onChange` (not at the first drawing, when the caller is still being built).
-   */
-  function choose(id, defaults, keepForm = false, notify = true) {
-    family = list.find((item) => item.id === id) ?? null;
-    if (family) {
-      group = groupOf(family);
-    }
-    if (defaults && family) {
-      variant = defaultsFor(family, kind).variant;
-    }
-    drawFamilies();
-    stepSize.replaceChildren(
-      heading(numbers.size, "ui.models.step.size", "pick-size"),
-      ...(family
-        ? [el("p", { class: "muted", text: t("ui.models.picker.size_hint") }), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...family.variants.map(sizeRow))]
-        : [el("p", { class: "muted", text: t("ui.models.picker.pick_family") })]),
-    );
-    if (keepForm && form && family) {
-      form.reset(defaultsFor(family, kind).params);
-    } else {
-      form = family ? createParamForm({ schema: family.params, defaults: defaultsFor(family, kind).params, idPrefix: `param-${family.id}`, onChange }) : null;
-    }
-    stepParams.replaceChildren(heading(numbers.params, "ui.models.step.params", "pick-params"), form ? form.element : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
-    drawSummary();
-    if (notify) {
-      onChange();
-    }
-  }
-
-  choose(family?.id ?? null, true, false, false);
-  if (family && asked.size && family.id === asked.network) {
-    variant = asked.size;
-    choose(family.id, false, false, false);
-  }
-  placing = true;
-
+  s.placing = true;  // the address follows the choice once the person changes it, not at the first drawing
   return {
-    element,
-    family: () => family,
-    choice: () => {
-      const defaults = family ? defaultsFor(family, kind) : { variant: "", params: {} };
-      return { family: family?.id ?? null, variant, params: form ? changedParams(form.values(), defaults.params) : {}, defaults: defaults.params };
-    },
-    valid: () => form !== null && form.valid(),
-    setDevice: (next) => {
-      if (next === kind) {
-        return;
-      }
-      kind = next;
-      const keep = family && familyReason(family, state, true) === null ? family : recommendedNetwork(list, (item) => familyReason(item, state, true), kind, prefer);
-      choose(keep?.id ?? family?.id ?? null, true, keep?.id === family?.id);
-    },
+    element: s.element,
+    family: () => s.family,
+    choice: () => choiceOf(s),
+    valid: () => s.form !== null && s.form.valid(),
+    setDevice: (next) => setDevice(s, next),
   };
 }
