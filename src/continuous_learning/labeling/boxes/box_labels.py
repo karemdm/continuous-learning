@@ -7,8 +7,7 @@ from dataclasses import replace
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import AbsentHasBoxes, NoReference
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
@@ -103,7 +102,7 @@ class BoxLabels(LabelStore):
             if record is None:
                 raise ImageNotFound(image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            stamp = now_iso()
+            stamp = utc_now()
             objects = merge_boxes(current.objects, boxes, record.width, record.height, stamp)
             drawn = {str(item.get("class")) for item in objects if item.get("kind") == BOX}
             for class_id in wanted_absent:
@@ -176,7 +175,7 @@ class BoxLabels(LabelStore):
             if record is None:
                 raise ImageNotFound(image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, None)
-            stamp = now_iso()
+            stamp = utc_now()
             others = tuple(item for item in current.objects if item.get("kind") != BOX)
             incoming = [replace(item, box_id=None, source=HUMAN, via=IMPORT) for item in boxes]
             objects = merge_boxes(others, incoming, record.width, record.height, stamp)
@@ -268,8 +267,8 @@ class BoxLabels(LabelStore):
                 return ImportedBoxes(SAME, old, len(wanted))
             seen = None if before is None else before.seen_at
             if before is None and (current.objects or current.complete or current.absent):
-                seen = now_iso()  # a person labelled it already: the pair counts from the start
-            reference = ReferenceLabel("", now_iso(), via, seen, objects=objects, complete=complete)
+                seen = utc_now()  # a person labelled it already: the pair counts from the start
+            reference = ReferenceLabel("", utc_now(), via, seen, objects=objects, complete=complete)
             self._store(
                 project_id, stored.with_record(replace(current, reference=reference)), annotation_type
             )
@@ -390,7 +389,7 @@ class BoxLabels(LabelStore):
         if reference is None or current.state == LABELED:
             raise NoReference(stored.image_id)
         record = self.images.load(project_id)[stored.image_id]
-        stamp = now_iso()
+        stamp = utc_now()
         incoming = [
             BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT)
             for item in reference.objects

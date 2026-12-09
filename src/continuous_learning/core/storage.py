@@ -13,6 +13,7 @@ import os
 import tempfile
 import time
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,27 @@ READ_DELAY = (
 JsonObject = dict[str, Any]
 # Turns the content of version N into the content of version N + 1.
 Migration = Callable[[JsonObject], JsonObject]
+
+
+def identity_migration(data: JsonObject) -> JsonObject:
+    """Bring a file to the next format version when the new version only adds optional keys.
+
+    Args:
+        data: the content of the older version.
+
+    Returns:
+        The same content.
+    """
+    return data
+
+
+def utc_now() -> str:
+    """Give the current time for the files.
+
+    Returns:
+        UTC time in ISO 8601, to the second.
+    """
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def write_json(path: Path, data: JsonObject) -> None:

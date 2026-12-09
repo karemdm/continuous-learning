@@ -44,7 +44,7 @@ from continuous_learning.core.errors_jobs import (
     TaskNotFound,
 )
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
@@ -58,7 +58,6 @@ from continuous_learning.projects.task_models import (
     clean_task_name,
     default_name,
     job_of,
-    now_stamp,
     task_key,
     unique_name,
 )
@@ -237,7 +236,7 @@ class Tasks:
             if current is not None and current.open:
                 known = set(current.images)
                 joined = current.images + tuple(item for item in ids if item not in known)
-                touched = now_stamp() if target.keep_open else ""
+                touched = utc_now() if target.keep_open else ""
                 task = replace(current, images=joined, open=target.keep_open, touched=touched)
                 tasks = tuple(task if item.id == task.id else item for item in state.tasks)
                 self._save(project_id, state.next_id, tasks)
@@ -497,7 +496,7 @@ class Tasks:
             replace(task, open=False, incomplete=task.incomplete or task.open, touched="")
             for task in state.tasks
         )
-        now = now_stamp()
+        now = utc_now()
         task = Task(
             state.next_id,
             unique_name(name, others) if name else default_name(others),
@@ -533,7 +532,7 @@ class Tasks:
         if not orphans:
             return state
         name = default_name(state.tasks)
-        task = Task(state.next_id, name, now_stamp(), None, tuple(orphans))
+        task = Task(state.next_id, name, utc_now(), None, tuple(orphans))
         self._save(project_id, state.next_id + 1, (*state.tasks, task))
         return self._read(project_id, path)
 

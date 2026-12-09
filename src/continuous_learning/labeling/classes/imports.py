@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import NoReference
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.box_labels import BoxLabels
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -129,8 +129,8 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
                 return ImportedLabel(SAME, class_id)
             seen = None if before is None else before.seen_at
             if before is None and taught is not None:
-                seen = now_iso()  # a person labelled it already: the pair counts from the start
-            reference = ReferenceLabel(class_id, now_iso(), via, seen)
+                seen = utc_now()  # a person labelled it already: the pair counts from the start
+            reference = ReferenceLabel(class_id, utc_now(), via, seen)
             changed = replace(current, reference=reference)
             self._store(project_id, stored.with_record(changed), annotation_type)
             return ImportedLabel(
@@ -203,7 +203,7 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
                 return self._promote_shapes(project_id, stored, current, annotation_type)
             if reference is None or current.class_label is not None:
                 raise NoReference(image_id)
-            stamp = now_iso()
+            stamp = utc_now()
             changed = replace(
                 current,
                 rev=current.rev + 1,

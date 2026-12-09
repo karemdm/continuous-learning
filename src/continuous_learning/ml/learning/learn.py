@@ -45,8 +45,7 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import FamilyNotMemory, NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -441,7 +440,7 @@ def memory_run(
         "params": {"head": head, "views": extractor.views},
         "state": RUNNING,
         "step": READING,
-        "started": now_iso(),
+        "started": utc_now(),
         "support": {"images": support},
         "model": None,
     }
@@ -493,12 +492,12 @@ def run_learn(
             images, labels, project_id, annotation_type, extractor, head, family, context, log
         )
     except AppError as error:
-        log.write(state=FAILED, finished=now_iso(), error=error.code)
+        log.write(state=FAILED, finished=utc_now(), error=error.code)
         raise
     if result["cancelled"]:
-        log.write(state=CANCELLED, finished=now_iso())
+        log.write(state=CANCELLED, finished=utc_now())
     else:
-        log.write(state=DONE, finished=now_iso(), model=result["model"])
+        log.write(state=DONE, finished=utc_now(), model=result["model"])
     return result
 
 
@@ -583,7 +582,7 @@ def learn_steps(
         "family_version": family.version,
         "approach": MEMORY,
         "artefact": {"kind": "head", "files": [HEAD_FILE], "bytes": head_file.stat().st_size},
-        "created": now_iso(),
+        "created": utc_now(),
         "job": context.job_id,
         "extractor": {
             "fingerprint": extractor.fingerprint,

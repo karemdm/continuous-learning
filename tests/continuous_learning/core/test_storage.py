@@ -3,6 +3,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -265,3 +266,14 @@ def test_a_read_refused_every_time_is_a_damaged_file(tmp_path, monkeypatch):
     with pytest.raises(DamagedFile):
         storage.read_json(target, 1)
     assert len(BUSY) == 5  # it tried 1 times and no more
+
+
+def test_identity_migration_returns_the_same_content():
+    data = {"format_version": 1, "items": [1]}
+    assert storage.identity_migration(data) is data
+
+
+def test_utc_now_is_iso_utc_to_the_second():
+    stamp = storage.utc_now()
+    parsed = datetime.fromisoformat(stamp)
+    assert parsed.utcoffset() == timedelta(0) and parsed.microsecond == 0

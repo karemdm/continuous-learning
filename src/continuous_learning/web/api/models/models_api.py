@@ -14,8 +14,8 @@ from fastapi import APIRouter, Query, status
 
 from continuous_learning.core.errors_ml import RunNotFound
 from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.storage import utc_now
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml import segment
 from continuous_learning.ml.core.delete import delete_version, version_impact
@@ -176,7 +176,7 @@ def runs(
     active = {job.id for job in scheduler.list(project_id) if job.state in ("queued", "running")}
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type, active)
-        reconcile_runs(project_dir, annotation_type, active, now_iso())
+        reconcile_runs(project_dir, annotation_type, active, utc_now())
     found = list_runs(project_dir, annotation_type)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
     rows, following = runs_page(found, cards, limit, before)

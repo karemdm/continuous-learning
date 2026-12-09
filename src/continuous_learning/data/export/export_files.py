@@ -17,8 +17,7 @@ from continuous_learning.core.errors_data import (
 )
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
 from continuous_learning.core.scheduler import JobContext
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.export.export_plan import (
     CSV_COLUMNS,
     MASKS_FOLDER,
@@ -312,7 +311,7 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
             written, root / box_formats.COCO_FILE, box_formats.coco_text(pictures, classes, plan.project.name)
         )
     elif plan.options.format == box_formats.CVAT:
-        text = box_formats.cvat_text(pictures, classes, plan.project.name, now_iso())
+        text = box_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
         _write_text(written, root / box_formats.CVAT_FILE, text)
     else:
         for picture in pictures:
@@ -359,7 +358,7 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
         _write_text(written, root / shape_formats.COCO_FILE, text)
         return {}
     if plan.options.format == shape_formats.CVAT:
-        text = shape_formats.cvat_text(pictures, classes, plan.project.name, now_iso())
+        text = shape_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
         _write_text(written, root / shape_formats.CVAT_FILE, text)
         return {}
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):

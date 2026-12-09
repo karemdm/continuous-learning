@@ -22,13 +22,19 @@ nor the label store.
 
 import logging
 import re
-import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject, Migration, read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import (
+    JsonObject,
+    Migration,
+    identity_migration,
+    read_json,
+    utc_now,
+    write_json,
+)
+from continuous_learning.projects.project_models import name_key
 
 LOGGER = logging.getLogger(__name__)
 
@@ -62,31 +68,7 @@ def needs_merge(data: JsonObject) -> bool:
     return isinstance(types, list) and any(item in OLD_TYPES for item in types)
 
 
-def name_key(text: str) -> str:
-    """Give the key two class names are compared with: NFC and case folded.
-
-    Args:
-        text: the class name.
-
-    Returns:
-        The key.
-    """
-    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
-
-
-def same_shape(data: JsonObject) -> JsonObject:
-    """Bring a label file of format 1 to format 2: format 2 only adds the optional ``types``.
-
-    Args:
-        data: the content of format 1.
-
-    Returns:
-        The same content.
-    """
-    return data
-
-
-LABEL_MIGRATIONS: dict[int, Migration] = {1: same_shape}
+LABEL_MIGRATIONS: dict[int, Migration] = {1: identity_migration}
 
 
 def class_map(classes: Sequence[JsonObject]) -> dict[str, str]:
@@ -317,7 +299,7 @@ def append_log(project_dir: Path, lines: Sequence[str]) -> None:
         project_dir: the folder of the project.
         lines: the lines to add.
     """
-    stamp = now_iso()
+    stamp = utc_now()
     with (project_dir / LOG_FILE).open("a", encoding="utf-8", newline="\n") as handle:
         handle.writelines(f"{stamp} {line}\n" for line in lines)
 
