@@ -14,11 +14,11 @@ from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.runner import Limits, Outcome
+from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.box_data import BoxSupport
 from continuous_learning.ml.detection.detect_choice import DetectChoice
 from continuous_learning.ml.detection.finetune import EpochLog
-from continuous_learning.ml.runner import Limits, Outcome
-from continuous_learning.ml.split import Split
 
 
 @dataclass

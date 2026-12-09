@@ -2,8 +2,7 @@
 
 import time
 
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.detection.box_levels import LEVEL_RULE
 from continuous_learning.ml.detection.detect_state import (
@@ -54,7 +53,7 @@ def detect_card(run: DetectRun) -> JsonObject:
         "family": family.id,
         "family_version": family.version,
         "approach": family.approach,
-        "created": now_iso(),
+        "created": utc_now(),
         "job": run.context.job_id,
         "variant": choice.variant["id"],
         "params": choice.params,

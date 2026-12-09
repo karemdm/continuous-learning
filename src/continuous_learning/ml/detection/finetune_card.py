@@ -5,8 +5,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
@@ -64,7 +63,7 @@ def train_card(
         "family": family.id,
         "family_version": family.version,
         "approach": FINETUNE,
-        "created": now_iso(),
+        "created": utc_now(),
         "job": job_id,
         "variant": choice.variant["id"],
         "component": {

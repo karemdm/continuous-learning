@@ -54,8 +54,7 @@ from continuous_learning.core.errors_ml import (
     ModelNotFound,
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.labels import Labels
@@ -260,7 +259,7 @@ def cancel_run(run: DetectRun) -> None:
         run: the state.
     """
     shutil.rmtree(run.folder, ignore_errors=True)
-    run.log.write(state="cancelled", finished=now_iso())
+    run.log.write(state="cancelled", finished=utc_now())
 
 
 def make_spec(run: DetectRun) -> bool:
@@ -318,7 +317,7 @@ def fit_worker(run: DetectRun) -> bool:
         run.held_out = predicted(run.out, SUPPORT_FILE, classes, images, pid, run.split.train)
         run.boxes = predicted(run.out, BOXES_FILE, classes, images, pid, [*run.targets, *run.checks])
     except AppError as error:
-        run.log.write(state="failed", finished=now_iso(), error=error.code)
+        run.log.write(state="failed", finished=utc_now(), error=error.code)
         raise
     finally:
         keep_sam_cache(run.root, run.choice, list(run.by_image))
@@ -401,7 +400,7 @@ def write_version(run: DetectRun) -> JsonObject:
         again = iter(run.rechecked.items())
         run.labels.suggest_checks_many(run.project_id, again, annotation_type=run.annotation_type)
     shutil.rmtree(run.folder, ignore_errors=True)
-    run.log.write(state="done", finished=now_iso(), model=run.number)
+    run.log.write(state="done", finished=utc_now(), model=run.number)
     return detect_result(run, card)
 
 

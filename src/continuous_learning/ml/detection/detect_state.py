@@ -16,6 +16,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import (
     Family,
 )
+from continuous_learning.ml.core.train_run import TrainRun
 from continuous_learning.ml.detection.box_data import (
     BoxSupport,
     trainable_boxes,
@@ -35,7 +36,6 @@ from continuous_learning.ml.learning.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.versions.models import (
     list_cards,
 )
-from continuous_learning.ml.train_run import TrainRun
 
 
 def box_support(labels: Labels, project_id: str, annotation_type: str, family: Family) -> BoxSupport:

@@ -42,8 +42,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.review import shown_level_counts
@@ -187,7 +186,7 @@ def start_log(
             "device": choice.device,
             "params": choice.params,
             "state": "running",
-            "started": now_iso(),
+            "started": utc_now(),
             "split": described,
             "support": support,
             "model": None,
@@ -258,7 +257,7 @@ def run_train(
             root, choice.component, choice.component_variant, consent, context.progress, context.cancelled
         )
     except DownloadCancelled:
-        log.write(state="cancelled", finished=now_iso())
+        log.write(state="cancelled", finished=utc_now())
         return {"cancelled": True, "history": []}
     entries = open_entries(labels, project_id, annotation_type)
     inputs = train_inputs(images, project_id, classes, split, support, entries)
@@ -276,12 +275,12 @@ def run_train(
     try:
         outcome = run_worker(python, spec, folder, context, limits, log)
     except AppError as error:
-        log.write(state="failed", finished=now_iso(), error=error.code)
+        log.write(state="failed", finished=utc_now(), error=error.code)
         raise
     result = outcome.result
     if outcome.cancelled or not result.get("trained"):
         shutil.rmtree(folder, ignore_errors=True)
-        log.write(state="cancelled", finished=now_iso())
+        log.write(state="cancelled", finished=utc_now())
         return {"cancelled": True, "history": log.history}
     out = folder / "out"
     threshold, calibration = calibrate_margin(out, classes, support)
@@ -315,7 +314,7 @@ def run_train(
     )
     write_card(project_dir, number, card, list(support))
     shutil.rmtree(folder, ignore_errors=True)
-    log.write(state="done", finished=now_iso(), model=number)
+    log.write(state="done", finished=utc_now(), model=number)
     return train_result(number, annotation_type, choice, result, measured, levels, card)
 
 

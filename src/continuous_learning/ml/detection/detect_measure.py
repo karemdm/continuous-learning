@@ -9,8 +9,7 @@ from continuous_learning.core.errors_ml import (
     ModelNotPredictable,
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -272,7 +271,7 @@ def run_measure(
         nms, choice, float("inf") if likely is None else float(likely), number, context.job_id
     )
     write_answers(project_dir, number, {**(read_answers(project_dir, number) or {}), **fresh})
-    write_measure(project_dir, number, measured, now_iso())
+    write_measure(project_dir, number, measured, utc_now())
     return {"cancelled": False, "model": number, "measure": measured}
 
 

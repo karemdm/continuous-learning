@@ -3,7 +3,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from continuous_learning.ml.train_run import TrainRun
+from continuous_learning.ml.core.train_run import TrainRun
 
 
 def test_a_run_knows_its_root_and_its_project_folder_and_when_it_started():
