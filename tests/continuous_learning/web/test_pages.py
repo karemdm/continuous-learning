@@ -473,13 +473,47 @@ def read_box_screen():
     return source
 
 
+BOX_REVIEW_MODULES = (
+    "box-review.js",
+    "box-review-state.js",
+    "box-review-view.js",
+    "box-review-answers.js",
+    "box-review-drag.js",
+    "box-review-api.js",
+)
+BOX_EDITOR_MODULES = (
+    "box-editor.js",
+    "box-geometry.js",
+    "box-editor-state.js",
+    "box-editor-view.js",
+    "box-editor-api.js",
+    "box-editor-pointer.js",
+)
+BOX_DIALOG_MODULES = (
+    "boxes-dialog.js",
+    "boxes-dialog-parts.js",
+    "boxes-dialog-source.js",
+    "boxes-dialog-preview.js",
+)
+BOX_SPLIT = {
+    "box-review.js": BOX_REVIEW_MODULES,
+    "box-editor.js": BOX_EDITOR_MODULES,
+    "boxes-dialog.js": BOX_DIALOG_MODULES,
+}
+
+
 def read_component(name):
-    """A component by file name; the files of the box screens live in `components/boxes`."""
+    """A component by file name; the box screens live in `components/boxes`.
+
+    The review, the editor and the import dialogs are each several modules, read joined.
+    """
     if name == "box-screen.js":
         return read_box_screen()
     if name == "label-screen.js":
         return read_label_screen()
-    if name in BOX_SCREEN_MODULES or name in ("box-review.js", "box-editor.js", "boxes-dialog.js"):
+    if name in BOX_SPLIT:
+        return "\n".join(read_static("js", "components", "boxes", part) for part in BOX_SPLIT[name])
+    if name in BOX_SCREEN_MODULES:
         return read_static("js", "components", "boxes", name)
     return read_static("js", "components", *name.split("/"))
 
@@ -689,10 +723,10 @@ def test_a_read_that_began_before_a_write_does_not_undo_the_label_of_the_last_im
 
 def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
     """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict (#915)."""
-    boxes = read_static("js", "components", "boxes", "box-review.js")
+    boxes = read_component("box-review.js")
     masks = read_shapes_group("review")
     for script, signature, end, held in (
-        (boxes, "async function undo(id)", "\n  }\n", ""),
+        (boxes, "async function undo(s, id)", "\n}\n", "s."),
         (masks, "async function undo(s, id)", "\n}\n", "s."),
     ):
         body = script[script.index(signature) :]
@@ -2980,8 +3014,8 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     assert '(counts.to_review > 0 ? "review" : "labeled") : "to_label"' in screen
     bar = read_static("js", "components", "box-threshold.js")
     assert 'type: "range"' in bar and "aria-valuetext" in bar and "ui.boxreview.accept_all.ask" in bar
-    review = read_static("js", "components", "boxes", "box-review.js")
-    assert "batch: true, ops" in review and "setThreshold(value)" in review
+    review = read_component("box-review.js")
+    assert "batch: true, ops" in review and "function setThreshold(s, value)" in review
     css = read_label_css()
     assert ".label-stage > .box-threshold { grid-row: 7;" in css
 
@@ -3030,20 +3064,20 @@ def test_with_the_box_tool_a_click_on_a_suggestion_or_a_box_selects_it_and_a_dra
     shown = node_json(("components", "box-pick.js"), "boxToolClick", expression)
     # suggestions first (on top), then the boxes of the person, else the first corner; a placed corner closes
     assert shown == ["suggestion", "suggestion", "box", "corner", "close"]
-    editor = read_static("js", "components", "boxes", "box-editor.js")
-    finish = editor[editor.index("  const finish = (event) => {") :]
-    finish = finish[: finish.index("\n  };\n")]
+    editor = read_component("box-editor.js")
+    finish = editor[editor.index("function onFinish(s, event) {") :]
+    finish = finish[: finish.index("\n}\n")]
     # only a click (no move) is asked: a drag always draws, also from inside a box
     assert 'if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {' in finish
     assert "suggestionAt(done.down)" in finish and "pickSuggestion(done.down)" in finish
-    assert "select(clickTarget(done.under, done.before))" in finish
+    assert "select(s, clickTarget(done.under, done.before))" in finish
     screen = read_box_screen()
     assert "suggestionAt: (point) => s.review.hasAt(point)" in screen
     assert "pickSuggestion: (point) => s.review.pickAt(point)" in screen
-    review = read_static("js", "components", "boxes", "box-review.js")
-    pick = review[review.index("    pickAt(point) {") :]
-    pick = pick[: pick.index("\n    },\n")]
-    assert "clickTarget(boxesUnder(onScreen(), point), selectedId)" in pick and "onPick(next)" in pick
+    review = read_component("box-review.js")
+    pick = review[review.index("function pickAt(s, point) {") :]
+    pick = pick[: pick.index("\n}\n")]
+    assert "clickTarget(boxesUnder(onScreen(s), point), s.selectedId)" in pick and "s.onPick(next)" in pick
 
 
 def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count():
@@ -3057,11 +3091,11 @@ def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count():
 
 def test_a_moved_suggestion_keeps_its_place_and_delete_rejects_a_suggestion():
     # issue #627: selecting another suggestion put a moved one back, and Delete did nothing on a suggestion
-    review = read_static("js", "components", "boxes", "box-review.js")
-    select = review[review.index("  function select(id, say = false) {") :]
-    select = select[: select.index("\n  }\n")]
-    assert "edits.delete" not in select and "editing = id !== null && edits.has(id);" in select
-    assert "pressTarget(under, selectedId)" in review and "clickTarget(was.under, was.before)" in review
+    review = read_component("box-review.js")
+    select = review[review.index("export function select(s, id, say = false) {") :]
+    select = select[: select.index("\n}\n")]
+    assert "edits.delete" not in select and "s.editing = id !== null && s.edits.has(id);" in select
+    assert "pressTarget(under, s.selectedId)" in review and "clickTarget(was.under, was.before)" in review
     screen = read_box_screen()
     assert (
         "handler: () => deleteSelection(s) }" in screen
@@ -3071,8 +3105,8 @@ def test_a_moved_suggestion_keeps_its_place_and_delete_rejects_a_suggestion():
     remove = remove[: remove.index("\n}\n")]
     assert "s.editor.deleteSelected()" in remove and "answerSuggestion(s, true)" in remove
     assert 's.q("#label-clear").disabled = box === null && !s.review.active();' in screen
-    editor = read_static("js", "components", "boxes", "box-editor.js")
-    assert "pressTarget(under, selectedId)" in editor and "clickTarget(done.under, done.before)" in editor
+    editor = read_component("box-editor.js")
+    assert "pressTarget(under, s.selectedId)" in editor and "clickTarget(done.under, done.before)" in editor
 
 
 def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
@@ -3083,14 +3117,14 @@ def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
     shapes = read_static("js", "components", "shape-list.js")
     assert "onDelete(box.id, true)" in shapes and "toggleEye(box, event.shiftKey, guess)" in shapes
     assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(hidden);" in shapes
-    review = read_static("js", "components", "boxes", "box-review.js")
-    assert "const visible = (item) => shown(item) && !hiddenIds.has(item.id);" in review
+    review = read_component("box-review.js")
+    assert "return shown(s, item) && !s.hiddenIds.has(item.id);" in review
     css = read_label_css()
     assert ".shape-row.is-suggestion .class-swatch" in css
 
 
 def test_the_box_editor_follows_the_measures_of_the_design():
-    editor = read_static("js", "components", "boxes", "box-editor.js")
+    editor = read_component("box-editor.js")
     assert "export const OPACITY_STEPS = [0, 20, 35, 70, 100];" in editor
     assert 'export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];' in editor
     assert "const CLICK_PX = 4;" in editor and "const MIN_IMAGE_PX = 6;" in editor
@@ -3110,9 +3144,9 @@ def test_the_box_editor_follows_the_measures_of_the_design():
 
 
 def test_the_box_editor_keeps_a_finger_apart_from_a_pinch_and_sizes_touch_targets():
-    editor = read_static("js", "components", "boxes", "box-editor.js")
+    editor = read_component("box-editor.js")
     # a second finger drops the stroke and is left to the canvas, which sees every finger in the capture phase
-    assert "fingers.size > 1" in editor and "dropStroke();" in editor
+    assert "s.fingers.size > 1" in editor and "dropStroke(s);" in editor
     canvas = read_static("js", "components", "label-canvas.js")
     assert "}, true);" in canvas and 'gesture = { kind: "pinch"' in canvas
     # a touch is a tap under 8 px (gesture detection, not a box size); no minimum box size
@@ -3299,7 +3333,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert "s.shapes.resetView()" in screen  # the next image shows every box
     tabs = read_static("js", "components", "label-tabs.js")
     assert 'class: "tab-count"' in tabs
-    editor = read_static("js", "components", "boxes", "box-editor.js")
+    editor = read_component("box-editor.js")
     assert "hiddenIds.has(box.id)" in editor and "isolatedClass" in editor
 
 
@@ -3373,7 +3407,7 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
 
 def test_the_boxes_import_blocks_only_the_polygon_dead_end_and_forgets_the_option_on_a_format_change():
     """Images alone can still be imported; only polygons left out stop the button (#825)."""
-    dialog = read_static("js", "components", "boxes", "boxes-dialog.js")
+    dialog = read_component("boxes-dialog.js")
     assert "function onlyShapes(data)" in dialog and "(data.refused?.box_shape ?? 0) > 0" in dialog
     assert "data.images === 0 || onlyShapes(data)" in dialog
     assert "(current.boxes === 0 && current.complete === 0)" not in dialog
@@ -3383,15 +3417,15 @@ def test_the_boxes_import_blocks_only_the_polygon_dead_end_and_forgets_the_optio
 
 def test_the_import_dialog_clears_the_path_error_when_the_format_changes():
     """The message and the red field belonged to the path of the other format (#875)."""
-    dialog = read_static("js", "components", "boxes", "boxes-dialog.js")
-    paint = dialog[dialog.index("function paintFormat() {") :][:700]
-    assert 'error.textContent = "";' in paint and 'path.removeAttribute("aria-invalid");' in paint
+    dialog = read_component("boxes-dialog.js")
+    paint = dialog[dialog.index("function paintFormat(s) {") :][:700]
+    assert 's.error.textContent = "";' in paint and 's.path.removeAttribute("aria-invalid");' in paint
 
 
 def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_progress():
     """Enter in either field starts the preview, 1 mask is not plural, the apply says it started (#855)."""
-    dialog = read_static("js", "components", "boxes", "boxes-dialog.js")
-    assert "for (const field of [path, images])" in dialog
+    dialog = read_component("boxes-dialog.js")
+    assert "for (const field of [s.path, s.images])" in dialog
     assert 't("ui.shapeimport.count_masks", { count: data.masks })' in dialog
     assert 't("ui.labeled.starting")' in dialog and 'first.element.classList.add("dialog-wide")' in dialog
     for lang in ("en", "pt"):
@@ -3415,7 +3449,7 @@ def test_the_split_line_of_an_import_counts_the_images_the_apply_draws_and_agree
 
 def test_the_polygon_option_of_a_yolo_import_shows_only_when_the_folder_has_polygons():
     """A folder of plain boxes gets no polygon option; the classes of a run are listed by count (#861)."""
-    dialog = read_static("js", "components", "boxes", "boxes-dialog.js")
+    dialog = read_component("boxes-dialog.js")
     assert "polygonsField.hidden = !(data.polygons > 0)" in dialog
     panel = read_static("js", "components", "train-panel.js")
     assert "perClass[b.id] - perClass[a.id]" in panel
@@ -3748,7 +3782,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert 'holder.dataset.review = "yes"' in screen  # the held notice shares the strip of the image
     threshold = read_static("js", "components", "box-threshold.js")
     assert "dock()" in threshold and "is-skeleton" in threshold
-    assert "const DENSE_FROM = 3;" in read_static("js", "components", "boxes", "box-review.js")
+    assert "const DENSE_FROM = 3;" in read_component("box-review.js")
     css = read_label_css()
     assert ".label-layout[data-empty] .label-rail" in css
     assert "@media (min-width: 1100px)" in css and ".threshold-count.is-skeleton" in css
@@ -4113,10 +4147,8 @@ def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
     assert screen.count("group: UNDO_GROUP") == 3
     fit = read_static("js", "components", "chip-fit.js")
     assert 'chip.classList.add("is-flip")' in fit
-    assert 'keepChipsInside(surface, ".box-chip")' in read_static(
-        "js", "components", "boxes", "box-editor.js"
-    )
-    assert 'keepChipsInside(surface, ".sg-tag")' in read_static("js", "components", "boxes", "box-review.js")
+    assert 'keepChipsInside(s.surface, ".box-chip")' in read_component("box-editor.js")
+    assert 'keepChipsInside(s.surface, ".sg-tag")' in read_component("box-review.js")
     assert ".box-chip.is-flip, .sg-tag.is-flip" in read_static("css", "overlays.css")
 
 
@@ -4189,7 +4221,7 @@ def test_a_corner_dragged_past_the_opposite_edge_flips_the_box_and_keeps_the_min
         ' resizeBox([0.2, 0.2, 0.2, 0.2], "w", 0.9, 0, 0.01, 0.01),'
         ' resizeBox([0.2, 0.2, 0.2, 0.2], "s", 0, 0.1, 0.01, 0.01)]'
     )
-    box_editor = ("components", "boxes", "box-editor.js")
+    box_editor = ("components", "boxes", "box-geometry.js")
     flipped, other, same, edge, clamped, grown = node_json(box_editor, "resizeBox", expression)
     assert [round(value, 6) for value in flipped] == [0.1, 0.1, 0.1, 0.1]
     assert [round(value, 6) for value in other] == [0.4, 0.4, 0.1, 0.1]
@@ -5119,7 +5151,7 @@ def test_the_toasts_of_an_image_close_when_another_image_opens():
     # issue #685: the answers and the "all answered" sentence of the previous image stayed over the next one
     toast = read_static("js", "shell", "toast.js")
     screen = read_box_screen()
-    review = read_static("js", "components", "boxes", "box-review.js")
+    review = read_component("box-review.js")
     assert "export function dismissToastGroups(groups)" in toast
     assert "dismissToastGroups(IMAGE_TOAST_GROUPS)" in screen
     assert 'IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"]' in screen

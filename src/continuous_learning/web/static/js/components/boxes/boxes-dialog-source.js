@@ -1,0 +1,167 @@
+/**
+ * The first dialog of the import of boxes, polygons and masks: the format, the file or folder and the folder of the images, and the preview request that opens the second dialog.
+ * @module components/boxes/boxes-dialog-source
+ */
+
+import { ApiError, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { createFolderWarning } from "../../shell/folder-warning.js";
+import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { FOLDER_FORMATS, KINDS, requestPreview, textKey } from "./boxes-dialog-parts.js";
+import { openPreview } from "./boxes-dialog-preview.js";
+
+/**
+ * Make the state of the first dialog: what it was given, the settings it shows and the widgets of the form.
+ * @param {string} kind - "boxes" or "shapes".
+ * @param {{id: string, name: string, type: string, classes?: Array}} project - the project.
+ * @param {Function} onStarted - called with the queued job after the dialogs closed.
+ * @param {Object|null} previous - the settings to show again (when coming back from the preview).
+ * @param {Array<{name: string}>} tasks - the tasks of the project.
+ * @returns {Object} the state.
+ */
+function createSourceState(kind, project, onStarted, previous, tasks) {
+  const kindFormats = KINDS[kind].formats;
+  const stored = readSetting(`${kind}_format`, "coco");
+  const state = previous ?? { kind, type: project.type, format: kindFormats.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false, polygonsAsBoxes: false };
+  const text = (key, params) => t(textKey(kind, key), params);
+  const formats = kindFormats.map((format) => {
+    const input = el("input", { type: "radio", name: "boxes-format", id: `boxes-format-${format}`, value: format, "aria-label": text(`format.${format}`) });
+    input.checked = state.format === format;
+    return { format, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: text(`format.${format}`) })) };
+  });
+  const images = el("input", { class: "input", id: "boxes-images", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-images-help" });
+  const imagesField = el(
+    "div",
+    { class: "field" },
+    el("label", { class: "field-label", for: "boxes-images", text: text("images_folder") }),
+    images,
+    el("p", { class: "muted", id: "boxes-images-help", text: text("images_folder_help") }),
+  );
+  return {
+    kind,
+    project,
+    onStarted,
+    tasks,
+    state,
+    text,
+    formatKey: `${kind}_format`,
+    imagesKey: `${kind}_images_folder`,
+    warning: createFolderWarning(),
+    formats,
+    path: el("input", { class: "input", id: "boxes-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-help boxes-error" }),
+    label: el("label", { class: "field-label", for: "boxes-path" }),
+    help: el("p", { class: "muted", id: "boxes-help" }),
+    error: el("p", { class: "field-error", id: "boxes-error", role: "alert" }),
+    images,
+    imagesField,
+    status: el("p", { class: "muted", role: "status" }),
+  };
+}
+
+/**
+ * Take the format a radio button chose: the path typed for the old one is kept, and the texts of the new one show.
+ * @param {Object} s - the state of the dialog (`createSourceState`).
+ * @param {{format: string}} item - the radio button chosen.
+ */
+function changeFormat(s, item) {
+  writeSetting(`${s.kind}_${s.state.format}`, s.path.value.trim());
+  s.state.format = item.format;
+  s.state.polygonsAsBoxes = false;  // only a YOLO folder has the option
+  paintFormat(s);
+}
+
+/**
+ * Press the primary button of the open dialog when Enter is pressed in a field.
+ * @param {KeyboardEvent} event - the event.
+ */
+function pressEnter(event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
+  }
+}
+
+/**
+ * Open the first dialog: the format and its path.
+ * @param {string} kind - "boxes" or "shapes".
+ * @param {{id: string, name: string, type: string, classes?: Array}} project - the project.
+ * @param {Function} onStarted - called with the queued job after the dialogs closed.
+ * @param {Object|null} previous - the settings to show again (when coming back from the preview).
+ * @param {Array<{name: string}>} tasks - the tasks of the project.
+ */
+export function openSource(kind, project, onStarted, previous, tasks) {
+  const s = createSourceState(kind, project, onStarted, previous, tasks);
+  for (const item of s.formats) {
+    item.input.addEventListener("change", () => changeFormat(s, item));
+  }
+  s.images.value = s.state.imagesFolder || (readSetting(s.imagesKey, "") ?? "");
+  const body = el(
+    "div",
+    { class: "form" },
+    el("p", { text: s.text("intro") }),
+    el("div", { class: "field", role: "radiogroup", "aria-label": t("ui.boximport.format.label") }, ...s.formats.map((item) => item.label)),
+    el("div", { class: "field" }, s.label, s.path, s.error),
+    s.help,
+    s.imagesField,
+    s.status,
+  );
+  paintFormat(s);
+  for (const field of [s.path, s.images]) {
+    field.addEventListener("keydown", pressEnter);
+  }
+  const first = openDialog({ title: s.text("title"), body, initialFocus: "#boxes-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: () => preview(s) }] });
+  first.element.classList.add("dialog-wide");  // as wide as the preview, so the dialog does not jump
+}
+
+/**
+ * Show the texts of the format chosen.
+ * @param {Object} s - the state of the dialog (`createSourceState`).
+ */
+function paintFormat(s) {
+  s.label.textContent = s.text(`path.${s.state.format}`);
+  s.path.setAttribute("placeholder", s.text(`placeholder.${s.state.format}`));
+  s.path.value = readSetting(`${s.kind}_${s.state.format}`, "") ?? "";
+  s.help.textContent = s.text(`source_help.${s.state.format}`);
+  s.imagesField.hidden = FOLDER_FORMATS.has(s.state.format);
+  s.error.textContent = "";  // the message was about the path of the other format
+  s.path.removeAttribute("aria-invalid");
+}
+
+/**
+ * Read the preview and open the second dialog.
+ * @param {Object} s - the state of the dialog (`createSourceState`).
+ * @returns {Promise<boolean|undefined>} false (keeps this dialog open) when the server refused the source.
+ */
+async function preview(s) {
+  s.error.textContent = "";
+  s.path.removeAttribute("aria-invalid");
+  const typed = s.path.value.trim();
+  if (typed === "") {
+    s.error.textContent = s.text(`empty.${s.state.format}`);
+    s.path.setAttribute("aria-invalid", "true");
+    s.path.focus();
+    return false;
+  }
+  const next = { ...s.state, path: typed, imagesFolder: s.images.value.trim(), stripPrefix: false, confirmed: s.warning.confirmed(typed) };
+  s.status.textContent = t("ui.labeled.reading");
+  try {
+    const data = await requestPreview(s.project.id, next);
+    writeSetting(`${s.kind}_${next.format}`, typed);
+    writeSetting(s.formatKey, next.format);
+    writeSetting(s.imagesKey, next.imagesFolder);
+    window.setTimeout(() => openPreview(s.project, next, data, s.onStarted, s.tasks), 0);
+    return undefined;
+  } catch (failure) {
+    s.status.textContent = "";
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    s.error.textContent = errorText(failure);
+    s.warning.note(failure, typed);
+    s.path.setAttribute("aria-invalid", "true");
+    s.path.focus();
+    return false;
+  }
+}
