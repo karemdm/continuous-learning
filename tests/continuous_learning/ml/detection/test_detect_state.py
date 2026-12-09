@@ -117,7 +117,7 @@ def test_to_check_lists_the_images_marked_as_having_no_object_only():
     }
     assert detect.to_check(entries) == ["a", "b"]
     answers = {"a": {"boxes": [{"class": "c002"}]}, "b": {"boxes": [{"class": "c002"}]}}
-    assert detect.found_checks(answers, entries) == 1
+    assert detect_state.found_checks(answers, entries) == 1
 
 
 def test_answers_keep_the_threshold_and_the_level():
@@ -139,7 +139,10 @@ def test_answers_keep_the_threshold_and_the_level():
     assert detect.level_counts(answers, {}) == {"likely": 1, "uncertain": 0}
     kept = LabelEntry("a", 0, None, None, reference="box_reference")
     assert detect.level_counts(answers, {"a": kept}) == {"likely": 0, "uncertain": 0}
-    assert detect.reviewable_images(answers, {}) == 1 and detect.reviewable_images(answers, {"a": kept}) == 0
+    assert (
+        detect_state.reviewable_images(answers, {}) == 1
+        and detect_state.reviewable_images(answers, {"a": kept}) == 0
+    )
 
 
 def test_answers_leave_out_an_uncertain_part_of_a_better_box_of_its_class():

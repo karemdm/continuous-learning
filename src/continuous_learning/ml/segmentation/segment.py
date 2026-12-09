@@ -69,7 +69,7 @@ from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
     score_calibration,
 )
-from continuous_learning.ml.detection.detect import licences_of
+from continuous_learning.ml.detection.detect_card import licences_of
 from continuous_learning.ml.detection.detect_choice import (
     DINO_ROLE,
     MATCHING,

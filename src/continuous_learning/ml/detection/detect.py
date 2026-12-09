@@ -44,7 +44,6 @@ their suggestions; a cancel keeps what was there.
 """
 
 import shutil
-import time
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -63,7 +62,6 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import (
     Families,
-    Family,
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
@@ -77,7 +75,6 @@ from continuous_learning.ml.detection.box_data import (
     write_view,
 )
 from continuous_learning.ml.detection.box_levels import (
-    LEVEL_RULE,
     calibration_outcomes,
     missing_images,
     score_calibration,
@@ -88,6 +85,7 @@ from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     clean_boxes,
 )
+from continuous_learning.ml.detection.detect_card import detect_card, detect_result
 from continuous_learning.ml.detection.detect_choice import (
     DetectChoice,
     choose,
@@ -102,20 +100,19 @@ from continuous_learning.ml.detection.detect_inputs import (
 )
 from continuous_learning.ml.detection.detect_measure import measure_reference
 from continuous_learning.ml.detection.detect_state import (
+    DetectRun,
     answers_from,
     box_support,
     clean_all,
-    found_checks,
     level_counts,
     predicted,
-    reviewable_images,
     to_check,
     to_suggest,
 )
 from continuous_learning.ml.detection.finetune import TRAIN, start_log, version_card
-from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
-from continuous_learning.ml.embeddings.heads import LIKELY_OK, finite_or_none
+from continuous_learning.ml.embeddings.heads import LIKELY_OK
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.versions.models import (
     reserve_number,
@@ -160,22 +157,6 @@ STEPS = (READING, FINDING, MEASURING, WRITING)
 VALIDATION_VIEW = "validation.jsonl"  # a family that trains: the boxes of the validation images
 
 
-def licences_of(family: Family) -> tuple[list[str], bool]:
-    """Give the licences a version carries and whether it is for research only.
-
-    Args:
-        family: the family.
-
-    Returns:
-        The distinct licences of the code and the weights (``none`` left out) and ``research_only``.
-    """
-    licence = family.licence
-    names = [
-        str(licence.get(key)) for key in ("code", "weights") if licence.get(key) not in (None, "", "none")
-    ]
-    return list(dict.fromkeys(names)), bool(licence.get("research_only"))
-
-
 def warm_start(
     project_dir: Path, annotation_type: str, choice: DetectChoice, classes: list[str]
 ) -> int | None:
@@ -208,6 +189,220 @@ def warm_start(
         and [str(name) for name in card.get("classes") or []] == classes
     )
     return current if same and card.get("artefact", {}).get("files") else None
+
+
+def read_examples(run: DetectRun) -> None:
+    """Read the examples, split them and open the run log.
+
+    Args:
+        run: the state; it gets the support, the groups, the split and the log.
+
+    Raises:
+        NotEnoughExamples: if no class has enough boxes.
+    """
+    run.support = box_support(run.labels, run.project_id, run.annotation_type, run.choice.family)
+    run.by_image = {str(line["image_id"]): line for line in run.support.lines}
+    found_groups = load_groups(run.project_dir)
+    run.groups = {} if found_groups is None else found_groups.by_image
+    run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
+    params = run.choice.params
+    run.split = split_support(
+        run.main, run.groups, float(params.get("validation_share", 0.2)), int(params.get("seed", 0))
+    )
+    run.log = start_log(
+        run.project_dir,
+        run.context.job_id,
+        run.annotation_type,
+        run.choice,
+        run.split.describe(run.main, run.groups),
+        {"images": len(run.support.lines), "boxes": int(run.support.counts()["instances"])},
+        {"origin": run.origin, "step": READING},
+    )
+
+
+def write_inputs(run: DetectRun) -> None:
+    """Write the dataset views and gather the inputs of the worker that need no component.
+
+    Args:
+        run: the state; it gets the run folder, the views, the targets and the inputs.
+    """
+    folder = run.folder = run_dir(run.root, run.context.job_id)
+    pick = run.split
+    rows = [run.by_image[i] for i in pick.train]
+    run.trained_on = view_lines(run.images, run.project_id, rows, run.groups)
+    write_view(folder / VIEW_FILE, run.trained_on)
+    rows = [run.by_image[i] for i in pick.validation]
+    run.validation = view_lines(run.images, run.project_id, rows, run.groups)
+    run.entries = open_entries(run.labels, run.project_id, run.annotation_type)
+    run.targets = to_suggest(run.entries)
+    run.checks = to_check(run.entries)
+    run.inputs = {
+        "classes": run.support.classes,
+        "dataset": str(folder / VIEW_FILE),
+        "validation": items_of(run.images, run.project_id, pick.validation),
+        "predict": items_of(run.images, run.project_id, [*run.targets, *run.checks]),
+    }
+    if run.choice.family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation
+        write_view(folder / VALIDATION_VIEW, run.validation)
+        run.inputs["validation_dataset"] = str(folder / VALIDATION_VIEW)
+        run.started_from = warm_start(run.project_dir, run.annotation_type, run.choice, run.support.classes)
+    if run.started_from is not None:
+        start_card = version_card(run.project_dir, run.annotation_type, run.started_from)
+        run.inputs["start_weights"] = str(
+            version_dir(run.project_dir, run.started_from) / start_card["artefact"]["files"][0]
+        )
+
+
+def cancel_run(run: DetectRun) -> None:
+    """Remove the run folder and mark the run log cancelled.
+
+    Args:
+        run: the state.
+    """
+    shutil.rmtree(run.folder, ignore_errors=True)
+    run.log.write(state="cancelled", finished=now_iso())
+
+
+def make_spec(run: DetectRun) -> bool:
+    """Resolve the components and make the worker spec.
+
+    Args:
+        run: the state; it gets the full inputs and the spec.
+
+    Returns:
+        False when the person cancelled the download of the weights (the run is then cancelled).
+    """
+    choice = run.choice
+    try:
+        component = component_specs(run.root, choice, run.consent, run.context)
+    except DownloadCancelled:
+        cancel_run(run)
+        return False
+    run.inputs.update(cache_inputs(run.root, choice))
+    run.inputs.update(source_inputs(run.root, choice, run.context))
+    run.spec = worker_spec(
+        run.context.job_id,
+        choice.family,
+        str(choice.variant["id"]),
+        choice.device,
+        "fit",
+        choice.params,
+        component,
+        run.inputs,
+    )
+    run.log.write(step=FINDING)
+    return True
+
+
+def fit_worker(run: DetectRun) -> bool:
+    """Run the worker and read the boxes it wrote.
+
+    Args:
+        run: the state; it gets the outcome, the result and the boxes.
+
+    Returns:
+        False when the job was cancelled or the worker did not train (the run is then cancelled).
+
+    Raises:
+        AppError: if the worker failed or wrote a file the core refuses.
+    """
+    try:
+        outcome = run_worker(run.python, run.spec, run.folder, run.context, run.limits, run.log)
+        run.outcome, run.result = outcome, outcome.result
+        if outcome.cancelled or not run.result.get("trained"):
+            cancel_run(run)
+            return False
+        run.out = run.folder / "out"
+        classes, images, pid = run.support.classes, run.images, run.project_id
+        run.checked = predicted(run.out, VALIDATION_FILE, classes, images, pid, run.split.validation)
+        run.held_out = predicted(run.out, SUPPORT_FILE, classes, images, pid, run.split.train)
+        run.boxes = predicted(run.out, BOXES_FILE, classes, images, pid, [*run.targets, *run.checks])
+    except AppError as error:
+        run.log.write(state="failed", finished=now_iso(), error=error.code)
+        raise
+    finally:
+        keep_sam_cache(run.root, run.choice, list(run.by_image))
+        keep_source_cache(run.root, run.project_dir, run.choice)
+    return True
+
+
+def calibrate_levels(run: DetectRun) -> None:
+    """Tune the choice, clean the boxes and calibrate the score from which a box is Likely.
+
+    Args:
+        run: the state; it gets the boxes after NMS, the threshold and its calibration.
+    """
+    tuned = run.result.get("tuned")
+    if isinstance(tuned, dict):
+        run.choice = replace(
+            run.choice, tuned={key: tuned[key] for key in ("score_threshold", "nms_iou") if key in tuned}
+        )
+    choice = run.choice
+    run.nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in run.boxes.items()}
+    run.to_recheck = {image_id: run.nms.pop(image_id) for image_id in run.checks if image_id in run.nms}
+    outcomes = calibration_outcomes(
+        validation_outcomes(run.validation, clean_all(run.checked, choice)),
+        validation_outcomes(run.trained_on, clean_all(run.held_out, choice)),
+    )
+    run.threshold, run.calibration = score_calibration(*outcomes)
+    if run.calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
+        counted = sum(1 for line in [*run.trained_on, *run.validation] if line["complete"] or line["absent"])
+        run.calibration["more_images"] = missing_images(*outcomes, counted)
+        run.calibration["images_left"] = len(run.targets)  # the images that can still be labelled
+
+
+def measure_version(run: DetectRun) -> None:
+    """Reserve the number of the version, make its answers and measure it on the reference.
+
+    Args:
+        run: the state; it gets the number, the answers and the measure.
+    """
+    choice = run.choice
+    run.number = reserve_number(run.project_dir)
+    job = run.context.job_id
+    run.answers = answers_from(run.nms, choice, run.threshold, run.number, job)
+    run.rechecked = answers_from(run.to_recheck, choice, run.threshold, run.number, job)
+    run.log.write(step=MEASURING)
+    run.measured = measure_reference(
+        run.labels,
+        run.project_id,
+        run.annotation_type,
+        run.entries,
+        run.nms,
+        run.groups,
+        choice.score_threshold,
+    )
+
+
+def write_version(run: DetectRun) -> JsonObject:
+    """Write the artefact, the answers, the order, the card and the suggestions of the version.
+
+    Args:
+        run: the state.
+
+    Returns:
+        The result of the job.
+    """
+    run.log.write(step=WRITING)
+    run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FOLDER
+    shutil.move(str(run.out / WEIGHTS_FOLDER), str(run.target))
+    run.files = sorted(path for path in run.target.rglob("*") if path.is_file())
+    write_answers(run.project_dir, run.number, run.answers)
+    regions = cache_inputs(run.root, run.choice).get("cache")
+    if regions:  # a family by example: the most useful order of Label, from the regions it cached
+        order = box_order(Path(str(regions)), run.targets, list(run.by_image), run.entries, run.groups)
+        write_order(run.project_dir, run.number, order)
+    run.levels = level_counts(run.answers, run.entries)
+    card = detect_card(run)
+    write_card(run.project_dir, run.number, card, list(run.by_image))
+    if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one
+        pairs = iter(run.answers.items())
+        run.labels.suggest_boxes_many(run.project_id, pairs, annotation_type=run.annotation_type)
+        again = iter(run.rechecked.items())
+        run.labels.suggest_checks_many(run.project_id, again, annotation_type=run.annotation_type)
+    shutil.rmtree(run.folder, ignore_errors=True)
+    run.log.write(state="done", finished=now_iso(), model=run.number)
+    return detect_result(run, card)
 
 
 def run_train(
@@ -244,192 +439,16 @@ def run_train(
     Raises:
         NotEnoughExamples: if no class has enough boxes when the job starts.
     """
-    started = time.monotonic()
-    root = images.projects.workspace.root
-    project_dir = images.projects.path_of(project_id)
-    family = choice.family
-    support = box_support(labels, project_id, annotation_type, family)
-    by_image = {str(line["image_id"]): line for line in support.lines}
-    found_groups = load_groups(project_dir)
-    groups = {} if found_groups is None else found_groups.by_image
-    main = {image_id: main_class(line) for image_id, line in by_image.items()}
-    split = split_support(
-        main, groups, float(choice.params.get("validation_share", 0.2)), int(choice.params.get("seed", 0))
+    run = DetectRun(
+        images, labels, python, project_id, annotation_type, choice, limits, context, consent, origin
     )
-    log = start_log(
-        project_dir,
-        context.job_id,
-        annotation_type,
-        choice,
-        split.describe(main, groups),
-        {"images": len(support.lines), "boxes": int(support.counts()["instances"])},
-        {"origin": origin, "step": READING},
-    )
-    folder = run_dir(root, context.job_id)
-    trained_on = view_lines(images, project_id, [by_image[i] for i in split.train], groups)
-    write_view(folder / VIEW_FILE, trained_on)
-    validation = view_lines(images, project_id, [by_image[i] for i in split.validation], groups)
-    entries = open_entries(labels, project_id, annotation_type)
-    targets = to_suggest(entries)
-    checks = to_check(entries)
-    inputs: JsonObject = {
-        "classes": support.classes,
-        "dataset": str(folder / VIEW_FILE),
-        "validation": items_of(images, project_id, split.validation),
-        "predict": items_of(images, project_id, [*targets, *checks]),
-    }
-    started_from = None
-    if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation boxes
-        write_view(folder / VALIDATION_VIEW, validation)
-        inputs["validation_dataset"] = str(folder / VALIDATION_VIEW)
-        started_from = warm_start(project_dir, annotation_type, choice, support.classes)
-    if started_from is not None:
-        start_card = version_card(project_dir, annotation_type, started_from)
-        inputs["start_weights"] = str(
-            version_dir(project_dir, started_from) / start_card["artefact"]["files"][0]
-        )
-    try:
-        component = component_specs(root, choice, consent, context)
-    except DownloadCancelled:
-        shutil.rmtree(folder, ignore_errors=True)
-        log.write(state="cancelled", finished=now_iso())
+    read_examples(run)
+    write_inputs(run)
+    if not make_spec(run) or not fit_worker(run):
         return {"cancelled": True}
-    inputs.update(cache_inputs(root, choice))
-    inputs.update(source_inputs(root, choice, context))
-    spec = worker_spec(
-        context.job_id,
-        family,
-        str(choice.variant["id"]),
-        choice.device,
-        "fit",
-        choice.params,
-        component,
-        inputs,
-    )
-    log.write(step=FINDING)
-    try:
-        outcome = run_worker(python, spec, folder, context, limits, log)
-        result = outcome.result
-        if outcome.cancelled or not result.get("trained"):
-            shutil.rmtree(folder, ignore_errors=True)
-            log.write(state="cancelled", finished=now_iso())
-            return {"cancelled": True}
-        out = folder / "out"
-        checked = predicted(out, VALIDATION_FILE, support.classes, images, project_id, split.validation)
-        held_out = predicted(out, SUPPORT_FILE, support.classes, images, project_id, split.train)
-        boxes = predicted(out, BOXES_FILE, support.classes, images, project_id, [*targets, *checks])
-    except AppError as error:
-        log.write(state="failed", finished=now_iso(), error=error.code)
-        raise
-    finally:
-        keep_sam_cache(root, choice, list(by_image))
-        keep_source_cache(root, project_dir, choice)
-    tuned = result.get("tuned")
-    if isinstance(tuned, dict):
-        choice = replace(
-            choice, tuned={key: tuned[key] for key in ("score_threshold", "nms_iou") if key in tuned}
-        )
-    nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
-    to_recheck = {image_id: nms.pop(image_id) for image_id in checks if image_id in nms}
-    kept = clean_all(checked, choice)
-    outcomes = calibration_outcomes(
-        validation_outcomes(validation, kept),
-        validation_outcomes(trained_on, clean_all(held_out, choice)),
-    )
-    threshold, calibration = score_calibration(*outcomes)
-    if calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
-        counted = sum(1 for line in [*trained_on, *validation] if line["complete"] or line["absent"])
-        calibration["more_images"] = missing_images(*outcomes, counted)
-        calibration["images_left"] = len(targets)  # the images that can still be labelled
-    number = reserve_number(project_dir)
-    answers = answers_from(nms, choice, threshold, number, context.job_id)
-    rechecked = answers_from(to_recheck, choice, threshold, number, context.job_id)
-    log.write(step=MEASURING)
-    measured = measure_reference(
-        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold
-    )
-    log.write(step=WRITING)
-    target = version_dir(project_dir, number) / WEIGHTS_FOLDER
-    shutil.move(str(out / WEIGHTS_FOLDER), str(target))
-    files = sorted(path for path in target.rglob("*") if path.is_file())
-    write_answers(project_dir, number, answers)
-    regions = cache_inputs(root, choice).get("cache")
-    if regions:  # a family by example: the most useful order of Label, from the regions it cached
-        write_order(
-            project_dir, number, box_order(Path(str(regions)), targets, list(by_image), entries, groups)
-        )
-    levels = level_counts(answers, entries)
-    licences, research_only = licences_of(family)
-    if choice.source is not None:  # a derived version inherits the licences of its source
-        inherited = choice.source.card
-        licences = list(dict.fromkeys([*licences, *(str(name) for name in inherited.get("licences") or [])]))
-        research_only = research_only or bool(inherited.get("research_only"))
-    counts = support.counts()
-    predict_seconds = float(result.get("predict_seconds") or 0.0)
-    card: JsonObject = {
-        "type": annotation_type,
-        "family": family.id,
-        "family_version": family.version,
-        "approach": family.approach,
-        "created": now_iso(),
-        "job": context.job_id,
-        "variant": choice.variant["id"],
-        "params": choice.params,
-        "tuned": dict(choice.tuned),
-        "warm_start": started_from,
-        "classes": support.classes,
-        "counts": {key: counts[key] for key in ("classes", "support_images", "instances")},
-        "support": {
-            "n": counts["support_images"],
-            "per_class": counts["per_class"],
-            "left_out": support.left_out,
-            "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), main),
-        },
-        "split": split.describe(main, groups),
-        "levels": {"likely_from": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
-        "suggested": {
-            "n": reviewable_images(answers, entries),
-            "boxes": sum(levels.values()),
-            **levels,
-        },
-        "checked": {"images": len(rechecked), "found": found_checks(rechecked, entries)},
-        "measure": measured,
-        "artefact": {
-            "kind": family.artefact,
-            "files": [path.relative_to(target.parent).as_posix() for path in files],
-            "bytes": sum(path.stat().st_size for path in files),
-        },
-        "env": {"device": choice.device, "python": outcome.hello.get("python")},
-        "timing": {
-            "fit_s": result.get("train_seconds"),
-            "predict_ms_per_image": round(1000.0 * predict_seconds / max(1, len(boxes) + len(checked)), 2),
-            "device": choice.device,
-            "seconds": round(time.monotonic() - started, 2),
-        },
-        "warnings": len(outcome.warnings),
-        "licences": licences,
-        "research_only": research_only,
-    }
-    if choice.source is not None:
-        card["source"] = choice.source.describe()
-    write_card(project_dir, number, card, list(by_image))
-    if writes_suggestions(project_dir, annotation_type, number):  # the live loop: no version was made current
-        labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
-        labels.suggest_checks_many(project_id, iter(rechecked.items()), annotation_type=annotation_type)
-    shutil.rmtree(folder, ignore_errors=True)
-    log.write(state="done", finished=now_iso(), model=number)
-    return {
-        "cancelled": False,
-        "model": number,
-        "type": annotation_type,
-        "family": family.id,
-        "variant": choice.variant["id"],
-        "counts": card["counts"],
-        "measure": measured,
-        "levels": levels,
-        "checked": card["checked"],
-        "seconds": card["timing"]["seconds"],
-    }
+    calibrate_levels(run)
+    measure_version(run)
+    return write_version(run)
 
 
 def submit_train(
