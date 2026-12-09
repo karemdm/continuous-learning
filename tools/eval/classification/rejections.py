@@ -1,7 +1,7 @@
 """Offline evaluation of rejections: do they make the next learning better, and how should they be used?
 
 A rejection says one thing about one image: "not this class here". This harness replays it on real images
-(the cached embeddings of a project, see ``data.py``) with the app's own head (``heads.fit``, ``auto``)
+(the cached embeddings of a project, see ``data.py``) with the app's own head (``head_fit.fit``, ``auto``)
 and compares four ways of using it in the next learning:
 
 - **M0** nothing (the baseline): the next version offers the same class again.
@@ -36,7 +36,8 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.embeddings.heads import LIKELY, Model, fit, level_of, top_and_margin, unit_rows
+from continuous_learning.ml.embeddings.head_fit import fit
+from continuous_learning.ml.embeddings.heads import LIKELY, Model, level_of, top_and_margin, unit_rows
 from continuous_learning.ml.measure.compare import paired_difference
 from tools.eval.classification.data import EvalData, load_project, pick_support, split_groups, write_table
 
