@@ -101,8 +101,9 @@ def test_the_manifest_declares_a_finetune_segmenter_on_two_timm_components():
     assert family.produces == ("region_probs",) and family.extra == "segtrain"
     assert family.components == ("resnet", "efficientnet")
     for variant in family.variants:
-        name, part = variant["component_variant"].split(":")
-        assert Components().get(name).variant(part).weights is not None
+        for pair in variant["component_variants"]:
+            name, part = pair.split(":")
+            assert Components().get(name).variant(part).weights is not None
 
 
 def test_fit_reports_every_epoch_keeps_the_best_and_writes_the_regions(tmp_path):
