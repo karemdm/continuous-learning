@@ -1,0 +1,155 @@
+/**
+ * The review side of the Data page: the review filter of Label (To label, Suggestions to review, Labeled) and its
+ * counts, the class filter that works inside it, the Learn panel and the "Review these in Label" link.
+ * @module components/data/data-review
+ */
+
+import { api } from "../../shell/api.js";
+import { sectionHref } from "../../shell/current-project.js";
+import { ALL, keepClassesInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
+import { typePath } from "../../shell/types.js";
+import { scopeQuery } from "../scope-bar.js";
+import { startReserveShare } from "../reserve-dialog.js";
+import { paint } from "./data-paint.js";
+import { FILTER_SEGMENTS } from "./data-state.js";
+
+/**
+ * Put the focus on the button of the Learn panel.
+ * @param {Object} s - the state of the page.
+ */
+export function focusLearn(s) {
+  s.learn.button.querySelector("button")?.focus();
+}
+
+/**
+ * Read the three buckets of the scope and the suggestions per level, and show them on the review filter.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when they are shown (the numbers stay when they cannot be read).
+ */
+export async function readReview(s) {
+  const query = new URLSearchParams(scopeQuery(s.scope));
+  for (const id of s.filter.classIds ?? []) {
+    query.append("class_id", id);
+  }
+  try {
+    const data = await api(`${typePath(s.project.id, s.project.type)}/labels/summary?${query}`, { quiet: true });
+    s.review = data.suggestions ? { ...data.suggestions, status: data.status ?? null } : null;
+    s.reviewFilter.setCounts(s.review, s.currentModel);
+  } catch (error) {
+    /* the numbers on screen stay */
+  }
+}
+
+/**
+ * Show the filter on screen: the bar and the address agree, the grid is read again and so are the counts.
+ * @param {Object} s - the state of the page.
+ */
+function showFilter(s) {
+  keepClassesInRoute(s.filter, s.classes);
+  s.filters.set(s.filter);
+  paint(s);
+  s.grid.reload(s.filter);
+  readReview(s);
+}
+
+/**
+ * Show a state of the review filter: the grid is read again with it.
+ * @param {Object} s - the state of the page.
+ * @param {Object} state - the `ReviewState` (segment, level, includeReference).
+ */
+export function applyReview(s, state) {
+  const classIds = s.filter.classIds ?? [];  // the classes stay: they work inside the segment
+  if (state.segment === "labeled" && state.status) {
+    s.filter = { kind: "status", classIds, status: [state.status] };  // a type of boxes: one state of the labeled images
+  } else {
+    s.filter = state.segment === null ? withClassIds(ALL, classIds) : { kind: state.segment, classIds, level: state.level, includeReference: state.includeReference };
+  }
+  showFilter(s);
+}
+
+/**
+ * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
+ * @param {Object} s - the state of the page.
+ */
+export function showAllClasses(s) {
+  s.filter = withClassIds(s.filter, []);
+  showFilter(s);
+}
+
+/**
+ * Take a filter chosen in the filter bar: a kind that is not a segment clears the review filter.
+ * @param {Object} s - the state of the page.
+ * @param {Object} next - the filter, `{kind, classIds, level?}`.
+ */
+export function onFilterChange(s, next) {
+  s.filter = next;
+  keepClassesInRoute(s.filter, s.classes);
+  if (!FILTER_SEGMENTS.has(s.filter.kind) && s.filter.kind !== "status") {
+    s.reviewFilter.set({ segment: null, level: null });
+  }
+  paint(s);
+  s.grid.reload(s.filter);
+  readReview(s);  // the counts of the segments are of the classes chosen
+}
+
+/**
+ * Show every image again ("Everything" of the review filter).
+ * @param {Object} s - the state of the page.
+ */
+export function onEverything(s) {
+  s.filter = ALL;
+  s.reviewFilter.set({ segment: null, level: null });
+  s.filters.set(s.filter);
+  paint(s);
+  s.grid.reload(s.filter);
+}
+
+/**
+ * Open the same view in Label: the segment, the level and the classes go with the link.
+ * @param {Object} s - the state of the page.
+ */
+export function openInLabel(s) {
+  const state = s.reviewFilter.state();
+  requestReview(s.project.id, { segment: state.segment ?? "review", level: state.level, includeReference: state.includeReference });
+  window.location.hash = routeWithClasses(sectionHref("label", s.scope.task, s.scope.job), s.filter.classIds ?? [], s.classes);  // the classes go with the link
+}
+
+/**
+ * Read the grid and the counts again after the model learned something.
+ * @param {Object} s - the state of the page.
+ */
+export function onLearned(s) {
+  s.grid.reload(s.filter);
+  readReview(s);
+}
+
+/**
+ * Take the state of the model: which one the suggestions come from, and whether any exists.
+ * @param {Object} s - the state of the page.
+ * @param {{current: number|null, models: Object[]}} data - what the Learn panel read.
+ */
+export function onModelState(s, data) {
+  s.currentModel = data.current ?? data.models[0]?.number ?? null;
+  s.reviewFilter.setModel(data.models.length > 0);
+  s.reviewFilter.setCounts(s.review, s.currentModel);
+}
+
+/**
+ * Read everything again after images were kept to measure (or given back to teaching).
+ * @param {Object} s - the state of the page.
+ */
+export function afterReserve(s) {
+  s.grid.reload(s.filter);
+  s.referenceBar.reload();
+  s.taskPanel.reload();
+  s.learn.refresh();
+  readReview(s);
+}
+
+/**
+ * Open the dialog that keeps a share of the labelled images to measure.
+ * @param {Object} s - the state of the page.
+ */
+export function reserveShare(s) {
+  startReserveShare({ project: s.project, onDone: () => afterReserve(s) });
+}

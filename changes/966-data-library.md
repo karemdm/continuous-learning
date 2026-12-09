@@ -1,0 +1,1 @@
+- Code: the Data page (`components/data-library.js`, one 900-line function) is split into a short entry point and ten modules of functions over one state object in `components/data/`; no change in behaviour.

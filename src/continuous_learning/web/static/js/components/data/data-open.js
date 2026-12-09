@@ -1,0 +1,88 @@
+/**
+ * Opening the Data page: the task a link asked for, the first read of the counts and the images, the import or
+ * export that is still running (or the last result), and the dialogs a link asked to open.
+ * @module components/data/data-open
+ */
+
+import { readSetting } from "../../shell/store.js";
+import { takeRequestedTask } from "../../shell/image-filter.js";
+import { t } from "../../shell/i18n.js";
+import { findExports, followExport } from "../export-card.js";
+import { findImports, reportOfLast, trackJob } from "../import-session.js";
+import { follow, showReport, startImport } from "./data-import.js";
+import { paint } from "./data-paint.js";
+import { readReview, reserveShare } from "./data-review.js";
+import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, gridScope } from "./data-state.js";
+
+/**
+ * Show the last export, or follow the one that runs; only the newest result keeps its details open.
+ * @param {Object} s - the state of the page.
+ */
+async function showExports(s) {
+  const exports = await findExports(s.project.id);
+  if (exports.running) {
+    followExport(exports.running, s.exportCard, s.signal);
+  } else if (exports.last && exports.last.id !== readSetting(DISMISSED_EXPORT_KEY, "")) {
+    s.exportCard.update(exports.last);
+    if (s.shownReport && (exports.last.finished ?? "") > (s.shownReport.report.finished ?? "")) {  // only the newest result is open
+      showReport(s, s.shownReport.report, s.shownReport.skipped, true);
+    }
+  }
+}
+
+/**
+ * Find the import and the export that are running or that ended last, and show them.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<boolean>} false when the person left the page meanwhile.
+ */
+async function findJobs(s) {
+  try {
+    const { running, last, finished } = await findImports(s.project.id);
+    if (s.signal.aborted) {
+      return false;
+    }
+    if (running) {
+      follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
+    } else if (last && last.id !== readSetting(DISMISSED_KEY, "")) {
+      showReport(s, reportOfLast(last, finished));
+    }
+    await showExports(s);
+  } catch (error) {
+    /* without the job list the page still works; a running import is found at the next visit */
+  }
+  return true;
+}
+
+/**
+ * Open the page: read what it shows and what is running, and do what a link asked for.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the first page of images (or the running import) is shown.
+ */
+export async function openPage(s) {
+  const wanted = takeRequestedTask(s.project.id);
+  if (wanted !== null) {
+    s.scope = { task: wanted, job: null };
+    s.tab = "images";
+    s.taskPanel.setViewing(s.scope);
+    s.scopeBar.set(s.scope);
+    s.grid.setScope(gridScope(s, s.scope));
+  }
+  s.inLabel.textContent = t("ui.review.in_label");
+  window.addEventListener("focus", () => readReview(s), { signal: s.signal });  // another tab may have reviewed
+  readReview(s);
+  paint(s);
+  const firstPage = s.scope.task === null ? s.grid.reload(s.filter) : Promise.resolve();
+  s.taskPanel.reload();
+  if (!(await findJobs(s))) {
+    return;
+  }
+  if (s.importAsked && s.session === null) {
+    startImport(s, "labeled");
+  }
+  if (s.reserveAsked) {
+    reserveShare(s);
+  }
+  await firstPage;
+  // a page that was just left (the Label workspace) may still be saving: read the counts once more
+  setTimeout(() => (s.signal.aborted ? undefined : s.taskPanel.reload()), COUNTS_RECHECK_MS);
+}
