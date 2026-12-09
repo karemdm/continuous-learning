@@ -8,7 +8,9 @@ watch the time. stderr goes to a log file. Outcomes:
 - ``error`` with ``fatal`` -> the ``AppError`` of its code when the code is registered, else ``worker_error``.
 - no line for ``Limits.heartbeat`` seconds -> the process tree is stopped and ``worker_timeout`` is raised.
   The worker writes a ``heartbeat`` line every ``Limits.beat`` seconds from a thread of its own, so a long
-  step (one forward pass on a slow CPU) does not count as silence.
+  step (one forward pass on a slow CPU) does not count as silence. A gap longer than ``Limits.heartbeat``
+  between two turns of the watchdog itself (the computer slept, so the worker was frozen too) does not count
+  as silence or stall either.
 - only ``heartbeat`` lines for ``Limits.stall`` seconds -> the worker is alive but stuck: the process tree is
   stopped and ``worker_stalled`` is raised.
 - a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
@@ -328,7 +330,7 @@ class _Run:
             WorkerProtocol: on a malformed line.
             WorkerProtocolMismatch: when ``hello`` names another protocol version.
         """
-        last_line = last_activity = self.limits.clock()
+        last_line = last_activity = before = self.limits.clock()
         while True:
             try:
                 raw = self.lines.get(timeout=self.limits.poll)
@@ -344,6 +346,11 @@ class _Run:
                 if self.result is not None or self.fatal is not None:
                     return False
             now = self.limits.clock()
+            gap = now - before
+            if gap > self.limits.heartbeat:
+                # the watchdog itself did not run (the computer slept): that time is no one's silence
+                last_line, last_activity = min(now, last_line + gap), min(now, last_activity + gap)
+            before = now
             if self.cancel_sent_at is None and self.context.cancelled():
                 self.send_cancel()
                 self.cancel_sent_at = now
