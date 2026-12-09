@@ -1,0 +1,1 @@
+- Code: the test-only `SamCache.fetch`, `Fetch`, `Encoder` and `temporary_of` are removed; the cache is written by the SAM worker.

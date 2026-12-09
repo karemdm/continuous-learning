@@ -21,7 +21,7 @@ where they go and what to keep.
 
 import os
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,8 +32,6 @@ TEMPORARY = ".part"
 SAM_FOLDER = Path("cache") / "sam"
 DEFAULT_CEILING = 4 * 1024**3  # bytes; about 250 images of SAM 2.1 tiny in half precision
 STALE_SECONDS = 3600.0  # an unfinished write older than this is abandoned
-
-Encoder = Callable[[str, Path], None]
 
 
 @dataclass(frozen=True)
@@ -51,19 +49,6 @@ class CacheStats:
     bytes: int
     total_bytes: int
     ceiling: int
-
-
-@dataclass
-class Fetch:
-    """The outcome of ``SamCache.fetch``.
-
-    Attributes:
-        path: the file that holds the embedding.
-        hit: True when it was already there (the encoder did not run).
-    """
-
-    path: Path
-    hit: bool
 
 
 def _size(path: Path) -> int:
@@ -126,8 +111,6 @@ class SamCache:
         self.folder = self.root / component / variant
         self.precision = precision
         self.ceiling = ceiling
-        self.hits = 0
-        self.misses = 0
 
     def path_of(self, image_id: str) -> Path:
         """Give where the embedding of an image is kept.
@@ -144,18 +127,6 @@ class SamCache:
         if not _plain(image_id):
             raise ValueError(f"{image_id!r} is not a plain image id")
         return self.folder / f"{image_id}.{self.precision}{SUFFIX}"
-
-    def temporary_of(self, image_id: str) -> Path:
-        """Give the name an encoder writes to before it replaces the final file.
-
-        Args:
-            image_id: the image id.
-
-        Returns:
-            ``<final path>.part``.
-        """
-        target = self.path_of(image_id)
-        return target.with_name(target.name + TEMPORARY)
 
     def has(self, image_id: str) -> bool:
         """Tell whether an image has its embedding.
@@ -189,32 +160,6 @@ class SamCache:
             os.utime(self.path_of(image_id))
         except OSError:  # evicted by another job in between: the next read encodes it again
             return
-
-    def fetch(self, image_id: str, encode: Encoder) -> Fetch:
-        """Give the embedding of an image, encoding it only when it is not cached.
-
-        Args:
-            image_id: the image id.
-            encode: called with the image id and the target path on a miss; it must leave the finished
-                embedding at that path (write ``temporary_of`` and replace, so a crash leaves no half file).
-
-        Returns:
-            The file and whether it was a hit.
-
-        Raises:
-            FileNotFoundError: if ``encode`` returned without writing the file.
-        """
-        target = self.path_of(image_id)
-        if self.has(image_id):
-            self.hits += 1
-            self.touch(image_id)
-            return Fetch(target, True)
-        self.misses += 1
-        target.parent.mkdir(parents=True, exist_ok=True)
-        encode(image_id, target)
-        if _size(target) == 0:
-            raise FileNotFoundError(f"the encoder wrote nothing for {image_id}")
-        return Fetch(target, False)
 
     def _all(self) -> list[Path]:
         """List every embedding file of the whole cache folder.
