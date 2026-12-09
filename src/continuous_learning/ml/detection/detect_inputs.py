@@ -27,10 +27,8 @@ from continuous_learning.ml.detection.detect_choice import (
 )
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, SamCache
-from continuous_learning.ml.versions.models import (
-    read_support,
-)
+from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, SamCache
+from continuous_learning.ml.versions.models import read_support
 
 MATCHING_CACHE = Path("cache") / "matching"
 

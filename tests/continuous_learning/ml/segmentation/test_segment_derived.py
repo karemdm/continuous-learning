@@ -17,7 +17,6 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
-from continuous_learning.ml import segment
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
@@ -30,7 +29,14 @@ from continuous_learning.ml.learning.auto_learn import (
     AutoMemory,
     write_auto_learn,
 )
-from continuous_learning.ml.segment_derived import boxes_of, derives, is_stale, read_source, source_ready
+from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
+from continuous_learning.ml.segmentation.segment_derived import (
+    boxes_of,
+    derives,
+    is_stale,
+    read_source,
+    source_ready,
+)
 from continuous_learning.ml.versions.models import list_cards, write_card
 from continuous_learning.ml.versions.versions import list_runs, read_answers, write_answers, write_current
 from continuous_learning.projects.classes import Classes
@@ -57,9 +63,10 @@ class DerivedKit:
         self.families.families[FAMILY] = replace(
             self.families.get(FAMILY), requires=("numpy",), components=()
         )
-        monkeypatch.setattr(
-            segment, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
-        )
+        for module in (segment, segment_predict, segment_measuring):
+            monkeypatch.setattr(
+                module, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
+            )
         self.folder, self.make_image, self.seed = folder, make_image, 0
         self.pid = self.projects.create("Parts", types=["detection", "segmentation"]).id
         self.detector = {n: self.classes.add(self.pid, n, annotation_type="detection").id for n in NAMES}
@@ -156,7 +163,8 @@ def test_without_a_current_detection_version_it_cannot_run(kit):
     with pytest.raises(DetectionVersionMissing):
         kit.train()
     assert (
-        segment.segment_learn_state(kit.images, kit.labels, kit.pid, "segmentation").detection_ready is False
+        segment_state.segment_learn_state(kit.images, kit.labels, kit.pid, "segmentation").detection_ready
+        is False
     )
 
 
@@ -220,13 +228,13 @@ def test_predicting_again_reads_the_pinned_source_and_a_version_without_one_cann
     number = kit.segmentation_card()["number"]
     write_current(kit.project_dir, "segmentation", number)
     kit.detection_version(taught + unlabelled, number=9)  # a newer source: the version keeps reading its own
-    job = segment.submit_predict(
+    job = segment_predict.submit_predict(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, device="cpu", limits=FAST
     )
     done = kit.scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     assert done.result["predicted"] == len(unlabelled) and done.result["current"] is True
-    assert segment.predictable(kit.families.get(FAMILY), {"artefact": {"files": []}}) is False
+    assert segment_state.predictable(kit.families.get(FAMILY), {"artefact": {"files": []}}) is False
 
 
 def test_a_derived_version_is_learned_again_on_its_own_after_n_new_complete_images(kit):

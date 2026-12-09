@@ -40,14 +40,6 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
-from continuous_learning.ml.mask_data import reference_masks
-from continuous_learning.ml.mask_matching import ImageMasks, MaskMatches, MaskPrediction, MaskReference
-from continuous_learning.ml.mask_predictions import (
-    read_instances,
-    read_regions,
-    region_class_map,
-    suppress_masks,
-)
 from continuous_learning.ml.measure.measure_boxes import REFERENCE
 from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel, measure_instance_masks
 from continuous_learning.ml.measure.measure_regions import (
@@ -56,6 +48,19 @@ from continuous_learning.ml.measure.measure_regions import (
     agreement_map,
     measure_regions,
     reference_from_objects,
+)
+from continuous_learning.ml.segmentation.mask_data import reference_masks
+from continuous_learning.ml.segmentation.mask_matching import (
+    ImageMasks,
+    MaskMatches,
+    MaskPrediction,
+    MaskReference,
+)
+from continuous_learning.ml.segmentation.mask_predictions import (
+    read_instances,
+    read_regions,
+    region_class_map,
+    suppress_masks,
 )
 from continuous_learning.ml.versions.models import version_dir
 

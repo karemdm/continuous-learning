@@ -3,7 +3,7 @@
  * @module components/shapes/sam-job
  */
 
-import { errorText } from "../../shell/api.js";
+import { errorText, quietly } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { ENDED, POLL_MS, SLOW_MS } from "./sam-config.js";
 import { decodeBody } from "./sam-helpers.js";
@@ -129,7 +129,7 @@ export async function cancelJob(s) {
   s.status = "idle";
   paint(s);
   if (running) {
-    await s.service.cancel(running.id).catch(() => undefined);
+    await quietly(s.service.cancel(running.id));
   }
 }
 

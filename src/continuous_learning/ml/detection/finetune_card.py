@@ -1,0 +1,152 @@
+"""The card of a version a fine-tuning trained: what it learned from, its calibration and its timing."""
+
+import time
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.workspace import now_iso
+from continuous_learning.ml.core.split import Split
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
+from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
+from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
+
+
+def train_card(
+    *,
+    annotation_type: str,
+    choice: Choice,
+    job_id: str,
+    started: float,
+    support: dict[str, str],
+    left_out: Mapping[str, int],
+    classes: Sequence[str],
+    split: Split,
+    groups: Mapping[str, str],
+    result: JsonObject,
+    python: object,
+    threshold: float,
+    calibration: Mapping[str, object],
+    answers: Mapping[str, JsonObject],
+    levels: Mapping[str, int],
+    measured: JsonObject,
+    target: Path,
+) -> JsonObject:
+    """Build the card of a version a fine-tuning trained.
+
+    Args:
+        annotation_type: the annotation type.
+        choice: the family, variant, device and parameters.
+        job_id: the job that trained it.
+        started: when the job started (monotonic seconds).
+        support: the class of each image it learned from.
+        left_out: the examples left out, by reason.
+        classes: the classes it learned.
+        split: the train and validation images.
+        groups: the near-duplicate group of each image.
+        result: what the worker answered.
+        python: the Python the worker ran on.
+        threshold: the margin from which an answer is Likely.
+        calibration: how that threshold was calibrated.
+        answers: the answers it wrote.
+        levels: how many answers are in each level.
+        measured: its measure on the images kept to measure.
+        target: the weights file.
+
+    Returns:
+        The card (``version_card`` reads it back).
+    """
+    family = choice.family
+    weights_info = choice.component_variant.weights
+    card: JsonObject = {
+        "type": annotation_type,
+        "family": family.id,
+        "family_version": family.version,
+        "approach": FINETUNE,
+        "created": now_iso(),
+        "job": job_id,
+        "variant": choice.variant["id"],
+        "component": {
+            "id": choice.component.id,
+            "variant": choice.component_variant.id,
+            "model": choice.component_variant.model,
+            "weights": None
+            if weights_info is None
+            else {
+                "repo": weights_info.repo,
+                "revision": weights_info.revision,
+                "sha256": weights_info.sha256,
+                "licence": weights_info.licence,
+            },
+            "licence_verified": bool(choice.component.licence.get("verified")),
+        },
+        "params": choice.params,
+        "classes": classes,
+        "support": {
+            "n": len(support),
+            "per_class": dict(sorted(Counter(support.values()).items())),
+            "left_out": left_out,
+            "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), support),
+        },
+        "split": split.describe(support, groups),
+        "history": result.get("history", []),
+        "epochs_run": result.get("epochs_run"),
+        "best_epoch": result.get("best_epoch"),
+        "validation": result.get("validation"),
+        "head": {"margin_threshold": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
+        "suggested": {"n": len(answers), **{level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}},
+        "measure": measured,
+        "artefact": {"kind": "weights", "file": WEIGHTS_FILE, "bytes": target.stat().st_size},
+        "env": {
+            "device": choice.device,
+            "python": python,
+            "torch": result.get("torch"),
+            "timm": result.get("timm"),
+        },
+        "timing": {
+            "train_seconds": result.get("train_seconds"),
+            "predict_seconds": result.get("predict_seconds"),
+            "seconds": round(time.monotonic() - started, 2),
+        },
+    }
+    return card
+
+
+def train_result(
+    number: int,
+    annotation_type: str,
+    choice: Choice,
+    result: JsonObject,
+    measured: JsonObject,
+    levels: Mapping[str, int],
+    card: JsonObject,
+) -> JsonObject:
+    """Build what the training job returns to the scheduler.
+
+    Args:
+        number: the number of the new version.
+        annotation_type: the annotation type.
+        choice: the family, variant, device and parameters.
+        result: what the worker answered.
+        measured: the measure of the version.
+        levels: how many answers are in each level.
+        card: the card of the version.
+
+    Returns:
+        ``{cancelled, model, type, family, variant, epochs_run, best_epoch, validation, measure, levels,
+        seconds}``.
+    """
+    return {
+        "cancelled": False,
+        "model": number,
+        "type": annotation_type,
+        "family": choice.family.id,
+        "variant": choice.variant["id"],
+        "epochs_run": result.get("epochs_run"),
+        "best_epoch": result.get("best_epoch"),
+        "validation": result.get("validation"),
+        "measure": measured,
+        "levels": {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)},
+        "seconds": card["timing"]["seconds"],
+    }

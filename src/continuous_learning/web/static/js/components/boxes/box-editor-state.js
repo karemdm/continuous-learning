@@ -77,17 +77,6 @@ export function minH(s) {
 }
 
 /**
- * Turn a pointer position into relative image coordinates.
- * @param {Object} s - the state of the editor (`createEditorState`).
- * @param {PointerEvent} event - the event.
- * @returns {{x: number, y: number, rect: DOMRect}} the point (may be outside 0..1) and the frame on screen.
- */
-export function toImage(s, event) {
-  const rect = s.surface.getBoundingClientRect();
-  return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, rect };
-}
-
-/**
  * Place an element over a relative box.
  * @param {HTMLElement} node - the element.
  * @param {number[]} bbox - `[x, y, w, h]`.

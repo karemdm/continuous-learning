@@ -24,7 +24,7 @@ from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
 from continuous_learning.ml.detection.box_data import BoxSupport, trainable_boxes
-from continuous_learning.ml.mask_matching import MaskReference
+from continuous_learning.ml.segmentation.mask_matching import MaskReference
 
 __all__ = ["RASTER_FOLDER", "rasterise", "rasterised", "reference_masks", "trainable_masks"]
 
@@ -92,7 +92,7 @@ def reference_masks(line: JsonObject) -> list[MaskReference]:
     """Read the pixels of the objects of a dataset view line.
 
     Args:
-        line: a line of ``ml.mask_data.view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
+        line: a line of ``view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
 
     Returns:
         One reference per object, in order.

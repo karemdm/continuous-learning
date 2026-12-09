@@ -40,7 +40,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.mask_matching import MaskReference
 from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     MEASURED,
@@ -61,6 +60,7 @@ from continuous_learning.ml.measure.measure_boxes import (
     evaluation_subset,
 )
 from continuous_learning.ml.measure.measure_masks import MaskIndex
+from continuous_learning.ml.segmentation.mask_matching import MaskReference
 
 ClassMap = NDArray[np.int64]
 BACKGROUND = -1

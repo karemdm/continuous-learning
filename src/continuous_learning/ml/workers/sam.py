@@ -11,7 +11,7 @@ with the same contract, and ``spec["test"]["random_weights"]`` builds the real n
 
 **encode.** ``inputs.images`` is ``[{id, path, out}]``. The image encoder runs once per image and its output
 (the image embedding and the high resolution features the decoder reads) is written to ``out`` as an
-``.npz`` (the file the server cache, ``ml/sam_cache.py``, names), in half precision when
+``.npz`` (the file the server cache, ``ml/segmentation/sam_cache.py``, names), in half precision when
 ``params.precision`` is ``f16``. The file is written next to its name with ``.part`` and replaced in one
 step, so a cancel or a crash leaves no half file. An unreadable image gives a ``bad_image`` warning and the
 job goes on.

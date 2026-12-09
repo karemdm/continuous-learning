@@ -3,6 +3,7 @@
  * @module components/boxes/box-review-drag
  */
 
+import { toImage } from "../../shell/dom.js";
 import { clampBox, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
 import { CLICK_PX, boxOf, classIdOf, minH, minW, onScreen } from "./box-review-state.js";
@@ -20,17 +21,6 @@ export function wireSurface(s) {
   s.surface.addEventListener("dblclick", (event) => event.stopPropagation());  // a double click never zooms
   s.surface.addEventListener("pointermove", (event) => onMove(s, event));
   s.surface.addEventListener("pointerleave", () => onLeave(s));
-}
-
-/**
- * Convert a pointer position into relative image coordinates.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {PointerEvent} event - the event.
- * @returns {{x: number, y: number}} the point.
- */
-function toImage(s, event) {
-  const rect = s.surface.getBoundingClientRect();
-  return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
 }
 
 /**
@@ -83,7 +73,7 @@ function dragged(s, event) {
     return;
   }
   s.gesture.moved = true;
-  const at = toImage(s, event);
+  const at = toImage(s.surface, event);
   const dx = at.x - s.gesture.start.x;
   const dy = at.y - s.gesture.start.y;
   const [x, y, w, h] = s.gesture.origin;
@@ -101,7 +91,7 @@ function onPress(s, event) {
   if (event.button !== 0 || !box || (event.pointerType === "touch" && !event.isPrimary)) {
     return;
   }
-  const at = toImage(s, event);
+  const at = toImage(s.surface, event);
   const handle = target.closest("[data-handle]")?.dataset.handle ?? null;
   // a handle belongs to the selected box; elsewhere the box is found by geometry, not by the element on top
   const under = boxesUnder(onScreen(s), at);
@@ -132,7 +122,7 @@ function onMove(s, event) {
     return;
   }
   const over = event.target instanceof Element && event.target.closest("[data-sg]");
-  const id = over ? pressTarget(boxesUnder(onScreen(s), toImage(s, event)), s.selectedId) : null;
+  const id = over ? pressTarget(boxesUnder(onScreen(s), toImage(s.surface, event)), s.selectedId) : null;
   if (id !== s.hoverId) {
     s.hoverId = id;
     paintHover(s);

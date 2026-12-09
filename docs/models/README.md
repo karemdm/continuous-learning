@@ -368,7 +368,7 @@ polygons and also rasterised when the manifest asks for `masks`.
 | `region_probs` | `regions/<image_id>.npz` | arrays `classes` (C strings) and `probs` (float16 (C, h, w) in 0 to 1, at patch or model resolution; the core stretches it to the image with bilinear interpolation and applies a threshold per class) |
 | `anomaly_maps` | `anomaly/<image_id>.npy` + `image_scores.npy` | float16 heat map; float32 image score |
 
-The files of masks are `.npz` without pickles, one per image, read one image at a time (`ml/mask_predictions.py`): a file for an image that was not asked for, a size that is not the image, a class of another job, a score or probability out of 0 to 1 or runs that do not add up to the pixels stop the job with `worker_protocol`. The core keeps at most 100 masks per image, applies the score threshold and the mask NMS per class of the parameters, and gives each pixel of a region the class of its highest probability among the classes that reach the threshold of the class.
+The files of masks are `.npz` without pickles, one per image, read one image at a time (`ml/segmentation/mask_predictions.py`): a file for an image that was not asked for, a size that is not the image, a class of another job, a score or probability out of 0 to 1 or runs that do not add up to the pixels stop the job with `worker_protocol`. The core keeps at most 100 masks per image, applies the score threshold and the mask NMS per class of the parameters, and gives each pixel of a region the class of its highest probability among the classes that reach the threshold of the class.
 
 The core checks every file before using it: a line of `boxes.jsonl` that names an image it did not ask for, a
 class of another job, a score out of 0 to 1 or a box that is not four finite numbers stops the job with
@@ -444,7 +444,7 @@ heads and the levels are shared, and `POST .../learn` takes the family.
   module is loaded from the file its manifest names and driven in-process, and its `boxes.jsonl` files are read
   with the core's own reader, so a file the core would refuse fails the test. `fake-detect` passes them. Those of segmentation are in `tests/continuous_learning/ml/mask_contract.py` (fixture
   `mask_contract`): the same checks, with a dataset view of polygons and mask PNG files, and the files read with
-  `ml/mask_predictions.py`; `fake-instance` and `fake-semantic` pass them.
+  `ml/segmentation/mask_predictions.py`; `fake-instance` and `fake-semantic` pass them.
 - Real-weight tests are marked `ml` and opt-in; the fake backbone stays in `tests/`.
 
 ## 3. Model versions across families

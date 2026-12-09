@@ -8,7 +8,7 @@
  * @module components/evaluate-boxes
  */
 
-import { el } from "../shell/dom.js";
+import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -16,27 +16,12 @@ import { measureStatus } from "../shell/measure.js";
 import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
 
-const SVG = "http://www.w3.org/2000/svg";
 /** The size of the interval bar of a tile. */
 const BAR = { width: 96, height: 8 };
 /** The size and margins of the precision-recall curve. */
 const CURVE = { width: 320, height: 240, left: 36, right: 12, top: 12, bottom: 32 };
 /** The tiles, in order: the key of the measure and its label. */
 const TILES = [["map50", "ui.evaluate.box.map"], ["map50_95", "ui.evaluate.box.map_strict"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]];
-
-/**
- * Make an SVG element.
- * @param {string} name - the tag.
- * @param {Object} [attributes] - its attributes.
- * @returns {SVGElement} the element.
- */
-function svg(name, attributes = {}) {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
-  }
-  return node;
-}
 
 /**
  * Write a value with its interval in words.
