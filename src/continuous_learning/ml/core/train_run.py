@@ -3,9 +3,10 @@
 ``TRAIN``, ``PREDICT`` and ``MEASURE`` are the job kinds of every family that trains a version. ``start_log``
 opens the run log of a training and ``EpochLog`` keeps its history per epoch.
 
-A training of boxes or regions reads its examples, splits them, writes the inputs of the worker, runs it,
-calibrates the levels, measures and writes a version. The steps read and write one ``TrainRun`` instead of
-passing about twenty locals; each family adds the few fields of its own in a subclass.
+A training of classes, boxes or regions reads its examples, splits them, writes the inputs of the worker,
+runs it, calibrates the levels, measures and writes a version. The steps read and write one ``TrainRun``
+instead of passing about twenty locals; each kind of training adds the few fields of its own in a subclass
+and names the type of its choice and of its support.
 """
 
 import time
@@ -22,8 +23,6 @@ from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.core.protocol import EPOCH, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split
-from continuous_learning.ml.detection.box_data import BoxSupport
-from continuous_learning.ml.detection.detect_choice import DetectChoice
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, RunLog
 
 TRAIN = "ml_train"
@@ -126,8 +125,10 @@ def start_log(
 
 
 @dataclass
-class TrainRun:
+class TrainRun[ChoiceT, SupportT]:
     """What the steps of one training share: the request first, then what each step finds.
+
+    ``ChoiceT`` is the type of the training choice and ``SupportT`` the type of the examples it learns from.
 
     Attributes:
         images: the image store.
@@ -172,7 +173,7 @@ class TrainRun:
     python: Path
     project_id: str
     annotation_type: str
-    choice: DetectChoice
+    choice: ChoiceT
     limits: Limits | None
     context: JobContext
     consent: bool
@@ -180,7 +181,7 @@ class TrainRun:
     started: float = field(default_factory=time.monotonic)
     root: Path = field(init=False)
     project_dir: Path = field(init=False)
-    support: BoxSupport = field(init=False)
+    support: SupportT = field(init=False)
     by_image: dict[str, JsonObject] = field(init=False)
     groups: dict[str, str] = field(init=False)
     main: dict[str, str] = field(init=False)

@@ -538,7 +538,7 @@ def measure_baseline(
 
 
 @dataclass
-class SegmentRun(TrainRun):
+class SegmentRun(TrainRun[DetectChoice, BoxSupport]):
     """The state of a segmentation training: what the shared run keeps, and what only masks need.
 
     Attributes:
