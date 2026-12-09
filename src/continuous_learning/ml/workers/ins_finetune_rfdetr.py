@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 import _common
+import _det_metrics
 import _embedding
 import _instances
 import _mask_view
@@ -122,7 +123,7 @@ def mask_map50(truth: dict[str, Truth], found: dict[str, Found], classes: int) -
                     taken[best] = True
                 hits.append((float(scores[row]), bool(hit)))
         if positives:
-            values.append(det_finetune.average_precision(hits, positives))
+            values.append(_det_metrics.average_precision(hits, positives))
     return float(np.mean(values)) if values else 0.0
 
 
