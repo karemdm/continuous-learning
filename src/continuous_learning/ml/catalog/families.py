@@ -106,7 +106,6 @@ INSTALLED = "installed"
 NEEDS_EXTRA = "needs_extra"
 NOT_AVAILABLE = "not_available"
 LICENCE_GATE = "licence_gate"
-DAMAGED_CODE = "damaged_file"
 
 
 class ManifestError(Exception):
