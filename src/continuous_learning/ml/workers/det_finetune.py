@@ -51,6 +51,7 @@ import _common
 import _det_engine
 import _det_metrics
 import _embedding
+import _memory
 import _rfdetr
 import numpy as np
 from PIL import Image
@@ -122,6 +123,7 @@ class Family:
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.batch_size = max(1, int(params.get("batch_size", 4)))
+        self.batches = _memory.Batches(self.batch_size, str(spec.get("device") or "cpu"))
         fake = bool((spec.get("test") or {}).get("fake"))
         self.engine: _det_engine.Engine = (
             _det_engine.FakeEngine(spec) if fake else _det_engine.engine_class(spec)(spec)
@@ -193,13 +195,12 @@ class Family:
         """
         rng = np.random.default_rng(self.seed + epoch)
         order = rng.permutation(len(samples))
-        batches = max(1, -(-len(samples) // self.batch_size))
         losses: list[float] = []
-        for number, start in enumerate(range(0, len(order), self.batch_size)):
+        for rows in self.batches.of(order):
             if session.cancelled():
                 break
             pixels, targets = [], []
-            for row in order[start : start + self.batch_size]:
+            for row in rows:
                 line, boxes, labels = samples[int(row)]
                 mirror = self.engine.mirror and bool(rng.random() < 0.5)
                 try:
@@ -213,8 +214,8 @@ class Family:
                     centres[:, 0] = 1.0 - centres[:, 0]
                 targets.append((centres, labels))
             if pixels:
-                losses.append(self.engine.train_step(np.stack(pixels), targets))
-            session.progress(PHASE_TRAIN, (epoch - 1) * batches + number + 1, epochs * batches)
+                losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
         self.engine.end_epoch()
         return losses
 
@@ -333,6 +334,7 @@ class Family:
             predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
+        _memory.cap(self.batches.device)
         samples = self.samples(_common.read_lines(Path(str(self.inputs["dataset"]))))
         check_items, truth = self.validation_truth()
         asked = max(1, int(self.params.get("epochs", 1)))

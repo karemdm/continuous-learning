@@ -145,6 +145,38 @@ def test_patience_stops_when_the_validation_does_not_improve(tmp_path):
     assert result["epochs_run"] < 10
 
 
+class OutOfMemoryError(RuntimeError):
+    """Stands for ``torch.OutOfMemoryError``, what a CUDA step that does not fit raises."""
+
+
+class OneImageAtATime:
+    """A train step that runs out of memory above one image, as on a device with little memory."""
+
+    def __init__(self, step) -> None:
+        self.step = step
+        self.sizes: list[int] = []
+
+    def __call__(self, pixels: np.ndarray, masks: np.ndarray) -> float:
+        self.sizes.append(len(pixels))
+        if len(pixels) > 1:
+            raise OutOfMemoryError("CUDA out of memory. Tried to allocate 64.00 MiB")
+        return self.step(pixels, masks)
+
+
+def test_a_batch_that_does_not_fit_the_memory_is_halved_and_the_training_goes_on(tmp_path):
+    family = worker.Family(spec_of(tmp_path))
+    family.engine.train_step = OneImageAtATime(family.engine.train_step)
+    live, out = session()
+    result = family.fit(live)
+    assert result["trained"] is True and result["epochs_run"] == 3
+    assert family.engine.train_step.sizes[:3] == [2, 1, 1] and set(family.engine.train_step.sizes[3:]) == {1}
+    lines = [json.loads(line) for line in out.getvalue().splitlines()]
+    warnings = [line for line in lines if line.get("code") == "batch_reduced"]
+    assert len(warnings) == 1 and warnings[0]["params"] == {"batch_size": 1, "asked": 2}
+    progress = [line for line in lines if line.get("phase") == "train"]
+    assert progress[-1]["done"] == progress[-1]["total"] == 6  # 3 epochs of 2 batches of the asked size
+
+
 def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
     spec = spec_of(tmp_path)
     path = Path(spec["inputs"]["dataset"])

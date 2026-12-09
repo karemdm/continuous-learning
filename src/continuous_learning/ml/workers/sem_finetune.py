@@ -45,6 +45,7 @@ from typing import Any, Protocol
 import _common
 import _embedding
 import _mask_view
+import _memory
 import _unet
 import numpy as np
 from PIL import Image
@@ -323,6 +324,7 @@ class Family:
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.batch_size = max(1, int(params.get("batch_size", 4)))
+        self.batches = _memory.Batches(self.batch_size, str(spec.get("device") or "cpu"))
         self.tile = int(params.get("tile_size") or 0)
         fake = bool((spec.get("test") or {}).get("fake"))
         self.engine: Engine = FakeEngine(spec) if fake else _unet.UnetEngine(spec)
@@ -408,13 +410,12 @@ class Family:
         """
         rng = np.random.default_rng(self.seed + epoch)
         order = rng.permutation(len(lines))
-        batches = max(1, -(-len(lines) // self.batch_size))
         losses: list[float] = []
-        for number, start in enumerate(range(0, len(order), self.batch_size)):
+        for rows in self.batches.of(order):
             if session.cancelled():
                 break
             pixels, masks = [], []
-            for row in order[start : start + self.batch_size]:
+            for row in rows:
                 line = lines[int(row)]
                 try:
                     one, labels = self.sample(line, rng)
@@ -425,8 +426,8 @@ class Family:
                 pixels.append(one)
                 masks.append(labels)
             if pixels:
-                losses.append(self.engine.train_step(np.stack(pixels), np.stack(masks)))
-            session.progress(PHASE_TRAIN, (epoch - 1) * batches + number + 1, epochs * batches)
+                losses.extend(self.batches.train(self.engine, session, np.stack(pixels), np.stack(masks)))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
         self.engine.end_epoch()
         return losses
 
@@ -577,6 +578,7 @@ class Family:
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
+        _memory.cap(self.batches.device)
         lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         check = self.validation_lines()
         objects = sum(

@@ -43,6 +43,7 @@ import _embedding
 import _instances
 import _mask_view
 import _maskrcnn
+import _memory
 import numpy as np
 from PIL import Image
 from sem_finetune import planned_epochs
@@ -330,6 +331,7 @@ class Family:
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.batch_size = max(1, int(params.get("batch_size", 2)))
+        self.batches = _memory.Batches(self.batch_size, str(spec.get("device") or "cpu"))
         fake = bool((spec.get("test") or {}).get("fake"))
         self.engine: Engine = FakeEngine(spec) if fake else _maskrcnn.MaskRcnnEngine(spec)
         self.min_steps = int((spec.get("test") or {}).get("min_steps", 0 if fake else MIN_STEPS))
@@ -387,13 +389,12 @@ class Family:
         """
         rng = np.random.default_rng(self.seed + epoch)
         order = rng.permutation(len(lines))
-        batches = max(1, -(-len(lines) // self.batch_size))
         losses: list[float] = []
-        for number, start in enumerate(range(0, len(order), self.batch_size)):
+        for rows in self.batches.of(order):
             if session.cancelled():
                 break
             images, targets = [], []
-            for row in order[start : start + self.batch_size]:
+            for row in rows:
                 line = lines[int(row)]
                 try:
                     one = self.sample(line, rng)
@@ -405,8 +406,8 @@ class Family:
                     images.append(one[0])
                     targets.append(one[1])
             if images:
-                losses.append(self.engine.train_step(images, targets))
-            session.progress(PHASE_TRAIN, (epoch - 1) * batches + number + 1, epochs * batches)
+                losses.extend(self.batches.train(self.engine, session, images, targets))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
         self.engine.end_epoch()
         return losses
 
@@ -505,6 +506,7 @@ class Family:
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
+        _memory.cap(self.batches.device)
         lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1

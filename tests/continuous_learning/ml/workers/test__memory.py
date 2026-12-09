@@ -1,0 +1,143 @@
+from types import SimpleNamespace
+
+import pytest
+
+from continuous_learning.ml.workers import _memory
+from continuous_learning.ml.workers._memory import MARGIN_BYTES, WARNING, Batches, cap, is_out_of_memory
+
+
+class OutOfMemoryError(RuntimeError):
+    """Stands for ``torch.OutOfMemoryError``, what a CUDA step that does not fit raises."""
+
+
+class Recorder:
+    """A protocol session that keeps the warnings."""
+
+    def __init__(self) -> None:
+        self.warnings: list[tuple[str, dict]] = []
+
+    def warning(self, code: str, message: str, params: dict) -> None:
+        self.warnings.append((code, params))
+
+
+class Engine:
+    """An engine that accumulates gradients and runs out of memory above ``fits`` images."""
+
+    def __init__(self, fits: int) -> None:
+        self.fits = fits
+        self.accumulate = 1
+        self.sizes: list[int] = []
+
+    def train_step(self, rows: list[int]) -> float:
+        self.sizes.append(len(rows))
+        if len(rows) > self.fits:
+            raise OutOfMemoryError("CUDA out of memory. Tried to allocate 20.00 MiB")
+        return float(len(rows))
+
+
+class FakeCuda:
+    """The part of ``torch.cuda`` that ``cap`` uses."""
+
+    def __init__(self, free: int, total: int) -> None:
+        self.free, self.total = free, total
+        self.fraction: tuple[float, int] | None = None
+
+    def mem_get_info(self, index: int) -> tuple[int, int]:
+        return self.free, self.total
+
+    def current_device(self) -> int:
+        return 0
+
+    def set_per_process_memory_fraction(self, fraction: float, index: int) -> None:
+        self.fraction = (fraction, index)
+
+
+def epoch(batches: Batches, engine: Engine, session: Recorder, count: int) -> tuple[list[float], list]:
+    losses, seen = [], []
+    for rows in batches.of(list(range(count))):
+        seen.append(list(rows))
+        losses.extend(batches.train(engine, session, list(rows)))
+    return losses, seen
+
+
+def test_the_batches_cover_the_epoch_in_order_when_every_step_fits():
+    batches, engine = Batches(4, "cuda:0"), Engine(fits=8)
+    losses, seen = epoch(batches, engine, Recorder(), 10)
+    assert seen == [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]] and losses == [4.0, 4.0, 2.0]
+    assert batches.size == 4 and engine.accumulate == 1
+
+
+def test_a_step_that_does_not_fit_comes_again_with_half_the_batch_and_says_so(monkeypatch):
+    monkeypatch.setattr(_memory, "release", lambda device: None)
+    batches, engine, session = Batches(4, "cuda:0"), Engine(fits=2), Recorder()
+    losses, seen = epoch(batches, engine, session, 6)
+    assert engine.sizes == [4, 2, 2, 2] and seen == [[0, 1, 2, 3], [0, 1], [2, 3], [4, 5]]
+    assert losses == [2.0, 2.0, 2.0] and batches.size == 2
+    assert engine.accumulate == 2  # the images per optimiser step stay the same
+    assert session.warnings == [(WARNING, {"batch_size": 2, "asked": 4})]
+    assert epoch(batches, engine, session, 2)[1] == [[0, 1]]  # the next epochs keep the smaller batch
+
+
+def test_the_batch_halves_until_it_fits_from_the_images_it_really_had(monkeypatch):
+    monkeypatch.setattr(_memory, "release", lambda device: None)
+    batches, engine, session = Batches(16, "cuda:0"), Engine(fits=2), Recorder()
+    losses, _ = epoch(batches, engine, session, 5)
+    assert engine.sizes == [5, 2, 2, 1] and losses == [2.0, 2.0, 1.0]
+    assert batches.size == 2 and [params["batch_size"] for _, params in session.warnings] == [2]
+    batches, engine, session = Batches(4, "cuda:0"), Engine(fits=1), Recorder()
+    epoch(batches, engine, session, 4)
+    assert engine.sizes == [4, 2, 1, 1, 1, 1]
+    assert [params["batch_size"] for _, params in session.warnings] == [2, 1] and engine.accumulate == 4
+
+
+def test_a_batch_of_one_that_does_not_fit_still_fails(monkeypatch):
+    monkeypatch.setattr(_memory, "release", lambda device: None)
+    batches = Batches(2, "cuda:0")
+    with pytest.raises(OutOfMemoryError):
+        epoch(batches, Engine(fits=0), Recorder(), 4)
+    assert batches.size == 1
+
+
+def broken(rows: list[int]) -> float:
+    raise RuntimeError("size mismatch")
+
+
+def test_an_error_that_is_not_about_memory_is_not_answered():
+    batches, session = Batches(4, "cpu"), Recorder()
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        batches.run(broken, session, [0, 1])
+    assert batches.size == 4 and session.warnings == []
+
+
+def test_the_progress_counts_batches_of_the_asked_size_and_never_moves_back(monkeypatch):
+    monkeypatch.setattr(_memory, "release", lambda device: None)
+    batches, engine, session = Batches(4, "cuda:0"), Engine(fits=2), Recorder()
+    marks = []
+    for rows in batches.of(list(range(8))):
+        batches.train(engine, session, list(rows))
+        marks.append(batches.progress(2, 3))
+    assert marks == [(2, 6), (3, 6), (3, 6), (4, 6), (4, 6)]
+    assert [done for done, _ in marks] == sorted(done for done, _ in marks)
+
+
+def test_out_of_memory_is_told_by_the_name_of_the_error_or_its_text():
+    assert is_out_of_memory(OutOfMemoryError("x"))
+    assert is_out_of_memory(RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB"))
+    assert is_out_of_memory(RuntimeError("MPS backend out of memory"))
+    assert not is_out_of_memory(RuntimeError("size mismatch"))
+
+
+def test_the_cap_leaves_other_devices_alone():
+    assert cap("cpu") is None and cap("mps") is None
+
+
+def test_the_cap_allows_the_free_memory_less_a_margin(monkeypatch):
+    cuda = FakeCuda(free=5 * 1024**3, total=6 * 1024**3)
+    index_of = {"cuda:1": 1, "cuda": None}
+    fake = SimpleNamespace(cuda=cuda, device=lambda name: SimpleNamespace(index=index_of[name]))
+    monkeypatch.setattr(_memory.importlib, "import_module", lambda name: fake)
+    fraction = cap("cuda:1")
+    assert fraction == pytest.approx((5 * 1024**3 - MARGIN_BYTES) / (6 * 1024**3))
+    assert cuda.fraction == (fraction, 1)
+    cap("cuda")
+    assert cuda.fraction[1] == 0  # the current device
