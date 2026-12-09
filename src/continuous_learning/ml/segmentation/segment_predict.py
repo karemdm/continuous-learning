@@ -13,6 +13,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.detect_choice import (
     DINO_ROLE,
@@ -26,7 +27,6 @@ from continuous_learning.ml.detection.finetune_data import items_of, open_entrie
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.segment_state import (
     is_segmenter,
-    level_counts,
     predictable,
     reading_of,
     version_inputs,
@@ -129,7 +129,7 @@ def run_predict(
         "model": number,
         "predicted": len(answers),
         "suggested": len(answers) if live else 0,
-        "levels": level_counts(answers, entries),
+        "levels": level_counts(answers, entries, "masks"),
         "current": live,
     }
 

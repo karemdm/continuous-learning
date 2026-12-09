@@ -54,6 +54,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import Split, split_support
 from continuous_learning.ml.detection.box_data import (
@@ -111,7 +112,6 @@ from continuous_learning.ml.segmentation.segment_state import (
     WRITING,
     SegmentRun,
     is_segmenter,
-    level_counts,
     mask_support,
     measure_baseline,
     outcomes_of,
@@ -335,7 +335,7 @@ def write_version(run: SegmentRun) -> JsonObject:
             run.out / reading.folder, run.targets, reading.classes, run.entries, run.groups
         )
         write_order(run.project_dir, run.number, ordered)
-    run.levels = level_counts(run.answers, run.entries)
+    run.levels = level_counts(run.answers, run.entries, "masks")
     card = segment_card(run)
     write_card(run.project_dir, run.number, card, list(run.by_image))
     measured = run.measured

@@ -21,6 +21,7 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
@@ -33,7 +34,7 @@ from continuous_learning.ml.detection.detect_inputs import (
     keep_source_cache,
     source_inputs,
 )
-from continuous_learning.ml.detection.detect_state import answers_from, level_counts, predicted, to_suggest
+from continuous_learning.ml.detection.detect_state import answers_from, predicted, to_suggest
 from continuous_learning.ml.detection.finetune import PREDICT, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
@@ -125,7 +126,7 @@ def run_predict(
         "model": number,
         "predicted": len(answers),
         "suggested": written,
-        "levels": level_counts(answers, entries),
+        "levels": level_counts(answers, entries, "boxes"),
         "current": current,
     }
 

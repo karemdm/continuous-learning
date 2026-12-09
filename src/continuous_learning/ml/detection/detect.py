@@ -65,6 +65,7 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.detection.box_data import (
@@ -103,7 +104,6 @@ from continuous_learning.ml.detection.detect_state import (
     answers_from,
     box_support,
     clean_all,
-    level_counts,
     predicted,
     to_check,
     to_suggest,
@@ -391,7 +391,7 @@ def write_version(run: DetectRun) -> JsonObject:
     if regions:  # a family by example: the most useful order of Label, from the regions it cached
         order = box_order(Path(str(regions)), run.targets, list(run.by_image), run.entries, run.groups)
         write_order(run.project_dir, run.number, order)
-    run.levels = level_counts(run.answers, run.entries)
+    run.levels = level_counts(run.answers, run.entries, "boxes")
     card = detect_card(run)
     write_card(run.project_dir, run.number, card, list(run.by_image))
     if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one

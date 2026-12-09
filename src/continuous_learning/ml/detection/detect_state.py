@@ -31,7 +31,6 @@ from continuous_learning.ml.detection.box_predictions import (
     read_boxes,
 )
 from continuous_learning.ml.detection.detect_choice import MIN_CLASSES, DetectChoice
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN
 from continuous_learning.ml.learning.learn import BOXES_UNIT, LearnState
 from continuous_learning.ml.versions.models import (
     list_cards,
@@ -215,57 +214,6 @@ def answers_from(
             "run": run,
         }
     return answers
-
-
-def level_counts(
-    answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]
-) -> dict[str, int]:
-    """Count the suggested boxes per level, the ones a person can review.
-
-    The one rule of the numbers of a version (its card, Runs and a job result): the boxes of the images kept
-    to measure are left out, because Label hides them until the person has labelled the image.
-
-    Args:
-        answers: image id to answer.
-        entries: image id to label index entry.
-
-    Returns:
-        ``{likely, uncertain}``.
-    """
-    levels = Counter(
-        str(item["level"])
-        for image_id, answer in answers.items()
-        if not held_back(entries.get(image_id))
-        for item in answer["boxes"]
-    )
-    return {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}
-
-
-def held_back(entry: LabelEntry | None) -> bool:
-    """Tell whether an image is kept to measure, so its suggested boxes are not shown.
-
-    Args:
-        entry: the label index entry of the image, or None.
-
-    Returns:
-        True when the image is part of the reference evaluation.
-    """
-    return entry is not None and entry.in_evaluation
-
-
-def reviewable_images(answers: Mapping[str, JsonObject], entries: Mapping[str, LabelEntry | None]) -> int:
-    """Count the images with at least one suggested box that a person can review.
-
-    Args:
-        answers: image id to answer.
-        entries: image id to label index entry.
-
-    Returns:
-        How many images are not kept to measure and have a box.
-    """
-    return sum(
-        1 for image_id, answer in answers.items() if answer["boxes"] and not held_back(entries.get(image_id))
-    )
 
 
 @dataclass
