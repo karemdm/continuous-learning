@@ -36,23 +36,20 @@ import json
 import time
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
 import numpy as np
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_ml import FamilyNotMemory, NotEnoughExamples
+from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import (
@@ -76,10 +73,17 @@ from continuous_learning.ml.embeddings.heads import (
 )
 from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
+from continuous_learning.ml.learning.learn_state import (
+    BOXES_UNIT,
+    IMAGES_UNIT,
+    OBJECTS_UNIT,
+    LearnState,
+    learn_state,
+)
+from continuous_learning.ml.learning.memory_family import MEMORY, MemoryFamily, memory_family
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
     HEAD_FILE,
-    list_cards,
     reserve_number,
     write_card,
     write_head,
@@ -96,92 +100,28 @@ from continuous_learning.ml.versions.versions import (
     write_order,
     writes_suggestions,
 )
-from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION
+
+# The learn state and the memory family moved to their own modules; the callers that still import them from
+# here (ml/detection, ml/segment, the learning routes) keep working until they import them where they live.
+__all__ = [
+    "BOXES_UNIT",
+    "IMAGES_UNIT",
+    "OBJECTS_UNIT",
+    "LearnState",
+    "MemoryFamily",
+    "learn_state",
+    "memory_family",
+]
 
 LEARN = "learn_and_suggest"
 FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)
 FAMILY_VERSION = 1
-MEMORY = "memory"
-CLASSIFICATION_FUNCTIONALITY = "classification"
 EVERYTHING = 10**9
 READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
 LEARNING = "learning"
 MEASURING = "measuring"
 WRITING = "writing"
-IMAGES_UNIT = "images"  # an example of classification is an image
-BOXES_UNIT = "boxes"  # an example of detection is a box
-OBJECTS_UNIT = "objects"  # an example of segmentation is a polygon or a mask
-
-
-@dataclass(frozen=True)
-class LearnState:
-    """What a project type can do now: whether it can learn and how far it is from its last model.
-
-    Attributes:
-        support: examples (labels a person made, corrected or confirmed).
-        per_class: examples per class (every class of the type is listed).
-        classes_ready: classes with at least ``MIN_PER_CLASS`` examples.
-        can_learn: True when at least ``MIN_CLASSES`` classes are ready.
-        latest: the number of the newest model, or None.
-        new_since_last: examples more than the newest model learned from (0 without a model).
-        unit: what one example of ``per_class`` is: ``images`` (classification), ``boxes`` (detection) or
-            ``objects`` (segmentation).
-        min_classes: the least classes that must be ready to learn.
-        reason: what is missing, as a code the screens put in words (the anomaly type: ``need_normal``
-            before it can learn, ``need_normal_for_suggestions`` before it can suggest), or None.
-        needed: how many more images ``reason`` asks for (None without a reason).
-        detection_ready: True when the project has a current detection version (a segmentation family that
-            derives its masks from the boxes needs one).
-    """
-
-    support: int
-    per_class: dict[str, int]
-    classes_ready: int
-    can_learn: bool
-    latest: int | None
-    new_since_last: int
-    unit: str = IMAGES_UNIT
-    min_classes: int = MIN_CLASSES
-    reason: str | None = None
-    needed: int | None = None
-    detection_ready: bool = False
-
-
-def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
-    """Say whether a project type can learn and how many examples came after its last model.
-
-    Args:
-        images: the image store (it knows the project folder).
-        labels: the label store.
-        project_id: the project.
-        annotation_type: the annotation type.
-
-    Returns:
-        The state.
-
-    Raises:
-        ProjectNotFound: if the project does not exist.
-        TypeNotFound: if the project does not have the annotation type.
-        TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
-    """
-    project = images.projects.get(project_id)
-    require_type(project, annotation_type)
-    ensure_classifier_type(annotation_type)
-    support = labels.support(project_id, annotation_type=annotation_type)
-    counts = Counter(support.values())
-    per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
-    ready = sum(1 for count in per_class.values() if count >= MIN_PER_CLASS)
-    cards = list_cards(images.projects.path_of(project_id), annotation_type)
-    last = cards[-1] if cards else None
-    learned = 0 if last is None else int(last["support"]["n"])
-    return LearnState(
-        support=len(support),
-        per_class=per_class,
-        classes_ready=ready,
-        can_learn=ready >= MIN_CLASSES,
-        latest=None if last is None else int(last["number"]),
-        new_since_last=0 if last is None else max(0, len(support) - learned),
-    )
 
 
 def support_fingerprint(extractor_fp: str, support: dict[str, str]) -> str:
@@ -351,62 +291,6 @@ def suggestions_of(
         context.progress(done, len(guesses))
         yield pair
     context.progress(len(guesses), len(guesses))
-
-
-@dataclass(frozen=True)
-class MemoryFamily:
-    """The family a learning runs for and the backbone component it embeds with.
-
-    Attributes:
-        id: the family id (``cls-memory-siglip2``).
-        version: its ``family_version``.
-        component: the component id of its backbone.
-        variant: the variant of that component a variant of the family names (``convnext-t`` of
-            ``cls-memory-timm`` is ``tiny`` of ``convnext``), the variant asked for when the family names
-            none, or None for the default of the device.
-    """
-
-    id: str
-    version: int
-    component: str
-    variant: str | None = None
-
-
-def memory_family(
-    families: Families, family_id: str, component_id: str | None = None, variant_id: str | None = None
-) -> MemoryFamily:
-    """Resolve the family of a learning, its backbone and the variant of the backbone.
-
-    A family with several backbones (``cls-memory-timm``: ConvNeXt or EfficientNet) names the component of
-    each of its variants (``component_variant``); a variant of the family then chooses the backbone.
-
-    Args:
-        families: the family catalogue.
-        family_id: the family asked for.
-        component_id: a component that replaces the backbone of the family (tests and advanced use), or None
-            for the backbone of the variant, else the first component of the family.
-        variant_id: a variant of the family or of its component, or None for the default of the device.
-
-    Returns:
-        The family id, its version, the component to embed with and its variant.
-
-    Raises:
-        FamilyNotFound: if the family does not exist.
-        FamilyNotMemory: if it is not a ``memory`` classification family with a backbone.
-    """
-    family: Family = families.get(family_id)
-    if (
-        family.approach != MEMORY
-        or family.functionality != CLASSIFICATION_FUNCTIONALITY
-        or not family.components
-    ):
-        raise FamilyNotMemory(family.id)
-    if component_id is None:
-        named = next((item for item in family.variants if item["id"] == variant_id), {})
-        component, _, variant = str(named.get("component_variant", "")).partition(":")
-        if component and variant:
-            return MemoryFamily(family.id, family.version, component, variant)
-    return MemoryFamily(family.id, family.version, component_id or family.components[0], variant_id)
 
 
 def memory_run(

@@ -7,12 +7,9 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_ml import (
-    FamilyNotFound,
-    FamilyNotMemory,
     NotEnoughExamples,
     WeightsConsentRequired,
 )
-from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate
@@ -20,7 +17,6 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -33,7 +29,6 @@ from continuous_learning.ml.learning.learn import (
     LEARN,
     MemoryFamily,
     learn_state,
-    memory_family,
     reference_rows,
     submit_learn,
     support_fingerprint,
@@ -247,11 +242,6 @@ def test_two_classes_with_two_examples_are_needed_before_queueing_anything(stack
     assert stack.scheduler.list() == []
 
 
-def test_a_type_the_project_does_not_have_is_refused(stack):
-    with pytest.raises(TypeNotFound):
-        learn_state(stack.images, stack.labels, stack.pid, "detection")
-
-
 def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows(stack):
     ids = stack.add_images(12)
     for number, image_id in enumerate(ids[:6]):
@@ -457,26 +447,6 @@ def test_the_order_is_kept_without_the_images_kept_to_measure(stack):
     assert len(held) == 18 and len(order) == 6
     assert {image for image, _ in order} == set(ids) - held - taught
     assert all(reason is None or reason in REASONS for _, reason in order)
-
-
-def test_a_memory_family_names_its_backbone_and_refuses_what_does_not_learn_from_examples():
-    catalogue = Families()
-    assert memory_family(catalogue, "cls-memory-dinov2") == MemoryFamily("cls-memory-dinov2", 1, "dinov2")
-    assert memory_family(catalogue, "cls-memory-siglip2") == MemoryFamily("cls-memory-siglip2", 1, "siglip2")
-    assert memory_family(catalogue, "cls-memory-siglip2", "fakenet").component == "fakenet"
-    assert memory_family(catalogue, "cls-memory-timm") == MemoryFamily("cls-memory-timm", 1, "convnext")
-    assert memory_family(catalogue, "cls-memory-timm", variant_id="efficientnet-b0") == MemoryFamily(
-        "cls-memory-timm", 1, "efficientnet", "b0"
-    )
-    assert memory_family(catalogue, "cls-memory-timm", variant_id="convnext-t").variant == "tiny"
-    # a variant of the backbone itself (the families whose variants name no component) passes as it is
-    assert memory_family(catalogue, "cls-memory-dinov2", variant_id="vitb14") == MemoryFamily(
-        "cls-memory-dinov2", 1, "dinov2", "vitb14"
-    )
-    with pytest.raises(FamilyNotMemory):
-        memory_family(catalogue, "cls-finetune-timm")
-    with pytest.raises(FamilyNotFound):
-        memory_family(catalogue, "cls-memory-nothing")
 
 
 def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(stack):
