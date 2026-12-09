@@ -31,6 +31,268 @@ function barButton(iconName, className) {
 }
 
 /**
+ * Build the state of the mode: the options, what is open and chosen, and the elements of the two bars.
+ * @param {Object} options - how it works (see `createDrawMode`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  // picker: `{element, home}`, the class picker and the place it lives in
+  const s = { ...options, words: options.words ?? t, query: window.matchMedia(DRAW_QUERY), opened: false, tool: "select", current: null, hinted: false, picker: null, selected: false };
+  s.closeButton = barButton("close", "btn-ghost draw-close");
+  s.position = el("span", { class: "draw-position" });
+  s.save = el("span", { class: "draw-save", "aria-hidden": "true" });
+  s.peek = barButton("eye", "btn-ghost draw-peek");
+  s.morePanel = el("div", { class: "draw-panel draw-more-panel", role: "menu", hidden: true });
+  s.moreButton = barButton("more", "btn-ghost draw-more");
+  s.moreButton.setAttribute("aria-haspopup", "menu");
+  s.moreWrap = el("div", { class: "draw-pop" }, s.moreButton, s.morePanel);
+  s.top = el("div", { class: "draw-top" }, s.closeButton, s.position, s.save, s.peek, s.moreWrap);
+  s.toolPanel = el("div", { class: "draw-panel draw-tool-panel", role: "menu", hidden: true });
+  s.toolButton = barButton("pointer", "btn-secondary draw-tool");
+  s.toolButton.setAttribute("aria-haspopup", "menu");
+  s.toolWrap = el("div", { class: "draw-pop draw-pop-tool" }, s.toolButton, s.toolPanel);
+  s.classPill = el("button", { type: "button", class: "draw-class", "aria-haspopup": "dialog" });
+  s.undoButton = barButton("undo", "btn-secondary draw-undo");
+  s.completeButton = barButton("check", "btn-secondary draw-complete");
+  s.doneButton = barButton("check", "btn-primary draw-done");
+  s.bar = el("div", { class: "draw-bar", role: "toolbar" }, s.toolWrap, s.classPill, s.undoButton, s.completeButton, s.doneButton);
+  s.classAction = barButton("tag", "btn-secondary draw-action-class");
+  s.duplicateAction = barButton("copy", "btn-secondary draw-action-duplicate");
+  s.deleteAction = barButton("trash", "btn-secondary btn-danger-outline draw-action-delete");
+  s.actions = el("div", { class: "draw-actions", role: "toolbar", hidden: true }, s.classAction, s.duplicateAction, s.deleteAction);
+  s.enter = el("button", { type: "button", class: "btn btn-primary draw-enter" }, icon("box"), el("span", { class: "draw-enter-text" }));
+  return s;
+}
+
+/**
+ * Make one tile of the Tool popover.
+ * @param {Object} s - the state of the mode.
+ * @param {string} id - the tool.
+ * @returns {HTMLButtonElement} the tile.
+ */
+function toolTile(s, id) {
+  const tile = el("button", { type: "button", class: "popover-item draw-tile", role: "menuitemradio", "aria-checked": String(id === s.tool), "data-tool": id }, icon(TOOL_ICONS[id]), el("span", { text: t(TOOL_CAPTIONS[id]) }));
+  tile.addEventListener("click", () => chooseTool(s, id));
+  return tile;
+}
+
+/**
+ * Close the Tool popover and tell the screen the tool chosen.
+ * @param {Object} s - the state of the mode.
+ * @param {string} id - the tool.
+ */
+function chooseTool(s, id) {
+  s.toolMenu.close(true);
+  s.onTool(id);
+}
+
+/**
+ * Make one row of the "more" menu.
+ * @param {Object} s - the state of the mode.
+ * @param {{label: string, icon: string, onSelect: Function, disabled?: boolean}} item - the item.
+ * @returns {HTMLButtonElement} the row.
+ */
+function moreRow(s, item) {
+  const row = el("button", { type: "button", class: "popover-item draw-row", role: "menuitem", disabled: item.disabled === true }, icon(item.icon), el("span", { text: item.label }));
+  row.addEventListener("click", () => chooseMore(s, item));
+  return row;
+}
+
+/**
+ * Close the "more" menu and run the item chosen.
+ * @param {Object} s - the state of the mode.
+ * @param {{onSelect: Function}} item - the item.
+ */
+function chooseMore(s, item) {
+  s.moreMenu.close(true);
+  item.onSelect();
+}
+
+/**
+ * Write the texts of the buttons that only have a name.
+ * @param {Object} s - the state of the mode.
+ */
+function refreshButtons(s) {
+  const { words } = s;
+  s.enter.querySelector(".draw-enter-text").textContent = t("ui.draw.enter");
+  s.enter.title = words("ui.draw.enter_hint");
+  s.enter.setAttribute("aria-label", words("ui.draw.enter_hint"));
+  const names = [[s.closeButton, "ui.draw.close"], [s.peek, "ui.draw.peek"], [s.moreButton, "ui.draw.more"], [s.undoButton, "ui.label.undo"], [s.completeButton, "ui.boxes.complete.short"], [s.doneButton, "ui.draw.done"]];
+  for (const [button, key] of names) {
+    button.setAttribute("aria-label", words(key));
+    button.title = words(key);
+    button.querySelector(".draw-button-text").textContent = words(key);
+  }
+  for (const [button, key] of [[s.classAction, "ui.draw.class"], [s.duplicateAction, "ui.draw.duplicate"], [s.deleteAction, "ui.draw.delete"]]) {
+    button.setAttribute("aria-label", words(key));
+    button.querySelector(".draw-button-text").textContent = t(key);
+  }
+  s.actions.setAttribute("aria-label", words("ui.draw.actions"));
+}
+
+/**
+ * Write the texts of the bars (again after a change of the language).
+ * @param {Object} s - the state of the mode.
+ */
+function refresh(s) {
+  refreshButtons(s);
+  s.sheet.refresh();
+  s.undoButton.setAttribute("aria-label", t("ui.label.undo"));
+  s.toolButton.setAttribute("aria-label", `${t("ui.draw.tool")}: ${t(TOOL_CAPTIONS[s.tool])}`);
+  s.toolButton.title = t("ui.draw.tool");
+  s.toolButton.querySelector(".draw-button-text").textContent = t(TOOL_CAPTIONS[s.tool]);
+  s.classPill.setAttribute("aria-label", `${t("ui.draw.class")}: ${s.current ? s.current.name : ""}`);
+  s.toolPanel.setAttribute("aria-label", t("ui.draw.tool"));
+  s.morePanel.setAttribute("aria-label", t("ui.draw.more"));
+  s.bar.setAttribute("aria-label", t("ui.label.tools"));
+}
+
+/**
+ * Show the page again: the state of the page, the history entry and the callback.
+ * @param {Object} s - the state of the mode.
+ * @param {boolean} [fromHistory] - true when the back gesture already took the history entry away.
+ */
+function close(s, fromHistory = false) {
+  if (!s.opened) {
+    return;
+  }
+  s.opened = false;
+  s.sheet.close();
+  s.toolMenu.close(false);
+  s.moreMenu.close(false);
+  s.stage.classList.remove("is-draw");
+  document.body.classList.remove("is-drawing");
+  if (!fromHistory && window.history.state?.draw === true) {
+    window.history.back();
+  }
+  s.onClose();
+  s.enter.focus({ preventScroll: true });
+}
+
+/**
+ * Open Draw mode.
+ * @param {Object} s - the state of the mode.
+ * @returns {boolean} true when it opened (it does not where a mouse is the pointer).
+ */
+function open(s) {
+  if (s.opened || !s.query.matches) {
+    return false;
+  }
+  s.opened = true;
+  s.stage.classList.add("is-draw");
+  document.body.classList.add("is-drawing");
+  window.history.pushState({ draw: true }, "");
+  s.onOpen();
+  s.closeButton.focus({ preventScroll: true });
+  return true;
+}
+
+/**
+ * Open the class sheet (the Class slot and the Class action of a selected box).
+ * @param {Object} s - the state of the mode.
+ */
+function openSheet(s) {
+  if (s.opened && s.picker !== null) {
+    s.toolMenu.close(false);
+    s.moreMenu.close(false);
+    s.sheet.open(s.picker.element, s.picker.home);
+  }
+}
+
+/**
+ * Close the mode when the screen became wide enough for a mouse.
+ * @param {Object} s - the state of the mode.
+ */
+function onQuery(s) {
+  if (!s.query.matches) {
+    close(s);
+  }
+}
+
+/**
+ * Give the page its class back when the person leaves while the mode is open.
+ * @param {Object} s - the state of the mode.
+ */
+function onAbort(s) {
+  if (s.opened) {
+    document.body.classList.remove("is-drawing");
+    s.opened = false;
+  }
+}
+
+/**
+ * Tell the person how to draw without dragging, once per page load, when the mode opens.
+ * @param {Object} s - the state of the mode.
+ * @returns {boolean} true the first time.
+ */
+function hint(s) {
+  const first = !s.hinted;
+  s.hinted = true;
+  return first;
+}
+
+/**
+ * Show the tool in use on the Tool slot.
+ * @param {Object} s - the state of the mode.
+ * @param {string} id - `select`, `box` or `pan`.
+ */
+function setTool(s, id) {
+  s.tool = id;
+  s.toolButton.replaceChildren(icon(TOOL_ICONS[id]), el("span", { class: "draw-button-text", text: t(TOOL_CAPTIONS[id]) }));
+  refresh(s);
+}
+
+/**
+ * Show the class a new box takes.
+ * @param {Object} s - the state of the mode.
+ * @param {{name: string, color: string}|null} item - the class.
+ */
+function setClass(s, item) {
+  s.current = item;
+  s.classPill.replaceChildren(...(item ? [classSwatch(item), el("span", { class: "draw-class-name", text: item.name })] : []));
+  s.classPill.setAttribute("aria-label", `${t("ui.draw.class")}: ${item ? item.name : ""}`);
+}
+
+/**
+ * Enable or mark the slots that follow the image.
+ * @param {Object} s - the state of the mode.
+ * @param {{canUndo: boolean, complete: boolean, selected: boolean}} state - what the image allows and whether a box is selected.
+ */
+function update(s, { canUndo, complete, selected }) {
+  s.selected = selected;
+  s.actions.hidden = !selected;
+  s.undoButton.disabled = !canUndo;
+  s.completeButton.setAttribute("aria-pressed", String(complete));
+  s.completeButton.classList.toggle("is-on", complete);
+}
+
+/**
+ * Wire the buttons of the bars, Peek, the back gesture and the width of the screen.
+ * @param {Object} s - the state of the mode.
+ */
+function listen(s) {
+  const { signal } = s;
+  s.enter.addEventListener("click", () => open(s));
+  s.classPill.addEventListener("click", () => openSheet(s));
+  s.classAction.addEventListener("click", () => openSheet(s));
+  s.duplicateAction.addEventListener("click", s.onDuplicate);
+  s.deleteAction.addEventListener("click", s.onDelete);
+  s.closeButton.addEventListener("click", () => close(s));
+  s.doneButton.addEventListener("click", () => close(s));
+  s.undoButton.addEventListener("click", s.onUndo);
+  s.completeButton.addEventListener("click", s.onComplete);
+  const release = () => s.onPeek(false);
+  s.peek.addEventListener("pointerdown", () => s.onPeek(true));
+  s.peek.addEventListener("pointerup", release);
+  s.peek.addEventListener("pointercancel", release);
+  s.peek.addEventListener("pointerleave", release);
+  s.peek.addEventListener("contextmenu", (event) => event.preventDefault());  // a long press is the gesture
+  window.addEventListener("popstate", () => close(s, true), { signal });
+  s.query.addEventListener("change", () => onQuery(s), { signal });
+  signal.addEventListener("abort", () => onAbort(s), { once: true });
+}
+
+/**
  * Create Draw mode.
  * @param {Object} options - how it works.
  * @param {HTMLElement} options.stage - the `label-stage` section (the bars are added to it).
@@ -48,233 +310,35 @@ function barButton(iconName, className) {
  * @param {Function} options.moreItems - gives the items of the "more" menu, `{label, icon, onSelect, disabled?}`.
  * @param {Function} [options.words] - translates the texts that name the boxes (`t`, or the words of a
  *   segmentation type from `components/shape-words.js`).
- * @returns {Object} the mode: `open`, `close`, `isOpen`, `enter` (the button), `save` (the holder of the save
- *   state), `setPosition`, `setTool`, `setClass`, `setPicker`, `openSheet`, `closeSheet`, `update` and `refresh`.
+ * @returns {Object} the mode: `open`, `close(fromHistory)`, `isOpen`, `enter` (the button), `save` (the holder of the
+ *   save state), `hint` (true once per page load), `setPosition(text)` ("Image 12 of 40"), `setTool(id)`,
+ *   `setClass(item)`, `setPicker(element, home)` (the class picker of the screen and where it lives while the sheet is
+ *   closed), `openSheet`, `closeSheet`, `update({canUndo, complete, selected})` and `refresh`.
  */
-export function createDrawMode({ stage, work, signal, tools, onOpen, onClose, onTool, onUndo, onComplete, onPeek, onDuplicate, onDelete, moreItems, words = t }) {
-  const query = window.matchMedia(DRAW_QUERY);
-  let opened = false;
-  let tool = "select";
-  let current = null;
-  let hinted = false;
-  let picker = null;  // `{element, home}`: the class picker and the place it lives in
-  let selected = false;
-
-  const closeButton = barButton("close", "btn-ghost draw-close");
-  const position = el("span", { class: "draw-position" });
-  const save = el("span", { class: "draw-save", "aria-hidden": "true" });
-  const peek = barButton("eye", "btn-ghost draw-peek");
-  const morePanel = el("div", { class: "draw-panel draw-more-panel", role: "menu", hidden: true });
-  const moreButton = barButton("more", "btn-ghost draw-more");
-  moreButton.setAttribute("aria-haspopup", "menu");
-  const moreWrap = el("div", { class: "draw-pop" }, moreButton, morePanel);
-  const top = el("div", { class: "draw-top" }, closeButton, position, save, peek, moreWrap);
-
-  const toolPanel = el("div", { class: "draw-panel draw-tool-panel", role: "menu", hidden: true });
-  const toolButton = barButton("pointer", "btn-secondary draw-tool");
-  toolButton.setAttribute("aria-haspopup", "menu");
-  const toolWrap = el("div", { class: "draw-pop draw-pop-tool" }, toolButton, toolPanel);
-  const classPill = el("button", { type: "button", class: "draw-class", "aria-haspopup": "dialog" });
-  const undoButton = barButton("undo", "btn-secondary draw-undo");
-  const completeButton = barButton("check", "btn-secondary draw-complete");
-  const doneButton = barButton("check", "btn-primary draw-done");
-  const bar = el("div", { class: "draw-bar", role: "toolbar" }, toolWrap, classPill, undoButton, completeButton, doneButton);
-  stage.prepend(top);
-  stage.append(bar);
-  const sheet = createDrawSheet({ stage, onClose: () => classPill.focus({ preventScroll: true }) });
-  const classAction = barButton("tag", "btn-secondary draw-action-class");
-  const duplicateAction = barButton("copy", "btn-secondary draw-action-duplicate");
-  const deleteAction = barButton("trash", "btn-secondary btn-danger-outline draw-action-delete");
-  const actions = el("div", { class: "draw-actions", role: "toolbar", hidden: true }, classAction, duplicateAction, deleteAction);
-
-  const enter = el("button", { type: "button", class: "btn btn-primary draw-enter" }, icon("box"), el("span", { class: "draw-enter-text" }));
-  work.append(enter, actions);
-
-  const toolMenu = createPopover({
-    wrapper: toolWrap,
-    button: toolButton,
-    panel: toolPanel,
-    onOpen: () => toolPanel.replaceChildren(...tools.map((id) => {
-      const tile = el("button", { type: "button", class: "popover-item draw-tile", role: "menuitemradio", "aria-checked": String(id === tool), "data-tool": id }, icon(TOOL_ICONS[id]), el("span", { text: t(TOOL_CAPTIONS[id]) }));
-      tile.addEventListener("click", () => { toolMenu.close(true); onTool(id); });
-      return tile;
-    })),
-  });
-  const moreMenu = createPopover({
-    wrapper: moreWrap,
-    button: moreButton,
-    panel: morePanel,
-    onOpen: () => morePanel.replaceChildren(...moreItems().map((item) => {
-      const row = el("button", { type: "button", class: "popover-item draw-row", role: "menuitem", disabled: item.disabled === true }, icon(item.icon), el("span", { text: item.label }));
-      row.addEventListener("click", () => { moreMenu.close(true); item.onSelect(); });
-      return row;
-    })),
-  });
-
-  /**
-   * Write the texts of the bars (again after a change of the language).
-   */
-  function refresh() {
-    enter.querySelector(".draw-enter-text").textContent = t("ui.draw.enter");
-    enter.title = words("ui.draw.enter_hint");
-    enter.setAttribute("aria-label", words("ui.draw.enter_hint"));
-    const names = [[closeButton, "ui.draw.close"], [peek, "ui.draw.peek"], [moreButton, "ui.draw.more"], [undoButton, "ui.label.undo"], [completeButton, "ui.boxes.complete.short"], [doneButton, "ui.draw.done"]];
-    for (const [button, key] of names) {
-      button.setAttribute("aria-label", words(key));
-      button.title = words(key);
-      button.querySelector(".draw-button-text").textContent = words(key);
-    }
-    for (const [button, key] of [[classAction, "ui.draw.class"], [duplicateAction, "ui.draw.duplicate"], [deleteAction, "ui.draw.delete"]]) {
-      button.setAttribute("aria-label", words(key));
-      button.querySelector(".draw-button-text").textContent = t(key);
-    }
-    actions.setAttribute("aria-label", words("ui.draw.actions"));
-    sheet.refresh();
-    undoButton.setAttribute("aria-label", t("ui.label.undo"));
-    toolButton.setAttribute("aria-label", `${t("ui.draw.tool")}: ${t(TOOL_CAPTIONS[tool])}`);
-    toolButton.title = t("ui.draw.tool");
-    toolButton.querySelector(".draw-button-text").textContent = t(TOOL_CAPTIONS[tool]);
-    classPill.setAttribute("aria-label", `${t("ui.draw.class")}: ${current ? current.name : ""}`);
-    toolPanel.setAttribute("aria-label", t("ui.draw.tool"));
-    morePanel.setAttribute("aria-label", t("ui.draw.more"));
-    bar.setAttribute("aria-label", t("ui.label.tools"));
-  }
-
-  /**
-   * Show the page again: the state of the page, the history entry and the callback.
-   * @param {boolean} fromHistory - true when the back gesture already took the history entry away.
-   */
-  function close(fromHistory = false) {
-    if (!opened) {
-      return;
-    }
-    opened = false;
-    sheet.close();
-    toolMenu.close(false);
-    moreMenu.close(false);
-    stage.classList.remove("is-draw");
-    document.body.classList.remove("is-drawing");
-    if (!fromHistory && window.history.state?.draw === true) {
-      window.history.back();
-    }
-    onClose();
-    enter.focus({ preventScroll: true });
-  }
-
-  /**
-   * Open Draw mode.
-   * @returns {boolean} true when it opened (it does not where a mouse is the pointer).
-   */
-  function open() {
-    if (opened || !query.matches) {
-      return false;
-    }
-    opened = true;
-    stage.classList.add("is-draw");
-    document.body.classList.add("is-drawing");
-    window.history.pushState({ draw: true }, "");
-    onOpen();
-    closeButton.focus({ preventScroll: true });
-    return true;
-  }
-
-  /**
-   * Open the class sheet (the Class slot and the Class action of a selected box).
-   */
-  function openSheet() {
-    if (opened && picker !== null) {
-      toolMenu.close(false);
-      moreMenu.close(false);
-      sheet.open(picker.element, picker.home);
-    }
-  }
-
-  enter.addEventListener("click", open);
-  classPill.addEventListener("click", openSheet);
-  classAction.addEventListener("click", openSheet);
-  duplicateAction.addEventListener("click", onDuplicate);
-  deleteAction.addEventListener("click", onDelete);
-  closeButton.addEventListener("click", () => close());
-  doneButton.addEventListener("click", () => close());
-  undoButton.addEventListener("click", onUndo);
-  completeButton.addEventListener("click", onComplete);
-  const release = () => onPeek(false);
-  peek.addEventListener("pointerdown", () => onPeek(true));
-  peek.addEventListener("pointerup", release);
-  peek.addEventListener("pointercancel", release);
-  peek.addEventListener("pointerleave", release);
-  peek.addEventListener("contextmenu", (event) => event.preventDefault());  // a long press is the gesture
-  window.addEventListener("popstate", () => close(true), { signal });
-  query.addEventListener("change", () => { if (!query.matches) { close(); } }, { signal });
-  signal.addEventListener("abort", () => {
-    if (opened) {
-      document.body.classList.remove("is-drawing");
-      opened = false;
-    }
-  }, { once: true });
-  refresh();
-
+export function createDrawMode(options) {
+  const s = createState(options);
+  s.stage.prepend(s.top);
+  s.stage.append(s.bar);
+  s.sheet = createDrawSheet({ stage: s.stage, onClose: () => s.classPill.focus({ preventScroll: true }) });
+  s.work.append(s.enter, s.actions);
+  s.toolMenu = createPopover({ wrapper: s.toolWrap, button: s.toolButton, panel: s.toolPanel, onOpen: () => s.toolPanel.replaceChildren(...s.tools.map((id) => toolTile(s, id))) });
+  s.moreMenu = createPopover({ wrapper: s.moreWrap, button: s.moreButton, panel: s.morePanel, onOpen: () => s.morePanel.replaceChildren(...s.moreItems().map((item) => moreRow(s, item))) });
+  listen(s);
+  refresh(s);
   return {
-    open,
-    close,
-    isOpen: () => opened,
-    enter,
-    save,
-    /**
-     * Tell the person how to draw without dragging, once per page load, when the mode opens.
-     * @returns {boolean} true the first time.
-     */
-    hint() {
-      const first = !hinted;
-      hinted = true;
-      return first;
-    },
-    /**
-     * Write the position in the queue ("Image 12 of 40").
-     * @param {string} text - the text.
-     */
-    setPosition(text) {
-      position.textContent = text;
-    },
-    /**
-     * Show the tool in use on the Tool slot.
-     * @param {string} id - `select`, `box` or `pan`.
-     */
-    setTool(id) {
-      tool = id;
-      toolButton.replaceChildren(icon(TOOL_ICONS[id]), el("span", { class: "draw-button-text", text: t(TOOL_CAPTIONS[id]) }));
-      refresh();
-    },
-    /**
-     * Show the class a new box takes.
-     * @param {{name: string, color: string}|null} item - the class.
-     */
-    setClass(item) {
-      current = item;
-      classPill.replaceChildren(...(item ? [classSwatch(item), el("span", { class: "draw-class-name", text: item.name })] : []));
-      classPill.setAttribute("aria-label", `${t("ui.draw.class")}: ${item ? item.name : ""}`);
-    },
-    /**
-     * Enable or mark the slots that follow the image.
-     * @param {{canUndo: boolean, complete: boolean, selected: boolean}} state - what the image allows and whether a box is selected.
-     */
-    update({ canUndo, complete, selected: hasSelection }) {
-      selected = hasSelection;
-      actions.hidden = !selected;
-      undoButton.disabled = !canUndo;
-      completeButton.setAttribute("aria-pressed", String(complete));
-      completeButton.classList.toggle("is-on", complete);
-    },
-    refresh,
-    /**
-     * Give Draw mode the class picker of the screen, to show it in the sheet.
-     * @param {HTMLElement} element - the picker.
-     * @param {HTMLElement} home - where it lives when the sheet is closed.
-     */
-    setPicker(element, home) {
-      picker = { element, home };
-    },
-    openSheet,
-    closeSheet: () => sheet.close(),
+    open: () => open(s),
+    close: (fromHistory = false) => close(s, fromHistory),
+    isOpen: () => s.opened,
+    enter: s.enter,
+    save: s.save,
+    hint: () => hint(s),
+    setPosition: (text) => (s.position.textContent = text),
+    setTool: (id) => setTool(s, id),
+    setClass: (item) => setClass(s, item),
+    update: (state) => update(s, state),
+    refresh: () => refresh(s),
+    setPicker: (element, home) => (s.picker = { element, home }),
+    openSheet: () => openSheet(s),
+    closeSheet: () => s.sheet.close(),
   };
 }
