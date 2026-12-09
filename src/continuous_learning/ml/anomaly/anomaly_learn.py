@@ -102,9 +102,9 @@ from continuous_learning.ml.learning.learn import (
     WRITING,
     LearnState,
 )
-from continuous_learning.ml.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import list_cards, reserve_number, version_dir, write_card
+from continuous_learning.ml.versions.versions import (
     CANCELLED,
     DONE,
     FAILED,

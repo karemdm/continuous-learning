@@ -7,8 +7,8 @@ from continuous_learning.ml.measure.compare_boxes_cache import (
     read_cached,
     write_cached,
 )
-from continuous_learning.ml.models import reserve_number, write_card
-from continuous_learning.ml.versions import write_answers
+from continuous_learning.ml.versions.models import reserve_number, write_card
+from continuous_learning.ml.versions.versions import write_answers
 
 
 def two_versions(project):

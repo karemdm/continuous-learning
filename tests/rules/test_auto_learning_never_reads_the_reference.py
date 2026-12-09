@@ -4,7 +4,7 @@ The trigger counts the support (labels a person made, corrected or confirmed); a
 kept aside to measure, neither starts a learning nor enters the examples of the version it makes.
 """
 
-from continuous_learning.ml.models import read_support
+from continuous_learning.ml.versions.models import read_support
 
 TYPE = "classification"
 

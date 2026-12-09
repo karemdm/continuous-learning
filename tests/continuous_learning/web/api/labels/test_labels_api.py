@@ -2,8 +2,8 @@
 
 import pytest
 
-from continuous_learning.ml.models import write_card
-from continuous_learning.ml.versions import write_current
+from continuous_learning.ml.versions.models import write_card
+from continuous_learning.ml.versions.versions import write_current
 
 WAIT = 10
 

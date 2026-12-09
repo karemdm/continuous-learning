@@ -1,7 +1,13 @@
 from types import SimpleNamespace
 
 from continuous_learning.ml.delete import USING_KINDS, busy_reason, folder_bytes
-from continuous_learning.ml.models import next_number, numbers, reserve_number, retire_number, retired_highest
+from continuous_learning.ml.versions.models import (
+    next_number,
+    numbers,
+    reserve_number,
+    retire_number,
+    retired_highest,
+)
 
 
 def job(kind, state, model, annotation_type="classification"):

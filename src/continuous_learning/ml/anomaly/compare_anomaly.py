@@ -31,7 +31,7 @@ from continuous_learning.ml.anomaly.anomaly import ABNORMAL, FLOOR_PER_SIDE, NOR
 from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, verdict_of
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED, estimate, interval
-from continuous_learning.ml.models import version_dir
+from continuous_learning.ml.versions.models import version_dir
 
 FORMAT_VERSION = 1
 REFERENCE_SCORES_FILE = "reference_scores.json"

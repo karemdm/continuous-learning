@@ -4,7 +4,6 @@ from tests.continuous_learning.ml.test_segment import SEGMENTATION, WAIT, Segmen
 
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.detection.finetune_data import open_entries
-from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.segment_measure import (
     Reading,
     agreement_codes,
@@ -16,6 +15,7 @@ from continuous_learning.ml.segment_measure import (
     write_matches,
     write_views,
 )
+from continuous_learning.ml.versions.models import list_cards
 
 
 @pytest.fixture

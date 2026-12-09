@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from continuous_learning.ml.learning.likely import likely_calibration
-from continuous_learning.ml.models import write_card
+from continuous_learning.ml.versions.models import write_card
 
 
 def _card(levels: dict) -> dict:

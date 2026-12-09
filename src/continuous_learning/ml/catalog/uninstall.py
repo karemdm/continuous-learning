@@ -42,9 +42,9 @@ from continuous_learning.ml.catalog.install import follow_pip
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.env_files import safe_env_dir, stop_env_processes
 from continuous_learning.ml.envs.envs import env_dir, forget_extra, managed_python, read_state
-from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.runner import mask_secrets
-from continuous_learning.ml.versions import read_current
+from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.versions import read_current
 from continuous_learning.projects.projects import Projects
 
 LOGGER = logging.getLogger(__name__)

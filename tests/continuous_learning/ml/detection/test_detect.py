@@ -33,9 +33,9 @@ from continuous_learning.ml.detection.box_predictions import (
     DEFAULT_SCORE_THRESHOLD,
 )
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.models import list_cards, version_dir, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import list_runs, read_answers, read_order, write_current
+from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
+from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

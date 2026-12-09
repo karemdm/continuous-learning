@@ -12,8 +12,8 @@ from continuous_learning.ml.anomaly.anomaly_learn import NEED_NORMAL, NEED_NORMA
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import Device, Probe
-from continuous_learning.ml.models import card_path, write_card
-from continuous_learning.ml.versions import write_current
+from continuous_learning.ml.versions.models import card_path, write_card
+from continuous_learning.ml.versions.versions import write_current
 
 WAIT = 60
 

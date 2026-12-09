@@ -20,10 +20,10 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.detection import detect, detect_predict
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.models import version_dir, write_card
-from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import write_current
+from continuous_learning.ml.versions.models import version_dir, write_card
+from continuous_learning.ml.versions.promote import make_current
+from continuous_learning.ml.versions.versions import write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

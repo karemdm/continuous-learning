@@ -27,7 +27,7 @@ from continuous_learning.labeling.classes.constants import (
     SUGGESTION_ID,
 )
 from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
-from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.labels.labels_api import LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import LabelOut

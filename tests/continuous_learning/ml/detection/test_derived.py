@@ -10,8 +10,8 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import derived
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.models import version_dir, write_card
-from continuous_learning.ml.versions import write_current
+from continuous_learning.ml.versions.models import version_dir, write_card
+from continuous_learning.ml.versions.versions import write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

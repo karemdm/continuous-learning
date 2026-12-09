@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.ml.models import (
+from continuous_learning.ml.versions.models import (
     card_path,
     list_cards,
     models_dir,

@@ -29,10 +29,10 @@ from continuous_learning.ml.learning.learn import (
     memory_family,
     submit_learn,
 )
-from continuous_learning.ml.models import list_cards, read_support
 from continuous_learning.ml.segment import segment_learn_state
 from continuous_learning.ml.segment_derived import is_stale
-from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.ml.versions.models import list_cards, read_support
+from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.labels.labels_api import LabelsDep

@@ -31,8 +31,8 @@ and NMS of
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: the boxes of every image,
    with their level) and the immutable card (family, variant, parameters, counts, levels, measure, timing,
    licences). While no version was made current (the live loop, as in classification) the answers are
-   written as suggestions of kind ``box``; once a person made one current (``ml/promote.py``), only that
-   version writes them.
+   written as suggestions of kind ``box``; once a person made one current (``ml/versions/promote.py``), only
+   that version writes them.
 8. **Check**: on an image marked as having no object (complete with no box, or a class marked absent with no
    box; ``to_check``) the boxes kept after the score threshold that contradict the mark become suggestions
    with ``check: true`` (``Labels.suggest_checks_many``), under the same rule as the suggestions; the label
@@ -115,14 +115,14 @@ from continuous_learning.ml.detection.finetune_data import items_of, open_entrie
 from continuous_learning.ml.embeddings.heads import LIKELY_OK, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.models import (
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.split import split_support
+from continuous_learning.ml.versions.models import (
     reserve_number,
     version_dir,
     write_card,
 )
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.split import split_support
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.versions import (
     FINETUNE_RUN,
     TRAIN_ORIGIN,
     read_current,

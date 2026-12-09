@@ -3,12 +3,13 @@
 On disk, inside the project folder::
 
     models/m<N>/card.json
-    models/m<N>/answers.json      what the version answered for every image it saw (``ml/versions.py``)
-    models/m<N>/measure.json      the newest measure of a version of boxes, made by "Measure again"
-    models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
-    models/m<N>/head.npz          the head of a memory version, to export it (``heads.head_arrays``)
-    models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
-    models/retired.json           {"format_version": 1, "highest": 3}: the largest number a deleted one had
+    models/m<N>/answers.json      what the version answered for every image it saw
+    (``ml/versions/versions.py``) models/m<N>/measure.json      the newest measure of a version of boxes,
+    made by "Measure again" models/m<N>/support.json      the ids of the images it learned from
+    (``{"format_version", "ids"}``) models/m<N>/head.npz          the head of a memory version, to export it
+    (``heads.head_arrays``) models/m<N>/weights/          the fine-tuned weights (family
+    ``cls-finetune-timm``) models/retired.json           {"format_version": 1, "highest": 3}: the largest
+number a deleted one had
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
 so two jobs on different lanes never get the same number. A deleted version leaves its number behind in
