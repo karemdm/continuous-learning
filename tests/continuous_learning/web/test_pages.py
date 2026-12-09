@@ -5344,6 +5344,44 @@ def test_the_picker_line_of_a_family_that_compares_the_images_with_each_other_sa
     )
 
 
+@needs_node
+def test_the_picker_line_of_a_family_by_example_or_derived_says_boxes_or_masks_by_what_it_answers():
+    cases = [
+        ("matching", ["boxes"]),
+        ("matching", ["region_probs"]),
+        ("matching", ["instance_masks"]),
+        ("derived", ["boxes"]),
+        ("derived", ["instance_masks"]),
+        ("memory", ["region_probs"]),
+    ]
+    families = [
+        {"approach": approach, "produces": produces, "params": {"properties": {}}}
+        for approach, produces in cases
+    ]
+    keys = node_json(("components", "model-picker.js"), "lineOf", f"{json.dumps(families)}.map(lineOf)")
+    assert [key.removeprefix("ui.models.picker.line.") for key in keys] == [
+        "matching",
+        "matching_masks",
+        "matching_masks",
+        "derived",
+        "derived_masks",
+        "memory",
+    ]
+
+
+def test_the_picker_lines_by_example_or_derived_speak_of_boxes_or_of_masks():
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'matching: "ui.models.picker.line.matching_masks"' in picker
+    assert 'derived: "ui.models.picker.line.derived_masks"' in picker
+    for language, box in (("pt", "caixas"), ("en", "boxes")):
+        words = texts(language)
+        assert box in words["ui.models.picker.line.matching"]
+        assert "masks" not in words["ui.models.picker.line.matching"]
+        assert "masks" in words["ui.models.picker.line.matching_masks"]
+        assert "masks" in words["ui.models.picker.line.derived_masks"]
+        assert "masks" not in words["ui.models.picker.line.derived"]
+
+
 def test_a_version_that_follows_an_anomaly_version_says_so():
     card = read_static("js", "components", "version-card.js")
     assert 'card.source.type === "anomaly" ? "ui.models.versions.follows_anomaly"' in card

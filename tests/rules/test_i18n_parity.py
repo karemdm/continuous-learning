@@ -15,6 +15,16 @@ def load(lang: str) -> dict[str, str]:
     return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
 
 
+def test_no_key_is_written_twice_in_a_language():
+    # json.loads keeps the last of two equal keys, so the first text would be lost without a word
+    for lang in LANGUAGES:
+        pairs = json.loads(
+            (I18N / f"{lang}.json").read_text(encoding="utf-8"), object_pairs_hook=lambda items: items
+        )
+        keys = [key for key, _ in pairs]
+        assert sorted({key for key in keys if keys.count(key) > 1}) == [], lang
+
+
 def test_pt_and_en_have_the_same_keys():
     pt, en = load("pt"), load("en")
     assert sorted(set(pt) ^ set(en)) == []
