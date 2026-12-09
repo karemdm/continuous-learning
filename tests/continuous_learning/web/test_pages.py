@@ -3745,6 +3745,23 @@ def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
 
 
 @needs_node
+def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answers_with():
+    expression = (
+        "[primaryOf(null, ['region_probs']).key, primaryOf(null, ['instance_masks']).key,"
+        " primaryOf(null, ['image_scores']).key, primaryOf(null).key,"
+        " primaryOf(null, ['region_probs']).estimate]"
+    )
+    keys = node_json(("components", "run-list.js"), "primaryOf", expression)
+    assert keys == [
+        "ui.evaluate.region.miou",
+        "ui.evaluate.mask.map",
+        "ui.evaluate.macro",
+        "ui.evaluate.macro",
+        None,
+    ]
+
+
+@needs_node
 def test_a_segmentation_run_names_its_own_measure_in_the_tile_the_note_and_the_column():
     regions = "{status: 'none', output: 'region_probs', n: {images: 8}}"
     masks = "{status: 'measured', output: 'instance_masks', n: {images: 8}, map50: {value: 0.5}}"
