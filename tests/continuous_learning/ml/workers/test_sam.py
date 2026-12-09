@@ -15,7 +15,7 @@ from PIL import Image
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.weights import ensure_weights
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.sam_cache import SamCache
 
 WORKERS = Path(RUN_SCRIPT).parent

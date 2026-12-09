@@ -2,7 +2,7 @@
 
 A *kind* is one of an allowlist; the interface never names a folder:
 
-- ``weights``: the downloaded pretrained networks no version uses (``ml/cleanup.py``);
+- ``weights``: the downloaded pretrained networks no version uses (``ml/core/cleanup.py``);
 - ``pip``: the package cache of the installs (``<home>/cache/pip``);
 - ``hub``: the caches of the model hubs and of torch (``<home>/cache/hf`` and ``<home>/cache/torch``);
 - ``embeddings``: one vector per image and extractor (``<home>/cache/embeddings``);
@@ -23,9 +23,9 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import THUMBS_FOLDER
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml import cleanup
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
+from continuous_learning.ml.core import cleanup
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 
 WEIGHTS = "weights"

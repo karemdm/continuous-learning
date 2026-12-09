@@ -7,7 +7,7 @@ IoU is the one of the pixels (``ml/mask_matching.py``):
   recall points, the precision envelope, a reference mask matched once). Recall and precision are given at
   one score threshold, all masks together and per class, each with its interval; precision counts only
   the images whose reference lists every object (``complete``).
-- The interval is a seeded **group bootstrap** of the near-duplicate groups (``ml/groups.py``): the same
+- The interval is a seeded **group bootstrap** of the near-duplicate groups (``ml/core/groups.py``): the same
   predictions give the same interval. ``n`` (images and instances) goes with every number.
 - The floor is ``FLOOR_PER_CLASS`` reference masks per class: with fewer in any class the measure says
   ``not_enough_data`` and gives no mAP; the classes at or above it keep their numbers.

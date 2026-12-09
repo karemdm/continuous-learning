@@ -1,8 +1,8 @@
 """Run one worker subprocess and follow it line by line, with a watchdog and cancel.
 
 ``run_worker`` writes ``spec.json`` in the run folder, starts ``<ml_python> -u ml/workers/run.py spec.json``
-and reads its stdout as protocol lines (``ml/protocol.py``) on a reader thread, so the main loop can watch the
-time. stderr goes to a log file. Outcomes:
+and reads its stdout as protocol lines (``ml/core/protocol.py``) on a reader thread, so the main loop can
+watch the time. stderr goes to a log file. Outcomes:
 
 - ``done`` -> the result (``cancelled`` is true when the worker stopped early after a cancel).
 - ``error`` with ``fatal`` -> the ``AppError`` of its code when the code is registered, else ``worker_error``.
@@ -46,7 +46,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import WORKSPACE_FILE
-from continuous_learning.ml.protocol import (
+from continuous_learning.ml.core.protocol import (
     CANCEL_FILE,
     DONE,
     ERROR,

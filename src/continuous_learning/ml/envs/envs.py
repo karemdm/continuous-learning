@@ -15,8 +15,8 @@ default index (PyPI). A Python without torch cannot see a GPU, so then the NVIDI
 (``nvidia-smi -L`` answering with a GPU) and a GPU found there chooses the CUDA index too. When the probe did
 not answer, or nothing found a GPU, the CPU choice is taken.
 
-Workers get ``TORCH_HOME``, ``HF_HOME`` and ``HF_HUB_CACHE`` under ``<home>/cache/`` (``ml/runner.py``), so a
-library that downloads on its own never writes to the person's global caches.
+Workers get ``TORCH_HOME``, ``HF_HOME`` and ``HF_HUB_CACHE`` under ``<home>/cache/`` (``ml/core/runner.py``),
+so a library that downloads on its own never writes to the person's global caches.
 """
 
 import json
@@ -34,8 +34,8 @@ from pathlib import Path
 from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.core.runner import CREATION_FLAGS
 from continuous_learning.ml.envs.devices import CPU, CUDA, DeviceProbe, Probe
-from continuous_learning.ml.runner import CREATION_FLAGS
 
 LOGGER = logging.getLogger(__name__)
 

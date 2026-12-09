@@ -27,13 +27,13 @@ from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import derived, detect, detect_state
 from continuous_learning.ml.detection.box_predictions import (
     DEFAULT_NMS_IOU,
     DEFAULT_SCORE_THRESHOLD,
 )
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes

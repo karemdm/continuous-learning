@@ -47,7 +47,7 @@ from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
-from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import require_type
 

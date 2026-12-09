@@ -53,9 +53,9 @@ from PIL import Image
 
 from continuous_learning.ml.anomaly.anomaly import ABNORMAL, Levels, auroc, calibrate_levels, level_of
 from continuous_learning.ml.anomaly.anomaly_order import anomaly_order
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.embeddings.heads import LIKELY
 from continuous_learning.ml.embeddings.ranking import pool_of, spread_order
-from continuous_learning.ml.runner import RUN_SCRIPT
 from tools.eval.classification.data import split_groups, write_table
 from tools.eval.classification.order import labels_to_reach
 

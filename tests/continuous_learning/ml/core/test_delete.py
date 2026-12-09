@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from continuous_learning.ml.delete import USING_KINDS, busy_reason, folder_bytes
+from continuous_learning.ml.core.delete import USING_KINDS, busy_reason, folder_bytes
 from continuous_learning.ml.versions.models import (
     next_number,
     numbers,

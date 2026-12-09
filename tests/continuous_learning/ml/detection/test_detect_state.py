@@ -16,12 +16,12 @@ from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect, detect_choice, detect_state
 from continuous_learning.ml.detection.box_predictions import (
     PredictedBox,
 )
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.ml.catalog.families import Families, resolve_params
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent

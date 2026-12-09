@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 # the module imports its neighbour ``_dense_head`` the way the workers do, from their own folder
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))

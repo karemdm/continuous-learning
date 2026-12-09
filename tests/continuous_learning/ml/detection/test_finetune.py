@@ -13,8 +13,8 @@ from continuous_learning.core.errors_ml import (
     NotEnoughExamples,
 )
 from continuous_learning.core.errors_projects import TypeNotFound
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions.models import list_cards, write_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import list_runs, write_current

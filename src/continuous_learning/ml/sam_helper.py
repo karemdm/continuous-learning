@@ -29,8 +29,8 @@ from PIL import Image
 
 from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
-from continuous_learning.ml.runner import (
+from continuous_learning.ml.core.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
+from continuous_learning.ml.core.runner import (
     CREATION_FLAGS,
     LOG_FILE,
     RUN_SCRIPT,

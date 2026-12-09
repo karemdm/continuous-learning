@@ -22,9 +22,9 @@ from continuous_learning.core.errors_ml import SamNotPrepared
 from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png
-from continuous_learning.ml.bench import INTERACTIVE_FAMILIES, measured
 from continuous_learning.ml.catalog.components import Component, Components, check_installed
 from continuous_learning.ml.catalog.weights import is_cached, require_consent, weights_path
+from continuous_learning.ml.core.bench import INTERACTIVE_FAMILIES, measured
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.sam import DEFAULT_COMPONENT, SAM_ENCODE, SamChoice, choose, submit_encode
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache

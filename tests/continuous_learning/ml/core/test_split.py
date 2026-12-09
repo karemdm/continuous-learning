@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.ml.split import group_members, main_class, split_support
+from continuous_learning.ml.core.split import group_members, main_class, split_support
 
 
 def support_of(per_class):

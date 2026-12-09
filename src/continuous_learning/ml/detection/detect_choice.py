@@ -19,13 +19,13 @@ from continuous_learning.ml.catalog.families import (
     runnable_kinds,
 )
 from continuous_learning.ml.catalog.weights import ensure_weights
+from continuous_learning.ml.core.runner import Context
 from continuous_learning.ml.detection.box_predictions import (
     DEFAULT_NMS_IOU,
     DEFAULT_SCORE_THRESHOLD,
 )
 from continuous_learning.ml.detection.derived import Source
 from continuous_learning.ml.envs.devices import DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.runner import Context
 
 BOXES = "boxes"
 BOXES_KIND = "box"
