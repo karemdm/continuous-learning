@@ -161,10 +161,10 @@ def test_cancel_stops_a_worker_that_does_not_listen(tmp_path):
 
 
 def test_the_watchdog_stops_a_silent_worker_and_its_children(tmp_path):
-    clock = Clock()
+    clock = Clock(step=0.25)  # turn by turn: a jump past the heartbeat would be a sleep of the computer
     limits = Limits(heartbeat=1.0, beat=0.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)
     # the worker has said all it will say once the child is told: let the silence pass
-    seen = Seen("log", partial(clock.advance, limits.heartbeat + 1))
+    seen = Seen("log", clock.start)
     with pytest.raises(WorkerTimeout) as caught:
         run_worker(
             PYTHON, spec(test={"hang_at": 0, "spawn_child": True}), tmp_path / "run", Context(), limits, seen
@@ -300,12 +300,37 @@ class FakeProcess:
     pid = 0
 
 
-def make_run(lines):
-    run = runner._Run(FakeProcess(), Context(), FAST, None, Path("unused-cancel"))
+def make_run(lines, limits=FAST, on_message=None):
+    run = runner._Run(FakeProcess(), Context(), limits, on_message, Path("unused-cancel"))
     for text in lines:
         run.lines.put(text.encode())
     run.lines.put(None)
     return run
+
+
+HELLO = '{"v":1,"type":"hello","job":"j","ts":"t","protocol":1,"pid":1,"device":"cpu"}'
+LOG = '{"v":1,"type":"log","job":"j","ts":"t","message":"m"}'
+DONE = '{"v":1,"type":"done","job":"j","ts":"t","result":{"ok":true}}'
+
+
+def test_a_sleep_of_the_computer_is_neither_a_silence_nor_a_stall():
+    clock = Clock()
+    limits = Limits(heartbeat=1.0, stall=3.0, poll=0.02, clock=clock)
+    # the clock jumps far past the heartbeat and the stall between two turns, as on waking from standby
+    run = make_run([HELLO, LOG, DONE], limits, Seen("log", partial(clock.advance, 10.0)))
+    assert run.follow() is False
+    assert run.result == {"ok": True}
+
+
+def test_a_silence_after_a_sleep_of_the_computer_still_stops_the_worker():
+    clock = Clock(step=0.25)
+    limits = Limits(heartbeat=1.0, poll=0.02, clock=clock)
+    run = runner._Run(FakeProcess(), Context(), limits, Seen("log", partial(clock.advance, 10.0)), Path("c"))
+    for text in (HELLO, LOG):
+        run.lines.put(text.encode())
+    clock.start()
+    with pytest.raises(WorkerTimeout):
+        run.follow()
 
 
 def test_mask_and_tail(tmp_path):
