@@ -1434,7 +1434,7 @@ coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip 
 ### 5.2 Components
 
 All of them are in `app.css` (the class colour, the class tag, the picker and the library pieces are in
-`projects.css`, `label.css` and `data.css`). Every one has a visible focus (5.5), and nothing relies on colour alone.
+`projects.css`, `label*.css` and `data.css`). Every one has a visible focus (5.5), and nothing relies on colour alone.
 
 - **Button.** Primary (`.btn-primary`: the brand fill, one per region), secondary (`.btn-secondary`: surface with a 3:1
   border), ghost (`.btn-tertiary`, `.btn-ghost`: transparent, for toolbars, row actions and icon buttons), danger

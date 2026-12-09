@@ -44,7 +44,15 @@ TEXT_SURFACES = (
     "surface-3",
 )  # text also sits on the active nav item, the pressed segment, a selected row
 # the stylesheets of the interface, besides the tokens
-SHEETS = ("app.css", "shell.css", "projects.css", "data.css", "label.css", "models.css")
+LABEL_SHEETS = (
+    "label.css",
+    "label-panel.css",
+    "label-responsive.css",
+    "label-learn.css",
+    "label-side.css",
+    "label-shapes.css",
+)
+SHEETS = ("app.css", "shell.css", "projects.css", "data.css", *LABEL_SHEETS, "models.css")
 
 
 def parse_tokens() -> dict[str, tuple[str, str]]:
@@ -174,7 +182,7 @@ def test_the_dashed_line_of_a_suggestion_is_the_control_border():
     # --suggest-line is an alias, so its 3:1 is the one of --control-border measured above
     css = TOKENS.read_text(encoding="utf-8")
     assert re.search(r"--suggest-line:\s*var\(--control-border\)", css)
-    label = (CSS_DIR / "label.css").read_text(encoding="utf-8")
+    label = "".join((CSS_DIR / sheet).read_text(encoding="utf-8") for sheet in LABEL_SHEETS)
     assert "dashed var(--suggest-line)" in label and "dashed var(--brand)" not in label
 
 

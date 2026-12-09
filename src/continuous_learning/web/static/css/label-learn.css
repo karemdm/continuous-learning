@@ -1,0 +1,346 @@
+/*
+ * Learn and suggest on the Label screen: the button, the card and the suggestion chip.
+ * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
+ */
+
+/* ---------- learn and suggest: the button, the card, the suggestion chip (a dashed outline is a guess, never a label) ---------- */
+
+.label-learn, .data-learn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.learn-host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
+.learn-button .icon { inline-size: 1.1rem; block-size: 1.1rem; }
+.learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--text-base); }
+.learn-reason[hidden] { display: none; }
+.learn-card-host:empty { display: none; }
+.learn-card {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.learn-card[hidden], .learn-working[hidden], .learn-line[hidden], .learn-hint[hidden] { display: none; }
+.learn-working { display: grid; gap: var(--space-2); }
+.learn-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.learn-title, .learn-line, .learn-hint { margin: 0; }
+.learn-title { font-weight: var(--weight-strong); }
+.learn-line.is-error { color: var(--danger); font-weight: var(--weight-medium); }
+.learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* folded (Label): one line and a disclosure; the result and the hint are inside */
+.learn-card.is-folded { padding-block: 0; }
+.learn-fold { display: grid; gap: var(--space-2); }
+.learn-fold[hidden] { display: none; }
+.learn-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: var(--control-md); cursor: pointer; font-size: var(--text-base); }
+.learn-summary-more { color: var(--brand); text-decoration: underline; }
+.learn-fold[open] > .learn-line, .learn-fold[open] > .learn-hint { margin-block-end: var(--space-2); }
+.learn-consent-facts { margin: 0; padding-inline-start: 1.2rem; }
+
+/* learn again on its own: ONE component for Label (in the popover) and Models (in the card "This run"): the same box
+   (--surface-2, 1 px --border, radius 6, padding 12), title 13/20 weight 500 with the switch at its right, a 96 px
+   field with a 32 px stepper (40 on touch), the state line 12/16 */
+.auto-row { position: relative; display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--text-base); line-height: 1.25rem; }
+.auto-row[hidden], .auto-controls[hidden], .auto-help[hidden] { display: none; }
+.auto-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.auto-name { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 0; }
+.auto-title { font-weight: var(--weight-medium); }
+.auto-info-box { display: inline-flex; }
+.auto-info { display: inline-grid; place-items: center; inline-size: 16px; block-size: 16px; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; border-radius: 50%; }
+.auto-info .icon { inline-size: 16px; block-size: 16px; }
+.auto-info:hover { color: var(--text); }
+.auto-info { position: relative; }
+.auto-info::after { content: ""; position: absolute; inset: calc((16px - var(--hit-min)) / 2); }
+.auto-help { position: absolute; z-index: 30; inset-block-start: calc(2.25rem); inset-inline: var(--space-3); max-inline-size: 320px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--float-bg); box-shadow: var(--elev-2); color: var(--text); font-size: var(--text-base); line-height: 1.25rem; font-weight: var(--weight-regular, 400); }
+.auto-switch { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 44px; block-size: var(--control-lg); padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-md); }
+.auto-track { position: relative; inline-size: 40px; block-size: 22px; border: 2px solid var(--control-border); border-radius: 999px; background: var(--surface); transition: background-color 120ms; }
+.auto-track::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--control-border); transition: transform 120ms; }
+.auto-switch[aria-checked="true"] .auto-track { border-color: var(--brand); background: var(--brand); }
+.auto-switch[aria-checked="true"] .auto-track::after { background: var(--on-brand); transform: translateX(18px); }
+.auto-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.auto-controls { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.auto-field-label { color: var(--text-2); font-size: var(--text-sm); line-height: 1rem; }
+.auto-stepper { display: flex; align-items: center; gap: var(--space-2); }
+.auto-every { inline-size: 96px; min-block-size: var(--control-md); }
+.auto-step { min-inline-size: var(--control-md); min-block-size: var(--control-md); padding-inline: var(--space-2); }
+.auto-error:empty { display: none; }
+.auto-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); }
+.auto-state.is-warn, .auto-state.is-danger { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text); }
+.auto-state.is-info .auto-state-icon { color: var(--info); }
+.auto-state.is-warn { background: var(--warn-soft); }
+.auto-state.is-warn .auto-state-icon { color: var(--warn); }
+.auto-state.is-danger { background: var(--danger-soft); }
+.auto-state.is-danger .auto-state-icon { color: var(--danger); }
+.auto-state-icon { display: inline-flex; flex: none; }
+.auto-state-icon:empty { display: none; }
+.auto-state-text { min-inline-size: 0; }
+.auto-action { margin-inline-start: auto; }
+.auto-status { min-block-size: 1.2em; font-size: var(--text-sm); }
+.auto-status:empty { display: none; }
+@media (max-width: 767px) {
+  .auto-every { flex: 1 1 auto; inline-size: auto; min-block-size: var(--control-lg); }
+  .auto-step { min-block-size: var(--control-lg); min-inline-size: var(--control-lg); }
+}
+@media (pointer: coarse) { .auto-every, .auto-step { min-block-size: 40px; } .auto-step { min-inline-size: 40px; } }
+
+.suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--chip-h);
+  padding: 0 var(--space-1_5);
+  border: var(--suggest-dash-w) dashed var(--suggest-line);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+.suggest-chip.is-dont_know { border-style: dotted; }
+.suggest-chip .class-swatch { flex: none; }
+.suggest-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* in the Info list the chip has room under its label: the name wraps instead of being cut */
+.info-list .suggest-chip { flex-wrap: wrap; padding-block: var(--space-0_5, 2px); }
+.info-list .suggest-name { overflow: visible; text-overflow: clip; white-space: normal; }
+.suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: var(--weight-medium); }
+.suggest-icon { display: inline-grid; }
+.suggest-icon .icon { inline-size: 1rem; block-size: 1rem; stroke-width: 2.5; }
+.is-likely > .suggest-level .suggest-icon, .chip-level.is-likely .suggest-icon { color: var(--conf-likely); }
+.is-uncertain > .suggest-level .suggest-icon, .chip-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
+.is-dont_know > .suggest-level .suggest-icon, .chip-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }
+.suggest-chip.is-mini { min-block-size: var(--chip-h-mini); padding: 0 var(--space-1_5); font-size: var(--text-sm); }
+.suggest-chip.is-mini .suggest-icon .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+/* on a thumbnail the class name is what the reviewer checks, so it has the room: the name takes what is left, the level
+   is its icon (the whole sentence is the tooltip and the accessible name) and its word only shows in a cell wide enough
+   for both */
+.suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }
+.suggest-chip.is-mini .suggest-word { display: none; }
+@container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }
+
+/* over the image: only a dashed outline around it; the chip is in the answer bar, once */
+.canvas.has-suggestion { outline: 3px dashed var(--suggest-on-canvas); outline-offset: -3px; box-shadow: inset 0 0 0 4px #000000; }
+.canvas.has-suggestion[data-level="dont_know"] { outline-style: dotted; }
+
+/* the queue strip: a solid frame is a person, a dashed one a guess, none nothing yet; the selection (solid brand
+   ring) always wins. The Data grid has one solid frame on every tile: the tag at the bottom says the state */
+.queue-item.is-labeled:not([aria-selected="true"]) { border-color: var(--control-border); }
+.queue-item.is-suggested:not([aria-selected="true"]) { border-color: var(--suggest-line); border-style: dashed; }
+.queue-item.is-suggested .queue-mark { padding: 0; }
+.queue-mark .suggest-chip { border: 0; border-radius: 0; background: transparent; inline-size: 100%; }
+.queue-mark .suggest-word { display: none; }
+.thumb-suggest { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: flex; max-inline-size: calc(100% - 8px); }
+.thumb-suggest .suggest-chip { background: var(--surface); }
+.thumb.has-suggestion .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.has-suggestion:hover .thumb-name, .thumb.has-suggestion:focus-visible .thumb-name { transform: none; }
+.thumb.has-suggestion .thumb-reference { inset-block-end: 28px; }
+
+/* the chip of a person's label: filled with the class colour, the person glyph and the name in its on-colour */
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--chip-h);
+  padding: 0 var(--space-1_5) 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--c);
+  color: var(--on-c);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+.person-chip.is-mini { min-block-size: var(--chip-h-mini); font-size: var(--text-sm); box-shadow: 0 0 0 1px #ffffff, 0 0 0 2px #000000; }
+.person-glyph { position: relative; flex: none; display: inline-grid; }
+.person-glyph > .icon { inline-size: var(--person-glyph-size); block-size: var(--person-glyph-size); stroke-width: 2.5; }
+.person-mark { position: absolute; inset-inline-end: -4px; inset-block-end: -3px; display: grid; padding: 1px; border-radius: 50%; background: var(--c); }
+.person-mark .icon { inline-size: 7px; block-size: 7px; stroke-width: 4; }
+.person-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-chip.is-batch .person-glyph { opacity: 0.7; }
+.person-tag { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); }
+.queue-mark .person-chip, .thumb-class .person-chip { max-inline-size: 100%; }
+.queue-item .queue-mark:has(.person-chip) { padding: 2px; background: transparent; }
+@container (max-width: 72px) { .queue-mark .person-name { display: none; } }
+
+/* the legend: a sample of each chip and its meaning, in one line */
+.provenance-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.provenance-legend[hidden] { display: none; }
+.legend-swatch { flex: none; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 2px; background: var(--text-2); }
+.legend-bar { flex: none; inline-size: 1.1rem; block-size: 3px; border-radius: 2px; background: var(--text-2); }
+.legend-toggle-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* the word shows from 768 px up */
+@media (min-width: 768px) {
+  .legend-toggle-label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+}
+.legend-item { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.legend-fold { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* the review filter: To label | Suggestions to review | Labeled, the level chips, the held-back toggle */
+.review-filter { display: grid; gap: var(--space-1_5); margin-block-end: var(--space-2); }
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.review-segments { flex-wrap: nowrap; }
+.review-segment { display: inline-flex; align-items: baseline; gap: var(--space-1_5); min-block-size: var(--control-md); }
+.review-segment[aria-checked="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
+.review-segment[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.review-learn-first { margin: 0; font-size: var(--text-sm); line-height: 1.25rem; }
+.review-learn-first[hidden] { display: none; }
+.review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
+.review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.review-levels[hidden], .review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-statuses { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.review-statuses .chip-status { min-block-size: 28px; }
+.review-status-note { margin: 0; font-size: var(--text-sm); }
+.review-levels .chip-level { min-block-size: 28px; }
+.review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
+.review-include > span:not(.review-include-help) { flex: 1 1 0; min-inline-size: 0; }  /* the text wraps beside the checkbox instead of dropping under it */
+.review-include-help { font-size: var(--text-sm); }
+/* the line of the model: a fixed slot, so the offer of a newer version swaps its content in place and nothing moves */
+.review-source { display: flex; align-items: center; gap: var(--space-2); block-size: 32px; margin: 0; padding-inline: var(--space-2); overflow: hidden; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); }
+.review-source.is-newer { background: var(--info-soft); color: var(--text); }
+.review-source-icon { display: grid; flex: none; color: var(--info); }
+.review-source-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; }
+.review-show { flex: none; gap: var(--space-1); min-block-size: 26px; border-color: var(--brand); background: transparent; color: var(--brand); }
+.review-show-key { font: inherit; font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
+.review-show-spin { display: grid; }
+.review-show-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .review-show-spin .icon { animation: none; }
+}
+@media (max-width: 1023px) {
+  .review-source { block-size: 40px; }
+  .review-show-key { display: none; }
+}
+.review-everything { margin-inline-start: auto; }
+/* "Show everything" is a switch: lit like the selected segment while it is on */
+.review-everything[aria-pressed="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
+/* the menu Order of To label and Suggestions to review, and the line that explains "Most useful first" */
+.review-order { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.review-order[hidden], .review-order-help[hidden] { display: none; }
+.review-order-label { color: var(--text-2); font-size: var(--text-sm); }
+.review-order-select { min-block-size: var(--control-md); inline-size: auto; }
+.review-order-help { max-inline-size: 72ch; font-size: var(--text-sm); }
+.review-order-help p { margin: 0 0 var(--space-1); }
+.review-order-help p:last-child { margin: 0; }
+.review-order-info { flex: none; }
+/* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */
+.queue-reason {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.queue-reason .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.queue-reason.is-unsure { color: var(--warn); }
+.queue-reason.is-looks_new { color: var(--muted); }
+.queue-reason.is-variety { color: var(--text-2); }
+@media (max-width: 767px) {
+  .review-order { flex: 1 1 100%; }
+  .review-order-select { flex: 1 1 auto; }
+}
+.btn-link { border: 0; background: none; color: var(--brand); text-decoration: underline; padding-inline: var(--space-1); }
+.btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
+
+/* an image kept to measure in the review: a band above the image, the suggestion only on request */
+.held-icon { display: grid; color: var(--warn); }
+.held-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.held-chip { flex: none; gap: var(--space-1); }
+.held-text { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
+.held-show { flex: none; margin-inline-start: auto; }
+.data-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.legend-fold .provenance-legend { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 5; min-inline-size: 16rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-2, none); }
+.answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
+/* Correct on a suggested mask or region: the brush, the eraser, the size and the way back (issue #808); the hint of the
+   keys moves to the tooltip of the group so the strip keeps its one line */
+.fix-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); margin-inline-start: var(--space-2); min-inline-size: 0; }
+.fix-tools .fix-size { inline-size: 6rem; min-inline-size: 3rem; }
+.fix-tools .fix-size-value { min-inline-size: 3.5em; font-variant-numeric: tabular-nums; }
+.label-current:has(.fix-tools) > .current-how { display: none; }
+@container (max-width: 1100px) {
+  .label-current:has(.fix-tools) > .current-state { display: none; }
+  .fix-tools .fix-reduced { display: none; }
+}
+@container (max-width: 760px) {
+  .fix-tools .fix-size, .fix-tools .fix-size-value { display: none; }
+}
+/* a narrow stage keeps the strip on one line: the state sentence and "Pick another class" (the picker is beside it)
+   give way first */
+@container (max-width: 760px) {
+  .label-current:has(.answer-buttons) > .current-state { display: none; }
+}
+@container (max-width: 560px) {
+  .answer-buttons .answer-pick { display: none; }
+}
+
+/* touch: the segments and the chips of the review get bigger targets */
+@media (pointer: coarse) {
+  .review-segment { min-block-size: 44px; }
+  .review-source { block-size: 44px; }
+  .review-show { min-block-size: 44px; min-inline-size: 64px; }
+  .review-levels .chip-level { min-block-size: 36px; }
+  .review-statuses { min-inline-size: 0; max-inline-size: 100%; }  /* wraps onto a second row: a scroller hid the last chip with no cue (#888) */
+  .review-statuses .chip-status { min-block-size: 40px; flex: none; }
+  .answer-buttons .btn { min-block-size: 44px; }
+  .review-order-select { min-block-size: 44px; }
+}
+/* phones: a level chip shows its icon and count (the word is in its name, and on the chosen chip); the answers are
+   one row of three equal buttons under the image, and the chip over the image is the only chip of the suggestion */
+@media (max-width: 767px) {
+  .review-segments { inline-size: 100%; }
+  .review-segment { flex: 1 1 0; justify-content: center; align-items: center; flex-wrap: nowrap; text-align: center; min-block-size: 44px; padding-inline: var(--space-1); }
+  .review-name-long { display: none; }
+  .review-name-short { display: inline; }
+  .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
+  .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
+  /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
+  .label-stage > .label-current:has(.answer-buttons) { grid-row: 5; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
+  .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .current-how { display: none; }
+  .label-current:has(.answer-buttons) { flex-wrap: wrap; justify-content: center; }  /* the chip says what Accept accepts: it sits above the three answers */
+  .label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }
+  .answer-buttons { display: grid; grid-template-columns: 4fr 3fr 3fr; inline-size: 100%; margin: 0; }
+  .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: minmax(0, 1fr); }  /* Don't know: only "Pick a class" */
+  .answer-buttons .btn { min-block-size: 44px; white-space: nowrap; line-height: 1.2; padding-inline: var(--space-2); }
+  .answer-buttons .answer-pick { display: inline-flex; }
+  .label-current .suggest-note { font-size: var(--text-sm); line-height: 1.33; }
+}
+.answer-short { display: none; }
+@media (max-width: 479px) {
+  .answer-long { display: none; }
+  .answer-short { display: inline; }
+}
+
+/* the filter chips of the levels */
+.chip-group-label { padding-inline: var(--space-1); font-size: var(--text-base); }
+.chip-level { display: inline-flex; align-items: center; gap: 4px; border-style: dashed; }
+
+/* the note under a suggestion that skips classes the person rejected, and the Rejected list of the Info tab */
+.suggest-note { display: flex; align-items: flex-start; gap: var(--space-1); flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.3; }
+.suggest-note .icon { flex: none; inline-size: 0.9rem; block-size: 0.9rem; margin-block-start: 0.1rem; }
+.info-rejected { display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
+.info-rejected-title { margin: 0; font-size: var(--text-base); }
+.info-rejected-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.info-rejected-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-2); }
+.info-rejected-class { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 0; font-weight: var(--weight-strong); }
+.info-rejected-row .muted { grid-column: 1; font-size: var(--text-sm); }
+.info-forget { grid-column: 2; grid-row: 1 / span 2; }
+@media (pointer: coarse), (max-width: 767px) {
+  .info-forget { min-block-size: 44px; }
+}
+
+/* the Info tab: the three labeled examples the image looks like */
+.looks-like { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); }
+.looks-like[hidden] { display: none; }
+.looks-like-title { margin: 0; font-size: var(--text-md); }
+.looks-like-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.looks-like-item { display: grid; gap: 2px; min-inline-size: 0; }
+.looks-like-img { display: block; inline-size: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--canvas); }
+.looks-like-class { display: flex; align-items: center; gap: 4px; min-inline-size: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.looks-like-class .class-swatch { flex: none; }
+.looks-like-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.looks-like-note { margin: 0; font-size: var(--text-base); }
+.looks-like-why { margin: 0; font-size: var(--text-base); }

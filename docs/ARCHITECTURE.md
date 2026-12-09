@@ -1148,7 +1148,7 @@ js/shell/        the frame and what every screen shares: api, store, i18n, theme
 js/components/   one module per widget or dialog of a screen: the label screen and its canvas, box and mask editors, the data library, import and export dialogs, the model picker, train, learn and evaluate panels, the learning curve, version lists
 js/pages/        projects.js project.js data.js label.js models.js evaluate.js
 templates/       base.html index.html _icons.html (line icons as a Jinja macro: no icon font, no CDN)
-static/css/      tokens.css (colour tokens, light/dark by data-theme and prefers-color-scheme) and app.css, shell.css, projects.css, data.css, label.css, draw.css, models.css, overlays.css
+static/css/      tokens.css (colour tokens, light/dark by data-theme and prefers-color-scheme) and app.css, shell.css, projects.css, data.css, label.css with label-panel.css, label-responsive.css, label-learn.css, label-side.css and label-shapes.css (one sheet in six files, loaded in that order), draw.css, models.css, overlays.css
 i18n/pt.json en.json   (in the package root, not under web/)
 ```
 
