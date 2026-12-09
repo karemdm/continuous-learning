@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
@@ -12,7 +12,6 @@ from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import (
     NEEDS_EXTRA,
     PREFIXES,
-    Families,
     Family,
     availability,
     resolve_params,
@@ -23,7 +22,8 @@ from continuous_learning.ml.catalog.weights import is_cached, missing_weights
 from continuous_learning.ml.envs.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs.envs import removable_extras
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.deps import ComponentsDep, DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202
@@ -131,66 +131,6 @@ class SelfCheckIn(BaseModel):
     family: str = DEFAULT_FAMILY
     device: str = AUTO
     params: dict[str, Any] = Field(default_factory=dict)
-
-
-def get_devices(request: Request) -> DeviceProbe:
-    """Give the device probe of the app.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``DeviceProbe`` kept in the application state.
-    """
-    devices: DeviceProbe = request.app.state.devices
-    return devices
-
-
-def get_families(request: Request) -> Families:
-    """Give the family catalogue of the app.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Families`` kept in the application state.
-    """
-    families: Families = request.app.state.families
-    return families
-
-
-def get_projects(request: Request) -> Projects:
-    """Give the projects of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Projects`` kept in the application state.
-    """
-    projects: Projects = request.app.state.projects
-    return projects
-
-
-DevicesDep = Annotated[DeviceProbe, Depends(get_devices)]
-FamiliesDep = Annotated[Families, Depends(get_families)]
-ProjectsDep = Annotated[Projects, Depends(get_projects)]
-
-
-def get_components(request: Request) -> Components:
-    """Give the component catalogue of the app.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Components`` kept in the application state.
-    """
-    components: Components = request.app.state.components
-    return components
-
-
-ComponentsDep = Annotated[Components, Depends(get_components)]
 
 
 def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:

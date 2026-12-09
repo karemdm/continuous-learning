@@ -210,7 +210,7 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
         assert marker in page, marker
     assert 'id="data-type"' not in page
     # a project with two or more types says that the import and export follow the type chosen at the top
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     assert (
         'id="data-type-hint"' in page and 'q("#data-type-hint")' in library and "ui.data.type_hint" in library
     )
@@ -218,18 +218,18 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
 
 
 def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_ends():
-    library = read_static("js", "components", "data-library.js")
-    follow = library[library.index("function follow(") : library.index("function refreshClasses(")]
-    assert "readReview();" in follow
+    imports = read_static("js", "components", "data", "data-import.js")
+    ended = imports[imports.index("async function finishImport(") : imports.index("export function follow(")]
+    assert "readReview(s);" in ended and "finishImport(s, report, skipped)" in imports
 
 
 def test_the_data_page_of_a_segmentation_project_speaks_of_shapes_and_draws_them_in_the_viewer():
     grid = read_static("js", "components", "image-grid.js")
     assert "SHAPE_TYPES.has(scope.type)" in grid and "stateText(image, wordsFor(shaped))" in grid
     assert 'icon(shaped ? "polygon" : "box")' in grid
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     # one class for a whole image does not apply to regions: they are labelled in Label
-    assert 'q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(project.type);' in library
+    assert 'q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);' in library
     assert "shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay(" in library
     lightbox = read_static("js", "components", "lightbox.js")
     assert "shapes?.show(image);" in lightbox and "new ResizeObserver(fitShapes).observe(picture)" in lightbox
@@ -244,17 +244,18 @@ def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
     assert '"aria-describedby": "lightbox-meta"' in lightbox and "describe(image)," in lightbox
     grid = read_static("js", "components", "image-grid.js")
     assert "export function describeImage(image, classes, shaped)" in grid
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     assert "describe: (image) => describeImage(image," in library
 
 
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     assert 'readSetting(TAB_KEY, "images")' in library and "writeSetting(TAB_KEY, next)" in library
-    assert "SIZES = [6, 8, 12]" in library and 'showTab("images")' in library
+    assert "SIZES = [6, 8, 12]" in library and 'showTab(s, "images")' in library
     # one function builds the Import, Add images and Export menus; it also runs on a language change
-    language = library[library.index('"cl:language"') :]
-    assert "paintMenus();" in language
+    assert 'document.addEventListener("cl:language", () => paintLanguage(s)' in library
+    controls = read_static("js", "components", "data", "data-controls.js")
+    assert "paintMenus(s);" in controls[controls.index("export function paintLanguage(") :]
     assert "[data-export-menu]" in library and "[data-import-menu]" in library
     filters = read_static("js", "components", "filter-bar.js")
     assert 'class: "segmented"' in filters and "segmented-levels" in filters  # filters are segmented controls
@@ -422,6 +423,13 @@ def test_the_label_page_registers_every_shortcut_it_documents():
 
 def read_static(*parts):
     return STATIC_DIR.joinpath(*parts).read_text(encoding="utf-8")
+
+
+def read_data_page():
+    """The Data page: `components/data-library.js` and the modules of `components/data/` joined."""
+    folder = STATIC_DIR / "js" / "components"
+    files = [folder / "data-library.js", *sorted((folder / "data").glob("*.js"))]
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
 def read_shapes_group(name):
@@ -658,7 +666,7 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
         and '#label-save").hidden = !image' in screen
         and '#label-picker-host").inert = !image' in screen
     )
-    assert "emptyList(" in screen and "emptyList(" in read_static("js", "components", "data-library.js")
+    assert "emptyList(" in screen and "emptyList(" in read_data_page()
     words = read_static("js", "components", "review-empty.js")
     for key in (
         "ui.review.empty.no_model",
@@ -667,7 +675,7 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
         "ui.label.empty.unlabeled",
     ):
         assert key in words
-    assert "library-nomatch-action" in read_static("js", "components", "data-library.js")
+    assert "library-nomatch-action" in read_data_page()
 
 
 def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in_a_wide_cell():
@@ -796,7 +804,7 @@ def test_importing_asks_for_the_task_name_and_the_images_per_job_and_remembers_t
     assert 'KEY_PREFIX = "job_size_"' in fields and "writeSetting(KEY_PREFIX + projectId" in fields
     for name in ("folder-dialog.js", "labeled-dialog.js", "task-dialogs.js"):
         assert "createTaskFields" in read_static("js", "components", name), name
-    assert "addFilesDialog(" in read_static("js", "components", "data-library.js")
+    assert "addFilesDialog(" in read_data_page()
 
 
 def test_uploads_follow_the_open_task_close_protocol():
@@ -1036,9 +1044,9 @@ def test_the_file_name_search_asks_for_the_trimmed_text_and_nothing_when_blank()
 
 
 def test_the_data_page_searches_by_file_name_next_to_the_scope_and_composes_it_with_the_filters():
-    page = read_static("js", "components", "data-library.js")
-    assert "createImageSearch(" in page and "...searchQuery(nameText)" in page
-    assert page.count("grid.setScope(gridScope(") >= 4 and 'q("#data-search")' in page
+    page = read_data_page()
+    assert "createImageSearch(" in page and "...searchQuery(s.nameText)" in page
+    assert page.count("grid.setScope(gridScope(s, ") >= 4 and 'q("#data-search")' in page
     assert (
         "imageSearch.refresh()" in page and "ui.data.search_empty" in page and "imageSearch.clear()" in page
     )
@@ -1071,9 +1079,9 @@ def test_the_ids_filter_reads_the_address_and_asks_for_the_ids_and_nothing_when_
 
 
 def test_the_data_page_shows_the_ids_of_a_link_as_a_chip_that_composes_with_the_filters_and_can_be_cleared():
-    page = read_static("js", "components", "data-library.js")
-    assert "createIdsChip(" in page and "...idsQuery(ids)" in page and 'q("#data-ids")' in page
-    assert "setIds([])" in page and "ui.data.ids.empty" in page and "idsChip.refresh()" in page
+    page = read_data_page()
+    assert "createIdsChip(" in page and "...idsQuery(s.ids)" in page and 'q("#data-ids")' in page
+    assert "setIds(s, [])" in page and "ui.data.ids.empty" in page and "idsChip.refresh()" in page
     assert 'id="data-ids"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     chip = read_static("js", "components", "ids-chip.js")
     assert "ui.data.ids.chip" in chip and "ui.data.ids.clear" in chip
@@ -1156,6 +1164,7 @@ def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
     assert "createTypeSwitcher" in read_static("js", "shell", "topbar.js")
     for path in ("components/data-library.js", "pages/project.js"):
         assert "createTypeSwitcher" not in read_static("js", *path.split("/")), path
+    assert "createTypeSwitcher" not in read_data_page()
 
 
 def test_the_label_side_panel_has_a_splitter_and_the_rail_is_icon_only(client):
@@ -1206,7 +1215,7 @@ def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links
     assert "summary?.status?.in_progress" in models and "inProgress: data.inProgress" in models
     train = read_static("js", "components", "train-panel.js")
     assert "ui.models.train.in_progress" in train and 'status: ["in_progress"]' in train
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     assert '"labeled", "status"' in library  # Data opens with the state a link asked for
 
 
@@ -1406,7 +1415,7 @@ def test_every_screen_says_the_progress_with_the_same_function():
     for parts in (
         ("components", "label-progress.js"),
         ("components", "task-list.js"),
-        ("components", "data-library.js"),
+        ("components", "data", "data-paint.js"),
         ("components", "project-summary.js"),
     ):
         source = read_static("js", *parts)
@@ -1800,9 +1809,9 @@ def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the
 
 
 def test_an_import_report_is_shown_until_the_person_leaves_the_data_page():
-    library = read_static("js", "components", "data-library.js")
+    library = read_data_page()
     assert 'signal.addEventListener("abort", () => {' in library
-    assert "writeSetting(DISMISSED_KEY, shownReport.report.jobId);" in library
+    assert "writeSetting(DISMISSED_KEY, s.shownReport.report.jobId);" in library
 
 
 @needs_node
@@ -2859,11 +2868,11 @@ def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_th
 
 
 def test_data_shows_no_lagging_counts_while_an_import_runs():
-    library = read_static("js", "components", "data-library.js")
-    assert "const importing = session !== null;" in library
+    library = read_data_page()
+    assert "const importing = s.session !== null;" in library
     assert (
         't("ui.data.context.importing")' in library
-        and 'importing ? "" : formatNumber(tasks.length)' in library
+        and 'importing ? "" : formatNumber(s.tasks.length)' in library
     )
 
 
@@ -3228,7 +3237,7 @@ def test_the_filters_of_a_type_of_boxes_are_the_four_states():
     assert 'STATES = ["in_progress", "complete", "no_object"]' in bar and "MARKS" not in bar
     review = read_static("js", "components", "review-filter.js")
     assert 'STATUS_CHIPS = ["in_progress", "complete", "no_object"]' in review
-    assert "boxes: BOX_TYPES.has(project.type)" in read_static("js", "components", "data-library.js")
+    assert "boxes: BOX_TYPES.has(project.type)" in read_data_page()
     screen = read_box_screen()
     assert "createReviewFilter({" in screen and "boxes: true," in screen
     summary = read_static("js", "components", "project-summary.js")
@@ -3652,9 +3661,12 @@ def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_imp
     assert '{ import: "labeled" }' in evaluate
     # a project with labeled images also offers to keep some of them (the dialog of the Data line)
     assert 'labeled > 0 ? el("a", { class: "btn btn-primary reserve-link"' in evaluate
-    library = read_static("js", "components", "data-library.js")
-    assert 'readQuery(window.location.hash).import === "labeled"' in library
-    assert 'startImport("labeled")' in library
+    library = read_data_page()
+    assert (
+        'takeFlag("import", "labeled")' in library
+        and "readQuery(window.location.hash)[key] === value" in library
+    )
+    assert 'startImport(s, "labeled")' in library
 
 
 @needs_node
@@ -3717,7 +3729,7 @@ def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_f
 
 def test_data_sends_a_project_of_boxes_to_train_instead_of_asking_for_a_learning():
     panel = read_static("js", "components", "learn-panel.js")
-    data = read_static("js", "components", "data-library.js")
+    data = read_data_page()
     # "Learn and suggest" is the memory learning of classification; boxes learn in Models > Train
     assert "onclick: () => (toTrain ? openTrain() : start(false))" in panel
     assert 'writeSetting(`models_tab_${projectId}`, "train")' in panel
@@ -3934,8 +3946,8 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     assert 'reserve: "1"' in link and "ui.models.boxrun.reserve" in link
     dialog = read_static("js", "components", "reserve-dialog.js")
     assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
-    library = read_static("js", "components", "data-library.js")
-    assert 'readQuery(window.location.hash).reserve === "1"' in library and "startReserveShare" in library
+    library = read_data_page()
+    assert 'takeFlag("reserve", "1")' in library and "startReserveShare" in library
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'id="selection-reserve"' in page
     for language in ("en", "pt"):
@@ -3988,9 +4000,9 @@ def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
     types = read_static("js", "shell", "types.js")
     assert "export function offersMasks(project)" in types
     assert "ids.some((id) => SHAPE_TYPES.has(id) || id === ANOMALY)" in types
-    library = read_static("js", "components", "data-library.js")
-    assert "masks: offersMasks(project)" in library
-    assert "folderDialog(project.id, tasks, started, offersMasks(project))" in library
+    library = read_data_page()
+    assert "masks: offersMasks(s.project)" in library
+    assert "folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project))" in library
 
 
 def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports_or_exports():
@@ -4024,7 +4036,7 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
         assert "readProjectSummary(" in read_component(name)
     for name in ("task-list.js", "project-summary.js"):
         assert "labelableImages(task.images, task.references ?? 0)" in read_static("js", "components", name)
-    assert "labelableImages(projectImages," in read_static("js", "components", "data-library.js")
+    assert "labelableImages(s.projectImages," in read_data_page()
     assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
 
 

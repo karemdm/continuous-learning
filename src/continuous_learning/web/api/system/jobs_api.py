@@ -2,10 +2,11 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from continuous_learning.core.scheduler import Job, Scheduler
+from continuous_learning.core.scheduler import Job
+from continuous_learning.web.api.deps import SchedulerDep
 
 router = APIRouter(prefix="/api")
 
@@ -48,22 +49,6 @@ class JobListOut(BaseModel):
     """Answer of ``GET /api/jobs``: newest first."""
 
     jobs: list[JobOut]
-
-
-def get_scheduler(request: Request) -> Scheduler:
-    """Give the job queue of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Scheduler`` kept in the application state.
-    """
-    scheduler: Scheduler = request.app.state.scheduler
-    return scheduler
-
-
-SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
 
 
 def job_out(job: Job) -> JobOut:

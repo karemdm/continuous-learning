@@ -1,0 +1,198 @@
+/**
+ * The imports of the Data page: the three ways to add images, the upload of files chosen or dropped, following a
+ * running import until it ends and the report card that shows how it went.
+ * @module components/data/data-import
+ */
+
+import { t } from "../../shell/i18n.js";
+import { writeSetting } from "../../shell/store.js";
+import { showToast } from "../../shell/toast.js";
+import { BOX_TYPES, SHAPE_TYPES, loadTypes, offersMasks } from "../../shell/types.js";
+import { openBoxesImport, openShapesImport } from "../boxes/boxes-dialog.js";
+import { folderDialog } from "../folder-dialog.js";
+import { createImportReport } from "../import-report.js";
+import { trackJob, uploadFiles } from "../import-session.js";
+import { openLabeledImport } from "../labeled-dialog.js";
+import { addFilesDialog } from "../task-dialogs.js";
+import { paint, setBusy } from "./data-paint.js";
+import { readReview } from "./data-review.js";
+import { DISMISSED_KEY } from "./data-state.js";
+
+/**
+ * Remember, when the person leaves the page, which import report was on screen: it is not there again at the next
+ * visit (a reload keeps it).
+ * @param {Object} s - the state of the page.
+ */
+export function rememberReport(s) {
+  s.signal.addEventListener("abort", () => {
+    if (s.shownReport?.report.jobId) {
+      writeSetting(DISMISSED_KEY, s.shownReport.report.jobId);
+    }
+  }, { once: true });
+}
+
+/**
+ * Close the report card of an import and remember that it was dismissed.
+ * @param {Object} s - the state of the page.
+ * @param {Object} report - the report.
+ */
+function dismissReport(s, report) {
+  if (report.jobId) {
+    writeSetting(DISMISSED_KEY, report.jobId);
+  }
+  showReport(s, null);
+}
+
+/**
+ * Show the report card (or remove it).
+ * @param {Object} s - the state of the page.
+ * @param {Object|null} report - the report, or null to clear.
+ * @param {number} [skipped=0] - files of a dropped folder that were not images.
+ * @param {boolean} [collapsed=false] - keep its details closed (a newer result is on screen).
+ */
+export function showReport(s, report, skipped = 0, collapsed = false) {
+  s.shownReport = report === null ? null : { report, skipped, collapsed };
+  const holder = s.q("#data-report");
+  if (report === null) {
+    holder.replaceChildren();
+    return;
+  }
+  holder.replaceChildren(
+    createImportReport(report, {
+      skipped,
+      collapsed,
+      onShowNew: () => s.grid.markNew(Math.max(0, s.info.total - report.counts.added), true),
+      onDismiss: () => dismissReport(s, report),
+    }),
+  );
+}
+
+/**
+ * Read the classes of the project again (an import with classes may have created some) and show them.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the grid and the filters have them.
+ */
+async function refreshClasses(s) {
+  try {
+    const types = await loadTypes(s.project.id);
+    s.classes = types.find((item) => item.id === s.project.type)?.classes ?? s.classes;
+    s.project.classes = s.classes;
+    s.grid.setClasses(s.classes);
+    s.filters.setClasses(s.classes);
+  } catch (error) {
+    /* the old classes stay; the next visit of the page reads them again */
+  }
+}
+
+/**
+ * Show the result of an import that ended: the report, the classes it made, the tasks and the new images.
+ * @param {Object} s - the state of the page.
+ * @param {Object|null} report - the report, or null when the person left the page.
+ * @param {number} skipped - files of a dropped folder that were not images.
+ * @returns {Promise<void>} resolves when the page shows everything.
+ */
+async function finishImport(s, report, skipped) {
+  if (report === null) {
+    return;  // the person left the page: the import goes on in the app, the page finds it again
+  }
+  s.session = null;
+  s.progress.hide();
+  setBusy(s, false);
+  showReport(s, report, skipped);
+  if (report.labels?.classes_created.length > 0) {
+    await refreshClasses(s);
+  }
+  await s.taskPanel.reload();
+  await s.grid.reload(s.filter);
+  s.referenceBar.reload();
+  readReview(s);  // the segments count the images just added
+  s.learn.refresh();
+  if (report.counts.added > 0 && s.info.total > report.counts.added) {  // all new = nothing to tell apart
+    await s.grid.markNew(Math.max(0, s.info.total - report.counts.added), false);
+  }
+  paint(s);
+}
+
+/**
+ * Follow an import until it ends, then show its report and the new images.
+ * @param {Object} s - the state of the page.
+ * @param {{finished: Promise<Object|null>, cancel: Function}} run - the running import.
+ * @param {number} [skipped=0] - files of a dropped folder that were not images.
+ */
+export function follow(s, run, skipped = 0) {
+  s.session = run;
+  setBusy(s, true);
+  showReport(s, null);
+  paint(s);
+  run.finished.then((report) => finishImport(s, report, skipped));
+}
+
+/**
+ * Send the files once the person gave the name of the task and the images per job.
+ * @param {Object} s - the state of the page.
+ * @param {File[]} files - the files.
+ * @param {number} skipped - files of a dropped folder that were left out because they are not images.
+ * @param {{task_name: string|undefined, job_size: number, detect_masks: boolean}} answers - the dialog.
+ */
+function sendFiles(s, files, skipped, { task_name: taskName, job_size: jobSize, detect_masks: detectMasks }) {
+  const options = { onChange: s.progress.update, signal: s.signal, detectMasks, taskName: taskName ?? null, jobSize };
+  follow(s, uploadFiles(s.project.id, files, options), skipped);
+}
+
+/**
+ * Ask the name of the task and the images per job for files chosen or dropped by the person, then send them.
+ * @param {Object} s - the state of the page.
+ * @param {File[]} files - the files.
+ * @param {number} [skipped=0] - files of a dropped folder that were left out because they are not images.
+ */
+export function startUpload(s, files, skipped = 0) {
+  if (s.session !== null) {
+    showToast(t("ui.data.busy"), { kind: "error" });
+    return;
+  }
+  if (files.length === 0) {
+    showToast(t("ui.data.no_images"), { kind: "error" });
+    return;
+  }
+  addFilesDialog({
+    projectId: s.project.id,
+    tasks: s.tasks,
+    count: files.length,
+    masks: offersMasks(s.project),
+    onStart: (answers) => sendFiles(s, files, skipped, answers),
+  });
+}
+
+/**
+ * Give the text of the import of labelled images for the annotation type of the project.
+ * @param {Object} s - the state of the page.
+ * @returns {string} the key: images with boxes, with polygons and masks, or with classes.
+ */
+export function labeledEntry(s) {
+  return BOX_TYPES.has(s.project.type) ? "ui.boximport.entry" : SHAPE_TYPES.has(s.project.type) ? "ui.shapeimport.entry" : "ui.labeled.entry";
+}
+
+/**
+ * Follow the import job a dialog started.
+ * @param {Object} s - the state of the page.
+ * @param {Object} job - the queued job as the API gave it.
+ */
+function followJob(s, job) {
+  follow(s, trackJob(job, { onChange: s.progress.update, signal: s.signal }));
+}
+
+/**
+ * Start one of the ways to add images (the buttons and the phone menu both end here).
+ * @param {Object} s - the state of the page.
+ * @param {string} kind - "files", "folder" or "labeled".
+ */
+export function startImport(s, kind) {
+  const { project, tasks } = s;
+  if (kind === "folder") {
+    folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project));
+  } else if (kind === "labeled") {
+    (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, (job) => followJob(s, job), null, tasks);
+  } else {
+    s.fileInput.click();
+  }
+}

@@ -25,7 +25,14 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.deps import (
+    ClassesDep,
+    ImagesDep,
+    LabelsDep,
+    ProjectsDep,
+    SchedulerDep,
+    TasksDep,
+)
 from continuous_learning.web.api.imports.boxes_import_api import BoxTarget
 from continuous_learning.web.api.imports.labeled_import_api import (
     CHOICES_MAX,
@@ -34,9 +41,7 @@ from continuous_learning.web.api.imports.labeled_import_api import (
     SuggestionOut,
     choices_of,
 )
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import ClassesDep, ProjectsDep, TasksDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 

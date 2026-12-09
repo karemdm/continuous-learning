@@ -18,10 +18,8 @@ from fastapi import APIRouter, Request
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
-from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.deps import FamiliesDep, ImagesDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import SchedulerDep
-from continuous_learning.web.api.system.ml_api import FamiliesDep
 
 router = APIRouter(prefix="/api/cache")
 storage_router = APIRouter(prefix="/api/storage")

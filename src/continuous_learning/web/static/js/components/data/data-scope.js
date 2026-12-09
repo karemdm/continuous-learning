@@ -1,0 +1,94 @@
+/**
+ * What narrows the list of the Data page, and which tab shows: the scope (the whole project, a task or a job), the
+ * tab, the image ids of a link, the file name search and the reference toggle.
+ * @module components/data/data-scope
+ */
+
+import { writeSetting } from "../../shell/store.js";
+import { routeWithIds } from "../ids-chip.js";
+import { WHOLE } from "../scope-bar.js";
+import { paint } from "./data-paint.js";
+import { readReview } from "./data-review.js";
+import { SHOW_REFERENCE_KEY, TAB_KEY, gridScope } from "./data-state.js";
+
+/**
+ * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
+ * @param {Object} s - the state of the page.
+ * @param {string[]} next - the ids.
+ */
+export function setIds(s, next) {
+  s.ids = next;
+  window.history.replaceState(null, "", routeWithIds(window.location.hash, s.ids));
+  s.idsChip.set(s.ids);
+  paint(s);
+  s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Take the text of the file name search and ask the grid again.
+ * @param {Object} s - the state of the page.
+ * @param {string} text - what the person typed ("" is no search).
+ */
+export function onSearch(s, text) {
+  s.nameText = text;
+  paint(s);
+  s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Take the reference toggle: remember it and ask the grid again.
+ * @param {Object} s - the state of the page.
+ * @param {boolean} on - true when the person wants to see the reference labels.
+ */
+export function onReferenceToggle(s, on) {
+  s.showReference = on;
+  writeSetting(SHOW_REFERENCE_KEY, on ? "on" : "off");
+  s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Choose the tab to show (Tasks or Images) and remember it.
+ * @param {Object} s - the state of the page.
+ * @param {string} next - "tasks" or "images".
+ */
+export function showTab(s, next) {
+  s.tab = next;
+  writeSetting(TAB_KEY, next);
+  paint(s);
+}
+
+/**
+ * Show the images of the whole project, of a task or of one job in the grid, with the selects and the Tasks panel
+ * agreeing.
+ * @param {Object} s - the state of the page.
+ * @param {{task: number|null, job: number|null}} next - the scope.
+ * @param {boolean} reveal - bring the grid into view (a "Show images" button was pressed).
+ * @param {boolean} [setSelects=true] - write the scope in the selects too (false when they are the source).
+ */
+export function showScope(s, next, reveal, setSelects = true) {
+  s.scope = next;
+  s.taskPanel.setViewing(next);
+  paint(s);
+  if (setSelects) {
+    s.scopeBar.set(next);
+  }
+  s.grid.setScope(gridScope(s, next));
+  readReview(s);
+  if (reveal) {
+    showTab(s, "images");  // "Show images" of a task or job: the grid is in the Images tab
+  }
+}
+
+/**
+ * Take the tasks the Tasks panel read: the header counts them, and a task that is gone (deleted) leaves the scope.
+ * @param {Object} s - the state of the page.
+ * @param {Object[]} next - the tasks.
+ */
+export function onTasks(s, next) {
+  s.tasks = next;
+  s.tasksKnown = true;
+  if (s.scopeBar.setTasks(next)) {
+    showScope(s, WHOLE, false);  // the task of the grid is gone (deleted)
+  }
+  paint(s);
+}

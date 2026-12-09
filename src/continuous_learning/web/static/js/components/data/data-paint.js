@@ -1,0 +1,199 @@
+/**
+ * What the Data page writes on screen from its state: the count, the tabs and which blocks are visible, the
+ * selection bar, the header sentence, the empty list and the type hint.
+ * @module components/data/data-paint
+ */
+
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { labelableImages, progressSentence } from "../../shell/progress.js";
+import { SHAPE_TYPES } from "../../shell/types.js";
+import { canPromote } from "../reference-promote.js";
+import { canReserve } from "../reserve-dialog.js";
+import { emptyList } from "../review-empty.js";
+import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
+import { setIds } from "./data-scope.js";
+
+/**
+ * Take what the grid reports (the counts and the selection) and write the page again.
+ * @param {Object} s - the state of the page.
+ * @param {Object} next - the state of the grid.
+ */
+export function onGridChange(s, next) {
+  s.info = next;
+  paint(s);
+}
+
+/**
+ * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
+ * @param {Object} s - the state of the page.
+ */
+export function paint(s) {
+  const q = s.q;
+  const { total, loaded, loading, failed } = s.info;
+  s.settled = s.settled || !loading;
+  const searching = s.nameText !== "";
+  const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0;
+  const active = (s.filter.kind !== "all" ? 1 : 0) + (s.scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (s.ids.length > 0 ? 1 : 0);
+  s.referenceBar?.setActive(s.filter.kind === "reference");
+  q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
+  if (!narrowed && !loading) {
+    s.projectImages = total;
+  }
+  const bare = total === 0 && !narrowed && !failed && !loading;  // nothing to list (yet): no library, no filters (the toolbar stays while a list is read again)
+  const empty = s.settled && bare && s.session === null && !loading;
+  q("#data-loading").hidden = s.settled;
+  q("#data-empty").hidden = !empty;
+  q("#data-tabs").hidden = !s.settled || bare;
+  q("#data-library").hidden = !s.settled || bare || s.tab !== "images";
+  q("#data-tasks").hidden = !s.settled || bare || s.tab !== "tasks";
+  q("#data-actions").hidden = !s.settled || empty;
+  for (const button of s.root.querySelectorAll("[data-tab]")) {
+    const chosen = button.dataset.tab === s.tab;
+    button.setAttribute("aria-selected", String(chosen));
+    button.tabIndex = chosen ? 0 : -1;
+  }
+  const importing = s.session !== null;  // the task and the labels are registered when the import ends: no lagging numbers
+  q("#data-tab-tasks-count").textContent = importing ? "" : formatNumber(s.tasks.length);
+  q("#data-tab-images-count").textContent = importing ? "" : formatNumber(s.projectImages);
+  q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
+  if (!q("#library-nomatch").hidden) {
+    paintNoMatch(s);
+  }
+  q("#library-count").textContent =
+    total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
+  if (!loading) {
+    s.filters?.announce(total);
+  }
+  paintSelection(s);
+  paintContext(s, importing);
+  q("#drop-project").textContent = t("ui.data.drop.project", { name: s.project.name });
+  paintTypeHint(s);
+}
+
+/**
+ * Write the selection bar: the count and which of its buttons show.
+ * @param {Object} s - the state of the page.
+ */
+function paintSelection(s) {
+  const q = s.q;
+  const { loaded, selected } = s.info;
+  const allShown = loaded > 0 && selected === loaded;
+  const selectAll = q("#select-all");
+  selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
+  selectAll.title = t("ui.data.select_hint");
+  selectAll.disabled = loaded === 0 || allShown;
+  q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
+  q("#selection-bar").hidden = selected === 0;
+  q("#selection-open").hidden = selected !== 1;
+  q("#selection-clear").hidden = selected === 0;
+  q("#selection-remove").hidden = selected === 0;
+  q("#selection-export").hidden = selected === 0;
+  q("#selection-export-text").textContent = t("ui.export.selection", { count: selected });
+  q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);  // regions are labelled in Label, with no class for the whole image
+  q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
+  const promotable = s.grid.selectedImages().filter(canPromote).length;
+  const reservable = s.grid.selectedImages().filter(canReserve).length;
+  q("#selection-reserve").hidden = reservable === 0;
+  q("#selection-reserve-text").textContent = t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
+  q("#selection-promote").hidden = promotable === 0;
+  q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
+  q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
+}
+
+/**
+ * Write the sentence under the title: the images, the tasks and how far the labelling is.
+ * @param {Object} s - the state of the page.
+ * @param {boolean} importing - true while an import runs (no number then).
+ */
+function paintContext(s, importing) {
+  const labeledTotal = s.tasks.reduce((sum, task) => sum + task.labeled, 0);
+  const references = s.tasks.reduce((sum, task) => sum + (task.references ?? 0), 0);
+  s.q("#data-project").textContent = importing ? t("ui.data.context.importing") : !s.settled || !s.tasksKnown ? "" : t("ui.data.context", {
+    images: t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) }),
+    tasks: t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) }),
+    progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)),
+  });
+}
+
+/**
+ * Say which annotation type the import and export of this page are for, when the project has more than one:
+ * they follow the type chosen in the switcher at the top.
+ * @param {Object} s - the state of the page.
+ */
+function paintTypeHint(s) {
+  const hint = s.q("#data-type-hint");
+  const others = (s.project.typeList ?? []).filter((item) => item.id !== s.project.type);
+  hint.hidden = others.length === 0;
+  if (others.length > 0) {
+    hint.textContent = t("ui.data.type_hint", { type: t(`ui.type.${s.project.type}.chip`), others: others.map((item) => t(`ui.type.${item.id}.chip`)).join(", ") });
+  }
+}
+
+/**
+ * Clear the file name search and put the focus back in its box.
+ * @param {Object} s - the state of the page.
+ */
+function clearSearch(s) {
+  s.imageSearch.clear();
+  s.q("#data-search-input").focus();
+}
+
+/**
+ * Do what the button of an empty list says: learn, show all classes or go to the segment that has images.
+ * @param {Object} s - the state of the page.
+ * @param {{next: Object|null}} empty - the answer of `emptyList`.
+ */
+function followEmpty(s, empty) {
+  if (empty.next === null) {
+    focusLearn(s);
+    return;
+  }
+  if (empty.next.classes) {
+    showAllClasses(s);
+    return;
+  }
+  s.reviewFilter.set(empty.next);
+  applyReview(s, s.reviewFilter.state());
+}
+
+/**
+ * Say why the grid is empty, with the one button that helps (the sentence and the button come from `emptyList`).
+ * @param {Object} s - the state of the page.
+ */
+function paintNoMatch(s) {
+  const q = s.q;
+  if (s.nameText !== "") {  // a name that nothing has: the one way out is to clear it
+    q("#library-nomatch-text").textContent = t("ui.data.search_empty", { query: s.nameText });
+    const clear = q("#library-nomatch-action");
+    clear.textContent = t("ui.data.search_clear");
+    clear.onclick = () => clearSearch(s);
+    return;
+  }
+  if (s.ids.length > 0) {  // the images of a link are not in this list: the way out is to clear that filter
+    q("#library-nomatch-text").textContent = t("ui.data.ids.empty");
+    const clear = q("#library-nomatch-action");
+    clear.textContent = t("ui.data.ids.clear");
+    clear.onclick = () => setIds(s, []);
+    return;
+  }
+  const { filter, review } = s;
+  const classNames = (filter.classIds ?? []).map((id) => s.classes.find((item) => item.id === id)?.name).filter(Boolean);
+  const empty = emptyList({ kind: filter.kind, hasModel: s.currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null });
+  q("#library-nomatch-text").textContent = empty.text;
+  const button = q("#library-nomatch-action");
+  button.textContent = empty.label;
+  button.onclick = () => followEmpty(s, empty);
+}
+
+/**
+ * Disable or enable the import buttons, and show why while an import runs.
+ * @param {Object} s - the state of the page.
+ * @param {boolean} busy - true while an import runs.
+ */
+export function setBusy(s, busy) {
+  for (const button of [...s.importButtons, ...s.root.querySelectorAll("[data-add-menu] .menu > button, [data-import-menu] .menu > button")]) {
+    button.disabled = busy;
+  }
+  s.q("#data-busy").hidden = !busy;
+}

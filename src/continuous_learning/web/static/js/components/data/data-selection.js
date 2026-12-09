@@ -1,0 +1,160 @@
+/**
+ * The selection of the Data page: what its bar does with the selected images (open, label, keep to measure, promote,
+ * remove, export) and the viewer on an image of the grid.
+ * @module components/data/data-selection
+ */
+
+import { ApiError, api, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
+import { SHAPE_TYPES } from "../../shell/types.js";
+import { startBatchLabel } from "../batch-label.js";
+import { describeImage } from "../image-grid.js";
+import { openLightbox } from "../lightbox.js";
+import { startPromote } from "../reference-promote.js";
+import { startReserveSelected } from "../reserve-dialog.js";
+import { createShapeOverlay } from "../shape-overlay.js";
+import { openExport } from "./data-menus.js";
+import { afterReserve, readReview } from "./data-review.js";
+
+/**
+ * Open the lightbox on an image of the grid.
+ * @param {Object} s - the state of the page.
+ * @param {number} index - its position.
+ */
+export function openAt(s, index) {
+  const { grid, project } = s;
+  openLightbox({
+    index,
+    imageAt: grid.imageAt,
+    total: () => grid.state().total,
+    loadMore: () => grid.loadMore(),
+    onClose: (last) => grid.focusIndex(last),
+    describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
+    shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay({ projectId: project.id, type: project.type, colorOf: (id) => s.classes.find((item) => item.id === id)?.color ?? "" }) : null,
+  });
+}
+
+/**
+ * Open the lightbox on the one image that is selected.
+ * @param {Object} s - the state of the page.
+ */
+function openSelected(s) {
+  const [id] = s.grid.selectedIds();
+  const index = [...Array(s.grid.state().loaded).keys()].find((i) => s.grid.imageAt(i)?.id === id);
+  if (index !== undefined) {
+    openAt(s, index);
+  }
+}
+
+/**
+ * Remove the selected images from the project.
+ * @param {Object} s - the state of the page.
+ * @param {string[]} ids - the images.
+ * @param {HTMLElement} failure - where the reason goes when the API refuses.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+ */
+async function removeImages(s, ids, failure) {
+  failure.textContent = "";
+  try {
+    const answer = await api(`/api/projects/${s.project.id}/images`, { method: "DELETE", body: { ids }, quiet: true });
+    s.grid.removeIds(answer.removed);
+    s.taskPanel.reload();
+    window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
+    showToast(t("ui.data.remove.done", { count: answer.removed.length }), { kind: "ok" });
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    failure.textContent = errorText(error);
+    return false;
+  }
+}
+
+/**
+ * Ask for the confirmation, then remove the selected images from the project.
+ * @param {Object} s - the state of the page.
+ */
+function confirmRemove(s) {
+  const ids = s.grid.selectedIds();
+  const failure = el("p", { class: "field-error", role: "alert" });
+  const body = el(
+    "div",
+    { class: "form" },
+    el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }),
+    el("p", { class: "muted", text: t("ui.data.remove.keep") }),
+    failure,
+  );
+  openDialog({
+    title: t("ui.data.remove.title", { count: ids.length }),
+    body,
+    actions: [{ label: t("ui.data.remove.confirm"), kind: "danger", onClick: () => removeImages(s, ids, failure) }],
+  });
+}
+
+/**
+ * Read the page again after images were labelled in a batch: a validated image that no longer matches the filter
+ * leaves the grid at once.
+ * @param {Object} s - the state of the page.
+ * @param {string[]} ids - the images.
+ * @param {string} classId - the class they got.
+ */
+function afterLabeled(s, ids, classId) {
+  s.taskPanel.reload();
+  const { filter } = s;
+  const inClasses = (filter.classIds ?? []).length === 0 || filter.classIds.includes(classId);
+  const stays = inClasses && (filter.kind === "all" || filter.kind === "labeled" || filter.kind === "class");
+  if (!stays) {
+    s.grid.removeIds(ids);  // they no longer match the filter on screen: a validated image leaves at once
+  }
+  readReview(s);
+  s.referenceBar.reload();  // a labelled reference image leaves the evaluation
+  s.learn.refresh();
+}
+
+/**
+ * Open the batch label dialog for the selected images (it needs at least one class).
+ * @param {Object} s - the state of the page.
+ */
+function labelSelected(s) {
+  if (s.classes.length === 0) {
+    showToast(t("ui.data.selection.no_classes"), { kind: "error" });
+    return;
+  }
+  startBatchLabel({
+    project: s.project,
+    classes: s.classes,
+    grid: s.grid,
+    onLabeled: (ids, classId) => afterLabeled(s, ids, classId),
+  });
+}
+
+/**
+ * Read the page again after images were promoted to the labelled set.
+ * @param {Object} s - the state of the page.
+ */
+function afterPromote(s) {
+  s.grid.reload(s.filter);
+  s.referenceBar.reload();
+  s.taskPanel.reload();
+  s.learn.refresh();
+}
+
+/**
+ * Wire the buttons of the selection bar.
+ * @param {Object} s - the state of the page.
+ */
+export function wireSelection(s) {
+  const { q, grid, project } = s;
+  q("#selection-label").addEventListener("click", () => labelSelected(s));
+  q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => afterReserve(s) }));
+  q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => afterPromote(s) }));
+  q("#select-all").addEventListener("click", () => grid.selectAll());
+  q("#selection-clear").addEventListener("click", () => grid.clearSelection());
+  q("#selection-open").addEventListener("click", () => openSelected(s));
+  q("#selection-remove").addEventListener("click", () => confirmRemove(s));
+  q("#selection-export").addEventListener("click", () => openExport(s, undefined, grid.selectedIds()));
+}

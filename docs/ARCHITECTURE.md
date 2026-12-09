@@ -1191,6 +1191,14 @@ i18n/pt.json en.json   (in the package root, not under web/)
   read into bits, the PNG of a save) and the pure `shapes/mask-pixels.js` (bits on a working grid of at most 4096 × 4096,
   stamping, hole and outline fills, the full-size PNG pixels). Click-to-segment (`shapes/mask-sam.js`, parts `sam-*.js`) and the review of mask suggestions (`shapes/mask-review.js`, parts `review-*.js`) are split the same way. The session asks the editor for the PNG of each mask
   whose pixels changed since the last save and waits 800 ms after the last stroke.
+- **Data**: `pages/data.js` opens `components/data-library.js`, which is only the order in which the page is built. The
+  page is one state object (`components/data/data-state.js`: the filter, the scope, the tab, the ids, the name search
+  and the widgets) that the module-level functions of `components/data/` read and write: `data-build.js` makes the
+  widgets, `data-paint.js` writes the count, the tabs and the selection bar, `data-scope.js` the scope and the tab,
+  `data-review.js` the review filter and the Learn panel, `data-import.js` the imports and their report,
+  `data-menus.js` the Import and Export menus, `data-selection.js` the selection bar and the viewer,
+  `data-controls.js` the thumbnail size, the tabs and the language change, `data-drop.js` the drag and drop of
+  files and `data-open.js` what runs when the page opens.
 - **Hotkeys**: captured only in `shell/hotkeys.js`, by `event.code` (works on ABNT2 and other layouts), disabled
   while a text field has focus, one-key shortcuts can be turned off or remapped (`settings.hotkeys`).
 - **Responsive**: breakpoints below 480, 480 to 767, 768 to 1023, 1024 to 1439, 1440 to 1919, 1920 and up; touch

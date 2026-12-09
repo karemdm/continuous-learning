@@ -7,10 +7,11 @@ the request sends that same number in ``confirm``.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel
 
-from continuous_learning.projects.annotation_types import AnnotationTypes, TypeInfo, catalogue
+from continuous_learning.projects.annotation_types import TypeInfo, catalogue
+from continuous_learning.web.api.deps import TypesDep
 from continuous_learning.web.api.projects.projects_api import ClassOut, Strict, class_out
 
 router = APIRouter(prefix="/api")
@@ -36,22 +37,6 @@ class TypeCreate(Strict):
     """Body of ``POST /api/projects/{id}/types``."""
 
     type: str
-
-
-def get_types(request: Request) -> AnnotationTypes:
-    """Give the annotation types of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``AnnotationTypes`` kept in the application state.
-    """
-    types: AnnotationTypes = request.app.state.types
-    return types
-
-
-TypesDep = Annotated[AnnotationTypes, Depends(get_types)]
 
 
 def type_out(info: TypeInfo) -> TypeOut:

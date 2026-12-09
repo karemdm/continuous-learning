@@ -1,0 +1,216 @@
+"""The stores the routes read from the application state, as FastAPI dependencies.
+
+Each ``get_*`` function gives the object the application made at start (``web/app.py``); each ``*Dep`` is the
+annotated type a route puts on a parameter. Routers import them from here, never from one another.
+``CheckedTypeDep`` is the annotation type of the path once the project is known to have it.
+"""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.data.examples import Examples
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.segmentation.sam_helper import SamHelpers
+from continuous_learning.projects.annotation_types import AnnotationTypes
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.project_models import require_type
+from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.tasks import Tasks
+
+
+def get_labels(request: Request) -> Labels:
+    """Give the labels of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Labels`` kept in the application state.
+    """
+    labels: Labels = request.app.state.labels
+    return labels
+
+
+def get_images(request: Request) -> Images:
+    """Give the images of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Images`` kept in the application state.
+    """
+    images: Images = request.app.state.images
+    return images
+
+
+def get_projects(request: Request) -> Projects:
+    """Give the projects of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Projects`` kept in the application state.
+    """
+    projects: Projects = request.app.state.projects
+    return projects
+
+
+def get_classes(request: Request) -> Classes:
+    """Give the classes of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Classes`` kept in the application state.
+    """
+    classes: Classes = request.app.state.classes
+    return classes
+
+
+def get_tasks(request: Request) -> Tasks:
+    """Give the tasks of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Tasks`` kept in the application state.
+    """
+    tasks: Tasks = request.app.state.tasks
+    return tasks
+
+
+def get_scheduler(request: Request) -> Scheduler:
+    """Give the job queue of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Scheduler`` kept in the application state.
+    """
+    scheduler: Scheduler = request.app.state.scheduler
+    return scheduler
+
+
+def get_examples(request: Request) -> Examples:
+    """Give the catalogue of example projects.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Examples`` kept in the application state.
+    """
+    examples: Examples = request.app.state.examples
+    return examples
+
+
+def get_devices(request: Request) -> DeviceProbe:
+    """Give the device probe of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``DeviceProbe`` kept in the application state.
+    """
+    devices: DeviceProbe = request.app.state.devices
+    return devices
+
+
+def get_families(request: Request) -> Families:
+    """Give the family catalogue of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Families`` kept in the application state.
+    """
+    families: Families = request.app.state.families
+    return families
+
+
+def get_components(request: Request) -> Components:
+    """Give the component catalogue of the app.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Components`` kept in the application state.
+    """
+    components: Components = request.app.state.components
+    return components
+
+
+def get_types(request: Request) -> AnnotationTypes:
+    """Give the annotation types of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``AnnotationTypes`` kept in the application state.
+    """
+    types: AnnotationTypes = request.app.state.types
+    return types
+
+
+def get_sam_helpers(request: Request) -> SamHelpers:
+    """Give the warm workers of click-to-segment.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``SamHelpers`` kept in the application state.
+    """
+    sam_helpers: SamHelpers = request.app.state.sam_helpers
+    return sam_helpers
+
+
+LabelsDep = Annotated[Labels, Depends(get_labels)]
+ImagesDep = Annotated[Images, Depends(get_images)]
+ProjectsDep = Annotated[Projects, Depends(get_projects)]
+ClassesDep = Annotated[Classes, Depends(get_classes)]
+TasksDep = Annotated[Tasks, Depends(get_tasks)]
+SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
+ExamplesDep = Annotated[Examples, Depends(get_examples)]
+DevicesDep = Annotated[DeviceProbe, Depends(get_devices)]
+FamiliesDep = Annotated[Families, Depends(get_families)]
+ComponentsDep = Annotated[Components, Depends(get_components)]
+TypesDep = Annotated[AnnotationTypes, Depends(get_types)]
+SamHelpersDep = Annotated[SamHelpers, Depends(get_sam_helpers)]
+
+
+def checked_type(project_id: str, annotation_type: str, projects: ProjectsDep) -> str:
+    """Check that the project of the path has the annotation type of the path.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        projects: the project store.
+
+    Returns:
+        The annotation type id.
+
+    Raises:
+        ProjectNotFound: (404) if the project does not exist.
+        TypeNotFound: (404) if the project does not have the annotation type.
+    """
+    require_type(projects.get(project_id), annotation_type)
+    return annotation_type
+
+
+CheckedTypeDep = Annotated[str, Depends(checked_type)]

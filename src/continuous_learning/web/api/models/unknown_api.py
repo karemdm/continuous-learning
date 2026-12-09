@@ -13,8 +13,7 @@ from pydantic import Field
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.ml.embeddings.unknown_report import ignore, unignore, unknown_report
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -30,7 +29,7 @@ class IgnoreIn(Strict):
 
 @router.get(TYPE_PATH + "/unknown")
 def get_unknown(
-    project_id: str, annotation_type: str, images: ImagesDep, labels: LabelsDep
+    project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep, labels: LabelsDep
 ) -> dict[str, Any]:
     """Give the clusters of "Don't know" images and the share of "Don't know" per import batch.
 
@@ -44,7 +43,6 @@ def get_unknown(
         ``{model, unknown, ignored, clusters, batches}`` (``ml/embeddings/unknown_report.py``); 404 for an
         unknown project or type, 422 ``type_not_available`` for a type that is not a classifier.
     """
-    require_type(images.projects.get(project_id), annotation_type)
     ensure_classifier_type(annotation_type)
     return dict(unknown_report(images, labels, project_id, annotation_type))
 

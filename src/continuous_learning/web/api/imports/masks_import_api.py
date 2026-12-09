@@ -15,12 +15,10 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.importing.classification.labeled_plan import REPLACE
 from continuous_learning.data.importing.segmentation.mask_import import submit_label_masks, values_found
 from continuous_learning.labeling.classes.filters import ensure_shape_type
-from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep, SchedulerDep
 from continuous_learning.web.api.imports.labeled_import_api import Purpose
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, ProjectsDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
@@ -57,21 +55,17 @@ class PairedMasksApply(Purpose):
 
 
 @router.get(TYPE_PATH + "/paired-masks")
-def paired_masks(
-    project_id: str, annotation_type: str, projects: ProjectsDep, images: ImagesDep
-) -> PairedMasksOut:
+def paired_masks(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> PairedMasksOut:
     """List the pixel values of the masks that came paired with the images.
 
     Args:
         project_id: the project id.
         annotation_type: a type of polygons and masks.
-        projects: the project store.
         images: the image store.
 
     Returns:
         Each value with the number of images whose mask has it, smallest value first.
     """
-    require_type(projects.get(project_id), annotation_type)
     ensure_shape_type(annotation_type)
     found = values_found(images, project_id)
     return PairedMasksOut(
