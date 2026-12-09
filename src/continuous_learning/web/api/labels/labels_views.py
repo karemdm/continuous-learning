@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 
-from continuous_learning.labeling.boxes.box_status import StatusCounts
+from continuous_learning.labeling.boxes.status import StatusCounts
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewCounts
 from continuous_learning.labeling.classes.summaries import BulkReport, LabelSummary, ReferenceSummary

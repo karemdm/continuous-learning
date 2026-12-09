@@ -26,7 +26,7 @@ and NMS of
    box is *Uncertain*.
 6. **Measure**: mAP50 and mAP50-95 on the reference boxes of the images still in the evaluation, with the
    group bootstrap, the floor of reference boxes per class and the frozen subset of
-   ``ml/measure/measure_boxes.py`` (the boxes after NMS, before the score threshold; recall and precision at
+   ``ml/measure/boxes.py`` (the boxes after NMS, before the score threshold; recall and precision at
    the threshold).
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: the boxes of every image,
    with their level) and the immutable card (family, variant, parameters, counts, levels, measure, timing,
@@ -86,21 +86,23 @@ from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     clean_boxes,
 )
-from continuous_learning.ml.detection.detect_card import detect_card, detect_result
-from continuous_learning.ml.detection.detect_choice import (
+from continuous_learning.ml.detection.card import detect_card, detect_result
+from continuous_learning.ml.detection.choice import (
     DetectChoice,
     choose,
     component_specs,
 )
-from continuous_learning.ml.detection.detect_inputs import (
+from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
+from continuous_learning.ml.detection.finetune_data import items_of, open_entries
+from continuous_learning.ml.detection.inputs import (
     attach_source,
     cache_inputs,
     keep_sam_cache,
     keep_source_cache,
     source_inputs,
 )
-from continuous_learning.ml.detection.detect_measure import measure_reference
-from continuous_learning.ml.detection.detect_state import (
+from continuous_learning.ml.detection.measure import measure_reference
+from continuous_learning.ml.detection.state import (
     DetectRun,
     answers_from,
     box_support,
@@ -109,8 +111,6 @@ from continuous_learning.ml.detection.detect_state import (
     to_check,
     to_suggest,
 )
-from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
-from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY_OK
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.versions.models import (

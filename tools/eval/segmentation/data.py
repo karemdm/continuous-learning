@@ -18,7 +18,7 @@ the repository:
   a complete image without regions.
 
 The learning itself (``learn``), the answer of a head (``answer``) and the patch mIoU (``miou``) are shared by
-the harnesses. The mIoU is the measure of the app (``ml/measure/measure_regions.py``: per class over all the
+the harnesses. The mIoU is the measure of the app (``ml/measure/regions.py``: per class over all the
 reference patches, a class with no patch in the reference nor in the answer left out), on the patch grid.
 
 Usage::

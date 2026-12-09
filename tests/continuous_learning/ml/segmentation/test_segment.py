@@ -26,7 +26,9 @@ from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune_choice
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
+from continuous_learning.ml.segmentation import measuring, segment
+from continuous_learning.ml.segmentation import predict as segment_predict
+from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import (
@@ -347,7 +349,7 @@ def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unla
     found = kit.populate(teach=6, unlabelled=2)
     family = kit.families.get("ins-matching-ntt")
     kit.families.families["ins-matching-ntt"] = replace(family, requires=("numpy",), components=())
-    for module in (segment, segment_predict, segment_measuring):
+    for module in (segment, segment_predict, measuring):
         monkeypatch.setattr(
             module,
             "worker_spec",

@@ -1,6 +1,6 @@
 """The errors of a detector on the reference images, one kind per box, for the read-only errors view.
 
-``measure_boxes.image_matches`` says, per image, which predictions matched a reference box at IoU 0.5 and
+``measure/boxes.image_matches`` says, per image, which predictions matched a reference box at IoU 0.5 and
 which did not. ``classify_errors`` gives every box that is not a match exactly one kind, in this order:
 
 - **Duplicate**: a prediction of the class of a reference box that is already matched, overlapping it by IoU
@@ -23,7 +23,7 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, iou_matrix, match_dataset
-from continuous_learning.ml.measure.measure_boxes import image_matches
+from continuous_learning.ml.measure.boxes import image_matches
 
 EXTRA = "extra"
 DUPLICATE = "duplicate"

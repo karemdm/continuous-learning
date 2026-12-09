@@ -59,7 +59,7 @@ def anomaly_source_inputs(root: Path, source: Source, device: str, context: JobC
 
 
 def _component(source: Source, weights: Path | None, extras: dict[str, Path]) -> JsonObject:
-    """Describe the backbone of the anomaly version for its worker (as ``anomaly_learn.component_spec`` does).
+    """Describe the backbone of the anomaly version for its worker (as ``anomaly/learn.component_spec`` does).
 
     Args:
         source: the source.

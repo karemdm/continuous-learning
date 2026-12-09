@@ -126,7 +126,7 @@ measure.
 
 #### Detection
 
-A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, NumPy only, the same rules as above):
+A detector is measured on the reference boxes (`ml/measure/boxes.py`, NumPy only, the same rules as above):
 
 - **Matching and AP** follow the COCO evaluation (`ml/detection/box_matching.py`): per image and class the predictions are taken
   from the best score down and each takes the free reference box with the highest IoU if it reaches the threshold, so a
@@ -163,7 +163,7 @@ A detector is measured on the reference boxes (`ml/measure/measure_boxes.py`, Nu
 
 #### Instance segmentation
 
-An instance segmentation model is measured on the reference masks (`ml/measure/measure_masks.py`, NumPy only, the same rules as
+An instance segmentation model is measured on the reference masks (`ml/measure/masks.py`, NumPy only, the same rules as
 detection):
 
 - **Matching and AP** are those of boxes with the IoU of the pixels (`ml/segmentation/mask_matching.py`): per image and class the
@@ -183,7 +183,7 @@ detection):
 #### Semantic segmentation
 
 The measure follows the **output of the model**, not the type of the project: a model that answers `instance_masks` is
-measured as above, one that answers `region_probs` is measured on regions (`ml/measure/measure_regions.py`, NumPy only). A
+measured as above, one that answers `region_probs` is measured on regions (`ml/measure/regions.py`, NumPy only). A
 project of objects (polygons and masks) gives the reference of regions as the union of the objects of each class
 (`reference_from_objects`; where two classes overlap, the later class takes the pixel).
 
@@ -204,7 +204,7 @@ project of objects (polygons and masks) gives the reference of regions as the un
   answer, only in the reference, wrong class).
 
 **Where the measure of a segmentation version comes from.** A training measures the reference images still in the
-evaluation on the predictions its worker wrote for them (`ml/segmentation/segment_measure.py`): the card has `measure` (mask mAP50
+evaluation on the predictions its worker wrote for them (`ml/segmentation/measure.py`): the card has `measure` (mask mAP50
 for `instance_masks`, mIoU for `region_probs`, with `output` and `without_answer`, the reference images the worker did
 not answer), and next to the card the version keeps the views of the worst images (`measure_views.json`, without
 pixels) and, for regions, the class map it predicted for each measured image (one 8-bit PNG each). `GET

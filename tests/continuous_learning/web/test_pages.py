@@ -10,7 +10,7 @@ import pytest
 from continuous_learning.core.errors import texts
 from continuous_learning.data.media import masks
 from continuous_learning.data.media.image_records import EXTENSIONS
-from continuous_learning.labeling.boxes.box_status import STATUSES, box_status
+from continuous_learning.labeling.boxes.status import STATUSES, box_status
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 
@@ -225,7 +225,7 @@ def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_end
 
 def test_the_data_page_of_a_segmentation_project_speaks_of_shapes_and_draws_them_in_the_viewer():
     grid = read_static("js", "components", "image-grid.js")
-    assert "SHAPE_TYPES.has(scope.type)" in grid and "stateText(image, wordsFor(shaped))" in grid
+    assert "SHAPE_TYPES.has(s.scope.type)" in grid and "stateText(image, wordsFor(shaped))" in grid
     assert 'icon(shaped ? "polygon" : "box")' in grid
     library = read_data_page()
     # one class for a whole image does not apply to regions: they are labelled in Label
@@ -763,7 +763,7 @@ def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds
 
 def test_the_queue_can_be_scoped_by_extra_query_parameters():
     script = read_static("js", "components", "label-queue.js")
-    assert "setScope" in script and "URLSearchParams(scope)" in script
+    assert "setScope" in script and "URLSearchParams(s.scope)" in script
 
 
 def test_static_files_are_checked_again_before_reuse(client):
@@ -936,9 +936,11 @@ def test_the_auto_learn_popover_moves_left_when_the_bar_is_near_the_right_edge()
 
 def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     source = read_static("js", "components", "review-filter.js")
-    assert 'el("div", { class: "review-row review-row-lower" }, levels, statuses)' in source
-    assert "segments, orderBox, includeRow, everything" in source  # the held toggle sits in the order row
-    assert 'source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
+    assert 'el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses)' in source
+    assert (
+        "s.segments, s.orderBox, s.includeRow, s.everything" in source
+    )  # the held toggle sits in the order row
+    assert 's.source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
     assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
     css = read_label_css()
     assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
@@ -1594,8 +1596,8 @@ def test_the_chip_check_lists_the_images_marked_as_having_no_object_where_a_vers
         "suggested=true&check=true&sort=useful&include_reference=true",
     ]
     chips = read_static("js", "components", "review-filter.js")
-    assert "function checkChip()" in chips and "...(boxes ? [checkChip()] : [])" in chips
-    assert '"ui.review.check"' in chips and '"ui.review.check_hint"' in chips and "count(CHECK)" in chips
+    assert "function checkChip(s)" in chips and "...(s.boxes ? [checkChip(s)] : [])" in chips
+    assert '"ui.review.check"' in chips and '"ui.review.check_hint"' in chips and "count(s, CHECK)" in chips
     empty = read_static("js", "components", "review-empty.js")
     assert "level === CHECK" in empty and "ui.review.empty.check" in empty
     strip = read_box_screen()
@@ -4072,7 +4074,9 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
 def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
     """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
     review = read_static("js", "components", "review-filter.js")
-    assert '"aria-disabled": disabled ? "true" : null' in review and "learnNote.hidden = hasModel" in review
+    assert (
+        '"aria-disabled": disabled ? "true" : null' in review and "s.learnNote.hidden = s.hasModel" in review
+    )
     assert "disabled," not in review.split("function segmentButton")[1].split("function levelChip")[0]
     assert "paintLegend(s);" in read_label_screen()
 
@@ -4081,8 +4085,8 @@ def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total
     """The Undo message is anchored here too (#382) and a restored row quotes the total (#386)."""
     assert 'anchorToasts(q(s, ".label-toolbar"), s.signal)' in read_label_screen()
     queue = read_static("js", "components", "label-queue.js")
-    assert 'list.children[index].setAttribute("aria-label", describe(items[index], index))' in queue
-    assert queue.index("total += 1;") < queue.index("list.insertBefore(buildBox(image, at)")
+    assert 's.list.children[index].setAttribute("aria-label", describe(s, s.items[index], index))' in queue
+    assert queue.index("s.total += 1;") < queue.index("s.list.insertBefore(buildBox(s, image, at)")
 
 
 def test_the_kept_to_measure_chip_has_a_count_and_goes_away_at_zero():
@@ -4165,10 +4169,13 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
 
 def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
     source = read_static("js", "components", "review-filter.js")
-    assert "onclick: () => toggleEverything()" in source
-    toggle = source[source.index("function toggleEverything()") : source.index("function chooseOrder(")]
-    assert "state.segment === null" in toggle and "change({ ...beforeEverything })" in toggle
-    assert "beforeEverything = { segment: state.segment, level: state.level, status: state.status }" in toggle
+    assert "onclick: () => toggleEverything(s)" in source
+    toggle = source[source.index("function toggleEverything(s)") : source.index("function chooseOrder(")]
+    assert "s.state.segment === null" in toggle and "change(s, { ...s.beforeEverything })" in toggle
+    assert (
+        "s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status }"
+        in toggle
+    )
     css = read_label_css()
     assert '.review-everything[aria-pressed="true"] { background: var(--brand-soft)' in css
 

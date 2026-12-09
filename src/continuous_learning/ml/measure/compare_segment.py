@@ -1,7 +1,7 @@
 """Compare two versions of segmentation on the same reference images: is B better than A? (NumPy only).
 
 It is the segmentation counterpart of ``ml/measure/compare_boxes.py`` and follows its rules. The model
-output decides the measure, as in Measure (``ml/segmentation/segment_measure.py``), and both versions must
+output decides the measure, as in Measure (``ml/segmentation/measure.py``), and both versions must
 give the same output:
 
 - ``instance_masks``: the primary figure is the **mask mAP50** of B minus A (mask IoU 0.5). The versions kept
@@ -46,6 +46,13 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_matching import ClassMatches
+from continuous_learning.ml.measure.boxes import (
+    SMALL_CLASS,
+    SMALL_TOTAL,
+    bootstrap_weights,
+    counts_at,
+    resampled_ap,
+)
 from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
 from continuous_learning.ml.measure.compare_boxes import (
     APPROXIMATE_BELOW,
@@ -57,16 +64,9 @@ from continuous_learning.ml.measure.compare_boxes import (
     point_ap,
     recall_of,
 )
+from continuous_learning.ml.measure.masks import MaskIndex, MaskLabel
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED, number
-from continuous_learning.ml.measure.measure_boxes import (
-    SMALL_CLASS,
-    SMALL_TOTAL,
-    bootstrap_weights,
-    counts_at,
-    resampled_ap,
-)
-from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel
-from continuous_learning.ml.measure.measure_regions import (
+from continuous_learning.ml.measure.regions import (
     BACKGROUND,
     SMALL_PIXELS,
     ClassMap,
@@ -76,7 +76,7 @@ from continuous_learning.ml.measure.measure_regions import (
     reference_from_objects,
     scores,
 )
-from continuous_learning.ml.segmentation.segment_measure import (
+from continuous_learning.ml.segmentation.measure import (
     INSTANCES,
     MAPS_FOLDER,
     REGIONS,

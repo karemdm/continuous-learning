@@ -6,8 +6,8 @@ from dataclasses import replace
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, SuggestionChanged
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.labeling.boxes.box_answers import BoxAnswers
-from continuous_learning.labeling.boxes.box_review import (
+from continuous_learning.labeling.boxes.answers import BoxAnswers
+from continuous_learning.labeling.boxes.review import (
     KIND as BOX_KIND,
 )
 from continuous_learning.labeling.classes.constants import (
@@ -33,10 +33,10 @@ from continuous_learning.labeling.classes.review import (
     UNDO,
     ReviewOp,
 )
+from continuous_learning.labeling.shapes.answers import ShapeAnswers
 from continuous_learning.labeling.shapes.mask_review import (
     KINDS as MASK_SUGGESTION_KINDS,
 )
-from continuous_learning.labeling.shapes.shape_answers import ShapeAnswers
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 

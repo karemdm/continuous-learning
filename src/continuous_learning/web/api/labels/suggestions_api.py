@@ -9,12 +9,12 @@ from fastapi.responses import FileResponse
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
-from continuous_learning.labeling.boxes.box_accept import (
+from continuous_learning.labeling.boxes.accept import (
     ACCEPT_LIKELY,
     ACCEPT_LIKELY_MASKS,
     run_accept_likely,
 )
-from continuous_learning.labeling.boxes.box_batch import (
+from continuous_learning.labeling.boxes.batch import (
     SAMPLE_DEFAULT,
     SAMPLE_MAX,
     error_bound,

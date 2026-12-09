@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.box_status import STATUSES, StatusCounts, status_counts
+from continuous_learning.labeling.boxes.status import STATUSES, StatusCounts, status_counts
 from continuous_learning.labeling.classes.constants import SUGGESTION_ID, SUGGESTION_KIND
 from continuous_learning.labeling.classes.filters import (
     class_filter,

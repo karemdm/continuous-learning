@@ -1,0 +1,523 @@
+"""Planning an export: the options, the items to write and the names they get in the folder."""
+
+import re
+import unicodedata
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
+from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
+from continuous_learning.labeling.classes.filters import (
+    ensure_box_type,
+    ensure_image_class_type,
+    ensure_shape_type,
+)
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
+from continuous_learning.projects.tasks import Tasks
+
+EXPORT_DATASET = "export_dataset"
+
+
+FORMAT_VERSION = 1
+
+
+FOLDERS = "folders"
+
+
+CSV = "csv"
+
+
+LAYOUTS: tuple[str, ...] = (FOLDERS, CSV)
+
+
+ALL = "all"
+
+
+LABELED = "labeled"
+
+
+SELECTED = "selected"
+
+
+SCOPES: tuple[str, ...] = (ALL, LABELED, SELECTED)
+
+
+IMAGES_FOLDER = "images"
+
+
+MASKS_FOLDER = "masks"
+
+
+UNLABELED_FOLDER = UNLABELED_NAME
+
+
+CSV_FILE = "labels.csv"
+
+
+MANIFEST_FILE = "manifest.json"
+
+
+BOX_FILES: dict[str, str] = {
+    box_formats.COCO: box_formats.COCO_FILE,
+    box_formats.YOLO: box_formats.YOLO_LABELS,
+    box_formats.CVAT: box_formats.CVAT_FILE,
+}
+
+
+SHAPE_FILES: dict[str, str] = {
+    shape_formats.COCO: shape_formats.COCO_FILE,
+    shape_formats.YOLO: box_formats.YOLO_LABELS,
+    shape_formats.CVAT: shape_formats.CVAT_FILE,
+    shape_formats.MASKS: shape_formats.MASKS_FOLDER,
+    shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
+}
+
+
+CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
+
+
+REFERENCE_COLUMN = "reference_class"  # added to the CSV when an image has a class kept to measure
+
+
+FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
+
+
+NAME_LIMIT = 120  # characters of a class folder or of a file stem
+
+
+BUSY_REASON = "export"
+
+
+SHARING_VIOLATION = 32  # the Windows error of a file another program has open
+
+
+INVALID_CHARACTERS = re.compile(
+    r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]'
+)  # forbidden by Windows, control, text-direction and zero-width characters
+
+
+RESERVED_NAMES = frozenset(
+    {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
+)
+
+
+SAME_FORMAT: dict[str, frozenset[str]] = {
+    ".jpg": frozenset({".jpg", ".jpeg"}),
+    ".tiff": frozenset({".tif", ".tiff"}),
+}
+
+
+@dataclass(frozen=True)
+class ExportOptions:
+    """What to export and how.
+
+    Attributes:
+        scope: ``all`` images, only the ``labeled`` ones or the ``selected`` ids.
+        layout: ``folders`` (a folder per class) or ``csv`` (one folder of images).
+        include_masks: also copy the segmentation masks kept with the images.
+        ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
+        annotation_type: the annotation type whose classes and labels are exported.
+        task: when given, only the images of this task (the scope applies inside it).
+        format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
+        output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
+            (the class of each pixel).
+        include_reference: also export the boxes an import kept to measure (the reference of a type of
+            boxes), so a dataset leaves the app whole; an image whose label has boxes keeps them.
+    """
+
+    scope: str = ALL
+    layout: str = FOLDERS
+    include_masks: bool = False
+    ids: tuple[str, ...] = ()
+    annotation_type: str = CLASSIFICATION
+    task: int | None = None
+    format: str = ""
+    output: str = shape_formats.INSTANCE
+    include_reference: bool = False
+
+
+@dataclass(frozen=True)
+class ExportTask:
+    """A task the exported images come from, for the manifest.
+
+    Attributes:
+        id: the task id.
+        name: the task name.
+        job_size: images per job of the task, or None for one job.
+    """
+
+    id: int
+    name: str
+    job_size: int | None
+
+
+@dataclass(frozen=True)
+class ExportFile:
+    """One file to copy.
+
+    Attributes:
+        source: the file in the store.
+        target: the path inside the export folder, with ``/``.
+    """
+
+    source: Path
+    target: PurePosixPath
+
+
+@dataclass(frozen=True)
+class ExportItem:
+    """One image of the export with its label and its masks.
+
+    Attributes:
+        record: the image.
+        class_id: its class id, or None.
+        source: the provenance of its label, or None.
+        reference: the id of the class kept to measure for it (a reference label), or None.
+        image: where its original goes.
+        masks: where its masks go.
+        task: the id of its task, or None.
+        boxes: its boxes as ``(class number, bbox)`` (annotation types of boxes only).
+        labeled: True when an image of a type of boxes or shapes has a label (an object, ``complete`` or
+            ``absent``).
+        complete: True when every object of the image is drawn (boxes and shapes only).
+        shapes: its polygons and masks (annotation types of segmentation only).
+    """
+
+    record: ImageRecord
+    class_id: str | None
+    source: str | None
+    image: ExportFile
+    masks: tuple[ExportFile, ...] = ()
+    task: int | None = None
+    boxes: tuple[box_formats.Box, ...] = ()
+    labeled: bool = False
+    complete: bool = False
+    shapes: tuple[shape_formats.ShapeItem, ...] = ()
+    reference: str | None = None
+
+    @property
+    def class_numbers(self) -> list[int]:
+        """Give the class number of each box or shape of the image.
+
+        Returns:
+            The numbers (positions among the classes of the type), one per object, in order.
+        """
+        return [number for number, _ in self.boxes] + [shape.class_number for shape in self.shapes]
+
+
+@dataclass(frozen=True)
+class ExportPlan:
+    """Everything an export will do, decided before anything is written.
+
+    Attributes:
+        project: the project (its classes go to the manifest).
+        options: what was asked.
+        items: the images, in import order.
+        tasks: the tasks the images come from, in creation order (empty when the plan knew no tasks).
+    """
+
+    project: Project
+    options: ExportOptions
+    items: list[ExportItem]
+    tasks: tuple[ExportTask, ...] = ()
+
+
+def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
+    """Make a name that is a valid file or folder name on Windows, Linux and macOS.
+
+    Args:
+        text: the name as it is.
+        fallback: the name to use when nothing usable is left.
+        limit: the most characters kept.
+
+    Returns:
+        The name in NFC with the characters Windows forbids (control, text-direction and zero-width ones too)
+        replaced by ``_`` (so ``..`` and path separators never reach the disk), no space or
+        dot at the end and not a reserved Windows name (``CON``, ``NUL``, ``COM1``...).
+    """
+    cleaned = (
+        INVALID_CHARACTERS.sub("_", unicodedata.normalize("NFC", text))
+        .strip()
+        .rstrip(". ")[:limit]
+        .rstrip(". ")
+    )
+    if not cleaned:
+        return fallback
+    if cleaned.split(".")[0].lower() in RESERVED_NAMES:
+        return f"_{cleaned}"
+    return cleaned
+
+
+def image_file_name(record: ImageRecord) -> str:
+    """Give the file name an image is exported with: the one it was imported with, with the real extension.
+
+    Args:
+        record: the image.
+
+    Returns:
+        The imported name made safe; a missing or wrong image extension is replaced by the real one.
+    """
+    last = PureWindowsPath(record.name).name
+    path = PurePosixPath(last)
+    suffix = path.suffix.lower()
+    stem = safe_name(path.stem if suffix in EXTENSIONS else last, record.id)
+    keep = suffix in SAME_FORMAT.get(record.extension, frozenset({record.extension}))
+    return f"{stem}{path.suffix if keep else record.extension}"
+
+
+class Namer:
+    """Hands out names that are unique in a folder, ignoring case (Windows and macOS ignore it too)."""
+
+    def __init__(self) -> None:
+        self._used: dict[str, set[str]] = {}
+
+    def unique(self, folder: str, name: str) -> str:
+        """Reserve a name in a folder.
+
+        Args:
+            folder: the folder, as any text that identifies it.
+            name: the wanted file or folder name.
+
+        Returns:
+            The name, or ``stem_2.ext``, ``stem_3.ext``... when it is already taken in that folder.
+        """
+        used = self._used.setdefault(folder, set())
+        candidate = name
+        path = PurePosixPath(name)
+        number = 1
+        while candidate.casefold() in used:
+            number += 1
+            candidate = f"{path.stem}_{number}{path.suffix}"
+        used.add(candidate.casefold())
+        return candidate
+
+
+def _folder_of(class_id: str | None, project: Project, namer: Namer, cache: dict[str | None, str]) -> str:
+    """Give the folder name of a class.
+
+    Args:
+        class_id: the class id, or None for the images without a class.
+        project: the project.
+        namer: reserves the folder names (two classes can sanitize to the same one).
+        cache: the names given so far.
+
+    Returns:
+        The folder name, the same every time for the same class.
+    """
+    if class_id not in cache:
+        names = {item.id: item.name for item in project.classes}
+        wanted = UNLABELED_FOLDER if class_id is None else safe_name(names.get(class_id, class_id), class_id)
+        cache[class_id] = namer.unique("", wanted)
+    return cache[class_id]
+
+
+def _select(
+    images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
+) -> list[tuple[ImageRecord, str | None, str | None, str | None]]:
+    """Pick the images to export with their label.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what was asked.
+        only: when given, the ids of the task to export (the images of nothing else are picked).
+
+    Returns:
+        ``(image, class id, provenance, reference class id)`` in import order; the reference is None for an
+        image without one (and for the reference of boxes, which has no class).
+    """
+    state: LabelState = "labeled" if options.scope == LABELED else "all"
+    total = max(1, len(images.load(project_id)))
+    _, page = labels.list_images(
+        project_id, state, 0, total, annotation_type=options.annotation_type, only=only
+    )
+    wanted = set(options.ids)
+    return [
+        (
+            record,
+            None if entry is None else entry.class_id,
+            None if entry is None else entry.source,
+            None if entry is None or entry.reference in (None, BOX_REFERENCE) else entry.reference,
+        )
+        for record, entry in page
+        if options.scope != SELECTED or record.id in wanted
+    ]
+
+
+def plan_export(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    options: ExportOptions,
+    tasks: Tasks | None = None,
+) -> ExportPlan:
+    """Decide which files go where, without writing anything.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what to export.
+        tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
+            export to one task.
+
+    Returns:
+        The plan.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TaskNotFound: if ``options.task`` is not a task of the project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, for a
+            ``format``, is not a set of boxes, polygons and masks).
+        BoxFormatUnknown: if an annotation type of boxes (or of polygons and masks) is exported with a format
+            that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
+        ExportOutputFormat: if polygons and masks are exported with a format that does not write the output
+            (``shape_formats.OUTPUT_FORMATS``).
+        NothingToExport: if no image matches.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, options.annotation_type)
+    boxes = options.annotation_type in BOX_TYPES
+    shapes = options.annotation_type in SHAPE_TYPES
+    if boxes:
+        ensure_box_type(options.annotation_type)
+        if options.format not in box_formats.FORMATS:
+            raise BoxFormatUnknown(options.format)
+    elif shapes:
+        ensure_shape_type(options.annotation_type)
+        if options.format not in shape_formats.FORMATS:
+            raise BoxFormatUnknown(options.format)
+        if options.format not in shape_formats.OUTPUT_FORMATS.get(options.output, ()):
+            raise ExportOutputFormat(options.format, options.output)
+    else:
+        ensure_image_class_type(options.annotation_type)
+    only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
+    chosen = _select(images, labels, project_id, options, only)
+    if not chosen:
+        raise NothingToExport
+    if boxes or shapes:
+        return _plan_objects(images, labels, project, options, chosen, tasks)
+    member = {} if tasks is None else tasks.membership(project_id)
+    namer = Namer()
+    folders: dict[str | None, str] = {}
+    items: list[ExportItem] = []
+    for record, class_id, source, reference in chosen:
+        sub = _folder_of(class_id, project, namer, folders) if options.layout == FOLDERS else ""
+        name = namer.unique(f"{IMAGES_FOLDER}/{sub}", image_file_name(record))
+        image = ExportFile(
+            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, sub, name)
+        )
+        masks: list[ExportFile] = []
+        for number, mask in enumerate(record.masks if options.include_masks else (), 1):
+            stem = PurePosixPath(name).stem
+            wanted = f"{stem}{mask.ext}" if number == 1 else f"{stem}_mask{number}{mask.ext}"
+            target = namer.unique(f"{MASKS_FOLDER}/{sub}", wanted)
+            masks.append(
+                ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(MASKS_FOLDER, sub, target))
+            )
+        items.append(
+            ExportItem(
+                record, class_id, source, image, tuple(masks), member.get(record.id), reference=reference
+            )
+        )
+    used = {item.task for item in items}
+    listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
+    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
+
+
+def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> shape_formats.ShapeItem:
+    """Read a polygon or mask of a label as an item of the export.
+
+    Args:
+        item: the stored object.
+        number: the position of its class among the classes of the type.
+        folder: the folder of the project (the mask files are inside).
+        image_id: the id of the image.
+
+    Returns:
+        The item; a mask carries the path of its file (None when the stored path is not a valid one).
+    """
+    if item.get("kind") == MASK:
+        return shape_formats.ShapeItem(number, MASK, png=resolve(folder, image_id, str(item.get("png", ""))))
+    polygon = polygon_of(item)
+    return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes)
+
+
+def _plan_objects(
+    images: Images,
+    labels: Labels,
+    project: Project,
+    options: ExportOptions,
+    chosen: Sequence[tuple[ImageRecord, str | None, str | None, str | None]],
+    tasks: Tasks | None,
+) -> ExportPlan:
+    """Decide which files go where for an export of boxes or shapes, reading the objects of each image.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project: the project.
+        options: what to export (``annotation_type`` is a type of boxes or of shapes, ``format`` a known one).
+        chosen: the images picked, in import order.
+        tasks: the task store, or None.
+
+    Returns:
+        The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes
+        or shapes.
+    """
+    numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
+    member = {} if tasks is None else tasks.membership(project.id)
+    namer = Namer()
+    items: list[ExportItem] = []
+    for record, _, _, _ in chosen:
+        label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
+        found: tuple[box_formats.Box, ...] = ()
+        drawn: tuple[shape_formats.ShapeItem, ...] = ()
+        label_boxes = label.objects
+        complete = label.complete
+        if options.include_reference and not label_boxes and label.reference is not None:
+            # Kept to measure: exported only when asked, otherwise the image leaves with no box at all.
+            label_boxes = label.reference.objects
+            complete = complete or label.reference.complete
+        if options.annotation_type in SHAPE_TYPES:
+            folder = images.projects.path_of(project.id)
+            drawn = tuple(
+                _shape_item(item, numbers[str(item["class"])], folder, record.id)
+                for item in label.objects
+                if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
+            )
+        else:
+            found = tuple(
+                (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
+                for box in label_boxes
+                if box.get("kind") == "box" and str(box.get("class")) in numbers
+            )
+        name = image_file_name(record)
+        if options.format in (box_formats.YOLO, *shape_formats.STEM_FORMATS):  # named after the stem
+            path = PurePosixPath(name)
+            name = f"{namer.unique(IMAGES_FOLDER, path.stem)}{path.suffix}"
+        else:
+            name = namer.unique(IMAGES_FOLDER, name)
+        image = ExportFile(
+            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, name)
+        )
+        labeled = bool(found or drawn) or complete or bool(label.absent)
+        items.append(
+            ExportItem(record, None, None, image, (), member.get(record.id), found, labeled, complete, drawn)
+        )
+    used = {item.task for item in items}
+    listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
+    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))

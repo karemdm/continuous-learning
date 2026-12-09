@@ -1,6 +1,6 @@
 """What the answers to suggested boxes and masks share: the block they edit and how an answer is taken back.
 
-``boxes/box_review.py`` and ``shapes/mask_answer.py`` read and write the same block of a label
+``boxes/review.py`` and ``shapes/mask_answer.py`` read and write the same block of a label
 (``AnswerBlock``), order its suggestions the same way (``suggestion_rank``), start the ``from`` of an accepted
 object with the same fields (``seen_origin``) and take back a rejection the same way
 (``withdraw_rejection``).

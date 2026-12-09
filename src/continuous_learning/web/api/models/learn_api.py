@@ -14,19 +14,19 @@ from continuous_learning.labeling.classes.constants import (
     CLASSIFIER_TYPES,
     SHAPE_TYPES,
 )
-from continuous_learning.ml.anomaly import anomaly_learn
-from continuous_learning.ml.anomaly.anomaly_choice import ANOMALY_FAMILY
+from continuous_learning.ml.anomaly import learn as anomaly_learn
+from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection import derived
-from continuous_learning.ml.detection.detect_state import box_learn_state
 from continuous_learning.ml.detection.finetune_data import open_entries
+from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.learning.advice import finetune_advice
 from continuous_learning.ml.learning.learn import FAMILY_ID, submit_learn
-from continuous_learning.ml.learning.learn_state import LearnState, learn_state
 from continuous_learning.ml.learning.memory_family import memory_family
-from continuous_learning.ml.segmentation.segment_derived import is_stale
-from continuous_learning.ml.segmentation.segment_state import segment_learn_state
+from continuous_learning.ml.learning.state import LearnState, learn_state
+from continuous_learning.ml.segmentation.derived import is_stale
+from continuous_learning.ml.segmentation.state import segment_learn_state
 from continuous_learning.ml.versions.models import list_cards, read_support
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
@@ -104,7 +104,7 @@ def learn(
         ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
-        The anomaly type learns its bank (``ml/anomaly/anomaly_learn.py``; ``family`` defaults to
+        The anomaly type learns its bank (``ml/anomaly/learn.py``; ``family`` defaults to
         ``ano-anomalydino``, ``size`` is the ``resolution`` of the family; ``head`` and the orientation do
         not apply): 409 ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a
         family that is not an anomaly family and ``family_params_invalid`` for a size it does not have.

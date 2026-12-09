@@ -1,6 +1,6 @@
 """Match predicted boxes to reference boxes and compute COCO-style average precision (NumPy only).
 
-The detection measure of the core (``ml/measure/measure_boxes.py``) is built on this module. The rules are
+The detection measure of the core (``ml/measure/boxes.py``) is built on this module. The rules are
 those of the COCO evaluation, so the numbers can be compared with any other tool that follows it:
 
 - **Matching** is done per image and per class. The predictions are taken from the best score to the worst
