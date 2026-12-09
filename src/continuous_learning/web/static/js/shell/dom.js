@@ -43,3 +43,32 @@ export function el(tag, props = {}, ...children) {
 export function clear(node) {
   node.replaceChildren();
 }
+
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+/**
+ * Build an SVG element.
+ * @param {string} name - the tag, for example "line".
+ * @param {Object<string, string|number>} [attributes] - its attributes (written as strings).
+ * @param {string} [text] - its text, for a `text` element.
+ * @returns {SVGElement} the element.
+ */
+export function svg(name, attributes = {}, text = "") {
+  const node = document.createElementNS(SVG_NAMESPACE, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    node.setAttribute(key, String(value));
+  }
+  node.textContent = text;
+  return node;
+}
+
+/**
+ * Turn a pointer position into relative image coordinates.
+ * @param {HTMLElement} surface - the element the image fills.
+ * @param {PointerEvent|MouseEvent} event - the event.
+ * @returns {{x: number, y: number, rect: DOMRect}} the point (may be outside 0..1) and the frame on screen.
+ */
+export function toImage(surface, event) {
+  const rect = surface.getBoundingClientRect();
+  return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, rect };
+}

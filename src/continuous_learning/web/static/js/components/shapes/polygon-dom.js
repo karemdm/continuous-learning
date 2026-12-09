@@ -4,7 +4,7 @@
  * @module components/shapes/polygon-dom
  */
 
-import { el } from "../../shell/dom.js";
+import { el, svg } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { nextBoxId } from "../boxes/box-editor.js";
@@ -22,7 +22,6 @@ import {
   setMode,
   simplifySelected,
 } from "./polygon-edit.js";
-import { svg } from "./polygon-helpers.js";
 import { coarse, say, scale, toImage, visible } from "./polygon-query.js";
 import { drawMasks, paintHud } from "./polygon-view.js";
 

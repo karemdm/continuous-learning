@@ -7,7 +7,7 @@
  * @module components/version-actions
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
@@ -101,10 +101,7 @@ export async function deleteVersionDialog(ctx, number) {
   try {
     impact = await api(`${ctx.base}/models/${number}/impact`, { quiet: true });
   } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    showToast(errorText(failure), { kind: "error" });
+    report(failure);
     await ctx.reload();  // the version is gone already: the lists read the versions again
     return;
   }

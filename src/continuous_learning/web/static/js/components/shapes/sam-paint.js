@@ -3,6 +3,7 @@
  * @module components/shapes/sam-paint
  */
 
+import { quietly } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -51,7 +52,7 @@ export function setEngine(s, next) {
   const running = s.job;
   s.job = null;
   if (running) {
-    s.service.cancel(running.id).catch(() => undefined);
+    quietly(s.service.cancel(running.id));
   }
   s.ready.clear();
   s.candidates = [];

@@ -121,3 +121,24 @@ export async function api(path, { method = "GET", body, quiet = false } = {}) {
   }
   throw error;
 }
+
+/**
+ * Show the error of a request that was not shown yet (it was sent with `quiet`) as a toast.
+ * @param {Error} error - what was thrown.
+ * @throws {Error} the same error when it is not an `ApiError`: it is a bug, not an answer of the server.
+ */
+export function report(error) {
+  if (!(error instanceof ApiError)) {
+    throw error;
+  }
+  showToast(errorText(error), { kind: "error" });
+}
+
+/**
+ * Let a request fail without a word: for a help the screen can do without.
+ * @param {Promise<*>} promise - the request.
+ * @returns {Promise<*>} resolves with the answer, or with `undefined` when it failed.
+ */
+export function quietly(promise) {
+  return promise.catch(() => undefined);
+}

@@ -3,21 +3,11 @@
  * @module components/shapes/review-pointer
  */
 
+import { toImage } from "../../shell/dom.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
 import { select } from "./review-actions.js";
 import { reachable } from "./review-derived.js";
 import { paintHover } from "./review-draw.js";
-
-/**
- * Convert a pointer position into relative image coordinates.
- * @param {Object} s - the state of the editor.
- * @param {PointerEvent} event - the event.
- * @returns {{x: number, y: number}} the point.
- */
-function toImage(s, event) {
-  const rect = s.surface.getBoundingClientRect();
-  return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
-}
 
 /**
  * Give the suggestions whose pixels hold a point, the smallest first.
@@ -58,7 +48,7 @@ function onPointerDown(s, event) {
   if (event.button !== 0 || !target?.closest("[data-sg]") || (event.pointerType === "touch" && !event.isPrimary)) {
     return;
   }
-  const held = under(s, toImage(s, event));
+  const held = under(s, toImage(s.surface, event));
   const id = pressTarget(held, s.selectedId);
   const item = s.items.find((entry) => entry.id === id);
   if (!item || item.pending) {
@@ -80,7 +70,7 @@ function onPointerMove(s, event) {
     return;
   }
   const over = event.target instanceof Element && event.target.closest("[data-sg]");
-  const id = over ? pressTarget(under(s, toImage(s, event)), s.selectedId) : null;
+  const id = over ? pressTarget(under(s, toImage(s.surface, event)), s.selectedId) : null;
   if (id !== s.hoverId) {
     s.hoverId = id;
     paintHover(s);
