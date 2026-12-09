@@ -3630,7 +3630,7 @@ def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
 def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says_it_once_at_the_footer():
     picker = read_static("js", "components", "model-picker.js")
     assert "readOnly && /^few_/.test(unavailable?.key" in picker
-    assert "familyReason(item, state, true)" in picker
+    assert "familyReason(item, s.state, true)" in picker
     css = read_static("css", "models.css")
     assert ".side-actions { display: grid; gap: var(--space-2); justify-items: end;" in css
     assert "padding: var(--space-3) var(--space-4)" in css[css.index(".pick-row {") :].splitlines()[0]
