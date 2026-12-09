@@ -23,6 +23,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.train_run import PREDICT
 from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     clean_boxes,
@@ -35,11 +36,11 @@ from continuous_learning.ml.detection.detect_inputs import (
     source_inputs,
 )
 from continuous_learning.ml.detection.detect_state import answers_from, predicted, to_suggest
-from continuous_learning.ml.detection.finetune import PREDICT, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.versions.models import (
+    version_card,
     version_dir,
 )
 from continuous_learning.ml.versions.versions import (

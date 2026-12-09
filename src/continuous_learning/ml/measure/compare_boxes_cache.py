@@ -25,11 +25,10 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.groups import GROUPS_FILE
 from continuous_learning.ml.detection.box_matching import ImageBoxes, Reference
-from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
-from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_dir
+from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_card, version_dir
 from continuous_learning.ml.versions.versions import ANSWERS_FILE, read_answers
 
 COMPARE_JOB = "ml_compare"

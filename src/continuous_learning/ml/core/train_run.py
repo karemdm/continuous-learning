@@ -1,29 +1,134 @@
-"""The state of a training job that finds objects: what its steps share while they run.
+"""The shared parts of a training job: its job kinds, its run log and the state its steps share.
 
-A training of boxes or regions reads its examples, splits them, writes the inputs of the worker, runs it,
-calibrates the levels, measures and writes a version. The steps read and write one ``TrainRun`` instead of
-passing about twenty locals; each family adds the few fields of its own in a subclass.
+``TRAIN``, ``PREDICT`` and ``MEASURE`` are the job kinds of every family that trains a version. ``start_log``
+opens the run log of a training and ``EpochLog`` keeps its history per epoch.
+
+A training of classes, boxes or regions reads its examples, splits them, writes the inputs of the worker,
+runs it, calibrates the levels, measures and writes a version. The steps read and write one ``TrainRun``
+instead of passing about twenty locals; each kind of training adds the few fields of its own in a subclass
+and names the type of its choice and of its support.
 """
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from continuous_learning.core.scheduler import JobContext
-from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.core.protocol import EPOCH, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split
-from continuous_learning.ml.detection.box_data import BoxSupport
-from continuous_learning.ml.detection.detect_choice import DetectChoice
-from continuous_learning.ml.detection.finetune import EpochLog
+from continuous_learning.ml.versions.versions import FINETUNE_RUN, RunLog
+
+TRAIN = "ml_train"
+
+
+PREDICT = "ml_predict"
+
+
+MEASURE = "ml_measure"
+
+
+class ChoiceLike(Protocol):
+    """What a training choice gives its run log: the family, the variant, the device and the parameters."""
+
+    @property
+    def family(self) -> Family:
+        """The family."""
+        ...
+
+    @property
+    def variant(self) -> Mapping[str, Any]:
+        """The variant of the family."""
+        ...
+
+    @property
+    def device(self) -> str:
+        """The device."""
+        ...
+
+    @property
+    def params(self) -> Mapping[str, Any]:
+        """The parameters."""
+        ...
+
+
+class EpochLog(RunLog):
+    """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+        run: the run log so far.
+    """
+
+    def __call__(self, message: Message) -> None:
+        """Record an ``epoch`` line; other lines are ignored.
+
+        Args:
+            message: a protocol line.
+        """
+        if message.type != EPOCH:
+            return
+        self.history.append({"epoch": message.fields["epoch"], **message.fields["metrics"]})
+        self.write(epochs=message.fields["epochs"])
+
+
+def start_log(
+    project_dir: Path,
+    job_id: str,
+    annotation_type: str,
+    choice: ChoiceLike,
+    described: JsonObject,
+    support: JsonObject,
+    extra: JsonObject | None = None,
+) -> EpochLog:
+    """Open the run log of a training: who learns, from what, on which device; its state is ``running``.
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+        annotation_type: the annotation type.
+        choice: the family, variant, device and parameters.
+        described: the split, as ``Split.describe`` gives it.
+        support: how many images (and objects) the training learns from.
+        extra: other fields of the log (``origin`` and ``step`` of a training of boxes or regions).
+
+    Returns:
+        The log, already written.
+    """
+    log = EpochLog(
+        project_dir,
+        job_id,
+        {
+            "type": annotation_type,
+            "kind": FINETUNE_RUN,
+            "family": choice.family.id,
+            "variant": choice.variant["id"],
+            "device": choice.device,
+            "params": choice.params,
+            "state": "running",
+            "started": utc_now(),
+            "split": described,
+            "support": support,
+            "model": None,
+            **(extra or {}),
+        },
+    )
+    log.write()
+    return log
 
 
 @dataclass
-class TrainRun:
+class TrainRun[ChoiceT, SupportT]:
     """What the steps of one training share: the request first, then what each step finds.
+
+    ``ChoiceT`` is the type of the training choice and ``SupportT`` the type of the examples it learns from.
 
     Attributes:
         images: the image store.
@@ -68,7 +173,7 @@ class TrainRun:
     python: Path
     project_id: str
     annotation_type: str
-    choice: DetectChoice
+    choice: ChoiceT
     limits: Limits | None
     context: JobContext
     consent: bool
@@ -76,7 +181,7 @@ class TrainRun:
     started: float = field(default_factory=time.monotonic)
     root: Path = field(init=False)
     project_dir: Path = field(init=False)
-    support: BoxSupport = field(init=False)
+    support: SupportT = field(init=False)
     by_image: dict[str, JsonObject] = field(init=False)
     groups: dict[str, str] = field(init=False)
     main: dict[str, str] = field(init=False)

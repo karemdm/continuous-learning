@@ -13,6 +13,7 @@ from continuous_learning.core.errors_ml import (
     NotEnoughExamples,
 )
 from continuous_learning.core.errors_projects import TypeNotFound
+from continuous_learning.ml.core import train_run
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
 from continuous_learning.ml.versions.models import list_cards, write_card
@@ -115,7 +116,7 @@ def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     )
     assert train_kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 18
     job = predict(train_kit, device="cpu")
-    assert (job.kind, job.params["model"]) == (ft.PREDICT, 1)
+    assert (job.kind, job.params["model"]) == (train_run.PREDICT, 1)
     done = train_kit.scheduler.wait(job.id, WAIT)
     assert done.state == "done" and done.result["suggested"] == 18 and done.result["current"] is True
     guess = train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]

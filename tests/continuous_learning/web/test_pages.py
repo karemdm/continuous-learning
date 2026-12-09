@@ -450,7 +450,10 @@ REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
 
 
 def read_label_screen():
-    """The modules of the Label screen joined (`components/label/label-*.js`), with the review modules it shares."""
+    """The modules of the Label screen joined, with the review modules it shares.
+
+    The screen is split in `components/label/label-*.js`.
+    """
     folder = STATIC_DIR / "js" / "components" / "label"
     paths = [*sorted(folder.glob("label-*.js")), *(folder.parent / name for name in REVIEW_SHARED)]
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
@@ -464,7 +467,7 @@ def read_polygon_editor():
 
 
 def read_labeled_dialog():
-    """The labelled import: the source dialog, the preview dialog and what the previews of the imports share."""
+    """The labelled import: the source dialog, the preview dialog and the parts both previews share."""
     names = ("labeled-dialog.js", "labeled-preview.js", "import-preview.js")
     return "\n".join(read_static("js", "components", name) for name in names)
 
@@ -486,7 +489,10 @@ BOX_SCREEN_MODULES = (
 
 
 def read_box_screen():
-    """The source of the box Label screen: its modules in `components/boxes`, then the review modules it shares."""
+    """The source of the box Label screen.
+
+    Its modules in `components/boxes`, then the review modules it shares.
+    """
     source = "\n".join(read_static("js", "components", "boxes", name) for name in BOX_SCREEN_MODULES)
     return "\n".join([source, *(read_static("js", "components", name) for name in REVIEW_SHARED)])
 

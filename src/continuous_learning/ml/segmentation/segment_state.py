@@ -28,7 +28,7 @@ from continuous_learning.ml.detection.detect_choice import (
     DetectChoice,
 )
 from continuous_learning.ml.embeddings.heads import UNCERTAIN
-from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
+from continuous_learning.ml.learning.learn_state import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.segmentation.mask_data import (
     reference_masks,
     trainable_masks,
@@ -538,7 +538,7 @@ def measure_baseline(
 
 
 @dataclass
-class SegmentRun(TrainRun):
+class SegmentRun(TrainRun[DetectChoice, BoxSupport]):
     """The state of a segmentation training: what the shared run keeps, and what only masks need.
 
     Attributes:

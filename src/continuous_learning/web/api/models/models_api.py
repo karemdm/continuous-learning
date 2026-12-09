@@ -19,11 +19,11 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml.core.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect, detect_measure, detect_predict
-from continuous_learning.ml.detection.finetune import submit_predict, submit_train, version_card
+from continuous_learning.ml.detection.finetune import submit_predict, submit_train
 from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
 from continuous_learning.ml.versions.model_export import submit_model_export
-from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.models import list_cards, version_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import (
     list_runs,

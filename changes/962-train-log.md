@@ -1,0 +1,1 @@
+- Internal: the job kinds, the run log of a training and the reading of a version card live with the shared training pipeline and the versions (#962).

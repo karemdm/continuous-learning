@@ -56,7 +56,6 @@ from continuous_learning.ml.detection.detect_choice import (
     component_specs,
     is_detector,
 )
-from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.detection.finetune_choice import (
     FINETUNE,
     WEIGHTS_FILE,
@@ -67,7 +66,7 @@ from continuous_learning.ml.detection.finetune_choice import (
 from continuous_learning.ml.embeddings.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
-from continuous_learning.ml.versions.models import HEAD_FILE, version_dir
+from continuous_learning.ml.versions.models import HEAD_FILE, version_card, version_dir
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 EXPORT = "ml_export_model"

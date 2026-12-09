@@ -57,6 +57,7 @@ from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import Split, split_support
+from continuous_learning.ml.core.train_run import TRAIN, start_log
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -76,7 +77,6 @@ from continuous_learning.ml.detection.detect_choice import (
 )
 from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
 from continuous_learning.ml.detection.detect_state import to_suggest
-from continuous_learning.ml.detection.finetune import TRAIN, start_log
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe

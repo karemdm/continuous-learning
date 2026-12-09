@@ -1,9 +1,13 @@
 """Tests of train_run."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from continuous_learning.ml.core.train_run import TrainRun
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.protocol import Message
+from continuous_learning.ml.core.train_run import TrainRun, start_log
+from continuous_learning.ml.versions.versions import run_path
 
 
 def test_a_run_knows_its_root_and_its_project_folder_and_when_it_started():
@@ -14,3 +18,21 @@ def test_a_run_knows_its_root_and_its_project_folder_and_when_it_started():
     run = TrainRun(images, None, Path("python"), "p1", "detection", None, None, None, False, "train")  # type: ignore[arg-type]
     assert run.root == Path("root") and run.project_dir == Path("p") / "p1"
     assert run.started > 0 and run.origin == "train"
+
+
+def test_a_training_log_starts_running_and_keeps_each_epoch(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 2}
+    )
+    log = start_log(tmp_path, "j1", "detection", choice, {"train": 3}, {"images": 4}, {"step": "reading"})
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert (written["state"], written["step"], written["support"], written["model"]) == (
+        "running",
+        "reading",
+        {"images": 4},
+        None,
+    )
+    log(Message("hello", "j1", "t", {}))
+    log(Message("epoch", "j1", "t", {"epoch": 1, "epochs": 2, "metrics": {"loss": 0.5}}))
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert written["history"] == [{"epoch": 1, "loss": 0.5}] and written["epochs"] == 2
