@@ -18,7 +18,7 @@ VARIANT_KEYS = {
 ONE_BACKBONE = {
     "classification",
     "anomaly",
-}  # trained and read by finetune.py / anomaly_learn.py: one `component:variant`
+}  # trained and read by finetune.py / anomaly/learn.py: one `component:variant`
 
 
 def test_every_family_folder_has_a_manifest():

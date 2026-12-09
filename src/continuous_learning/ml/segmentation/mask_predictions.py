@@ -39,7 +39,7 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
-from continuous_learning.ml.measure.measure_regions import BACKGROUND, ClassMap
+from continuous_learning.ml.measure.regions import BACKGROUND, ClassMap
 from continuous_learning.ml.segmentation.mask_matching import Mask, mask_iou_matrix
 
 INSTANCES_FOLDER = "instances"

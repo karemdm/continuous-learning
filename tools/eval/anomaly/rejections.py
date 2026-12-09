@@ -41,7 +41,7 @@ import numpy as np
 
 from continuous_learning.labeling.classes.review import LIKELY, apply_rejections, side_rejections
 from continuous_learning.ml.anomaly.anomaly import MIN_NORMAL, Levels
-from continuous_learning.ml.anomaly.anomaly_scores import guess_of
+from continuous_learning.ml.anomaly.scores import guess_of
 from tools.eval.anomaly.order import Bank, Encoded, levels_of, load, measure
 from tools.eval.classification.data import split_groups, write_table
 
@@ -94,7 +94,7 @@ def copied(bank: Bank) -> Bank:
 
 
 def suggestions(bank: Bank, levels: Levels, rows: np.ndarray, number: int) -> dict[int, dict[str, object]]:
-    """Give the suggestion of a version for some images, as ``anomaly_learn`` writes it.
+    """Give the suggestion of a version for some images, as ``ml/anomaly/learn`` writes it.
 
     Args:
         bank: the bank of the version.

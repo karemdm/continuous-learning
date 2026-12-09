@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from tests.continuous_learning.ml.anomaly.test_anomaly_learn import AnomalyKit
+from tests.continuous_learning.ml.anomaly.test_learn import AnomalyKit
 from tests.continuous_learning.ml.segmentation.test_segment import SegmentKit
 
 from continuous_learning.core.errors_ml import NotEnoughExamples

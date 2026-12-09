@@ -27,7 +27,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.box_review import SUGGESTION_PREFIX
+from continuous_learning.labeling.boxes.review import SUGGESTION_PREFIX
 from continuous_learning.labeling.review import suggestion_rank
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve

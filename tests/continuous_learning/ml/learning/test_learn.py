@@ -31,8 +31,8 @@ from continuous_learning.ml.learning.learn import (
     submit_learn,
     support_fingerprint,
 )
-from continuous_learning.ml.learning.learn_state import learn_state
 from continuous_learning.ml.learning.memory_family import MemoryFamily
+from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current

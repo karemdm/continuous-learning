@@ -6,9 +6,9 @@ from fastapi import APIRouter, Query, Response, status
 
 from continuous_learning.core.scheduler import Job
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.ml.anomaly.anomaly_learn import normal_class
-from continuous_learning.ml.anomaly.anomaly_parts import part_groups, parts_were_used
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
+from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.measure.compare import compare_versions

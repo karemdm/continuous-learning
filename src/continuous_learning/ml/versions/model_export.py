@@ -43,14 +43,14 @@ from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import AnomalyNotExportable, MlPythonUnavailable, ModelNotExportable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.data.export.export_files import check_export_folder
+from continuous_learning.data.export.files import check_export_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent, require_consent_all, weights_path
 from continuous_learning.ml.core.runner import Limits, run_worker
-from continuous_learning.ml.detection.detect_choice import (
+from continuous_learning.ml.detection.choice import (
     DETECTOR_ROLE,
     DetectChoice,
     component_specs,

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Query, Response
 
 from continuous_learning.core.errors_ml import ErrorsNotAvailable
 from continuous_learning.labeling.classes.filters import ensure_shape_type
-from continuous_learning.ml.segmentation.segment_measure import overlay_png, read_views
+from continuous_learning.ml.segmentation.measure import overlay_png, read_views
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep

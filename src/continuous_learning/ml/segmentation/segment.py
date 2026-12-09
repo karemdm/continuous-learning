@@ -24,7 +24,7 @@ the score
    a wrong guess would be seen: the images marked complete and the classes marked absent. A family whose
    regions are hard masks (``provides_scores: false``) has no score, so every region is *Uncertain*.
 6. **Measure**: the reference images still in the evaluation are measured on the predictions the worker wrote
-   for them (``ml/segmentation/segment_measure.py``): mask mAP50 for objects, mIoU for regions, with the
+   for them (``ml/segmentation/measure.py``): mask mAP50 for objects, mIoU for regions, with the
    intervals of the group bootstrap; the views of the worst images are kept next to the card.
 7. **Version**: ``models/m<N>/`` gets the artefact, the answers (``answers.json``: per image the class, score,
    level, box and area of each suggestion, no pixels) and the immutable card. While no version was made
@@ -68,18 +68,25 @@ from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
     score_calibration,
 )
-from continuous_learning.ml.detection.detect_choice import (
+from continuous_learning.ml.detection.choice import (
     DINO_ROLE,
     MATCHING,
     DetectChoice,
     choose,
     component_specs,
 )
-from continuous_learning.ml.detection.detect_inputs import cache_inputs, keep_sam_cache
-from continuous_learning.ml.detection.detect_state import to_suggest
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
+from continuous_learning.ml.detection.inputs import cache_inputs, keep_sam_cache
+from continuous_learning.ml.detection.state import to_suggest
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
+from continuous_learning.ml.segmentation.card import segment_card, segment_result
+from continuous_learning.ml.segmentation.derived import (
+    BOXES_FILE,
+    derives,
+    read_source,
+    write_boxes,
+)
 from continuous_learning.ml.segmentation.mask_data import (
     rasterise,
     rasterised,
@@ -87,21 +94,14 @@ from continuous_learning.ml.segmentation.mask_data import (
 from continuous_learning.ml.segmentation.mask_predictions import (
     DEFAULT_REGION_THRESHOLD,
 )
-from continuous_learning.ml.segmentation.region_order import region_order
-from continuous_learning.ml.segmentation.segment_card import segment_card, segment_result
-from continuous_learning.ml.segmentation.segment_derived import (
-    BOXES_FILE,
-    derives,
-    read_source,
-    write_boxes,
-)
-from continuous_learning.ml.segmentation.segment_measure import Reading as MeasureReading
-from continuous_learning.ml.segmentation.segment_measure import (
+from continuous_learning.ml.segmentation.measure import Reading as MeasureReading
+from continuous_learning.ml.segmentation.measure import (
     measure_reference,
     write_matches,
     write_views,
 )
-from continuous_learning.ml.segmentation.segment_state import (
+from continuous_learning.ml.segmentation.region_order import region_order
+from continuous_learning.ml.segmentation.state import (
     BASELINE_FOLDER,
     FINDING,
     MEASURING,

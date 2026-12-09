@@ -29,7 +29,7 @@ from continuous_learning.ml.core.bench import (
     run_interactive_bench,
 )
 from continuous_learning.ml.core.runner import Limits, Outcome
-from continuous_learning.ml.detection.detect_choice import DetectChoice
+from continuous_learning.ml.detection.choice import DetectChoice
 from continuous_learning.ml.envs.devices import DeviceProbe
 
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)

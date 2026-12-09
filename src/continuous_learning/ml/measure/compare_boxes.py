@@ -40,6 +40,16 @@ from continuous_learning.ml.detection.box_matching import (
     interpolated_ap,
     match_dataset,
 )
+from continuous_learning.ml.measure.boxes import (
+    DEFAULT_SCORE_THRESHOLD,
+    SMALL_CLASS,
+    SMALL_TOTAL,
+    SUBSET_CAP,
+    bootstrap_weights,
+    counts_at,
+    evaluation_subset,
+    resampled_ap,
+)
 from continuous_learning.ml.measure.compare import (
     BETTER,
     NO_CLEAR_DIFFERENCE,
@@ -54,16 +64,6 @@ from continuous_learning.ml.measure.measure import (
     estimate,
     interval,
     number,
-)
-from continuous_learning.ml.measure.measure_boxes import (
-    DEFAULT_SCORE_THRESHOLD,
-    SMALL_CLASS,
-    SMALL_TOTAL,
-    SUBSET_CAP,
-    bootstrap_weights,
-    counts_at,
-    evaluation_subset,
-    resampled_ap,
 )
 
 IOU = 0.5

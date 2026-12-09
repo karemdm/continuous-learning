@@ -30,7 +30,8 @@ from continuous_learning.core.errors_labels import (
 )
 from continuous_learning.core.errors_ml import NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.box_review import (
+from continuous_learning.labeling.boxes.boxes import next_id
+from continuous_learning.labeling.boxes.review import (
     ACCEPTED_BATCH,
     BATCH,
     CONFIRMED,
@@ -39,7 +40,6 @@ from continuous_learning.labeling.boxes.box_review import (
     live_guess,
     rejection,
 )
-from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
 from continuous_learning.labeling.review import (
     AnswerBlock,
