@@ -143,7 +143,7 @@ def mcnemar_exact(b_only: int, a_only: int) -> float:
     if total == 0:
         return 1.0
     tail = sum(comb(total, k) for k in range(min(b_only, a_only) + 1))
-    return float(min(1.0, 2.0 * tail / 2**total))
+    return min(1.0, 2 * tail / (1 << total))  # integers divide exactly; a float of 2**total overflows
 
 
 def discordant_pairs(truth: Sequence[str], first: Sequence[str], second: Sequence[str]) -> JsonObject:
