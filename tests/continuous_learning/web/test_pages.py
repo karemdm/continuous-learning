@@ -2546,6 +2546,7 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
     assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2
 
 
+@needs_node
 def test_the_curve_of_two_close_versions_has_whole_examples_and_points_inside_the_plot():
     points = (
         "[{number: 1, family: 'dino', familyName: 'DINOv2', x: 10.8, value: 0.7, low: 0.6, high: 0.8},"  # noqa: E501 (JavaScript)
