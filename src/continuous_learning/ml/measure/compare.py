@@ -30,7 +30,6 @@ import numpy as np
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     RESAMPLES,
@@ -40,6 +39,7 @@ from continuous_learning.ml.measure.measure import (
     interval,
     measure,
 )
+from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers
 
 BETTER = "better"

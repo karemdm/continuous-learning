@@ -7,7 +7,7 @@ from pathlib import Path
 from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
 )
-from continuous_learning.ml.detection.finetune import version_card
+from continuous_learning.ml.versions.models import version_card
 
 BY_PART = "part"  # how the leave-one-out scores were made: what was left out with each Normal image
 

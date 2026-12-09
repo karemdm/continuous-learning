@@ -14,9 +14,9 @@ from continuous_learning.core.errors_ml import ModelInUse, ModelIsCurrent
 from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.detection.finetune import MEASURE, PREDICT, version_card
+from continuous_learning.ml.core.train_run import MEASURE, PREDICT
 from continuous_learning.ml.versions.model_export import EXPORT
-from continuous_learning.ml.versions.models import retire_number, version_dir
+from continuous_learning.ml.versions.models import retire_number, version_card, version_dir
 from continuous_learning.ml.versions.promote import APPLY
 from continuous_learning.ml.versions.versions import read_answers, read_current
 from continuous_learning.projects.project_models import require_type

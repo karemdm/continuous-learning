@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 
@@ -285,3 +286,26 @@ def list_cards(project_dir: Path, annotation_type: str | None = None) -> list[Js
         if annotation_type is None or card.get("type") == annotation_type:
             cards.append(card)
     return cards
+
+
+def version_card(project_dir: Path, annotation_type: str, number: int) -> JsonObject:
+    """Read the card of a version of an annotation type.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        number: the version.
+
+    Returns:
+        The card.
+
+    Raises:
+        ModelNotFound: if the type has no such version (or its card is damaged).
+    """
+    try:
+        card = read_card(project_dir, number)
+    except DamagedFile as error:
+        raise ModelNotFound(number) from error
+    if card.get("type") != annotation_type:
+        raise ModelNotFound(number)
+    return card

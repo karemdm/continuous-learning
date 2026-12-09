@@ -17,8 +17,8 @@ from continuous_learning.ml.detection import detect_measure
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.detection.box_matching import ImageBoxes
-from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.measure.compare_boxes import saved_threshold
+from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers, record_reference_look
 
 

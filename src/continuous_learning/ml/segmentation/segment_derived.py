@@ -20,7 +20,7 @@ from continuous_learning.core.errors_ml import DetectionClassesMissing, Detectio
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.detection.finetune import version_card
+from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers, read_current
 from continuous_learning.projects.project_models import DETECTION, Project, name_key
 
