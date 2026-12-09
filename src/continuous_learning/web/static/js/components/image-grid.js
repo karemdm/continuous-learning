@@ -169,437 +169,522 @@ function buildCell(image, index, classes, shaped) {
  * @returns {Object} the grid: `element`, `reload`, `loadMore`, `setScope`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
  *   `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
-export function createImageGrid({ projectId, scope: initialScope = {}, classes: initialClasses = [], signal, onChange, onOpen }) {
-  let scope = initialScope;
-  const isShaped = () => SHAPE_TYPES.has(scope.type);  // segmentation: the marks say shapes, not boxes
-  /** @type {Object[]} */
-  let images = [];
-  let total = 0;
-  let filter = ALL;
-  const classes = new Map(initialClasses.map((item) => [item.id, item]));
-  let loading = false;
-  let failed = false;
-  let generation = 0;
-  let activeIndex = 0;
-  let anchor = 0;
-  let newFrom = Infinity;
-  const selected = new Set();
-
-  const list = el("ul", { class: "grid", role: "listbox", "aria-multiselectable": "true", "aria-label": t("ui.data.grid.label") });
-  const status = el("p", { class: "muted grid-status", role: "status" });
-  const retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore() });
-  const more = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore() });
-  const sentinel = el("div", { class: "grid-sentinel", "aria-hidden": "true" });
-  const element = el("div", { class: "grid-wrap" }, list, el("div", { class: "grid-foot" }, status, retry, more), sentinel);
-
-  const hasMore = () => images.length < total;
-  const cells = () => list.children;
-  const notify = () =>
-    onChange({ total, loaded: images.length, selected: selected.size, hasMore: hasMore(), loading, failed });
-
-  /**
-   * Repaint the texts of the foot (the buttons and the status line).
-   */
-  const paintFoot = () => {
-    list.setAttribute("aria-label", t("ui.data.grid.label"));
-    more.textContent = t("ui.data.grid.load_more");
-    retry.textContent = t("ui.retry");
-    more.hidden = !hasMore() || loading || failed;
-    retry.hidden = !failed;
-    status.textContent = failed ? t("ui.data.grid.failed") : loading ? t("ui.loading") : "";
-    for (const cell of cells()) {
-      cell.querySelector(".thumb-new")?.replaceChildren(t("ui.data.grid.new"));
-    }
-  };
-
-  /**
-   * Show the selection on the boxes.
-   */
-  const paintSelection = () => {
-    for (const cell of cells()) {
-      cell.setAttribute("aria-selected", String(selected.has(cell.dataset.id)));
-    }
-    notify();
-  };
-
-  /**
-   * Make one box the one the Tab key lands on.
-   * @param {number} index - its position.
-   * @param {boolean} [focus=false] - also move the keyboard focus to it.
-   */
-  const setActive = (index, focus = false) => {
-    const next = Math.max(0, Math.min(index, images.length - 1));
-    cells()[activeIndex]?.setAttribute("tabindex", "-1");
-    activeIndex = next;
-    const cell = cells()[next];
-    if (cell) {
-      cell.setAttribute("tabindex", "0");
-      if (focus) {
-        cell.focus();
-      }
-    }
-  };
-
-  /**
-   * Add images to the end of the grid.
-   * @param {Object[]} page - the images to add.
-   */
-  const append = (page) => {
-    const fragment = document.createDocumentFragment();
-    for (const image of page) {
-      const cell = buildCell(image, images.length, classes, isShaped());
-      cell.setAttribute("aria-selected", String(selected.has(image.id)));
-      if (images.length >= newFrom) {
-        cell.classList.add("is-new");
-        cell.append(el("span", { class: "thumb-new", text: t("ui.data.grid.new") }));
-      }
-      images.push(image);
-      fragment.append(cell);
-    }
-    list.append(fragment);
-    if (cells().length === page.length) {
-      setActive(0);
-    }
-  };
-
-  /**
-   * Ask the server for the next page and add it.
-   * @param {number} [size] - how many images to ask for.
-   * @returns {Promise<boolean>} true when something was added.
-   */
-  async function loadMore(size = PAGE_SIZE) {
-    if (loading || signal.aborted || (images.length > 0 && !hasMore())) {
-      return false;
-    }
-    loading = true;
-    failed = false;
-    paintFoot();
-    notify();
-    const mine = generation;
-    try {
-      const extra = new URLSearchParams(scope).toString();
-      const path = `/api/projects/${projectId}/images?offset=${images.length}&limit=${size}&${filterQuery(filter)}${extra ? `&${extra}` : ""}`;
-      const data = await api(path, { quiet: true });
-      if (mine !== generation || signal.aborted) {
-        return false;
-      }
-      total = data.total;
-      if (data.items.length === 0) {
-        total = images.length;
-      }
-      append(data.items);
-      if (data.items.length > 0) {
-        window.setTimeout(loadIfNear, 0);  // the end may still be near the screen (an observer only fires on a change)
-      }
-      return data.items.length > 0;
-    } catch (error) {
-      if (mine === generation) {
-        failed = true;
-      }
-      return false;
-    } finally {
-      if (mine === generation) {
-        loading = false;
-        paintFoot();
-        notify();
-      }
-    }
-  }
-
-  /**
-   * Load the next page when the end of the grid is near the screen.
-   */
-  function loadIfNear() {
-    if (!loading && !failed && hasMore() && !signal.aborted && sentinel.getBoundingClientRect().top < window.innerHeight + PREFETCH_PX) {
-      loadMore();
-    }
-  }
-
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) {
-      loadIfNear();
-    }
-  }, { rootMargin: `${PREFETCH_PX}px` });
-  observer.observe(sentinel);
+export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen }) {
+  const s = createState(projectId, scope, classes, signal, onChange, onOpen);
+  const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadIfNear(s), { rootMargin: `${PREFETCH_PX}px` });
+  observer.observe(s.sentinel);
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
   // a jump to the very end (End key, dragging the scroll bar) can pass without the observer seeing a change
-  window.addEventListener("scroll", loadIfNear, { passive: true, signal });
-
-  /**
-   * Select a range of images.
-   * @param {number} from - first position.
-   * @param {number} to - last position (may be before `from`).
-   * @param {boolean} keep - keep what is already selected.
-   */
-  const selectRange = (from, to, keep) => {
-    if (!keep) {
-      selected.clear();
-    }
-    for (let i = Math.min(from, to); i <= Math.max(from, to); i += 1) {
-      selected.add(images[i].id);
-    }
-  };
-
-  /**
-   * Toggle one image.
-   * @param {number} index - its position.
-   */
-  const toggle = (index) => {
-    const id = images[index].id;
-    if (selected.has(id)) {
-      selected.delete(id);
-    } else {
-      selected.add(id);
-    }
-    anchor = index;
-  };
-
-  list.addEventListener("click", (event) => {
-    const cell = event.target.closest(".thumb");
-    if (!cell || event.detail > 1) {  // the second click of a double click only opens the image
-      return;
-    }
-    const index = Number(cell.dataset.index);
-    const onCheck = event.target.closest(".thumb-check") !== null;
-    if (event.shiftKey) {
-      selectRange(anchor, index, event.ctrlKey || event.metaKey);
-    } else if (event.ctrlKey || event.metaKey || onCheck) {
-      toggle(index);
-    } else if (selected.size === 1 && selected.has(images[index].id)) {
-      selected.clear();
-      anchor = index;
-    } else {
-      selected.clear();
-      toggle(index);
-    }
-    setActive(index);
-    paintSelection();
-  });
-  list.addEventListener("dblclick", (event) => {
-    const cell = event.target.closest(".thumb");
-    if (cell) {
-      onOpen(Number(cell.dataset.index));
-    }
-  });
-  list.addEventListener("focusin", (event) => {
-    const cell = event.target.closest(".thumb");
-    if (cell && Number(cell.dataset.index) !== activeIndex) {
-      setActive(Number(cell.dataset.index));
-    }
-  });
-
-  /**
-   * Count the boxes in a row (the browser resolves the columns of the CSS grid).
-   * @returns {number} the columns, at least 1.
-   */
-  const columns = () => Math.max(1, getComputedStyle(list).gridTemplateColumns.split(" ").length);
-
-  list.addEventListener("keydown", async (event) => {
-    const cell = event.target.closest(".thumb");
-    if (!cell || images.length === 0) {
-      return;
-    }
-    const index = Number(cell.dataset.index);
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns(), ArrowDown: columns(), PageUp: -columns() * 4, PageDown: columns() * 4 }[event.key];
-    let target = null;
-    if (step !== undefined) {
-      target = index + step;
-    } else if (event.key === "Home") {
-      target = 0;
-    } else if (event.key === "End") {
-      target = images.length - 1;
-    }
-    if (target !== null) {
-      event.preventDefault();
-      if (target >= images.length && hasMore()) {
-        await loadMore();
-      }
-      target = Math.max(0, Math.min(target, images.length - 1));
-      if (event.shiftKey) {
-        selectRange(anchor, target, false);
-        paintSelection();
-      }
-      setActive(target, true);
-    } else if (event.key === " ") {
-      event.preventDefault();
-      if (event.shiftKey) {
-        selectRange(anchor, index, true);
-      } else {
-        toggle(index);
-      }
-      paintSelection();
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      onOpen(index);
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
-      event.preventDefault();
-      selectEverything();
-    } else if (event.key === "Escape" && selected.size > 0) {
-      selected.clear();
-      paintSelection();
-    }
-  });
-
-  /**
-   * Select every loaded image.
-   */
-  function selectEverything() {
-    selectRange(0, images.length - 1, false);
-    paintSelection();
-  }
-
+  window.addEventListener("scroll", () => loadIfNear(s), { passive: true, signal });
+  s.list.addEventListener("click", (event) => onGridClick(s, event));
+  s.list.addEventListener("dblclick", (event) => onGridDoubleClick(s, event));
+  s.list.addEventListener("focusin", (event) => onGridFocus(s, event));
+  s.list.addEventListener("keydown", (event) => onGridKey(s, event));
   return {
-    element,
-    /**
-     * The grid state, for the page.
-     * @returns {{total: number, loaded: number, selected: number, hasMore: boolean, loading: boolean, failed: boolean}} the same as `onChange` gets.
-     */
-    state: () => ({ total, loaded: images.length, selected: selected.size, hasMore: hasMore(), loading, failed }),
-    /**
-     * Start again from the first page.
-     * @param {{kind: string, classIds: string[]}} [state] - the filter (default: the current one).
-     * @param {number} [fromIndex=Infinity] - images from this position on are marked as new.
-     * @returns {Promise<void>} resolves when the first page is shown (or failed).
-     */
-    async reload(state = filter, fromIndex = Infinity) {
-      generation += 1;
-      filter = state;
-      images = [];
-      total = 0;
-      activeIndex = 0;
-      anchor = 0;
-      newFrom = fromIndex;
-      loading = false;
-      failed = false;
-      selected.clear();
-      list.replaceChildren();
-      await loadMore();
-    },
-    loadMore,
-    /**
-     * Narrow the grid to a part of the project (a task or a job) and start again.
-     * @param {Object<string, string>} next - extra query parameters of the images list.
-     * @returns {Promise<void>} resolves when the first page is shown (or failed).
-     */
-    setScope(next) {
-      scope = next;
-      return this.reload(filter);
-    },
-    /**
-     * Mark the images from a position on as new; with `scroll`, load until the first of them is on the page.
-     * @param {number} index - the position of the first new image.
-     * @param {boolean} scroll - scroll it into view and focus it.
-     * @returns {Promise<void>} resolves when done.
-     */
-    async markNew(index, scroll) {
-      newFrom = index;
-      while (scroll && images.length <= index && hasMore() && !failed) {
-        if (!(await loadMore(REVEAL_PAGE_SIZE))) {
-          break;
-        }
-      }
-      for (const cell of cells()) {
-        if (Number(cell.dataset.index) >= index && !cell.classList.contains("is-new")) {
-          cell.classList.add("is-new");
-          cell.append(el("span", { class: "thumb-new", text: t("ui.data.grid.new") }));
-        }
-      }
-      const first = cells()[index];
-      if (scroll && first) {
-        first.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
-        setActive(index, true);
-      }
-    },
-    selectedIds: () => [...selected],
-    selectedImages: () => images.filter((image) => selected.has(image.id)),
-    /**
-     * Show a new label on images (after a batch label), without asking the server again.
-     * @param {string[]} ids - the image ids.
-     * @param {{class_id: string, source: string, rev: number}|null} label - the label, or null for none.
-     */
-    setLabels(ids, label) {
-      const wanted = new Set(ids);
-      images.forEach((image, index) => {
-        if (wanted.has(image.id)) {
-          image.label = label;
-          if (label && image.reference) {
-            image.reference = { ...image.reference, seen: true };  // a person labelled it: it left the evaluation
-          }
-          paintClass(cells()[index], image, classes, isShaped());
-        }
-      });
-    },
-    /**
-     * Give the grid the classes of the project again (after an import created some). The chips are drawn the next time
-     * the images are loaded.
-     * @param {Array<{id: string, name: string, color: string}>} next - the classes.
-     */
-    setClasses(next) {
-      classes.clear();
-      for (const item of next) {
-        classes.set(item.id, item);
-      }
-    },
-    selectAll: selectEverything,
-    /**
-     * Clear the selection.
-     */
-    clearSelection() {
-      selected.clear();
-      paintSelection();
-    },
-    /**
-     * Take images out of the grid (after they were removed from the project).
-     * @param {string[]} ids - the ids removed.
-     */
-    removeIds(ids) {
-      const gone = new Set(ids);
-      images = images.filter((image) => !gone.has(image.id));
-      total = Math.max(images.length, total - gone.size);
-      for (const id of gone) {
-        selected.delete(id);
-      }
-      list.replaceChildren();
-      const kept = images;
-      images = [];
-      append(kept);
-      activeIndex = Math.min(activeIndex, Math.max(0, images.length - 1));
-      setActive(activeIndex);
-      paintFoot();
-      notify();
-      if (hasMore() && images.length < PAGE_SIZE / 2) {
-        loadMore();
-      }
-    },
-    imageAt: (index) => images[index] ?? null,
-    activeIndex: () => activeIndex,
-    /**
-     * Put the keyboard focus on an image.
-     * @param {number} index - its position.
-     */
-    focusIndex(index) {
-      setActive(index, true);
-      cells()[index]?.scrollIntoView({ block: "nearest" });
-    },
-    /**
-     * Set the size of the boxes.
-     * @param {number} rem - the minimum width of a box in rem.
-     */
-    setSize(rem) {
-      list.style.setProperty("--thumb", `${rem}rem`);
-      list.classList.toggle("is-small", rem <= SMALL_REM);  // the small size carries no marks
-    },
-    /**
-     * Write the texts again (after a language change): the foot, and the texts of every loaded box (its class
-     * chip, reference badge and suggestion), drawn from the images in the same order as the boxes.
-     */
-    refresh() {
-      paintFoot();
-      images.forEach((image, index) => {
-        if (cells()[index]) {
-          paintClass(cells()[index], image, classes, isShaped());
-        }
-      });
-    },
+    element: s.element,
+    state: () => gridState(s),
+    reload: (state = s.filter, fromIndex = Infinity) => reload(s, state, fromIndex),
+    loadMore: (size = PAGE_SIZE) => loadMore(s, size),
+    setScope: (next) => setScope(s, next),
+    markNew: (index, scroll) => markNew(s, index, scroll),
+    selectedIds: () => [...s.selected],
+    selectedImages: () => s.images.filter((image) => s.selected.has(image.id)),
+    setLabels: (ids, label) => setLabels(s, ids, label),
+    setClasses: (next) => setClasses(s, next),
+    selectAll: () => selectEverything(s),
+    clearSelection: () => clearSelection(s),
+    removeIds: (ids) => removeIds(s, ids),
+    imageAt: (index) => s.images[index] ?? null,
+    activeIndex: () => s.activeIndex,
+    focusIndex: (index) => focusIndex(s, index),
+    setSize: (rem) => setSize(s, rem),
+    refresh: () => refresh(s),
   };
+}
+
+/**
+ * Make the state of the grid and its elements.
+ * @param {string} projectId - the project whose images are shown.
+ * @param {Object<string, string>} scope - extra query parameters of the images list.
+ * @param {Array<{id: string, name: string, color: string}>} classes - its classes.
+ * @param {AbortSignal} signal - aborting it stops the loading and the observer.
+ * @param {Function} onChange - called when the numbers change.
+ * @param {Function} onOpen - called with the index of an image to show large.
+ * @returns {Object} the state: `newFrom` is the first position marked as new and `anchor` the start of a Shift range.
+ */
+function createState(projectId, scope, classes, signal, onChange, onOpen) {
+  const s = { projectId, scope, signal, onChange, onOpen, classes: new Map(classes.map((item) => [item.id, item])), selected: new Set() };
+  Object.assign(s, { images: [], total: 0, filter: ALL, loading: false, failed: false, generation: 0, activeIndex: 0, anchor: 0, newFrom: Infinity });
+  s.list = el("ul", { class: "grid", role: "listbox", "aria-multiselectable": "true", "aria-label": t("ui.data.grid.label") });
+  s.status = el("p", { class: "muted grid-status", role: "status" });
+  s.retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore(s) });
+  s.more = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore(s) });
+  s.sentinel = el("div", { class: "grid-sentinel", "aria-hidden": "true" });
+  s.element = el("div", { class: "grid-wrap" }, s.list, el("div", { class: "grid-foot" }, s.status, s.retry, s.more), s.sentinel);
+  return s;
+}
+
+/**
+ * Tell whether the server has more images than are loaded.
+ * @param {Object} s - the state of the grid.
+ * @returns {boolean} true when there is more to load.
+ */
+function hasMore(s) {
+  return s.images.length < s.total;
+}
+
+/**
+ * Give the grid state, for the page.
+ * @param {Object} s - the state of the grid.
+ * @returns {{total: number, loaded: number, selected: number, hasMore: boolean, loading: boolean, failed: boolean}} the same as `onChange` gets.
+ */
+function gridState(s) {
+  return { total: s.total, loaded: s.images.length, selected: s.selected.size, hasMore: hasMore(s), loading: s.loading, failed: s.failed };
+}
+
+/**
+ * Tell the page that the grid changed.
+ * @param {Object} s - the state of the grid.
+ */
+function notify(s) {
+  s.onChange(gridState(s));
+}
+
+/**
+ * Repaint the texts of the foot (the buttons and the status line).
+ * @param {Object} s - the state of the grid.
+ */
+function paintFoot(s) {
+  s.list.setAttribute("aria-label", t("ui.data.grid.label"));
+  s.more.textContent = t("ui.data.grid.load_more");
+  s.retry.textContent = t("ui.retry");
+  s.more.hidden = !hasMore(s) || s.loading || s.failed;
+  s.retry.hidden = !s.failed;
+  s.status.textContent = s.failed ? t("ui.data.grid.failed") : s.loading ? t("ui.loading") : "";
+  for (const cell of s.list.children) {
+    cell.querySelector(".thumb-new")?.replaceChildren(t("ui.data.grid.new"));
+  }
+}
+
+/**
+ * Show the selection on the boxes.
+ * @param {Object} s - the state of the grid.
+ */
+function paintSelection(s) {
+  for (const cell of s.list.children) {
+    cell.setAttribute("aria-selected", String(s.selected.has(cell.dataset.id)));
+  }
+  notify(s);
+}
+
+/**
+ * Make one box the one the Tab key lands on.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - its position.
+ * @param {boolean} [focus=false] - also move the keyboard focus to it.
+ */
+function setActive(s, index, focus = false) {
+  const next = Math.max(0, Math.min(index, s.images.length - 1));
+  s.list.children[s.activeIndex]?.setAttribute("tabindex", "-1");
+  s.activeIndex = next;
+  const cell = s.list.children[next];
+  if (cell) {
+    cell.setAttribute("tabindex", "0");
+    if (focus) {
+      cell.focus();
+    }
+  }
+}
+
+/**
+ * Mark a box as new.
+ * @param {HTMLElement} cell - the box.
+ */
+function markCell(cell) {
+  cell.classList.add("is-new");
+  cell.append(el("span", { class: "thumb-new", text: t("ui.data.grid.new") }));
+}
+
+/**
+ * Add images to the end of the grid.
+ * @param {Object} s - the state of the grid.
+ * @param {Object[]} page - the images to add.
+ */
+function append(s, page) {
+  const fragment = document.createDocumentFragment();
+  for (const image of page) {
+    const cell = buildCell(image, s.images.length, s.classes, SHAPE_TYPES.has(s.scope.type));
+    cell.setAttribute("aria-selected", String(s.selected.has(image.id)));
+    if (s.images.length >= s.newFrom) {
+      markCell(cell);
+    }
+    s.images.push(image);
+    fragment.append(cell);
+  }
+  s.list.append(fragment);
+  if (s.list.children.length === page.length) {
+    setActive(s, 0);
+  }
+}
+
+/**
+ * Ask the server for the next page and add it.
+ * @param {Object} s - the state of the grid.
+ * @param {number} [size] - how many images to ask for.
+ * @returns {Promise<boolean>} true when something was added.
+ */
+async function loadMore(s, size = PAGE_SIZE) {
+  if (s.loading || s.signal.aborted || (s.images.length > 0 && !hasMore(s))) {
+    return false;
+  }
+  s.loading = true;
+  s.failed = false;
+  paintFoot(s);
+  notify(s);
+  const mine = s.generation;
+  try {
+    const extra = new URLSearchParams(s.scope).toString();
+    const path = `/api/projects/${s.projectId}/images?offset=${s.images.length}&limit=${size}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+    const data = await api(path, { quiet: true });
+    if (mine !== s.generation || s.signal.aborted) {
+      return false;
+    }
+    s.total = data.items.length === 0 ? s.images.length : data.total;
+    append(s, data.items);
+    if (data.items.length > 0) {
+      window.setTimeout(() => loadIfNear(s), 0);  // the end may still be near the screen (an observer only fires on a change)
+    }
+    return data.items.length > 0;
+  } catch (error) {
+    if (mine === s.generation) {
+      s.failed = true;
+    }
+    return false;
+  } finally {
+    if (mine === s.generation) {
+      s.loading = false;
+      paintFoot(s);
+      notify(s);
+    }
+  }
+}
+
+/**
+ * Load the next page when the end of the grid is near the screen.
+ * @param {Object} s - the state of the grid.
+ */
+function loadIfNear(s) {
+  if (!s.loading && !s.failed && hasMore(s) && !s.signal.aborted && s.sentinel.getBoundingClientRect().top < window.innerHeight + PREFETCH_PX) {
+    loadMore(s);
+  }
+}
+
+/**
+ * Select a range of images.
+ * @param {Object} s - the state of the grid.
+ * @param {number} from - first position.
+ * @param {number} to - last position (may be before `from`).
+ * @param {boolean} keep - keep what is already selected.
+ */
+function selectRange(s, from, to, keep) {
+  if (!keep) {
+    s.selected.clear();
+  }
+  for (let i = Math.min(from, to); i <= Math.max(from, to); i += 1) {
+    s.selected.add(s.images[i].id);
+  }
+}
+
+/**
+ * Toggle one image.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - its position.
+ */
+function toggle(s, index) {
+  const id = s.images[index].id;
+  if (s.selected.has(id)) {
+    s.selected.delete(id);
+  } else {
+    s.selected.add(id);
+  }
+  s.anchor = index;
+}
+
+/**
+ * Select every loaded image.
+ * @param {Object} s - the state of the grid.
+ */
+function selectEverything(s) {
+  selectRange(s, 0, s.images.length - 1, false);
+  paintSelection(s);
+}
+
+/**
+ * Clear the selection.
+ * @param {Object} s - the state of the grid.
+ */
+function clearSelection(s) {
+  s.selected.clear();
+  paintSelection(s);
+}
+
+/**
+ * Select on a click: alone, with Ctrl (toggle) or with Shift (range).
+ * @param {Object} s - the state of the grid.
+ * @param {MouseEvent} event - the click.
+ */
+function onGridClick(s, event) {
+  const cell = event.target.closest(".thumb");
+  if (!cell || event.detail > 1) {  // the second click of a double click only opens the image
+    return;
+  }
+  const index = Number(cell.dataset.index);
+  const onCheck = event.target.closest(".thumb-check") !== null;
+  if (event.shiftKey) {
+    selectRange(s, s.anchor, index, event.ctrlKey || event.metaKey);
+  } else if (event.ctrlKey || event.metaKey || onCheck) {
+    toggle(s, index);
+  } else if (s.selected.size === 1 && s.selected.has(s.images[index].id)) {
+    s.selected.clear();
+    s.anchor = index;
+  } else {
+    s.selected.clear();
+    toggle(s, index);
+  }
+  setActive(s, index);
+  paintSelection(s);
+}
+
+/**
+ * Open the image of a double-clicked box.
+ * @param {Object} s - the state of the grid.
+ * @param {MouseEvent} event - the double click.
+ */
+function onGridDoubleClick(s, event) {
+  const cell = event.target.closest(".thumb");
+  if (cell) {
+    s.onOpen(Number(cell.dataset.index));
+  }
+}
+
+/**
+ * Make a box that took the focus the one the Tab key lands on.
+ * @param {Object} s - the state of the grid.
+ * @param {FocusEvent} event - the focus.
+ */
+function onGridFocus(s, event) {
+  const cell = event.target.closest(".thumb");
+  if (cell && Number(cell.dataset.index) !== s.activeIndex) {
+    setActive(s, Number(cell.dataset.index));
+  }
+}
+
+/**
+ * Find where a moving key goes.
+ * @param {Object} s - the state of the grid.
+ * @param {string} key - the key.
+ * @param {number} index - the position of the focused box.
+ * @returns {number|null} the target position (maybe out of range), or null for a key that does not move.
+ */
+function keyTarget(s, key, index) {
+  const columns = Math.max(1, getComputedStyle(s.list).gridTemplateColumns.split(" ").length);  // as the browser resolves the CSS grid
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns, PageUp: -columns * 4, PageDown: columns * 4 }[key];
+  if (step !== undefined) {
+    return index + step;
+  }
+  return key === "Home" ? 0 : key === "End" ? s.images.length - 1 : null;
+}
+
+/**
+ * Move the focus to a position, loading the next page past the end and extending the selection with Shift.
+ * @param {Object} s - the state of the grid.
+ * @param {number} target - the position.
+ * @param {boolean} shift - Shift is held.
+ */
+async function moveTo(s, target, shift) {
+  if (target >= s.images.length && hasMore(s)) {
+    await loadMore(s);
+  }
+  const at = Math.max(0, Math.min(target, s.images.length - 1));
+  if (shift) {
+    selectRange(s, s.anchor, at, false);
+    paintSelection(s);
+  }
+  setActive(s, at, true);
+}
+
+/**
+ * Move, select and open with the keyboard.
+ * @param {Object} s - the state of the grid.
+ * @param {KeyboardEvent} event - the key.
+ */
+async function onGridKey(s, event) {
+  const cell = event.target.closest(".thumb");
+  if (!cell || s.images.length === 0) {
+    return;
+  }
+  const index = Number(cell.dataset.index);
+  const target = keyTarget(s, event.key, index);
+  if (target !== null) {
+    event.preventDefault();
+    await moveTo(s, target, event.shiftKey);
+  } else if (event.key === " ") {
+    event.preventDefault();
+    if (event.shiftKey) {
+      selectRange(s, s.anchor, index, true);
+    } else {
+      toggle(s, index);
+    }
+    paintSelection(s);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    s.onOpen(index);
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+    event.preventDefault();
+    selectEverything(s);
+  } else if (event.key === "Escape" && s.selected.size > 0) {
+    clearSelection(s);
+  }
+}
+
+/**
+ * Start again from the first page.
+ * @param {Object} s - the state of the grid.
+ * @param {{kind: string, classIds: string[]}} state - the filter.
+ * @param {number} fromIndex - images from this position on are marked as new.
+ * @returns {Promise<void>} resolves when the first page is shown (or failed).
+ */
+async function reload(s, state, fromIndex) {
+  s.generation += 1;
+  Object.assign(s, { filter: state, images: [], total: 0, activeIndex: 0, anchor: 0, newFrom: fromIndex, loading: false, failed: false });
+  s.selected.clear();
+  s.list.replaceChildren();
+  await loadMore(s);
+}
+
+/**
+ * Narrow the grid to a part of the project (a task or a job) and start again.
+ * @param {Object} s - the state of the grid.
+ * @param {Object<string, string>} next - extra query parameters of the images list.
+ * @returns {Promise<void>} resolves when the first page is shown (or failed).
+ */
+function setScope(s, next) {
+  s.scope = next;
+  return reload(s, s.filter, Infinity);
+}
+
+/**
+ * Mark the images from a position on as new; with `scroll`, load until the first of them is on the page.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position of the first new image.
+ * @param {boolean} scroll - scroll it into view and focus it.
+ * @returns {Promise<void>} resolves when done.
+ */
+async function markNew(s, index, scroll) {
+  s.newFrom = index;
+  while (scroll && s.images.length <= index && hasMore(s) && !s.failed) {
+    if (!(await loadMore(s, REVEAL_PAGE_SIZE))) {
+      break;
+    }
+  }
+  for (const cell of s.list.children) {
+    if (Number(cell.dataset.index) >= index && !cell.classList.contains("is-new")) {
+      markCell(cell);
+    }
+  }
+  const first = s.list.children[index];
+  if (scroll && first) {
+    first.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+    setActive(s, index, true);
+  }
+}
+
+/**
+ * Show a new label on images (after a batch label), without asking the server again.
+ * @param {Object} s - the state of the grid.
+ * @param {string[]} ids - the image ids.
+ * @param {{class_id: string, source: string, rev: number}|null} label - the label, or null for none.
+ */
+function setLabels(s, ids, label) {
+  const wanted = new Set(ids);
+  s.images.forEach((image, index) => {
+    if (wanted.has(image.id)) {
+      image.label = label;
+      if (label && image.reference) {
+        image.reference = { ...image.reference, seen: true };  // a person labelled it: it left the evaluation
+      }
+      paintClass(s.list.children[index], image, s.classes, SHAPE_TYPES.has(s.scope.type));
+    }
+  });
+}
+
+/**
+ * Give the grid the classes of the project again (after an import created some). The chips are drawn the next time
+ * the images are loaded.
+ * @param {Object} s - the state of the grid.
+ * @param {Array<{id: string, name: string, color: string}>} next - the classes.
+ */
+function setClasses(s, next) {
+  s.classes.clear();
+  for (const item of next) {
+    s.classes.set(item.id, item);
+  }
+}
+
+/**
+ * Take images out of the grid (after they were removed from the project).
+ * @param {Object} s - the state of the grid.
+ * @param {string[]} ids - the ids removed.
+ */
+function removeIds(s, ids) {
+  const gone = new Set(ids);
+  const kept = s.images.filter((image) => !gone.has(image.id));
+  s.total = Math.max(kept.length, s.total - gone.size);
+  for (const id of gone) {
+    s.selected.delete(id);
+  }
+  s.list.replaceChildren();
+  s.images = [];
+  append(s, kept);
+  s.activeIndex = Math.min(s.activeIndex, Math.max(0, s.images.length - 1));
+  setActive(s, s.activeIndex);
+  paintFoot(s);
+  notify(s);
+  if (hasMore(s) && s.images.length < PAGE_SIZE / 2) {
+    loadMore(s);
+  }
+}
+
+/**
+ * Put the keyboard focus on an image.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - its position.
+ */
+function focusIndex(s, index) {
+  setActive(s, index, true);
+  s.list.children[index]?.scrollIntoView({ block: "nearest" });
+}
+
+/**
+ * Set the size of the boxes.
+ * @param {Object} s - the state of the grid.
+ * @param {number} rem - the minimum width of a box in rem.
+ */
+function setSize(s, rem) {
+  s.list.style.setProperty("--thumb", `${rem}rem`);
+  s.list.classList.toggle("is-small", rem <= SMALL_REM);  // the small size carries no marks
+}
+
+/**
+ * Write the texts again (after a language change): the foot, and the texts of every loaded box (its class
+ * chip, reference badge and suggestion), drawn from the images in the same order as the boxes.
+ * @param {Object} s - the state of the grid.
+ */
+function refresh(s) {
+  paintFoot(s);
+  s.images.forEach((image, index) => {
+    if (s.list.children[index]) {
+      paintClass(s.list.children[index], image, s.classes, SHAPE_TYPES.has(s.scope.type));
+    }
+  });
 }

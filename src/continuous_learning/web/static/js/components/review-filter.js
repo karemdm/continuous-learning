@@ -69,433 +69,512 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
  *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
 export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null }) {
-  /** @type {ReviewState} */
-  let state = { segment: "to_label", level: null, includeReference: false, status: null, order: "default" };
-  /** The segment (with its level and state) the person was on before "Show everything": the button goes back to it. */
-  let beforeEverything = { segment: "to_label", level: null, status: null };
-  /** False when the list asked for the most useful order and the version shown kept none (null: not known). */
-  let orderReady = null;
-  let counts = null;
-  let model = null;
-  let hasModel = true;
-  let announced = null;
-  /** The newer version that wrote other suggestions (the line offers Show), or null. */
-  let newer = null;
-  /** "idle", "showing" (Show pressed, the list is loading) or "failed". */
-  let showState = "idle";
-  /** The version just shown with Show: the line says so to a screen reader once. */
-  let justShown = null;
-  const segments = el("div", { class: "segmented review-segments", role: "radiogroup" });
+  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn });
+  buildElements(s);
+  s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
+  s.segments.addEventListener("keydown", (event) => onSegmentKey(s, event));
+  paint(s);
+  return {
+    element: s.element,
+    set: (next) => setState(s, next),
+    state: () => ({ ...s.state }),
+    setCounts: (next, current = null) => setCounts(s, next, current),
+    setModel: (on) => setModel(s, on),
+    setNewer: (next) => setNewer(s, next),
+    setOrderReady: (ready) => setOrderReady(s, ready),
+    newer: () => s.newer,
+    show: () => show(s),
+    refresh: () => paint(s),
+  };
+}
+
+/**
+ * Make the state of the filter.
+ * @param {Object} options - the options of `createReviewFilter`.
+ * @returns {Object} the state: `state` is the `ReviewState`; `beforeEverything` the segment (with its level and state)
+ *   the person was on before "Show everything" (the button goes back to it); `orderReady` false when the list asked
+ *   for the most useful order and the version shown kept none (null: not known); `newer` the newer version that wrote
+ *   other suggestions (the line offers Show), or null; `showState` "idle", "showing" (Show pressed, the list is
+ *   loading) or "failed"; `justShown` the version just shown with Show (the line says so to a screen reader once);
+ *   `helpOpen` true while the person has the explanation of the orders open.
+ */
+function createState(options) {
+  return {
+    ...options,
+    state: { segment: "to_label", level: null, includeReference: false, status: null, order: "default" },
+    beforeEverything: { segment: "to_label", level: null, status: null },
+    orderReady: null,
+    counts: null,
+    model: null,
+    hasModel: true,
+    announced: null,
+    newer: null,
+    showState: "idle",
+    justShown: null,
+    helpOpen: false,
+  };
+}
+
+/**
+ * Build the elements of the filter into its state.
+ * @param {Object} s - the state of the filter.
+ */
+function buildElements(s) {
+  s.segments = el("div", { class: "segmented review-segments", role: "radiogroup" });
   // the reason "Suggestions to review" is off, in view (a title does not show on a phone or to the keyboard)
-  const learnText = el("span");
-  const learnLink = onLearn ? el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => onLearn() }) : null;
-  const learnNote = el("p", { class: "muted review-learn-first", id: "review-learn-first" }, learnText, " ", learnLink);
-  const levels = el("div", { class: "review-levels", role: "group" });
-  const statuses = el("div", { class: "review-statuses", role: "group" });
-  const statusNote = el("p", { class: "muted review-status-note" });
-  const noteText = el("span");
-  const noteClose = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => dismissNote() });
-  statusNote.append(noteText, " ", noteClose);
-  const include = el("input", { type: "checkbox", class: "review-include-box" });
-  const includeText = el("span");
-  const includeHelp = el("span", { class: "muted review-include-help sr-only" });
-  const includeRow = el("label", { class: "check review-include" }, include, includeText, includeHelp);
-  const source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  const everything = onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => toggleEverything() }) : null;
-  const live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(orderSelect.value) });
-  const orderLabel = el("label", { class: "review-order-label", for: "review-order" });
-  const orderInfo = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm review-order-info", "aria-controls": "review-order-help", "aria-expanded": "false", onclick: () => toggleOrderHelp() }, icon("help"));
-  const orderBox = el("div", { class: "review-order" }, orderLabel, orderSelect, orderInfo);
-  const orderHelp = el("div", { class: "muted review-order-help", id: "review-order-help" });
-  /** True while the person has the explanation of the orders open (the button next to the menu). */
-  let helpOpen = false;
+  s.learnText = el("span");
+  s.learnLink = s.onLearn ? el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => s.onLearn() }) : null;
+  s.learnNote = el("p", { class: "muted review-learn-first", id: "review-learn-first" }, s.learnText, " ", s.learnLink);
+  s.levels = el("div", { class: "review-levels", role: "group" });
+  s.statuses = el("div", { class: "review-statuses", role: "group" });
+  s.noteText = el("span");
+  s.noteClose = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => dismissNote(s) });
+  s.statusNote = el("p", { class: "muted review-status-note" }, s.noteText, " ", s.noteClose);
+  s.include = el("input", { type: "checkbox", class: "review-include-box" });
+  s.includeText = el("span");
+  s.includeHelp = el("span", { class: "muted review-include-help sr-only" });
+  s.includeRow = el("label", { class: "check review-include" }, s.include, s.includeText, s.includeHelp);
+  s.source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
+  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => toggleEverything(s) }) : null;
+  s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
+  s.orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(s, s.orderSelect.value) });
+  s.orderLabel = el("label", { class: "review-order-label", for: "review-order" });
+  s.orderInfo = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm review-order-info", "aria-controls": "review-order-help", "aria-expanded": "false", onclick: () => toggleOrderHelp(s) }, icon("help"));
+  s.orderBox = el("div", { class: "review-order" }, s.orderLabel, s.orderSelect, s.orderInfo);
+  s.orderHelp = el("div", { class: "muted review-order-help", id: "review-order-help" });
   // one row from 1280 px (the two rows are dissolved by the CSS), two on narrow screens: the segments with the order,
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered
-  const lower = el("div", { class: "review-row review-row-lower" }, levels, statuses);
-  const element = el("div", { class: "review-filter" }, el("div", { class: "review-row review-row-upper" }, segments, orderBox, includeRow, everything), learnNote, lower, statusNote, orderHelp, source, live);
+  const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
+  const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses);
+  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.statusNote, s.orderHelp, s.source, s.live);
+}
 
-  /**
-   * Apply a change the person made.
-   * @param {Partial<ReviewState>} next - what changes.
-   */
-  function change(next) {
-    state = { ...state, ...next };
-    paint();
-    onChange({ ...state });
+/**
+ * Apply a change the person made.
+ * @param {Object} s - the state of the filter.
+ * @param {Partial<ReviewState>} next - what changes.
+ */
+function change(s, next) {
+  s.state = { ...s.state, ...next };
+  paint(s);
+  s.onChange({ ...s.state });
+}
+
+/**
+ * Show a state without calling `onChange`.
+ * @param {Object} s - the state of the filter.
+ * @param {ReviewState} next - the state.
+ */
+function setState(s, next) {
+  s.state = { ...s.state, ...next };
+  paint(s);
+}
+
+/**
+ * "Show everything" is a switch: pressed again, it goes back to the segment the person came from.
+ * @param {Object} s - the state of the filter.
+ */
+function toggleEverything(s) {
+  if (s.state.segment === null) {
+    change(s, { ...s.beforeEverything });
+    return;
   }
+  s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status };
+  s.onEverything();
+}
 
-  /**
-   * "Show everything" is a switch: pressed again, it goes back to the segment the person came from.
-   */
-  function toggleEverything() {
-    if (state.segment === null) {
-      change({ ...beforeEverything });
-      return;
-    }
-    beforeEverything = { segment: state.segment, level: state.level, status: state.status };
-    onEverything();
+/**
+ * Change the order of the list (the menu Order) and say so to a screen reader.
+ * @param {Object} s - the state of the filter.
+ * @param {string} order - "default" or "useful".
+ */
+function chooseOrder(s, order) {
+  s.orderReady = null;
+  change(s, { order });
+  s.live.textContent = t(order === "useful" ? "ui.review.order.announce_useful" : "ui.review.order.announce_default");
+}
+
+/**
+ * Open or close the explanation of the two orders (it is closed until the person asks, so the filter stays small).
+ * @param {Object} s - the state of the filter.
+ */
+function toggleOrderHelp(s) {
+  s.helpOpen = !s.helpOpen;
+  paintOrder(s);
+}
+
+/**
+ * Draw the menu Order, its explanation button and the explanation (one sentence per option, in words).
+ * @param {Object} s - the state of the filter.
+ */
+function paintOrder(s) {
+  const shown = s.ordering && ORDERED_SEGMENTS.includes(s.state.segment);
+  s.orderBox.hidden = !shown;
+  const notReady = s.orderReady === false && s.state.order === "useful";
+  s.orderHelp.hidden = !shown || !(s.helpOpen || notReady);
+  s.orderInfo.setAttribute("aria-expanded", String(s.helpOpen));
+  if (!shown) {
+    return;
   }
-
-  /**
-   * Change the order of the list (the menu Order) and say so to a screen reader.
-   * @param {string} order - "default" or "useful".
-   */
-  function chooseOrder(order) {
-    orderReady = null;
-    change({ order });
-    live.textContent = t(order === "useful" ? "ui.review.order.announce_useful" : "ui.review.order.announce_default");
+  const label = t("ui.review.order.info");
+  s.orderInfo.setAttribute("aria-label", label);
+  s.orderInfo.title = label;
+  s.orderLabel.textContent = t("ui.review.order.label");
+  s.orderSelect.replaceChildren(
+    ...ORDERS.map((order) => el("option", { value: order, text: t(`ui.review.order.${order === "useful" ? "useful" : s.state.segment}`) })),
+  );
+  s.orderSelect.value = s.state.order;
+  const usual = s.state.segment === "to_label" ? "to_label" : "review";
+  const lines = [el("p", {}, t(`ui.review.order.help_${usual}`)), el("p", {}, t("ui.review.order.help_useful"))];
+  if (notReady) {
+    lines.push(el("p", {}, t("ui.review.order.not_ready")));
   }
-
-  /**
-   * Open or close the explanation of the two orders (it is closed until the person asks, so the filter stays small).
-   */
-  function toggleOrderHelp() {
-    helpOpen = !helpOpen;
-    paintOrder();
+  s.orderHelp.replaceChildren(...lines);
+  for (const option of s.orderSelect.options) {
+    option.title = t(`ui.review.order.help_${option.value === "useful" ? "useful" : usual}`);
   }
+}
 
-  /**
-   * Draw the menu Order, its explanation button and the explanation (one sentence per option, in words).
-   */
-  function paintOrder() {
-    const shown = ordering && ORDERED_SEGMENTS.includes(state.segment);
-    orderBox.hidden = !shown;
-    const notReady = orderReady === false && state.order === "useful";
-    orderHelp.hidden = !shown || !(helpOpen || notReady);
-    orderInfo.setAttribute("aria-expanded", String(helpOpen));
-    if (!shown) {
-      return;
-    }
-    const label = t("ui.review.order.info");
-    orderInfo.setAttribute("aria-label", label);
-    orderInfo.title = label;
-    orderLabel.textContent = t("ui.review.order.label");
-    orderSelect.replaceChildren(
-      ...ORDERS.map((order) => el("option", { value: order, text: t(`ui.review.order.${order === "useful" ? "useful" : state.segment}`) })),
-    );
-    orderSelect.value = state.order;
-    const usual = state.segment === "to_label" ? "to_label" : "review";
-    const lines = [el("p", {}, t(`ui.review.order.help_${usual}`)), el("p", {}, t("ui.review.order.help_useful"))];
-    if (notReady) {
-      lines.push(el("p", {}, t("ui.review.order.not_ready")));
-    }
-    orderHelp.replaceChildren(...lines);
-    for (const option of orderSelect.options) {
-      option.title = t(`ui.review.order.help_${option.value === "useful" ? "useful" : usual}`);
-    }
-  }
+/**
+ * Give a count of the summary, or null while it is not known.
+ * @param {Object} s - the state of the filter.
+ * @param {string} key - the key of the `suggestions` block.
+ * @returns {number|null} the count.
+ */
+function count(s, key) {
+  return s.counts ? (s.counts[key] ?? 0) : null;
+}
 
-  /**
-   * Give a count of the summary, or null while it is not known.
-   * @param {string} key - the key of the `suggestions` block.
-   * @returns {number|null} the count.
-   */
-  function count(key) {
-    return counts ? (counts[key] ?? 0) : null;
-  }
-
-  /**
-   * Build one segment.
-   * @param {string} segment - its id.
-   * @returns {HTMLElement} the radio button.
-   */
-  function segmentButton(segment) {
-    const chosen = state.segment === segment;
-    const disabled = segment === "review" && !hasModel;
-    const value = count(SEGMENT_COUNTS[segment]);
-    return el(
-      "button",
-      {
-        type: "button",
-        role: "radio",
-        class: `review-segment is-${segment}`,
-        "aria-checked": String(chosen),
-        tabindex: chosen || disabled || (state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
-        "aria-disabled": disabled ? "true" : null,
-        "aria-describedby": disabled ? "review-learn-first" : null,
-        title: disabled ? null : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
-        "data-segment": segment,
-        onclick: () => (disabled ? null : change({ segment, level: segment === "review" ? state.level : null, status: null })),
-      },
-      el(
-        "span",
-        { class: "review-segment-name" },
-        el("span", { class: "review-name-long", text: t(`ui.review.segment.${segment}`) }),
-        segment === "review" ? el("span", { class: "review-name-short", text: t("ui.review.segment_short.review"), "aria-hidden": "true" }) : null,
-      ),
-      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value) }),
-    );
-  }
-
-  /**
-   * Build one level chip.
-   * @param {string|null} level - the level, or null for all of them.
-   * @returns {HTMLElement} the chip.
-   */
-  function levelChip(level) {
-    const value = count(level === null ? "to_review" : level);
-    const word = level === null ? t("ui.review.level_all") : levelText(level);
-    return el(
-      "button",
-      {
-        type: "button",
-        class: `chip chip-level ${level === null ? "is-all" : `is-${level}`}`,
-        "aria-pressed": String(state.level === level),
-        "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
-        "data-level": level ?? "all",
-        onclick: () => change({ level }),
-      },
-      level === null ? null : el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
-      el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
-      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
-    );
-  }
-
-  /**
-   * Build the chip "Check" of a type of boxes: the images marked as having no object where a version found a box.
-   * @returns {HTMLElement} the chip.
-   */
-  function checkChip() {
-    const value = count(CHECK);
-    const word = t("ui.review.check");
-    return el(
-      "button",
-      {
-        type: "button",
-        class: "chip chip-level is-check",
-        "aria-pressed": String(state.level === CHECK),
-        "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
-        title: t("ui.review.check_hint"),
-        "data-level": CHECK,
-        onclick: () => change({ level: CHECK }),
-      },
-      el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("warning")),
-      el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
-      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
-    );
-  }
-
-  /**
-   * Hide the note about what the states teach, for good in this browser.
-   */
-  function dismissNote() {
-    writeSetting(NOTE_KEY, "yes");
-    paint();
-  }
-
-  /**
-   * Build one chip of the states under "Labeled".
-   * @param {string|null} status - the state, or null for all of them.
-   * @returns {HTMLElement} the chip.
-   */
-  function statusChip(status) {
-    const value = counts?.status ? (status === null ? STATUS_CHIPS.reduce((sum, key) => sum + (counts.status[key] ?? 0), 0) : (counts.status[status] ?? 0)) : null;
-    const word = t(status === null ? "ui.status.all" : `ui.status.${status}`);
-    return el(
-      "button",
-      {
-        type: "button",
-        class: `chip chip-status ${status === null ? "is-all" : `is-${status}`}`,
-        "aria-pressed": String(state.status === status),
-        "aria-label": value === null ? word : `${word}, ${t("ui.picker.images", { count: value })}`,
-        title: status === null ? null : t(`ui.status.hint.${status}`),
-        "data-status": status ?? "all",
-        onclick: () => {
-          change({ status });
-          live.textContent = value === null ? "" : t("ui.status.live", { state: word, count: value });
-        },
-      },
-      el("span", { text: word, "aria-hidden": "true" }),
-      el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
-    );
-  }
-
-  /**
-   * Draw everything for the current state and counts.
-   */
-  function paint() {
-    segments.setAttribute("aria-label", t("ui.review.segments"));
-    segments.replaceChildren(...SEGMENTS.map(segmentButton));
-    const reviewing = state.segment === "review";
-    levels.hidden = !reviewing;
-    levels.setAttribute("aria-label", t("ui.review.levels"));
-    levels.replaceChildren(...(reviewing ? [levelChip(null), ...LEVEL_CHIPS.map(levelChip), ...(boxes ? [checkChip()] : [])] : []));
-    const states = boxes && state.segment === "labeled";
-    statuses.hidden = !states;
-    statuses.setAttribute("aria-label", t("ui.status.group"));
-    statuses.replaceChildren(...(states ? [statusChip(null), ...STATUS_CHIPS.map(statusChip)] : []));
-    statusNote.hidden = !states || readSetting(NOTE_KEY, "no") === "yes";
-    noteText.textContent = t("ui.status.note");
-    noteClose.textContent = t("ui.status.dismiss");
-    const held = count("held_back") ?? 0;
-    includeRow.hidden = !reviewing || (held === 0 && !state.includeReference);
-    include.checked = state.includeReference;
-    includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
-    includeHelp.textContent = t("ui.review.include_help");
-    includeRow.title = includeHelp.textContent;
-    learnNote.hidden = hasModel;
-    learnText.textContent = t("ui.review.learn_first");
-    if (learnLink) {
-      learnLink.textContent = t("ui.review.learn_first_link");
-    }
-    paintSource();
-    paintOrder();
-    if (everything) {
-      everything.textContent = t("ui.review.everything");
-      everything.setAttribute("aria-pressed", String(state.segment === null));
-    }
-  }
-
-  /**
-   * Draw the line of the model: the version the suggestions come from, or the offer to show a newer one.
-   */
-  function paintSource() {
-    source.hidden = model === null && newer === null;
-    source.classList.toggle("is-newer", newer !== null);
-    source.classList.toggle("is-quiet", newer === null);  // "From model m3 (current)" is the tooltip of the segment
-    const reviewSegment = segments.querySelector(".is-review:not([aria-disabled])");
-    if (reviewSegment) {
-      reviewSegment.title = model === null ? "" : t("ui.review.source", { model });
-    }
-    if (newer === null) {
-      const said = justShown === null ? [] : [el("span", { class: "sr-only", text: t("ui.review.newer.shown", { model: justShown }) })];
-      source.replaceChildren(...said, el("span", { class: "review-source-text", text: model === null ? "" : t("ui.review.source", { model }) }));
-      return;
-    }
-    const failed = showState === "failed";
-    const showing = showState === "showing";
-    const button = el(
-      "button",
-      {
-        type: "button",
-        class: "btn btn-secondary btn-sm review-show",
-        disabled: showing,
-        "aria-keyshortcuts": "Shift+N",
-        title: failed ? null : t("ui.review.newer.key"),
-        onclick: () => show(),
-      },
-      showing ? el("span", { class: "review-show-spin", "aria-hidden": "true" }, icon("spinner")) : null,
-      el("span", { text: t(failed ? "ui.retry" : showing ? "ui.review.newer.showing" : "ui.review.newer.show") }),
-      failed || showing ? null : el("kbd", { class: "review-show-key", text: t("ui.review.newer.key"), "aria-hidden": "true" }),
-    );
-    source.replaceChildren(
-      el("span", { class: "review-source-icon", "aria-hidden": "true" }, icon(failed ? "warning" : "info")),
-      el("span", { class: "review-source-text", text: failed ? t("ui.review.newer.failed") : t("ui.review.newer.text", { model: newer }) }),
-      button,
-    );
-  }
-
-  /**
-   * Show the suggestions of the newer version (the Show button, or Shift+N): the page reloads the list in place.
-   * @returns {Promise<void>} resolves when the page answered.
-   */
-  async function show() {
-    if (newer === null || showState === "showing" || !onShow) {
-      return;
-    }
-    const shown = newer;
-    showState = "showing";
-    paintSource();
-    try {
-      await onShow(shown);
-      showState = "idle";
-      justShown = shown;
-      if (newer === shown) {
-        newer = null;
-      }
-      model = shown;
-    } catch (error) {
-      showState = "failed";
-    }
-    paintSource();
-  }
-
-  include.addEventListener("change", () => change({ includeReference: include.checked }));
-  segments.addEventListener("keydown", (event) => {
-    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-    const enabled = SEGMENTS.filter((segment) => segment !== "review" || hasModel);
-    const at = Math.max(0, enabled.indexOf(state.segment));
-    let next = null;
-    if (event.key in keys) {
-      next = enabled[(at + keys[event.key] + enabled.length) % enabled.length];
-    } else if (event.key === "Home") {
-      next = enabled[0];
-    } else if (event.key === "End") {
-      next = enabled[enabled.length - 1];
-    }
-    if (next !== null) {
-      event.preventDefault();
-      event.stopPropagation();
-      change({ segment: next, level: next === "review" ? state.level : null, status: null });
-      segments.querySelector(`[data-segment="${next}"]`)?.focus();
-    }
-  });
-  paint();
-
-  return {
-    element,
-    /**
-     * Show a state without calling `onChange`.
-     * @param {ReviewState} next - the state.
-     */
-    set(next) {
-      state = { ...state, ...next };
-      paint();
+/**
+ * Build one segment.
+ * @param {Object} s - the state of the filter.
+ * @param {string} segment - its id.
+ * @returns {HTMLElement} the radio button.
+ */
+function segmentButton(s, segment) {
+  const chosen = s.state.segment === segment;
+  const disabled = segment === "review" && !s.hasModel;
+  const value = count(s, SEGMENT_COUNTS[segment]);
+  return el(
+    "button",
+    {
+      type: "button",
+      role: "radio",
+      class: `review-segment is-${segment}`,
+      "aria-checked": String(chosen),
+      tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
+      "aria-disabled": disabled ? "true" : null,
+      "aria-describedby": disabled ? "review-learn-first" : null,
+      title: disabled ? null : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
+      "data-segment": segment,
+      onclick: () => (disabled ? null : change(s, { segment, level: segment === "review" ? s.state.level : null, status: null })),
     },
-    state: () => ({ ...state }),
-    /**
-     * Show new counts (and announce the number to review when it changed).
-     * @param {Object|null} next - the `suggestions` block of the summary, or null while unknown.
-     * @param {number|null} [current] - the number of the model the suggestions come from.
-     */
-    setCounts(next, current = null) {
-      counts = next;
-      model = current;
-      paint();
-      if (next && announced !== null && announced !== next.to_review) {
-        live.textContent = t("ui.review.announce", { count: formatNumber(next.to_review) });
-      }
-      announced = next ? next.to_review : null;
+    el(
+      "span",
+      { class: "review-segment-name" },
+      el("span", { class: "review-name-long", text: t(`ui.review.segment.${segment}`) }),
+      segment === "review" ? el("span", { class: "review-name-short", text: t("ui.review.segment_short.review"), "aria-hidden": "true" }) : null,
+    ),
+    el("span", { class: "review-count", text: value === null ? "" : formatNumber(value) }),
+  );
+}
+
+/**
+ * Build one level chip.
+ * @param {Object} s - the state of the filter.
+ * @param {string|null} level - the level, or null for all of them.
+ * @returns {HTMLElement} the chip.
+ */
+function levelChip(s, level) {
+  const value = count(s, level === null ? "to_review" : level);
+  const word = level === null ? t("ui.review.level_all") : levelText(level);
+  return el(
+    "button",
+    {
+      type: "button",
+      class: `chip chip-level ${level === null ? "is-all" : `is-${level}`}`,
+      "aria-pressed": String(s.state.level === level),
+      "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
+      "data-level": level ?? "all",
+      onclick: () => change(s, { level }),
     },
-    /**
-     * Say whether a model has learned (without one, "Suggestions to review" is off, with the reason and a link to Learn in view).
-     * @param {boolean} on - true from the first model on.
-     */
-    setModel(on) {
-      hasModel = on;
-      paint();
+    level === null ? null : el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
+    el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
+    el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
+  );
+}
+
+/**
+ * Build the chip "Check" of a type of boxes: the images marked as having no object where a version found a box.
+ * @param {Object} s - the state of the filter.
+ * @returns {HTMLElement} the chip.
+ */
+function checkChip(s) {
+  const value = count(s, CHECK);
+  const word = t("ui.review.check");
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "chip chip-level is-check",
+      "aria-pressed": String(s.state.level === CHECK),
+      "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
+      title: t("ui.review.check_hint"),
+      "data-level": CHECK,
+      onclick: () => change(s, { level: CHECK }),
     },
-    /**
-     * Offer the suggestions of a newer version (the line of the model changes in place), or stop offering them.
-     * @param {number|null} next - the newer version, or null.
-     */
-    setNewer(next) {
-      if (next === newer) {
-        return;
-      }
-      newer = next;
-      justShown = null;
-      if (showState === "failed") {
-        showState = "idle";
-      }
-      paintSource();
+    el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("warning")),
+    el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
+    el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
+  );
+}
+
+/**
+ * Hide the note about what the states teach, for good in this browser.
+ * @param {Object} s - the state of the filter.
+ */
+function dismissNote(s) {
+  writeSetting(NOTE_KEY, "yes");
+  paint(s);
+}
+
+/**
+ * Choose a state under "Labeled" and say how many images it has to a screen reader.
+ * @param {Object} s - the state of the filter.
+ * @param {string|null} status - the state, or null for all of them.
+ * @param {string} word - its name.
+ * @param {number|null} value - its count, or null while unknown.
+ */
+function chooseStatus(s, status, word, value) {
+  change(s, { status });
+  s.live.textContent = value === null ? "" : t("ui.status.live", { state: word, count: value });
+}
+
+/**
+ * Build one chip of the states under "Labeled".
+ * @param {Object} s - the state of the filter.
+ * @param {string|null} status - the state, or null for all of them.
+ * @returns {HTMLElement} the chip.
+ */
+function statusChip(s, status) {
+  const counts = s.counts;
+  const value = counts?.status ? (status === null ? STATUS_CHIPS.reduce((sum, key) => sum + (counts.status[key] ?? 0), 0) : (counts.status[status] ?? 0)) : null;
+  const word = t(status === null ? "ui.status.all" : `ui.status.${status}`);
+  return el(
+    "button",
+    {
+      type: "button",
+      class: `chip chip-status ${status === null ? "is-all" : `is-${status}`}`,
+      "aria-pressed": String(s.state.status === status),
+      "aria-label": value === null ? word : `${word}, ${t("ui.picker.images", { count: value })}`,
+      title: status === null ? null : t(`ui.status.hint.${status}`),
+      "data-status": status ?? "all",
+      onclick: () => chooseStatus(s, status, word, value),
     },
-    /**
-     * Say whether the version shown kept a most useful order (the `order.ready` of the list).
-     * @param {boolean|null} ready - false while there is none (the list keeps its usual order), null when unknown.
-     */
-    setOrderReady(ready) {
-      if (ready === orderReady) {
-        return;
-      }
-      orderReady = ready;
-      paintOrder();
+    el("span", { text: word, "aria-hidden": "true" }),
+    el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
+  );
+}
+
+/**
+ * Draw the levels (under "Suggestions to review") and the states (under "Labeled", a type of boxes).
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} reviewing - "Suggestions to review" is chosen.
+ */
+function paintChips(s, reviewing) {
+  s.levels.hidden = !reviewing;
+  s.levels.setAttribute("aria-label", t("ui.review.levels"));
+  s.levels.replaceChildren(...(reviewing ? [levelChip(s, null), ...LEVEL_CHIPS.map((level) => levelChip(s, level)), ...(s.boxes ? [checkChip(s)] : [])] : []));
+  const states = s.boxes && s.state.segment === "labeled";
+  s.statuses.hidden = !states;
+  s.statuses.setAttribute("aria-label", t("ui.status.group"));
+  s.statuses.replaceChildren(...(states ? [statusChip(s, null), ...STATUS_CHIPS.map((status) => statusChip(s, status))] : []));
+  s.statusNote.hidden = !states || readSetting(NOTE_KEY, "no") === "yes";
+  s.noteText.textContent = t("ui.status.note");
+  s.noteClose.textContent = t("ui.status.dismiss");
+}
+
+/**
+ * Draw everything for the current state and counts.
+ * @param {Object} s - the state of the filter.
+ */
+function paint(s) {
+  s.segments.setAttribute("aria-label", t("ui.review.segments"));
+  s.segments.replaceChildren(...SEGMENTS.map((segment) => segmentButton(s, segment)));
+  const reviewing = s.state.segment === "review";
+  paintChips(s, reviewing);
+  const held = count(s, "held_back") ?? 0;
+  s.includeRow.hidden = !reviewing || (held === 0 && !s.state.includeReference);
+  s.include.checked = s.state.includeReference;
+  s.includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
+  s.includeHelp.textContent = t("ui.review.include_help");
+  s.includeRow.title = s.includeHelp.textContent;
+  s.learnNote.hidden = s.hasModel;
+  s.learnText.textContent = t("ui.review.learn_first");
+  if (s.learnLink) {
+    s.learnLink.textContent = t("ui.review.learn_first_link");
+  }
+  paintSource(s);
+  paintOrder(s);
+  if (s.everything) {
+    s.everything.textContent = t("ui.review.everything");
+    s.everything.setAttribute("aria-pressed", String(s.state.segment === null));
+  }
+}
+
+/**
+ * Build the Show button of the line of a newer version.
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} failed - the last Show failed (the button says Retry).
+ * @param {boolean} showing - the list is loading.
+ * @returns {HTMLElement} the button.
+ */
+function showButton(s, failed, showing) {
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-secondary btn-sm review-show",
+      disabled: showing,
+      "aria-keyshortcuts": "Shift+N",
+      title: failed ? null : t("ui.review.newer.key"),
+      onclick: () => show(s),
     },
-    /** The newer version offered, or null. */
-    newer: () => newer,
-    show,
-    refresh: paint,
-  };
+    showing ? el("span", { class: "review-show-spin", "aria-hidden": "true" }, icon("spinner")) : null,
+    el("span", { text: t(failed ? "ui.retry" : showing ? "ui.review.newer.showing" : "ui.review.newer.show") }),
+    failed || showing ? null : el("kbd", { class: "review-show-key", text: t("ui.review.newer.key"), "aria-hidden": "true" }),
+  );
+}
+
+/**
+ * Draw the line of the model: the version the suggestions come from, or the offer to show a newer one.
+ * @param {Object} s - the state of the filter.
+ */
+function paintSource(s) {
+  const { model, newer } = s;
+  s.source.hidden = model === null && newer === null;
+  s.source.classList.toggle("is-newer", newer !== null);
+  s.source.classList.toggle("is-quiet", newer === null);  // "From model m3 (current)" is the tooltip of the segment
+  const reviewSegment = s.segments.querySelector(".is-review:not([aria-disabled])");
+  if (reviewSegment) {
+    reviewSegment.title = model === null ? "" : t("ui.review.source", { model });
+  }
+  if (newer === null) {
+    const said = s.justShown === null ? [] : [el("span", { class: "sr-only", text: t("ui.review.newer.shown", { model: s.justShown }) })];
+    s.source.replaceChildren(...said, el("span", { class: "review-source-text", text: model === null ? "" : t("ui.review.source", { model }) }));
+    return;
+  }
+  const failed = s.showState === "failed";
+  s.source.replaceChildren(
+    el("span", { class: "review-source-icon", "aria-hidden": "true" }, icon(failed ? "warning" : "info")),
+    el("span", { class: "review-source-text", text: failed ? t("ui.review.newer.failed") : t("ui.review.newer.text", { model: newer }) }),
+    showButton(s, failed, s.showState === "showing"),
+  );
+}
+
+/**
+ * Show the suggestions of the newer version (the Show button, or Shift+N): the page reloads the list in place.
+ * @param {Object} s - the state of the filter.
+ * @returns {Promise<void>} resolves when the page answered.
+ */
+async function show(s) {
+  if (s.newer === null || s.showState === "showing" || !s.onShow) {
+    return;
+  }
+  const shown = s.newer;
+  s.showState = "showing";
+  paintSource(s);
+  try {
+    await s.onShow(shown);
+    s.showState = "idle";
+    s.justShown = shown;
+    if (s.newer === shown) {
+      s.newer = null;
+    }
+    s.model = shown;
+  } catch (error) {
+    s.showState = "failed";
+  }
+  paintSource(s);
+}
+
+/**
+ * Move between the segments with the arrows, Home and End (the one that is off is skipped).
+ * @param {Object} s - the state of the filter.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onSegmentKey(s, event) {
+  const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  const enabled = SEGMENTS.filter((segment) => segment !== "review" || s.hasModel);
+  const at = Math.max(0, enabled.indexOf(s.state.segment));
+  let next = null;
+  if (event.key in keys) {
+    next = enabled[(at + keys[event.key] + enabled.length) % enabled.length];
+  } else if (event.key === "Home") {
+    next = enabled[0];
+  } else if (event.key === "End") {
+    next = enabled[enabled.length - 1];
+  }
+  if (next !== null) {
+    event.preventDefault();
+    event.stopPropagation();
+    change(s, { segment: next, level: next === "review" ? s.state.level : null, status: null });
+    s.segments.querySelector(`[data-segment="${next}"]`)?.focus();
+  }
+}
+
+/**
+ * Show new counts (and announce the number to review when it changed).
+ * @param {Object} s - the state of the filter.
+ * @param {Object|null} next - the `suggestions` block of the summary, or null while unknown.
+ * @param {number|null} current - the number of the model the suggestions come from.
+ */
+function setCounts(s, next, current) {
+  s.counts = next;
+  s.model = current;
+  paint(s);
+  if (next && s.announced !== null && s.announced !== next.to_review) {
+    s.live.textContent = t("ui.review.announce", { count: formatNumber(next.to_review) });
+  }
+  s.announced = next ? next.to_review : null;
+}
+
+/**
+ * Say whether a model has learned (without one, "Suggestions to review" is off, with the reason and a link to Learn in view).
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} on - true from the first model on.
+ */
+function setModel(s, on) {
+  s.hasModel = on;
+  paint(s);
+}
+
+/**
+ * Offer the suggestions of a newer version (the line of the model changes in place), or stop offering them.
+ * @param {Object} s - the state of the filter.
+ * @param {number|null} next - the newer version, or null.
+ */
+function setNewer(s, next) {
+  if (next === s.newer) {
+    return;
+  }
+  s.newer = next;
+  s.justShown = null;
+  if (s.showState === "failed") {
+    s.showState = "idle";
+  }
+  paintSource(s);
+}
+
+/**
+ * Say whether the version shown kept a most useful order (the `order.ready` of the list).
+ * @param {Object} s - the state of the filter.
+ * @param {boolean|null} ready - false while there is none (the list keeps its usual order), null when unknown.
+ */
+function setOrderReady(s, ready) {
+  if (ready !== s.orderReady) {
+    s.orderReady = ready;
+    paintOrder(s);
+  }
 }
