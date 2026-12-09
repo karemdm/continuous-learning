@@ -64,18 +64,24 @@ export function runName(run) {
  * Pick the primary number of a measure: macro-F1, mAP50 for a version of boxes, mask mAP50 or mIoU for polygons and
  * masks (the version says which in `output`), or the image AUROC of the anomaly type.
  * @param {Object|null} measure - the measure of the version of a run.
+ * @param {Array<string>} [produces] - what the family of the run answers with (`region_probs`, `instance_masks`...):
+ *   it names the measure of a run that has none yet.
  * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
  *   of its name.
  */
-export function primaryOf(measure) {
-  if (measure?.output === "region_probs") {
-    return { estimate: measure.miou ?? null, n: measure.n?.images ?? 0, key: "ui.evaluate.region.miou" };
+export function primaryOf(measure, produces = []) {
+  const output = measure?.output ?? ["region_probs", "instance_masks"].find((name) => produces.includes(name));
+  if (output === "region_probs") {
+    return { estimate: measure?.miou ?? null, n: measure?.n?.images ?? 0, key: "ui.evaluate.region.miou" };
   }
   if (isBoxMeasure(measure)) {
-    return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: measure.output === "instance_masks" ? "ui.evaluate.mask.map" : "ui.evaluate.box.map" };
+    return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: output === "instance_masks" ? "ui.evaluate.mask.map" : "ui.evaluate.box.map" };
   }
   if (measure?.auroc) {
     return { estimate: measure.auroc, n: measure.n ?? 0, key: "ui.models.compare.auroc" };
+  }
+  if (output === "instance_masks") {
+    return { estimate: null, n: 0, key: "ui.evaluate.mask.map" };
   }
   return { estimate: measure?.macro_f1 ?? null, n: measure?.n ?? 0, key: "ui.evaluate.macro" };
 }
@@ -306,7 +312,7 @@ export function createRunList(ctx) {
     const meta = el("p", { class: "muted", text: `${name} · ${run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started)}` });
     const reason = runReason(run);
     const steps = run.state === "running" && isBoxRun(run) ? el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, el("span", { text: t(`ui.models.boxrun.step.${item.step}`) })))) : null;
-    const primary = primaryOf(run.measure);
+    const primary = primaryOf(run.measure, family?.produces ?? []);
     const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
     const suggested = run.suggested;
     const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
@@ -325,7 +331,7 @@ export function createRunList(ctx) {
     }
     const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
     const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
-    const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history).key), view) : null;
+    const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), view) : null;
     const params = paramRows(run, family);
     const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
     return el("section", { class: "run-card", "aria-label": runName(run) }, head, meta, reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, chart, perClass, facts, used);

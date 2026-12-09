@@ -46,14 +46,17 @@ export function chartLayout(points, epochs, domain, box = BOX) {
 
 /**
  * Find the measure a run is judged by: mIoU for regions (U-Net), mask AP50 for objects, mAP50 for boxes, the
- * macro-F1 for the classification runs (and for a run with no epoch yet).
+ * macro-F1 for the classification runs (and for a run with no epoch yet). RF-DETR writes `val_map50` for boxes and
+ * for masks alike, so a segmentation run names it mask AP50.
  * @param {Array<Object>} history - the epochs of the run.
+ * @param {string} [type] - the annotation type of the run.
  * @returns {{key: string, title: string, best: string}} the field of the epoch, and the text keys of the name of
  *   the measure and of "best" for it.
  */
-export function metricOf(history) {
+export function metricOf(history, type = "") {
   const rows = history ?? [];
-  return METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? METRICS[METRICS.length - 1];
+  const found = METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? METRICS[METRICS.length - 1];
+  return type === "segmentation" && found.key === "val_map50" ? { key: found.key, title: METRICS[1].title, best: METRICS[1].best } : found;
 }
 
 /**
@@ -130,7 +133,7 @@ export function drawCurves(run, best, view = { open: false }) {
   const history = run.history ?? [];
   const epochs = Math.max(Number(run.epochs ?? run.params?.epochs ?? 1), history.length, 2);
   const loss = history.map((row) => ({ epoch: row.epoch, value: row.loss }));
-  const metric = metricOf(history);
+  const metric = metricOf(history, run.type);
   const f1 = history.map((row) => ({ epoch: row.epoch, value: row[metric.key] }));
   const accuracy = history.some((row) => row.val_accuracy !== undefined);
   const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t(metric.title), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
