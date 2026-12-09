@@ -48,12 +48,13 @@ from continuous_learning.ml.catalog.components import Components, check_installe
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent, require_consent_all
 from continuous_learning.ml.core.protocol import HELLO, SEGMENT, Message
-from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.runner import Limits, Outcome, run_worker
 from continuous_learning.ml.detection.detect_choice import choose, component_specs
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.embeddings.embed import build_spec, choose_extractor
 from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.sam import DEFAULT_COMPONENT as SAM_COMPONENT
+from continuous_learning.ml.segmentation.sam import SamChoice
 from continuous_learning.ml.segmentation.sam import build_spec as sam_spec
 from continuous_learning.ml.segmentation.sam import choose as sam_choose
 
@@ -502,6 +503,147 @@ def click_prompts(count: int, seed: int = 0) -> list[list[float]]:
     return [[float(x), float(y)] for x, y in generator.uniform(0.1, 0.9, (count, 2))]
 
 
+@dataclass
+class SamSteps:
+    """The worker calls of a click-to-segment bench: each step in its own run folder, one peak of memory.
+
+    Attributes:
+        python: the ML Python.
+        base: the spec of the family without images (``op`` and ``inputs`` are added per step).
+        folder: the run folder of the bench.
+        context: the job context.
+        limits: the watchdog times; None uses the defaults.
+        memory: the peak memory of the whole bench.
+    """
+
+    python: Path
+    base: JsonObject
+    folder: Path
+    context: BenchContext
+    limits: Limits | None
+    memory: PeakMemory
+
+    def run(self, step: str, spec: JsonObject) -> Outcome:
+        """Run one worker operation in ``folder/step``.
+
+        Args:
+            step: the name of the step (its run folder).
+            spec: the spec of the operation.
+
+        Returns:
+            How the worker ended.
+        """
+        messages = BenchMessages(self.memory, self.folder)
+        return run_worker(self.python, spec, self.folder / step, self.context, self.limits, messages)
+
+    def op(self, step: str, items: list[JsonObject]) -> Outcome | None:
+        """Run the operation ``step`` of the family on items, when there are any.
+
+        Args:
+            step: the operation (``decode`` or ``clicks``), also the name of its run folder.
+            items: the ``inputs.items`` of the operation.
+
+        Returns:
+            How the worker ended, or None without items.
+        """
+        if not items:
+            return None
+        return self.run(step, {**self.base, "op": step, "inputs": {"items": items}})
+
+
+def click_items(done: list[dict[str, str]], out_dir: Path) -> list[JsonObject]:
+    """Give the random single clicks to decode on the encoded images, ``CLICKS_PER_IMAGE`` each.
+
+    Args:
+        done: the encoded images, ``{id, path, out}`` (``out`` is the embedding).
+        out_dir: where the decoder writes its masks.
+
+    Returns:
+        ``[{embedding, out_dir, prompt}]``, the clicks in pixels of the image.
+    """
+    items: list[JsonObject] = []
+    for item in done:
+        width, height = image_size(item["path"])
+        for x, y in click_prompts(CLICKS_PER_IMAGE):
+            prompt = {"points": [[x * width, y * height, 1]]}
+            items.append({"embedding": item["out"], "out_dir": str(out_dir), "prompt": prompt})
+    return items
+
+
+def mask_pairs(folder: Path | None, done: list[dict[str, str]]) -> list[JsonObject]:
+    """Pair the encoded images that have a reference mask with it, for the clicks to IoU 0.9.
+
+    Args:
+        folder: the folder of real images, or None (generated images have no masks).
+        done: the encoded images, ``{id, path, out}``.
+
+    Returns:
+        ``[{embedding, mask}]``, empty without reference masks.
+    """
+    masks = bench_masks(folder, done)
+    return [{"embedding": item["out"], "mask": masks[item["id"]]} for item in done if item["id"] in masks]
+
+
+def click_measures(
+    encoded: Outcome, decoded: Outcome | None, clicked: Outcome | None, clicks: int
+) -> JsonObject:
+    """Give the times and the click counts of a click-to-segment bench from its worker results.
+
+    Args:
+        encoded: the encoder step.
+        decoded: the decoder step, None without clicks.
+        clicked: the clicks-to-IoU step, None without reference masks.
+        clicks: how many clicks were decoded.
+
+    Returns:
+        ``{encoded, encode_seconds, decode_seconds, clicks, clicks_to_90, reached_90, python}``.
+    """
+    count = int(encoded.result.get("encoded", 0))
+    encode_seconds = float(encoded.result.get("seconds", 0.0))
+    decode_seconds = float(decoded.result.get("seconds", 0.0)) if decoded else 0.0
+    counts = [item.get("clicks") for item in clicked.result.get("items", [])] if clicked else []
+    reached = [int(found) for found in counts if isinstance(found, int)]
+    return {
+        "encoded": count,
+        "encode_seconds": round(encode_seconds / count, 3) if count else None,
+        "decode_seconds": round(decode_seconds / clicks, 4) if clicks and decode_seconds else None,
+        "clicks": clicks,
+        "clicks_to_90": round(sum(reached) / len(reached), 2) if reached else None,
+        "reached_90": f"{len(reached)}/{len(counts)}" if counts else None,
+        "python": str(encoded.hello.get("python", "")),
+    }
+
+
+def interactive_choice(
+    workspace_root: Path, components: Components, devices: DeviceProbe, asked: tuple[str, str], consent: bool
+) -> tuple[SamChoice, str]:
+    """Pick the variant of a click-to-segment family for the device, checking it can run.
+
+    Args:
+        workspace_root: the workspace.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        asked: the family (a key of ``INTERACTIVE_FAMILIES``) and ``auto`` or a device id.
+        consent: whether the weights may be downloaded.
+
+    Returns:
+        ``(choice, device)``: the component, variant and precision, and the resolved device.
+
+    Raises:
+        ComponentNotFound: if the family is not a click-to-segment family.
+    """
+    family, device = asked
+    if family not in INTERACTIVE_FAMILIES:
+        raise ComponentNotFound(family)
+    component = components.get(INTERACTIVE_FAMILIES[family])
+    probe = devices.get()
+    resolved = resolve_device(device, probe)
+    check_installed(component, probe)
+    choice = sam_choose(component, None, resolved)
+    require_consent(workspace_root, component, choice.variant, consent)
+    return choice, resolved
+
+
 def run_interactive_bench(
     workspace_root: Path,
     components: Components,
@@ -546,99 +688,35 @@ def run_interactive_bench(
         FolderNotFound: if the folder does not exist.
         ComponentNotFound: if ``family`` is not a click-to-segment family.
     """
-    if family not in INTERACTIVE_FAMILIES:
-        raise ComponentNotFound(family)
-    component = components.get(INTERACTIVE_FAMILIES[family])
-    probe = devices.get()
-    resolved = resolve_device(device, probe)
-    check_installed(component, probe)
-    choice = sam_choose(component, None, resolved)
-    require_consent(workspace_root, component, choice.variant, consent)
+    choice, resolved = interactive_choice(workspace_root, components, devices, (family, device), consent)
     run_folder = workspace_root / "runs" / BENCH_RUN
     shutil.rmtree(run_folder, ignore_errors=True)
     context = BenchContext(echo)
     echo(f"{family} {choice.variant.label} on {resolved}")
     weights = ensure_weights(
-        workspace_root, component, choice.variant, consent, context.progress, context.cancelled
+        workspace_root, choice.component, choice.variant, consent, context.progress, context.cancelled
     )
     images, source = bench_images(folder, count, run_folder / "images")
-    embeddings = run_folder / "embeddings"
-    todo = [{**item, "out": str(embeddings / f"{item['id']}.npz")} for item in images]
-    memory = PeakMemory()
+    todo = [{**item, "out": str(run_folder / "embeddings" / f"{item['id']}.npz")} for item in images]
+    base = sam_spec(BENCH_RUN, choice, resolved, weights, [], test)
+    steps = SamSteps(devices.python, base, run_folder, context, limits, PeakMemory())
     try:
-        spec = sam_spec(BENCH_RUN, choice, resolved, weights, todo, test)
-        encoded = run_worker(
-            devices.python, spec, run_folder / "encode", context, limits, BenchMessages(memory, run_folder)
-        )
+        encoded = steps.run("encode", sam_spec(BENCH_RUN, choice, resolved, weights, todo, test))
         done = [item for item in todo if Path(item["out"]).is_file()]
-        sizes = {item["id"]: image_size(item["path"]) for item in done}
-        items = [
-            {
-                "embedding": item["out"],
-                "out_dir": str(run_folder / "masks"),
-                "prompt": {"points": [[x * width, y * height, 1]]},
-            }
-            for item in done
-            for width, height in [sizes[item["id"]]]
-            for x, y in click_prompts(CLICKS_PER_IMAGE)
-        ]
-        decoded = None
-        if items:
-            spec = {
-                **sam_spec(BENCH_RUN, choice, resolved, weights, [], test),
-                "op": "decode",
-                "inputs": {"items": items},
-            }
-            decoded = run_worker(
-                devices.python,
-                spec,
-                run_folder / "decode",
-                context,
-                limits,
-                BenchMessages(memory, run_folder),
-            )
-        masks = bench_masks(folder, done)
-        clicked = None
-        if masks:
-            pairs = [
-                {"embedding": item["out"], "mask": masks[item["id"]]} for item in done if item["id"] in masks
-            ]
-            spec = {
-                **sam_spec(BENCH_RUN, choice, resolved, weights, [], test),
-                "op": "clicks",
-                "inputs": {"items": pairs},
-            }
-            clicked = run_worker(
-                devices.python,
-                spec,
-                run_folder / "clicks",
-                context,
-                limits,
-                BenchMessages(memory, run_folder),
-            )
+        items = click_items(done, run_folder / "masks")
+        decoded = steps.op("decode", items)
+        clicked = steps.op("clicks", mask_pairs(folder, done))
     finally:
-        peak = memory.stop()
+        peak = steps.memory.stop()
     shutil.rmtree(run_folder, ignore_errors=True)
-    encode = encoded.result
-    count_encoded = int(encode.get("encoded", 0))
-    encode_seconds = float(encode.get("seconds", 0.0))
-    decode_seconds = float(decoded.result.get("seconds", 0.0)) if decoded else 0.0
-    counts = [item.get("clicks") for item in clicked.result.get("items", [])] if clicked else []
-    reached = [int(found) for found in counts if isinstance(found, int)]
     result: JsonObject = {
         "family": family,
         "variant": choice.variant.id,
         "device": resolved,
         "n": len(images),
-        "encoded": count_encoded,
         "source": source,
-        "encode_seconds": round(encode_seconds / count_encoded, 3) if count_encoded else None,
-        "decode_seconds": round(decode_seconds / len(items), 4) if items and decode_seconds else None,
-        "clicks": len(items),
-        "clicks_to_90": round(sum(reached) / len(reached), 2) if reached else None,
-        "reached_90": f"{len(reached)}/{len(counts)}" if counts else None,
+        **click_measures(encoded, decoded, clicked, len(items)),
         "peak_ram_mb": round(peak / MIB),
-        "python": str(encoded.hello.get("python", "")),
         "machine": platform.machine(),
         "at": utc_now(),
     }
