@@ -33,7 +33,9 @@ def probe(client, monkeypatch, modules):
 def test_the_state_lists_the_variants_the_missing_modules_and_the_cache(client, monkeypatch):
     probe(client, monkeypatch, {"torch": True})
     root = client.app.state.projects.workspace.root
-    SamCache(root, "sam21", "tiny").fetch("img", lambda image_id, target: target.write_bytes(b"x" * 10))
+    cache = SamCache(root, "sam21", "tiny")
+    cache.path_of("img").parent.mkdir(parents=True, exist_ok=True)
+    cache.path_of("img").write_bytes(b"x" * 10)
     body = client.get("/api/ml/sam").json()
     assert body["component"] == "sam21" and body["licence"]["code"] == "Apache-2.0"
     assert body["installed"] is False and body["missing"] == ["sam2"]
