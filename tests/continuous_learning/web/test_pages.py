@@ -937,7 +937,9 @@ def test_the_auto_learn_popover_moves_left_when_the_bar_is_near_the_right_edge()
 def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     source = read_static("js", "components", "review-filter.js")
     assert 'el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses)' in source
-    assert "s.segments, s.orderBox, s.includeRow, s.everything" in source  # the held toggle sits in the order row
+    assert (
+        "s.segments, s.orderBox, s.includeRow, s.everything" in source
+    )  # the held toggle sits in the order row
     assert 's.source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
     assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
     css = read_label_css()
@@ -4072,7 +4074,9 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
 def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
     """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
     review = read_static("js", "components", "review-filter.js")
-    assert '"aria-disabled": disabled ? "true" : null' in review and "s.learnNote.hidden = s.hasModel" in review
+    assert (
+        '"aria-disabled": disabled ? "true" : null' in review and "s.learnNote.hidden = s.hasModel" in review
+    )
     assert "disabled," not in review.split("function segmentButton")[1].split("function levelChip")[0]
     assert "paintLegend(s);" in read_label_screen()
 
@@ -4168,7 +4172,10 @@ def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
     assert "onclick: () => toggleEverything(s)" in source
     toggle = source[source.index("function toggleEverything(s)") : source.index("function chooseOrder(")]
     assert "s.state.segment === null" in toggle and "change(s, { ...s.beforeEverything })" in toggle
-    assert "s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status }" in toggle
+    assert (
+        "s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status }"
+        in toggle
+    )
     css = read_label_css()
     assert '.review-everything[aria-pressed="true"] { background: var(--brand-soft)' in css
 
