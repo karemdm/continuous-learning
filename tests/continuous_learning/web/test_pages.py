@@ -446,10 +446,14 @@ def read_label_css():
     return "\n".join(read_static("css", name) for name in names)
 
 
+REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
+
+
 def read_label_screen():
-    """The modules of the Label screen joined (`components/label/label-*.js`)."""
+    """The modules of the Label screen joined (`components/label/label-*.js`), with the review modules it shares."""
     folder = STATIC_DIR / "js" / "components" / "label"
-    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(folder.glob("label-*.js")))
+    paths = [*sorted(folder.glob("label-*.js")), *(folder.parent / name for name in REVIEW_SHARED)]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def read_polygon_editor():
@@ -482,9 +486,9 @@ BOX_SCREEN_MODULES = (
 
 
 def read_box_screen():
-    """The source of the box Label screen: its modules in `components/boxes`, one after the other."""
+    """The source of the box Label screen: its modules in `components/boxes`, then the review modules it shares."""
     source = "\n".join(read_static("js", "components", "boxes", name) for name in BOX_SCREEN_MODULES)
-    return source
+    return "\n".join([source, *(read_static("js", "components", name) for name in REVIEW_SHARED)])
 
 
 BOX_REVIEW_MODULES = (
@@ -1040,6 +1044,19 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
     )
     result = node_json(("components", "scope-bar.js"), "scopeQuery, WHOLE", expression)
     assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]
+
+
+@needs_node
+def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_status():
+    expression = (
+        "[segmentFilter({classIds: ['a'], includeHeld: true, order: 'useful'}, 'review', 'low'),"
+        " segmentFilter({classIds: [], includeHeld: false, order: 'default'}, 'labeled', null, 'complete')]"
+    )
+    result = node_json(("components", "review-scope.js"), "segmentFilter", expression)
+    assert result == [
+        {"kind": "review", "classIds": ["a"], "level": "low", "includeReference": True, "order": "useful"},
+        {"kind": "status", "classIds": [], "status": ["complete"], "includeReference": False},
+    ]
 
 
 @needs_node

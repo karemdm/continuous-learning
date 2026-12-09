@@ -5,11 +5,9 @@
 
 import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
-import { ALL, withClassIds } from "../../shell/image-filter.js";
-import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { readProjectSummary, readScopeSummary } from "../label-scope.js";
-import { scopeQuery } from "../scope-bar.js";
+import { readLabelSummary, showSegment } from "../review-scope.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
 import { paintCurrent, paintLegend, showEnd } from "./label-paint.js";
@@ -29,26 +27,7 @@ export function readSummary(s) {
  * @returns {Promise<Object|null>} the counts, or null when they could not be read.
  */
 export async function readReview(s) {
-  const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {});
-  for (const id of s.classIds) {
-    query.append("class_id", id);
-  }
-  try {
-    return (await api(`${s.base}/labels/summary?${query}`, { quiet: true })).suggestions ?? null;
-  } catch (error) {
-    return null;
-  }
-}
-
-/**
- * Build the filter of a segment of the review.
- * @param {Object} s - the state of the editor.
- * @param {"to_label"|"review"|"labeled"} segment - the segment.
- * @param {string|null} [level] - the level of "Suggestions to review", or null for all.
- * @returns {Object} the filter of the queue.
- */
-export function segmentFilter(s, segment, level = null) {
-  return { kind: segment, classIds: s.classIds, level, includeReference: s.includeHeld, order: s.order };
+  return (await readLabelSummary(s.base, s.scope, s.classIds))?.suggestions ?? null;
 }
 
 /**
@@ -58,16 +37,7 @@ export function segmentFilter(s, segment, level = null) {
  *   filter.
  */
 export function applyReview(s, state) {
-  const held = state.includeReference !== s.includeHeld;
-  s.includeHeld = state.includeReference;
-  if (state.order !== s.order) {
-    s.order = state.order;
-    writeSetting(s.orderKey, s.order);
-  }
-  s.filter = state.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, state.segment, state.level);
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
-  if (held) {
+  if (showSegment(s, state)) {
     refreshSummary(s);
   }
 }

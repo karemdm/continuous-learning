@@ -5,12 +5,13 @@
 
 import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
-import { ALL, withClassIds } from "../../shell/image-filter.js";
+import { withClassIds } from "../../shell/image-filter.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
 import { readProjectSummary, readScopeSummary } from "../label-scope.js";
 import { askConsent } from "../learn-panel.js";
+import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { chooseClass } from "./box-nav.js";
 import { paintThreshold } from "./box-paint.js";
@@ -48,34 +49,8 @@ export function readSummary(s) {
  * @returns {Promise<Object|null>} the `suggestions` block of the summary, or null when it could not be read.
  */
 export async function readReview(s) {
-  const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {});
-  for (const id of s.classIds) {
-    query.append("class_id", id);
-  }
-  if (s.includeHeld) {
-    query.set("include_reference", "true");
-  }
-  try {
-    const out = await api(`${s.base}/labels/summary?${query}`, { quiet: true });
-    return { ...out.suggestions, status: out.status };
-  } catch (error) {
-    return null;
-  }
-}
-
-/**
- * Build the filter of a segment of the review (the segments add up to every image of the scope).
- * @param {Object} s - the state of the screen (`createState`).
- * @param {"to_label"|"review"|"labeled"} segment - the segment.
- * @param {string|null} [level] - the level of "Suggestions to review", or null for all.
- * @param {string|null} [status] - under "Labeled": one state of the images, or null for all.
- * @returns {Object} the filter of the queue.
- */
-export function segmentFilter(s, segment, level = null, status = null) {
-  if (segment === "labeled" && status) {
-    return { kind: "status", classIds: s.classIds, status: [status], includeReference: s.includeHeld };
-  }
-  return { kind: segment, classIds: s.classIds, level, includeReference: s.includeHeld, order: s.order };
+  const out = await readLabelSummary(s.base, s.scope, s.classIds, s.includeHeld);
+  return out ? { ...out.suggestions, status: out.status } : null;
 }
 
 /**
@@ -85,18 +60,10 @@ export function segmentFilter(s, segment, level = null, status = null) {
  *   review filter.
  */
 export function applyReview(s, state) {
-  const held = state.includeReference !== s.includeHeld;
-  s.includeHeld = state.includeReference;
-  if (state.order !== s.order) {
-    s.order = state.order;
-    writeSetting(s.orderKey, s.order);
-  }
-  s.filter = state.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, state.segment, state.level, state.status);
+  const held = showSegment(s, state);
   if (state.segment !== null) {
     writeSetting(s.segmentKey, state.segment);  // "Show everything" is not a tab: the last tab stays remembered
   }
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
   if (held) {
     refreshSummary(s);
   }
