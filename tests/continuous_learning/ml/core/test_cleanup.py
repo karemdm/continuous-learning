@@ -8,7 +8,7 @@ import pytest
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.cleanup import (
+from continuous_learning.ml.core.cleanup import (
     busy_reason,
     clear_embeddings,
     clear_weights,

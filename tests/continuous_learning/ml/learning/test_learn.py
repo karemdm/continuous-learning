@@ -21,6 +21,7 @@ from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
@@ -38,7 +39,6 @@ from continuous_learning.ml.learning.learn import (
     support_fingerprint,
 )
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes

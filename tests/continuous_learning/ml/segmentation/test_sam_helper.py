@@ -10,7 +10,7 @@ from PIL import Image
 
 from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerTimeout
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.sam import build_spec, choose
 from continuous_learning.ml.segmentation.sam_helper import (
     SERVE,

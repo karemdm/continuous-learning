@@ -356,7 +356,7 @@ in the card. Training starts from the pretrained weights every time (no warm sta
 
 **Split.** Training and validation are stratified by class and by near-duplicate group: a group goes whole to
 one side, every class with two groups or more sends about `validation_share` of its images to the validation,
-and keeps at least one for training (`ml/split.py`). The split is drawn from `seed` and written in the card.
+and keeps at least one for training (`ml/core/split.py`). The split is drawn from `seed` and written in the card.
 
 **Training.** AdamW (the head learns 10 times faster than the blocks), cosine schedule, label smoothing 0.1,
 class-balanced sampling, augmentation (random crop, mirror, brightness and contrast; with `rotations`, also

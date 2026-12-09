@@ -16,8 +16,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
 from continuous_learning.ml.segmentation.segment_measure import read_views
 from continuous_learning.ml.versions.models import list_cards

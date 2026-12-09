@@ -89,7 +89,7 @@ def leave_out_groups(
     Args:
         ids: the Normal images.
         folders: the import folder of each.
-        near: the near-duplicate group of each (``ml/groups.py``); an image without one is its own group.
+        near: the near-duplicate group of each (``ml/core/groups.py``); an image without one is its own group.
 
     Returns:
         Image id to its group, and how it was made: ``part``, ``near_duplicate`` or ``image``.
@@ -117,7 +117,7 @@ def part_groups(
     Args:
         ids: the images.
         folders: the import folder of each.
-        near: the near-duplicate group of each (``ml/groups.py``).
+        near: the near-duplicate group of each (``ml/core/groups.py``).
         by_part: whether the import folders are the parts (``left_out`` of the card is ``part``).
 
     Returns:

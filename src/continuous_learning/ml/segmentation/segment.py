@@ -11,7 +11,7 @@ device; the server prepares the data, follows the protocol and keeps the results
    complete, never a reference), restricted to the classes with at least ``needs.min_per_class`` objects
    (``ml/segmentation/mask_data.py``); polygons become mask files when the manifest asks
    (``needs.rasterise``).
-2. **Split** by the main class and the near-duplicate group of each image (``ml/split.py``).
+2. **Split** by the main class and the near-duplicate group of each image (``ml/core/split.py``).
 3. **Worker** ``fit``: learns, then writes the prediction folders ``validation.<output>/`` and ``<output>/``
    (every image nobody labelled, the reference images among them) and its artefact in ``weights/``.
 4. **Files**: read one image at a time and checked by the core (``ml/segmentation/mask_predictions.py``):
@@ -54,6 +54,10 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.split import Split, split_support
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -80,9 +84,6 @@ from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fing
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
-from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
-from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segmentation.mask_data import (
     rasterise,
     rasterised,
@@ -122,7 +123,6 @@ from continuous_learning.ml.segmentation.segment_state import (
     reviewable_images,
     write_answers_and_suggestions,
 )
-from continuous_learning.ml.split import Split, split_support
 from continuous_learning.ml.versions.models import reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
     TRAIN_ORIGIN,

@@ -13,6 +13,7 @@ from continuous_learning.ml.catalog.families import (
     Families,
 )
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.detection.derived import is_derived, kind_of_source, open_source
 from continuous_learning.ml.detection.derived_anomaly import anomaly_source_inputs
 from continuous_learning.ml.detection.detect_choice import (
@@ -26,7 +27,6 @@ from continuous_learning.ml.detection.detect_choice import (
 )
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, SamCache
 from continuous_learning.ml.versions.models import read_support
 

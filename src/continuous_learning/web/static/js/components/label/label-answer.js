@@ -1,0 +1,444 @@
+/**
+ * Answering on the Label screen: accepting, rejecting, assigning a class, saving, conflicts and undo.
+ * @module components/label/label-answer
+ */
+
+import { api, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { pushRecent } from "../../shell/recent-classes.js";
+import { showToast } from "../../shell/toast.js";
+import { DONT_KNOW } from "../provenance-chip.js";
+import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
+import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
+import { refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
+import { q } from "./label-state.js";
+
+/**
+ * Tell whether Enter or A can accept the suggestion on screen: it names a class, and nobody labeled the image.
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true when there is a suggestion to accept.
+ */
+export function canAccept(s) {
+  return hasSuggestion(s) && s.openSuggestion.level !== DONT_KNOW && s.byId.has(s.openSuggestion.class_id);
+}
+
+/**
+ * Tell whether the suggestion on screen can be answered: there is one, shown, and nobody labeled the image.
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true when there is a suggestion to answer.
+ */
+function hasSuggestion(s) {
+  const image = s.queue.current();
+  return Boolean(image && !image.label && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image));
+}
+
+/**
+ * Tell whether X can reject the suggestion on screen: it offers a class (a "Don't know" offers none, so there is
+ * nothing to reject; the server refuses it too).
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true when there is a suggestion with a class to reject.
+ */
+function canReject(s) {
+  return hasSuggestion(s) && s.openSuggestion.level !== DONT_KNOW;
+}
+
+/**
+ * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens.
+ * @param {Object} s - the state of the editor.
+ */
+export function accept(s) {
+  if (canAccept(s)) {
+    answer(s, s.queue.current(), "accept", s.openSuggestion.class_id);
+  }
+}
+
+/**
+ * Reject the suggestion on screen: the image goes back to "To label" (a reject is never a negative example).
+ * @param {Object} s - the state of the editor.
+ */
+export function reject(s) {
+  if (canReject(s)) {
+    answer(s, s.queue.current(), "reject", null);
+  }
+}
+
+/**
+ * Say what an answer did, with Undo (U or Ctrl+Z).
+ * @param {Object} s - the state of the editor.
+ * @param {"accept"|"correct"|"reject"} action - the answer.
+ * @param {string|null} classId - the class it gave, or null for a reject.
+ * @param {boolean} held - true when the image was kept to measure (it left the measure).
+ * @param {string|null} [shown] - the class the rejected suggestion offered (the next learning skips it here).
+ */
+function sayAnswered(s, action, classId, held, shown = null) {
+  const name = classId ? (s.byId.get(classId)?.name ?? classId) : "";
+  const refused = shown && s.byId.has(shown) ? t("ui.review.rejected_class", { name: s.byId.get(shown).name }) : t("ui.review.rejected");
+  const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
+  const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
+  showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+}
+
+/**
+ * Answer the suggestion of an image: in "Suggestions to review" the image leaves the list at once and the next one
+ * opens; the write follows, and a failed one puts the image back at its place.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image of the queue.
+ * @param {"accept"|"correct"|"reject"} action - the answer.
+ * @param {string|null} classId - the class (the suggested one for accept, another for correct, null for reject).
+ * @returns {Promise<void>} resolves when the API has answered.
+ */
+async function answer(s, image, action, classId) {
+  const level = s.openSuggestion?.level ?? image.suggestion?.level ?? null;
+  const run = s.openSuggestion?.image_id === image.id ? (s.openSuggestion.run ?? null) : null;
+  const shown = s.openSuggestion?.image_id === image.id ? (s.openSuggestion.class_id ?? null) : null;
+  const held = isHeld(s, image);
+  const suggestion = image.suggestion ?? null;
+  const removed = s.filter.kind === "review" ? s.queue.remove(image.id) : null;
+  if (action !== "reject") {
+    apply(s, image, classId, action === "accept" ? "confirmed" : "corrected");
+  } else if (!removed) {
+    s.queue.update(image.id, { suggestion: null });
+  }
+  shiftReview(s, level, action === "reject" ? "to_label" : "labeled", -1);
+  s.suggestions.forget(image.id);
+  s.openSuggestion = null;
+  s.answered.set(image.id, { image, index: removed?.index ?? null, suggestion, action });
+  if (removed?.wasCurrent) {
+    openAt(s, removed.index);
+  } else if (!removed && s.autoAdvance) {
+    advance(s);
+  } else {
+    paintCurrent(s);
+  }
+  const outcome = await s.session.answer(image.id, action, classId, run);
+  if (s.signal.aborted) {
+    return;
+  }
+  if (outcome.status === "ok") {
+    if (!removed && outcome.label.classId !== null) {
+      s.queue.setLabel(image.id, { class_id: outcome.label.classId, source: outcome.label.source, rev: outcome.label.rev });
+    }
+    sayAnswered(s, action, classId, held, shown);
+    scheduleSummary(s);
+    return;
+  }
+  s.answered.delete(image.id);
+  if (removed) {
+    s.queue.select(s.queue.restore({ ...image, label: null, suggestion }, removed.index));
+  } else {
+    s.queue.update(image.id, { label: null, suggestion });
+    goTo(s, image.id);
+  }
+  refreshSummary(s);
+  if (outcome.status === "changed") {
+    changedUnder(s, image, action, outcome.model);
+  } else if (outcome.status === "conflict") {
+    showToast(t("ui.label.undo.conflict"), { kind: "error" });
+  } else {
+    showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => answer(s, s.queue.current() ?? image, action, classId) });
+  }
+}
+
+/**
+ * Say that an answer was refused because a newer version replaced the suggestion: nothing was stored, the strip is
+ * drawn again with the new suggestion and the focus goes back to the button the person pressed.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image answered (back at its place).
+ * @param {"accept"|"correct"|"reject"} action - the answer refused.
+ * @param {number|null} model - the version the suggestion comes from now.
+ * @returns {Promise<void>} resolves when the new suggestion is drawn.
+ */
+async function changedUnder(s, image, action, model) {
+  showToast(t("error.suggestion_changed", { model: model ?? "" }), { kind: "error", plain: true });
+  if (model !== null && model !== s.loadedModel) {
+    s.reviewFilter.setNewer(model);
+  }
+  s.suggestions.forget(image.id);
+  await loadSuggestion(s, image);
+  const wanted = action === "accept" ? ".answer-buttons .btn-primary" : ".answer-buttons .btn:last-child";
+  q(s, `#label-current ${wanted}`)?.focus();
+}
+
+/**
+ * Ask what to do when someone else labelled the image first, in plain words.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image.
+ * @param {string|null} wanted - the class the person chose (null: they wanted to clear the label).
+ * @param {{classId: string|null}} current - the label that is there now.
+ */
+function askConflict(s, image, wanted, current) {
+  const mine = wanted === null ? null : s.byId.get(wanted)?.name;
+  const theirs = current.classId === null ? null : (s.byId.get(current.classId)?.name ?? current.classId);
+  let key = "ui.label.conflict.body";
+  if (wanted === null) {
+    key = "ui.label.conflict.body_clear";
+  } else if (theirs === null) {
+    key = "ui.label.conflict.body_cleared";
+  }
+  const overwrite = wanted === null ? t("ui.label.conflict.overwrite_clear") : t("ui.label.conflict.overwrite", { name: mine });
+  openDialog({
+    title: t("ui.label.conflict.title"),
+    body: el("div", { class: "form" }, el("p", { text: t(key, { mine: mine ?? "", theirs: theirs ?? "" }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
+    actions: [
+      { label: theirs === null ? t("ui.label.conflict.keep_none") : t("ui.label.conflict.keep", { name: theirs }), kind: "secondary" },
+      { label: overwrite, kind: "primary", onClick: () => commit(s, image, wanted, false) },
+    ],
+  });
+}
+
+/**
+ * Save the class of an image, drawn at once, and correct the screen from what the API answers.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image.
+ * @param {string|null} classId - the class, or null to clear the label.
+ * @param {boolean} [moveOn=false] - open the next image right away (auto-advance).
+ * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided (see `assign`).
+ * @param {"click"|"key"|null} [how] - how the person picked the class, kept with the label.
+ * @returns {Promise<void>} resolves when the API has answered.
+ */
+async function commit(s, image, classId, moveOn = false, source = "human", how = null) {
+  const before = image.label?.class_id ?? null;
+  apply(s, image, classId, source);
+  if (moveOn) {
+    advance(s);
+  }
+  const outcome = await s.session.write(image.id, classId, source, how);
+  if (s.signal.aborted) {
+    return;
+  }
+  if (outcome.status === "ok") {
+    const item = image.label;
+    if (item) {
+      s.queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
+    }
+    if (before !== null && classId !== null && outcome.before !== null && outcome.before !== classId) {
+      sayChanged(s, outcome.before, classId);  // a class a person had given was replaced: say it, with Undo
+    }
+    paintCurrent(s);
+  } else if (outcome.status === "conflict") {
+    s.queue.setLabel(image.id, outcome.current.classId === null ? null : { class_id: outcome.current.classId, source: outcome.current.source, rev: outcome.current.rev });
+    goTo(s, image.id);
+    s.picker.setCurrent(outcome.current.classId);
+    paintCurrent(s);
+    refreshSummary(s);
+    askConflict(s, image, classId, outcome.current);
+  } else {
+    apply(s, image, before);
+    goTo(s, image.id);
+    s.retryLast = () => commit(s, image, classId, false, source, how);
+  }
+}
+
+/**
+ * Label the image on screen with a class (the picker, the number keys and the recent row all end here).
+ * @param {Object} s - the state of the editor.
+ * @param {{id: string}} item - the class.
+ * @param {"click"|"key"} [how] - with the pointer or with a key.
+ */
+export function assign(s, item, how = "click") {
+  const image = s.queue.current();
+  if (!image) {
+    return;
+  }
+  s.recent = pushRecent(s.project.id, item.id);
+  s.picker.setRecent(s.recent);
+  if (image.label?.class_id === item.id) {
+    if (s.autoAdvance) {
+      advance(s);
+    }
+    return;
+  }
+  if (canAccept(s)) {
+    answer(s, image, s.openSuggestion.class_id === item.id ? "accept" : "correct", item.id);  // a class over a suggestion
+    return;
+  }
+  if (s.filter.kind === "review" && !image.label) {
+    // Don't know, or a suggestion still hidden: a plain label by the person, and the image leaves the review
+    const removed = s.queue.remove(image.id);
+    s.answered.set(image.id, { image, index: removed?.index ?? null, suggestion: image.suggestion ?? null });
+    shiftReview(s, image.suggestion?.level ?? null, "labeled", -1);
+    apply(s, image, item.id, "human");
+    if (removed?.wasCurrent) {
+      openAt(s, removed.index);
+    }
+    s.session.write(image.id, item.id, "human", how).then((outcome) => {
+      if (outcome.status !== "ok" && removed && !s.signal.aborted) {
+        s.queue.select(s.queue.restore({ ...image, label: null }, removed.index));
+        refreshSummary(s);
+      }
+    });
+    return;
+  }
+  commit(s, image, item.id, s.autoAdvance, "human", how);
+}
+
+/**
+ * Give the name of a class for a sentence (its id when the class is gone).
+ * @param {Object} s - the state of the editor.
+ * @param {string} classId - the class id.
+ * @returns {string} the name.
+ */
+function nameOf(s, classId) {
+  return s.byId.get(classId)?.name ?? classId;
+}
+
+/**
+ * Say that this screen replaced a class a person had given, with Undo.
+ * @param {Object} s - the state of the editor.
+ * @param {string} from - the class it had.
+ * @param {string} to - the class it has now.
+ */
+function sayChanged(s, from, to) {
+  showToast(t("ui.label.changed", { from: nameOf(s, from), to: nameOf(s, to) }), { kind: "info", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+}
+
+/**
+ * Warn that the label of an image changed while this screen did not touch it (another tab, a batch in Data), and
+ * offer to put the class back. The warning stays until it is closed.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image of the queue.
+ * @param {string} from - the class the screen knew.
+ * @param {string} to - the class it has now.
+ */
+function warnChanged(s, image, from, to) {
+  showToast(t("ui.label.changed_elsewhere", { from: nameOf(s, from), to: nameOf(s, to) }), {
+    kind: "warn",
+    timeout: 0,
+    actionLabel: t("ui.label.undo"),
+    onAction: () => commit(s, image, from, false, "human", "click"),
+  });
+}
+
+/**
+ * Take a label read from the API for an image of the queue: when it is not what the queue shows, show it and,
+ * when a class a person had given was replaced, warn.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image of the queue.
+ * @param {{classId: string|null, source: string|null, rev: number}} info - the label read.
+ * @returns {boolean} true when it changed.
+ */
+export function takeLabel(s, image, info) {
+  const shown = image.label?.class_id ?? null;
+  if (info.classId === shown) {
+    return false;
+  }
+  s.queue.setLabel(image.id, info.classId === null ? null : { class_id: info.classId, source: info.source, rev: info.rev });
+  if (shown !== null && info.classId !== null) {
+    warnChanged(s, image, shown, info.classId);
+  }
+  return true;
+}
+
+/**
+ * Take the label off the image on screen (it can be undone).
+ * @param {Object} s - the state of the editor.
+ */
+export function clearLabel(s) {
+  const image = s.queue.current();
+  if (image?.label) {
+    commit(s, image, null, false);
+  }
+}
+
+/**
+ * Undo the last change made on this screen and show the image it touched.
+ * @param {Object} s - the state of the editor.
+ */
+export async function undo(s) {
+  const outcome = await s.session.undo();
+  if (s.signal.aborted) {
+    return;
+  }
+  if (outcome === null) {
+    showToast(t("ui.label.undo.nothing"));
+    return;
+  }
+  if (outcome.status === "ok" && outcome.review) {
+    const back = s.answered.get(outcome.imageId);
+    s.answered.delete(outcome.imageId);
+    s.suggestions.forget(outcome.imageId);
+    if (back && s.filter.kind === "review" && s.queue.indexOfId(outcome.imageId) === -1) {
+      // a label took the image out of the measure, and undo cannot give that back
+      const reference = back.image.reference && back.action !== "reject" ? { ...back.image.reference, seen: true } : back.image.reference;
+      s.queue.select(s.queue.restore({ ...back.image, label: null, suggestion: back.suggestion, reference }, back.index ?? 0));
+    } else {
+      s.queue.update(outcome.imageId, { label: null, suggestion: back?.suggestion ?? null });
+      goTo(s, outcome.imageId);
+      if (s.queue.current()?.id === outcome.imageId) {
+        showImage(s, s.queue.index(), s.queue.current());
+      }
+    }
+    showToast(t("ui.label.undo.done"), { kind: "ok" });
+    refreshSummary(s);
+  } else if (outcome.status === "ok") {
+    const back = s.answered.get(outcome.imageId);
+    s.answered.delete(outcome.imageId);
+    if (back && s.filter.kind === "review" && outcome.classId === null && s.queue.indexOfId(outcome.imageId) === -1) {
+      s.queue.restore({ ...back.image, label: null, suggestion: back.suggestion }, back.index ?? 0);
+    }
+    s.queue.setLabel(outcome.imageId, outcome.classId === null ? null : { class_id: outcome.classId, source: outcome.label.source ?? "human", rev: outcome.label.rev });
+    goTo(s, outcome.imageId);
+    showToast(t("ui.label.undo.done"), { kind: "ok" });
+    refreshSummary(s);
+  } else if (outcome.status === "conflict") {
+    goTo(s, outcome.imageId);
+    refreshSummary(s);
+    showToast(t("ui.label.undo.conflict"), { kind: "error" });
+  } else {
+    showToast(t("ui.label.undo.failed", { reason: errorText(outcome.error) }), { kind: "error" });
+  }
+  paintCurrent(s);
+}
+
+/**
+ * Change the label shown for an image everywhere (strip, counts, current strip, picker), before the API answers.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image of the queue.
+ * @param {string|null} classId - the new class, or null for none.
+ * @param {string} [source] - how the person decided (`human`, `corrected` or `confirmed`).
+ */
+function apply(s, image, classId, source = "human") {
+  const before = image.label?.class_id ?? null;
+  if (before === classId) {
+    return;
+  }
+  const counts = { ...s.summary.per_class };
+  if (before !== null) {
+    counts[before] = Math.max(0, (counts[before] ?? 0) - 1);
+  }
+  if (classId !== null) {
+    counts[classId] = (counts[classId] ?? 0) + 1;
+  }
+  const labeled = s.summary.labeled + (classId !== null ? 1 : 0) - (before !== null ? 1 : 0);
+  s.summary = { ...s.summary, per_class: counts, labeled, unlabeled: s.summary.total_images - labeled };
+  s.queue.setLabel(image.id, classId === null ? null : { class_id: classId, source, rev: s.session.cached(image.id)?.rev ?? 0 });
+  s.progress.update(s.summary);
+  s.picker.setCounts(counts);
+  if (s.endNote) {
+    showEnd(s);
+  }
+  if (s.queue.current()?.id === image.id) {
+    s.picker.setCurrent(classId);
+    paintCurrent(s);
+  }
+}
+
+/**
+ * Make a class from a name typed in the picker, add it to every list on the screen and give it to the image.
+ * @param {Object} s - the state of the editor.
+ * @param {string} name - the name typed.
+ * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
+ */
+export async function createClass(s, name) {
+  const made = await api(`${s.base}/classes`, { method: "POST", body: { name }, quiet: true });
+  s.classes.push(made);
+  s.byId.set(made.id, made);
+  s.picker.setClasses([...s.classes]);
+  s.queue.setClasses(s.classes);
+  s.filters.setClasses(s.classes);
+  s.progress.setClasses(s.classes);
+  showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
+  assign(s, made, "key");
+}

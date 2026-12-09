@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from continuous_learning.ml import protocol
-from continuous_learning.ml.protocol import MAX_LINE_BYTES, ProtocolError, parse_line
+from continuous_learning.ml.core import protocol
+from continuous_learning.ml.core.protocol import MAX_LINE_BYTES, ProtocolError, parse_line
 from continuous_learning.ml.workers import _protocol
 
 

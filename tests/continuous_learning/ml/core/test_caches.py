@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors_projects import CacheBusy, CacheNotClearable
-from continuous_learning.ml import caches
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import caches
 
 
 def queue(*states):

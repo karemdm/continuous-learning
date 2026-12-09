@@ -805,7 +805,7 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 
 ### 3.5 Groups and near-duplicates
 
-- Near-duplicate groups by embedding (`ml/groups.py`): connected components of cosine >= `threshold` between the
+- Near-duplicate groups by embedding (`ml/core/groups.py`): connected components of cosine >= `threshold` between the
   cached vectors of a project's images (0.95 by default; how it was chosen is in
   [evaluation.md](models/evaluation.md#5-near-duplicate-groups-in-practice)). The group id is the smallest image id
   of the group. The `embed` job computes them after every run (also when nothing was missing) and writes
@@ -871,7 +871,7 @@ the suggestions of a run are read from the card of its version, never copied. `G
 (`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
 one run.
 
-A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/delete.py`): its folder goes (card,
+A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/core/delete.py`): its folder goes (card,
 ids of its examples, answers, weights) under the lock of the project, and labels, suggestions already written and
 the logs of the trainings stay. `GET .../models/{n}/impact` says first what goes (examples, answers, bytes), whether
 it is the current version (409 `model_is_current`) and whether a queued or running prediction, export or apply job
@@ -1047,7 +1047,7 @@ The user can override the backbone and device per job in "Advanced". Changing th
 
 ## 6. Worker protocol (JSON lines)
 
-Launch (`ml/runner.py`): `<ml_python> -u ml/workers/run.py <workspace>/runs/<job_id>/spec.json`, with the run
+Launch (`ml/core/runner.py`): `<ml_python> -u ml/workers/run.py <workspace>/runs/<job_id>/spec.json`, with the run
 folder as working directory. `run.py` is the single entry point: it loads the worker module of the family named
 in the spec (by file path, from the manifest), says `hello`, calls the operation and writes exactly one `done` or
 `error` line. `spec.json` carries everything (`protocol`, `job`, `op`, `family`, `family_version`, `worker`,
@@ -1062,7 +1062,7 @@ the ML Python); they use the standard library, NumPy, torch, timm and the neighb
 
 Every line has `v` (protocol version), `type`, `ts` and `job`. `ml/workers/_protocol.py` writes them (a family
 never writes lines itself: it gets a `Session` with `progress`, `log`, `warning`, `segment` and `cancelled`)
-and `ml/protocol.py` validates each one on the server side:
+and `ml/core/protocol.py` validates each one on the server side:
 
 | `type` | Fields | When |
 |---|---|---|
@@ -1121,8 +1121,8 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Families | `GET /families?functionality=` | the catalogue `{families, damaged}`; each family has its manifest fields (texts in pt and en, licence, devices, needs, operations, variants, `params` schema) plus `status` (`installed`, `needs_extra`, `not_available`, `licence_gate`), `missing`, `usable_devices` and `recommended_device`; a damaged manifest is `{id, field, reason}`; an unknown functionality is 422 `invalid_request` ([models/](models/README.md#2-family-contract)) |
 | Embeddings | `POST /projects/{id}/ml/embed` `{component?, variant?, device?, size?, consent?, threshold?}` | queues `ml_embed` on the lane of the device (images not cached yet, then the groups) and answers **202**; 404 `component_not_found`, 409 `weights_consent_required` (with `bytes`, `mb`, `licence`), `component_not_installed`, `device_unavailable`, 422 `invalid_request` (size or threshold), 503 `ml_python_unavailable` |
 | Embedding status | `GET /projects/{id}/ml/embeddings?component=&variant=&device=&size=` | extractor (variant, size, `extractor_fp`), `images`, `embedded`, `missing`, `bytes_on_disk` of the cache, weights (`cached`, `bytes`, `licence`, `revision`, `sha256`) and the summary of the groups |
-| Caches | `GET /cache`, `POST /cache/embeddings/clear` `{project?}`, `POST /cache/weights/clear` | the size of the embeddings cache (per project: vectors and estimated bytes) and of every weights file (`used` when a version card of any project names its component and variant); the two `clear` routes delete only what can be rebuilt (the vectors of one project or of all; the weights no version uses) and answer the `bytes` freed, measured on disk; 409 `cache_busy` while a job is queued or running; labels, images, versions and projects are never touched (`ml/cleanup.py`) |
-| Storage | `GET /storage`, `POST /storage/{kind}/clear` | `GET` says which caches hold something, with no size and no path: `busy`, `weights` (`used`, `unused`: files) and `caches` (`pip`, `hub`, `embeddings`, `thumbs`: whether each has content); `kind` is one of `weights` (the weights no version uses), `pip` (`<home>/cache/pip`), `hub` (`<home>/cache/hf` and `<home>/cache/torch`), `embeddings` and `thumbs`, any other value is 422; the answer is `{kind}`; 409 `cache_busy` while a job is queued or running and 409 `cache_not_clearable` when a cache folder is a link or lies outside the home (`ml/caches.py`) |
+| Caches | `GET /cache`, `POST /cache/embeddings/clear` `{project?}`, `POST /cache/weights/clear` | the size of the embeddings cache (per project: vectors and estimated bytes) and of every weights file (`used` when a version card of any project names its component and variant); the two `clear` routes delete only what can be rebuilt (the vectors of one project or of all; the weights no version uses) and answer the `bytes` freed, measured on disk; 409 `cache_busy` while a job is queued or running; labels, images, versions and projects are never touched (`ml/core/cleanup.py`) |
+| Storage | `GET /storage`, `POST /storage/{kind}/clear` | `GET` says which caches hold something, with no size and no path: `busy`, `weights` (`used`, `unused`: files) and `caches` (`pip`, `hub`, `embeddings`, `thumbs`: whether each has content); `kind` is one of `weights` (the weights no version uses), `pip` (`<home>/cache/pip`), `hub` (`<home>/cache/hf` and `<home>/cache/torch`), `embeddings` and `thumbs`, any other value is 422; the answer is `{kind}`; 409 `cache_busy` while a job is queued or running and 409 `cache_not_clearable` when a cache folder is a link or lies outside the home (`ml/core/caches.py`) |
 | Groups | `GET /projects/{id}/ml/groups` | `computed`, the summary (`groups`, `largest`, `singletons`, `in_groups`, `threshold`, `extractor_fp`) and `by_image` (the group id of each image) |
 | ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
@@ -1169,7 +1169,7 @@ i18n/pt.json en.json   (in the package root, not under web/)
   `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
   checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.
 - **Scripts** (native ES modules, no build): `main.js` is only the router (it reads the address with `shell/routes.js`: `#/projects`, `#/settings` and `#/p/<id>/<section>`, and rewrites the first addresses of the application); `shell/` has the services (`api`, `i18n`, `dialog`, `toast`, `store`, `theme`, `hotkeys`, `dom`, `icons`, `format`, `current-project`) and the shell (`sidebar`, `topbar`, `activity`, `routes`), `components/` one module per component (menu, popover, class chip, colour dialog, project dialogs, project card, class row and panel) and `pages/` one per screen (`projects`, `project`). The markup of a screen is a `<template>` in `index.html`; scripts build the parts that depend on data with `shell/dom.js` (text is always set as text, never parsed as HTML). An API error code is translated as `error.<code>` and written next to the field that caused it.
-- **Label**: `pages/label.js` opens `components/label-screen.js` for a type whose label is the class of the image
+- **Label**: `pages/label.js` opens `components/label/label-screen.js` (a state object `s` shared by the functions of `label-init`, `label-wire`, `label-paint`, `label-review`, `label-nav` and `label-answer`) for a type whose label is the class of the image
   and `components/boxes/box-screen.js` for a type of boxes. The box screen (`components/boxes/`) is `box-screen.js` plus
   modules of functions over one state object (`box-state.js`, `box-open.js`, `box-build.js`, `box-hooks.js`,
   `box-paint.js`, `box-strip.js`, `box-marks.js`, `box-answers.js`, `box-data.js`, `box-nav.js`, `box-shortcuts.js`). It keeps the same workspace (queue, rail, canvas,
@@ -1342,14 +1342,14 @@ removed by `gc`.
   it are removed without being entered. The processes of the environment are stopped before each try. Rebuild
   makes the venv again, chooses the torch index again and installs the extras of `state.json` in one pip run;
   delete makes the Python of the server the ML Python again. The probe runs again at the end.
-- **Caches of the workers**: `ml/runner.py` gives each worker `TORCH_HOME`, `HF_HOME` and `HF_HUB_CACHE` under
+- **Caches of the workers**: `ml/core/runner.py` gives each worker `TORCH_HOME`, `HF_HOME` and `HF_HUB_CACHE` under
   `<home>/cache/` (`torch`, `hf`, `hf/hub`), so a library that downloads on its own never writes to the global
   caches of the person.
-- **Clearing the caches** (`ml/caches.py`): the kind is an allowlist, never a path. Each folder is joined to the home,
+- **Clearing the caches** (`ml/core/caches.py`): the kind is an allowlist, never a path. Each folder is joined to the home,
   resolved and must stay inside the resolved home (`is_relative_to`); the folder, or one above it inside the home, that
   is a symbolic link or a junction is refused (`cache_not_clearable`) before anything is deleted, and a link found
   inside a cache is removed as a link, never followed. The cache of pip of the person (outside the home) is never
-  touched: the app's installs use `<home>/cache/pip` (`--cache-dir`). The rule `CacheBusy` of `ml/cleanup.py` applies
+  touched: the app's installs use `<home>/cache/pip` (`--cache-dir`). The rule `CacheBusy` of `ml/core/cleanup.py` applies
   to every kind. Settings shows the components (`components-card.js`) and the caches (`storage-card.js`) from
   `GET /envs`, `GET /families`, `GET /cache` and `GET /storage`.
 - Pretrained weights come from an allow-list (`ml/backbones.py`: id, repo, **pinned revision**, expected sha256,

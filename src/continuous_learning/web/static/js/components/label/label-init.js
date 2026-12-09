@@ -1,0 +1,396 @@
+/**
+ * How the Label screen starts: its state, the reads it waits for and the parts it builds.
+ * @module components/label/label-init
+ */
+
+import { api, ApiError, errorText } from "../../shell/api.js";
+import { sectionHref } from "../../shell/current-project.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import {
+  ALL,
+  classIdsFromRoute,
+  keepClassesInRoute,
+  takeRequestedReview,
+  withClassIds,
+} from "../../shell/image-filter.js";
+import { readRecent } from "../../shell/recent-classes.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { showToast } from "../../shell/toast.js";
+import { ANOMALY, typePath } from "../../shell/types.js";
+import { createAnomalyMap } from "../anomaly-map.js";
+import { createAnomalyRegion } from "../anomaly-region.js";
+import { createClassPicker } from "../class-picker.js";
+import { createFilterBar } from "../filter-bar.js";
+import { createImageTune } from "../image-tune.js";
+import { createLabelCanvas } from "../label-canvas.js";
+import { createLabelInfo } from "../label-info.js";
+import { createLabelProgress } from "../label-progress.js";
+import { createLabelQueue } from "../label-queue.js";
+import { formatScope, parseScope, scopeExists, showLabelError } from "../label-scope.js";
+import { createLabelSession } from "../label-session.js";
+import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
+import { createLabelTabs } from "../label-tabs.js";
+import { createToolRail, TOOLS } from "../label-tools.js";
+import { createLearnPanel } from "../learn-panel.js";
+import { createProvenanceLegend } from "../provenance-legend.js";
+import { createReviewFilter, SEGMENTS } from "../review-filter.js";
+import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
+import { assign, createClass } from "./label-answer.js";
+import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
+import { readScope } from "./label-helpers.js";
+import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
+import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showNewer } from "./label-paint.js";
+import {
+  applyReview,
+  forget,
+  readReview,
+  readSummary,
+  refreshSummary,
+  scheduleSummary,
+  segmentFilter,
+} from "./label-review.js";
+import { q } from "./label-state.js";
+
+/**
+ * Read the classes, the paths and the scope of the screen.
+ * @param {Object} s - the state of the screen.
+ */
+export function initScope(s) {
+  s.classes = s.project.classes;
+  s.byId = new Map(s.classes.map((item) => [item.id, item]));
+  s.base = typePath(s.project.id, s.project.type);
+  s.queueScope = { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) };
+  s.scopeMemory = `label_scope_${s.project.id}`;  // "project", "<task>" or "<task>/<job>": where Label opens next time
+  s.scopeInfo = null;
+  s.tasks = [];
+}
+
+/**
+ * Read the tasks of the project (the screen still works without them).
+ * @param {Object} s - the state of the screen.
+ */
+export async function loadTasks(s) {
+  try {
+    s.tasks = (await api(`/api/projects/${s.project.id}/tasks?type=${encodeURIComponent(s.project.type)}`, { quiet: true })).tasks;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Open the scope the person used last time, when the page was opened without one.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<boolean>} true when the page was sent to that scope (nothing more is drawn here).
+ */
+export async function restoreScope(s) {
+  if (s.scope === null) {
+    const saved = parseScope(readSetting(s.scopeMemory));
+    if (saved !== null && (await scopeExists(s.project.id, s.project.type, saved, s.tasks))) {
+      window.location.replace(sectionHref("label", saved.task, saved.job));  // the router draws the page again on it
+      return true;
+    }
+  } else {
+    writeSetting(s.scopeMemory, formatScope(s.scope));
+  }
+  return false;
+}
+
+/**
+ * Read the numbers of the scope and show the empty states.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<boolean>} false when the screen shows an error or an empty state instead.
+ */
+export async function loadSummary(s) {
+  try {
+    if (s.scope) {
+      s.scopeInfo = await readScope(s.project.id, s.project.type, s.scope);
+    }
+    s.summary = await readSummary(s);
+  } catch (error) {
+    showLabelError(s.root, error instanceof ApiError ? errorText(error) : String(error), s.project.id, s.scope !== null);
+    return false;
+  }
+  if (s.signal.aborted) {
+    return false;
+  }
+  if (s.classes.length === 0) {
+    showEmpty(s, "ui.label.no_classes", "ui.label.go_project", sectionHref("settings"));
+    return false;
+  }
+  if (s.summary.total_images === 0) {
+    showEmpty(s, "ui.label.no_images", "ui.label.go_data", sectionHref("data"));
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Start the review state: what the person asked for, the order, the classes and what the answers took out.
+ * @param {Object} s - the state of the screen.
+ */
+export function initReview(s) {
+  s.asked = takeRequestedReview(s.project.id);  // "Review these in Label" of Data, or an Overview count
+  s.includeHeld = Boolean(s.asked?.includeReference);
+  s.orderKey = `${ORDER_KEY}.${s.project.id}.${s.project.type}`;
+  s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
+  s.classIds = classIdsFromRoute(window.location.hash, s.classes);  // `?class=c001,c004`: the same view as in Data
+  s.hasModel = true;
+  /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
+  s.answered = new Map();
+  /** Images kept to measure whose suggestion the person asked to see. */
+  s.revealed = new Set();
+}
+
+/**
+ * Read the review buckets of the scope.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<boolean>} false when the person left the page meanwhile.
+ */
+export async function loadReview(s) {
+  s.review = await readReview(s);
+  if (s.signal.aborted) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Start the view state: the filter, the recent classes, the timers and the progress bar.
+ * @param {Object} s - the state of the screen.
+ */
+export function initView(s) {
+  /** The version whose suggestions the list on screen shows; a newer one is offered with Show, never swapped in. */
+  s.loadedModel = s.review?.model ?? null;
+  s.filter = s.asked
+    ? segmentFilter(s, s.asked.segment, s.asked.level ?? null)
+    : segmentFilter(s, s.review && s.review.to_label === 0 ? (s.review.to_review > 0 ? "review" : "labeled") : "to_label");
+  keepClassesInRoute(s.filter, s.classes);
+  s.retryLast = null;
+  s.recent = readRecent(s.project.id);
+  s.summaryTimer = null;
+  s.endNote = false;  // true while the note on screen is the end of the list: it is written again when the counts change
+  s.autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
+  s.progress = createLabelProgress({ classes: s.classes, legend: false });
+  q(s, "#label-progress").append(s.progress.element);
+}
+
+/**
+ * Build the filter bar, the review filter and the strip of held images.
+ * @param {Object} s - the state of the screen.
+ */
+export function buildFilters(s) {
+  s.filters = createFilterBar({
+    projectId: s.project.id,
+    type: s.project.type,
+    classes: s.classes,
+    kinds: false,
+    onChange: (...args) => buildFiltersOnChange(s, ...args),
+  });
+  s.filters.set(s.filter);
+  q(s, "#label-filters").append(s.filters.element);
+  s.reviewFilter = createReviewFilter({
+    ordering: true,
+    onLearn: () => s.learn.button.querySelector("button")?.focus(),
+    onChange: (...args) => applyReview(s, ...args),
+    onShow: (...args) => showNewer(s, ...args),
+    onEverything: () => buildFiltersOnEverything(s),
+  });
+  s.reviewFilter.set({ segment: s.filter.kind, level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
+  s.reviewFilter.setCounts(s.review, s.loadedModel);
+  q(s, "#label-layout").before(s.reviewFilter.element);
+  s.heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
+  q(s, "#label-current").before(s.heldStrip);
+}
+
+/**
+ * The `onChange` callback of `buildFilters`.
+ * @param {Object} s - the state of the screen.
+ * @param {...*} args - what the caller passes.
+ */
+function buildFiltersOnChange(s, next) {
+  s.filter = next;
+  s.classIds = next.classIds ?? [];
+  keepClassesInRoute(s.filter, s.classes);
+  if (!SEGMENTS.includes(s.filter.kind)) {
+    s.reviewFilter.set({ segment: null, level: null });
+  }
+  s.queue.reload(s.filter);
+  refreshSummary(s);  // the counts of the segments are of the classes chosen
+}
+
+/**
+ * The `onEverything` callback of `buildFilters`.
+ * @param {Object} s - the state of the screen.
+ */
+function buildFiltersOnEverything(s) {
+  s.filter = withClassIds(ALL, s.classIds);
+  s.reviewFilter.set({ segment: null, level: null });
+  s.filters.set(s.filter);
+  s.queue.reload(s.filter);
+}
+
+/**
+ * Build the session, the canvas, the tool rail, the anomaly layers and the image adjustments.
+ * @param {Object} s - the state of the screen.
+ */
+export function buildStage(s) {
+  s.session = createLabelSession({ projectId: s.project.id, type: s.project.type, onSave: (...args) => paintSave(s, ...args), onSettled: () => scheduleSummary(s) });
+  s.canvas = createLabelCanvas({ onZoom: (...args) => paintZoom(s, ...args), onSwipe: (step) => s.queue.move(step) });
+  q(s, "#label-canvas").append(s.canvas.element);
+  s.queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
+  // the tool rail: the queue button, the tools of the type, then the image adjustments
+  s.rail = createToolRail({
+    items: [
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
+      ...(TOOLS[s.project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
+      ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => s.where.toggle() }] : []),
+      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
+    ],
+  });
+  q(s, "#label-rail").append(s.rail.element);
+  // "Show where" (anomaly only): the score map in the heatmap layer; off by default, remembered per project
+  s.where = s.project.type === ANOMALY
+    ? createAnomalyMap({
+      projectId: s.project.id,
+      base: s.base,
+      layer: s.canvas.layer("heatmap"),
+      onChange: (...args) => buildStageOnChange(s, ...args),
+      onBlocked: (text) => showToast(text, { plain: true }),
+    })
+    : null;
+  // "Defect region" (anomaly only): the mask that came with the image, shown over it; on by default
+  s.region = s.project.type === ANOMALY
+    ? createAnomalyRegion({
+      projectId: s.project.id,
+      layer: s.canvas.layer("labels"),
+      onChange: (...args) => buildStageOnChange2(s, ...args),
+      onBlocked: (text) => showToast(text, { plain: true }),
+    })
+    : null;
+  if (s.where) {
+    q(s, "#label-work").append(s.where.legend);
+  }
+  s.tune = createImageTune({
+    projectId: s.project.id,
+    onChange: (...args) => buildStageOnChange3(s, ...args),
+    onToggle: (open) => s.rail.setPressed("tune", open),
+  });
+  q(s, "#label-work").append(s.tune.element, s.tune.badge);
+}
+
+/**
+ * The `onChange` callback of `buildStage`.
+ * @param {Object} s - the state of the screen.
+ * @param {...*} args - what the caller passes.
+ */
+function buildStageOnChange(s, { on, reason }) {
+  s.rail.setPressed("where", on && reason === null);
+  s.rail.setDisabled("where", reason !== null, reason === null ? "" : s.where.reasonText(reason));
+}
+
+/**
+ * The `onChange` callback of `buildStage`.
+ * @param {Object} s - the state of the screen.
+ * @param {...*} args - what the caller passes.
+ */
+function buildStageOnChange2(s, { on, available }) {
+  s.rail.setPressed("region", on && available);
+  s.rail.setDisabled("region", !available, available ? "" : t("ui.anomaly.region.none"));
+}
+
+/**
+ * The `onChange` callback of `buildStage`.
+ * @param {Object} s - the state of the screen.
+ * @param {...*} args - what the caller passes.
+ */
+function buildStageOnChange3(s, values) {
+  s.canvas.setTune(values);
+  s.rail.setMarked("tune", values !== null);
+}
+
+/**
+ * Build the queue and the legend of provenance.
+ * @param {Object} s - the state of the screen.
+ */
+export function buildQueue(s) {
+  s.queue = createLabelQueue({
+    projectId: s.project.id,
+    signal: s.signal,
+    classes: s.classes,
+    scope: s.queueScope,
+    onSelect: (...args) => showImage(s, ...args),
+    onChange: () => paintQueue(s),
+  });
+  q(s, "#label-queue").append(s.queue.element);
+  s.legend = createProvenanceLegend();
+  q(s, "#label-queue").append(s.legend.element);
+}
+
+/**
+ * Build the info, the suggestions, the learn panel, the tabs and the class picker.
+ * @param {Object} s - the state of the screen.
+ */
+export function buildPanels(s) {
+  paintLegend(s);
+  s.info = createLabelInfo({ onForget: (...args) => forget(s, ...args) });
+  s.suggestions = createSuggestions({ projectId: s.project.id, type: s.project.type });
+  s.outline = createSuggestionOutline(s.canvas.element);
+  /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
+  s.openSuggestion = null;
+  s.learn = createLearnPanel({
+    projectId: s.project.id,
+    type: s.project.type,
+    fold: true,
+    autoLearn: true,
+    signal: s.signal,
+    onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
+    onState: (...args) => buildPanelsOnState(s, ...args),
+  });
+  q(s, "#label-learn").append(s.learn.button);
+  q(s, "#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar
+  q(s, "#label-learn-card").append(s.learn.card);
+  s.tabs = createLabelTabs({
+    tabs: [
+      { id: "classes", label: "ui.label.classes", panel: q(s, "#label-panel-classes") },
+      { id: "info", label: "ui.label.tab.info", panel: s.info.element },
+    ],
+    initial: readSetting(TAB_KEY, "classes"),
+    onChange: (id) => writeSetting(TAB_KEY, id),
+  });
+  q(s, "#label-panel-info").remove();
+  q(s, "#label-tabs").append(s.tabs.element);
+  s.picker = createClassPicker({
+    classes: s.classes,
+    counts: s.summary.per_class,
+    recent: s.recent,
+    describe: (...args) => describeClass(s, ...args),
+    onPick: (item, how) => assign(s, item, how),
+    onCreate: (...args) => createClass(s, ...args),
+  });
+  q(s, "#label-picker-host").append(s.picker.element);
+  s.progress.update(s.summary);
+}
+
+/**
+ * The `onState` callback of `buildPanels`.
+ * @param {Object} s - the state of the screen.
+ * @param {...*} args - what the caller passes.
+ */
+function buildPanelsOnState(s, data) {
+  s.hasModel = data.models.length > 0;
+  s.reviewFilter.setModel(s.hasModel);
+}
+
+/**
+ * Build the bar that changes the task or the job.
+ * @param {Object} s - the state of the screen.
+ */
+export function buildScopeBar(s) {
+  s.scopeBar = createScopeBar({ projectId: s.project.id, type: s.project.type, onChange: (...args) => changeScope(s, ...args) });
+  s.scopeBar.setTasks(s.tasks);
+  s.scopeBar.set(s.scope ?? WHOLE);
+}

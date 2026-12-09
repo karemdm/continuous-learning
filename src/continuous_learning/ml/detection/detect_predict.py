@@ -21,6 +21,7 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     clean_boxes,
@@ -37,7 +38,6 @@ from continuous_learning.ml.detection.finetune import PREDICT, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.versions.models import (
     version_dir,
 )

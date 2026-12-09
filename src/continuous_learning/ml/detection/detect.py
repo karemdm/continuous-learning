@@ -10,7 +10,7 @@ device; the server prepares the data, follows the protocol and keeps the results
    out; never a reference box or a guess), restricted to the classes with at least ``needs.min_per_class``
    boxes (``ml/detection/box_data.py``). Each version learns from all of it (full replay).
 2. **Split**: training and validation by the main class of each image and by near-duplicate group
-   (``ml/split.py``), with the seed of the parameters. The training images go to the worker as
+   (``ml/core/split.py``), with the seed of the parameters. The training images go to the worker as
    ``dataset.jsonl``; the validation images only as images, their boxes stay in the server, except for a
    family that trains (``approach: finetune``), which gets them as ``validation.jsonl`` to pick its best
    epoch (the levels are calibrated on the same images, as in classification; the measure never is).
@@ -67,6 +67,9 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -114,9 +117,6 @@ from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fing
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY_OK, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
-from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions.models import (
     reserve_number,
     version_dir,

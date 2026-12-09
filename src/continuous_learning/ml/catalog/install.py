@@ -45,9 +45,9 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import env_dir, install_target, record_extra
-from continuous_learning.ml.runner import CREATION_FLAGS, mask_secrets
 
 LOGGER = logging.getLogger(__name__)
 

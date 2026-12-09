@@ -12,13 +12,13 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     UNCERTAIN,
     margin_calibration,
 )
 from continuous_learning.ml.measure.measure import measure
-from continuous_learning.ml.split import Split
 
 EVERYTHING = 10**9
 

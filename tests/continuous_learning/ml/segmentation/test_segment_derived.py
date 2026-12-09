@@ -19,6 +19,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.auto_learn import (
@@ -28,7 +29,6 @@ from continuous_learning.ml.learning.auto_learn import (
     AutoMemory,
     write_auto_learn,
 )
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
 from continuous_learning.ml.segmentation.segment_derived import (
     boxes_of,

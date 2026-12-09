@@ -7,10 +7,10 @@ from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import now_iso
+from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
-from continuous_learning.ml.split import Split
 
 
 def train_card(

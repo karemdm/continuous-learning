@@ -9,10 +9,10 @@ what a worker reads, since workers never open the project folder:
   out are removed, and so is the ``complete`` mark of their image (its object would otherwise be background)
   and the class from ``absent``; an image left with nothing is dropped, so it is never a negative.
 - ``view_lines`` adds the path of the stored original, its size in pixels and its group (the near-duplicate
-  group of ``ml/groups.py``, else the image itself) to each line; ``write_view`` writes them as
+  group of ``ml/core/groups.py``, else the image itself) to each line; ``write_view`` writes them as
   ``dataset.jsonl``, one JSON object per line.
 - ``main_class`` gives the class an image counts for when the examples are split into training and
-  validation by class and group (``ml/split.py``): its most frequent class, the smallest id on a tie.
+  validation by class and group (``ml/core/split.py``): its most frequent class, the smallest id on a tie.
 """
 
 import json

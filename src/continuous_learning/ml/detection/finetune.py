@@ -10,7 +10,7 @@ results. NumPy only here.
 2. **Data**: the examples are every label a person made, corrected or confirmed (``Labels.support``), never a
    reference label: each version trains on all of them (full replay, so nothing learned before is dropped).
    Classes with fewer than ``needs.min_per_class`` examples are left out and listed in the card.
-3. **Split**: training and validation stratified by class and by near-duplicate group (``ml/split.py``),
+3. **Split**: training and validation stratified by class and by near-duplicate group (``ml/core/split.py``),
    with the seed of the parameters.
 4. **Worker**: trains, reports an ``epoch`` line per epoch (kept in the run log,
    ``ml/versions/versions.py``), keeps the best epoch by validation macro-F1, and scores the validation
@@ -57,6 +57,10 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.protocol import EPOCH, Message
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.detection.finetune_card import train_card, train_result
 from continuous_learning.ml.detection.finetune_choice import (
     DEFAULT_FAMILY,
@@ -85,10 +89,6 @@ from continuous_learning.ml.embeddings.heads import (
     UNCERTAIN,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.protocol import EPOCH, Message
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.split import split_support
 from continuous_learning.ml.versions.models import read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
     FINETUNE_RUN,

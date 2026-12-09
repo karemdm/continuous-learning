@@ -15,7 +15,9 @@ from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml.bench import (
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.bench import (
     DEFAULT_COMPONENT,
     DEFAULT_FAMILY_N,
     DEFAULT_N,
@@ -24,8 +26,6 @@ from continuous_learning.ml.bench import (
     run_family_bench,
     run_interactive_bench,
 )
-from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
 

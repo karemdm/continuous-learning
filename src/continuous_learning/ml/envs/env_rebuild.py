@@ -28,6 +28,7 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.install import CACHE_FOLDER, PIP_ARGS, follow_pip
+from continuous_learning.ml.core.runner import mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.env_files import remove_env_dir, safe_env_dir
 from continuous_learning.ml.envs.envs import (
@@ -40,7 +41,6 @@ from continuous_learning.ml.envs.envs import (
     venv_python,
     write_state,
 )
-from continuous_learning.ml.runner import mask_secrets
 
 LOGGER = logging.getLogger(__name__)
 

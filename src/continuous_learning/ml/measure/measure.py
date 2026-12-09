@@ -1,7 +1,7 @@
 """Measure a classifier on the reference labels: accuracy, macro-F1, recall per class, with a 95% interval.
 
 NumPy only. The interval comes from a **group bootstrap**: the near-duplicate groups of the project
-(``ml/groups.py``) are resampled with replacement (an image without a group is its own group), because
+(``ml/core/groups.py``) are resampled with replacement (an image without a group is its own group), because
 copies of one picture are not independent evidence. The resampling is seeded, so the same predictions give
 the same interval. The point value is computed on the images themselves.
 

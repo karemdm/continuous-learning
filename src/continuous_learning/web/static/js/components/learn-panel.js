@@ -67,6 +67,36 @@ function modelsQuery(type, options) {
   return chosen ? `?family=${encodeURIComponent(chosen)}` : "";
 }
 
+/** The sentence of each single-number measure, by its key in the card's `measure`. */
+const MEASURED_TEXTS = {
+  auroc: "ui.learn.result.measured_auroc",
+  map50: "ui.learn.result.measured_mask_map",
+  miou: "ui.learn.result.measured_miou",
+};
+
+/**
+ * Word the measure of a card: image AUROC (anomaly), mask mAP50 (instances), mIoU (regions), or accuracy and
+ * macro-F1 (classification). Instance cards count their images in `n.images`.
+ * @param {Object} measure - the `measure` of a model card whose status is "measured".
+ * @returns {string} the sentence that follows the start of the result line.
+ */
+function measuredText(measure) {
+  const n = typeof measure.n === "object" ? measure.n.images : measure.n;
+  const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
+  for (const [key, text] of Object.entries(MEASURED_TEXTS)) {
+    if (measure[key]) {
+      const one = part(key);
+      return t(text, { n, [key]: one.value, low: one.low, high: one.high });
+    }
+  }
+  if (!measure.accuracy || !measure.macro_f1) {
+    return t("ui.learn.result.none");
+  }
+  const accuracy = part("accuracy");
+  const f1 = part("macro_f1");
+  return t("ui.learn.result.measured", { n, accuracy: accuracy.value, low: accuracy.low, high: accuracy.high, f1: f1.value, f1_low: f1.low, f1_high: f1.high });
+}
+
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
  * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
@@ -78,14 +108,7 @@ export function resultLine(card) {
   const head = { model: card.number, examples: card.support.n, head: t(NAMES[headKind(card)] ?? "ui.learn.head.prototype") };
   const start = t("ui.learn.result.start", head);
   if (measure.status === "measured") {
-    const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
-    if (measure.auroc) {
-      const auroc = part("auroc");
-      return `${start}${t("ui.learn.result.measured_auroc", { n: measure.n, auroc: auroc.value, low: auroc.low, high: auroc.high })}`;
-    }
-    const accuracy = part("accuracy");
-    const f1 = part("macro_f1");
-    return `${start}${t("ui.learn.result.measured", { n: measure.n, accuracy: accuracy.value, low: accuracy.low, high: accuracy.high, f1: f1.value, f1_low: f1.low, f1_high: f1.high })}`;
+    return `${start}${measuredText(measure)}`;
   }
   if (measure.status === "not_enough_data") {
     return `${start}${t("ui.learn.result.not_enough", { n: measure.n, floor: measure.floor })}`;

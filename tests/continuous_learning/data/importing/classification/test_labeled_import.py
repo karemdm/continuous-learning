@@ -12,7 +12,7 @@ from continuous_learning.data.importing.classification.labeled_plan import Class
 from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.groups import save_groups
+from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

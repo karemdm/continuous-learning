@@ -1,6 +1,6 @@
 import os
 
-from continuous_learning.ml import patch_cache
+from continuous_learning.ml.core import patch_cache
 
 
 def test_the_folder_is_named_after_the_backbone_and_the_size_only_when_asked(tmp_path):
