@@ -1433,12 +1433,19 @@ GitHub Actions jobs:
 
 | Job | Content |
 |---|---|
-| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not ml and not integration"`); ubuntu and windows on Python 3.12 on every pull request, plus macOS on every push to `main` (its runners often queue for long, so it does not hold pull requests); checkout and temp directory in a path with accents and spaces |
+| `checks` | ruff check + format, mypy strict, pytest with coverage over 80% (`-m "not integration and not gpu"`); ubuntu and windows on Python 3.12 on every pull request, plus macOS on every push to `main` (its runners often queue for long, so it does not hold pull requests); checkout and temp directory in a path with accents and spaces |
 | `package` | build the wheel, version from setuptools-scm, venv without extras, `continuous-learning --version`, start the server, fetch the pages, assert `sys.modules` has no torch |
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75%; Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
 CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.12. No secrets in logs or cards.
+
+Tests marked `gpu` never run in CI. They cover what a CPU run cannot: the probe and `auto` with a CUDA device,
+a backbone worker on `cuda:0` that gives the vectors of the CPU, and a fine-tuning on `cuda:0` whose saved
+weights answer the same on the CPU (random weights, nothing downloaded). Run them with `pytest -m gpu` where the
+ML Python (`CONTINUOUS_LEARNING_ML_PYTHON`, else the Python of the tests) has torch with CUDA; without a CUDA
+device they are skipped.
+
 Commit and pull request rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---

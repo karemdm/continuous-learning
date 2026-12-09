@@ -108,6 +108,271 @@ function imageKey(key, images) {
 }
 
 /**
+ * Build the state of the row: the options, what the server sent and the elements.
+ * @param {Object} options - how it works (see `createAutoLearnRow`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const id = `auto-${Math.random().toString(36).slice(2, 8)}`;
+  // editing: true from the first change until its save ended, so the server does not overwrite the draft
+  const s = { images: false, normal: false, ...options, auto: null, timer: null, announced: "", editing: false };
+  s.title = el("span", { class: "auto-title", id: `${id}-title` });
+  s.help = el("div", { class: "auto-help", id: `${id}-help`, role: "dialog", hidden: true });
+  s.tip = el("button", { type: "button", class: "auto-info", "aria-haspopup": "dialog", "aria-controls": s.help.id }, icon("info"));
+  s.tipBox = el("span", { class: "auto-info-box" }, s.tip, s.help);
+  s.toggle = el("button", { type: "button", class: "auto-switch", role: "switch", "aria-checked": "false", "aria-labelledby": `${id}-title`, onclick: () => flip(s) }, el("span", { class: "auto-track", "aria-hidden": "true" }));
+  s.fieldLabel = el("label", { class: "auto-field-label", for: `${id}-every` });
+  s.input = el("input", { id: `${id}-every`, class: "input auto-every", type: "number", inputmode: "numeric", min: MIN, max: MAX, step: "1", autocomplete: "off", "aria-describedby": `${id}-error` });
+  s.less = el("button", { type: "button", class: "btn btn-secondary auto-step", onclick: () => step(s, -1) }, icon("minus"));
+  s.more = el("button", { type: "button", class: "btn btn-secondary auto-step", onclick: () => step(s, 1) }, icon("plus"));
+  s.error = el("p", { class: "field-error auto-error", id: `${id}-error` });
+  s.status = el("span", { class: "auto-status muted", role: "status" });
+  s.stateIcon = el("span", { class: "auto-state-icon" });
+  s.stateWords = el("span", { class: "auto-state-text" });
+  s.action = el("button", { type: "button", class: "btn btn-secondary btn-sm auto-action", hidden: true });
+  s.state = el("div", { class: "auto-state" }, s.stateIcon, s.stateWords, s.action);
+  s.live = el("p", { class: "sr-only", "aria-live": "polite" });
+  s.controls = el("div", { class: "auto-controls" }, s.fieldLabel, el("div", { class: "auto-stepper" }, s.input, s.less, s.more));
+  s.element = el(
+    "section",
+    { class: "auto-row", "aria-label": t("ui.learn.auto.title"), hidden: true },
+    el("div", { class: "auto-head" }, el("span", { class: "auto-name" }, s.title, s.tipBox), s.toggle),
+    s.controls,
+    s.error,
+    s.state,
+    s.status,
+    s.live,
+  );
+  return s;
+}
+
+/**
+ * Draw the texts of the row and of its state.
+ * @param {Object} s - the state of the row.
+ */
+function paint(s) {
+  s.title.textContent = t("ui.learn.auto.title");
+  s.help.textContent = t(imageKey("ui.learn.auto.help", s.images), { n: shownEvery(s) });
+  s.help.setAttribute("aria-label", t("ui.learn.auto.title"));
+  s.tip.setAttribute("aria-label", t("ui.learn.auto.info"));
+  s.fieldLabel.textContent = t(imageKey("ui.learn.auto.field", s.images));
+  s.less.setAttribute("aria-label", t(imageKey("ui.learn.auto.less", s.images)));
+  s.more.setAttribute("aria-label", t(imageKey("ui.learn.auto.more", s.images)));
+  s.element.setAttribute("aria-label", t("ui.learn.auto.title"));
+  if (!s.auto) {
+    return;
+  }
+  const enabled = s.toggle.getAttribute("aria-checked") === "true";
+  s.controls.hidden = !enabled;  // the number has no meaning while the setting is off
+  const kind = KINDS[s.auto.state] ?? KINDS.counting;
+  s.state.className = `auto-state is-${kind.tone}`;
+  s.stateIcon.replaceChildren(...(kind.icon ? [icon(kind.icon)] : []));
+  const words = stateText(s.auto, s.images, s.normal);
+  s.stateWords.textContent = words;
+  paintAction(s);
+  if (s.announced !== s.auto.state) {
+    if (s.announced !== "") {
+      s.live.textContent = words;
+    }
+    s.announced = s.auto.state;
+  }
+}
+
+/**
+ * Show the button of a paused state (Open Versions, Embed now, Learn again once), if the state has one.
+ * @param {Object} s - the state of the row.
+ */
+function paintAction(s) {
+  const keys = { pinned: "ui.learn.auto.action.versions", not_embedded: "ui.learn.auto.action.embed", no_weights: "ui.learn.auto.action.once" };
+  const { auto } = s;
+  const key = auto ? keys[auto.state] : undefined;
+  s.action.hidden = !key;
+  s.action.textContent = key ? t(key) : "";
+  s.action.onclick = auto?.state === "pinned" ? () => s.onOpenVersions(auto.current) : () => s.onLearnOnce();
+}
+
+/**
+ * Give the number the help sentence names: the one typed when it is valid, else the saved one.
+ * @param {Object} s - the state of the row.
+ * @returns {number} the number of new examples.
+ */
+function shownEvery(s) {
+  return parseEvery(s.input.value) ?? s.auto?.every ?? DEFAULT_EVERY;
+}
+
+/**
+ * Read the number in the field, or show why it cannot be used.
+ * @param {Object} s - the state of the row.
+ * @returns {number|null} the number, or null when the field holds something else.
+ */
+function validEvery(s) {
+  const value = parseEvery(s.input.value);
+  s.error.textContent = value === null ? t("ui.learn.auto.error") : "";
+  s.input.setAttribute("aria-invalid", value === null ? "true" : "false");
+  return value;
+}
+
+/**
+ * Turn the setting on or off.
+ * @param {Object} s - the state of the row.
+ */
+function flip(s) {
+  s.toggle.setAttribute("aria-checked", s.toggle.getAttribute("aria-checked") === "true" ? "false" : "true");
+  changed(s);
+}
+
+/**
+ * Move the number by a step and save it.
+ * @param {Object} s - the state of the row.
+ * @param {number} by - how much to add (negative to take away).
+ */
+function step(s, by) {
+  const now = parseEvery(s.input.value) ?? s.auto?.every ?? DEFAULT_EVERY;
+  s.input.value = String(Math.min(MAX, Math.max(MIN, now + by)));
+  changed(s);
+}
+
+/**
+ * Note that the person is typing: the number is checked but not saved, so a slip on the way to the number meant
+ * (10 on the way to 100) never starts a learning. It is saved when the field is left or Enter is pressed.
+ * @param {Object} s - the state of the row.
+ */
+function typing(s) {
+  s.editing = true;
+  window.clearTimeout(s.timer);
+  s.status.textContent = "";
+  paint(s);
+  validEvery(s);
+}
+
+/**
+ * Note a change of the person and save it after the pause (or at once with `now`).
+ * @param {Object} s - the state of the row.
+ * @param {boolean} [now] - save without waiting (Enter).
+ */
+function changed(s, now = false) {
+  s.editing = true;
+  window.clearTimeout(s.timer);
+  s.status.textContent = "";
+  paint(s);
+  if (validEvery(s) === null) {
+    return;
+  }
+  s.timer = window.setTimeout(() => save(s), now ? 0 : DELAY);
+}
+
+/**
+ * Empty the status line if it still says Saved.
+ * @param {Object} s - the state of the row.
+ */
+function clearSaved(s) {
+  if (s.status.textContent === t("ui.learn.auto.saved")) {
+    s.status.textContent = "";
+  }
+}
+
+/**
+ * Save the switch and the number; keep what is on screen when the save fails and offer to try again.
+ * @param {Object} s - the state of the row.
+ * @returns {Promise<void>} resolves when the answer came.
+ */
+async function save(s) {
+  const every = validEvery(s);
+  if (every === null || s.signal.aborted) {
+    return;
+  }
+  const enabled = s.toggle.getAttribute("aria-checked") === "true";
+  try {
+    await api(`${s.base}/auto-learn`, { method: "PUT", body: { enabled, every }, quiet: true });
+  } catch (failure) {
+    if (!s.signal.aborted) {
+      s.status.replaceChildren(el("span", { text: t("ui.learn.auto.not_saved") }), " ", el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.auto.try_again"), onclick: () => save(s) }));
+      if (!(failure instanceof ApiError)) {
+        s.status.title = errorText(failure);
+      }
+    }
+    return;
+  }
+  s.editing = false;
+  s.status.textContent = t("ui.learn.auto.saved");
+  window.setTimeout(() => clearSaved(s), 2500);
+  s.onSaved();
+}
+
+/**
+ * Move the focus into the explanation once it opened.
+ * @param {Object} s - the state of the row.
+ */
+function focusHelp(s) {
+  if (!s.help.hidden) {
+    s.help.focus();
+  }
+}
+
+/**
+ * Keep the Escape that closes the explanation from also closing the popover of Label around it.
+ * @param {Object} s - the state of the row.
+ * @param {KeyboardEvent} event - the key.
+ */
+function keepEscape(s, event) {
+  if (event.key === "Escape" && !s.help.hidden) {
+    event.stopPropagation();
+  }
+}
+
+/**
+ * Put back the switch and the number the server has, dropping the draft (Escape in the field).
+ * @param {Object} s - the state of the row.
+ */
+function revert(s) {
+  window.clearTimeout(s.timer);
+  s.editing = false;
+  s.input.value = String(s.auto?.every ?? DEFAULT_EVERY);
+  s.toggle.setAttribute("aria-checked", s.auto?.enabled ? "true" : "false");
+  validEvery(s);
+  paint(s);
+}
+
+/**
+ * Handle the keys of the field: PageUp and PageDown step by 10, Enter saves at once, Escape goes back.
+ * @param {Object} s - the state of the row.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onFieldKey(s, event) {
+  if (event.key === "PageUp" || event.key === "PageDown") {
+    event.preventDefault();
+    step(s, event.key === "PageUp" ? BIG_STEP : -BIG_STEP);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    changed(s, true);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    revert(s);
+  }
+}
+
+/**
+ * Draw the `auto` block of the state of the type.
+ * @param {Object} s - the state of the row.
+ * @param {Object|null} next - the block, or null for a type that never learns on its own (the row is hidden).
+ */
+function update(s, next) {
+  s.auto = next;
+  s.element.hidden = !next;
+  if (!next) {
+    return;
+  }
+  if (!s.editing) {
+    s.toggle.setAttribute("aria-checked", next.enabled ? "true" : "false");
+    if (document.activeElement !== s.input) {
+      s.input.value = String(next.every);
+    }
+    validEvery(s);
+  }
+  paint(s);
+}
+
+/**
  * Create the row.
  * @param {Object} options - how it works.
  * @param {string} options.base - the path of the type, `/api/projects/{id}/types/{type}`.
@@ -120,231 +385,14 @@ function imageKey(key, images) {
  * @returns {{element: HTMLElement, update: Function, refreshTexts: Function}} the row, `update(auto)` (draw the `auto`
  *   block of the state; null hides the row) and `refreshTexts()` (draw it again after the language changed).
  */
-export function createAutoLearnRow({ base, signal, onSaved, onOpenVersions, onLearnOnce, images = false, normal = false }) {
-  let auto = null;
-  let timer = null;
-  let announced = "";
-  let editing = false;  // true from the first change until its save ended: the server does not overwrite the draft
-  const id = `auto-${Math.random().toString(36).slice(2, 8)}`;
-
-  const title = el("span", { class: "auto-title", id: `${id}-title` });
-  const help = el("div", { class: "auto-help", id: `${id}-help`, role: "dialog", hidden: true });
-  const tip = el("button", { type: "button", class: "auto-info", "aria-haspopup": "dialog", "aria-controls": help.id }, icon("info"));
-  const tipBox = el("span", { class: "auto-info-box" }, tip, help);
-  const toggle = el("button", { type: "button", class: "auto-switch", role: "switch", "aria-checked": "false", "aria-labelledby": `${id}-title`, onclick: () => flip() }, el("span", { class: "auto-track", "aria-hidden": "true" }));
-  const fieldLabel = el("label", { class: "auto-field-label", for: `${id}-every` });
-  const input = el("input", { id: `${id}-every`, class: "input auto-every", type: "number", inputmode: "numeric", min: MIN, max: MAX, step: "1", autocomplete: "off", "aria-describedby": `${id}-error` });
-  const less = el("button", { type: "button", class: "btn btn-secondary auto-step", onclick: () => step(-1) }, icon("minus"));
-  const more = el("button", { type: "button", class: "btn btn-secondary auto-step", onclick: () => step(1) }, icon("plus"));
-  const error = el("p", { class: "field-error auto-error", id: `${id}-error` });
-  const status = el("span", { class: "auto-status muted", role: "status" });
-  const stateIcon = el("span", { class: "auto-state-icon" });
-  const stateWords = el("span", { class: "auto-state-text" });
-  const action = el("button", { type: "button", class: "btn btn-secondary btn-sm auto-action", hidden: true });
-  const state = el("div", { class: "auto-state" }, stateIcon, stateWords, action);
-  const live = el("p", { class: "sr-only", "aria-live": "polite" });
-  const controls = el("div", { class: "auto-controls" }, fieldLabel, el("div", { class: "auto-stepper" }, input, less, more));
-  const element = el(
-    "section",
-    { class: "auto-row", "aria-label": t("ui.learn.auto.title"), hidden: true },
-    el("div", { class: "auto-head" }, el("span", { class: "auto-name" }, title, tipBox), toggle),
-    controls,
-    error,
-    state,
-    status,
-    live,
-  );
-
-  /**
-   * Draw the texts of the row and of its state.
-   */
-  function paint() {
-    title.textContent = t("ui.learn.auto.title");
-    help.textContent = t(imageKey("ui.learn.auto.help", images), { n: shownEvery() });
-    help.setAttribute("aria-label", t("ui.learn.auto.title"));
-    tip.setAttribute("aria-label", t("ui.learn.auto.info"));
-    fieldLabel.textContent = t(imageKey("ui.learn.auto.field", images));
-    less.setAttribute("aria-label", t(imageKey("ui.learn.auto.less", images)));
-    more.setAttribute("aria-label", t(imageKey("ui.learn.auto.more", images)));
-    element.setAttribute("aria-label", t("ui.learn.auto.title"));
-    if (!auto) {
-      return;
-    }
-    const enabled = toggle.getAttribute("aria-checked") === "true";
-    controls.hidden = !enabled;  // the number has no meaning while the setting is off
-    const kind = KINDS[auto.state] ?? KINDS.counting;
-    state.className = `auto-state is-${kind.tone}`;
-    stateIcon.replaceChildren(...(kind.icon ? [icon(kind.icon)] : []));
-    const words = stateText(auto, images, normal);
-    stateWords.textContent = words;
-    paintAction();
-    if (announced !== auto.state) {
-      if (announced !== "") {
-        live.textContent = words;
-      }
-      announced = auto.state;
-    }
-  }
-
-  /**
-   * Show the button of a paused state (Open Versions, Embed now, Learn again once), if the state has one.
-   */
-  function paintAction() {
-    const keys = { pinned: "ui.learn.auto.action.versions", not_embedded: "ui.learn.auto.action.embed", no_weights: "ui.learn.auto.action.once" };
-    const key = auto ? keys[auto.state] : undefined;
-    action.hidden = !key;
-    action.textContent = key ? t(key) : "";
-    action.onclick = auto?.state === "pinned" ? () => onOpenVersions(auto.current) : () => onLearnOnce();
-  }
-
-  /**
-   * Give the number the help sentence names: the one typed when it is valid, else the saved one.
-   * @returns {number} the number of new examples.
-   */
-  function shownEvery() {
-    return parseEvery(input.value) ?? auto?.every ?? DEFAULT_EVERY;
-  }
-
-  /**
-   * Read the number in the field, or show why it cannot be used.
-   * @returns {number|null} the number, or null when the field holds something else.
-   */
-  function validEvery() {
-    const value = parseEvery(input.value);
-    error.textContent = value === null ? t("ui.learn.auto.error") : "";
-    input.setAttribute("aria-invalid", value === null ? "true" : "false");
-    return value;
-  }
-
-  /**
-   * Turn the setting on or off.
-   */
-  function flip() {
-    toggle.setAttribute("aria-checked", toggle.getAttribute("aria-checked") === "true" ? "false" : "true");
-    changed();
-  }
-
-  /**
-   * Move the number by a step and save it.
-   * @param {number} by - how much to add (negative to take away).
-   */
-  function step(by) {
-    const now = parseEvery(input.value) ?? auto?.every ?? DEFAULT_EVERY;
-    input.value = String(Math.min(MAX, Math.max(MIN, now + by)));
-    changed();
-  }
-
-  /**
-   * Note that the person is typing: the number is checked but not saved, so a slip on the way to the number meant
-   * (10 on the way to 100) never starts a learning. It is saved when the field is left or Enter is pressed.
-   */
-  function typing() {
-    editing = true;
-    window.clearTimeout(timer);
-    status.textContent = "";
-    paint();
-    validEvery();
-  }
-
-  /**
-   * Note a change of the person and save it after the pause (or at once with `now`).
-   * @param {boolean} [now] - save without waiting (Enter).
-   */
-  function changed(now = false) {
-    editing = true;
-    window.clearTimeout(timer);
-    status.textContent = "";
-    paint();
-    if (validEvery() === null) {
-      return;
-    }
-    timer = window.setTimeout(save, now ? 0 : DELAY);
-  }
-
-  /**
-   * Save the switch and the number; keep what is on screen when the save fails and offer to try again.
-   * @returns {Promise<void>} resolves when the answer came.
-   */
-  async function save() {
-    const every = validEvery();
-    if (every === null || signal.aborted) {
-      return;
-    }
-    const enabled = toggle.getAttribute("aria-checked") === "true";
-    try {
-      await api(`${base}/auto-learn`, { method: "PUT", body: { enabled, every }, quiet: true });
-    } catch (failure) {
-      if (!signal.aborted) {
-        status.replaceChildren(el("span", { text: t("ui.learn.auto.not_saved") }), " ", el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.auto.try_again"), onclick: () => save() }));
-        if (!(failure instanceof ApiError)) {
-          status.title = errorText(failure);
-        }
-      }
-      return;
-    }
-    editing = false;
-    status.textContent = t("ui.learn.auto.saved");
-    window.setTimeout(() => {
-      if (status.textContent === t("ui.learn.auto.saved")) {
-        status.textContent = "";
-      }
-    }, 2500);
-    onSaved();
-  }
-
-  createPopover({ wrapper: tipBox, button: tip, panel: help });
-  tip.addEventListener("click", () => {
-    if (!help.hidden) {
-      help.focus();
-    }
-  });
-  tipBox.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !help.hidden) {
-      event.stopPropagation();  // the Escape that closes the explanation does not also close the popover of Label around it
-    }
-  });
-  help.tabIndex = -1;
-  input.addEventListener("input", () => typing());
-  input.addEventListener("change", () => changed());
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "PageUp" || event.key === "PageDown") {
-      event.preventDefault();
-      step(event.key === "PageUp" ? BIG_STEP : -BIG_STEP);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      changed(true);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      window.clearTimeout(timer);
-      editing = false;
-      input.value = String(auto?.every ?? DEFAULT_EVERY);
-      toggle.setAttribute("aria-checked", auto?.enabled ? "true" : "false");
-      validEvery();
-      paint();
-    }
-  });
-
-  return {
-    element,
-    /**
-     * Draw the `auto` block of the state of the type.
-     * @param {Object|null} next - the block, or null for a type that never learns on its own (the row is hidden).
-     */
-    update(next) {
-      auto = next;
-      element.hidden = !next;
-      if (!next) {
-        return;
-      }
-      if (!editing) {
-        toggle.setAttribute("aria-checked", next.enabled ? "true" : "false");
-        if (document.activeElement !== input) {
-          input.value = String(next.every);
-        }
-        validEvery();
-      }
-      paint();
-    },
-    refreshTexts: paint,
-  };
+export function createAutoLearnRow(options) {
+  const s = createState(options);
+  createPopover({ wrapper: s.tipBox, button: s.tip, panel: s.help });
+  s.tip.addEventListener("click", () => focusHelp(s));
+  s.tipBox.addEventListener("keydown", (event) => keepEscape(s, event));
+  s.help.tabIndex = -1;
+  s.input.addEventListener("input", () => typing(s));
+  s.input.addEventListener("change", () => changed(s));
+  s.input.addEventListener("keydown", (event) => onFieldKey(s, event));
+  return { element: s.element, update: (next) => update(s, next), refreshTexts: () => paint(s) };
 }

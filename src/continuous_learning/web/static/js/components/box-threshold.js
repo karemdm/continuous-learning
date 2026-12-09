@@ -48,6 +48,278 @@ function noLikelyText(likely) {
 }
 
 /**
+ * Build the state of the bar: the options, the cutoffs, the counts and the elements.
+ * @param {Object} options - how it works (see `createBoxThreshold`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const { projectId } = options;
+  const levelsKey = `box_levels_${projectId}`;
+  const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
+  // ready: false until the first cutoffs arrive (the count is a skeleton and the slider waits)
+  // reserved: the image on screen had suggestions and all are answered, so the bar keeps its place
+  // likely: the calibration of Likely of the version that suggests, when known
+  const s = { ...options, key: `box_threshold_${projectId}`, levelsKey, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null };
+  s.shownLevels = new Set(saved.length > 0 ? saved : BOX_LEVELS);
+  s.levelButtons = new Map(BOX_LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(s, level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
+  s.toggles = el("div", { class: "threshold-levels", role: "group" }, ...s.levelButtons.values());
+  s.few = el("span", { class: "threshold-end" });
+  s.many = el("span", { class: "threshold-end" });
+  s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
+  s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
+  s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
+  s.accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll(s) });
+  s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
+  s.why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });  // the reason the buttons are off, in view (a title is not seen on touch)
+  s.accept.setAttribute("aria-describedby", s.why.id);
+  s.batch.setAttribute("aria-describedby", s.why.id);
+  s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
+  s.actions = el("span", { class: "threshold-actions" }, s.accept, s.batch);
+  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
+  s.element = el(
+    "div",
+    { class: "box-threshold", role: "group", hidden: true },
+    el("div", { class: "threshold-line" }, s.few, s.slider, s.many, s.toggles),
+    s.foot,
+    s.ask,
+  );
+  return s;
+}
+
+/**
+ * Move the slider to a place and tell the screen.
+ * @param {Object} s - the state of the bar.
+ * @param {number} next - the index of the cutoff: 0 is the lowest (every box, "Many and risky"), the last is the
+ *   highest ("Few and sure").
+ */
+function move(s, next) {
+  s.place = Math.max(0, Math.min(s.steps.length - 1, next));
+  writeSetting(s.key, String(s.place));
+  paint(s);
+  s.onChange(s.steps[s.place]);
+}
+
+/**
+ * "Show more": every level on and the slider at "Many and risky".
+ * @param {Object} s - the state of the bar.
+ */
+function showMore(s) {
+  if (s.shownLevels.size < BOX_LEVELS.length) {
+    s.shownLevels = new Set(BOX_LEVELS);
+    writeSetting(s.levelsKey, BOX_LEVELS.join(","));
+    s.onLevels(new Set(s.shownLevels));
+  }
+  move(s, 0);
+}
+
+/**
+ * Turn a level on or off (at least one stays on) and tell the screen.
+ * @param {Object} s - the state of the bar.
+ * @param {string} level - `likely` or `uncertain`.
+ */
+function toggle(s, level) {
+  const next = new Set(s.shownLevels);
+  if (next.has(level)) {
+    next.delete(level);
+  } else {
+    next.add(level);
+  }
+  if (next.size === 0) {
+    return;
+  }
+  s.shownLevels = next;
+  writeSetting(s.levelsKey, BOX_LEVELS.filter((item) => next.has(item)).join(","));
+  paint(s);
+  s.onLevels(new Set(next));
+}
+
+/**
+ * Draw the level toggles and the two ends of the slider.
+ * @param {Object} s - the state of the bar.
+ */
+function paintLevels(s) {
+  s.toggles.setAttribute("aria-label", t("ui.boxreview.levels"));
+  for (const [level, button] of s.levelButtons) {
+    button.setAttribute("aria-pressed", String(s.shownLevels.has(level)));
+    button.setAttribute("aria-label", levelText(level));
+    button.title = levelText(level);
+    button.lastChild.textContent = levelText(level);
+  }
+  s.few.textContent = t("ui.boxreview.threshold.few");
+  s.many.textContent = t("ui.boxreview.threshold.many");
+}
+
+/**
+ * Draw the two buttons of acceptance and the reason they are off.
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} answered - every suggestion of the image on screen is answered.
+ */
+function paintButtons(s, answered) {
+  const { accept, batch, why, tally, likely } = s;
+  accept.textContent = t("ui.boxreview.accept_all");
+  accept.disabled = tally.acceptable === 0;
+  accept.title = tally.acceptable === 0 ? noLikelyText(likely) : "";
+  accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
+  batch.textContent = t("ui.boxbatch.button");
+  batch.disabled = s.batchBoxes === 0;
+  batch.title = s.batchBoxes === 0 ? noLikelyText(likely) : "";
+  batch.setAttribute("aria-disabled", String(s.batchBoxes === 0));
+  why.textContent = !answered && ((tally.total > 0 && accept.disabled) || batch.disabled) ? noLikelyText(likely) : "";
+  why.hidden = why.textContent === "";
+  why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
+}
+
+/**
+ * Draw the count, the slider and the button again.
+ * @param {Object} s - the state of the bar.
+ */
+function paint(s) {
+  const { slider, tally, element } = s;
+  paintLevels(s);
+  // the slider runs from few (left) to many (right), so its left end is the highest cutoff
+  slider.max = String(s.steps.length - 1);
+  slider.value = String(s.steps.length - 1 - s.place);
+  slider.setAttribute("aria-label", t("ui.boxreview.threshold.label"));
+  const text = t("ui.boxreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
+  slider.setAttribute("aria-valuetext", text);
+  const hidden = tally.total > 0 && tally.shown === 0;
+  const answered = s.reserved && tally.total === 0 && s.batchBoxes === 0;
+  s.count.textContent = !s.ready ? "" : answered ? t("ui.boxreview.threshold.answered") : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
+  s.count.classList.toggle("is-skeleton", !s.ready);
+  slider.classList.toggle("is-waiting", !s.ready);
+  s.more.textContent = t("ui.boxreview.threshold.more");
+  s.more.hidden = !hidden;
+  paintButtons(s, answered);
+  element.hidden = tally.total === 0 && s.batchBoxes === 0 && !s.reserved;
+  s.actions.hidden = element.hidden;
+  element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
+  element.classList.toggle("is-answered", answered);
+  s.ask.hidden = !s.asking;
+  slider.disabled = s.steps.length <= 1;
+}
+
+/**
+ * Close the question of "Accept Likely in this image".
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} [focus] - put the focus back on the button.
+ */
+function closeAsk(s, focus = false) {
+  s.asking = false;
+  paint(s);
+  if (focus) {
+    s.accept.focus();
+  }
+}
+
+/**
+ * Accept the Likely boxes of the image: close the question and tell the screen.
+ * @param {Object} s - the state of the bar.
+ */
+function acceptAll(s) {
+  closeAsk(s);
+  s.onAcceptAll();
+}
+
+/**
+ * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
+ * @param {Object} s - the state of the bar.
+ */
+function askAcceptAll(s) {
+  if (s.tally.acceptable === 0) {
+    return;
+  }
+  s.asking = true;
+  const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => acceptAll(s) });
+  const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => closeAsk(s, true) });
+  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: s.tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
+  paint(s);
+  yes.focus();
+}
+
+/**
+ * Escape on the slider closes the open question.
+ * @param {Object} s - the state of the bar.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onSliderKey(s, event) {
+  if (event.key === "Escape" && s.asking) {
+    closeAsk(s);
+  }
+}
+
+/**
+ * Escape in the question closes it (and only it) and gives the focus back to the button.
+ * @param {Object} s - the state of the bar.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onAskKey(s, event) {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    closeAsk(s, true);
+  }
+}
+
+/**
+ * Bring the two buttons of acceptance back to the bar (the strip of the image has no room for them).
+ * @param {Object} s - the state of the bar.
+ */
+function dock(s) {
+  if (s.actions.parentElement !== s.foot) {
+    s.foot.append(s.actions);
+  }
+}
+
+/**
+ * Take the cutoffs of the project (the slider keeps the place the person left it, as far as the new steps reach).
+ * @param {Object} s - the state of the bar.
+ * @param {number[]} thresholds - the cutoffs, ascending from 0.
+ */
+function setSteps(s, thresholds) {
+  s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.ready = true;
+  const saved = Number(readSetting(s.key, "0"));
+  s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
+  paint(s);
+}
+
+/**
+ * Take the number of Likely boxes the scope has (the batch dialog needs at least one).
+ * @param {Object} s - the state of the bar.
+ * @param {number} count - the Likely suggested boxes pending review in the scope.
+ * @param {?{status: string, more_images: ?number}} calibration - whether the version that suggests can call a box
+ *   Likely (`likely` of `GET .../suggestions/summary`): when it cannot, the reason replaces "No Likely boxes to accept".
+ */
+function setBatch(s, count, calibration) {
+  s.batchBoxes = count;
+  s.likely = calibration;
+  s.ready = true;
+  paint(s);
+}
+
+/**
+ * Show how many suggestions the image has and how many the slider shows.
+ * @param {Object} s - the state of the bar.
+ * @param {{shown: number, total: number, acceptable: number}} next - the counts of the image on screen.
+ */
+function setTally(s, next) {
+  s.tally = next;
+  if (next.acceptable === 0) {
+    s.asking = false;
+  }
+  paint(s);
+}
+
+/**
+ * Keep the bar in its place, with one line that says every suggestion is answered, while the image on screen has none
+ * left to answer (the image would grow into the room of the bar otherwise).
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} on - true while the image on screen had suggestions and all of them were answered.
+ */
+function reserve(s, on) {
+  s.reserved = on;
+}
+
+/**
  * Create the bar.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
@@ -57,238 +329,29 @@ function noLikelyText(likely) {
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar: `element`, `actions` (the two buttons of acceptance, which the screen may put in the strip
- *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`, `step(direction)`,
- *   `setBatch(count, likely)`, `reserve(on)`, `askAcceptAll()`, `visible(on)` and `refresh()` (texts again).
+ *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`,
+ *   `step(direction)` (1 for more boxes, -1 for fewer: the keys `[` and `]`), `setBatch(count, likely)`, `reserve(on)`
+ *   (keep the room of the bar while every suggestion of the image is answered), `levels()`, `askAcceptAll()`,
+ *   `asking()` and `refresh()` (texts again).
  */
-export function createBoxThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
-  const key = `box_threshold_${projectId}`;
-  let steps = [0];
-  let place = 0;
-  let tally = { shown: 0, total: 0, acceptable: 0 };
-  let asking = false;
-  let ready = false;  // false until the first cutoffs arrive: the count is a skeleton and the slider waits
-  let batchBoxes = 0;
-  let reserved = false;  // the image on screen had suggestions and all are answered: the bar keeps its place
-  let likely = null;  // the calibration of Likely of the version that suggests, when known
-  const levelsKey = `box_levels_${projectId}`;
-  const saved = readSetting(levelsKey, BOX_LEVELS.join(",")).split(",").filter((level) => BOX_LEVELS.includes(level));
-  let shownLevels = new Set(saved.length > 0 ? saved : BOX_LEVELS);
-  const levelButtons = new Map(BOX_LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
-  const toggles = el("div", { class: "threshold-levels", role: "group" }, ...levelButtons.values());
-  const few = el("span", { class: "threshold-end" });
-  const many = el("span", { class: "threshold-end" });
-  const slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(steps.length - 1 - Number(slider.value)) });
-  const count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
-  const more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore() });
-  const accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll() });
-  const batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => onBatch() });
-  const why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });  // the reason the buttons are off, in view (a title is not seen on touch)
-  accept.setAttribute("aria-describedby", why.id);
-  batch.setAttribute("aria-describedby", why.id);
-  const ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  const actions = el("span", { class: "threshold-actions" }, accept, batch);
-  const foot = el("div", { class: "threshold-foot" }, count, more, why, actions);
-  const element = el(
-    "div",
-    { class: "box-threshold", role: "group", hidden: true },
-    el("div", { class: "threshold-line" }, few, slider, many, toggles),
-    foot,
-    ask,
-  );
-
-  /**
-   * Move the slider to a place and tell the screen.
-   * @param {number} next - the index of the cutoff: 0 is the lowest (every box, "Many and risky"), the last is the
-   *   highest ("Few and sure").
-   */
-  function move(next) {
-    place = Math.max(0, Math.min(steps.length - 1, next));
-    writeSetting(key, String(place));
-    paint();
-    onChange(steps[place]);
-  }
-
-  /**
-   * "Show more": every level on and the slider at "Many and risky".
-   */
-  function showMore() {
-    if (shownLevels.size < BOX_LEVELS.length) {
-      shownLevels = new Set(BOX_LEVELS);
-      writeSetting(levelsKey, BOX_LEVELS.join(","));
-      onLevels(new Set(shownLevels));
-    }
-    move(0);
-  }
-
-  /**
-   * Turn a level on or off (at least one stays on) and tell the screen.
-   * @param {string} level - `likely` or `uncertain`.
-   */
-  function toggle(level) {
-    const next = new Set(shownLevels);
-    if (next.has(level)) {
-      next.delete(level);
-    } else {
-      next.add(level);
-    }
-    if (next.size === 0) {
-      return;
-    }
-    shownLevels = next;
-    writeSetting(levelsKey, BOX_LEVELS.filter((item) => next.has(item)).join(","));
-    paint();
-    onLevels(new Set(next));
-  }
-
-  /**
-   * Draw the count, the slider and the button again.
-   */
-  function paint() {
-    toggles.setAttribute("aria-label", t("ui.boxreview.levels"));
-    for (const [level, button] of levelButtons) {
-      button.setAttribute("aria-pressed", String(shownLevels.has(level)));
-      button.setAttribute("aria-label", levelText(level));
-      button.title = levelText(level);
-      button.lastChild.textContent = levelText(level);
-    }
-    few.textContent = t("ui.boxreview.threshold.few");
-    many.textContent = t("ui.boxreview.threshold.many");
-    // the slider runs from few (left) to many (right), so its left end is the highest cutoff
-    slider.max = String(steps.length - 1);
-    slider.value = String(steps.length - 1 - place);
-    slider.setAttribute("aria-label", t("ui.boxreview.threshold.label"));
-    const text = t("ui.boxreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
-    slider.setAttribute("aria-valuetext", text);
-    const hidden = tally.total > 0 && tally.shown === 0;
-    const answered = reserved && tally.total === 0 && batchBoxes === 0;
-    count.textContent = !ready ? "" : answered ? t("ui.boxreview.threshold.answered") : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
-    count.classList.toggle("is-skeleton", !ready);
-    slider.classList.toggle("is-waiting", !ready);
-    more.textContent = t("ui.boxreview.threshold.more");
-    more.hidden = !hidden;
-    accept.textContent = t("ui.boxreview.accept_all");
-    accept.disabled = tally.acceptable === 0;
-    accept.title = tally.acceptable === 0 ? noLikelyText(likely) : "";
-    accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
-    batch.textContent = t("ui.boxbatch.button");
-    batch.disabled = batchBoxes === 0;
-    batch.title = batchBoxes === 0 ? noLikelyText(likely) : "";
-    batch.setAttribute("aria-disabled", String(batchBoxes === 0));
-    why.textContent = !answered && ((tally.total > 0 && accept.disabled) || batch.disabled) ? noLikelyText(likely) : "";
-    why.hidden = why.textContent === "";
-    why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
-    element.hidden = tally.total === 0 && batchBoxes === 0 && !reserved;
-    actions.hidden = element.hidden;
-    element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
-    element.classList.toggle("is-answered", answered);
-    ask.hidden = !asking;
-    slider.disabled = steps.length <= 1;
-  }
-
-  /**
-   * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
-   */
-  function askAcceptAll() {
-    if (tally.acceptable === 0) {
-      return;
-    }
-    asking = true;
-    const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => { asking = false; paint(); onAcceptAll(); } });
-    const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => { asking = false; paint(); accept.focus(); } });
-    ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
-    paint();
-    yes.focus();
-  }
-
-  slider.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && asking) {
-      asking = false;
-      paint();
-    }
-  });
-  ask.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      asking = false;
-      paint();
-      accept.focus();
-    }
-  });
-  paint();
+export function createBoxThreshold(options) {
+  const s = createState(options);
+  s.slider.addEventListener("keydown", (event) => onSliderKey(s, event));
+  s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
+  paint(s);
   return {
-    element,
-    actions,
-    /**
-     * Bring the two buttons of acceptance back to the bar (the strip of the image has no room for them).
-     */
-    dock() {
-      if (actions.parentElement !== foot) {
-        foot.append(actions);
-      }
-    },
-    /**
-     * Take the cutoffs of the project (the slider keeps the place the person left it, as far as the new steps reach).
-     * @param {number[]} thresholds - the cutoffs, ascending from 0.
-     */
-    setSteps(thresholds) {
-      steps = thresholds.length > 0 ? [...thresholds] : [0];
-      ready = true;
-      const saved = Number(readSetting(key, "0"));
-      place = Math.max(0, Math.min(steps.length - 1, Number.isFinite(saved) ? saved : 0));
-      paint();
-    },
-    /**
-     * Take the number of Likely boxes the scope has (the batch dialog needs at least one).
-     * @param {number} count - the Likely suggested boxes pending review in the scope.
-     * @param {?{status: string, more_images: ?number}} [calibration] - whether the version that suggests can call
-     *   a box Likely (`likely` of `GET .../suggestions/summary`): when it cannot, the reason replaces "No Likely
-     *   boxes to accept".
-     */
-    setBatch(count, calibration = null) {
-      batchBoxes = count;
-      likely = calibration;
-      ready = true;
-      paint();
-    },
-    /**
-     * Show how many suggestions the image has and how many the slider shows.
-     * @param {{shown: number, total: number, acceptable: number}} next - the counts of the image on screen.
-     */
-    setTally(next) {
-      tally = next;
-      if (tally.acceptable === 0) {
-        asking = false;
-      }
-      paint();
-    },
-    value: () => steps[place],
-    /**
-     * Keep the bar in its place, with one line that says every suggestion is answered, while the image on screen
-     * has none left to answer (the image would grow into the room of the bar otherwise).
-     * @param {boolean} on - true while the image on screen had suggestions and all of them were answered.
-     */
-    reserve(on) {
-      reserved = on;
-    },
-    /**
-     * Give the levels the toggles show.
-     * @returns {Set<string>} `likely` and `uncertain`, or one of them.
-     */
-    levels: () => new Set(shownLevels),
-
-    /**
-     * Move the slider one step (the keys `[` and `]`).
-     * @param {number} direction - 1 for more boxes, -1 for fewer.
-     */
-    step(direction) {
-      move(place - direction);
-    },
-    askAcceptAll,
-    /**
-     * Tell whether the question of "Accept all" is open.
-     * @returns {boolean} true while it is open.
-     */
-    asking: () => asking,
-    refresh: paint,
+    element: s.element,
+    actions: s.actions,
+    dock: () => dock(s),
+    setSteps: (thresholds) => setSteps(s, thresholds),
+    setBatch: (count, calibration = null) => setBatch(s, count, calibration),
+    setTally: (next) => setTally(s, next),
+    value: () => s.steps[s.place],
+    reserve: (on) => reserve(s, on),
+    levels: () => new Set(s.shownLevels),
+    step: (direction) => move(s, s.place - direction),
+    askAcceptAll: () => askAcceptAll(s),
+    asking: () => s.asking,
+    refresh: () => paint(s),
   };
 }

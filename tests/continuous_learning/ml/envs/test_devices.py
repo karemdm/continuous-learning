@@ -204,3 +204,17 @@ def test_use_switches_the_ml_python_and_runs_the_probe_again(monkeypatch):
     cached.use(other)
     assert cached.python == other and cached.get().python == str(other)
     assert answers.pythons == [PYTHON, other]
+
+
+@pytest.mark.gpu
+def test_on_a_gpu_auto_picks_the_first_cuda_device_and_a_missing_one_is_refused(cuda_python):
+    probe = run_probe(Path(cuda_python), ["torch"])
+    gpus = [device for device in probe.devices if device.kind == "cuda"]
+    assert probe.ok is True and probe.torch and probe.missing(["torch"]) == []
+    assert gpus and probe.device_ids()[: len(gpus)] == [f"cuda:{index}" for index in range(len(gpus))]
+    assert best_device(probe) == resolve_device("auto", probe) == "cuda:0"
+    assert resolve_device("auto", probe, kinds=("cpu",)) == "cpu"
+    assert resolve_device("cuda:0", probe) == "cuda:0"
+    assert all(device.name and device.memory_mb for device in gpus)
+    with pytest.raises(DeviceUnavailable):
+        resolve_device(f"cuda:{len(gpus)}", probe)

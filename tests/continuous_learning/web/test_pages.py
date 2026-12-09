@@ -260,7 +260,7 @@ def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a
     filters = read_static("js", "components", "filter-bar.js")
     assert 'class: "segmented"' in filters and "segmented-levels" in filters  # filters are segmented controls
     tasks = read_static("js", "components", "task-list.js")
-    assert 'class: "table tasks-table"' in tasks and "job-row" in tasks and "jobRows(task)" in tasks
+    assert 'class: "table tasks-table"' in tasks and "job-row" in tasks and "jobRows(s, task)" in tasks
 
 
 def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
@@ -1236,7 +1236,7 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
         "train.adopt(job)" in models
     )  # the card, the disabled button and the versions read again at its end
     train = read_static("js", "components", "train-panel.js")
-    assert "adopt: (job)" in train and "await ctx.reload();" in train
+    assert "adopt: (job)" in train and "await s.ctx.reload();" in train
     poll = read_static("js", "shell", "poll.js")
     assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
 
@@ -2546,6 +2546,7 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
     assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2
 
 
+@needs_node
 def test_the_curve_of_two_close_versions_has_whole_examples_and_points_inside_the_plot():
     points = (
         "[{number: 1, family: 'dino', familyName: 'DINOv2', x: 10.8, value: 0.7, low: 0.6, high: 0.8},"  # noqa: E501 (JavaScript)
@@ -2882,9 +2883,9 @@ def test_compare_with_is_disabled_with_its_reason_until_there_are_two_versions()
 def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_family_can_be_used():
     train = read_static("js", "components", "train-panel.js")
     panel = read_static("js", "components", "learn-panel.js")
-    assert 'picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
+    assert 's.picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
     assert "primary: true" in train and "compact: true" in train
-    assert train.index("memoryHost, boxAuto.element, el(") < train.index("start, learn.button")
+    assert train.index("s.memoryHost, s.boxAuto.element, el(") < train.index("s.start, s.learn.button")
     assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
     assert "ui.learn.failure.again" in panel and "ui.learn.failure.details" in panel
     assert "notice notice-danger" in panel
@@ -3155,8 +3156,8 @@ def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
     assert "s.review.list(), s.review.selected()?.id ?? null)" in screen
     assert "s.review?.setHidden(guesses, isolated)" in screen and "rejectSuggestion(s, id)" in screen
     shapes = read_static("js", "components", "shape-list.js")
-    assert "onDelete(box.id, true)" in shapes and "toggleEye(box, event.shiftKey, guess)" in shapes
-    assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(hidden);" in shapes
+    assert "onDelete(box.id, true)" in shapes and "toggleEye(s, box, event.shiftKey, guess)" in shapes
+    assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(s.hidden);" in shapes
     review = read_component("box-review.js")
     assert "return shown(s, item) && !s.hiddenIds.has(item.id);" in review
     css = read_label_css()
@@ -3224,7 +3225,7 @@ def test_the_class_sheet_of_draw_mode_has_three_detents_and_reuses_the_picker():
         'role: "dialog"' in sheet and 'event.key === "Escape"' in sheet
     )  # Esc closes the sheet, not Draw mode
     mode = read_static("js", "components", "draw-mode.js")
-    assert "sheet.open(picker.element, picker.home)" in mode  # the picker of the Classes tab, moved in
+    assert "s.sheet.open(s.picker.element, s.picker.home)" in mode  # the picker of the Classes tab, moved in
     for action in ("draw-action-class", "draw-action-duplicate", "draw-action-delete"):
         assert action in mode, action
     screen = read_box_screen()
@@ -3365,7 +3366,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;" in css
     shapes = read_static("js", "components", "shape-list.js")
     assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" in shapes
-    assert "toggleEye(box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
+    assert "toggleEye(s, box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
     assert "shape-delete" not in shapes  # no permanent delete icon on every row
     screen = read_box_screen()
     assert "count: () => s.shapes.total()" in screen  # "Shapes 45" in the tab: boxes and suggestions
@@ -3629,7 +3630,7 @@ def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
 def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says_it_once_at_the_footer():
     picker = read_static("js", "components", "model-picker.js")
     assert "readOnly && /^few_/.test(unavailable?.key" in picker
-    assert "familyReason(item, state, true)" in picker
+    assert "familyReason(item, s.state, true)" in picker
     css = read_static("css", "models.css")
     assert ".side-actions { display: grid; gap: var(--space-2); justify-items: end;" in css
     assert "padding: var(--space-3) var(--space-4)" in css[css.index(".pick-row {") :].splitlines()[0]
@@ -3657,10 +3658,10 @@ def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n
 
 def test_the_auto_learn_number_is_saved_when_it_is_left_not_on_every_keystroke():
     row = read_static("js", "components", "auto-learn-row.js")
-    assert 'input.addEventListener("input", () => typing());' in row
-    assert 'input.addEventListener("change", () => changed());' in row
-    typing = row[row.index("function typing()") : row.index("function changed(")]
-    assert "timer = window.setTimeout" not in typing and "validEvery();" in typing
+    assert 's.input.addEventListener("input", () => typing(s));' in row
+    assert 's.input.addEventListener("change", () => changed(s));' in row
+    typing = row[row.index("function typing(s)") : row.index("function changed(")]
+    assert "timer = window.setTimeout" not in typing and "validEvery(s);" in typing
 
 
 def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_after_8_s(client):
@@ -3793,7 +3794,7 @@ def test_a_review_answer_replaces_the_toast_of_the_one_before():
 def test_the_buttons_of_accept_in_batch_look_off_and_say_why_in_view():
     box = read_static("js", "components", "box-threshold.js")
     css = read_label_css()
-    assert 'class: "threshold-why muted"' in box and 'aria-describedby", why.id' in box
+    assert 'class: "threshold-why muted"' in box and 'aria-describedby", s.why.id' in box
     assert ".threshold-foot .btn:disabled { opacity: 0.55;" in css
 
 
@@ -3823,7 +3824,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert "showListEmpty(s)" in screen and "ui.boxes.empty.held.action" in screen
     assert 'holder.dataset.review = "yes"' in screen  # the held notice shares the strip of the image
     threshold = read_static("js", "components", "box-threshold.js")
-    assert "dock()" in threshold and "is-skeleton" in threshold
+    assert "dock: () => dock(s)" in threshold and "is-skeleton" in threshold
     assert "const DENSE_FROM = 3;" in read_component("box-review.js")
     css = read_label_css()
     assert ".label-layout[data-empty] .label-rail" in css
@@ -4375,9 +4376,9 @@ def test_the_estimate_comes_from_finished_runs_of_the_same_family_variant_and_de
 
 def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
     panel = read_static("js", "components", "train-panel.js")
-    assert "family?.devices?.[kind] ===" in panel and "pastRate(feed.runs()" in panel
+    assert "family?.devices?.[kind] ===" in panel and "pastRate(s.feed.runs()" in panel
     assert "ui.models.train.slow_device" in panel  # a GPU the family marks slow warns too
-    assert "drawPace(boxes ? info.state.support : total)" in panel
+    assert "drawPace(s, boxes ? state.support : total)" in panel
 
 
 def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_polygon_tool():
@@ -4558,7 +4559,7 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
             if key.startswith("ui.shapes.") and (box_key in texts or draw_key in texts):
                 assert "box" not in text.lower() and "caixa" not in text.lower(), key
     draw = read_static("js", "components", "draw-mode.js")
-    assert "moreItems, words = t })" in draw and 'words("ui.draw.enter_hint")' in draw
+    assert "words: options.words ?? t" in draw and 'words("ui.draw.enter_hint")' in draw
     assert 'say("ui.draw.two_taps")' in read_box_screen()
     shapes = read_static("js", "components", "shape-list.js")
     assert "words = t }" in shapes and 't("ui.boxes.' not in shapes
@@ -5075,7 +5076,7 @@ def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
 def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
     info = read_static("js", "components", "label-info.js")
     texts_en = (STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8")
-    assert "paintWhy(suggestion)" in info
+    assert "paintWhy(s, suggestion)" in info
     assert "WHY[`${side}_${level}`]" in info
     for side in ("normal", "abnormal"):
         for level in ("likely", "uncertain"):
@@ -5183,7 +5184,8 @@ def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_an
     bar = read_static("js", "components", "box-threshold.js")
     screen = read_box_screen()
     css = read_label_css()
-    assert "reserve(on)" in bar and "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
+    assert "reserve: (on) => reserve(s, on)" in bar
+    assert "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
     assert "s.threshold.reserve(s.answeredFor !== null)" in screen
     assert ".box-threshold.is-answered { min-block-size: 66px; }" in css
 

@@ -74,9 +74,9 @@ def worker(request, fake_components):
     return python, Components().get(request.param), {"random_weights": True}
 
 
-def worker_spec(component, images):
+def worker_spec(component, images, device="cpu"):
     """The spec the embed job writes (``ml/embeddings/embed.py``), built here from the component file
-    alone."""
+    alone (the variant of the CPU on every device, so two devices run the same network)."""
     variant = component.default_variant("cpu")
     preprocessing = component.preprocessing
     return {
@@ -85,7 +85,7 @@ def worker_spec(component, images):
         "family": component.id,
         "family_version": component.version,
         "worker": str(component.worker),
-        "device": "cpu",
+        "device": device,
         "threads": 2,
         "seed": 0,
         "params": {"batch_size": 2, "segment_size": 2},
@@ -106,11 +106,11 @@ def worker_spec(component, images):
     }
 
 
-def run(worker, tmp_path, images, op="embed", cancel=False, inputs=None, views=1):
+def run(worker, tmp_path, images, op="embed", cancel=False, inputs=None, views=1, device="cpu"):
     python, component, test = worker
     folder = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
     folder.mkdir()
-    spec = worker_spec(component, images)
+    spec = worker_spec(component, images, device)
     spec.update(op=op, test=test, cancel_file=str(folder / "cancel"))
     spec["params"]["views"] = views
     if inputs is not None:
@@ -230,3 +230,19 @@ def test_the_onnx_export_of_a_memory_version_answers_like_the_app(
     assert np.allclose(scores, expected.scores, atol=1e-3)
     assert np.allclose(distance, expected.distance, atol=1e-3)
     assert list(np.argmax(scores, axis=1)) == list(expected.top)
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("component", ["convnext", "dinov2"])
+def test_on_a_gpu_the_vectors_are_those_of_the_cpu(cuda_python, component, tmp_path, four_images):
+    if not has_torch(cuda_python):
+        pytest.skip("the ML Python has no torch or timm")
+    worker = cuda_python, Components().get(component), {"random_weights": True}
+    on_cpu = vectors_of(*run(worker, tmp_path, four_images))
+    folder, lines = run(worker, tmp_path, four_images, device="cuda:0")
+    on_gpu = vectors_of(folder, lines)
+    assert lines[-1]["result"]["device"] == "cuda:0" and lines[-1]["result"]["embedded"] == 4
+    assert on_gpu[0] == on_cpu[0] == ["i0", "i1", "i2", "i3"]
+    assert on_gpu[1].dtype == np.float32 and on_gpu[1].shape == on_cpu[1].shape
+    assert np.allclose(np.linalg.norm(on_gpu[1], axis=1), 1.0, atol=1e-4)
+    assert np.min(np.sum(on_gpu[1] * on_cpu[1], axis=1)) > 0.999  # the same direction, within TF32 rounding
