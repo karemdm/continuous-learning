@@ -1,0 +1,1 @@
+- Internal: the learning of the anomaly type is a short sequence of steps that share one run state; no change for people using the app.

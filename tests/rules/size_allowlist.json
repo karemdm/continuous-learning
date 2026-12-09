@@ -4,7 +4,6 @@
     "web/static/js/components/data-library.js"
   ],
   "function": [
-    "ml/anomaly/anomaly_learn.py::learn_steps",
     "ml/core/bench.py::run_interactive_bench",
     "ml/learning/learn.py::learn_steps",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",
