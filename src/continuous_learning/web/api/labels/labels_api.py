@@ -20,13 +20,13 @@ count of references is in the summary and the class of each one in the list of i
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.versions.versions import suggesting_version
+from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import (
     BoxesSet,
     BulkOut,
@@ -40,25 +40,9 @@ from continuous_learning.web.api.labels.labels_schemas import (
 )
 from continuous_learning.web.api.labels.labels_views import bulk_out, label_out, summary_out
 from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, TasksDep
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
-
-
-def get_labels(request: Request) -> Labels:
-    """Give the labels of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Labels`` kept in the application state.
-    """
-    labels: Labels = request.app.state.labels
-    return labels
-
-
-LabelsDep = Annotated[Labels, Depends(get_labels)]
 
 
 @router.get(TYPE_PATH + "/labels/summary")

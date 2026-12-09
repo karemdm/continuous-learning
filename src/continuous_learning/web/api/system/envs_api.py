@@ -25,8 +25,8 @@ from continuous_learning.ml.envs.envs import (
     read_state,
     submit_create,
 )
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.system.ml_api import DevicesDep, FamiliesDep, ProjectsDep
+from continuous_learning.web.api.deps import DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202

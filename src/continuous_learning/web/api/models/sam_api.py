@@ -13,7 +13,7 @@ import binascii
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_data import ImageNotFound
@@ -28,10 +28,16 @@ from continuous_learning.ml.core.bench import INTERACTIVE_FAMILIES, measured
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.sam import DEFAULT_COMPONENT, SAM_ENCODE, SamChoice, choose, submit_encode
 from continuous_learning.ml.sam_cache import DEFAULT_PRECISION, PRECISIONS, SamCache
-from continuous_learning.ml.sam_helper import SamHelpers, best_index
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, ProjectsDep
+from continuous_learning.ml.sam_helper import best_index
+from continuous_learning.web.api.deps import (
+    ComponentsDep,
+    DevicesDep,
+    ImagesDep,
+    ProjectsDep,
+    SamHelpersDep,
+    SchedulerDep,
+)
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202
@@ -249,22 +255,6 @@ def sam_encode(
         body.precision,
     )
     return job_out(job)
-
-
-def get_sam_helpers(request: Request) -> SamHelpers:
-    """Give the warm workers of click-to-segment.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The registry the server made at start.
-    """
-    helpers: SamHelpers = request.app.state.sam_helpers
-    return helpers
-
-
-SamHelpersDep = Annotated[SamHelpers, Depends(get_sam_helpers)]
 
 
 class SamPrepareIn(BaseModel):

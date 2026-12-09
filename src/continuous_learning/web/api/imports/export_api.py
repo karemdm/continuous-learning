@@ -15,10 +15,9 @@ from continuous_learning.data.export.export_files import check_export_folder
 from continuous_learning.data.export.export_plan import ExportOptions
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import ProjectsDep, Strict, TasksDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 

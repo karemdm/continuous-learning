@@ -35,8 +35,15 @@ from continuous_learning.ml.versions.versions import (
     runs_page,
 )
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import (
+    CheckedTypeDep,
+    ComponentsDep,
+    DevicesDep,
+    FamiliesDep,
+    ImagesDep,
+    LabelsDep,
+    SchedulerDep,
+)
 from continuous_learning.web.api.models.model_schemas import (
     CurrentOut,
     ModelExportIn,
@@ -47,8 +54,7 @@ from continuous_learning.web.api.models.model_schemas import (
     TrainIn,
 )
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, FamiliesDep
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
@@ -190,7 +196,7 @@ def runs(
 
 
 @router.get(TYPE_PATH + "/runs/{job}")
-def get_run(project_id: str, annotation_type: str, job: str, images: ImagesDep) -> dict[str, Any]:
+def get_run(project_id: str, annotation_type: CheckedTypeDep, job: str, images: ImagesDep) -> dict[str, Any]:
     """Give one run with its history per epoch and what its version measured and suggested.
 
     Args:
@@ -205,7 +211,6 @@ def get_run(project_id: str, annotation_type: str, job: str, images: ImagesDep) 
     Raises:
         RunNotFound: if the type has no run with this job.
     """
-    require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     found = next((run for run in list_runs(project_dir, annotation_type) if run.get("job") == job), None)
     if found is None:
@@ -215,7 +220,7 @@ def get_run(project_id: str, annotation_type: str, job: str, images: ImagesDep) 
 
 
 @router.get(TYPE_PATH + "/models/current")
-def get_current(project_id: str, annotation_type: str, images: ImagesDep) -> CurrentOut:
+def get_current(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> CurrentOut:
     """Tell which version writes the suggestions of a type.
 
     Args:
@@ -227,7 +232,6 @@ def get_current(project_id: str, annotation_type: str, images: ImagesDep) -> Cur
         The current version, None while no version was made current (the newest learning by examples writes
         the suggestions then).
     """
-    require_type(images.projects.get(project_id), annotation_type)
     return CurrentOut(current=read_current(images.projects.path_of(project_id), annotation_type))
 
 

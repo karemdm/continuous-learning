@@ -5,16 +5,12 @@ Routers only validate and call the domain.
 The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``.
 """
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
-from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
-from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.tasks import Tasks
+from continuous_learning.web.api.deps import ClassesDep, ProjectsDep
 
 router = APIRouter(prefix="/api")
 
@@ -110,50 +106,6 @@ class ClassOrder(Strict):
     """Body of ``PUT /api/projects/{id}/classes/order``: every class id once, in the new order."""
 
     order: list[str]
-
-
-def get_projects(request: Request) -> Projects:
-    """Give the projects of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Projects`` kept in the application state.
-    """
-    projects: Projects = request.app.state.projects
-    return projects
-
-
-def get_classes(request: Request) -> Classes:
-    """Give the classes of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Classes`` kept in the application state.
-    """
-    classes: Classes = request.app.state.classes
-    return classes
-
-
-def get_tasks(request: Request) -> Tasks:
-    """Give the tasks of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Tasks`` kept in the application state.
-    """
-    tasks: Tasks = request.app.state.tasks
-    return tasks
-
-
-ProjectsDep = Annotated[Projects, Depends(get_projects)]
-ClassesDep = Annotated[Classes, Depends(get_classes)]
-TasksDep = Annotated[Tasks, Depends(get_tasks)]
 
 
 def class_out(item: ProjectClass) -> ClassOut:

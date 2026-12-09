@@ -28,8 +28,7 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
 from continuous_learning.ml.versions.versions import suggesting_version
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import LabelOut
 from continuous_learning.web.api.labels.labels_views import label_out
 from continuous_learning.web.api.labels.mask_suggestions import (
@@ -61,8 +60,8 @@ from continuous_learning.web.api.labels.suggestion_views import (
     suggestion_out,
 )
 from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, TasksDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 ACCEPTED = 202

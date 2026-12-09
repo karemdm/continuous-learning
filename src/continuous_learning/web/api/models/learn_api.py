@@ -34,14 +34,19 @@ from continuous_learning.ml.segment_derived import is_stale
 from continuous_learning.ml.versions.models import list_cards, read_support
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import (
+    ComponentsDep,
+    DevicesDep,
+    FamiliesDep,
+    ImagesDep,
+    LabelsDep,
+    SchedulerDep,
+)
 from continuous_learning.web.api.labels.suggestions_api import ACCEPTED
 from continuous_learning.web.api.models.auto_learn_state import auto_out
 from continuous_learning.web.api.models.learn_schemas import LearnIn, LearnStateOut, ModelsOut
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
-from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep, FamiliesDep
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 

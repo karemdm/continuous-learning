@@ -1,0 +1,1 @@
+- Internal: the store getters and their `*Dep` aliases live in `web/api/deps.py`, so routers stop importing each other, and one `CheckedTypeDep` replaces the repeated check that the project has the annotation type in the routes that take only the project and the type.

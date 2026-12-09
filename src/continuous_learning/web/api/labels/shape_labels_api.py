@@ -11,7 +11,7 @@ from continuous_learning.core.errors_labels import MaskInvalid, ShapeInvalid
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_decode
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import (
     LabelOut,
     RegionsOut,
