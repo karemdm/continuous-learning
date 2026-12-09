@@ -85,7 +85,7 @@ from continuous_learning.labeling.classes.answers import ClassAnswers
 from continuous_learning.labeling.classes.imports import ClassImports
 from continuous_learning.labeling.classes.queries import LabelQueries
 from continuous_learning.labeling.classes.suggestions import ClassSuggestions
-from continuous_learning.labeling.shapes.shape_imports import ShapeImports
+from continuous_learning.labeling.shapes.imports import ShapeImports
 
 
 class Labels(ClassAnswers, ClassImports, LabelQueries, ClassSuggestions, ShapeImports):

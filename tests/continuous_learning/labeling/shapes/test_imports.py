@@ -1,4 +1,4 @@
-"""Tests of labeling.shapes.shape_imports."""
+"""Tests of labeling.shapes.imports."""
 
 import numpy as np
 import pytest

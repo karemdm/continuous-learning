@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors_labels import ShapeInvalid
-from continuous_learning.labeling.shapes.shape_pixels import shape_pixels
+from continuous_learning.labeling.shapes.pixels import shape_pixels
 
 
 def payload(**changes):

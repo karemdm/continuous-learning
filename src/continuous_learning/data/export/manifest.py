@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.export.export_plan import (
+from continuous_learning.data.export.plan import (
     BOX_FILES,
     CSV_FILE,
     FORMAT_VERSION,

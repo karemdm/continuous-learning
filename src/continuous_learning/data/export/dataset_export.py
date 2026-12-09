@@ -54,7 +54,7 @@ from pathlib import Path
 from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.data.export.export_files import (
+from continuous_learning.data.export.files import (
     Written,
     copy_all,
     label_cells,
@@ -64,8 +64,8 @@ from continuous_learning.data.export.export_files import (
     write_error,
     write_shapes,
 )
-from continuous_learning.data.export.export_manifest import build_manifest, objects_key
-from continuous_learning.data.export.export_plan import (
+from continuous_learning.data.export.manifest import build_manifest, objects_key
+from continuous_learning.data.export.plan import (
     BUSY_REASON,
     CSV_FILE,
     EXPORT_DATASET,

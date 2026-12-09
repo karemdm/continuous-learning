@@ -108,15 +108,19 @@ The code under `src/continuous_learning/` is organised by functionality:
 
 | Package | What it holds |
 |---|---|
-| `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
+| `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `images`, `thumbnails`, `masks`, `examples`, `dataset_export`, `box_formats` and `shape_formats` (the COCO, YOLO and CVAT XML files of an export) |
-| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split`, and for boxes `box_import`, `box_scan`, `box_coco`, `box_yolo`, `box_cvat`; for polygons and masks `shape_import`, `shape_scan`, `shape_coco`, `shape_yolo`, `shape_cvat`, `shape_masks`, `mask_import` |
-| `labeling/` | `labels`, `label_index`, `boxes`, `shapes` (the objects of a label), the review and acceptance of suggested boxes (`box_review`, `box_batch`, `box_accept`, `box_status`), masks (`mask_files`, `mask_parts`, `mask_answer`, `mask_review`), `review`, `reserve` |
-| `ml/` | embeddings, heads, learning, the most useful order (`ranking`), fine-tuning (`finetune`, `split`), model versions (`models`, `versions`, `promote`, `compare`, `compare_boxes`, `model_export`), the anomaly threshold, levels and measure (`anomaly`), the learning of the anomaly type (`anomaly_learn`), device probe, families and components, and `workers/` (the only code that imports torch) |
-| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`) |
+| `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
+| `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
+| `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`); `workers/` (the only code that imports torch) |
+| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one folder per area: `images`, `imports`, `labels`, `models`, `projects`, `system`), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
-| top level | `cli.py` and `__main__.py` |
+| top level | `cli.py`, `paths.py` and `__main__.py` |
+
+A module inside a package does not repeat the name of the package (`ml/anomaly/learn.py`, not
+`ml/anomaly/anomaly_learn.py`); a prefix stays where it names something narrower than the package
+(`data/importing/detection/box_coco.py`, `labeling/shapes/mask_review.py`).
 
 Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
 uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats
@@ -408,7 +412,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   class of the whole image, `objects` holds boxes, polygons and masks (`kind`, `class`, `source`, geometry or
   `png`) and every operation keeps `objects`, `suggestions` and `rejected_suggestions` as it found them, so
   the other annotation types add items without a migration. `suggestions` items are typed by `kind`: `class`
-  for the class of an image and `box` for a box of a detection type (`labeling/boxes/box_review.py`).
+  for the class of an image and `box` for a box of a detection type (`labeling/boxes/review.py`).
 - **One block per annotation type** (3.0). The keys above (`rev`, `state`, `image_classes`, `objects`,
   `suggestions`, `rejected_suggestions`, `updated`) are the label of one type. The root of the file is the block
   of `classification` (the shape of format 1); another type has the same block under `types.<type>`
@@ -543,7 +547,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   answer in `updated.via`; `reject` moves the guess to `rejected_suggestions` (never a negative). `POST
   .../suggestions/{iid}/undo` takes the last review back (`via: undo`; a removed class goes to `history`), so
   the image is pending again; it cannot give back the `seen_at` of a reference.
-- **Suggested boxes** (`labeling/boxes/box_review.py`). A detection version writes, for an image nobody labelled in the
+- **Suggested boxes** (`labeling/boxes/review.py`). A detection version writes, for an image nobody labelled in the
   type, one suggestion per box: `{id: "s1", kind: "box", class, bbox, score, level, model, run}`, `bbox` relative,
   `level` `likely` or `uncertain` (never shown as a number), ordered Uncertain first then by score, so the level
   the index keeps for the image is the least sure one (`Labels.suggest_boxes_many`; `rev` and the boxes never
@@ -577,13 +581,13 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `box_levels.missing_images` ("about N more images marked complete", an estimate that changes with each version)
   when it has a number; when N is more than `images_left` (the images still to label in the project) it says the
   images left probably are not enough);
-  `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/boxes/box_batch.py`).
+  `GET .../suggestions/sample?level=&n=&seed=` draws a seeded sample, class by class in turn (`labeling/boxes/batch.py`).
   Neither reads a label of an image kept to measure.
   `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person
   checked a sample (rule of three for no wrong box, the Wilson 95% bound otherwise; `k` is rounded down, never up, so the claim is not rarer than the bound), and
   `POST .../suggestions/accept-likely` queues the light job `box_accept_likely` that accepts every Likely box of the
   scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in); one image is one write, an image that
-  cannot be written is skipped and listed with its reason (`labeling/boxes/box_accept.py`). The four routes also serve the
+  cannot be written is skipped and listed with its reason (`labeling/boxes/accept.py`). The four routes also serve the
   segmentation type for its masks and regions (`Labels.pending_mask_suggestions`): the sample comes as `masks`, the
   summary adds `provides_scores` of the version that suggests, the job is `mask_accept_likely`, and
   `use_as_example` is refused (see `docs/models/segmentation.md`).
@@ -661,7 +665,7 @@ shared (`data/importing/labeled_import.py`).
 - Round trip (tested): exporting and importing the folders or the CSV into a new project gives the same images (by
   hash), the same class names and the same label per image.
 - **Export of boxes** (`type: detection`, `format`: `coco`, `yolo` or `cvat`; `coco` when none; `layout` and `masks`
-  do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/formats/box_formats.py` builds
+  do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/formats/boxes.py` builds
   the files. `images/<file>` flat, and: **COCO** `annotations.json` (`images` with the real size, `annotations` with
   `bbox` in pixels, `area`, `iscrowd: 0`, `categories` with ids from 1 in the order of the classes; every image of the
   export is listed); **YOLO** `labels/<stem>.txt` (`class cx cy w h`, relative, classes from 0), `classes.txt` and

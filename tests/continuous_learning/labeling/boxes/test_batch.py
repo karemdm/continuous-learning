@@ -1,4 +1,4 @@
-from continuous_learning.labeling.boxes.box_batch import error_bound, rank_steps, sample, summarize
+from continuous_learning.labeling.boxes.batch import error_bound, rank_steps, sample, summarize
 
 
 def box(number, class_id, level, score):

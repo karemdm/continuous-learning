@@ -19,9 +19,9 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.dataset_export import submit_export
-from continuous_learning.data.export.export_plan import ExportOptions, plan_export
-from continuous_learning.data.formats import shape_formats
-from continuous_learning.data.formats.shape_formats import (
+from continuous_learning.data.export.plan import ExportOptions, plan_export
+from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.formats.shapes import (
     FORMATS,
     ShapeImage,
     ShapeItem,

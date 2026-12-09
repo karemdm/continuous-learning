@@ -1,4 +1,4 @@
-"""Tests of labeling.shapes.shape_labels."""
+"""Tests of labeling.shapes.labels."""
 
 import json
 

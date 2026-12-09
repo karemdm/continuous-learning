@@ -1,4 +1,4 @@
-"""Tests of labeling.boxes.box_answers."""
+"""Tests of labeling.boxes.answers."""
 
 import pytest
 

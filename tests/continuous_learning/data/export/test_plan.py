@@ -1,4 +1,4 @@
-"""Tests of export.export_plan."""
+"""Tests of export.plan."""
 
 import json
 import random
@@ -12,9 +12,9 @@ from continuous_learning.core.errors_jobs import TaskNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export import dataset_export as module
-from continuous_learning.data.export import export_files
+from continuous_learning.data.export import files as export_files
 from continuous_learning.data.export.dataset_export import submit_export
-from continuous_learning.data.export.export_plan import (
+from continuous_learning.data.export.plan import (
     ExportOptions,
     Namer,
     image_file_name,

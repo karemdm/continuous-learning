@@ -16,6 +16,7 @@ from continuous_learning.labeling.classes.review import (
     REJECT,
     ReviewOp,
 )
+from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.labeling.shapes.mask_answer import review_many_masks, undo_masks
 from continuous_learning.labeling.shapes.mask_files import write_mask
 from continuous_learning.labeling.shapes.mask_review import (
@@ -26,7 +27,6 @@ from continuous_learning.labeling.shapes.mask_review import (
     mask_suggestions,
     without_rejected_masks,
 )
-from continuous_learning.labeling.shapes.shape_labels import ShapeLabels
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
 

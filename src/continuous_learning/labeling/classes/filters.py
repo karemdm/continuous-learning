@@ -6,10 +6,10 @@ from functools import partial
 from continuous_learning.core.errors_labels import InvalidProvenance, InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.media.image_records import ImageRecord
-from continuous_learning.labeling.boxes.box_status import STATUSES
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
 )
+from continuous_learning.labeling.boxes.status import STATUSES
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     BOX_TYPES,

@@ -1,4 +1,4 @@
-"""Tests of labeling.boxes.box_labels."""
+"""Tests of labeling.boxes.labels."""
 
 import json
 

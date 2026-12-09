@@ -18,7 +18,7 @@ from continuous_learning.core.errors_data import (
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.export.export_plan import (
+from continuous_learning.data.export.plan import (
     CSV_COLUMNS,
     MASKS_FOLDER,
     REFERENCE_COLUMN,
@@ -28,7 +28,8 @@ from continuous_learning.data.export.export_plan import (
     Namer,
     safe_name,
 )
-from continuous_learning.data.formats import box_formats, shape_formats
+from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.media.image_records import CHUNK
 
 

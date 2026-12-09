@@ -10,7 +10,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.box_review import contradicting
+from continuous_learning.labeling.boxes.review import contradicting
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import (

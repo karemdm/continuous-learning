@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.labeling.boxes.box_review import (
+from continuous_learning.labeling.boxes.review import (
     box_suggestions,
     checked_by,
     contradicting,
