@@ -1,0 +1,1 @@
+- The image strip of Label, the image grid of Data and the review filter are module-level functions over one state, with no nested functions.
