@@ -87,6 +87,12 @@ def test_exact_mcnemar_matches_hand_computed_values():
     assert cmp.mcnemar_exact(8, 2) == cmp.mcnemar_exact(2, 8)
 
 
+def test_exact_mcnemar_holds_for_more_discordant_images_than_a_float_power_of_two_allows():
+    assert cmp.mcnemar_exact(600, 600) == 1.0
+    assert 0.001 < cmp.mcnemar_exact(600, 500) < 0.01  # z = 100 / sqrt(1,100) = 3.0
+    assert cmp.mcnemar_exact(3000, 10) == pytest.approx(0.0, abs=1e-300)
+
+
 def test_discordant_images_are_counted_against_the_reference():
     found = cmp.discordant_pairs(
         ["a", "a", "b", "b", "c"], ["a", "x", "x", "b", "c"], ["a", "a", "b", "x", "c"]
