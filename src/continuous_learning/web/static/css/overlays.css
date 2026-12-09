@@ -31,7 +31,7 @@
 .legend-scale { display: flex; justify-content: space-between; color: var(--muted); font: var(--font-xs) / 1.2 var(--mono); }
 .legend-note { color: var(--muted); font-size: var(--font-xs); }
 
-/* ---------- the box editor (components/box-editor.js, design of issue #202 sections 1 and 2) ----------
+/* ---------- the box editor (components/boxes/box-editor.js, design of issue #202 sections 1 and 2) ----------
    Boxes live in the stage, which is scaled by the zoom: --zoom on the layer turns every width back into screen
    pixels (--k is one screen pixel). The class colour of a box is data and arrives as --c. */
 
@@ -196,7 +196,7 @@
 }
 .box-corner[hidden] { display: none; }
 
-/* ---------- suggested boxes (components/box-review.js, design of issue #212): a dashed outline is a guess, never a label ---------- */
+/* ---------- suggested boxes (components/boxes/box-review.js, design of issue #212): a dashed outline is a guess, never a label ---------- */
 
 .er-surface { --k: calc(1px / var(--zoom, 1)); position: absolute; inset: 0; pointer-events: none; }
 .canvas-layer.is-peek .er-surface > * { visibility: hidden; }

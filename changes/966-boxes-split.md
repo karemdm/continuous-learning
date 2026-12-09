@@ -1,0 +1,1 @@
+- Code: the box screens move to `components/boxes/`, and the box Label screen is split from one 2,000-line closure into a 61-line `box-screen.js` and eleven modules of functions over one state object; no change in behaviour.

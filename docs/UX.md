@@ -617,7 +617,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   coordinates, so zoom and pan move them together; the frame follows the free height of the panel between the strips
   above it and the bottom bar, and is placed again on the next animation frame when a strip appears or goes while an
   image opens, so the bottom rows of a short window are never under the bottom bar; `canvas.layer(name)` gives the container a tool draws into. The fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
-  their handles are elements placed in percent of the frame (`box-editor.js`), masks are a second canvas; labels
+  their handles are elements placed in percent of the frame (`components/boxes/box-editor.js`), masks are a second canvas; labels
   are never painted into the image canvas.
 - **Right panel in contextual tabs** (built; 280 px wide from 1100 px up, with a **splitter** on its left edge: drag it
   or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for 280 px) to
@@ -801,7 +801,7 @@ label: it changes no count of Overview, no support and no export.
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.
 - Never fire a shortcut while a text field has focus (typing "3" in a class name must not label the image).
 
-**Boxes** (built for detection, `box-screen.js`, design of issue #202): `V` select/move, `B` box (drag, or two clicks
+**Boxes** (built for detection, `components/boxes/box-screen.js`, design of issue #202): `V` select/move, `B` box (drag, or two clicks
 one per corner; the tool stays on for the next box), `Delete`; with the Box tool, as in Label Studio and Roboflow, a
 click on a suggested box or a box of the person selects it (suggestions first, the smallest under the pointer, a
 repeated click goes on to the next one) instead of starting a box, a drag always draws (also from inside a box, for a
