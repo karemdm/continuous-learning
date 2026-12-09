@@ -1,0 +1,1 @@
+- The draw sheet, the task fields, the filter bar and the Versions tab are module-level functions over one state, with no nested functions.
