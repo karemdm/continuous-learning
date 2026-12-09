@@ -13,12 +13,15 @@ device; the server prepares the data, follows the protocol and keeps the results
    (``needs.rasterise``).
 2. **Split** by the main class and the near-duplicate group of each image (``ml/core/split.py``).
 3. **Worker** ``fit``: learns, then writes the prediction folders ``validation.<output>/`` and ``<output>/``
-   (every image nobody labelled, the reference images among them) and its artefact in ``weights/``.
+   (every image nobody labelled, the reference images among them, and the images to check) and its artefact
+   in ``weights/``; a family by example also writes ``support.<output>/``, each support image scored
+   leaving itself out.
 4. **Files**: read one image at a time and checked by the core (``ml/segmentation/mask_predictions.py``):
 the score
    threshold and the mask NMS per class for objects; the threshold per class and the stretch to the image for
    regions (the pixels of a class become one region).
-5. **Levels**: the score from which a suggestion is *Likely* is calibrated on the validation images with the
+5. **Levels**: the score from which a suggestion is *Likely* is calibrated on the validation images and on
+   the support images a family by example scored leaving each image out (``support.<output>/``) with the
    rule of ``ml/detection/box_levels.py`` (a mask is right when it overlaps a reference mask of its class by
    IoU 0.5; a region when its pixels do, against the union of the objects of the class), counted only where
    a wrong guess would be seen: the images marked complete and the classes marked absent. A family whose
@@ -31,7 +34,13 @@ the score
    current (the live loop) the answers are written as suggestions of kind ``mask`` or ``region``; once a
    person made one current only that version writes them. The most useful order of a version of regions with
    scores (``ml/segmentation/region_order.py``, most uncertain cells first) is kept only while
-   ``WRITES_ORDER`` is on; it is off because the replay found no steady saving against random order.
+   ``WRITES_ORDER`` is on; it is off because the replay found no steady saving against random order. No
+   order is written from the cached regions of a family by example either: that order (farthest first) is
+   the k-center arm of the same replay.
+8. **Check**: on an image marked as having no object (complete with no shape, or a class marked absent with
+   no shape) the masks and regions that contradict the mark become suggestions with ``check: true``
+   (``ml/segmentation/mask_checks.py``), as for detection; the label does not change until a person answers
+   them, and the card only counts them (``checked``).
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -66,6 +75,7 @@ from continuous_learning.ml.detection.box_data import (
 )
 from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
+    missing_images,
     score_calibration,
 )
 from continuous_learning.ml.detection.choice import (
@@ -78,7 +88,8 @@ from continuous_learning.ml.detection.choice import (
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.detection.inputs import cache_inputs, keep_sam_cache
-from continuous_learning.ml.detection.state import to_suggest
+from continuous_learning.ml.detection.state import to_check, to_suggest
+from continuous_learning.ml.embeddings.heads import LIKELY_OK
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.segmentation.card import segment_card, segment_result
 from continuous_learning.ml.segmentation.derived import (
@@ -87,6 +98,7 @@ from continuous_learning.ml.segmentation.derived import (
     read_source,
     write_boxes,
 )
+from continuous_learning.ml.segmentation.mask_checks import check_marked
 from continuous_learning.ml.segmentation.mask_data import (
     rasterise,
     rasterised,
@@ -106,6 +118,7 @@ from continuous_learning.ml.segmentation.state import (
     FINDING,
     MEASURING,
     READING,
+    SUPPORT,
     VALIDATION,
     WEIGHTS_FOLDER,
     WRITES_ORDER,
@@ -167,7 +180,7 @@ def write_inputs(run: SegmentRun) -> None:
     """Write the dataset views and gather the inputs of the worker that need no component.
 
     Args:
-        run: the state; it gets the run folder, the views, the targets and the inputs.
+        run: the state; it gets the run folder, the views, the targets, the images to check and the inputs.
     """
     family = run.choice.family
     folder = run.folder = run_dir(run.root, run.context.job_id)
@@ -182,11 +195,12 @@ def write_inputs(run: SegmentRun) -> None:
     write_view(folder / VIEW_FILE, run.trained_on)
     run.entries = open_entries(run.labels, run.project_id, run.annotation_type)
     run.targets = to_suggest(run.entries)
+    run.checks = to_check(run.entries)
     run.inputs = {
         "classes": run.support.classes,
         "dataset": str(folder / VIEW_FILE),
         "validation": items_of(run.images, run.project_id, pick.validation),
-        "predict": items_of(run.images, run.project_id, run.targets),
+        "predict": items_of(run.images, run.project_id, [*run.targets, *run.checks]),
     }
     if family.approach == FINETUNE:  # a family that trains picks its best epoch on the validation images
         write_view(folder / "validation.jsonl", run.validation)
@@ -250,22 +264,32 @@ def fit_worker(run: SegmentRun) -> bool:
 
 
 def calibrate_levels(run: SegmentRun) -> None:
-    """Calibrate the score from which a suggestion is Likely on the validation images.
+    """Calibrate the score from which a suggestion is Likely on the validation and held-out support images.
+
+    The support images count only when the worker scored them leaving each image out (``support.<output>/``,
+    a family by example); a family that trains writes no such folder.
 
     Args:
-        run: the state; it gets the threshold and its calibration.
+        run: the state; it gets the threshold and its calibration, with ``more_images`` and ``images_left``
+            as a hint for the screen when Likely could not be calibrated.
     """
     reading = run.reading
-    folder = run.out / f"{VALIDATION}{reading.folder}"
-    scores, right = calibration_outcomes(outcomes_of(run.validation, folder, reading))
-    run.threshold, run.calibration = score_calibration(scores, right)
+    outcomes = calibration_outcomes(
+        outcomes_of(run.validation, run.out / f"{VALIDATION}{reading.folder}", reading),
+        outcomes_of(run.trained_on, run.out / f"{SUPPORT}{reading.folder}", reading),
+    )
+    run.threshold, run.calibration = score_calibration(*outcomes)
+    if run.calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
+        counted = sum(1 for line in [*run.trained_on, *run.validation] if line["complete"] or line["absent"])
+        run.calibration["more_images"] = missing_images(*outcomes, counted)
+        run.calibration["images_left"] = len(run.targets)  # the images that can still be labelled
 
 
 def measure_version(run: SegmentRun) -> None:
-    """Reserve the number, write the answers and suggestions and measure the version and its baseline.
+    """Reserve the number, write the answers, suggestions and checks and measure the version and its baseline.
 
     Args:
-        run: the state; it gets the number, the answers, the measure and the baseline.
+        run: the state; it gets the number, the answers, the checks, the measure and the baseline.
     """
     reading, images = run.reading, run.images
     run.number = reserve_number(run.project_dir)
@@ -278,6 +302,21 @@ def measure_version(run: SegmentRun) -> None:
         reading,
         run.out / reading.folder,
         run.targets,
+        run.threshold,
+        run.number,
+        run.context.job_id,
+        run.live,
+        asked={*run.targets, *run.checks},
+    )
+    run.checked = check_marked(
+        images,
+        run.labels,
+        run.project_id,
+        run.annotation_type,
+        reading,
+        run.out / reading.folder,
+        run.checks,
+        run.entries,
         run.threshold,
         run.number,
         run.context.job_id,
@@ -373,8 +412,8 @@ def run_train(
         origin: ``train`` (a person asked) or ``auto``; it goes in the run log.
 
     Returns:
-        ``{cancelled, model, type, family, variant, output, counts, measure, levels, seconds}``; only
-        ``cancelled`` after a cancel.
+        ``{cancelled, model, type, family, variant, output, counts, measure, levels, checked, seconds}``;
+        only ``cancelled`` after a cancel.
 
     Raises:
         NotEnoughExamples: if no class has enough objects when the job starts.

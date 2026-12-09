@@ -66,6 +66,7 @@ def segment_card(run: SegmentRun) -> JsonObject:
             "masks": sum(run.levels.values()),
             **run.levels,
         },
+        "checked": {"images": int(run.checked.get("images", 0)), "found": int(run.checked.get("found", 0))},
         "measure": run.measured.summary,
         **({} if run.baseline is None else {"baseline": baseline_summary(run.baseline.summary)}),
         "artefact": {
@@ -76,7 +77,9 @@ def segment_card(run: SegmentRun) -> JsonObject:
         "env": {"device": choice.device, "python": run.outcome.hello.get("python")},
         "timing": {
             "fit_s": run.result.get("train_seconds"),
-            "predict_ms_per_image": round(1000.0 * predict_seconds / max(1, len(run.answers)), 2),
+            "predict_ms_per_image": round(
+                1000.0 * predict_seconds / max(1, len(run.answers) + int(run.checked.get("images", 0))), 2
+            ),
             "device": choice.device,
             "seconds": round(time.monotonic() - run.started, 2),
         },
@@ -93,7 +96,7 @@ def segment_result(run: SegmentRun, card: JsonObject) -> JsonObject:
         card: the card of the version.
 
     Returns:
-        ``{cancelled, model, type, family, variant, output, counts, measure, levels, seconds}``.
+        ``{cancelled, model, type, family, variant, output, counts, measure, levels, checked, seconds}``.
     """
     return {
         "cancelled": False,
@@ -105,5 +108,6 @@ def segment_result(run: SegmentRun, card: JsonObject) -> JsonObject:
         "counts": card["counts"],
         "measure": run.measured.summary,
         "levels": run.levels,
+        "checked": card["checked"],
         "seconds": card["timing"]["seconds"],
     }

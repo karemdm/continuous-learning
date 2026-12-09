@@ -5,6 +5,7 @@ from continuous_learning.labeling.shapes.mask_review import (
     KIND_MASK,
     KIND_REGION,
     MaskGuess,
+    contradicting_masks,
     mask_suggestions,
     rejected_pixels,
     standing_mask_rejections,
@@ -47,6 +48,20 @@ def test_the_same_pixels_give_the_same_file_names_and_a_score_stays_between_0_an
     one, _ = mask_suggestions([guess(score=1.5)], "img1", KIND_REGION, 1, "j1")
     two, _ = mask_suggestions([guess(score=1.5)], "img1", KIND_REGION, 2, "j2")
     assert one[0]["png"] == two[0]["png"] and one[0]["score"] == 1.0 and one[0]["kind"] == "region"
+
+
+def test_a_check_carries_its_flag_and_a_plain_suggestion_does_not():
+    checks, _ = mask_suggestions([guess()], "img1", KIND_MASK, 1, "j1", check=True)
+    plain, _ = mask_suggestions([guess()], "img1", KIND_MASK, 1, "j1")
+    assert checks[0]["check"] is True and "check" not in plain[0]
+
+
+def test_only_the_guesses_that_contradict_a_no_object_mark_are_kept():
+    first, second = guess("c1"), guess("c2")
+    empty = guess("c1", np.zeros((30, 40), dtype=bool))
+    assert contradicting_masks([first, second, empty], True, ()) == [first, second]
+    assert contradicting_masks([first, second], False, ("c2",)) == [second]
+    assert contradicting_masks([first, second], False, ()) == []
 
 
 def test_only_rejections_of_the_kind_that_were_not_forgotten_weigh():

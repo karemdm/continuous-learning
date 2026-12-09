@@ -17,6 +17,10 @@ A write records ``updated.via`` and ``updated.suggestion`` (or ``updated.suggest
 together), so ``undo_masks`` takes the last answer back: the objects it added go and the suggestion returns,
 or the rejected suggestion returns. A class marked "not here" on the image refuses an object of its class
 (``absent_has_shapes``).
+
+Accepting or correcting a check (``check: true``, a suggestion that contradicts a "no object" mark) takes the
+mark off in the same write (``complete``, and the absent mark of its class) and ``updated.unmarked`` keeps
+what it took off, so the undo puts it back, as for boxes.
 """
 
 from collections.abc import Callable, Sequence
@@ -34,9 +38,11 @@ from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.boxes.review import (
     ACCEPTED_BATCH,
     BATCH,
+    CHECK,
     CONFIRMED,
     CORRECTED,
     HUMAN,
+    UNMARKED,
     live_guess,
     rejection,
 )
@@ -84,8 +90,9 @@ def origin_of(guess: JsonObject) -> JsonObject:
         guess: the suggestion.
 
     Returns:
-        ``{model, run, level, class, score, kind, suggestion, png, bbox, area}``; the last three are the
-        suggestion as the model made it, so Undo gives it back even when the person edited the pixels.
+        ``{model, run, level, class, score, kind, suggestion, png, bbox, area}``, with ``check`` for a
+        check; ``png``, ``bbox`` and ``area`` are the suggestion as the model made it, so Undo gives it back
+        even when the person edited the pixels.
     """
     return {
         **seen_origin(guess),
@@ -94,6 +101,7 @@ def origin_of(guess: JsonObject) -> JsonObject:
         "png": guess.get("png"),
         "bbox": guess.get("bbox"),
         "area": guess.get("area"),
+        **({CHECK: True} if guess.get(CHECK) else {}),
     }
 
 
@@ -226,7 +234,9 @@ def review_mask(
         load: reads the pixels of a stored suggestion.
 
     Returns:
-        The block after the answer, its ``updated`` (``{by, at, via, suggestion}``) and the PNG files.
+        The block after the answer, its ``updated`` (``{by, at, via, suggestion}``) and the PNG files;
+        accepting or correcting a check also takes the "no object" marks off, and ``updated.unmarked`` keeps
+        the ones it took off (``{complete, absent}``) for the undo.
 
     Raises:
         InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``, ``bbox`` or
@@ -254,6 +264,12 @@ def review_mask(
         if not changed_class and op.mask is None:
             raise InvalidRequest("class_id")
         class_id, source = (op.class_id if changed_class and op.class_id else suggested), CORRECTED
+    unmarked: JsonObject = {"complete": False, "absent": []}
+    if guess.get(CHECK):
+        unmarked = {"complete": block.complete, "absent": [name for name in block.absent if name == class_id]}
+        block = replace(
+            block, complete=False, absent=tuple(name for name in block.absent if name != class_id)
+        )
     if class_id in block.absent:
         raise AbsentHasShapes(class_id)
     taken = {str(item["id"]) for item in block.objects if "id" in item}
@@ -269,6 +285,8 @@ def review_mask(
             geometry = {**geometry, "png": relative_path(image_id, name)}
         objects.append(object_of(object_id, class_id, geometry, source, stamp, origin))
     updated: JsonObject = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
+    if unmarked["complete"] or unmarked["absent"]:
+        updated[UNMARKED] = unmarked
     return MaskAnswer(replace(block, objects=(*block.objects, *objects), suggestions=left), updated, files)
 
 
@@ -295,7 +313,8 @@ def review_many_masks(
 
     Returns:
         The block after the answers, its ``updated`` (with ``suggestions``, the ids answered, when there is
-        more than one, so ``undo_masks`` takes them all back together) and the PNG files to write.
+        more than one, so ``undo_masks`` takes them all back together, and ``unmarked``, every mark the
+        checks among them took off) and the PNG files to write.
 
     Raises:
         InvalidRequest: if there is no answer, the answers are not all the same action, a suggestion is
@@ -310,10 +329,17 @@ def review_many_masks(
         raise InvalidRequest("ops")
     answer = MaskAnswer(block, {}, {})
     files: dict[str, bytes] = {}
+    complete, absent = False, []
     for item in ops:
         answer = review_mask(answer.block, item, batch, stamp, image_id, load)
         files |= answer.files
-    updated = {**answer.updated, "suggestion": ids[0], "suggestions": ids} if len(ids) > 1 else answer.updated
+        complete = complete or bool(answer.updated.get(UNMARKED, {}).get("complete"))
+        absent += answer.updated.get(UNMARKED, {}).get("absent", [])
+    updated = answer.updated
+    if len(ids) > 1:
+        updated = {**updated, "suggestion": ids[0], "suggestions": ids}
+        if complete or absent:
+            updated[UNMARKED] = {"complete": complete, "absent": absent}
     return MaskAnswer(answer.block, updated, files)
 
 
@@ -354,6 +380,7 @@ def undo_one(block: AnswerBlock, via: str, unit: str) -> AnswerBlock:
         "level": origin.get("level"),
         "model": origin.get("model"),
         "run": origin.get("run"),
+        **({CHECK: True} if origin.get(CHECK) else {}),
     }
     objects = [item for item in block.objects if not any(item is each for each in made)]
     return restore_suggestion(block, restored, objects)
@@ -368,7 +395,8 @@ def undo_masks(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tu
         stamp: the time of the write.
 
     Returns:
-        The block after the undo and its ``updated`` (``via: undo``).
+        The block after the undo (with the "no object" marks an accepted check took off back) and its
+        ``updated`` (``via: undo``).
 
     Raises:
         NothingToUndo: if the last write of the image is not an answer to a suggested mask or region, or the
@@ -382,4 +410,8 @@ def undo_masks(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tu
     units = [str(item) for item in many] if isinstance(many, list) and many else [str(unit)]
     for each in reversed(units):
         block = undo_one(block, str(via), each)
+    unmarked = (updated or {}).get(UNMARKED) or {}
+    if unmarked:  # an accepted check took the "no object" marks off: they come back
+        absent = tuple(dict.fromkeys([*block.absent, *[str(name) for name in unmarked.get("absent", [])]]))
+        block = replace(block, complete=block.complete or bool(unmarked.get("complete")), absent=absent)
     return block, {"by": HUMAN, "at": stamp, "via": UNDO}

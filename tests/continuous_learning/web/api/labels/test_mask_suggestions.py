@@ -47,7 +47,9 @@ def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels(c
     ]
     assert {item["level"] for item in shown["masks"]} <= LEVEL_WORDS
     assert all(
-        set(item) == {"id", "kind", "class_id", "bbox", "area", "score", "level"} for item in shown["masks"]
+        set(item) == {"id", "kind", "class_id", "bbox", "area", "score", "level", "check"}
+        and item["check"] is False
+        for item in shown["masks"]
     )
     assert shown["provides_scores"] is True and shown["rejected_masks"] == 0
 
@@ -87,6 +89,25 @@ def test_a_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(clie
 
 def review(client, pid, image_id, rev, ops, **extra):
     return client.post(f"{paths(pid, image_id)}/review", json={"rev": rev, "ops": ops, **extra})
+
+
+def test_a_check_on_an_image_marked_empty_is_flagged_and_accepting_it_takes_the_mark_off(
+    client, tmp_path, make_image
+):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    labels, image = client.app.state.labels, ids[24]
+    marked = labels.set_shapes(pid, image, [], 0, annotation_type="segmentation", complete=True)
+    found = [MaskGuess("c001", block(0, 0, 20, 20), 0.9, "likely")]
+    labels.suggest_mask_checks_many(
+        pid, [(image, found, 1, "j1")], kind="mask", annotation_type="segmentation"
+    )
+    shown = client.get(paths(pid, image)).json()
+    assert [(item["id"], item["check"]) for item in shown["masks"]] == [("s1", True)]
+    accepted = review(client, pid, image, marked.rev, [{"id": "s1", "action": "accept"}])
+    assert accepted.status_code == 200 and accepted.json()["complete"] is False
+    undone = client.post(f"{paths(pid, image)}/undo", json={"rev": accepted.json()["rev"]})
+    assert undone.status_code == 200 and undone.json()["complete"] is True
+    assert client.get(paths(pid, image)).json()["masks"][0]["check"] is True
 
 
 def test_accept_correct_reject_and_undo_through_the_route(client, tmp_path, make_image):

@@ -1,7 +1,7 @@
 """What a segmentation learning reads and writes: its inputs, its state, the outcomes and the suggestions."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -81,6 +81,9 @@ OUTPUTS: dict[str, tuple[str, str]] = {  # what a family produces -> (kind of su
 VALIDATION = "validation."  # the prefix of the folder of the predictions on the validation images
 
 
+SUPPORT = "support."  # the prefix of the folder of the support images scored leaving each image out
+
+
 WEIGHTS_FOLDER = "weights"
 
 
@@ -107,7 +110,8 @@ BASELINE_FOLDER = "baseline"  # in the run folder: the files of the position pri
 
 # The most useful order of regions is kept only when it saves labels against random order; the replay of
 # tools/eval/segmentation/order.py did not show a steady saving, so a version keeps none
-# (docs/models/segmentation.md)
+# (docs/models/segmentation.md). The same holds for the order from the cached regions of a family by example
+# (farthest first, as ml/detection/box_order.py): it is the k-center arm of that replay.
 WRITES_ORDER = False
 
 
@@ -470,6 +474,7 @@ def write_answers_and_suggestions(
     number: int,
     run: str,
     live: bool,
+    asked: Collection[str] | None = None,
 ) -> dict[str, JsonObject]:
     """Read the predictions one image at a time, write them as suggestions (live) and give their summaries.
 
@@ -480,11 +485,13 @@ def write_answers_and_suggestions(
         annotation_type: the annotation type of polygons and masks.
         reading: the output and thresholds of the job.
         folder: the folder of the predictions.
-        ids: the images the worker was asked to predict.
+        ids: the images to suggest for.
         threshold: the score from which a guess is Likely.
         number: the version.
         run: the job that predicted.
         live: True when the version may write suggestions.
+        asked: every image the worker was asked to predict (``ids`` and the images to check), or None when
+            it was asked for ``ids`` only.
 
     Returns:
         Image id to the summary of its answer (``summary_of``).
@@ -493,7 +500,7 @@ def write_answers_and_suggestions(
         WorkerProtocol: if a file breaks the format.
     """
     records = images.load(project_id)
-    present = check_files(folder, ids)
+    present = check_files(folder, ids if asked is None else asked)
     answers: dict[str, JsonObject] = {}
     for image_id in ids:
         record = records.get(image_id)
@@ -549,6 +556,8 @@ class SegmentRun(TrainRun[DetectChoice, BoxSupport]):
         baseline: the measure of the baseline of regions, or None.
         levels: how many answers are in each level.
         target: the weights folder of the version.
+        checks: the images marked as having no object, to check.
+        checked: ``{images, found}`` of those checks.
     """
 
     source: Source | None = field(init=False, default=None)
@@ -558,3 +567,5 @@ class SegmentRun(TrainRun[DetectChoice, BoxSupport]):
     baseline: Any = field(init=False, default=None)
     levels: dict[str, int] = field(init=False)
     target: Path = field(init=False)
+    checks: list[str] = field(init=False, default_factory=list)
+    checked: JsonObject = field(init=False, default_factory=dict)

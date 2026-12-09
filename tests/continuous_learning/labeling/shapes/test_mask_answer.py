@@ -213,3 +213,42 @@ def test_several_answers_are_one_write_with_the_ids_and_the_files_of_all():
         review_many_masks(start, [], False, STAMP, "img", read)
     single = review_many_masks(start, [ReviewOp("s1", "reject")], False, STAMP, "img", read)
     assert "suggestions" not in single.updated
+
+
+def check(number, class_id="c1", kind="mask"):
+    return {**suggestion(number, kind, class_id), "check": True}
+
+
+def test_accepting_a_check_takes_the_complete_mark_off_and_the_undo_puts_it_back():
+    start = AnswerBlock((), (check(1),), (), (), True)
+    done = answer(start, ReviewOp("s1", "accept"))
+    assert done.block.complete is False and done.block.objects[0]["from"]["check"] is True
+    assert done.updated["unmarked"] == {"complete": True, "absent": []}
+    undone, _ = undo_masks(done.block, done.updated, STAMP)
+    assert undone.complete is True and undone.objects == () and undone.suggestions == (check(1),)
+
+
+def test_correcting_a_check_takes_off_the_absent_mark_of_the_class_it_gets_only():
+    start = AnswerBlock((), (check(1, "c1"),), (), ("c2", "c3"), False)
+    done = answer(start, ReviewOp("s1", "correct", "c2"))
+    assert done.block.absent == ("c3",) and done.updated["unmarked"] == {"complete": False, "absent": ["c2"]}
+    assert done.block.objects[0]["class"] == "c2"
+    undone, _ = undo_masks(done.block, done.updated, STAMP)
+    assert set(undone.absent) == {"c2", "c3"}
+
+
+def test_rejecting_a_check_keeps_the_marks_and_the_flag():
+    start = AnswerBlock((), (check(1),), (), ("c1",), True)
+    done = answer(start, ReviewOp("s1", "reject"))
+    assert done.block.complete is True and done.block.absent == ("c1",) and "unmarked" not in done.updated
+    assert done.block.rejected_suggestions[0]["check"] is True
+
+
+def test_a_batch_of_checks_keeps_every_mark_it_took_off_for_one_undo():
+    start = AnswerBlock((), (check(1, "c1"), check(2, "c2", "region")), (), ("c1", "c2"), True)
+    ops = [ReviewOp("s1", "accept"), ReviewOp("s2", "accept")]
+    done = review_many_masks(start, ops, True, STAMP, "img", read)
+    assert done.block.complete is False and done.block.absent == ()
+    assert done.updated["unmarked"] == {"complete": True, "absent": ["c1", "c2"]}
+    undone, _ = undo_masks(done.block, done.updated, STAMP)
+    assert undone.complete is True and set(undone.absent) == {"c1", "c2"} and len(undone.suggestions) == 2

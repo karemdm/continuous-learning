@@ -14,8 +14,9 @@ def test_the_result_of_a_training_names_the_version_its_output_and_its_levels():
         measured=SimpleNamespace(summary={"status": "ok"}),
         levels={"likely": 2, "uncertain": 1},
     )
-    card = {"counts": {"classes": 2}, "timing": {"seconds": 3.5}}
+    card = {"counts": {"classes": 2}, "timing": {"seconds": 3.5}, "checked": {"images": 3, "found": 1}}
     done = segment_result(run, card)  # type: ignore[arg-type]
     assert done["cancelled"] is False and done["model"] == 4 and done["output"] == "region_probs"
     assert (done["family"], done["variant"], done["seconds"]) == ("fake-semantic", "tiny", 3.5)
     assert done["levels"] == {"likely": 2, "uncertain": 1} and done["measure"] == {"status": "ok"}
+    assert done["checked"] == {"images": 3, "found": 1}
