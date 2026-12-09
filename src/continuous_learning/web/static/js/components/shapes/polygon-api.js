@@ -4,7 +4,7 @@
  * @module components/shapes/polygon-api
  */
 
-import { nextBoxId } from "../box-editor.js";
+import { nextBoxId } from "../boxes/box-editor.js";
 import { maskChanged } from "./mask-pixels.js";
 import { DUPLICATE_SHIFT, NEW_SHARE } from "./polygon-config.js";
 import { changeRings, close, commit, copy, refresh, removeLastPoint, select, setMode } from "./polygon-edit.js";

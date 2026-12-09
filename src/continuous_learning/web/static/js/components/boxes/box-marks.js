@@ -1,0 +1,364 @@
+/**
+ * The changes the person makes to the labels of the image on screen in the box Label screen: complete, not here, undo and redo, the change of the boxes and the counters that follow it.
+ * @module components/boxes/box-marks
+ */
+
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { showToast } from "../../shell/toast.js";
+import { completeBlocker } from "../box-keys.js";
+import { refreshSummary } from "./box-data.js";
+import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
+import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP, UNDO_TOAST_MS } from "./box-state.js";
+
+/**
+ * Change the marks of the image on screen (complete, absent) as one undoable change, and save it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{complete?: boolean, absent?: string[]}} change - the marks to set.
+ * @returns {boolean} true when the image was changed.
+ */
+export function changeMarks(s, change) {
+  const image = s.queue.current();
+  const state = currentState(s);
+  if (!state) {
+    return false;
+  }
+  const next = { ...state, boxes: s.editor.boxes(), ...change };
+  recount(s, state, next);
+  s.session.change(image.id, next);
+  s.queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete });
+  paintShapes(s);
+  paintCurrent(s);
+  return true;
+}
+
+/**
+ * Mark the image on screen complete, or take the mark off (Ctrl+Enter, the button, "Nothing to find here").
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {boolean} [empty=false] - true for "Nothing to find here" and its Ctrl+Enter shortcut; a toast offers Undo (always when the image was kept to measure).
+ */
+export function toggleComplete(s, empty = false) {
+  const state = currentState(s);
+  if (!state) {
+    return;
+  }
+  const complete = !state.complete;
+  const blocker = completeBlocker(complete, s.review.tally());
+  if (blocker !== null) {
+    // a suggestion nobody answered contradicts "nothing else here": answer it first (it stays in To review otherwise)
+    showToast(s.say(`ui.boxes.complete.pending.${blocker}`, { count: s.review.tally().total }), { kind: "error", plain: true, group: "complete-pending" });
+    return;
+  }
+  const held = s.queue.current()?.reference;
+  const wasHeld = Boolean(held && !held.seen);  // kept to measure, in any list: marking it leaves the measure
+  changeMarks(s, { complete });
+  announce(s, t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
+  if (complete) {
+    showHelpOnce(s);
+    if (empty || wasHeld) {
+      const imageId = s.queue.current().id;
+      showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(s, imageId), timeout: UNDO_TOAST_MS, group: UNDO_GROUP });
+    }
+    if (s.autoAdvance) {
+      s.markedId = s.queue.current().id;
+      s.queue.move(1);
+    }
+  }
+}
+
+/**
+ * Give the image whose last change Undo takes back: the one on screen, or else the one marked complete before it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {string|null} the id of the image, or null when there is nothing to undo.
+ */
+export function undoTarget(s) {
+  const image = s.queue.current();
+  if (image && (s.session.canUndo(image.id) || s.review.canUndo(image.id))) {
+    return image.id;
+  }
+  if (s.markedId !== null && s.session.canUndo(s.markedId)) {
+    return s.markedId;
+  }
+  s.markedId = null;
+  return null;
+}
+
+/**
+ * Delete every box of the image on screen (the "more" menu); a toast offers Undo.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function removeAllBoxes(s) {
+  const image = s.queue.current();
+  const count = s.editor.boxes().length;
+  if (!image || !s.editor.deleteAll()) {
+    return;
+  }
+  showToast(s.say("ui.boxes.delete_all.done", { count }), {
+    kind: "ok",
+    plain: true,
+    actionLabel: t("ui.label.undo"),
+    onAction: () => undoOn(s, image.id),
+    timeout: UNDO_TOAST_MS,
+    group: UNDO_GROUP,
+  });
+}
+
+/**
+ * Undo the last change of an image that may no longer be on screen (the Undo of a toast), and show it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ */
+export function undoOn(s, imageId) {
+  if (s.queue.current()?.id === imageId) {
+    travel(s, true);
+    return;
+  }
+  const state = s.session.undo(imageId);
+  if (state === null) {
+    return;
+  }
+  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+  const index = s.queue.indexOfId(imageId);
+  if (index !== -1) {
+    s.queue.select(index);  // showImage draws the state kept in the session
+  }
+  announce(s, t("ui.label.undo.done"));
+}
+
+/**
+ * Mark a class "not here" on the image on screen, or take the mark off (N for the current class).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} classId - the class.
+ */
+export function toggleAbsent(s, classId) {
+  const state = currentState(s);
+  const item = s.byId.get(classId);
+  if (!state || !item) {
+    return;
+  }
+  if (!state.absent.includes(classId) && s.editor.boxes().some((box) => box.class_id === classId)) {
+    showToast(s.say("ui.boxes.absent.has_boxes", { name: item.name }), { kind: "error" });
+    return;
+  }
+  const absent = state.absent.includes(classId) ? state.absent.filter((id) => id !== classId) : [...state.absent, classId];
+  changeMarks(s, { absent });
+  announce(s, t(absent.includes(classId) ? "ui.boxes.absent.done" : "ui.boxes.absent.undone", { name: item.name }));
+  if (absent.includes(classId)) {
+    showHelpOnce(s);
+  }
+}
+
+/**
+ * Say once per project, under the image, what complete images and "not here" are for.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function showHelpOnce(s) {
+  if (readSetting(s.helpKey) === "seen") {
+    return;
+  }
+  writeSetting(s.helpKey, "seen");
+  const note = s.q("#label-note");
+  note.hidden = false;
+  note.dataset.kind = HELP_NOTE;
+  paintHelp(s);
+}
+
+/**
+ * Undo or redo the last change of the image on screen.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {boolean} back - true to undo, false to redo.
+ */
+export function travel(s, back) {
+  const image = s.queue.current();
+  if (back && image && s.review.canUndo(image.id)) {
+    s.review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
+    return;
+  }
+  if (back && image && !s.session.canUndo(image.id) && s.markedId !== null) {
+    const target = undoTarget(s);
+    if (target !== null) {
+      undoOn(s, target);  // the image marked complete before this one opened: go back to it, as in classes
+      return;
+    }
+  }
+  const before = image ? s.session.state(image.id) : null;
+  const state = image ? (back ? s.session.undo(image.id) : s.session.redo(image.id)) : null;
+  if (state !== null && before) {
+    recount(s, before, state);
+  }
+  if (state === null) {
+    showToast(t(back ? "ui.label.undo.nothing" : "ui.boxes.redo_nothing"));
+    return;
+  }
+  s.editor.setBoxes(state.boxes, s.session.seen(image.id));
+  s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+  paintShapes(s);
+  paintCurrent(s);
+  announce(s, t(back ? "ui.label.undo.done" : "ui.boxes.redo_done"));
+}
+
+/**
+ * Move the counters at once when a change makes an image labeled or unlabeled or adds or removes the last box of a
+ * class: the header, the tabs (To label and Labeled) and the classes. An image whose suggested boxes still wait for
+ * an answer stays in review, so a box drawn there never makes it labeled (issue #646, the rule of the server). The
+ * summary read after the save confirms them, so the numbers never trail the last action.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object} before - the state of the image before the change.
+ * @param {Object} after - its state after the change.
+ */
+export function recount(s, before, after) {
+  const waiting = s.review.tally().total > 0;
+  const delta = waiting ? 0 : Number(isLabeled(after)) - Number(isLabeled(before));
+  const was = new Set(before.boxes.map((box) => box.class_id));
+  const now = new Set(after.boxes.map((box) => box.class_id));
+  const perClass = { ...s.summary.per_class };
+  let classChanged = false;
+  for (const id of new Set([...was, ...now])) {
+    if (was.has(id) !== now.has(id)) {
+      perClass[id] = Math.max(0, (perClass[id] ?? 0) + (now.has(id) ? 1 : -1));
+      classChanged = true;
+    }
+  }
+  if (delta !== 0 || classChanged) {
+    s.summary = { ...s.summary, labeled: s.summary.labeled + delta, unlabeled: s.summary.unlabeled - delta, per_class: perClass };
+    s.progress.update(s.summary);
+    s.picker.setCounts(s.summary.per_class);
+  }
+  if (delta !== 0 && s.counts) {
+    s.counts = { ...s.counts, to_label: Math.max(0, s.counts.to_label - delta), labeled: Math.max(0, s.counts.labeled + delta) };
+    s.reviewFilter.setCounts(s.counts, s.loadedModel);
+  }
+}
+
+/**
+ * Keep a change of the editor: history, save, Shapes tab and the strip.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object[]} boxes - the boxes now.
+ * @param {string} kind - what changed (`add`, `move`, `resize`, `delete`, `class`).
+ */
+export function changed(s, boxes, kind) {
+  s.shapes.setAllHidden(false);  // a new or changed box is never drawn out of sight
+  const image = s.queue.current();
+  const state = image ? s.session.state(image.id) : null;
+  if (!state) {
+    return;
+  }
+  s.review.forgetUndo(image.id);  // the last write is now a change of the person, not an answer
+  // a class gets a box: it is no longer "not here"
+  const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
+  recount(s, state, { ...state, boxes, absent });
+  s.session.change(image.id, { ...state, boxes, absent });
+  s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+  leftMeasure(s, image.id, boxes.length);
+  if (kind === "add") {
+    writeSetting(s.hintKey, "seen");
+  }
+  paintShapes(s);
+  paintCurrent(s);
+  announce(s, s.say(`ui.boxes.done.${kind}`));
+}
+
+/**
+ * Correct the queue and the counts after a write the server accepted.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @param {Object} state - what the server keeps.
+ */
+export function saved(s, imageId, state) {
+  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+  leftMeasure(s, imageId, state.boxes.length);
+  window.clearTimeout(s.summaryTimer);
+  s.summaryTimer = window.setTimeout(() => refreshSummary(s), SUMMARY_DELAY_MS);
+}
+
+/**
+ * Remember that boxes a person made took an image kept to measure out of the measure (the band goes away).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @param {number} boxes - how many boxes it has now.
+ */
+export function leftMeasure(s, imageId, boxes) {
+  const image = s.queue.current();
+  if (boxes > 0 && image?.id === imageId && image.reference && !image.reference.seen) {
+    s.queue.update(imageId, { reference: { ...image.reference, seen: true } });
+  }
+}
+
+/**
+ * Take an answer (or an undo) of a suggested box that the server saved: show the label it made.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @param {Object} state - what the server keeps now.
+ */
+export function reviewSaved(s, imageId, state) {
+  saved(s, imageId, state);
+  if (s.queue.current()?.id === imageId) {
+    s.editor.setBoxes(state.boxes, s.session.seen(imageId));
+    paintShapes(s);
+    paintCurrent(s);
+  }
+}
+
+/**
+ * Ask what to keep when another tab changed the boxes of an image first.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ * @param {Object} mine - the state of this tab.
+ */
+export function askConflict(s, imageId, theirs, mine) {
+  const choice = { mineKept: false };
+  openDialog({
+    title: s.say("ui.boxes.conflict.title"),
+    body: el("div", { class: "form" }, el("p", { text: s.say("ui.boxes.conflict.body", { theirs: theirs.boxes.length, mine: mine.boxes.length }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
+    actions: [
+      { label: s.say("ui.boxes.conflict.keep_theirs"), kind: "secondary" },
+      { label: s.say("ui.boxes.conflict.keep_mine"), kind: "primary", onClick: () => keepMine(s, choice, imageId, theirs, mine) },
+    ],
+    // any other way out (the first button, Close, Esc) keeps what the other tab saved, as the hint says
+    onClose: () => closeConflict(s, choice, imageId, theirs),
+  });
+}
+
+/**
+ * Draw the image again from the session after a conflict was settled, when it is still the one on screen.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ */
+export function showKept(s, imageId) {
+  if (s.queue.current()?.id === imageId) {
+    s.editor.setBoxes(s.session.state(imageId).boxes, s.session.seen(imageId));
+    paintShapes(s);
+    paintCurrent(s);
+  }
+}
+
+/**
+ * Keep the boxes of this tab after a conflict (the second button of the dialog).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{mineKept: boolean}} choice - what the dialog settled so far.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ * @param {Object} mine - the state of this tab.
+ */
+function keepMine(s, choice, imageId, theirs, mine) {
+  choice.mineKept = true;
+  s.session.keepMine(imageId, theirs, mine);
+  showKept(s, imageId);
+}
+
+/**
+ * Keep what the other tab saved when the dialog closes any other way (the first button, Close, Esc).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{mineKept: boolean}} choice - what the dialog settled so far.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ */
+function closeConflict(s, choice, imageId, theirs) {
+  if (!choice.mineKept) {
+    s.session.keepTheirs(imageId, theirs);
+    showKept(s, imageId);
+  }
+}

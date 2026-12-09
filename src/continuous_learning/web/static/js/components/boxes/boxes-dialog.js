@@ -17,19 +17,19 @@
  *
  * With polygons and masks the preview also says how many masks and polygons were found, that each object is kept
  * as it is, and the names the names file does not have.
- * @module components/boxes-dialog
+ * @module components/boxes/boxes-dialog
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
-import { el } from "../shell/dom.js";
-import { createFolderWarning } from "../shell/folder-warning.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { readSetting, writeSetting } from "../shell/store.js";
-import { createMappingTable } from "./labeled-mapping.js";
-import { createPurposeChooser } from "./labeled-purpose.js";
-import { createTaskFields } from "./task-fields.js";
+import { ApiError, api, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { createFolderWarning } from "../../shell/folder-warning.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { createMappingTable } from "../labeled-mapping.js";
+import { createPurposeChooser } from "../labeled-purpose.js";
+import { createTaskFields } from "../task-fields.js";
 
 /** The formats of boxes, in the order of the radio buttons; each is read by the server from a file or a folder. */
 export const FORMATS = ["coco", "yolo", "cvat"];

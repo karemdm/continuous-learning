@@ -1,7 +1,7 @@
 /**
  * The polygon editor of the Label workspace for the segmentation types (issue #225, docs/UX.md 4.1, design of issue
- * #203 sections 1, 2, 7 and 12). It has the interface of the box editor (`box-editor.js`), so the screen of boxes
- * (`box-screen.js`) drives it the same way: one list of shapes per image, every finished change handed to `onCommit`
+ * #203 sections 1, 2, 7 and 12). It has the interface of the box editor (`boxes/box-editor.js`), so the screen of boxes
+ * (`boxes/box-screen.js`) drives it the same way: one list of shapes per image, every finished change handed to `onCommit`
  * with the whole new list, the undo history and the saves kept by the screen.
  *
  * Shapes are drawn in an SVG over the image (in pixels of the image, so zoom and pan move them with it); every line

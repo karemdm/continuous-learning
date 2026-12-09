@@ -19,16 +19,16 @@
  * the selected box when it is under the pointer and else the smallest one there, and a click on the selected box
  * goes on to the next box under the pointer. Every finished change is handed to `onCommit` with the whole new list (the screen
  * keeps the undo history and saves); while dragging only the moved element is restyled, so 100 boxes stay smooth.
- * @module components/box-editor
+ * @module components/boxes/box-editor
  */
 
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { boxesUnder, boxToolClick, clickTarget, drawOrder, pressTarget } from "./box-pick.js";
-import { keepChipsInside } from "./chip-fit.js";
-import { onColor } from "./class-chip.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { boxesUnder, boxToolClick, clickTarget, drawOrder, pressTarget } from "../box-pick.js";
+import { keepChipsInside } from "../chip-fit.js";
+import { onColor } from "../class-chip.js";
 
 /** The eight handles of a selected box: corners and sides. */
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];

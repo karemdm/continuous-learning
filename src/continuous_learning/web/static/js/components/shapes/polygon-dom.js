@@ -7,7 +7,7 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
-import { nextBoxId } from "../box-editor.js";
+import { nextBoxId } from "../boxes/box-editor.js";
 import { createMaskBrush } from "./mask-brush.js";
 import { createMaskLayer } from "./mask-layer.js";
 import { createMaskSam } from "./mask-sam.js";
