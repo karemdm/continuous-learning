@@ -37,7 +37,7 @@ function barButton(iconName, className) {
  */
 function createState(options) {
   // picker: `{element, home}`, the class picker and the place it lives in
-  const s = { words: t, ...options, query: window.matchMedia(DRAW_QUERY), opened: false, tool: "select", current: null, hinted: false, picker: null, selected: false };
+  const s = { ...options, words: options.words ?? t, query: window.matchMedia(DRAW_QUERY), opened: false, tool: "select", current: null, hinted: false, picker: null, selected: false };
   s.closeButton = barButton("close", "btn-ghost draw-close");
   s.position = el("span", { class: "draw-position" });
   s.save = el("span", { class: "draw-save", "aria-hidden": "true" });

@@ -4558,7 +4558,7 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
             if key.startswith("ui.shapes.") and (box_key in texts or draw_key in texts):
                 assert "box" not in text.lower() and "caixa" not in text.lower(), key
     draw = read_static("js", "components", "draw-mode.js")
-    assert "{ words: t, ...options" in draw and 'words("ui.draw.enter_hint")' in draw
+    assert "words: options.words ?? t" in draw and 'words("ui.draw.enter_hint")' in draw
     assert 'say("ui.draw.two_taps")' in read_box_screen()
     shapes = read_static("js", "components", "shape-list.js")
     assert "words = t }" in shapes and 't("ui.boxes.' not in shapes
