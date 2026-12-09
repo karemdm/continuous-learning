@@ -30,7 +30,7 @@ from continuous_learning.core.storage import JsonObject
 
 MIN_CLUSTER = 5  # images a cluster needs to be offered
 MIN_THRESHOLD = 0.5  # the cosine below which two images are never "alike"
-MAX_THRESHOLD = 0.95  # the cosine of near-duplicates (``ml/groups.py``)
+MAX_THRESHOLD = 0.95  # the cosine of near-duplicates (``ml/core/groups.py``)
 QUARTILE = 25.0  # the percentile of the nearest-neighbour cosine that sets the threshold
 CHUNK = 1024  # rows of a similarity matrix computed at a time
 MAX_IMAGES = 3000  # "Don't know" images that are clustered (the cost is the square of this)

@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.ml.anomaly.anomaly import auroc
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 GOOD = "good"
 FAMILY = "ano-anomalydino"

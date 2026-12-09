@@ -16,8 +16,8 @@ from pathlib import Path, PurePath
 
 import numpy as np
 
+from continuous_learning.ml.core.groups import DEFAULT_THRESHOLD, near_duplicate_groups
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore
-from continuous_learning.ml.groups import DEFAULT_THRESHOLD, near_duplicate_groups
 
 TEST_SHARE = 0.3  # the share of the groups kept as the reference of an evaluation
 IMAGE_FOLDERS = ("imgs", "images")  # plain image folders inside a class folder (Magnetic Tile: MT_Crack/Imgs)

@@ -10,7 +10,7 @@ device; the server prepares the data, follows the protocol and keeps the results
 1. **Data**: the dataset view of masks (``Labels.shape_dataset``: the polygons and masks of the images marked
    complete, never a reference), restricted to the classes with at least ``needs.min_per_class`` objects
    (``ml/mask_data.py``); polygons become mask files when the manifest asks (``needs.rasterise``).
-2. **Split** by the main class and the near-duplicate group of each image (``ml/split.py``).
+2. **Split** by the main class and the near-duplicate group of each image (``ml/core/split.py``).
 3. **Worker** ``fit``: learns, then writes the prediction folders ``validation.<output>/`` and ``<output>/``
    (every image nobody labelled, the reference images among them) and its artefact in ``weights/``.
 4. **Files**: read one image at a time and checked by the core (``ml/mask_predictions.py``): the score
@@ -60,6 +60,10 @@ from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGI
 from continuous_learning.ml.catalog.families import Families, Family, check_ready, runnable_kinds
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.split import Split, split_support
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     BoxSupport,
@@ -89,7 +93,6 @@ from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fing
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.mask_data import rasterise, rasterised, reference_masks, trainable_masks
 from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference, match_image_masks
@@ -105,10 +108,8 @@ from continuous_learning.ml.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
-from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.region_baseline import baseline_summary, position_prior, write_prior
 from continuous_learning.ml.region_order import region_order
-from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segment_derived import (
     BOXES_FILE,
     Source,
@@ -125,7 +126,6 @@ from continuous_learning.ml.segment_measure import (
     write_matches,
     write_views,
 )
-from continuous_learning.ml.split import Split, split_support
 from continuous_learning.ml.versions.models import (
     list_cards,
     read_support,

@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
 
 WORKER = Path(RUN_SCRIPT).parent / "efficientad.py"

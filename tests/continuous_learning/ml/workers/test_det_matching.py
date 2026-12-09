@@ -12,7 +12,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.runner import RUN_SCRIPT
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent

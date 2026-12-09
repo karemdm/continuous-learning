@@ -10,9 +10,9 @@ One job, on the lane of its device (one heavy job per device):
 3. **Worker.** ``<ml_python> run.py spec.json`` runs the component's worker (``embed``); each ``segment``
    line is committed to the workspace cache at once, so half-done work survives a cancel or a crash.
 4. **Groups.** The near-duplicate groups of the project are computed from every cached vector of its images
-   (``ml/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing. A
-   component whose file says ``"near_duplicates": false`` (SigLIP 2: its embeddings are so close to each other
-   that the threshold chosen on DINOv2 would join almost every image) leaves the groups as they are.
+   (``ml/core/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing.
+   A component whose file says ``"near_duplicates": false`` (SigLIP 2: its embeddings are so close to each
+   other that the threshold chosen on DINOv2 would join almost every image) leaves the groups as they are.
 
 The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job succeeds or is cancelled and kept
 after a failure for its ``worker.log``.
@@ -45,17 +45,17 @@ from continuous_learning.ml.catalog.weights import (
     is_cached,
     require_consent,
 )
-from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.groups import (
+from continuous_learning.ml.core.groups import (
     DEFAULT_THRESHOLD,
     Groups,
     load_groups,
     near_duplicate_groups,
     save_groups,
 )
-from continuous_learning.ml.protocol import PROTOCOL_VERSION, SEGMENT, Message
-from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 
 EMBED = "ml_embed"
 OPERATION = "embed"

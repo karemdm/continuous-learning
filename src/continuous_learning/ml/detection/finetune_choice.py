@@ -21,8 +21,8 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
     runnable_kinds,
 )
+from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
-from continuous_learning.ml.protocol import PROTOCOL_VERSION
 
 FINETUNE = "finetune"
 

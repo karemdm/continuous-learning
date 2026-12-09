@@ -9,10 +9,10 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.weights import is_cached
+from continuous_learning.ml.core.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, load_groups
 from continuous_learning.ml.embeddings.embed import DEFAULT_COMPONENT, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import AUTO, resolve_device
-from continuous_learning.ml.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, load_groups
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
 from continuous_learning.web.api.system.ml_api import ComponentsDep, DevicesDep

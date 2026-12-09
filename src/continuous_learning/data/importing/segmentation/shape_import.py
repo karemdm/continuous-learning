@@ -79,7 +79,7 @@ from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME,
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.groups import load_groups
+from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.tasks import ImportTarget
 

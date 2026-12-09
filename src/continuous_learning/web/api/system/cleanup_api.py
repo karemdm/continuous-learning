@@ -6,8 +6,9 @@
 while a job is queued or running. Labels, images, versions and projects are never touched.
 
 ``GET /api/storage`` says which caches hold something (no size, no path) and ``POST
-/api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/caches.py``): the weights no version uses,
-the package cache of the installs, the caches of the hubs and of torch, the embeddings and the thumbnails.
+/api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/core/caches.py``): the weights no version
+uses, the package cache of the installs, the caches of the hubs and of torch, the embeddings and the
+thumbnails.
 """
 
 from pathlib import Path
@@ -16,7 +17,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml import caches, cleanup
+from continuous_learning.ml.core import caches, cleanup
 from continuous_learning.web.api.images.images_api import ImagesDep
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import SchedulerDep

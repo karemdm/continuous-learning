@@ -23,11 +23,11 @@ from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml import segment
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune_choice
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.mask_predictions import REGIONS_FOLDER
-from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segment_measure import read_views
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.promote import make_current

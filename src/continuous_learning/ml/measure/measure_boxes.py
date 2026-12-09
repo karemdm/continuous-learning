@@ -2,7 +2,7 @@
 
 It is the detection counterpart of ``ml/measure/measure.py`` and follows the same rules:
 
-- The interval is a **group bootstrap**: the near-duplicate groups of the project (``ml/groups.py``) are
+- The interval is a **group bootstrap**: the near-duplicate groups of the project (``ml/core/groups.py``) are
   resampled with replacement (an image without a group is its own group), because copies of one picture are
   not independent evidence. The resampling is seeded, so the same predictions give the same interval. The
   point value is computed on the images themselves.

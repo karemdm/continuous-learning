@@ -6,7 +6,7 @@ variant and the input size), so another choice never reads them::
 
     <home>/cache/embeddings/patches/<component>-<variant>-<size>/<image id>.npz
 
-The folder is under the cache of embeddings, so clearing that cache clears it too (``ml/caches.py``). The
+The folder is under the cache of embeddings, so clearing that cache clears it too (``ml/core/caches.py``). The
 images are named by their content, so a file never goes stale. After each job the whole ``patches`` folder is
 brought back under its ceiling: the files least recently used go first (the worker touches a file it reads),
 and the images of the support stay.

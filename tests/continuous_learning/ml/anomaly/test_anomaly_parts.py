@@ -34,8 +34,8 @@ from continuous_learning.ml.anomaly.anomaly_scores import (
 )
 from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.runner import RUN_SCRIPT
 from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order
 from continuous_learning.projects.classes import Classes

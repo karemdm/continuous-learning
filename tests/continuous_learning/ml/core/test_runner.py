@@ -16,8 +16,8 @@ from continuous_learning.core.errors_ml import (
     WorkerStalled,
     WorkerTimeout,
 )
-from continuous_learning.ml import runner
-from continuous_learning.ml.runner import Limits, kill_tree, log_tail, mask_secrets, run_worker
+from continuous_learning.ml.core import runner
+from continuous_learning.ml.core.runner import Limits, kill_tree, log_tail, mask_secrets, run_worker
 
 PYTHON = Path(sys.executable)
 FAKE = runner.WORKERS_DIR / "fake.py"

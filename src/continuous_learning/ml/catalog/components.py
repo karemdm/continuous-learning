@@ -156,9 +156,9 @@ class Component:
         output: token, normalisation and dtype of the embedding.
         variants: its variants.
         near_duplicates: whether the embed job groups the near-duplicates of a project from its embeddings.
-            The threshold of the groups (``ml/groups.py``) was chosen on DINOv2 embeddings; a component whose
-            embeddings are much closer to each other (SigLIP 2) sets ``"near_duplicates": false`` in its file,
-            and its embed job leaves the groups of the project as they are.
+            The threshold of the groups (``ml/core/groups.py``) was chosen on DINOv2 embeddings; a component
+            whose embeddings are much closer to each other (SigLIP 2) sets ``"near_duplicates": false`` in
+            its file, and its embed job leaves the groups of the project as they are.
         config: what every variant shares to build the network (a detector); empty for the others.
     """
 

@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 
-from continuous_learning.ml import runner
+from continuous_learning.ml.core import runner
 
 
 def run_script(*args, cwd):
