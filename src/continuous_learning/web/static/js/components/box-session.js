@@ -118,6 +118,277 @@ function sameState(a, b) {
 }
 
 /**
+ * Read a label the API gave as a state of the session.
+ * @param {Object} s - the state of the session.
+ * @param {Object} out - the label the API gave.
+ * @returns {Object} the state.
+ */
+function read(s, out) {
+  return stateFrom(out, s.shapes);
+}
+
+/**
+ * Give the record of an image (created empty on first use).
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} state - its state as read.
+ * @returns {Object} the record.
+ */
+function record(s, imageId, state) {
+  let found = s.images.get(imageId);
+  if (!found) {
+    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null };
+    s.images.set(imageId, found);
+  }
+  return found;
+}
+
+/**
+ * Build the body of one shape of a save, with the PNG of a mask whose pixels changed.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} box - the shape.
+ * @param {Map<string, Object>} before - the shapes of the last save, by id.
+ * @returns {Promise<Object>} the body of the shape.
+ */
+async function shapeOf(s, imageId, box, before) {
+  const body = shapeBody(box);
+  const png = box.kind === "mask" && s.maskPng ? await s.maskPng(imageId, box, before.get(box.id) ?? null) : null;
+  return png ? { ...body, png } : body;
+}
+
+/**
+ * Build the body of a save: the boxes, or the shapes with the PNG of each mask whose pixels changed.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} sending - the state to save.
+ * @param {Object} saved - the state of the last save.
+ * @returns {Promise<Object>} the body of the PUT.
+ */
+async function bodyOf(s, imageId, sending, saved) {
+  const marks = { rev: saved.rev, complete: sending.complete, absent: sending.absent };
+  if (!s.shapes) {
+    return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) };
+  }
+  const before = new Map(saved.boxes.map((box) => [box.id, box]));
+  const bodies = await Promise.all(sending.boxes.map((box) => shapeOf(s, imageId, box, before)));
+  return { ...marks, shapes: bodies };
+}
+
+/**
+ * Keep what the server accepted, and save again when the image changed while the write was on its way.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} sending - the state that was sent.
+ * @param {Object} out - the answer of the server.
+ */
+function written(s, imageId, sending, out) {
+  const item = s.images.get(imageId);
+  const saved = read(s, out);
+  const untouched = item.current === sending;  // nothing changed while the write was on its way
+  item.saved = { ...sending, rev: saved.rev };
+  item.current = untouched ? item.saved : { ...item.current, rev: saved.rev };
+  item.writing = null;
+  s.onSaved(imageId, saved);
+  if (untouched) {
+    s.onSave("saved");
+  } else {
+    schedule(s, imageId);
+  }
+}
+
+/**
+ * Tell a failed write: a conflict with another tab, or an error.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} sending - the state that was sent.
+ * @param {Error} error - why it failed.
+ */
+function notWritten(s, imageId, sending, error) {
+  s.images.get(imageId).writing = null;
+  if (error instanceof ApiError && error.code === "label_conflict") {
+    s.onSave("saved");
+    s.onConflict(imageId, read(s, error.params.current ?? {}), sending);
+    return;
+  }
+  s.onSave("error", error);
+}
+
+/**
+ * Write the state of an image now (one write at a time per image; a newer state goes in the next one).
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Promise<void>} resolves when the image is saved or failed.
+ */
+async function write(s, imageId) {
+  const item = s.images.get(imageId);
+  window.clearTimeout(item.timer);
+  item.timer = null;
+  if (item.writing) {
+    await item.writing;
+  }
+  if (sameState(item.current, item.saved)) {
+    s.onSave("saved");
+    return;
+  }
+  const sending = item.current;
+  s.onSave("saving");
+  item.writing = bodyOf(s, imageId, sending, item.saved)
+    .then((body) => api(`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`, { method: "PUT", body, quiet: true }))
+    .then((out) => written(s, imageId, sending, out), (error) => notWritten(s, imageId, sending, error));
+  await item.writing;
+}
+
+/**
+ * Save an image a moment after its last change.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ */
+function schedule(s, imageId) {
+  const item = s.images.get(imageId);
+  window.clearTimeout(item.timer);
+  item.timer = window.setTimeout(() => write(s, imageId), s.delay);
+}
+
+/**
+ * Put a new state on screen and in the history, and save it.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} next - the new boxes and marks.
+ * @param {boolean} [keepFuture=false] - true for a redo (the redo list stays).
+ */
+function move(s, imageId, next, keepFuture = false) {
+  const item = s.images.get(imageId);
+  item.current = { ...rounded(next), rev: item.current.rev };
+  for (const box of next.boxes) {
+    item.seen.add(box.id);
+  }
+  if (!keepFuture) {
+    item.future = [];
+  }
+  schedule(s, imageId);
+}
+
+/**
+ * Read the boxes of an image (once; later calls give what is in memory).
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Promise<Object>} its state on screen.
+ */
+async function load(s, imageId) {
+  if (!s.images.has(imageId)) {
+    const out = await api(`${s.base}/labels/${imageId}`, { quiet: true });
+    record(s, imageId, read(s, out));
+  }
+  return s.images.get(imageId).current;
+}
+
+/**
+ * Change the state of an image (a box drawn, moved, deleted, a mark set) and save it.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image (already loaded).
+ * @param {{boxes: Object[], complete: boolean, absent: string[]}} next - the new state.
+ */
+function change(s, imageId, next) {
+  const item = s.images.get(imageId);
+  if (!item || sameState(item.current, next)) {
+    return;
+  }
+  item.past.push(item.current);
+  if (item.past.length > HISTORY_MAX) {
+    item.past.shift();
+  }
+  move(s, imageId, next);
+}
+
+/**
+ * Start the history of an image again from a state the server has.
+ * @param {Object} item - the record of the image.
+ * @param {Object} state - the state.
+ */
+function restart(item, state) {
+  item.saved = state;
+  item.current = state;
+  item.past = [];
+  item.future = [];
+  for (const box of state.boxes) {
+    item.seen.add(box.id);
+  }
+}
+
+/**
+ * Take a label the server wrote for another reason (the answer to a suggestion) as the state of an image. The
+ * history of the image starts again from it, since the server has its own undo for that write.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image (already loaded).
+ * @param {Object} out - the label the API gave.
+ * @returns {Object} the state now.
+ */
+function adopt(s, imageId, out) {
+  const item = s.images.get(imageId) ?? record(s, imageId, read(s, out));
+  const state = read(s, out);
+  window.clearTimeout(item.timer);
+  item.timer = null;
+  restart(item, state);
+  return state;
+}
+
+/**
+ * Go back one change on an image.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Object|null} the state now, or null when there was nothing to undo.
+ */
+function undo(s, imageId) {
+  const item = s.images.get(imageId);
+  if (!item || item.past.length === 0) {
+    return null;
+  }
+  item.future.push(item.current);
+  move(s, imageId, item.past.pop(), true);
+  return item.current;
+}
+
+/**
+ * Do again the change undone last on an image.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Object|null} the state now, or null when there was nothing to redo.
+ */
+function redo(s, imageId) {
+  const item = s.images.get(imageId);
+  if (!item || item.future.length === 0) {
+    return null;
+  }
+  item.past.push(item.current);
+  move(s, imageId, item.future.pop(), true);
+  return item.current;
+}
+
+/**
+ * After a conflict: save this tab's state over the one of the other tab.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has (its `rev` is the one to send).
+ * @param {Object} mine - the state of this tab.
+ */
+function keepMine(s, imageId, theirs, mine) {
+  const item = s.images.get(imageId);
+  item.saved = theirs;
+  item.current = { ...mine, rev: theirs.rev };
+  schedule(s, imageId);
+}
+
+/**
+ * Save every image that has a change waiting (the page is left or another image opens).
+ * @param {Object} s - the state of the session.
+ * @returns {Promise<void>} resolves when the writes ended.
+ */
+async function flush(s) {
+  await Promise.all([...s.images.keys()].filter((id) => s.images.get(id).timer !== null).map((id) => write(s, id)));
+}
+
+/**
  * Create the session.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
@@ -133,238 +404,21 @@ function sameState(a, b) {
  *   `keepMine`, `keepTheirs`, `flush` and `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, maskPng = null, delay = SAVE_DELAY_MS }) {
-  const base = typePath(projectId, type);
-  const read = (out) => stateFrom(out, shapes);
-  /** @type {Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>} */
-  const images = new Map();
-
-  /**
-   * Give the record of an image (created empty on first use).
-   * @param {string} imageId - the image.
-   * @param {Object} state - its state as read.
-   * @returns {Object} the record.
-   */
-  function record(imageId, state) {
-    let found = images.get(imageId);
-    if (!found) {
-      found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null };
-      images.set(imageId, found);
-    }
-    return found;
-  }
-
-  /**
-   * Build the body of a save: the boxes, or the shapes with the PNG of each mask whose pixels changed.
-   * @param {string} imageId - the image.
-   * @param {Object} sending - the state to save.
-   * @param {Object} saved - the state of the last save.
-   * @returns {Promise<Object>} the body of the PUT.
-   */
-  async function bodyOf(imageId, sending, saved) {
-    const marks = { rev: saved.rev, complete: sending.complete, absent: sending.absent };
-    if (!shapes) {
-      return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) };
-    }
-    const before = new Map(saved.boxes.map((box) => [box.id, box]));
-    const bodies = await Promise.all(sending.boxes.map(async (box) => {
-      const body = shapeBody(box);
-      const png = box.kind === "mask" && maskPng ? await maskPng(imageId, box, before.get(box.id) ?? null) : null;
-      return png ? { ...body, png } : body;
-    }));
-    return { ...marks, shapes: bodies };
-  }
-
-  /**
-   * Write the state of an image now (one write at a time per image; a newer state goes in the next one).
-   * @param {string} imageId - the image.
-   * @returns {Promise<void>} resolves when the image is saved or failed.
-   */
-  async function write(imageId) {
-    const item = images.get(imageId);
-    window.clearTimeout(item.timer);
-    item.timer = null;
-    if (item.writing) {
-      await item.writing;
-    }
-    if (sameState(item.current, item.saved)) {
-      onSave("saved");
-      return;
-    }
-    const sending = item.current;
-    onSave("saving");
-    item.writing = bodyOf(imageId, sending, item.saved)
-      .then((body) => api(`${base}/labels/${imageId}/${shapes ? "shapes" : "boxes"}`, { method: "PUT", body, quiet: true }))
-      .then(
-      (out) => {
-        const saved = read(out);
-        const untouched = item.current === sending;  // nothing changed while the write was on its way
-        item.saved = { ...sending, rev: saved.rev };
-        item.current = untouched ? item.saved : { ...item.current, rev: saved.rev };
-        item.writing = null;
-        onSaved(imageId, saved);
-        if (untouched) {
-          onSave("saved");
-        } else {
-          schedule(imageId);
-        }
-      },
-      (error) => {
-        item.writing = null;
-        if (error instanceof ApiError && error.code === "label_conflict") {
-          onSave("saved");
-          onConflict(imageId, read(error.params.current ?? {}), sending);
-          return;
-        }
-        onSave("error", error);
-      },
-    );
-    await item.writing;
-  }
-
-  /**
-   * Save an image a moment after its last change.
-   * @param {string} imageId - the image.
-   */
-  function schedule(imageId) {
-    const item = images.get(imageId);
-    window.clearTimeout(item.timer);
-    item.timer = window.setTimeout(() => write(imageId), delay);
-  }
-
-  /**
-   * Put a new state on screen and in the history, and save it.
-   * @param {string} imageId - the image.
-   * @param {Object} next - the new boxes and marks.
-   * @param {boolean} [keepFuture=false] - true for a redo (the redo list stays).
-   */
-  function move(imageId, next, keepFuture = false) {
-    const item = images.get(imageId);
-    item.current = { ...rounded(next), rev: item.current.rev };
-    for (const box of next.boxes) {
-      item.seen.add(box.id);
-    }
-    if (!keepFuture) {
-      item.future = [];
-    }
-    schedule(imageId);
-  }
-
+  /** @type {{images: Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>}} */
+  const s = { base: typePath(projectId, type), shapes, onSave, onSaved, onConflict, maskPng, delay, images: new Map() };
   return {
-    /**
-     * Read the boxes of an image (once; later calls give what is in memory).
-     * @param {string} imageId - the image.
-     * @returns {Promise<Object>} its state on screen.
-     */
-    async load(imageId) {
-      if (!images.has(imageId)) {
-        const out = await api(`${base}/labels/${imageId}`, { quiet: true });
-        record(imageId, read(out));
-      }
-      return images.get(imageId).current;
-    },
-    state: (imageId) => images.get(imageId)?.current ?? null,
-    seen: (imageId) => images.get(imageId)?.seen ?? new Set(),
-    /**
-     * Change the state of an image (a box drawn, moved, deleted, a mark set) and save it.
-     * @param {string} imageId - the image (already loaded).
-     * @param {{boxes: Object[], complete: boolean, absent: string[]}} next - the new state.
-     */
-    change(imageId, next) {
-      const item = images.get(imageId);
-      if (!item || sameState(item.current, next)) {
-        return;
-      }
-      item.past.push(item.current);
-      if (item.past.length > HISTORY_MAX) {
-        item.past.shift();
-      }
-      move(imageId, next);
-    },
-    /**
-     * Take a label the server wrote for another reason (the answer to a suggestion) as the state of an image. The
-     * history of the image starts again from it, since the server has its own undo for that write.
-     * @param {string} imageId - the image (already loaded).
-     * @param {Object} out - the label the API gave.
-     * @returns {Object} the state now.
-     */
-    adopt(imageId, out) {
-      const item = images.get(imageId) ?? record(imageId, read(out));
-      const state = read(out);
-      window.clearTimeout(item.timer);
-      item.timer = null;
-      item.saved = state;
-      item.current = state;
-      item.past = [];
-      item.future = [];
-      for (const box of state.boxes) {
-        item.seen.add(box.id);
-      }
-      return state;
-    },
-    /**
-     * Go back one change on an image.
-     * @param {string} imageId - the image.
-     * @returns {Object|null} the state now, or null when there was nothing to undo.
-     */
-    undo(imageId) {
-      const item = images.get(imageId);
-      if (!item || item.past.length === 0) {
-        return null;
-      }
-      item.future.push(item.current);
-      move(imageId, item.past.pop(), true);
-      return item.current;
-    },
-    /**
-     * Do again the change undone last on an image.
-     * @param {string} imageId - the image.
-     * @returns {Object|null} the state now, or null when there was nothing to redo.
-     */
-    redo(imageId) {
-      const item = images.get(imageId);
-      if (!item || item.future.length === 0) {
-        return null;
-      }
-      item.past.push(item.current);
-      move(imageId, item.future.pop(), true);
-      return item.current;
-    },
-    canUndo: (imageId) => (images.get(imageId)?.past.length ?? 0) > 0,
-    canRedo: (imageId) => (images.get(imageId)?.future.length ?? 0) > 0,
-    /**
-     * After a conflict: save this tab's state over the one of the other tab.
-     * @param {string} imageId - the image.
-     * @param {Object} theirs - the state the server has (its `rev` is the one to send).
-     * @param {Object} mine - the state of this tab.
-     */
-    keepMine(imageId, theirs, mine) {
-      const item = images.get(imageId);
-      item.saved = theirs;
-      item.current = { ...mine, rev: theirs.rev };
-      schedule(imageId);
-    },
-    /**
-     * After a conflict: take the state of the other tab and forget this tab's history of the image.
-     * @param {string} imageId - the image.
-     * @param {Object} theirs - the state the server has.
-     */
-    keepTheirs(imageId, theirs) {
-      const item = images.get(imageId);
-      item.saved = theirs;
-      item.current = theirs;
-      item.past = [];
-      item.future = [];
-      for (const box of theirs.boxes) {
-        item.seen.add(box.id);
-      }
-    },
-    /**
-     * Save every image that has a change waiting (the page is left or another image opens).
-     * @returns {Promise<void>} resolves when the writes ended.
-     */
-    async flush() {
-      await Promise.all([...images.keys()].filter((id) => images.get(id).timer !== null).map((id) => write(id)));
-    },
-    pending: () => [...images.values()].some((item) => item.timer !== null || item.writing !== null),
+    load: (imageId) => load(s, imageId),
+    state: (imageId) => s.images.get(imageId)?.current ?? null,
+    seen: (imageId) => s.images.get(imageId)?.seen ?? new Set(),
+    change: (imageId, next) => change(s, imageId, next),
+    adopt: (imageId, out) => adopt(s, imageId, out),
+    undo: (imageId) => undo(s, imageId),
+    redo: (imageId) => redo(s, imageId),
+    canUndo: (imageId) => (s.images.get(imageId)?.past.length ?? 0) > 0,
+    canRedo: (imageId) => (s.images.get(imageId)?.future.length ?? 0) > 0,
+    keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
+    keepTheirs: (imageId, theirs) => restart(s.images.get(imageId), theirs),
+    flush: () => flush(s),
+    pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),
   };
 }
