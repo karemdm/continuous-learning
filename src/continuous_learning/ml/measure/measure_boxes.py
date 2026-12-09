@@ -86,7 +86,11 @@ class Labelled(Protocol):
 
     @property
     def label(self) -> str:
-        """Give the class."""
+        """Give the class.
+
+        Returns:
+            The class name.
+        """
 
 
 class Grouped(Protocol):
@@ -94,11 +98,19 @@ class Grouped(Protocol):
 
     @property
     def image_id(self) -> str:
-        """Give the image id."""
+        """Give the image id.
+
+        Returns:
+            The image id.
+        """
 
     @property
     def group(self) -> str | None:
-        """Give the near-duplicate group, or None when the image is its own group."""
+        """Give the near-duplicate group.
+
+        Returns:
+            The group, or None when the image is its own group.
+        """
 
 
 class Referenced(Protocol):
@@ -106,11 +118,19 @@ class Referenced(Protocol):
 
     @property
     def image_id(self) -> str:
-        """Give the image id."""
+        """Give the image id.
+
+        Returns:
+            The image id.
+        """
 
     @property
     def references(self) -> Sequence[Labelled]:
-        """Give the reference objects."""
+        """Give the reference objects.
+
+        Returns:
+            The reference objects.
+        """
 
 
 @dataclass(frozen=True)
