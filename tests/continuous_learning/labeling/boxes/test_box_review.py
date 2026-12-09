@@ -3,7 +3,6 @@ import pytest
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.labeling.boxes.box_review import (
-    BoxBlock,
     box_iou,
     box_suggestions,
     checked_by,
@@ -12,11 +11,11 @@ from continuous_learning.labeling.boxes.box_review import (
     rejection,
     review_boxes,
     review_many,
-    suggestion_rank,
     undo_boxes,
     without_rejected,
 )
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.review import AnswerBlock
 
 STAMP = "2026-12-01T10:00:00+00:00"
 LATER = "2026-12-01T10:05:00+00:00"
@@ -41,7 +40,7 @@ def block(**changes):
         "rejected_suggestions": (),
         "absent": (),
     }
-    return BoxBlock(**{**base, **changes})
+    return AnswerBlock(**{**base, **changes})
 
 
 def test_suggestions_are_ordered_uncertain_first_then_by_score_with_ids_in_that_order():
@@ -61,7 +60,6 @@ def test_suggestions_are_ordered_uncertain_first_then_by_score_with_ids_in_that_
         "model": 3,
         "run": "j7",
     }
-    assert suggestion_rank({"level": "other", "score": None}) == (2, -0.0)
 
 
 def test_accept_adds_a_confirmed_box_with_from_and_removes_the_suggestion():
@@ -263,7 +261,7 @@ def test_undo_of_a_moved_accept_gives_back_the_box_the_model_made():
     old = dict(
         after.objects[-1], **{"from": {k: v for k, v in after.objects[-1]["from"].items() if k != "bbox"}}
     )
-    legacy, _ = undo_boxes(BoxBlock((*after.objects[:-1], old), after.suggestions, (), ()), updated, LATER)
+    legacy, _ = undo_boxes(AnswerBlock((*after.objects[:-1], old), after.suggestions, (), ()), updated, LATER)
     assert [item["bbox"] for item in legacy.suggestions if item["id"] == "s1"] == [list(moved)]
 
 
@@ -304,7 +302,7 @@ def test_a_rejected_check_of_a_version_stops_that_version_only():
 
 
 def test_accepting_a_check_takes_off_the_no_object_marks_and_the_undo_puts_them_back():
-    marked = BoxBlock(
+    marked = AnswerBlock(
         objects=(), suggestions=checks(), rejected_suggestions=(), absent=("c1", "c3"), complete=True
     )
     after, updated = review_boxes(marked, ReviewOp("s1", "accept"), False, STAMP)
@@ -317,14 +315,14 @@ def test_accepting_a_check_takes_off_the_no_object_marks_and_the_undo_puts_them_
 
 
 def test_rejecting_a_check_keeps_the_marks():
-    marked = BoxBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
+    marked = AnswerBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
     after, updated = review_boxes(marked, ReviewOp("s2", "reject"), False, STAMP)
     assert after.complete is True and after.objects == () and "unmarked" not in updated
     assert after.rejected_suggestions[0]["check"] is True
 
 
 def test_accepting_several_checks_at_once_keeps_every_mark_it_took_off():
-    marked = BoxBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
+    marked = AnswerBlock(objects=(), suggestions=checks(), rejected_suggestions=(), complete=True)
     ops = [ReviewOp("s1", "accept"), ReviewOp("s2", "accept")]
     after, updated = review_many(marked, ops, True, STAMP)
     assert after.complete is False and len(after.objects) == 2
@@ -334,14 +332,14 @@ def test_accepting_several_checks_at_once_keeps_every_mark_it_took_off():
 
 
 def test_live_guess_gives_the_suggestion_of_the_kinds_or_raises():
-    block = BoxBlock((), ({"id": "s1", "kind": "box"}, {"id": "s2", "kind": "mask"}), ())
+    block = AnswerBlock((), ({"id": "s1", "kind": "box"}, {"id": "s2", "kind": "mask"}), ())
     assert live_guess(block, "s1", ("box",)) is block.suggestions[0]
     with pytest.raises(NoSuggestion):
         live_guess(block, "s2", ("box",))
 
 
 def test_a_rejection_moves_the_suggestion_to_the_rejected_ones():
-    block = BoxBlock((), ({"id": "s1", "kind": "box"},), ())
+    block = AnswerBlock((), ({"id": "s1", "kind": "box"},), ())
     after, updated = rejection(block, block.suggestions[0], "s1", "2026-12-08T10:00:00+00:00")
     assert after.suggestions == ()
     assert after.rejected_suggestions[0]["rejected_at"] == "2026-12-08T10:00:00+00:00"

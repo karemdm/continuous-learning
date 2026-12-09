@@ -1,0 +1,1 @@
+- Internal: the block the box and mask answers edit, the ranking of suggestions and the take-back of a rejection live in one module (`labeling/review.py`) instead of two copies.

@@ -36,13 +36,17 @@ from continuous_learning.labeling.boxes.box_review import (
     CONFIRMED,
     CORRECTED,
     HUMAN,
-    BoxBlock,
     live_guess,
     rejection,
-    suggestion_rank,
 )
 from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
+from continuous_learning.labeling.review import (
+    AnswerBlock,
+    restore_suggestion,
+    seen_origin,
+    withdraw_rejection,
+)
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path
 from continuous_learning.labeling.shapes.mask_parts import connected_parts
@@ -68,7 +72,7 @@ class MaskAnswer:
         files: the bytes of each new PNG by file name (``masks/<image id>/<name>`` is the ``png``).
     """
 
-    block: BoxBlock
+    block: AnswerBlock
     updated: JsonObject
     files: dict[str, bytes]
 
@@ -84,11 +88,7 @@ def origin_of(guess: JsonObject) -> JsonObject:
         suggestion as the model made it, so Undo gives it back even when the person edited the pixels.
     """
     return {
-        "model": guess.get("model"),
-        "run": guess.get("run"),
-        "level": guess.get("level"),
-        "class": guess.get("class"),
-        "score": guess.get("score"),
+        **seen_origin(guess),
         "kind": guess.get("kind"),
         "suggestion": guess.get("id"),
         "png": guess.get("png"),
@@ -207,7 +207,7 @@ def object_of(
 
 
 def review_mask(
-    block: BoxBlock,
+    block: AnswerBlock,
     op: ReviewOp,
     batch: bool,
     stamp: str,
@@ -273,7 +273,7 @@ def review_mask(
 
 
 def review_many_masks(
-    block: BoxBlock,
+    block: AnswerBlock,
     ops: Sequence[ReviewOp],
     batch: bool,
     stamp: str,
@@ -317,7 +317,7 @@ def review_many_masks(
     return MaskAnswer(answer.block, updated, files)
 
 
-def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
+def undo_one(block: AnswerBlock, via: str, unit: str) -> AnswerBlock:
     """Take back one answer: its objects go and the suggestion returns, or the rejection is withdrawn.
 
     Args:
@@ -332,13 +332,7 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
         NothingToUndo: if the objects the answer added are gone, or the rejection is gone.
     """
     if via == REJECT:
-        back = next((item for item in reversed(block.rejected_suggestions) if item.get("id") == unit), None)
-        if back is None:
-            raise NothingToUndo(unit)
-        restored = {key: value for key, value in back.items() if key != "rejected_at"}
-        rejected = tuple(item for item in block.rejected_suggestions if item is not back)
-        suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-        return replace(block, suggestions=suggestions, rejected_suggestions=rejected)
+        return withdraw_rejection(block, unit)
     made = [
         item
         for item in block.objects
@@ -361,12 +355,11 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
         "model": origin.get("model"),
         "run": origin.get("run"),
     }
-    objects = tuple(item for item in block.objects if not any(item is each for each in made))
-    suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-    return replace(block, objects=objects, suggestions=suggestions)
+    objects = [item for item in block.objects if not any(item is each for each in made)]
+    return restore_suggestion(block, restored, objects)
 
 
-def undo_masks(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple[BoxBlock, JsonObject]:
+def undo_masks(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tuple[AnswerBlock, JsonObject]:
     """Take back the last answer to a suggested mask or region (or to several at once).
 
     Args:
