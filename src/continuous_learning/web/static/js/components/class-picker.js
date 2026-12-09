@@ -49,10 +49,10 @@ let counter = 0;
  *   `setCounts`, `setRecent`, `setCurrent`, `refresh()` (texts again) and `visibleIds()`.
  */
 export function createClassPicker({
-  classes: initial,
-  counts: initialCounts = {},
-  recent: initialRecent = [],
-  currentId: initialCurrent = null,
+  classes,
+  counts = {},
+  recent = [],
+  currentId = null,
   numbered = true,
   onPick,
   onEscape,
@@ -60,20 +60,39 @@ export function createClassPicker({
   describe = (item, count) => `${item.name}, ${t("ui.picker.images", { count })}`,
 }) {
   counter += 1;
-  const uid = `picker-${counter}`;
-  let classes = initial;
-  let counts = initialCounts;
-  let recent = initialRecent;
-  let currentId = initialCurrent;
-  let positions = new Map();
-  let shown = [];
-  let active = null;
-  let query = "";
-  let creating = false;
-  let createError = "";
-  let armed = false; // the first Enter on "Create the class" only highlights it; the second one creates
+  const s = createState(`picker-${counter}`, { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, describe });
+  s.input.addEventListener("input", () => onInput(s));
+  s.input.addEventListener("keydown", (event) => onKey(s, event));
+  s.list.addEventListener("click", (event) => onListClick(s, event));
+  // a mouse press on a row must not take the focus away from the search box mid-typing
+  s.list.addEventListener("mousedown", (event) => event.preventDefault());
+  indexClasses(s);
+  render(s);
+  return {
+    element: s.element,
+    focusSearch: (seed = "") => focusSearch(s, seed),
+    clearSearch: () => clearSearch(s),
+    hasQuery: () => s.query !== "",
+    setClasses: (next) => setClasses(s, next),
+    setCounts: (next) => update(s, { counts: next }),
+    setRecent: (next) => update(s, { recent: next }),
+    setCurrent: (id) => update(s, { currentId: id }),
+    refresh: () => render(s, false),
+    visibleIds: () => s.shown.map((item) => item.id),
+  };
+}
 
-  const input = el("input", {
+/**
+ * Make the state of the picker and its elements.
+ * @param {string} uid - the prefix of the ids of the picker.
+ * @param {Object} options - the options of `createClassPicker`.
+ * @returns {Object} the state: `positions` gives the place of each class (its number key), `shown` the classes
+ *   that match, `active` the highlighted class and `armed` true after a first Enter on "Create the class" (it only
+ *   highlights it; the second one creates).
+ */
+function createState(uid, options) {
+  const s = { uid, ...options, positions: new Map(), shown: [], active: null, query: "", creating: false, createError: "", armed: false };
+  s.input = el("input", {
     type: "search",
     class: "input picker-input",
     role: "combobox",
@@ -85,297 +104,337 @@ export function createClassPicker({
     spellcheck: "false",
     enterkeyhint: "go",
   });
-  const status = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
-  const recentBox = el("div", { class: "picker-recent" });
-  const heading = el("p", { class: "picker-section" });
-  const list = el("ul", { class: "picker-list", role: "listbox", id: `${uid}-list` });
-  const empty = el("div", { class: "picker-empty", hidden: true });
-  const element = el(
+  s.status = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
+  s.recentBox = el("div", { class: "picker-recent" });
+  s.heading = el("p", { class: "picker-section" });
+  s.list = el("ul", { class: "picker-list", role: "listbox", id: `${uid}-list` });
+  s.empty = el("div", { class: "picker-empty", hidden: true });
+  s.element = el(
     "div",
     { class: "picker" },
-    el("div", { class: "picker-search" }, input, status),
-    el("div", { class: "picker-scroll" }, recentBox, heading, list, empty),
+    el("div", { class: "picker-search" }, s.input, s.status),
+    el("div", { class: "picker-scroll" }, s.recentBox, s.heading, s.list, s.empty),
   );
+  return s;
+}
 
-  /**
-   * Choose a class: clear the text, take the focus off the box (so number keys work again) and tell the page.
-   * @param {{id: string, name: string, color: string}} item - the class.
-   * @param {"click"|"key"} how - with the pointer or with the keyboard (Enter in the search).
-   */
-  function pick(item, how) {
-    clearSearch();
-    input.blur();
-    onPick(item, how);
+/**
+ * Choose a class: clear the text, take the focus off the box (so number keys work again) and tell the page.
+ * @param {Object} s - the state of the picker.
+ * @param {{id: string, name: string, color: string}} item - the class.
+ * @param {"click"|"key"} how - with the pointer or with the keyboard (Enter in the search).
+ */
+function pick(s, item, how) {
+  clearSearch(s);
+  s.input.blur();
+  s.onPick(item, how);
+}
+
+/**
+ * Build the row or chip of one class.
+ * @param {Object} s - the state of the picker.
+ * @param {{id: string, name: string, color: string}} item - the class.
+ * @returns {HTMLElement} the list item.
+ */
+function buildOption(s, item) {
+  const place = s.positions.get(item.id) ?? 0;
+  const count = s.counts[item.id] ?? 0;
+  const option = el(
+    "li",
+    {
+      class: "picker-option",
+      role: "option",
+      id: `${s.uid}-${item.id}`,
+      "data-id": item.id,
+      "aria-selected": String(item.id === s.currentId),
+      "aria-label": s.describe(item, count, place),
+      title: item.name,
+      style: `--c: ${item.color}`,
+    },
+    s.numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
+    classSwatch(item),
+    el("span", { class: "picker-name", text: item.name }),
+    el("span", { class: "picker-count", "aria-hidden": "true", title: t("ui.picker.count_hint"), text: formatNumber(count) }),
+    item.id === s.currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
+  );
+  if (item.id === s.active) {
+    option.classList.add("is-active");
   }
+  return option;
+}
 
-  /**
-   * Build the row or chip of one class.
-   * @param {{id: string, name: string, color: string}} item - the class.
-   * @returns {HTMLElement} the list item.
-   */
-  function buildOption(item) {
-    const place = positions.get(item.id) ?? 0;
-    const count = counts[item.id] ?? 0;
-    const option = el(
-      "li",
+/**
+ * Build the button of one recent class.
+ * @param {Object} s - the state of the picker.
+ * @param {{id: string, name: string, color: string}} item - the class.
+ * @param {number} index - its place in the row (the key is Shift and that number plus one).
+ * @returns {HTMLElement} the list item.
+ */
+function recentItem(s, item, index) {
+  return el(
+    "li",
+    {},
+    el(
+      "button",
       {
-        class: "picker-option",
-        role: "option",
-        id: `${uid}-${item.id}`,
-        "data-id": item.id,
-        "aria-selected": String(item.id === currentId),
-        "aria-label": describe(item, count, place),
-        title: item.name,
+        type: "button",
+        class: "picker-recent-item",
         style: `--c: ${item.color}`,
+        title: item.name,
+        "aria-label": s.describe(item, s.counts[item.id] ?? 0, s.positions.get(item.id) ?? 0),
+        onclick: () => pick(s, item, "click"),
       },
-      numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
+      el("span", { class: "picker-key picker-key-shift", "aria-hidden": "true", text: `⇧${index + 1}` }),
       classSwatch(item),
       el("span", { class: "picker-name", text: item.name }),
-      el("span", { class: "picker-count", "aria-hidden": "true", title: t("ui.picker.count_hint"), text: formatNumber(count) }),
-      item.id === currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
-    );
-    if (item.id === active) {
-      option.classList.add("is-active");
-    }
-    return option;
-  }
+    ),
+  );
+}
 
-  /**
-   * Draw the "recent" row (only with many classes, and not while searching).
-   */
-  function renderRecent() {
-    const byId = new Map(classes.map((item) => [item.id, item]));
-    const items = recent.map((id) => byId.get(id)).filter(Boolean).slice(0, RECENT_MAX);
-    const visible = classes.length > RECENT_FROM && items.length > 0 && query === "";
-    recentBox.hidden = !visible;
-    if (!visible) {
-      recentBox.replaceChildren();
-      return;
-    }
-    recentBox.replaceChildren(
-      el("p", { class: "picker-section", text: t("ui.picker.recent") }),
-      el(
-        "ul",
-        { class: "picker-recent-list" },
-        ...items.map((item, index) =>
-          el(
-            "li",
-            {},
-            el(
-              "button",
-              {
-                type: "button",
-                class: "picker-recent-item",
-                style: `--c: ${item.color}`,
-                title: item.name,
-                "aria-label": describe(item, counts[item.id] ?? 0, positions.get(item.id) ?? 0),
-                onclick: () => pick(item, "click"),
-              },
-              el("span", { class: "picker-key picker-key-shift", "aria-hidden": "true", text: `⇧${index + 1}` }),
-              classSwatch(item),
-              el("span", { class: "picker-name", text: item.name }),
-            ),
-          ),
-        ),
-      ),
-    );
+/**
+ * Draw the "recent" row (only with many classes, and not while searching).
+ * @param {Object} s - the state of the picker.
+ */
+function renderRecent(s) {
+  const byId = new Map(s.classes.map((item) => [item.id, item]));
+  const items = s.recent.map((id) => byId.get(id)).filter(Boolean).slice(0, RECENT_MAX);
+  const visible = s.classes.length > RECENT_FROM && items.length > 0 && s.query === "";
+  s.recentBox.hidden = !visible;
+  if (!visible) {
+    s.recentBox.replaceChildren();
+    return;
   }
+  s.recentBox.replaceChildren(
+    el("p", { class: "picker-section", text: t("ui.picker.recent") }),
+    el("ul", { class: "picker-recent-list" }, ...items.map((item, index) => recentItem(s, item, index))),
+  );
+}
 
-  /**
-   * Draw the list for the text typed so far.
-   * @param {boolean} [resetActive=true] - highlight the best match (false keeps the highlighted class).
-   */
-  function render(resetActive = true) {
-    element.dataset.compact = String(classes.length > COMPACT_ABOVE);
-    shown = searchByName(classes, query);
-    if (resetActive) {
-      active = query === "" ? null : (shown[0]?.id ?? null);
-    }
-    renderRecent();
-    list.replaceChildren(...shown.map(buildOption));
-    empty.hidden = shown.length > 0;
-    list.hidden = shown.length === 0;
-    heading.hidden = query === "" && !(classes.length > COMPACT_ABOVE || !recentBox.hidden);
-    heading.textContent = query === "" ? t("ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: shown.length });
-    input.setAttribute("placeholder", t("ui.picker.search"));
-    input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
-    if (shown.length === 0) {
-      const clear = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.picker.clear"), onclick: () => { clearSearch(); input.focus(); } });
-      const name = query.trim();
-      const make = onCreate && name !== ""
-        ? [
-            el("button", { type: "button", class: `btn btn-primary picker-create${armed ? " is-armed" : ""}`, disabled: creating, onclick: create }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
-            el("p", { class: "muted picker-create-hint", text: armed ? t("ui.picker.create_armed", { name }) : t("ui.picker.create_hint") }),
-            createError ? el("p", { class: "field-error", role: "alert", text: createError }) : null,
-          ].filter(Boolean)
-        : [];
-      empty.replaceChildren(el("p", { text: t("ui.picker.none", { query }) }), ...make, clear);
-    }
-    status.textContent = armed ? t("ui.picker.create_armed", { name: query.trim() }) : query === "" ? "" : t("ui.picker.results", { count: shown.length });
-    input.setAttribute("aria-activedescendant", active ? `${uid}-${active}` : "");
+/**
+ * Empty the search and put the cursor back in it (the button under "no class matches").
+ * @param {Object} s - the state of the picker.
+ */
+function clearAndFocus(s) {
+  clearSearch(s);
+  s.input.focus();
+}
+
+/**
+ * Draw what shows when nothing matches: the sentence, "Create the class ..." (with `onCreate`) and Clear.
+ * @param {Object} s - the state of the picker.
+ */
+function renderEmpty(s) {
+  const clear = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.picker.clear"), onclick: () => clearAndFocus(s) });
+  const name = s.query.trim();
+  const make = s.onCreate && name !== ""
+    ? [
+        el("button", { type: "button", class: `btn btn-primary picker-create${s.armed ? " is-armed" : ""}`, disabled: s.creating, onclick: () => create(s) }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
+        el("p", { class: "muted picker-create-hint", text: s.armed ? t("ui.picker.create_armed", { name }) : t("ui.picker.create_hint") }),
+        s.createError ? el("p", { class: "field-error", role: "alert", text: s.createError }) : null,
+      ].filter(Boolean)
+    : [];
+  s.empty.replaceChildren(el("p", { text: t("ui.picker.none", { query: s.query }) }), ...make, clear);
+}
+
+/**
+ * Draw the list for the text typed so far.
+ * @param {Object} s - the state of the picker.
+ * @param {boolean} [resetActive=true] - highlight the best match (false keeps the highlighted class).
+ */
+function render(s, resetActive = true) {
+  const { classes, query, input } = s;
+  s.element.dataset.compact = String(classes.length > COMPACT_ABOVE);
+  s.shown = searchByName(classes, query);
+  if (resetActive) {
+    s.active = query === "" ? null : (s.shown[0]?.id ?? null);
   }
-
-  /**
-   * Move the highlight to another class and keep it on screen.
-   * @param {string|null} id - the class id.
-   */
-  function setActive(id) {
-    active = id;
-    for (const option of list.children) {
-      option.classList.toggle("is-active", option.dataset.id === id);
-    }
-    input.setAttribute("aria-activedescendant", id ? `${uid}-${id}` : "");
-    document.getElementById(`${uid}-${id}`)?.scrollIntoView({ block: "nearest" });
+  renderRecent(s);
+  s.list.replaceChildren(...s.shown.map((item) => buildOption(s, item)));
+  s.empty.hidden = s.shown.length > 0;
+  s.list.hidden = s.shown.length === 0;
+  s.heading.hidden = query === "" && !(classes.length > COMPACT_ABOVE || !s.recentBox.hidden);
+  s.heading.textContent = query === "" ? t("ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: s.shown.length });
+  input.setAttribute("placeholder", t("ui.picker.search"));
+  input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
+  if (s.shown.length === 0) {
+    renderEmpty(s);
   }
+  s.status.textContent = s.armed ? t("ui.picker.create_armed", { name: query.trim() }) : query === "" ? "" : t("ui.picker.results", { count: s.shown.length });
+  input.setAttribute("aria-activedescendant", s.active ? `${s.uid}-${s.active}` : "");
+}
 
-  /**
-   * Make a class from the text typed and let the page use it (a refusal is shown under the button).
-   * @returns {Promise<void>} resolves when the class was made or refused.
-   */
-  async function create() {
-    armed = false;
-    const name = query.trim();
-    if (!onCreate || name === "" || creating) {
-      return;
-    }
-    creating = true;
-    createError = "";
-    render(false);
-    try {
-      await onCreate(name);
-      creating = false;
-      clearSearch();
-      input.blur();
-    } catch (error) {
-      creating = false;
-      createError = errorText(error);
-      render(false);
+/**
+ * Move the highlight to another class and keep it on screen.
+ * @param {Object} s - the state of the picker.
+ * @param {string|null} id - the class id.
+ */
+function setActive(s, id) {
+  s.active = id;
+  for (const option of s.list.children) {
+    option.classList.toggle("is-active", option.dataset.id === id);
+  }
+  s.input.setAttribute("aria-activedescendant", id ? `${s.uid}-${id}` : "");
+  document.getElementById(`${s.uid}-${id}`)?.scrollIntoView({ block: "nearest" });
+}
+
+/**
+ * Make a class from the text typed and let the page use it (a refusal is shown under the button).
+ * @param {Object} s - the state of the picker.
+ * @returns {Promise<void>} resolves when the class was made or refused.
+ */
+async function create(s) {
+  s.armed = false;
+  const name = s.query.trim();
+  if (!s.onCreate || name === "" || s.creating) {
+    return;
+  }
+  s.creating = true;
+  s.createError = "";
+  render(s, false);
+  try {
+    await s.onCreate(name);
+    s.creating = false;
+    clearSearch(s);
+    s.input.blur();
+  } catch (error) {
+    s.creating = false;
+    s.createError = errorText(error);
+    render(s, false);
+  }
+}
+
+/**
+ * Empty the search box and show every class again.
+ * @param {Object} s - the state of the picker.
+ */
+function clearSearch(s) {
+  s.query = "";
+  s.armed = false;
+  s.input.value = "";
+  render(s);
+}
+
+/**
+ * Search for the text typed.
+ * @param {Object} s - the state of the picker.
+ */
+function onInput(s) {
+  s.query = s.input.value;
+  s.createError = "";
+  s.armed = false;
+  render(s);
+}
+
+/**
+ * Move the highlight up or down the matches.
+ * @param {Object} s - the state of the picker.
+ * @param {number} step - 1 for down, -1 for up.
+ */
+function stepActive(s, step) {
+  const { shown } = s;
+  if (shown.length === 0) {
+    return;
+  }
+  const at = shown.findIndex((item) => item.id === s.active);
+  const next = at === -1 ? (step === 1 ? 0 : shown.length - 1) : Math.max(0, Math.min(shown.length - 1, at + step));
+  setActive(s, shown[next].id);
+}
+
+/**
+ * Choose the highlighted class with Enter; with no match, the first Enter highlights "Create the class" and the
+ * second one creates it (a typo plus Enter must not make a class).
+ * @param {Object} s - the state of the picker.
+ */
+function onEnter(s) {
+  const chosen = s.shown.find((item) => item.id === s.active) ?? (s.query === "" ? null : s.shown[0]);
+  if (chosen) {
+    pick(s, chosen, "key");
+  } else if (s.shown.length === 0 && s.onCreate && s.query.trim() !== "") {
+    if (s.armed) {
+      create(s);
+    } else {
+      s.armed = true;
+      render(s, false);
+      s.empty.querySelector(".picker-create")?.scrollIntoView({ block: "nearest" });
     }
   }
+}
 
-  /**
-   * Empty the search box and show every class again.
-   */
-  function clearSearch() {
-    query = "";
-    armed = false;
-    input.value = "";
-    render();
-  }
-
-  input.addEventListener("input", () => {
-    query = input.value;
-    createError = "";
-    armed = false;
-    render();
-  });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+/**
+ * Handle the keys of the search box: the arrows, Enter and Esc.
+ * @param {Object} s - the state of the picker.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onKey(s, event) {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    stepActive(s, event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    onEnter(s);
+  } else if (event.key === "Escape") {
+    if (s.query !== "") {
       event.preventDefault();
-      if (shown.length === 0) {
-        return;
-      }
-      const at = shown.findIndex((item) => item.id === active);
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      const next = at === -1 ? (step === 1 ? 0 : shown.length - 1) : Math.max(0, Math.min(shown.length - 1, at + step));
-      setActive(shown[next].id);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      const chosen = shown.find((item) => item.id === active) ?? (query === "" ? null : shown[0]);
-      if (chosen) {
-        pick(chosen, "key");
-      } else if (shown.length === 0 && onCreate && query.trim() !== "") {
-        if (armed) {
-          create();
-        } else {
-          armed = true;  // a typo plus Enter must not make a class: highlight the option and say so
-          render(false);
-          empty.querySelector(".picker-create")?.scrollIntoView({ block: "nearest" });
-        }
-      }
-    } else if (event.key === "Escape") {
-      if (query !== "") {
-        event.preventDefault();
-        event.stopPropagation();
-        clearSearch();
-      } else {
-        input.blur();
-        onEscape?.();
-      }
+      event.stopPropagation();
+      clearSearch(s);
+    } else {
+      s.input.blur();
+      s.onEscape?.();
     }
-  });
-  list.addEventListener("click", (event) => {
-    const option = event.target.closest(".picker-option");
-    const item = option && classes.find((candidate) => candidate.id === option.dataset.id);
-    if (item) {
-      pick(item, "click");
-    }
-  });
-  // a mouse press on a row must not take the focus away from the search box mid-typing
-  list.addEventListener("mousedown", (event) => event.preventDefault());
-
-  /**
-   * Set the positions of the classes (their number keys) from the order of the list.
-   */
-  function indexClasses() {
-    positions = new Map(classes.map((item, index) => [item.id, index]));
   }
+}
 
-  indexClasses();
-  render();
+/**
+ * Choose the class of a clicked row.
+ * @param {Object} s - the state of the picker.
+ * @param {MouseEvent} event - the click.
+ */
+function onListClick(s, event) {
+  const option = event.target.closest(".picker-option");
+  const item = option && s.classes.find((candidate) => candidate.id === option.dataset.id);
+  if (item) {
+    pick(s, item, "click");
+  }
+}
 
-  return {
-    element,
-    /**
-     * Put the cursor in the search box, optionally with the first typed character already in it.
-     * @param {string} [seed=""] - text to start the search with.
-     */
-    focusSearch(seed = "") {
-      query = seed;
-      input.value = seed;
-      render();
-      input.focus();
-      input.setSelectionRange(seed.length, seed.length);
-    },
-    clearSearch,
-    hasQuery: () => query !== "",
-    /**
-     * Give the picker other classes (after a change in the project).
-     * @param {Array<{id: string, name: string, color: string}>} next - the classes in project order.
-     */
-    setClasses(next) {
-      classes = next;
-      indexClasses();
-      render();
-    },
-    /**
-     * Show new counts on the classes.
-     * @param {Object<string, number>} next - images per class id.
-     */
-    setCounts(next) {
-      counts = next;
-      render(false);
-    },
-    /**
-     * Set the recent classes.
-     * @param {string[]} next - class ids, newest first.
-     */
-    setRecent(next) {
-      recent = next;
-      render(false);
-    },
-    /**
-     * Mark the class of the image on screen.
-     * @param {string|null} id - the class id, or null for none.
-     */
-    setCurrent(id) {
-      currentId = id;
-      render(false);
-    },
-    /**
-     * Write the texts again (after a language change).
-     */
-    refresh: () => render(false),
-    visibleIds: () => shown.map((item) => item.id),
-  };
+/**
+ * Set the positions of the classes (their number keys) from the order of the list.
+ * @param {Object} s - the state of the picker.
+ */
+function indexClasses(s) {
+  s.positions = new Map(s.classes.map((item, index) => [item.id, index]));
+}
+
+/**
+ * Put the cursor in the search box, optionally with the first typed character already in it.
+ * @param {Object} s - the state of the picker.
+ * @param {string} seed - text to start the search with.
+ */
+function focusSearch(s, seed) {
+  s.query = seed;
+  s.input.value = seed;
+  render(s);
+  s.input.focus();
+  s.input.setSelectionRange(seed.length, seed.length);
+}
+
+/**
+ * Give the picker other classes (after a change in the project).
+ * @param {Object} s - the state of the picker.
+ * @param {Array<{id: string, name: string, color: string}>} next - the classes in project order.
+ */
+function setClasses(s, next) {
+  s.classes = next;
+  indexClasses(s);
+  render(s);
+}
+
+/**
+ * Show new counts, recent classes or the class of the image on screen, keeping the highlight.
+ * @param {Object} s - the state of the picker.
+ * @param {{counts?: Object<string, number>, recent?: string[], currentId?: string|null}} patch - what changes.
+ */
+function update(s, patch) {
+  Object.assign(s, patch);
+  render(s, false);
 }
