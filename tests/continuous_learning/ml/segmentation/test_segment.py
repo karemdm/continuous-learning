@@ -28,7 +28,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.models import list_cards
 from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.segmentation import segment, segment_predict, segment_state
+from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
 from continuous_learning.ml.versions import list_runs, read_answers, read_current, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -341,9 +341,12 @@ def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unla
     found = kit.populate(teach=6, unlabelled=2)
     family = kit.families.get("ins-matching-ntt")
     kit.families.families["ins-matching-ntt"] = replace(family, requires=("numpy",), components=())
-    monkeypatch.setattr(
-        segment, "worker_spec", lambda *args: {**finetune_choice.worker_spec(*args), "test": {"fake": True}}
-    )
+    for module in (segment, segment_predict, segment_measuring):
+        monkeypatch.setattr(
+            module,
+            "worker_spec",
+            lambda *args: {**finetune_choice.worker_spec(*args), "test": {"fake": True}},
+        )
     done = kit.scheduler.wait(kit.train(family_id="ins-matching-ntt", params={"points_per_side": 8}).id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     card = list_cards(kit.project_dir)[0]

@@ -533,7 +533,7 @@ class AutoLearn:
                 AUTO,
                 dict(card.get("params") or {}),
                 self.components,
-                segment.is_segmenter if annotation_type in SHAPE_TYPES else is_detector,
+                segment_state.is_segmenter if annotation_type in SHAPE_TYPES else is_detector,
             )
         except (AppError, ValueError, KeyError, TypeError) as error:
             return replace(

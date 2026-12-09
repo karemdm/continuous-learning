@@ -30,7 +30,7 @@ from continuous_learning.ml.learning.auto_learn import (
 )
 from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.segmentation import segment, segment_predict, segment_state
+from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
 from continuous_learning.ml.segmentation.segment_derived import (
     boxes_of,
     derives,
@@ -63,9 +63,10 @@ class DerivedKit:
         self.families.families[FAMILY] = replace(
             self.families.get(FAMILY), requires=("numpy",), components=()
         )
-        monkeypatch.setattr(
-            segment, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
-        )
+        for module in (segment, segment_predict, segment_measuring):
+            monkeypatch.setattr(
+                module, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
+            )
         self.folder, self.make_image, self.seed = folder, make_image, 0
         self.pid = self.projects.create("Parts", types=["detection", "segmentation"]).id
         self.detector = {n: self.classes.add(self.pid, n, annotation_type="detection").id for n in NAMES}
