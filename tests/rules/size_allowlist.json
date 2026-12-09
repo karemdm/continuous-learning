@@ -1,7 +1,5 @@
 {
-  "file": [
-    "ml/workers/det_finetune.py"
-  ],
+  "file": [],
   "function": [
     "ml/core/bench.py::run_interactive_bench",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",

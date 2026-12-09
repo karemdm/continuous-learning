@@ -151,7 +151,7 @@ def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
     assert out.getvalue().count('"bad_image"') >= 2
 
 
-class RecordingEngine(worker.FakeEngine):
+class RecordingEngine(worker._det_engine.FakeEngine):
     """The NumPy engine, keeping the row examples each ``build`` got."""
 
     def build(self, classes, pretrained, start=None, examples=None):
@@ -180,19 +180,6 @@ def test_fit_gives_the_network_the_row_examples_of_the_training_images(tmp_path)
     live, _ = session()
     family.fit(live)
     assert len(family.engine.given) == 4
-
-
-def test_map50_counts_a_duplicate_as_a_false_positive():
-    truth = {"a": (np.array([[0.1, 0.1, 0.2, 0.2]], np.float32), np.array([0]))}
-    box = np.array([[0.1, 0.1, 0.2, 0.2], [0.1, 0.1, 0.2, 0.2]], np.float32)
-    found = {"a": (box, np.array([0, 0]), np.array([0.9, 0.8], np.float32))}
-    assert worker.map50(truth, found, 2) == pytest.approx(1.0)
-    assert worker.map50(truth, {}, 2) == 0.0
-    assert worker.map50({}, found, 2) == 0.0
-
-
-def test_to_centres_moves_the_corner_to_the_centre():
-    assert np.allclose(worker.to_centres(np.array([[0.1, 0.2, 0.4, 0.6]])), [[0.3, 0.5, 0.4, 0.6]])
 
 
 @pytest.mark.ml
@@ -268,7 +255,11 @@ def test_export_writes_the_file_and_skips_the_check_with_the_numpy_engine(tmp_pa
     }
     family = worker.Family(spec)
     result = family.export(session()[0])
-    assert (result["file"], result["size"], result["check"]) == ("model.onnx", worker.FAKE_SIZE, "skipped")
+    assert (result["file"], result["size"], result["check"]) == (
+        "model.onnx",
+        worker._det_engine.FAKE_SIZE,
+        "skipped",
+    )
     assert (tmp_path / "x" / "model.onnx").is_file() and result["check_reason"] == "fake engine"
     scores, boxes = family.engine.export(tmp_path / "x" / "again.onnx", np.zeros((1, 3, 16, 16), np.float32))
     assert scores.shape == (1, 2, 2) and boxes.shape == (1, 2, 4)
@@ -314,12 +305,9 @@ def test_the_manifest_declares_a_finetune_detector_on_the_dfine_component():
     assert {variant.id for variant in component.variants} == {variant["id"] for variant in family.variants}
 
 
-def test_the_engine_follows_the_component_of_the_job():
-    assert worker.engine_class({"component": {"detector": {"id": "dfine"}}}) is worker._dfine.DFineEngine
-    assert worker.engine_class({"component": {"detector": {"id": "rfdetr"}}}) is worker._rfdetr.RfDetrEngine
-    assert worker.engine_class({}) is worker._rfdetr.RfDetrEngine
+def test_the_family_builds_the_engine_of_the_component_of_the_job():
     made = worker.Family({"component": {"detector": {"id": "dfine", "config": {}, "size": 640}}})
-    assert isinstance(made.engine, worker._dfine.DFineEngine) and made.engine.size == 640
+    assert isinstance(made.engine, worker._det_engine._dfine.DFineEngine) and made.engine.size == 640
 
 
 def dfine_detector(size: int) -> dict:

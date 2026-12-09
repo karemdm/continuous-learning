@@ -5,9 +5,10 @@ A pretrained detector is fine-tuned on the boxes of a project.
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec holds ``component.detector`` (the
 architecture of the variant, its input size, preprocessing and the cached weights file the server downloaded
 with the person's consent; the worker never downloads anything). The network is ``_rfdetr.RfDetrEngine`` or,
-for the ``dfine`` component, ``_dfine.DFineEngine`` (``ENGINES``);
-``spec["test"]["fake"]`` (tests only) swaps it for ``FakeEngine``, a tiny NumPy detector with the same
-contract, so the loop, the files and the protocol are tested without PyTorch.
+for the ``dfine`` component, ``_dfine.DFineEngine`` (``_det_engine.ENGINES``);
+``spec["test"]["fake"]`` (tests only) swaps it for ``_det_engine.FakeEngine``, a tiny NumPy detector with
+the same contract, so the loop, the files and the protocol are tested without PyTorch. The box measures
+(centre boxes, mAP50) are in ``_det_metrics``.
 
 **fit** (``inputs.dataset``, ``inputs.validation_dataset``, ``inputs.validation``, ``inputs.predict``):
 
@@ -44,10 +45,11 @@ import importlib.util
 import json
 import time
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import _common
-import _dfine
+import _det_engine
+import _det_metrics
 import _embedding
 import _rfdetr
 import numpy as np
@@ -60,8 +62,6 @@ PHASE_TRAIN = "train"
 PHASE_VALIDATE = "validate"
 PHASE_PREDICT = "predict"
 MIN_SCORE = 0.01  # boxes below this score are not written
-MATCH_IOU = 0.5  # the IoU of a true box in the validation mAP50
-FAKE_SIZE = 16
 SELF_CHECK_SIZE = (40, 56)
 ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
@@ -69,9 +69,6 @@ EFFECTIVE_BATCH = 16  # images per optimiser step on a large set, accumulating t
 STEPS_PER_EPOCH = 4  # a small set still gets at least about this many optimiser steps an epoch
 MIN_STEPS = 300  # optimiser steps a training makes at least: a new class head needs hundreds
 ROW_EXAMPLES = 8  # training images the network reads to pick the pretrained class rows of each class
-ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {"rfdetr": _rfdetr.RfDetrEngine, "dfine": _dfine.DFineEngine}
-Target = tuple[np.ndarray, np.ndarray]
-Found = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 def accumulation(images: int, batch_size: int) -> int:
@@ -110,326 +107,6 @@ def planned_epochs(asked: int, images: int, batch_size: int, min_steps: int = MI
     return max(asked, floor), floor
 
 
-class Engine(Protocol):
-    """What the loop needs from a network (``_rfdetr.RfDetrEngine`` or ``FakeEngine``)."""
-
-    size: int
-    mirror: bool
-    mean: list[float]
-    std: list[float]
-    interpolation: str
-
-    def plan(self, accumulate: int, epochs: int) -> None:
-        """Set the batches per optimiser step and the epochs of the schedule, before ``build``."""
-
-    def build(
-        self,
-        classes: list[str],
-        pretrained: bool,
-        start: Path | None = None,
-        examples: list[tuple[np.ndarray, Target]] | None = None,
-    ) -> None:
-        """Build the network for the classes (from ``start`` on a warm start; ``examples`` pick the rows)."""
-
-    def train_step(self, pixels: np.ndarray, targets: list[Target]) -> float:
-        """Learn from one batch and give its loss."""
-
-    def end_epoch(self) -> None:
-        """Close an epoch."""
-
-    def predict(self, pixels: np.ndarray) -> list[Found]:
-        """Give the boxes, classes and scores of each image of a batch."""
-
-    def state(self) -> Any:
-        """Copy the weights."""
-
-    def load_state(self, state: Any) -> None:
-        """Put weights back."""
-
-    def save(self, folder: Path) -> str:
-        """Write the weights and give the file name."""
-
-    def load(self, folder: Path, classes: list[str], file: str) -> None:
-        """Build the network of a version and load its weights."""
-
-    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Write ``model.onnx`` and give the outputs of the network on the example."""
-
-    def versions(self) -> dict[str, str]:
-        """Give the versions of the libraries."""
-
-
-class FakeEngine:
-    """A tiny NumPy stand-in for RF-DETR: one box per class, where that class's boxes are on average.
-
-    The score of a class is near 1 when the mean colour of an image is near the mean colour of the training
-    images of that class. Training moves both means towards each batch, so the epochs, the best epoch and the
-    files behave as with the network.
-
-    Args:
-        spec: the content of ``spec.json``.
-    """
-
-    def __init__(self, spec: dict[str, Any]) -> None:
-        self.size = FAKE_SIZE
-        self.mirror = False  # its boxes are the mean of the class: a mirror would move them
-        self.mean = [0.0, 0.0, 0.0]
-        self.std = [1.0, 1.0, 1.0]
-        self.interpolation = "bilinear"
-        self.rate = 0.5
-        self.boxes = np.zeros((0, 4), np.float32)
-        self.colours = np.zeros((0, 3), np.float32)
-        self.seen = np.zeros(0, np.float32)
-        self.planned = (1, 1)
-
-    def build(
-        self,
-        classes: list[str],
-        pretrained: bool,
-        start: Path | None = None,
-        examples: list[tuple[np.ndarray, Target]] | None = None,
-    ) -> None:
-        """Start with no knowledge of the classes, or with the means of an earlier version.
-
-        Args:
-            classes: the class ids.
-            pretrained: ignored.
-            start: the ``model.npz`` of an earlier version with the same classes (a warm start).
-            examples: ignored.
-        """
-        count = len(classes)
-        self.boxes = np.tile(np.asarray([[0.25, 0.25, 0.5, 0.5]], np.float32), (count, 1))
-        self.colours = np.full((count, 3), 0.5, np.float32)
-        self.seen = np.zeros(count, np.float32)
-        if start is not None:
-            with np.load(start, allow_pickle=False) as stored:
-                self.load_state({key: stored[key] for key in ("boxes", "colours", "seen")})
-
-    def train_step(self, pixels: np.ndarray, targets: list[Target]) -> float:
-        """Move the means of the classes of a batch towards it.
-
-        Args:
-            pixels: ``(N, 3, size, size)``.
-            targets: per image, its relative ``(cx, cy, w, h)`` boxes and class numbers.
-
-        Returns:
-            The mean distance before the step.
-        """
-        losses = []
-        for image, (boxes, classes) in zip(pixels, targets, strict=True):
-            colour = image.reshape(3, -1).mean(axis=1)
-            for box, number in zip(boxes, classes, strict=True):
-                corner = np.asarray([box[0] - box[2] / 2, box[1] - box[3] / 2, box[2], box[3]], np.float32)
-                losses.append(float(np.abs(self.boxes[number] - corner).mean()))
-                self.boxes[number] += self.rate * (corner - self.boxes[number])
-                self.colours[number] += self.rate * (colour - self.colours[number])
-                self.seen[number] = 1.0
-        return float(np.mean(losses)) if losses else 0.0
-
-    def plan(self, accumulate: int, epochs: int) -> None:
-        """Keep the plan of the training (the fake steps at every batch).
-
-        Args:
-            accumulate: the batches per optimiser step.
-            epochs: the epochs of the schedule.
-        """
-        self.planned = (accumulate, epochs)
-
-    def end_epoch(self) -> None:
-        """Slow the learning down, like a schedule."""
-        self.rate *= 0.8
-
-    def predict(self, pixels: np.ndarray) -> list[Found]:
-        """Give one box per learnt class.
-
-        Args:
-            pixels: ``(N, 3, size, size)``.
-
-        Returns:
-            Per image: boxes, class numbers and scores.
-        """
-        learnt = np.flatnonzero(self.seen > 0)
-        found = []
-        for image in pixels:
-            colour = image.reshape(3, -1).mean(axis=1)
-            distance = np.abs(self.colours[learnt] - colour).mean(axis=1)
-            scores = np.exp(-4.0 * distance).astype(np.float32)
-            found.append((self.boxes[learnt].copy(), learnt.astype(np.int64), scores))
-        return found
-
-    def state(self) -> dict[str, np.ndarray]:
-        """Copy the means.
-
-        Returns:
-            The arrays.
-        """
-        return {"boxes": self.boxes.copy(), "colours": self.colours.copy(), "seen": self.seen.copy()}
-
-    def load_state(self, state: dict[str, np.ndarray]) -> None:
-        """Put the means back.
-
-        Args:
-            state: a copy from ``state``.
-        """
-        self.boxes, self.colours, self.seen = state["boxes"], state["colours"], state["seen"]
-
-    def save(self, folder: Path) -> str:
-        """Write the means.
-
-        Args:
-            folder: the ``weights`` folder.
-
-        Returns:
-            The file name.
-        """
-        name = "model.npz"
-        with (folder / name).open("wb") as handle:
-            np.savez(handle, boxes=self.boxes, colours=self.colours, seen=self.seen)
-        return name
-
-    def load(self, folder: Path, classes: list[str], file: str) -> None:
-        """Read the means of a version.
-
-        Args:
-            folder: the ``weights`` folder.
-            classes: the classes of the version.
-            file: the file name.
-        """
-        self.build(classes, False)
-        with np.load(folder / file, allow_pickle=False) as stored:
-            self.load_state({key: stored[key] for key in ("boxes", "colours", "seen")})
-
-    def versions(self) -> dict[str, str]:
-        """Give the versions of the libraries.
-
-        Returns:
-            ``{numpy}``.
-        """
-        return {"numpy": np.__version__}
-
-    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Write a stand-in file (it is not an ONNX model) and give the outputs of the means.
-
-        Args:
-            target: the ``model.onnx`` path.
-            example: the batch.
-
-        Returns:
-            ``(scores, boxes)`` shaped like those of the network: one query per class.
-        """
-        target.write_bytes(b"fake")
-        count = len(self.boxes)
-        scores = np.zeros((len(example), count, count), np.float32)
-        for index, (_, classes, values) in enumerate(self.predict(example)):
-            scores[index, classes, classes] = values  # query i is class i
-        boxes = np.tile(to_centres(self.boxes)[None], (len(example), 1, 1)).astype(np.float32)
-        return scores, boxes
-
-
-def engine_class(spec: dict[str, Any]) -> type[_rfdetr.RfDetrEngine]:
-    """Give the network of the component of a job.
-
-    Args:
-        spec: the content of ``spec.json`` (``component.detector.id``).
-
-    Returns:
-        The engine of ``ENGINES`` for that component; RF-DETR when the spec names none.
-    """
-    detector: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
-    chosen: type[_rfdetr.RfDetrEngine] = ENGINES.get(str(detector.get("id") or "rfdetr"), ENGINES["rfdetr"])
-    return chosen
-
-
-def iou(box: np.ndarray, others: np.ndarray) -> np.ndarray:
-    """Give the IoU of one relative ``x, y, w, h`` box with several.
-
-    Args:
-        box: ``(4,)``.
-        others: ``(n, 4)``.
-
-    Returns:
-        ``(n,)``.
-    """
-    x0 = np.maximum(box[0], others[:, 0])
-    y0 = np.maximum(box[1], others[:, 1])
-    x1 = np.minimum(box[0] + box[2], others[:, 0] + others[:, 2])
-    y1 = np.minimum(box[1] + box[3], others[:, 1] + others[:, 3])
-    inter = np.clip(x1 - x0, 0, None) * np.clip(y1 - y0, 0, None)
-    union = box[2] * box[3] + others[:, 2] * others[:, 3] - inter
-    result: np.ndarray = np.where(union > 0, inter / np.maximum(union, 1e-12), 0.0)
-    return result
-
-
-def average_precision(hits: list[tuple[float, bool]], positives: int) -> float:
-    """Give the all-point interpolated average precision of ranked detections.
-
-    Args:
-        hits: ``(score, true)`` of every detection of a class.
-        positives: the true boxes of the class.
-
-    Returns:
-        The AP, from 0 to 1.
-    """
-    if positives == 0 or not hits:
-        return 0.0
-    ranked = sorted(hits, key=lambda item: -item[0])
-    true = np.cumsum([1.0 if hit else 0.0 for _, hit in ranked])
-    recall = np.concatenate([[0.0], true / positives])
-    precision = np.concatenate([[1.0], true / np.arange(1, len(ranked) + 1)])
-    precision = np.maximum.accumulate(precision[::-1])[::-1]
-    return float(np.sum((recall[1:] - recall[:-1]) * precision[1:]))
-
-
-def map50(truth: dict[str, Target], found: dict[str, Found], classes: int) -> float:
-    """Give the mAP50 of predictions: the mean AP at IoU 0.5 of the classes with a true box.
-
-    Args:
-        truth: image id to its relative ``x, y, w, h`` boxes and class numbers.
-        found: image id to its predicted boxes, classes and scores.
-        classes: the number of classes.
-
-    Returns:
-        The mAP50, 0 when no class has a true box.
-    """
-    values = []
-    for number in range(classes):
-        hits: list[tuple[float, bool]] = []
-        positives = 0
-        for image_id, (boxes, labels) in truth.items():
-            true = boxes[labels == number]
-            positives += len(true)
-            predicted, predicted_labels, scores = found.get(
-                image_id, (np.zeros((0, 4)), np.zeros(0), np.zeros(0))
-            )
-            mine = np.flatnonzero(predicted_labels == number)
-            taken = np.zeros(len(true), bool)
-            for row in mine[np.argsort(-scores[mine], kind="stable")]:
-                overlap = iou(predicted[row], true) if len(true) else np.zeros(0)
-                best = int(np.argmax(overlap)) if len(overlap) else -1
-                hit = best >= 0 and overlap[best] >= MATCH_IOU and not taken[best]
-                if hit:
-                    taken[best] = True
-                hits.append((float(scores[row]), bool(hit)))
-        if positives:
-            values.append(average_precision(hits, positives))
-    return float(np.mean(values)) if values else 0.0
-
-
-def to_centres(boxes: np.ndarray) -> np.ndarray:
-    """Turn relative ``x, y, w, h`` boxes into ``cx, cy, w, h``.
-
-    Args:
-        boxes: ``(n, 4)``.
-
-    Returns:
-        ``(n, 4)`` float32.
-    """
-    result = boxes.astype(np.float32).copy()
-    result[:, 0] += result[:, 2] / 2
-    result[:, 1] += result[:, 3] / 2
-    return result
-
-
 class Family:
     """The worker of the DETR fine-tuning families.
 
@@ -446,7 +123,9 @@ class Family:
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.batch_size = max(1, int(params.get("batch_size", 4)))
         fake = bool((spec.get("test") or {}).get("fake"))
-        self.engine: Engine = FakeEngine(spec) if fake else engine_class(spec)(spec)
+        self.engine: _det_engine.Engine = (
+            _det_engine.FakeEngine(spec) if fake else _det_engine.engine_class(spec)(spec)
+        )
         # the stand-in needs no minimum of steps; ``test.min_steps`` sets one to test the plan
         self.min_steps = int((spec.get("test") or {}).get("min_steps", 0 if fake else MIN_STEPS))
 
@@ -529,7 +208,7 @@ class Family:
                     image_id = str(line["image_id"])
                     session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
                     continue
-                centres = to_centres(boxes)
+                centres = _det_metrics.to_centres(boxes)
                 if mirror:
                     centres[:, 0] = 1.0 - centres[:, 0]
                 targets.append((centres, labels))
@@ -541,7 +220,7 @@ class Family:
 
     def find(
         self, items: list[dict[str, Any]], phase: str, session: Any
-    ) -> tuple[dict[str, Found], list[str]]:
+    ) -> tuple[dict[str, _det_metrics.Found], list[str]]:
         """Predict images batch by batch.
 
         Args:
@@ -552,7 +231,7 @@ class Family:
         Returns:
             Image id to its boxes, classes and scores, and the ids that could not be read.
         """
-        found: dict[str, Found] = {}
+        found: dict[str, _det_metrics.Found] = {}
         skipped: list[str] = []
         for start in range(0, len(items), self.batch_size):
             if session.cancelled():
@@ -571,7 +250,9 @@ class Family:
             session.progress(phase, min(len(items), start + self.batch_size), len(items))
         return found, skipped
 
-    def write_boxes(self, name: str, items: list[dict[str, Any]], found: dict[str, Found]) -> int:
+    def write_boxes(
+        self, name: str, items: list[dict[str, Any]], found: dict[str, _det_metrics.Found]
+    ) -> int:
         """Write a prediction file, one line per image that was predicted, in the order asked.
 
         Args:
@@ -603,7 +284,7 @@ class Family:
                 written += 1
         return written
 
-    def validation_truth(self) -> tuple[list[dict[str, Any]], dict[str, Target]]:
+    def validation_truth(self) -> tuple[list[dict[str, Any]], dict[str, _det_metrics.Target]]:
         """Read the validation boxes the core gave (none: the last epoch is kept).
 
         Returns:
@@ -618,7 +299,7 @@ class Family:
 
     def row_examples(
         self, samples: list[tuple[dict[str, Any], np.ndarray, np.ndarray]]
-    ) -> list[tuple[np.ndarray, Target]]:
+    ) -> list[tuple[np.ndarray, _det_metrics.Target]]:
         """Read the first training images with boxes, for the network to pick the pretrained class rows.
 
         Args:
@@ -628,7 +309,7 @@ class Family:
             Up to ``ROW_EXAMPLES`` pairs of the image ``(3, size, size)`` and its relative ``(cx, cy, w, h)``
             boxes with their class numbers; an image that cannot be read is skipped.
         """
-        examples: list[tuple[np.ndarray, Target]] = []
+        examples: list[tuple[np.ndarray, _det_metrics.Target]] = []
         for line, boxes, labels in samples:
             if len(examples) >= ROW_EXAMPLES:
                 break
@@ -638,7 +319,7 @@ class Family:
                 pixels = self.pixels(str(line["path"]), False)
             except (OSError, ValueError, Image.DecompressionBombError):
                 continue
-            examples.append((pixels, (to_centres(boxes), labels)))
+            examples.append((pixels, (_det_metrics.to_centres(boxes), labels)))
         return examples
 
     def fit(self, session: Any) -> dict[str, Any]:
@@ -674,7 +355,7 @@ class Family:
             if session.cancelled():
                 break
             found, _ = self.find(check_items, PHASE_VALIDATE, session)
-            value = map50(truth, found, len(self.classes)) if truth else 0.0
+            value = _det_metrics.map50(truth, found, len(self.classes)) if truth else 0.0
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
                 "val_map50": round(value, 5),
@@ -783,7 +464,7 @@ class Family:
             "opset": _rfdetr.ONNX_OPSET,
             "size": size,
         }
-        if isinstance(self.engine, FakeEngine):
+        if isinstance(self.engine, _det_engine.FakeEngine):
             session.progress("export", 2, 2)
             return {**result, "check": "skipped", "check_reason": "fake engine"}
         if importlib.util.find_spec("onnxruntime") is None:  # optional: the check is skipped without it
