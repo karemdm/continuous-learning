@@ -269,15 +269,6 @@ def test_an_unreadable_image_is_a_warning_and_a_reference_without_answer_is_coun
     assert card["measure"]["status"] == "not_enough_data"  # a single reference image: below the floor
 
 
-def test_licences_leave_out_none_and_keep_research_only():
-    family = Families().get("fake-detect")
-    assert detect.licences_of(family) == (["Apache-2.0"], False)
-    research = type(family)(
-        **{**vars(family), "licence": {"code": "MIT", "weights": "CC-BY-NC", "research_only": True}}
-    )
-    assert detect.licences_of(research) == (["MIT", "CC-BY-NC"], True)
-
-
 def matching_choice(params=None):
     """The choice of a det-matching-ntt training on the CPU, without probing the ML Python."""
     family = Families().get("det-matching-ntt")

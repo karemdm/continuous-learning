@@ -46,8 +46,7 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
@@ -69,7 +68,7 @@ from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
     score_calibration,
 )
-from continuous_learning.ml.detection.detect import licences_of
+from continuous_learning.ml.detection.detect_card import licences_of
 from continuous_learning.ml.detection.detect_choice import (
     DINO_ROLE,
     MATCHING,
@@ -243,7 +242,7 @@ def run_train(
             keep_sam_cache(root, choice, list(by_image) if source is None else [])
         if outcome.cancelled or not result.get("trained"):
             shutil.rmtree(folder, ignore_errors=True)
-            log.write(state="cancelled", finished=now_iso())
+            log.write(state="cancelled", finished=utc_now())
             return {"cancelled": True}
         out = folder / "out"
         scores, right = calibration_outcomes(
@@ -301,7 +300,7 @@ def run_train(
             groups,
         )
     except AppError as error:
-        log.write(state="failed", finished=now_iso(), error=error.code)
+        log.write(state="failed", finished=utc_now(), error=error.code)
         raise
     log.write(step=WRITING)
     target = version_dir(project_dir, number) / WEIGHTS_FOLDER
@@ -333,7 +332,7 @@ def run_train(
         "approach": family.approach,
         "output": reading.output,
         "provides_scores": reading.provides_scores,
-        "created": now_iso(),
+        "created": utc_now(),
         "job": context.job_id,
         "variant": choice.variant["id"],
         "params": choice.params,
@@ -373,7 +372,7 @@ def run_train(
     write_views(project_dir, number, measured.images, measured.maps)
     write_matches(project_dir, number, measured.matches)
     shutil.rmtree(folder, ignore_errors=True)
-    log.write(state="done", finished=now_iso(), model=number)
+    log.write(state="done", finished=utc_now(), model=number)
     return {
         "cancelled": False,
         "model": number,

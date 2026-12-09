@@ -23,7 +23,6 @@ from continuous_learning.core.storage import JsonObject, read_json, utc_now, wri
 WORKSPACE_FILE = "workspace.json"
 LOCK_FILE = "workspace.lock"
 FORMAT_VERSION = 1
-now_iso = utc_now  # the old name, until ml/detection and ml/segment.py take the one in core/storage.py
 START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
 
 

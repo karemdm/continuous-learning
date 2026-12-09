@@ -2,12 +2,13 @@
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.detection import finetune as ft
+from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 
 
 def test_helpers_of_the_data():
     kept, left = ft.trainable_support({"i1": "a", "i2": "a", "i3": "b"}, 2)
     assert kept == {"i1": "a", "i2": "a"} and left == {"b": 1}
-    assert ft.data_fingerprint("f", "v", {"i1": "a"}) != ft.data_fingerprint("f", "v", {"i1": "b"})
+    assert data_fingerprint("f", "v", {"i1": "a"}) != data_fingerprint("f", "v", {"i1": "b"})
     entries = {
         "r1": LabelEntry("r1", 0, None, None, reference="a"),
         "r2": LabelEntry("r2", 0, None, None, reference="b"),

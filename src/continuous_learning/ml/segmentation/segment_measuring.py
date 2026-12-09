@@ -6,8 +6,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelNotPredictable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
@@ -133,7 +132,7 @@ def run_measure(
         shutil.rmtree(folder, ignore_errors=True)
     write_views(project_dir, number, measured.images, measured.maps)
     write_matches(project_dir, number, measured.matches)
-    write_measure(project_dir, number, measured.summary, now_iso())
+    write_measure(project_dir, number, measured.summary, utc_now())
     return {"cancelled": False, "model": number, "measure": measured.summary}
 
 

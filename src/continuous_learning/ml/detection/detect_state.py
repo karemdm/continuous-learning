@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import (
@@ -15,6 +16,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import (
     Family,
 )
+from continuous_learning.ml.core.train_run import TrainRun
 from continuous_learning.ml.detection.box_data import (
     BoxSupport,
     trainable_boxes,
@@ -264,3 +266,32 @@ def reviewable_images(answers: Mapping[str, JsonObject], entries: Mapping[str, L
     return sum(
         1 for image_id, answer in answers.items() if answer["boxes"] and not held_back(entries.get(image_id))
     )
+
+
+@dataclass
+class DetectRun(TrainRun):
+    """The state of a detection training: what the shared run keeps, and what only boxes need.
+
+    Attributes:
+        checks: the images marked as having no object, to check.
+        started_from: the version a family that trains starts from, or None.
+        boxes: the boxes of the images to suggest and to check, as the worker found them.
+        checked: the boxes of the validation images.
+        held_out: the boxes of the support images scored without themselves.
+        nms: the boxes to suggest, after NMS.
+        to_recheck: the boxes of the images to check, after NMS.
+        rechecked: the answers for the images to check.
+        levels: how many boxes are in each level.
+        target: the weights folder of the version.
+    """
+
+    checks: list[str] = field(init=False)
+    started_from: int | None = field(init=False, default=None)
+    boxes: dict[str, list[PredictedBox]] = field(init=False)
+    checked: dict[str, list[PredictedBox]] = field(init=False)
+    held_out: dict[str, list[PredictedBox]] = field(init=False)
+    nms: dict[str, list[PredictedBox]] = field(init=False)
+    to_recheck: dict[str, list[PredictedBox]] = field(init=False)
+    rechecked: dict[str, JsonObject] = field(init=False)
+    levels: dict[str, int] = field(init=False)
+    target: Path = field(init=False)
