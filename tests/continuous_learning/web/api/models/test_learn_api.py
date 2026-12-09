@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.ml.anomaly.anomaly_learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
+from continuous_learning.ml.anomaly.learn import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import Device, Probe

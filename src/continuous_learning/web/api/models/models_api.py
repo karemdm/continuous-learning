@@ -18,10 +18,13 @@ from continuous_learning.core.storage import utc_now
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml.core.delete import delete_version, version_impact
-from continuous_learning.ml.detection import detect, detect_measure, detect_predict
+from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection import measure as detect_measure
+from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.detection.finetune import submit_predict, submit_train
 from continuous_learning.ml.learning.rounds import round_stats
-from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
+from continuous_learning.ml.segmentation import measuring, segment
+from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.versions.model_export import submit_model_export
 from continuous_learning.ml.versions.models import list_cards, version_card
 from continuous_learning.ml.versions.promote import make_current
@@ -458,7 +461,7 @@ def measure_again(
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
-            segment_measuring.submit_measure(
+            measuring.submit_measure(
                 scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
             )
         )

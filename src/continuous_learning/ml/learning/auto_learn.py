@@ -23,7 +23,7 @@ automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does 
 The anomaly type (#652) follows the same rule with its own learning: an example is an image labelled Normal or
 with a defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
 threshold, so no suggestion), the job is the ``learn_and_suggest`` of the family of the newest version
-(``ml/anomaly/anomaly_learn.py``) with its variant and parameters, and "the weights are on this computer"
+(``ml/anomaly/learn.py``) with its variant and parameters, and "the weights are on this computer"
 means the backbone of that variant; there is no embedding to wait for.
 
 A type of boxes (#215) follows the same rule with its own unit and job: an example is an image of the
@@ -56,22 +56,24 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly import anomaly_choice, anomaly_learn
+from continuous_learning.ml.anomaly import choice as anomaly_choice
+from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
 from continuous_learning.ml.core.train_run import TRAIN
+from continuous_learning.ml.detection.choice import choose, is_detector
 from continuous_learning.ml.detection.detect import submit_train
-from continuous_learning.ml.detection.detect_choice import choose, is_detector
-from continuous_learning.ml.detection.detect_state import box_learn_state
+from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import LEARN, submit_learn
-from continuous_learning.ml.learning.learn_state import LearnState, learn_state
 from continuous_learning.ml.learning.memory_family import MemoryFamily
-from continuous_learning.ml.segmentation import segment, segment_state
+from continuous_learning.ml.learning.state import LearnState, learn_state
+from continuous_learning.ml.segmentation import segment
+from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.versions.models import models_dir, read_card
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type

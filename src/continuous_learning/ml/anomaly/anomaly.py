@@ -440,7 +440,7 @@ def measure_auroc(
     Args:
         scores: the image score of each reference image.
         abnormal: whether each one is a defect image (any class but Normal).
-        groups: the physical part of each (``ml/anomaly_learn.part_groups``).
+        groups: the physical part of each (``ml/anomaly/learn.part_groups``).
         resamples: bootstrap resamples.
         seed: the seed of the resampling.
 

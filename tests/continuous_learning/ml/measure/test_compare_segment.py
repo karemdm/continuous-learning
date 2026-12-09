@@ -5,7 +5,7 @@ import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.ml.measure import compare_segment as cs
-from continuous_learning.ml.segmentation.segment_measure import KeptMatches
+from continuous_learning.ml.segmentation.measure import KeptMatches
 
 UNMATCHED = -1
 

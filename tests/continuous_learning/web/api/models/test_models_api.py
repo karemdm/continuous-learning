@@ -6,7 +6,7 @@ import time
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
-from continuous_learning.ml.detection import detect_measure
+from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.projects.project_models import ANOMALY
 

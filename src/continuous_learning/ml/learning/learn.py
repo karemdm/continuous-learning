@@ -70,9 +70,9 @@ from continuous_learning.ml.embeddings.heads import (
 )
 from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
-from continuous_learning.ml.learning.learn_run import LearnRun, learn_card, learn_result
-from continuous_learning.ml.learning.learn_state import learn_state
 from continuous_learning.ml.learning.memory_family import MemoryFamily
+from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_result
+from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
     reserve_number,

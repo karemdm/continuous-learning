@@ -7,7 +7,7 @@ import pytest
 
 from continuous_learning.ml.catalog import uninstall
 from continuous_learning.ml.catalog.install import PipRun
-from continuous_learning.ml.envs import env_files, envs
+from continuous_learning.ml.envs import envs, files
 from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.ml.envs.envs import EnvState, env_dir, venv_python, write_state
 
@@ -231,7 +231,7 @@ def test_rebuild_and_delete_need_consent(client, method, url):
 
 
 def test_the_delete_job_goes_back_to_the_server_python(client, monkeypatch):
-    monkeypatch.setattr(env_files, "stop_env_processes", lambda folder: 0)
+    monkeypatch.setattr(files, "stop_env_processes", lambda folder: 0)
     root = managed_env(client)
     response = client.request("DELETE", "/api/envs/ml", json={"consent": True})
     assert response.status_code == 202

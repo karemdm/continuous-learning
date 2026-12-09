@@ -114,7 +114,7 @@ def baseline_summary(summary: JsonObject) -> JsonObject:
     """Keep the numbers of the measure of the baseline that the card shows.
 
     Args:
-        summary: the summary of ``segment_measure.measure_reference`` on the prior.
+        summary: the summary of ``segmentation/measure.measure_reference`` on the prior.
 
     Returns:
         ``{name, status, n, miou, dice}`` (the keys the summary has).
