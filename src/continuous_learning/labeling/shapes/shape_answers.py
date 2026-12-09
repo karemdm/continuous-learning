@@ -7,8 +7,7 @@ from functools import partial
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SuggestionChanged
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.classes.constants import LABELED
 from continuous_learning.labeling.classes.filters import box_block, ensure_shape_type
 from continuous_learning.labeling.classes.records import LabelRecord, changed_guess
@@ -73,7 +72,7 @@ class ShapeAnswers(ShapeLabels):
             if record is None:
                 raise ImageNotFound(image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            stamp = now_iso()
+            stamp = utc_now()
             for op in ops:
                 shown = next(
                     (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
@@ -121,7 +120,7 @@ class ShapeAnswers(ShapeLabels):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            block, updated = undo_masks(box_block(current), current.updated, now_iso())
+            block, updated = undo_masks(box_block(current), current.updated, utc_now())
             changed = replace(
                 current,
                 rev=current.rev + 1,

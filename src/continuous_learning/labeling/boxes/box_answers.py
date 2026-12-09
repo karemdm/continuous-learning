@@ -4,8 +4,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
 from continuous_learning.core.errors_ml import SuggestionChanged
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.box_review import (
     box_suggestions,
     checked_by,
@@ -65,7 +64,7 @@ class BoxAnswers(LabelStore):
                     find(project, op.class_id, annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            stamp = now_iso()
+            stamp = utc_now()
             for op in ops:
                 shown = next(
                     (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
@@ -110,7 +109,7 @@ class BoxAnswers(LabelStore):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            block, updated = undo_boxes(box_block(current), current.updated, now_iso())
+            block, updated = undo_boxes(box_block(current), current.updated, utc_now())
             changed = replace(
                 current,
                 rev=current.rev + 1,

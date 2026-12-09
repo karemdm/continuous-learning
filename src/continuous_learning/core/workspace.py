@@ -12,18 +12,18 @@ import os
 import socket
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
 
 import psutil
 
 from continuous_learning.core.errors_projects import WorkspaceInUse
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 
 WORKSPACE_FILE = "workspace.json"
 LOCK_FILE = "workspace.lock"
 FORMAT_VERSION = 1
+now_iso = utc_now  # the old name, until ml/detection and ml/segment.py take the one in core/storage.py
 START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
 
 
@@ -40,15 +40,6 @@ class LockInfo:
     pid: int
     host: str
     started: float
-
-
-def now_iso() -> str:
-    """Give the current time for the files.
-
-    Returns:
-        UTC time in ISO 8601, to the second.
-    """
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def current_lock_info() -> LockInfo:
@@ -233,7 +224,7 @@ class Workspace:
             self._created = str(data.get("created", ""))
             self._counters = {str(key): int(value) for key, value in data.get("counters", {}).items()}
         else:
-            self._created = now_iso()
+            self._created = utc_now()
             self._save()
 
     def _save(self) -> None:

@@ -13,7 +13,7 @@ from continuous_learning.core.errors_projects import (
     TypeNotFound,
     TypeRequired,
 )
-from continuous_learning.core.storage import JsonObject, Migration
+from continuous_learning.core.storage import JsonObject, Migration, identity_migration
 
 FORMAT_VERSION = 2
 
@@ -372,19 +372,7 @@ def written_version(project: Project) -> int:
     return LEGACY_VERSION if project.types == (CLASSIFICATION,) else FORMAT_VERSION
 
 
-def same_shape(data: JsonObject) -> JsonObject:
-    """Bring a ``project.json`` of format 1 to format 2: the shape is the same, nothing changes.
-
-    Args:
-        data: the content of format 1.
-
-    Returns:
-        The same content.
-    """
-    return data
-
-
-MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: same_shape}
+MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: identity_migration}
 
 
 def to_json(project: Project) -> JsonObject:

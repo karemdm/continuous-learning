@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from continuous_learning.core.errors_data import ImageNotFound
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.classes.constants import HUMAN, IMPORT, KEPT, LABELED, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.classes.records import ReferenceLabel, stamp_of
@@ -67,7 +67,7 @@ class ShapeImports(LabelStore):
         with self.projects.lock(project_id):
             width, height = self._shape_image(project_id, image_id, shapes, annotation_type)
             stored, current = self._checked(project_id, image_id, annotation_type, None)
-            stamp = now_iso()
+            stamp = utc_now()
             others = tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS)
             incoming = [replace(item, shape_id=None, source=HUMAN, via=IMPORT) for item in shapes]
             merged = merge_shapes(others, incoming, image_id, width, height, stamp)
@@ -138,7 +138,7 @@ class ShapeImports(LabelStore):
             stored = self._read(project_id, image_id)
             current = stored.record(annotation_type)
             incoming = [replace(item, shape_id=None) for item in shapes]
-            merged = merge_shapes(current.objects, incoming, image_id, width, height, now_iso())
+            merged = merge_shapes(current.objects, incoming, image_id, width, height, utc_now())
             fresh = {str(item["id"]) for item in merged.objects} - {
                 str(item["id"]) for item in current.objects
             }
@@ -157,11 +157,11 @@ class ShapeImports(LabelStore):
                 return ImportedBoxes(SAME, old, len(wanted))
             seen = None if before is None else before.seen_at
             if before is None and (current.objects or current.complete or current.absent):
-                seen = now_iso()  # a person labelled it already: the pair counts from the start
+                seen = utc_now()  # a person labelled it already: the pair counts from the start
             folder = self.projects.path_of(project_id)
             for name, data in merged.files.items():
                 write_mask(folder, image_id, name, data)
-            reference = ReferenceLabel("", now_iso(), via, seen, objects=objects, complete=complete)
+            reference = ReferenceLabel("", utc_now(), via, seen, objects=objects, complete=complete)
             self._store(
                 project_id, stored.with_record(replace(current, reference=reference)), annotation_type
             )

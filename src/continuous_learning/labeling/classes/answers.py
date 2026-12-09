@@ -5,8 +5,7 @@ from dataclasses import replace
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, SuggestionChanged
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.box_answers import BoxAnswers
 from continuous_learning.labeling.boxes.box_review import (
     KIND as BOX_KIND,
@@ -126,7 +125,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                 raise SuggestionChanged(
                     image_id, guess.get("model"), guess.get("run"), changed_guess(current)
                 )
-            stamp = now_iso()
+            stamp = utc_now()
             if op.action == REJECT:
                 if guess.get("level") == DONT_KNOW:
                     raise NoSuggestion(image_id)  # nothing was offered, so there is nothing to reject
@@ -184,7 +183,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             via = (current.updated or {}).get("via")
             item = current.class_label
-            stamp = now_iso()
+            stamp = utc_now()
             updated: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
             if via in (ACCEPT, CORRECT) and item is not None and item.origin is not None:
                 changed = replace(
@@ -264,7 +263,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            stamp = now_iso()
+            stamp = utc_now()
             items: list[JsonObject] = []
             touched = False
             for item in current.rejected_suggestions:

@@ -41,8 +41,8 @@ from continuous_learning.core.errors_projects import (
     ProjectNotFound,
     WriteFailed,
 )
-from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.core.workspace import Workspace, now_iso
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     FORMAT_VERSION,
@@ -134,7 +134,7 @@ class Projects:
         with self._registry:
             self._ensure_free(clean, ignore=None)
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
-            stamp = now_iso()
+            stamp = utc_now()
             project = Project(project_id, clean, text, chosen, stamp, stamp)
             for each in chosen:
                 project = seeded(project, each)
@@ -288,7 +288,7 @@ class Projects:
             AppError: whatever ``change`` raises; nothing is written then.
         """
         with self.lock(project_id):
-            project = replace(change(self.get(project_id)), updated=now_iso())
+            project = replace(change(self.get(project_id)), updated=utc_now())
             self._write(project)
             return project
 

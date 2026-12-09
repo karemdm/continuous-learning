@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import LabelProtected, NotReservable
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
@@ -137,7 +137,7 @@ class ClassEdits(LabelStore):
             if not stored.has(annotation_type):
                 return current
             kinds = object_kinds(annotation_type)
-            stamp = now_iso()
+            stamp = utc_now()
             changed = replace(
                 current,
                 rev=current.rev + 1,
@@ -314,7 +314,7 @@ class ClassEdits(LabelStore):
                 raise LabelProtected(image_id, before.source)
             if before is not None and before.class_id == class_id and before.source == source:
                 return current  # same class and source: no change, no write
-            stamp = now_iso()
+            stamp = utc_now()
             changed = replace(
                 current,
                 rev=current.rev + 1,
@@ -346,7 +346,7 @@ class ClassEdits(LabelStore):
             stored, current = self._checked(project_id, image_id, annotation_type, None)
             if current.reference is not None or current.state != LABELED:
                 raise NotReservable(image_id)
-            stamp = now_iso()
+            stamp = utc_now()
             if annotation_type in BOX_TYPES:
                 record = self.images.load(project_id)[image_id]
                 mine = [item for item in current.objects if item.get("kind") == BOX]

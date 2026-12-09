@@ -11,8 +11,7 @@ import re
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.labels import Labels
@@ -69,7 +68,7 @@ def ignore(project_dir: Path, image_ids: set[str]) -> None:
     kept = ignored_ids(project_dir) | image_ids
     write_json(
         project_dir / IGNORED_FILE,
-        {"format_version": FORMAT_VERSION, "at": now_iso(), "image_ids": sorted(kept)},
+        {"format_version": FORMAT_VERSION, "at": utc_now(), "image_ids": sorted(kept)},
     )
 
 
@@ -83,7 +82,7 @@ def unignore(project_dir: Path, image_ids: set[str]) -> None:
     kept = ignored_ids(project_dir) - image_ids
     write_json(
         project_dir / IGNORED_FILE,
-        {"format_version": FORMAT_VERSION, "at": now_iso(), "image_ids": sorted(kept)},
+        {"format_version": FORMAT_VERSION, "at": utc_now(), "image_ids": sorted(kept)},
     )
 
 
