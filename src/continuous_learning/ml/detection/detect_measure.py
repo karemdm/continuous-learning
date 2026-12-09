@@ -24,6 +24,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference
 from continuous_learning.ml.detection.box_predictions import (
@@ -44,7 +45,6 @@ from continuous_learning.ml.detection.detect_inputs import (
     source_inputs,
 )
 from continuous_learning.ml.detection.detect_state import answers_from, predicted
-from continuous_learning.ml.detection.finetune import MEASURE, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import UNCERTAIN
@@ -57,6 +57,7 @@ from continuous_learning.ml.measure.measure_boxes import (
     measure_boxes,
 )
 from continuous_learning.ml.versions.models import (
+    version_card,
     version_dir,
     write_measure,
 )

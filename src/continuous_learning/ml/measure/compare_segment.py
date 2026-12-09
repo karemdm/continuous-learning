@@ -46,7 +46,6 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_matching import ClassMatches
-from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
 from continuous_learning.ml.measure.compare_boxes import (
     APPROXIMATE_BELOW,
@@ -87,7 +86,7 @@ from continuous_learning.ml.segmentation.segment_measure import (
     read_map,
     read_matches,
 )
-from continuous_learning.ml.versions.models import version_dir
+from continuous_learning.ml.versions.models import version_card, version_dir
 
 IOU = 0.5
 METHOD = 1  # changes when the numbers of a comparison change

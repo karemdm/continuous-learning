@@ -28,19 +28,17 @@ images nobody labelled and writes their suggestions; a cancel keeps what was the
 
 import shutil
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     ModelNotCurrent,
-    ModelNotFound,
     ModelNotPredictable,
     NotEnoughExamples,
 )
-from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -57,9 +55,9 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
 from continuous_learning.ml.core.groups import load_groups
-from continuous_learning.ml.core.protocol import EPOCH, Message
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
+from continuous_learning.ml.core.train_run import PREDICT, TRAIN, start_log
 from continuous_learning.ml.detection.finetune_card import train_card, train_result
 from continuous_learning.ml.detection.finetune_choice import (
     DEFAULT_FAMILY,
@@ -88,113 +86,13 @@ from continuous_learning.ml.embeddings.heads import (
     UNCERTAIN,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.versions.models import read_card, reserve_number, version_dir, write_card
+from continuous_learning.ml.versions.models import reserve_number, version_card, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
-    FINETUNE_RUN,
-    RunLog,
     read_current,
     write_answers,
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
-
-TRAIN = "ml_train"
-
-
-PREDICT = "ml_predict"
-
-
-MEASURE = "ml_measure"
-
-
-class ChoiceLike(Protocol):
-    """What a training choice gives its run log: the family, the variant, the device and the parameters."""
-
-    @property
-    def family(self) -> Family:
-        """The family."""
-        ...
-
-    @property
-    def variant(self) -> Mapping[str, Any]:
-        """The variant of the family."""
-        ...
-
-    @property
-    def device(self) -> str:
-        """The device."""
-        ...
-
-    @property
-    def params(self) -> Mapping[str, Any]:
-        """The parameters."""
-        ...
-
-
-class EpochLog(RunLog):
-    """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
-
-    Args:
-        project_dir: the project folder.
-        job_id: the job.
-        run: the run log so far.
-    """
-
-    def __call__(self, message: Message) -> None:
-        """Record an ``epoch`` line; other lines are ignored.
-
-        Args:
-            message: a protocol line.
-        """
-        if message.type != EPOCH:
-            return
-        self.history.append({"epoch": message.fields["epoch"], **message.fields["metrics"]})
-        self.write(epochs=message.fields["epochs"])
-
-
-def start_log(
-    project_dir: Path,
-    job_id: str,
-    annotation_type: str,
-    choice: ChoiceLike,
-    described: JsonObject,
-    support: JsonObject,
-    extra: JsonObject | None = None,
-) -> EpochLog:
-    """Open the run log of a training: who learns, from what, on which device; its state is ``running``.
-
-    Args:
-        project_dir: the project folder.
-        job_id: the job.
-        annotation_type: the annotation type.
-        choice: the family, variant, device and parameters.
-        described: the split, as ``Split.describe`` gives it.
-        support: how many images (and objects) the training learns from.
-        extra: other fields of the log (``origin`` and ``step`` of a training of boxes or regions).
-
-    Returns:
-        The log, already written.
-    """
-    log = EpochLog(
-        project_dir,
-        job_id,
-        {
-            "type": annotation_type,
-            "kind": FINETUNE_RUN,
-            "family": choice.family.id,
-            "variant": choice.variant["id"],
-            "device": choice.device,
-            "params": choice.params,
-            "state": "running",
-            "started": utc_now(),
-            "split": described,
-            "support": support,
-            "model": None,
-            **(extra or {}),
-        },
-    )
-    log.write()
-    return log
 
 
 def run_train(
@@ -382,29 +280,6 @@ def submit_train(
         "epochs": int(choice.params.get("epochs", 0)),
     }
     return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device)
-
-
-def version_card(project_dir: Path, annotation_type: str, number: int) -> JsonObject:
-    """Read the card of a version of an annotation type.
-
-    Args:
-        project_dir: the project folder.
-        annotation_type: the annotation type.
-        number: the version.
-
-    Returns:
-        The card.
-
-    Raises:
-        ModelNotFound: if the type has no such version (or its card is damaged).
-    """
-    try:
-        card = read_card(project_dir, number)
-    except DamagedFile as error:
-        raise ModelNotFound(number) from error
-    if card.get("type") != annotation_type:
-        raise ModelNotFound(number)
-    return card
 
 
 def run_predict(

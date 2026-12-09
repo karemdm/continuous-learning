@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.versions.models import (
     card_path,
@@ -12,6 +13,7 @@ from continuous_learning.ml.versions.models import (
     read_card,
     read_support,
     reserve_number,
+    version_card,
     version_dir,
     write_card,
 )
@@ -76,3 +78,16 @@ def test_the_images_a_version_learned_from_are_kept_next_to_its_card(tmp_path):
     assert read_support(tmp_path, 9) is None
     (version_dir(tmp_path, 1) / "support.json").write_text("{not json", encoding="utf-8")
     assert read_support(tmp_path, 1) is None
+
+
+def test_a_version_card_is_read_only_for_its_type(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"})
+    assert version_card(tmp_path, "classification", 1)["type"] == "classification"
+    with pytest.raises(ModelNotFound):
+        version_card(tmp_path, "detection", 1)
+    with pytest.raises(ModelNotFound):
+        version_card(tmp_path, "classification", 2)
+    card_path(tmp_path, 3).parent.mkdir(parents=True)
+    card_path(tmp_path, 3).write_text("{not json", encoding="utf-8")
+    with pytest.raises(ModelNotFound):
+        version_card(tmp_path, "classification", 3)
