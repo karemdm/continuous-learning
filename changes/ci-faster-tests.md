@@ -1,0 +1,1 @@
+- pre-commit no longer runs tests; CI runs the suite in parallel with pytest-xdist.
