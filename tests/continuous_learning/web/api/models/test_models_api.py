@@ -6,9 +6,9 @@ import time
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
+from continuous_learning.ml.detection import detect_measure
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.projects.project_models import ANOMALY
-from continuous_learning.web.api.models import models_api
 
 WAIT = 60
 
@@ -292,8 +292,8 @@ def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
     assert poll(client, response.json()["id"])["state"] == "done"
     reads = []
-    original = models_api.detect.reference_boxes
-    monkeypatch.setattr(models_api.detect, "reference_boxes", lambda *a: reads.append(1) or original(*a))
+    original = detect_measure.reference_boxes
+    monkeypatch.setattr(detect_measure, "reference_boxes", lambda *a: reads.append(1) or original(*a))
     first = client.get(f"{base}/models/1/errors").json()
     client.get(f"{base}/models/1/errors", params={"sort": "missed", "threshold": 0.9})
     assert len(reads) == 1  # filters and sort reuse the view
