@@ -17,7 +17,8 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
-from continuous_learning.ml.embeddings.heads import fit, head_arrays
+from continuous_learning.ml.embeddings.head_fit import fit
+from continuous_learning.ml.embeddings.heads import head_arrays
 from continuous_learning.ml.versions import model_export as me
 from continuous_learning.ml.versions.models import HEAD_FILE, version_dir, write_card, write_head
 
