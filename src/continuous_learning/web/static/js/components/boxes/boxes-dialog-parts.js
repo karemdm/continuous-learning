@@ -1,0 +1,282 @@
+/**
+ * The shared parts of the import dialogs for boxes, polygons and masks: the formats and the texts of each kind, the request of a preview, and the notes the preview writes about what it found.
+ * @module components/boxes/boxes-dialog-parts
+ */
+
+import { api } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+
+/** The formats of boxes, in the order of the radio buttons; each is read by the server from a file or a folder. */
+export const FORMATS = ["coco", "yolo", "cvat"];
+/** The formats of polygons and masks: the same, and a folder of mask PNG files. */
+export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks"];
+/** The formats read from a folder, which has the images inside (no "Folder of the images"). */
+export const FOLDER_FORMATS = new Set(["yolo", "masks"]);
+/** What differs between the import of boxes and the one of polygons and masks. */
+export const KINDS = {
+  boxes: { formats: FORMATS, endpoint: "boxes", unit: "boxes" },
+  shapes: { formats: SHAPE_FORMATS, endpoint: "shapes", unit: "shapes" },
+};
+/** The texts of the import of boxes, by short key. */
+const BOX_TEXT = {
+  "title": "ui.boximport.title",
+  "intro": "ui.boximport.intro",
+  "preview_title": "ui.boximport.preview_title",
+  "images_folder": "ui.boximport.images_folder",
+  "images_folder_help": "ui.boximport.images_folder_help",
+  "format.coco": "ui.boximport.format.coco",
+  "format.yolo": "ui.boximport.format.yolo",
+  "format.cvat": "ui.boximport.format.cvat",
+  "path.coco": "ui.boximport.path.coco",
+  "path.yolo": "ui.boximport.path.yolo",
+  "path.cvat": "ui.boximport.path.cvat",
+  "placeholder.coco": "ui.boximport.placeholder.coco",
+  "placeholder.yolo": "ui.boximport.placeholder.yolo",
+  "placeholder.cvat": "ui.boximport.placeholder.cvat",
+  "source_help.coco": "ui.boximport.source_help.coco",
+  "source_help.yolo": "ui.boximport.source_help.yolo",
+  "source_help.cvat": "ui.boximport.source_help.cvat",
+  "empty.coco": "ui.boximport.empty.coco",
+  "empty.yolo": "ui.boximport.empty.yolo",
+  "empty.cvat": "ui.boximport.empty.cvat",
+  "nothing_why.coco": "ui.boximport.nothing_why.coco",
+  "nothing_why.yolo": "ui.boximport.nothing_why.yolo",
+  "nothing_why.cvat": "ui.boximport.nothing_why.cvat",
+  "summary": "ui.boximport.summary",
+  "refused": "ui.boximport.refused",
+  "all_listed": "ui.boximport.all_listed",
+  "all_listed.hint": "ui.boximport.all_listed.hint",
+  "unmarked": "ui.boximport.unmarked",
+  "complete": "ui.boximport.complete",
+  "unlisted": "ui.boximport.unlisted",
+  "no_names": "ui.boximport.no_names",
+  "conflicts.title": "ui.boximport.conflicts.title",
+  "conflicts.keep": "ui.boximport.conflicts.keep",
+  "conflicts.replace": "ui.boximport.conflicts.replace",
+  "advanced.keep": "ui.boximport.advanced.keep",
+  "advanced.replace": "ui.boximport.advanced.replace",
+};
+/** The texts of the import of polygons and masks: some in its own words, the others shared with the boxes. */
+const SHAPE_TEXT = {
+  ...BOX_TEXT,
+  "title": "ui.shapeimport.title",
+  "intro": "ui.shapeimport.intro",
+  "preview_title": "ui.shapeimport.preview_title",
+  "format.yolo": "ui.shapeimport.format.yolo",
+  "format.masks": "ui.shapeimport.format.masks",
+  "path.yolo": "ui.shapeimport.path.yolo",
+  "path.masks": "ui.shapeimport.path.masks",
+  "placeholder.masks": "ui.shapeimport.placeholder.masks",
+  "source_help.coco": "ui.shapeimport.source_help.coco",
+  "source_help.yolo": "ui.shapeimport.source_help.yolo",
+  "source_help.cvat": "ui.shapeimport.source_help.cvat",
+  "source_help.masks": "ui.shapeimport.source_help.masks",
+  "empty.yolo": "ui.shapeimport.empty.yolo",
+  "empty.masks": "ui.shapeimport.empty.masks",
+  "nothing_why.masks": "ui.shapeimport.nothing_why.masks",
+  "summary": "ui.shapeimport.summary",
+  "refused": "ui.shapeimport.refused",
+  "all_listed.hint": "ui.shapeimport.all_listed.hint",
+  "unmarked": "ui.shapeimport.unmarked",
+  "complete": "ui.shapeimport.complete",
+  "unlisted": "ui.shapeimport.unlisted",
+  "no_names": "ui.shapeimport.no_names",
+  "conflicts.title": "ui.shapeimport.conflicts.title",
+  "conflicts.keep": "ui.shapeimport.conflicts.keep",
+  "conflicts.replace": "ui.shapeimport.conflicts.replace",
+  "advanced.keep": "ui.shapeimport.advanced.keep",
+  "advanced.replace": "ui.shapeimport.advanced.replace",
+};
+export const CONFLICTS = ["keep", "replace"];
+const REASON_TEXT = {
+  box_shape: "ui.boximport.reason.box_shape",
+  box_crowd: "ui.boximport.reason.box_crowd",
+  box_invalid: "ui.boximport.reason.box_invalid",
+  box_degenerate: "ui.boximport.reason.box_degenerate",
+  box_outside: "ui.boximport.reason.box_outside",
+  shape_kind: "ui.shapeimport.reason.shape_kind",
+  shape_invalid: "ui.shapeimport.reason.shape_invalid",
+  shape_crowd: "ui.shapeimport.reason.shape_crowd",
+  shape_empty: "ui.shapeimport.reason.shape_empty",
+};
+
+/**
+ * Give the key of a text of the dialog: the import of polygons and masks has some in its own words.
+ * @param {string} kind - "boxes" or "shapes".
+ * @param {string} key - the short key, as `format.coco`.
+ * @returns {string} the full key.
+ */
+export function textKey(kind, key) {
+  return (kind === "shapes" ? SHAPE_TEXT : BOX_TEXT)[key];
+}
+
+/**
+ * Give the text of a reason a box or a region cannot be used.
+ * @param {string} reason - the reason the server gives.
+ * @param {number} count - how many.
+ * @returns {string} the text.
+ */
+export function reasonText(reason, count) {
+  return t(REASON_TEXT[reason] ?? REASON_TEXT.box_invalid, { count });
+}
+
+/**
+ * Tell which import a preview is of.
+ * @param {Object} data - the preview.
+ * @returns {string} "shapes" when it counts polygons and masks, else "boxes".
+ */
+function kindOf(data) {
+  return data.shapes === undefined ? "boxes" : "shapes";
+}
+
+/**
+ * Build the request of a preview or of the apply for a source.
+ * @param {Object} state - the source and its settings.
+ * @returns {Object} the fields every request has: the path, the format, the prefix choice, the confirmation of a
+ *   system folder, the annotation type and (COCO and CVAT, when typed) the folder of the images.
+ */
+export function boxesBody(state) {
+  const body = { path: state.path, format: state.format, strip_prefix: state.stripPrefix, confirmed: Boolean(state.confirmed), type: state.type };
+  if (state.polygonsAsBoxes) {
+    body.polygons_as_boxes = true;
+  }
+  if (!FOLDER_FORMATS.has(state.format) && state.imagesFolder) {
+    body.images_folder = state.imagesFolder;
+  }
+  return body;
+}
+
+/**
+ * Read a preview from the server.
+ * @param {string} projectId - the project.
+ * @param {Object} state - the source and its settings.
+ * @returns {Promise<Object>} the preview as the API gives it.
+ * @throws {ApiError} when the server refuses the source.
+ */
+export function requestPreview(projectId, state) {
+  return api(`/api/projects/${projectId}/labeled-import/${KINDS[state.kind ?? "boxes"].endpoint}/preview`, { method: "POST", body: boxesBody(state), quiet: true });
+}
+
+/**
+ * Build a closed `<details>` with a list.
+ * @param {string} summary - the text of the button that opens it.
+ * @param {HTMLElement[]} items - the list items.
+ * @returns {HTMLElement} the details element.
+ */
+function details(summary, items) {
+  return el("details", { class: "refused-details" }, el("summary", { class: "btn btn-secondary", text: summary }), el("ul", { class: "refused-list" }, ...items));
+}
+
+/**
+ * List the images the file names that were not found.
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing, or a closed `<details>` with the names.
+ */
+export function missingList(data) {
+  if (!data.missing_count) {
+    return [];
+  }
+  const items = data.missing.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
+  if (data.missing_count > data.missing.length) {
+    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.missing_count - data.missing.length }) }));
+  }
+  return [details(t("ui.boximport.missing", { count: data.missing_count }), items)];
+}
+
+/**
+ * List the images the file names that match more than one file.
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing, or a note and a closed `<details>` with the names.
+ */
+export function ambiguousList(data) {
+  if (!data.ambiguous_count) {
+    return [];
+  }
+  const items = data.ambiguous.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
+  if (data.ambiguous_count > data.ambiguous.length) {
+    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.ambiguous_count - data.ambiguous.length }) }));
+  }
+  return [
+    el("p", { class: "report-note", role: "status", text: t("ui.boximport.ambiguous_note", { count: data.ambiguous_count }) }),
+    details(t("ui.boximport.ambiguous_open", { count: data.ambiguous_count }), items),
+  ];
+}
+
+/**
+ * Say why nothing would be imported, with what was looked for (so the person knows what to change).
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing when at least one image was found, else the reason (and the label files that have no image).
+ */
+export function nothingFound(data) {
+  if (data.images > 0) {
+    return [];
+  }
+  const kind = kindOf(data);
+  const format = KINDS[kind].formats.includes(data.format) ? data.format : "coco";
+  const found = [el("p", { class: "field-error", role: "status", text: t(textKey(kind, `nothing_why.${format}`)) })];
+  if (data.orphans > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.nothing_orphans", { count: data.orphans }) }));
+  }
+  return found;
+}
+
+/**
+ * Write what the preview found about the boxes that cannot be used and the images the format does not say about.
+ * @param {Object} data - the preview.
+ * @param {boolean} listed - true when the person says the files list every object of each image.
+ * @returns {HTMLElement[]} the notes (each only when it applies).
+ */
+export function notes(data, listed) {
+  const kind = kindOf(data);
+  const text = (key, params) => t(textKey(kind, key), params);
+  const found = [];
+  const refused = Object.entries(data.refused).filter(([, count]) => count > 0);
+  if (refused.length > 0) {
+    found.push(el("p", { class: "report-note", role: "status", text: text("refused", { reasons: refused.map(([reason, count]) => reasonText(reason, count)).join(", ") }) }));
+  }
+  if (listed && data.complete > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: text("complete", { count: data.complete }) }));
+  } else if (!listed && data.images > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: text("unmarked") }));
+  }
+  if (data.unlisted > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: text("unlisted", { count: data.unlisted }) }));
+  }
+  if (data.clipped > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.clipped", { count: data.clipped }) }));
+  }
+  if (FOLDER_FORMATS.has(data.format) && data.names_file === null) {
+    found.push(el("p", { class: "muted", role: "status", text: text("no_names") }));
+  }
+  return found;
+}
+
+/**
+ * Write what the preview found about the polygons and masks: how they will be stored and the names the names
+ * file does not have.
+ * @param {Object} data - the preview of polygons and masks.
+ * @returns {HTMLElement[]} the notes (each only when it applies).
+ */
+export function shapeNotes(data) {
+  const found = [];
+  if (data.shapes > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.shapeimport.stored.as_found") }));
+  }
+  const unknown = data.groups.filter((group) => group.known === false).map((group) => group.name);
+  if (unknown.length > 0) {
+    const names = unknown.slice(0, 8).join(", ") + (unknown.length > 8 ? "…" : "");
+    found.push(el("p", { class: "report-note", role: "status", text: t("ui.shapeimport.unknown", { count: unknown.length, names }) }));
+  }
+  return found;
+}
+
+/**
+ * Tell whether the files hold polygons but not one box that can be imported (a YOLO-seg folder read as boxes).
+ * Images alone, or marked No object, can still be imported, so this is the only dead end besides no image.
+ * @param {Object} data - the preview.
+ * @returns {boolean} true when there is no box, no image marked complete and at least one polygon left out.
+ */
+export function onlyShapes(data) {
+  return data.boxes === 0 && data.complete === 0 && (data.refused?.box_shape ?? 0) > 0;
+}

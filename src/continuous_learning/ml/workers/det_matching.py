@@ -52,6 +52,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _matching
 import _sam_masks
@@ -173,18 +174,6 @@ def relative_box(box: np.ndarray, height: int, width: int) -> list[float]:
     """
     x0, y0, x1, y1 = (float(value) for value in box)
     return [x0 / width, y0 / height, (x1 - x0) / width, (y1 - y0) / height]
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 class Family:
@@ -428,7 +417,7 @@ class Family:
         Returns:
             The bank and the support images (their regions not scored yet), or None after a cancel.
         """
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         index = {name: number for number, name in enumerate(self.classes)}
         vectors: list[np.ndarray] = []
         labels: list[int] = []

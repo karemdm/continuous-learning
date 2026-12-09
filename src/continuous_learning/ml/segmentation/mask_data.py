@@ -92,7 +92,7 @@ def reference_masks(line: JsonObject) -> list[MaskReference]:
     """Read the pixels of the objects of a dataset view line.
 
     Args:
-        line: a line of ``ml.mask_data.view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
+        line: a line of ``view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
 
     Returns:
         One reference per object, in order.

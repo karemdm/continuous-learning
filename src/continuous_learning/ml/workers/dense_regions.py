@@ -24,13 +24,13 @@ same file. With a cache folder, a second learning on the same images only fits t
 is built only when an image is not in the cache.
 """
 
-import json
 import os
 import re
 import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _dense_head
 import _embedding
 import _mask_view
@@ -48,18 +48,6 @@ PATCH = 14  # the side of a DINOv2 patch in pixels (the default: DINOv3 has 16, 
 SELF_CHECK_CELLS = 4  # patches a side of the self-check image
 PATCH_NAME = re.compile(r"patch(\d+)")
 SELF_CHECK_CLASSES = ["a"]
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 class Family:
@@ -239,7 +227,7 @@ class Family:
             ValueError: when no patch of the support has a label.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1
             for line in lines

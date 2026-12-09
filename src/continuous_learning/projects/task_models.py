@@ -4,7 +4,6 @@ import re
 import unicodedata
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from continuous_learning.core.errors_jobs import (
     JobSizeInvalid,
@@ -318,15 +317,6 @@ def task_key(name: str) -> str:
         The name in NFC without case.
     """
     return unicodedata.normalize("NFC", name).casefold()
-
-
-def now_stamp() -> str:
-    """Give the current time for the files.
-
-    Returns:
-        The ISO time in UTC.
-    """
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(frozen=True)

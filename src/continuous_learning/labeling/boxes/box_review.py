@@ -39,7 +39,7 @@ and ``updated.unmarked`` keeps what it took off so the undo puts it back; reject
 
 import math
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
@@ -48,11 +48,16 @@ from continuous_learning.labeling.boxes.boxes import BOX, DIGITS, box_json, next
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
     CORRECT,
-    LIKELY,
     REJECT,
-    UNCERTAIN,
     UNDO,
     ReviewOp,
+)
+from continuous_learning.labeling.review import (
+    AnswerBlock,
+    restore_suggestion,
+    seen_origin,
+    suggestion_rank,
+    withdraw_rejection,
 )
 
 KIND = "box"
@@ -64,41 +69,9 @@ HUMAN = "human"
 BATCH = "batch"
 USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
-LEVEL_ORDER: dict[str, int] = {UNCERTAIN: 0, LIKELY: 1}
 MASK_IOU = 0.5  # a new suggestion that overlaps a rejected box of its class this much is left out
 CHECK = "check"  # the key of a suggested box that contradicts a "no object" mark of the image
 UNMARKED = "unmarked"  # the key of ``updated`` that keeps the marks an accepted check took off
-
-
-@dataclass(frozen=True)
-class BoxBlock:
-    """What a review of boxes reads and writes in the detection block of a label.
-
-    Attributes:
-        objects: the objects of the label (boxes and other kinds).
-        suggestions: the live suggestions.
-        rejected_suggestions: the suggestions a person refused.
-        absent: the classes marked "not here".
-        complete: the ``complete`` mark of the image.
-    """
-
-    objects: tuple[JsonObject, ...]
-    suggestions: tuple[JsonObject, ...]
-    rejected_suggestions: tuple[JsonObject, ...]
-    absent: tuple[str, ...] = ()
-    complete: bool = False
-
-
-def suggestion_rank(item: JsonObject) -> tuple[int, float]:
-    """Give the place of a suggested box among those of its image (lower first).
-
-    Args:
-        item: the suggestion.
-
-    Returns:
-        Uncertain before Likely (any other level last), then the higher score first.
-    """
-    return LEVEL_ORDER.get(str(item.get("level")), len(LEVEL_ORDER)), -float(item.get("score") or 0.0)
 
 
 def box_suggestions(
@@ -220,11 +193,7 @@ def origin_of(guess: JsonObject) -> JsonObject:
         box as the model made it, so Undo gives it back even when the person moved it before accepting.
     """
     return {
-        "model": guess.get("model"),
-        "run": guess.get("run"),
-        "level": guess.get("level"),
-        "class": guess.get("class"),
-        "score": guess.get("score"),
+        **seen_origin(guess),
         "bbox": list(guess["bbox"]) if isinstance(guess.get("bbox"), (list, tuple)) else None,
         "suggestion": guess.get("id"),
         **({CHECK: True} if guess.get(CHECK) else {}),
@@ -259,7 +228,7 @@ def moved_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
     )
 
 
-def live_guess(block: BoxBlock, suggestion_id: str, kinds: Collection[str]) -> JsonObject:
+def live_guess(block: AnswerBlock, suggestion_id: str, kinds: Collection[str]) -> JsonObject:
     """Give the live suggestion of one of these kinds with this id.
 
     Args:
@@ -280,8 +249,8 @@ def live_guess(block: BoxBlock, suggestion_id: str, kinds: Collection[str]) -> J
 
 
 def rejection(
-    block: BoxBlock, guess: JsonObject, suggestion_id: str, stamp: str
-) -> tuple[BoxBlock, JsonObject]:
+    block: AnswerBlock, guess: JsonObject, suggestion_id: str, stamp: str
+) -> tuple[AnswerBlock, JsonObject]:
     """Reject a suggestion: it leaves the live ones and joins the rejected ones.
 
     Args:
@@ -300,8 +269,8 @@ def rejection(
 
 
 def review_boxes(
-    block: BoxBlock, op: ReviewOp, batch: bool, stamp: str, use_as_example: bool = False
-) -> tuple[BoxBlock, JsonObject]:
+    block: AnswerBlock, op: ReviewOp, batch: bool, stamp: str, use_as_example: bool = False
+) -> tuple[AnswerBlock, JsonObject]:
     """Answer one suggested box: accept it, correct its class or reject it.
 
     Args:
@@ -369,8 +338,8 @@ def review_boxes(
 
 
 def review_many(
-    block: BoxBlock, ops: Sequence[ReviewOp], batch: bool, stamp: str, use_as_example: bool = False
-) -> tuple[BoxBlock, JsonObject]:
+    block: AnswerBlock, ops: Sequence[ReviewOp], batch: bool, stamp: str, use_as_example: bool = False
+) -> tuple[AnswerBlock, JsonObject]:
     """Answer several suggested boxes of one image in one write ("Accept Likely in this image").
 
     Every answer is the same action on a different suggestion; the answers are applied in order, so the
@@ -411,7 +380,7 @@ def review_many(
     return block, updated
 
 
-def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
+def undo_one(block: AnswerBlock, via: str, unit: str) -> AnswerBlock:
     """Take back one answer to a suggested box: the box it added goes, or the rejection is withdrawn.
 
     Args:
@@ -426,13 +395,7 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
         NothingToUndo: if the box the answer added was changed or removed since, or the rejection is gone.
     """
     if via == REJECT:
-        back = next((item for item in reversed(block.rejected_suggestions) if item.get("id") == unit), None)
-        if back is None:
-            raise NothingToUndo(unit)
-        restored = {key: value for key, value in back.items() if key != "rejected_at"}
-        rejected = tuple(item for item in block.rejected_suggestions if item is not back)
-        suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-        return replace(block, suggestions=suggestions, rejected_suggestions=rejected)
+        return withdraw_rejection(block, unit)
     made = next(
         (
             item
@@ -458,12 +421,10 @@ def undo_one(block: BoxBlock, via: str, unit: str) -> BoxBlock:
         "run": origin.get("run"),
         **({CHECK: True} if origin.get(CHECK) else {}),
     }
-    objects = tuple(item for item in block.objects if item is not made)
-    suggestions = tuple(sorted((*block.suggestions, restored), key=suggestion_rank))
-    return replace(block, objects=objects, suggestions=suggestions)
+    return restore_suggestion(block, restored, [item for item in block.objects if item is not made])
 
 
-def undo_boxes(block: BoxBlock, updated: JsonObject | None, stamp: str) -> tuple[BoxBlock, JsonObject]:
+def undo_boxes(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tuple[AnswerBlock, JsonObject]:
     """Take back the last answer to a suggested box (or to several at once): they are pending review again.
 
     Args:

@@ -1,15 +1,11 @@
 import numpy as np
 
 from continuous_learning.ml.workers import _matching as matching
+from continuous_learning.ml.workers._common import normalise
 
 
 def unit(*values):
-    return matching.normalise(np.asarray([values], dtype=np.float32))[0]
-
-
-def test_normalise_scales_rows_and_keeps_a_zero_row():
-    found = matching.normalise(np.asarray([[3.0, 4.0], [0.0, 0.0]]))
-    assert np.allclose(found, [[0.6, 0.8], [0.0, 0.0]])
+    return normalise(np.asarray([values], dtype=np.float32))[0]
 
 
 def test_mask_weights_give_the_covered_share_of_each_patch():

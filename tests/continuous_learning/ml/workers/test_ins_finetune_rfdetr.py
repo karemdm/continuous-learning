@@ -15,6 +15,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_instances
+from continuous_learning.ml.workers._common import read_lines
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent
@@ -170,7 +171,7 @@ def test_a_mask_that_cannot_be_read_skips_its_image_and_a_batch_of_none_trains_n
 
 def test_the_truth_is_painted_on_the_grid_and_flipped_with_the_image(tmp_path):
     family = worker.Family(spec_of(tmp_path))
-    line = worker.det_finetune.read_lines(Path(family.inputs["dataset"]))[0]
+    line = read_lines(Path(family.inputs["dataset"]))[0]
     masks, labels = family.truth_of(line)
     assert masks.shape == (1, worker.FAKE_GRID, worker.FAKE_GRID) and labels.tolist() == [0]
     flipped, _ = family.truth_of(line, mirror=True)
@@ -230,7 +231,7 @@ def test_the_self_check_passes_on_the_stand_in():
 
 def test_the_row_examples_are_the_first_readable_training_images(tmp_path):
     family = worker.Family(spec_of(tmp_path))
-    samples = family.samples(worker.det_finetune.read_lines(Path(family.inputs["dataset"])))
+    samples = family.samples(read_lines(Path(family.inputs["dataset"])))
     Path(samples[0][0]["path"]).unlink()
     empty = ({"w": WIDTH, "h": HEIGHT, "path": "none.png", "objects": []}, [])
     examples = family.row_examples([*samples, empty] * 5)

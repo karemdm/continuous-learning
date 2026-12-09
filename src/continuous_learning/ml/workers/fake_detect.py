@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import numpy as np
 
 WEIGHTS_FILE = "weights/fake.json"
@@ -34,18 +35,6 @@ JITTER = 0.05  # how far a predicted centre moves from the mean, relative to the
 COPY_SHIFT = 0.01  # the near copy of a box (for NMS) is moved by this much
 COPY_SCORE = 0.9  # and keeps this share of the score
 MIN_SIDE = 0.02
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 def mean_boxes(lines: list[dict[str, Any]], classes: list[str]) -> dict[str, dict[str, Any]]:
@@ -153,7 +142,7 @@ class Family:
             when the job was cancelled.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         model = mean_boxes(lines, self.classes)
         weights = self.out_dir / WEIGHTS_FILE
         weights.parent.mkdir(parents=True, exist_ok=True)

@@ -31,8 +31,8 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params, publ
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
-from continuous_learning.core.workspace import Workspace, now_iso
+from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
+from continuous_learning.core.workspace import Workspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -341,7 +341,7 @@ class Scheduler:
             raise ValueError(f"unknown lane {lane}")
         with self._cond:
             number = self.workspace.next_id(JOB_COUNTER)
-            job = Job(f"j{number:04d}", kind, lane, project, QUEUED, now_iso(), dict(params or {}))
+            job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = None if lane == LIGHT else lane
             self._entries[job.id] = _Entry(job, run, cleanup)
             if self._started and not self._stopping:
@@ -468,7 +468,7 @@ class Scheduler:
                 entry.cancel_requested = True
             else:
                 entry.job.state = CANCELLED
-                entry.job.finished = now_iso()
+                entry.job.finished = utc_now()
                 cleanup, entry.cleanup = entry.cleanup, None
                 self._prune()
                 self._save()
@@ -602,7 +602,7 @@ class Scheduler:
             LOGGER.warning("queue.json is damaged; moved aside as %s", DAMAGED_FILE)
             replace_file(self._path, self._path.with_name(DAMAGED_FILE))
             return
-        finished = now_iso()
+        finished = utc_now()
         changed = False
         for job in jobs:
             if job.state in ACTIVE_STATES:
@@ -660,7 +660,7 @@ class Scheduler:
                 for entry in self._entries.values():
                     if entry.job.state == QUEUED and entry.job.lane == lane:
                         entry.job.state = RUNNING
-                        entry.job.started = now_iso()
+                        entry.job.started = utc_now()
                         entry.started_at = self._clock()
                         self._save()
                         self._cond.notify_all()
@@ -688,7 +688,7 @@ class Scheduler:
         self._clean(entry.cleanup)
         with self._cond:
             job = entry.job
-            job.finished = now_iso()
+            job.finished = utc_now()
             job.result = result
             if code is not None:
                 job.state, job.error_code, job.error_params = FAILED, code, params

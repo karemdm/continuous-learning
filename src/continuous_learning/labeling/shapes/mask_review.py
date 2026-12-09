@@ -15,7 +15,7 @@ in the JSON::
 
 ``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, never shown as a
 number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level
-(``box_review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
+(``review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
 class and by ``MASK_IOU`` or more, is left out until the rejection is forgotten.
 """
 
@@ -27,7 +27,8 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.box_review import SUGGESTION_PREFIX, suggestion_rank
+from continuous_learning.labeling.boxes.box_review import SUGGESTION_PREFIX
+from continuous_learning.labeling.review import suggestion_rank
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
 from continuous_learning.labeling.shapes.mask_pixels import (

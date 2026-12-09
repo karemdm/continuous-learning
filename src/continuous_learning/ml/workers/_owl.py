@@ -25,6 +25,7 @@ import importlib
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _matching
 import numpy as np
@@ -154,7 +155,7 @@ class FakeOwl:
         return {
             "boxes": relative_boxes(np.asarray(centres, dtype=np.float32), height, width),
             "objectness": np.asarray(objectness, dtype=np.float32),
-            "vectors": _matching.normalise(np.asarray(vectors, dtype=np.float32)),
+            "vectors": _common.normalise(np.asarray(vectors, dtype=np.float32)),
         }
 
 

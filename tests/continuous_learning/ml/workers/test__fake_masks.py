@@ -1,5 +1,3 @@
-import json
-
 import numpy as np
 import pytest
 from PIL import Image
@@ -10,7 +8,6 @@ from continuous_learning.ml.workers._fake_masks import (
     image_rng,
     image_size,
     learn,
-    read_lines,
 )
 
 
@@ -56,12 +53,6 @@ def test_the_size_of_an_image_comes_from_its_bytes(tmp_path):
     Image.fromarray(np.zeros((7, 9, 3), dtype=np.uint8)).save(path)
     assert image_size(path.read_bytes()) == (9, 7)
     assert image_size(b"not an image") is None
-
-
-def test_read_lines_skips_blank_lines(tmp_path):
-    path = tmp_path / "x.jsonl"
-    path.write_text(json.dumps({"a": 1}) + "\n\n" + json.dumps({"a": 2}) + "\n", encoding="utf-8")
-    assert read_lines(path) == [{"a": 1}, {"a": 2}]
 
 
 def test_a_subclass_must_say_how_it_writes_an_image(tmp_path):

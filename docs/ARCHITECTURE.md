@@ -1174,7 +1174,12 @@ i18n/pt.json en.json   (in the package root, not under web/)
   modules of functions over one state object (`box-state.js`, `box-open.js`, `box-build.js`, `box-hooks.js`,
   `box-paint.js`, `box-strip.js`, `box-marks.js`, `box-answers.js`, `box-data.js`, `box-nav.js`, `box-shortcuts.js`). It keeps the same workspace (queue, rail, canvas,
   tabs) and adds `boxes/box-editor.js` (draws the boxes in the `labels` layer of the canvas and handles pointer and
-  keyboard editing), `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
+  keyboard editing; a state object `s` that the functions of `box-editor-state.js`, `box-editor-view.js`,
+  `box-editor-api.js` and `box-editor-pointer.js` share, the pure geometry in `box-geometry.js`), `box-review.js` (the
+  review of suggested boxes in the `suggestions` layer, the same way: `box-review-state.js`, `box-review-view.js`,
+  `box-review-answers.js`, `box-review-drag.js` and `box-review-api.js`), `boxes-dialog.js` (the import dialogs for
+  boxes, polygons and masks, with `boxes-dialog-parts.js`, `boxes-dialog-source.js` and `boxes-dialog-preview.js`),
+  `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
   `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab). A
   segmentation type opens the same box screen with `shapes/polygon-editor.js` in place of `boxes/box-editor.js` (the same
   interface, plus drawing, holes and vertices; the editor is a state object `s` that the functions of

@@ -41,8 +41,7 @@ from PIL import Image
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import FolderNotFound
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.masks import find_pairs
 from continuous_learning.ml.catalog.components import Components, check_installed
@@ -320,7 +319,7 @@ def run_bench(
         "peak_ram_mb": round(peak / MIB),
         "python": str(outcome.hello.get("python", "")),
         "machine": platform.machine(),
-        "at": now_iso(),
+        "at": utc_now(),
     }
     record(workspace_root, f"{component.id}:{extractor.variant.id}:{resolved}", result)
     return result
@@ -428,7 +427,7 @@ def run_family_bench(
         "peak_ram_mb": round(peak / MIB),
         "python": str(outcome.hello.get("python", "")),
         "machine": platform.machine(),
-        "at": now_iso(),
+        "at": utc_now(),
     }
     record(workspace_root, f"{choice.family.id}:{variant}:{choice.device}", result)
     return result
@@ -641,7 +640,7 @@ def run_interactive_bench(
         "peak_ram_mb": round(peak / MIB),
         "python": str(encoded.hello.get("python", "")),
         "machine": platform.machine(),
-        "at": now_iso(),
+        "at": utc_now(),
     }
     record(workspace_root, f"{family}:{choice.variant.id}:{resolved}", result)
     return result

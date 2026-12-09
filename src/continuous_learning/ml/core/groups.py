@@ -33,8 +33,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import read_json, utc_now, write_json
 
 FORMAT_VERSION = 1
 GROUPS_FILE = "groups.json"
@@ -148,7 +147,7 @@ def save_groups(
     Returns:
         The groups written.
     """
-    groups = Groups(extractor_fp, float(threshold), now_iso(), dict(sorted(by_image.items())))
+    groups = Groups(extractor_fp, float(threshold), utc_now(), dict(sorted(by_image.items())))
     write_json(
         project_dir / GROUPS_FILE,
         {

@@ -9,8 +9,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
-from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import cache_name, file_masks
@@ -139,7 +138,7 @@ class LabelStore:
                 emptied = LabelRecord(
                     image_id,
                     current.rev + 1,
-                    updated={"by": HUMAN, "at": now_iso()},
+                    updated={"by": HUMAN, "at": utc_now()},
                     annotation_type=annotation_type,
                 )
                 self._store(project_id, stored.with_record(emptied), annotation_type)

@@ -15,6 +15,7 @@ from PIL import Image
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
+from continuous_learning.ml.workers._common import read_lines
 from continuous_learning.ml.workers._protocol import Session
 
 WORKERS = Path(RUN_SCRIPT).parent
@@ -160,7 +161,7 @@ class RecordingEngine(worker.FakeEngine):
 
 def test_the_row_examples_are_the_first_readable_training_images_with_their_centre_boxes(tmp_path):
     family = worker.Family(spec_of(tmp_path))
-    samples = family.samples(worker.read_lines(Path(family.inputs["dataset"])))
+    samples = family.samples(read_lines(Path(family.inputs["dataset"])))
     Path(samples[0][0]["path"]).unlink()  # unreadable: skipped
     samples.append(
         ({"path": str(tmp_path / "none.png")}, np.zeros((0, 4), np.float32), np.zeros(0, np.int64))

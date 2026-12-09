@@ -4,8 +4,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from continuous_learning import __version__
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.export.export_plan import (
     BOX_FILES,
     CSV_FILE,
@@ -63,7 +62,7 @@ def build_manifest(
             for task in plan.tasks
         ],
         "app_version": __version__,
-        "exported": now_iso(),
+        "exported": utc_now(),
         "files": {
             "images": IMAGES_FOLDER,
             "masks": MASKS_FOLDER if plan.options.include_masks else None,

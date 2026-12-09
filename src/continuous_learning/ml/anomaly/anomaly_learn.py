@@ -48,8 +48,7 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
@@ -231,7 +230,7 @@ def anomaly_run(annotation_type: str, choice: AnomalyChoice, support: int, origi
         "params": choice.params,
         "state": RUNNING,
         "step": READING,
-        "started": now_iso(),
+        "started": utc_now(),
         "support": {"images": support},
         "model": None,
     }
@@ -321,14 +320,14 @@ def run_learn(
             images, labels, python, project_id, annotation_type, choice, limits, context, consent, log, folder
         )
     except AppError as error:
-        log.write(state=FAILED, finished=now_iso(), error=error.code)
+        log.write(state=FAILED, finished=utc_now(), error=error.code)
         raise
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     if result["cancelled"]:
-        log.write(state=CANCELLED, finished=now_iso())
+        log.write(state=CANCELLED, finished=utc_now())
     else:
-        log.write(state=DONE, finished=now_iso(), model=result["model"])
+        log.write(state=DONE, finished=utc_now(), model=result["model"])
     return result
 
 
@@ -465,7 +464,7 @@ def learn_steps(
         "family": choice.family.id,
         "family_version": choice.family.version,
         "approach": choice.family.approach,
-        "created": now_iso(),
+        "created": utc_now(),
         "job": context.job_id,
         "variant": choice.variant["id"],
         "params": choice.params,

@@ -35,8 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.ml.versions.models import (
     card_path,
     list_cards,
@@ -248,7 +247,7 @@ def record_reference_look(project_dir: Path, number: int) -> str:
     path = version_dir(project_dir, number) / LOOKED_FILE
     if path.is_file():
         return str(read_json(path, FORMAT_VERSION).get("errors", ""))
-    when = now_iso()
+    when = utc_now()
     write_json(path, {"format_version": FORMAT_VERSION, "errors": when})
     return when
 

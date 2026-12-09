@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.ml.workers import _embedding
+from continuous_learning.ml.workers._common import normalise
 from continuous_learning.ml.workers._protocol import Session
 
 MEAN = [0.5, 0.5, 0.5]
@@ -17,7 +18,7 @@ def lines(out):
 
 
 def encode(batch):
-    return _embedding.normalise(batch.reshape(batch.shape[0], -1)[:, :6] + 1.0)
+    return normalise(batch.reshape(batch.shape[0], -1)[:, :6] + 1.0)
 
 
 def prepare(path):
@@ -43,11 +44,6 @@ def test_preprocess_squashes_to_a_normalised_square(tmp_path, make_image):
     assert data.shape == (3, 14, 14) and data.dtype == np.float32
     white = Image.new("RGB", (5, 9), (255, 255, 255))
     assert np.allclose(_embedding.preprocess(white, 14, MEAN, STD, "bicubic"), 2.0)
-
-
-def test_normalise_keeps_zero_rows_at_zero():
-    result = _embedding.normalise(np.array([[3.0, 4.0], [0.0, 0.0]]))
-    assert np.allclose(result, [[0.6, 0.8], [0.0, 0.0]]) and result.dtype == np.float32
 
 
 def test_the_writer_cuts_segments_and_announces_them(tmp_path):
@@ -128,7 +124,7 @@ def test_the_mean_over_the_views_does_not_depend_on_the_orientation():
     batch = rng.normal(size=(3, 3, 8, 8)).astype(np.float32)
 
     def corner_encoder(images):  # not rotation invariant: it only looks at the top left corner
-        return _embedding.normalise(images[:, :, :2, :2].reshape(len(images), -1))
+        return normalise(images[:, :, :2, :2].reshape(len(images), -1))
 
     plain = _embedding.encode_views(corner_encoder, batch, 1)
     np.testing.assert_allclose(plain, corner_encoder(batch))

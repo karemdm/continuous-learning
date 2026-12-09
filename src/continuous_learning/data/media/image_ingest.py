@@ -13,8 +13,7 @@ from typing import BinaryIO
 
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, ProjectBusy
-from continuous_learning.core.storage import replace_file
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import replace_file, utc_now
 from continuous_learning.data.media.image_collect import (
     batch_size,
     clean_upload_name,
@@ -340,7 +339,7 @@ class ImageIngest(ImageStore):
             bytes=size,
             width=info.width,
             height=info.height,
-            added=now_iso(),
+            added=utc_now(),
             group=candidate.group,
         )
         run.report.added.append(Added(image_id, candidate.name))

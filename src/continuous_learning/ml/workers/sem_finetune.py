@@ -42,6 +42,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import _common
 import _embedding
 import _mask_view
 import _unet
@@ -60,18 +61,6 @@ OVERLAP = 4  # tiles slide by this many parts of the side minus one
 ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
 MIN_STEPS = 60  # optimiser steps a training makes at least: a small project still gets a real fit
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 def planned_epochs(asked: int, images: int, batch_size: int, min_steps: int) -> tuple[int, int]:
@@ -574,7 +563,8 @@ class Family:
         given = self.inputs.get("validation_dataset")
         if not given or not Path(str(given)).is_file():
             return []
-        return read_lines(Path(str(given)))
+        lines: list[dict[str, Any]] = _common.read_lines(Path(str(given)))
+        return lines
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Fine-tune, keep the best epoch on the validation images, write the weights and the predictions.
@@ -587,7 +577,7 @@ class Family:
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         check = self.validation_lines()
         objects = sum(
             1

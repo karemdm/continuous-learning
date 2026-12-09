@@ -3,8 +3,8 @@ import pytest
 
 from continuous_learning.core.errors_labels import AbsentHasShapes, InvalidRequest, ShapeDegenerate
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
-from continuous_learning.labeling.boxes.box_review import BoxBlock
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.review import AnswerBlock
 from continuous_learning.labeling.shapes.mask_answer import (
     PARTS_MAX,
     pieces_of,
@@ -39,7 +39,7 @@ def suggestion(number, kind="mask", class_id="c1", level="likely", score=0.5):
 
 
 def block(*suggestions, absent=()):
-    return BoxBlock((), tuple(suggestions), (), tuple(absent), False)
+    return AnswerBlock((), tuple(suggestions), (), tuple(absent), False)
 
 
 def read(item):
@@ -59,7 +59,7 @@ def test_a_mask_nobody_edited_keeps_the_file_of_the_suggestion_and_writes_none()
 
 
 def test_the_ids_of_new_objects_follow_the_ones_the_label_has():
-    current = BoxBlock(({"id": "o1", "kind": "box"}, {"id": "o4", "kind": "mask"}), (suggestion(1),), ())
+    current = AnswerBlock(({"id": "o1", "kind": "box"}, {"id": "o4", "kind": "mask"}), (suggestion(1),), ())
     result = answer(current, ReviewOp("s1", "accept"))
     assert [item["id"] for item in result.block.objects][-1] == "o5"
 

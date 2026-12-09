@@ -10,8 +10,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import AbsentHasShapes, InvalidRequest, NoReference
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.workspace import now_iso
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.classes.constants import HUMAN, IMPORT, LABELED, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import clean_source, ensure_shape_type
 from continuous_learning.labeling.classes.label_index import (
@@ -295,7 +294,7 @@ class ShapeLabels(LabelStore):
         if record is None:
             raise ImageNotFound(image_id)
         stored, current = self._checked(project_id, image_id, annotation_type, rev)
-        stamp = now_iso()
+        stamp = utc_now()
         merged = merge_shapes(current.objects, shapes, image_id, record.width, record.height, stamp)
         drawn = {str(item.get("class")) for item in merged.objects if item.get("kind") in SHAPE_KINDS}
         for class_id in wanted_absent:
@@ -401,7 +400,7 @@ class ShapeLabels(LabelStore):
         reference = current.reference
         if reference is None or current.state == LABELED:
             raise NoReference(stored.image_id)
-        stamp = now_iso()
+        stamp = utc_now()
         others = tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS)
         changed = replace(
             current,

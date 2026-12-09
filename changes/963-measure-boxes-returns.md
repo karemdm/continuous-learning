@@ -1,0 +1,1 @@
+- Internal: the properties of the box measure protocols document what they return (#963).

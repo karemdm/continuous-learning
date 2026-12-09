@@ -16,11 +16,11 @@ view, masks as PNG paths, polygons also read), ``inputs.validation`` and ``input
 The probabilities are written on a grid of ``GRID`` x ``GRID`` cells, which the core stretches to the image.
 """
 
-import json
 import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _mask_view
 import _seggpt
@@ -38,18 +38,6 @@ THRESHOLD = 0.5
 MAX_CANDIDATES = 300  # support images kept in memory per class while the prompts are chosen
 
 Prompts = dict[int, list[tuple[np.ndarray, np.ndarray]]]
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 class Family:
@@ -168,7 +156,7 @@ class Family:
             ValueError: when no support image has a mask of any class.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1
             for line in lines

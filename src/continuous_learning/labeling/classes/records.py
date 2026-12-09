@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field, replace
 
-from continuous_learning.core.storage import JsonObject, Migration
+from continuous_learning.core.storage import JsonObject, Migration, identity_migration
 from continuous_learning.labeling.boxes.boxes import (
     box_counts,
 )
@@ -484,16 +484,4 @@ class LabelFile:
         return cls(image_id, records)
 
 
-def same_shape(data: JsonObject) -> JsonObject:
-    """Bring a label file of format 1 to format 2: format 2 only adds the optional ``types``.
-
-    Args:
-        data: the content of format 1.
-
-    Returns:
-        The same content.
-    """
-    return data
-
-
-MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: same_shape}
+MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: identity_migration}

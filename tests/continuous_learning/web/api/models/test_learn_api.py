@@ -24,7 +24,7 @@ TYPE = "types/classification"
 ANOMALY_TYPE = "types/anomaly"
 
 
-FAKE_ANOMALY = Path(__file__).parents[2] / "ml" / "fake_anomaly.py"
+FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
 
 
 class WithoutTimm:
