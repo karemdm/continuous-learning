@@ -182,3 +182,30 @@ def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_sam
     data["params"]["method"] = "lora"
     code, lines = run(python, tmp_path, data)
     assert code == 0 and lines[-1]["result"]["ok"] is True
+
+
+@pytest.mark.gpu
+def test_on_a_gpu_fine_tuning_trains_and_its_weights_answer_the_same_on_the_cpu(cuda_python, tmp_path):
+    if not has(cuda_python, "torch, timm"):
+        pytest.skip("the ML Python has no torch or timm")
+    items = images(tmp_path)
+    inputs = {
+        "classes": ["blue", "red"],
+        "train": items[:8],
+        "validation": items[8:],
+        "predict": [{"id": item["id"], "path": item["path"]} for item in items],
+    }
+    model = "efficientnet_b0"
+    data = spec(FINETUNE, model, "fit", inputs, 64)
+    data["device"] = "cuda:0"
+    code, lines = run(cuda_python, tmp_path, data)
+    assert code == 0, lines[-1]
+    assert lines[-1]["result"]["trained"] is True and lines[-1]["result"]["device"] == "cuda:0"
+    fitted = np.load(tmp_path / "out" / "scores.npy")
+    weights = tmp_path / "out" / "weights" / "model.pt"
+    again = {"classes": ["blue", "red"], "weights": str(weights), "predict": inputs["predict"]}
+    (tmp_path / "out" / "scores.npy").unlink()
+    code, lines = run(cuda_python, tmp_path, spec(FINETUNE, model, "predict", again, 64))
+    assert code == 0, lines[-1]  # the weights saved on the GPU load on the CPU
+    assert lines[-1]["result"]["device"] == "cpu"
+    assert np.allclose(np.load(tmp_path / "out" / "scores.npy"), fitted, atol=1e-3)
