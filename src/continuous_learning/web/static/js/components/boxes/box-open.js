@@ -9,7 +9,8 @@ import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { formatScope, parseScope, scopeExists, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
-import { readReview, readSummary, segmentFilter, showEmpty } from "./box-data.js";
+import { segmentFilter } from "../review-scope.js";
+import { readReview, readSummary, showEmpty } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
 
 /**

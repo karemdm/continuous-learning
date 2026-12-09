@@ -4,11 +4,10 @@
  */
 
 import { api, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
-import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
+import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
@@ -178,13 +177,12 @@ function askConflict(s, image, wanted, current) {
     key = "ui.label.conflict.body_cleared";
   }
   const overwrite = wanted === null ? t("ui.label.conflict.overwrite_clear") : t("ui.label.conflict.overwrite", { name: mine });
-  openDialog({
+  openConflict({
     title: t("ui.label.conflict.title"),
-    body: el("div", { class: "form" }, el("p", { text: t(key, { mine: mine ?? "", theirs: theirs ?? "" }) }), el("p", { class: "muted", text: t("ui.label.conflict.hint") })),
-    actions: [
-      { label: theirs === null ? t("ui.label.conflict.keep_none") : t("ui.label.conflict.keep", { name: theirs }), kind: "secondary" },
-      { label: overwrite, kind: "primary", onClick: () => commit(s, image, wanted, false) },
-    ],
+    text: t(key, { mine: mine ?? "", theirs: theirs ?? "" }),
+    keepTheirs: theirs === null ? t("ui.label.conflict.keep_none") : t("ui.label.conflict.keep", { name: theirs }),
+    keepMine: overwrite,
+    onKeepMine: () => commit(s, image, wanted, false),
   });
 }
 
