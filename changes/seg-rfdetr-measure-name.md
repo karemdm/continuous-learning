@@ -1,0 +1,1 @@
+- The chart of an RF-DETR segmentation run names its measure mask AP50, not box mAP50.

@@ -2185,6 +2185,16 @@ def test_the_chart_puts_the_first_epoch_on_the_left_the_last_on_the_right_and_hi
 
 
 @needs_node
+def test_the_map50_of_a_segmentation_run_is_named_mask_ap50():
+    rows = "[{epoch: 1, val_map50: 0.2}]"
+    expression = (
+        f"[metricOf({rows}, 'segmentation').title, metricOf({rows}, 'detection').title, metricOf({rows}).key]"
+    )
+    titles = node_json(("components", "run-chart.js"), "metricOf", expression)
+    assert titles == ["ui.models.chart.mask_ap", "ui.models.chart.box_map", "val_map50"]
+
+
+@needs_node
 def test_the_chart_follows_the_measure_of_the_run_and_the_best_epoch_is_of_that_measure():
     names = "metricOf"
     expression = (
@@ -2207,7 +2217,7 @@ def test_the_chart_follows_the_measure_of_the_run_and_the_best_epoch_is_of_that_
     chart = read_static("js", "components", "run-chart.js")
     assert "row[metric.key]" in chart and "text: t(metric.title)" in chart
     assert "bestEpoch(history, metric.key)" in read_static("js", "components", "run-detail.js")
-    assert "metricOf(run.history).key" in read_static("js", "components", "run-list.js")
+    assert "metricOf(run.history, run.type).key" in read_static("js", "components", "run-list.js")
     for language in ("en", "pt"):
         words = texts(language)
         for key in ("miou", "mask_ap", "box_map"):
