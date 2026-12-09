@@ -19,7 +19,8 @@ import pytest
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
-from continuous_learning.ml.embeddings.heads import fit, head_arrays
+from continuous_learning.ml.embeddings.head_fit import fit
+from continuous_learning.ml.embeddings.heads import head_arrays
 from continuous_learning.ml.workers import _embedding
 
 

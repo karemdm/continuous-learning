@@ -11,7 +11,7 @@ fitted in the server) and does:
    queues this one when it finishes; otherwise this job is queued at once.
 2. **Support.** The examples are the labels a person made, corrected or confirmed (``Labels.support``): never
    a reference label, never a guess of a model.
-3. **Head.** ``heads.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
+3. **Head.** ``head_fit.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
    "not enough data" below the floor (``ml/measure/measure.py``).
@@ -63,6 +63,7 @@ from continuous_learning.ml.embeddings.embed import (
     submit_embed,
 )
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import (
     DONT_KNOW,
     HEAD_AUTO,
@@ -71,7 +72,6 @@ from continuous_learning.ml.embeddings.heads import (
     MIN_PER_CLASS,
     Model,
     Predictions,
-    fit,
     head_arrays,
 )
 from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
