@@ -1144,6 +1144,8 @@
   "ui.learn.result.start": "Model m{model}: learned from {examples} examples ({head})",
   "ui.learn.result.measured": "; measured on {n} images kept to measure: accuracy {accuracy} ({low}–{high}), macro-F1 {f1} ({f1_low}–{f1_high}).",
   "ui.learn.result.measured_auroc": "; measured on {n} images kept to measure: image AUROC {auroc} ({low}–{high}).",
+  "ui.learn.result.measured_mask_map": "; measured on {n} images kept to measure: mask mAP50 {map50} ({low}–{high}).",
+  "ui.learn.result.measured_miou": "; measured on {n} images kept to measure: mIoU {miou} ({low}–{high}).",
   "ui.learn.result.not_enough": "; not enough data to measure ({n} images kept to measure; at least {floor} per class are needed).",
   "ui.learn.result.none": "; no images kept to measure.",
   "ui.learn.head.prototype": "prototype",

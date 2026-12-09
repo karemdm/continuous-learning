@@ -4831,6 +4831,19 @@ def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_regio
         assert key in sam + screen
 
 
+def test_the_learn_line_names_the_measure_of_segmentation_models():
+    learn = read_static("js", "components", "learn-panel.js")
+    assert 'map50: "ui.learn.result.measured_mask_map"' in learn
+    assert 'miou: "ui.learn.result.measured_miou"' in learn
+    assert 'typeof measure.n === "object" ? measure.n.images : measure.n' in learn
+    texts = {
+        lang: json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for lang in ("pt", "en")
+    }
+    assert "mAP50" in texts["pt"]["ui.learn.result.measured_mask_map"]
+    assert "mIoU" in texts["en"]["ui.learn.result.measured_miou"]
+
+
 def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
     learn = read_static("js", "components", "learn-panel.js")
     assert (
