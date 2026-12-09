@@ -8,7 +8,8 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.formats import box_formats, shape_formats
+from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.data.media.images import Images

@@ -1,4 +1,4 @@
-"""Tests of export.export_files."""
+"""Tests of export.files."""
 
 import tempfile
 from pathlib import Path
@@ -13,7 +13,7 @@ from continuous_learning.core.errors_data import (
     FolderNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.export.export_files import check_export_folder
+from continuous_learning.data.export.files import check_export_folder
 
 
 @pytest.fixture

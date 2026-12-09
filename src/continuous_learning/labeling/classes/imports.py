@@ -6,7 +6,7 @@ from dataclasses import replace
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import NoReference
 from continuous_learning.core.storage import utc_now
-from continuous_learning.labeling.boxes.box_labels import BoxLabels
+from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
     HUMAN,
@@ -22,7 +22,7 @@ from continuous_learning.labeling.classes.edits import ClassEdits
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, ReferenceLabel, stamp_of
 from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport, ImportedLabel
-from continuous_learning.labeling.shapes.shape_labels import ShapeLabels
+from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 

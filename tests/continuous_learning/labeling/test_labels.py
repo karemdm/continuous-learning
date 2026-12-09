@@ -1,8 +1,8 @@
-from continuous_learning.labeling.boxes.box_answers import BoxAnswers
+from continuous_learning.labeling.boxes.answers import BoxAnswers
 from continuous_learning.labeling.classes.queries import LabelQueries
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes.shape_answers import ShapeAnswers
+from continuous_learning.labeling.shapes.answers import ShapeAnswers
 
 
 def test_labels_has_the_methods_of_every_part():

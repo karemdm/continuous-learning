@@ -41,15 +41,19 @@
 
 | Package | What it holds |
 |---|---|
-| `core/` | `config`, `errors`, `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
-| `projects/` | `projects`, `classes`, `annotation_types`, `tasks` |
-| `data/` | `images`, `thumbnails`, `masks`, `dataset_export` |
-| `data/importing/` | `jobs` (the `import_images` job), `labeled_import`, `labeled_folder`, `labeled_csv`, `reference_split` |
-| `labeling/` | `labels`, `label_index` |
-| `ml/` | embeddings, heads, learning, device probe, families and components, and `workers/` (the only code that imports torch) |
-| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one router per resource), `templates/`, `static/` |
+| `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
+| `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`) |
+| `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
+| `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
+| `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`); `workers/` (the only code that imports torch) |
+| `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one folder per area: `images`, `imports`, `labels`, `models`, `projects`, `system`), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
-| top level | `cli.py` and `__main__.py` |
+| top level | `cli.py`, `paths.py` and `__main__.py` |
+
+A module inside a package does not repeat the name of the package (`ml/anomaly/learn.py`, not
+`ml/anomaly/anomaly_learn.py`); a prefix stays where it names something narrower than the package
+(`data/importing/detection/box_coco.py`, `labeling/shapes/mask_review.py`).
 
 Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
 uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats

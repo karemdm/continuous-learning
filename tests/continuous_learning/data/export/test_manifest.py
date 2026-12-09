@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from continuous_learning.data.export.export_manifest import objects_key
+from continuous_learning.data.export.manifest import objects_key
 
 
 def plan_of(annotation_type):

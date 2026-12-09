@@ -2,7 +2,7 @@ import pytest
 
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
-from continuous_learning.labeling.boxes.box_review import (
+from continuous_learning.labeling.boxes.review import (
     box_iou,
     box_suggestions,
     checked_by,

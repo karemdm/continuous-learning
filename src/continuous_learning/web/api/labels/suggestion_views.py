@@ -6,7 +6,7 @@ from typing import Any
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.box_review import standing_rejections
+from continuous_learning.labeling.boxes.review import standing_rejections
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
     SHAPE_TYPES,

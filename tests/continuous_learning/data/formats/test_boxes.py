@@ -1,7 +1,7 @@
 import json
 from xml.etree import ElementTree
 
-from continuous_learning.data.formats.box_formats import (
+from continuous_learning.data.formats.boxes import (
     BoxImage,
     coco_text,
     cvat_text,

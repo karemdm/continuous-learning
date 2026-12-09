@@ -14,12 +14,12 @@ from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export import dataset_export as module
-from continuous_learning.data.export import export_files
+from continuous_learning.data.export import files as export_files
 from continuous_learning.data.export.dataset_export import submit_export
-from continuous_learning.data.export.export_plan import (
+from continuous_learning.data.export.plan import (
     ExportOptions,
 )
-from continuous_learning.data.formats import box_formats
+from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.classification.labeled_csv import scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
