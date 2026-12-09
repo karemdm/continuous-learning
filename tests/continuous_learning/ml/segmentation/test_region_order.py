@@ -4,7 +4,7 @@ import pytest
 from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.embeddings.ranking import UNSURE
-from continuous_learning.ml.region_order import region_order, uncertainty
+from continuous_learning.ml.segmentation.region_order import region_order, uncertainty
 
 
 def write_probs(folder, image_id, value, classes=("a", "b")):

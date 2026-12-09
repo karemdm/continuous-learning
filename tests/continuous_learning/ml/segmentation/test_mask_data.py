@@ -3,7 +3,12 @@ import io
 import numpy as np
 from PIL import Image
 
-from continuous_learning.ml.mask_data import RASTER_FOLDER, rasterise, rasterised, trainable_masks
+from continuous_learning.ml.segmentation.mask_data import (
+    RASTER_FOLDER,
+    rasterise,
+    rasterised,
+    trainable_masks,
+)
 
 TRIANGLE = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
 

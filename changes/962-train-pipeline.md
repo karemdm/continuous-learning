@@ -1,0 +1,1 @@
+- Internal: the three training jobs open their run log with one function, and the fine-tuning gives its card, its result, its margin calibration and its inputs to helpers (#962).

@@ -7,7 +7,7 @@ import pytest
 
 from continuous_learning.labeling.shapes.mask_pixels import iou as shape_iou
 from continuous_learning.ml.detection.box_matching import UNMATCHED, summarize
-from continuous_learning.ml.mask_matching import (
+from continuous_learning.ml.segmentation.mask_matching import (
     CHUNK,
     ImageMasks,
     MaskPrediction,

@@ -1,9 +1,8 @@
 """Tests of the instance segmentation measure: worked numbers, interval, floor, subset, streaming, views."""
 
 import pytest
-from tests.continuous_learning.ml.test_mask_matching import rect
+from tests.continuous_learning.ml.segmentation.test_mask_matching import rect
 
-from continuous_learning.ml.mask_matching import ImageMasks, MaskPrediction, MaskReference
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 from continuous_learning.ml.measure.measure_masks import (
     CHECK_SET,
@@ -11,6 +10,7 @@ from continuous_learning.ml.measure.measure_masks import (
     MaskLabel,
     measure_instance_masks,
 )
+from continuous_learning.ml.segmentation.mask_matching import ImageMasks, MaskPrediction, MaskReference
 
 TRUTH = rect(0, 0, 4, 4)
 

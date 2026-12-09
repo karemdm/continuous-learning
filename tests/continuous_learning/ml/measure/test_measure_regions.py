@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.mask_matching import MaskReference
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 from continuous_learning.ml.measure.measure_masks import MaskIndex, MaskLabel
 from continuous_learning.ml.measure.measure_regions import (
@@ -17,6 +16,7 @@ from continuous_learning.ml.measure.measure_regions import (
     reference_from_objects,
     scores,
 )
+from continuous_learning.ml.segmentation.mask_matching import MaskReference
 
 REF = np.array([[0, 0, 1, 1], [0, -1, 1, -1]], dtype=np.int64)
 PRED = np.array([[0, 1, 1, 1], [0, 0, -1, -1]], dtype=np.int64)

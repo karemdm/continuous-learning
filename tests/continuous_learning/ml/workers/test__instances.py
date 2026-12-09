@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
-from continuous_learning.ml.mask_predictions import read_instances
+from continuous_learning.ml.segmentation.mask_predictions import read_instances
 
 WORKERS = Path(RUN_SCRIPT).parent
 
