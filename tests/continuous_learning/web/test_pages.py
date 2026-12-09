@@ -3662,7 +3662,8 @@ def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_imp
     # a project with labeled images also offers to keep some of them (the dialog of the Data line)
     assert 'labeled > 0 ? el("a", { class: "btn btn-primary reserve-link"' in evaluate
     library = read_data_page()
-    assert 'takeFlag("import", "labeled")' in library and "readQuery(window.location.hash)[key] === value" in library
+    assert 'takeFlag("import", "labeled")' in library
+    assert "readQuery(window.location.hash)[key] === value" in library
     assert 'startImport(s, "labeled")' in library
 
 
