@@ -2960,7 +2960,7 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
     assert "provides_scores === true" in review and "/suggestions/${id}/review" in review
     assert '"correct"' in review and "accepted_all" in review and "batch: true" in review
     bar = read_static("js", "components", "shapes", "mask-threshold.js")
-    assert "line.hidden = !scored" in bar and "ui.maskreview.no_scores" in bar and 'type: "range"' in bar
+    assert "s.line.hidden = !s.scored" in bar and "ui.maskreview.no_scores" in bar and 'type: "range"' in bar
 
 
 @needs_node
@@ -3039,7 +3039,7 @@ def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with
     # nothing left of the suggestion is not an answer; Esc gives the pixels back as the model made them
     assert "ui.maskreview.fix.empty" in review and "fix.restore(item)" in review
     pad = read_static("js", "components", "shapes", "mask-fix.js")
-    assert 'event.button === 2 || tool === "eraser"' in pad and "setPointerCapture" in pad
+    assert 'event.button === 2 || s.tool === "eraser"' in pad and "setPointerCapture" in pad
     assert "stroke.erase ? 0 : 1" in pad and "remember(item.history, item.set)" in pad
     screen = read_box_screen()
     assert "s.shaped && editing ? [fixTools(s)] : []" in screen and "function fixKeys(s)" in screen
