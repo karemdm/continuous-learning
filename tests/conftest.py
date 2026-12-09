@@ -1,13 +1,15 @@
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
+import subprocess
 import sys
 import threading
 import zipfile
 from dataclasses import replace
 from datetime import UTC, datetime
-from functools import partial
+from functools import cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -181,6 +183,37 @@ class ComponentKit:
 @pytest.fixture
 def component_kit():
     return ComponentKit
+
+
+COUNT_CUDA = "import torch; print(torch.cuda.device_count() if torch.cuda.is_available() else 0)"
+
+
+@cache
+def cuda_device_count(python: str) -> int:
+    """Count the CUDA devices torch sees in a Python: 0 without torch, without CUDA or without a GPU."""
+    try:
+        found = subprocess.run(
+            [python, "-c", COUNT_CUDA],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+    except OSError:
+        return 0
+    return int(found.stdout.strip() or 0) if found.returncode == 0 else 0
+
+
+@pytest.fixture
+def cuda_python():
+    """The ML Python (``CONTINUOUS_LEARNING_ML_PYTHON``, else this one) when its torch sees a CUDA device.
+
+    The tests that ask for it are marked ``gpu`` (``pytest -m gpu``); they are skipped without such a device.
+    """
+    python = os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
+    if not cuda_device_count(python):
+        pytest.skip("the ML Python has no torch with a CUDA device")
+    return python
 
 
 FAKE_TRAINER = Path(__file__).parent / "continuous_learning" / "ml" / "fake_trainer.py"
