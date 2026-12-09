@@ -58,7 +58,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Tests (coverage must stay at or above 80%, see [tool.coverage] in pyproject.toml)
-        run: python -m pytest -q -m "not integration and not gpu" --cov --cov-report=term-missing --cov-report=xml
+        run: python -m pytest -q -n auto -m "not integration and not gpu" --cov --cov-report=term-missing --cov-report=xml
       - name: Coverage report
         if: always() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
@@ -90,7 +90,7 @@ jobs:
       - name: Check that torch and timm import (the ml tests skip without them)
         run: python -c "import torch, timm, torchvision; print(torch.__version__, torchvision.__version__, timm.__version__)"
       - name: Tests marked ml
-        run: python -m pytest -q -m ml -rs
+        run: python -m pytest -q -n auto -m ml -rs
 
   package:
     # the jobs above use an editable install: only the built wheel shows a file the build leaves out

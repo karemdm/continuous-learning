@@ -1393,7 +1393,7 @@ removed by `gc`.
   heavy ML packages and their neighbours, never `continuous_learning`), `test_family_manifests` (every
   in-tree manifest validates),
   `test_i18n_parity`, `test_contrast` (reads `app.css`, resolves `light-dark()`, AA on every pair including
-  "soft" ones), `test_labels_never_overwritten_by_model` and `test_changed_tests` (pre-commit helper).
+  "soft" ones), `test_labels_never_overwritten_by_model` and `test_changed_tests` (helper that picks the tests of the changed files).
 - **UI (Playwright)** against a real server on the test port. Matrix: pt/en x light/dark (forced by `data-theme`
   and `emulateMedia colorScheme`) x widths 375, 768, 1280, 1920, 2560. For every combination of the flow
   *import -> label -> suggest -> accept -> save*: no horizontal scroll (`scrollWidth <= innerWidth`), no truncated

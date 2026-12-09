@@ -36,11 +36,3 @@ repos:
         language: system
         pass_filenames: false
         files: ^changes/
-      # only the tests of the changed files (and the repository rules); CI runs the whole suite
-      - id: pytest
-        name: pytest (tests of the changed files)
-        entry: python tools/dev/changed_tests.py
-        language: system
-        pass_filenames: true
-        require_serial: true
-        files: ^(src/|tests/|tools/|pyproject\.toml$|\.pre-commit-config\.yaml$)
