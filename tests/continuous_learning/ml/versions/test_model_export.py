@@ -309,8 +309,9 @@ def test_the_choice_of_a_version_of_regions_comes_back_from_its_card():
         {"family": "sem-matching-patchknn", "variant": "vits14", "artefact": {}},
         {"family": "sem-finetune-unet", "approach": "finetune", "artefact": {"files": ["weights/model.pt"]}},
         {"artefact": {"kind": "head", "files": []}},
+        {"family": "sem-matching-retired", "approach": "matching", "artefact": {}},
     ],
-    ids=["matching", "fine-tuned", "without-head"],
+    ids=["matching", "fine-tuned", "without-head", "family-gone"],
 )
 def test_a_version_of_regions_without_a_dense_head_is_not_exportable(changes):
     with pytest.raises(ModelNotExportable):

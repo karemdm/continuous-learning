@@ -33,7 +33,8 @@ fetches a checkpoint of its own. The decoder is trained from scratch.
 - **Warm start**: with `inputs.start_weights` of a version with the same classes the training continues from it;
   otherwise it starts from the pretrained encoder.
 - **Export**: ONNX, input `image` (N, 3, size, size), output `probs` (N, classes + 1, size, size, plane 0 the
-  background), checked against ONNX Runtime when it is installed.
+  background), checked against ONNX Runtime when it is installed. The application does not offer it yet: an
+  export of a version answers `model_not_exportable`.
 - **Limits**: a training is long on CPU; one heavy job per device.
 
 Worker: `ml/workers/sem_finetune.py`, network in `ml/workers/_unet.py` (extra `segtrain`). Sources:

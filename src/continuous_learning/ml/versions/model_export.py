@@ -347,11 +347,14 @@ def region_choice(families: Families, components: Components, card: JsonObject) 
         The family, variant (with its backbone), ``cpu`` and the parameters of the version.
 
     Raises:
-        ModelNotExportable: if the family has no export of regions (anything but a dense head) or the version
-            has no head.
+        ModelNotExportable: if the version keeps no dense head (read from the card first, so a version whose
+            family left the catalogue gets this answer too) or the family has no export of regions.
     """
+    artefact = card.get("artefact") or {}
+    if card.get("approach") != MEMORY or artefact.get("kind") != HEAD_ARTEFACT or not artefact.get("files"):
+        raise ModelNotExportable(int(card["number"]))
     family = families.get(str(card["family"]))
-    if not exports_regions(family) or not card.get("artefact", {}).get("files"):
+    if not exports_regions(family):
         raise ModelNotExportable(int(card["number"]))
     variant = next(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
