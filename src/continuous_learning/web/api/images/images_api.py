@@ -7,14 +7,14 @@ project has: an id nobody lists is a 404, so the store is never browsable.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from continuous_learning.core.errors_data import ImageNotFound
-from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
     IDS_QUERY_MAX,
@@ -30,26 +30,8 @@ from continuous_learning.web.api.images.images_schemas import (
     StatusName,
 )
 from continuous_learning.web.api.images.images_views import listed_items, listing_scope, useful_of
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import TasksDep
 
 router = APIRouter(prefix="/api")
-
-
-def get_images(request: Request) -> Images:
-    """Give the images of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Images`` kept in the application state.
-    """
-    images: Images = request.app.state.images
-    return images
-
-
-ImagesDep = Annotated[Images, Depends(get_images)]
 
 
 def file_response(request: Request, path: str, media_type: str, etag: str) -> Response:

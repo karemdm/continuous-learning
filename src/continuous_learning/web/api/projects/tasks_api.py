@@ -27,11 +27,10 @@ from continuous_learning.projects.task_models import (
     jobs_of,
     parse_job_size,
 )
-from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.images.images_import_api import queue_upload
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import ProjectsDep, Strict, TasksDep
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep
+from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.system.jobs_api import JobOut
 
 router = APIRouter(prefix="/api")
 

@@ -21,7 +21,7 @@ from continuous_learning.ml.learning.auto_learn import (
     write_auto_learn,
 )
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.images.images_api import ImagesDep
+from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
 from continuous_learning.web.api.models.auto_learn_state import auto_learn_of
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
@@ -59,7 +59,7 @@ def ensure_learning_type(annotation_type: str) -> None:
 
 
 @router.get(TYPE_PATH + "/auto-learn")
-def get_auto_learn(project_id: str, annotation_type: str, images: ImagesDep) -> AutoLearnOut:
+def get_auto_learn(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> AutoLearnOut:
     """Give the setting that makes a type learn again on its own.
 
     Args:
@@ -71,7 +71,6 @@ def get_auto_learn(project_id: str, annotation_type: str, images: ImagesDep) -> 
         The setting: off with every 20 examples while nobody changed it.
         404 ``project_not_found`` or ``type_not_found``; 422 ``type_not_available``.
     """
-    require_type(images.projects.get(project_id), annotation_type)
     ensure_learning_type(annotation_type)
     setting = read_auto_learn(images.projects.path_of(project_id), annotation_type)
     return AutoLearnOut(enabled=setting.enabled, every=setting.every)

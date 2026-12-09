@@ -8,30 +8,29 @@ folder, then the usual labelled import (the job is the ``import_images`` job tha
 """
 
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Request, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_install import ExampleNotDownloaded
 from continuous_learning.core.errors_projects import NameTaken
-from continuous_learning.data.examples import Example, Examples, folder_of, is_ready, submit_example_download
+from continuous_learning.data.examples import Example, folder_of, is_ready, submit_example_download
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.projects.project_models import CLASSIFICATION
-from continuous_learning.web.api.images.images_api import ImagesDep
-from continuous_learning.web.api.labels.labels_api import LabelsDep
-from continuous_learning.web.api.projects.projects_api import (
+from continuous_learning.web.api.deps import (
     ClassesDep,
-    ProjectOut,
+    ExamplesDep,
+    ImagesDep,
+    LabelsDep,
     ProjectsDep,
-    Strict,
+    SchedulerDep,
     TasksDep,
-    project_out,
 )
+from continuous_learning.web.api.projects.projects_api import ProjectOut, Strict, project_out
 from continuous_learning.web.api.system.cleanup_api import workspace_root
-from continuous_learning.web.api.system.jobs_api import JobOut, SchedulerDep, job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
@@ -78,22 +77,6 @@ class ExampleProjectOut(BaseModel):
 
     project: ProjectOut
     job: JobOut
-
-
-def get_examples(request: Request) -> Examples:
-    """Give the catalogue of example projects.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The ``Examples`` kept in the application state.
-    """
-    examples: Examples = request.app.state.examples
-    return examples
-
-
-ExamplesDep = Annotated[Examples, Depends(get_examples)]
 
 
 def example_out(root: Path, example: Example) -> ExampleOut:

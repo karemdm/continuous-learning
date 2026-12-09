@@ -15,7 +15,7 @@ from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.classes.review import rejected_classes
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.learning.likely import likely_calibration
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.labels.mask_suggestions import (
     live_masks,
     provides_scores_of,
@@ -28,7 +28,6 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     SuggestionOut,
 )
 from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
-from continuous_learning.web.api.projects.projects_api import TasksDep
 
 SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES  # the types whose suggestions a scope can count, sample and accept
 

@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.labeling.shapes.shape_pixels import shape_pixels
 from continuous_learning.labeling.shapes.shapes import ShapeInput
-from continuous_learning.web.api.labels.labels_api import LabelsDep
+from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import (
     LabelOut,
     RegionsOut,
