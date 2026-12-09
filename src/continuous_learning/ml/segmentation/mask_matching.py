@@ -1,6 +1,6 @@
 """Match predicted instance masks to reference masks by mask IoU (NumPy only, one image in memory at a time).
 
-The instance segmentation measure of the core (``ml/measure/measure_masks.py``) is built on this module. The
+The instance segmentation measure of the core (``ml/measure/masks.py``) is built on this module. The
 matching is the one of the boxes (``ml/detection/box_matching.py``) with the IoU of the pixels instead of
 the IoU of the boxes: per image and class the predictions are taken from the best score down (at most
 ``MAX_DETECTIONS``) and each one takes the free reference mask with the highest IoU if it reaches 0.5, so a

@@ -47,7 +47,7 @@ threshold and no suggestion. There is no "Don't know": an image unlike everythin
 The score map is drawn on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped,
 never stretched per image.
 
-**Leave-one-out by physical part** (`ml/anomaly/anomaly_learn.py`): the leave-one-out score of a Normal image leaves out
+**Leave-one-out by physical part** (`ml/anomaly/learn.py`): the leave-one-out score of a Normal image leaves out
 every image of the same physical part, not only the image itself. The part is the import folder when the Normal
 images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
 near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`). The measure of the image AUROC and Compare resample
@@ -143,14 +143,14 @@ with Learn. The learning uses the family, variant and parameters of the newest v
 
 ### Most useful first
 
-`ml/anomaly/anomaly_order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of
+`ml/anomaly/order.py` ranks the images nobody labelled by how close their score is to the threshold, in units of
 the distance between the threshold and the median Normal score (reason `unsure`); an image whose global embedding
 is farther from every labelled Normal image than the Normal images are from each other comes first (`looks_new`,
 from 5 Normal images); the ranking is mixed in blocks with farthest-first variety on the global embeddings
 (`variety`, `ml/embeddings/ranking.py`). Without a threshold the order is variety only. The images kept to measure never
 enter it.
 
-The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly/anomaly_learn.py`), so
+The order is **off**: a version of the anomaly type keeps no order (`WRITES_ORDER` in `ml/anomaly/learn.py`), so
 the useful sort shows the default order. The offline replay `tools/eval/anomaly/order.py` labels rounds of 10
 images up to 100 with four orders (random, unsure, farthest first, the mix), 5 seeds, and measures the image
 AUROC on 50 images per set kept apart. The goal was at least 15% fewer labels than random order to reach the

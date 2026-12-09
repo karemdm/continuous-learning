@@ -1,7 +1,7 @@
 """Compare two versions of the anomaly type on the images kept to measure: is B better than A? (NumPy only).
 
 Every learning of the anomaly type keeps the image score of each image kept to measure it scored
-(``models/m<N>/reference_scores.json``, written by ``ml/anomaly/anomaly_learn.py``; never shown, never a
+(``models/m<N>/reference_scores.json``, written by ``ml/anomaly/learn.py``; never shown, never a
 suggestion). The comparison takes the images that are still kept to measure **and** that both versions
 scored, so the two are judged on exactly the same images. The primary metric of the type is the image AUROC
 (Normal against every defect class, ``ml/anomaly/anomaly.py``).
@@ -181,7 +181,7 @@ def compare_anomaly(
         a: the version compared against.
         b: the version judged.
         entries: image id to label index entry.
-        groups: image id to its physical part (``anomaly_learn.part_groups``).
+        groups: image id to its physical part (``anomaly/learn.part_groups``).
         normal: the id of the reserved Normal class.
 
     Returns:

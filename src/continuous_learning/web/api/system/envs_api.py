@@ -16,7 +16,6 @@ from continuous_learning.core.config import Settings
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.uninstall import extra_impact, submit_uninstall
 from continuous_learning.ml.envs.devices import Probe
-from continuous_learning.ml.envs.env_rebuild import DELETE, REBUILD, submit_change
 from continuous_learning.ml.envs.envs import (
     MANAGED,
     can_receive_packages,
@@ -25,6 +24,7 @@ from continuous_learning.ml.envs.envs import (
     read_state,
     submit_create,
 )
+from continuous_learning.ml.envs.rebuild import DELETE, REBUILD, submit_change
 from continuous_learning.web.api.deps import DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
