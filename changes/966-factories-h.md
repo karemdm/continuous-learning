@@ -1,0 +1,1 @@
+- The auto-learn row, the box threshold bar, Draw mode and the Info tab of Label are built from one state object and module functions.

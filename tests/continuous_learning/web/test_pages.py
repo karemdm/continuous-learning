@@ -3224,7 +3224,7 @@ def test_the_class_sheet_of_draw_mode_has_three_detents_and_reuses_the_picker():
         'role: "dialog"' in sheet and 'event.key === "Escape"' in sheet
     )  # Esc closes the sheet, not Draw mode
     mode = read_static("js", "components", "draw-mode.js")
-    assert "sheet.open(picker.element, picker.home)" in mode  # the picker of the Classes tab, moved in
+    assert "s.sheet.open(s.picker.element, s.picker.home)" in mode  # the picker of the Classes tab, moved in
     for action in ("draw-action-class", "draw-action-duplicate", "draw-action-delete"):
         assert action in mode, action
     screen = read_box_screen()
@@ -3657,10 +3657,10 @@ def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n
 
 def test_the_auto_learn_number_is_saved_when_it_is_left_not_on_every_keystroke():
     row = read_static("js", "components", "auto-learn-row.js")
-    assert 'input.addEventListener("input", () => typing());' in row
-    assert 'input.addEventListener("change", () => changed());' in row
-    typing = row[row.index("function typing()") : row.index("function changed(")]
-    assert "timer = window.setTimeout" not in typing and "validEvery();" in typing
+    assert 's.input.addEventListener("input", () => typing(s));' in row
+    assert 's.input.addEventListener("change", () => changed(s));' in row
+    typing = row[row.index("function typing(s)") : row.index("function changed(")]
+    assert "timer = window.setTimeout" not in typing and "validEvery(s);" in typing
 
 
 def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_after_8_s(client):
@@ -3793,7 +3793,7 @@ def test_a_review_answer_replaces_the_toast_of_the_one_before():
 def test_the_buttons_of_accept_in_batch_look_off_and_say_why_in_view():
     box = read_static("js", "components", "box-threshold.js")
     css = read_label_css()
-    assert 'class: "threshold-why muted"' in box and 'aria-describedby", why.id' in box
+    assert 'class: "threshold-why muted"' in box and 'aria-describedby", s.why.id' in box
     assert ".threshold-foot .btn:disabled { opacity: 0.55;" in css
 
 
@@ -3823,7 +3823,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert "showListEmpty(s)" in screen and "ui.boxes.empty.held.action" in screen
     assert 'holder.dataset.review = "yes"' in screen  # the held notice shares the strip of the image
     threshold = read_static("js", "components", "box-threshold.js")
-    assert "dock()" in threshold and "is-skeleton" in threshold
+    assert "dock: () => dock(s)" in threshold and "is-skeleton" in threshold
     assert "const DENSE_FROM = 3;" in read_component("box-review.js")
     css = read_label_css()
     assert ".label-layout[data-empty] .label-rail" in css
@@ -4558,7 +4558,7 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
             if key.startswith("ui.shapes.") and (box_key in texts or draw_key in texts):
                 assert "box" not in text.lower() and "caixa" not in text.lower(), key
     draw = read_static("js", "components", "draw-mode.js")
-    assert "moreItems, words = t })" in draw and 'words("ui.draw.enter_hint")' in draw
+    assert "{ words: t, ...options" in draw and 'words("ui.draw.enter_hint")' in draw
     assert 'say("ui.draw.two_taps")' in read_box_screen()
     shapes = read_static("js", "components", "shape-list.js")
     assert "words = t }" in shapes and 't("ui.boxes.' not in shapes
@@ -5075,7 +5075,7 @@ def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
 def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
     info = read_static("js", "components", "label-info.js")
     texts_en = (STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8")
-    assert "paintWhy(suggestion)" in info
+    assert "paintWhy(s, suggestion)" in info
     assert "WHY[`${side}_${level}`]" in info
     for side in ("normal", "abnormal"):
         for level in ("likely", "uncertain"):
@@ -5183,7 +5183,8 @@ def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_an
     bar = read_static("js", "components", "box-threshold.js")
     screen = read_box_screen()
     css = read_label_css()
-    assert "reserve(on)" in bar and "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
+    assert "reserve: (on) => reserve(s, on)" in bar
+    assert "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
     assert "s.threshold.reserve(s.answeredFor !== null)" in screen
     assert ".box-threshold.is-answered { min-block-size: 66px; }" in css
 
