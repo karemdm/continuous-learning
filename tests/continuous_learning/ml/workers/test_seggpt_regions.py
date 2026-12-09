@@ -14,6 +14,7 @@ from PIL import Image
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.mask_predictions import read_regions
+from continuous_learning.ml.workers._common import read_lines
 from continuous_learning.ml.workers._protocol import Session
 
 pytest.importorskip("torch")
@@ -115,7 +116,7 @@ def test_a_class_without_a_prompt_gets_zero_probability(tmp_path):
     view, items = dataset(tmp_path)
     family = worker.Family(spec(tmp_path, dataset=str(view), predict=items[:1]))
     family.classes = ["a", "b"]
-    prompts = family.choose_prompts(worker.read_lines(view), Session("j1", io.StringIO()))
+    prompts = family.choose_prompts(read_lines(view), Session("j1", io.StringIO()))
     probs = family.image_probs(prompts, Image.open(items[0]["path"]).convert("RGB"))
     assert probs.shape == (2, worker.GRID, worker.GRID) and not probs[1].any()
 

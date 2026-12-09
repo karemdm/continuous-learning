@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, UnidentifiedImageError
@@ -30,18 +31,6 @@ from PIL import Image, UnidentifiedImageError
 WEIGHTS_FILE = "weights/fake.json"
 SELF_CHECK_IMAGES = 4
 MIDDLE = [0.25, 0.25, 0.5, 0.5]  # the box of a class with no object in the dataset: the middle of the image
-
-
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
 
 
 def bounding_box(mask: NDArray[np.bool_]) -> list[float] | None:
@@ -187,7 +176,7 @@ class FakeMasks:
             when the job was cancelled.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         model = learn(lines, self.classes)
         weights = self.out_dir / WEIGHTS_FILE
         weights.parent.mkdir(parents=True, exist_ok=True)

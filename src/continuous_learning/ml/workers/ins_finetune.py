@@ -38,13 +38,14 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import _common
 import _embedding
 import _instances
 import _mask_view
 import _maskrcnn
 import numpy as np
 from PIL import Image
-from sem_finetune import planned_epochs, read_lines
+from sem_finetune import planned_epochs
 
 MODEL_JSON = "weights/model.json"
 INSTANCES = "instances"
@@ -478,7 +479,7 @@ class Family:
             return [], {}
         items: list[dict[str, Any]] = []
         truth: dict[str, Target] = {}
-        for line in read_lines(Path(str(given))):
+        for line in _common.read_lines(Path(str(given))):
             try:
                 size = _embedding.decode(str(line["path"])).size
                 found = _mask_view.instances(line, self.classes, size)
@@ -504,7 +505,7 @@ class Family:
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
-        lines = read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1
             for line in lines

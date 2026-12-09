@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _frost
 import dense_regions
 import numpy as np
@@ -100,7 +101,7 @@ class Family(dense_regions.Family):  # type: ignore[misc]
             ValueError: when no patch of the support has a label of a class.
         """
         started = time.monotonic()
-        lines = dense_regions.read_lines(Path(str(self.inputs["dataset"])))
+        lines = _common.read_lines(Path(str(self.inputs["dataset"])))
         objects = sum(
             1
             for line in lines

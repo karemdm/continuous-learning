@@ -25,6 +25,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+import _common
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -103,20 +104,6 @@ def prepare(
     return preprocess(decode(path), size, mean, std, interpolation)
 
 
-def normalise(vectors: np.ndarray) -> np.ndarray:
-    """Scale every row to norm 1.
-
-    Args:
-        vectors: ``(n, dim)``.
-
-    Returns:
-        float32 rows of norm 1 (a zero row stays zero).
-    """
-    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    result: np.ndarray = (vectors / np.maximum(norms, 1e-12)).astype(np.float32)
-    return result
-
-
 def views_of(batch: np.ndarray, views: int) -> list[np.ndarray]:
     """Turn a batch into its views: the rotations (and mirror images) of the square pictures.
 
@@ -160,7 +147,8 @@ def encode_views(encode: Encode, batch: np.ndarray, views: int) -> np.ndarray:
     total = np.zeros_like(encode(parts[0]), dtype=np.float64)
     for part in parts:
         total += encode(part)
-    return normalise(total)
+    result: np.ndarray = _common.normalise(total)
+    return result
 
 
 def write_atomic(path: Path, data: bytes) -> None:
