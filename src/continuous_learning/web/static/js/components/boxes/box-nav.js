@@ -1,0 +1,238 @@
+/**
+ * The navigation of the box Label screen: the image on screen, the queue panel, the tool, the class, the fill, the next type and the empty state of a list.
+ * @module components/boxes/box-nav
+ */
+
+import { api } from "../../shell/api.js";
+import { sectionHref } from "../../shell/current-project.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { writeSetting } from "../../shell/store.js";
+import { dismissToastGroups, showToast } from "../../shell/toast.js";
+import { chooseType } from "../../shell/types.js";
+import { TOOLS } from "../label-tools.js";
+import { emptyList } from "../review-empty.js";
+import { nextOpacity } from "./box-editor.js";
+import { chooseReview, showAllClasses } from "./box-data.js";
+import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
+import { DRAW_HINT, QUEUE_KEY, UNDO_TOAST_MS } from "./box-state.js";
+
+const PRELOAD_AHEAD = 2;
+/** A phone screen, where the first pick of the brush says that a bigger screen is easier. */
+const PHONE = "(max-width: 767px)";
+/** The title of the empty state of a list that is not To label. */
+const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
+const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
+
+/**
+ * Open an image of the queue on screen with its boxes.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {number} index - its position (-1 when the queue is empty).
+ * @param {Object|null} image - the image.
+ */
+export function showImage(s, index, image) {
+  paintQueue(s);
+  s.q("#label-note").hidden = true;
+  delete s.q("#label-note").dataset.kind;
+  dismissToastGroups(IMAGE_TOAST_GROUPS);  // what was said about the previous image is not about this one
+  s.q("#label-name").textContent = image ? image.name : "";
+  s.q("#label-name").title = image ? image.name : "";
+  s.q("#label-sep").hidden = !image;
+  s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+  s.selectedId = null;
+  s.editor.setBoxes([]);
+  s.review.clear();
+  s.shapes.resetView();
+  paintShapes(s);
+  paintCurrent(s);
+  showEmptyState(s, null);
+  if (!image) {
+    s.canvas.fit();
+    s.q("#label-canvas").classList.add("is-empty");
+    showListEmpty(s);
+    return;
+  }
+  s.q("#label-canvas").classList.remove("is-empty");
+  s.editor.setImage(image.width, image.height);
+  s.editor.segmentImage?.(image.id, s.queue.itemAt(index + 1)?.id ?? null);
+  s.review.setImage(image.width, image.height);
+  s.review.open(image.id);
+  s.errorLayer.refresh();
+  s.canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: image.name, width: image.width, height: image.height });
+  for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
+    const next = s.queue.itemAt(index + step);
+    if (next) {
+      s.canvas.preload(`/api/images/${next.id}/file`);
+      s.session.load(next.id).catch(() => undefined);
+      s.review.prefetch(next.id);
+    }
+  }
+  s.session.load(image.id).then(
+    (state) => {
+      if (s.signal.aborted || s.queue.current()?.id !== image.id) {
+        return;
+      }
+      s.editor.setBoxes(state.boxes, s.session.seen(image.id));
+      s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+      paintShapes(s);
+      paintCurrent(s);
+    },
+    (error) => paintSave(s, "error", error),
+  );
+}
+
+/**
+ * Open or close the queue of images.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {boolean} open - true to show it.
+ */
+export function setQueueOpen(s, open) {
+  s.queueOpen = open;
+  writeSetting(QUEUE_KEY, open ? "open" : "closed");
+  s.q("#label-layout").dataset.queue = open ? "open" : "closed";
+  s.q("#label-queue-panel").hidden = !open;
+  s.rail.setPressed("queue", open);
+  s.rail.setLabel("queue", open ? "ui.label.queue.hide" : "ui.label.queue.show");
+  if (open) {
+    s.queue.reveal();
+  }
+}
+
+/**
+ * Choose a tool of the rail.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {"select"|"box"|"polygon"|"brush"|"eraser"|"segment"|"pan"} tool - the tool.
+ */
+export function setTool(s, tool) {
+  s.editor.setTool(tool);
+  if (s.rail.element.contains(document.activeElement)) {
+    s.canvas.element.focus({ preventScroll: true });  // a tool picked on the rail: Enter and Esc then act on the image (issue #848)
+  }
+  if (s.shaped && s.editor.brush.active() && !s.brushHinted && !s.draw?.isOpen() && window.matchMedia(PHONE).matches) {  // Draw mode is the way to paint with a finger
+    s.brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen (issue #226)
+    showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });
+  }
+  s.draw?.setTool(tool);
+  for (const item of TOOLS[s.project.type] ?? []) {
+    s.rail.setPressed(item.id, item.id === tool);
+  }
+  s.canvas.element.dataset.tool = tool;
+}
+
+/**
+ * Make a class the current one (new boxes take it) and give it to the selected box.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{id: string}} item - the class.
+ */
+export function chooseClass(s, item) {
+  s.currentId = item.id;
+  s.picker.setCurrent(item.id);
+  s.draw.closeSheet();
+  if (!s.editor.setClassOfSelected(item.id)) {
+    paintCurrent(s);
+  }
+}
+
+/**
+ * Cycle the fill of the boxes (O) and keep it for the project.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function cycleFill(s) {
+  s.fill = nextOpacity(s.fill);
+  writeSetting(s.fillKey, String(s.fill));
+  s.editor.setFill(s.fill);
+  paintButtons(s);
+  announce(s, s.say("ui.boxes.fill", { value: formatNumber(s.fill) }));
+}
+
+/**
+ * Go to the next annotation type of the project (T).
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function nextType(s) {
+  const list = s.project.typeList ?? [];
+  if (list.length < 2) {
+    return;
+  }
+  const at = list.findIndex((item) => item.id === s.project.type);
+  chooseType(s.project.id, list[(at + 1) % list.length].id);
+  s.restart();
+}
+
+/**
+ * Give the part of the image that is visible in the panel, relative to the image.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {{x: number, y: number, w: number, h: number}} the visible rectangle.
+ */
+export function visible(s) {
+  const frame = s.canvas.layer("labels").getBoundingClientRect();
+  const view = s.canvas.element.getBoundingClientRect();
+  const x = Math.max(0, (view.left - frame.left) / frame.width);
+  const y = Math.max(0, (view.top - frame.top) / frame.height);
+  const right = Math.min(1, (view.right - frame.left) / frame.width);
+  const bottom = Math.min(1, (view.bottom - frame.top) / frame.height);
+  return { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
+}
+
+/**
+ * Show the empty state of the list in place of the stage (a title, one sentence, the one button that helps and a
+ * link), or hide it; the rail, the bar and the toolbar of an image are hidden with it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{title: string, text: string, action: {label: string, onClick: Function}, link: {label: string, href: string}|null}|null} content - what to
+ *   say, or null to hide the empty state.
+ */
+export function showEmptyState(s, content) {
+  s.q("#label-layout").toggleAttribute("data-empty", content !== null);
+  s.q("#label-empty-state").hidden = content === null;
+  if (content === null) {
+    return;
+  }
+  s.q("#label-empty-state-title").hidden = false;
+  s.q("#label-empty-state-title").textContent = content.title;
+  s.q("#label-empty-state-text").textContent = content.text;
+  const button = s.q("#label-empty-state-action");
+  button.textContent = content.action.label;
+  button.onclick = content.action.onClick;
+  const link = s.q("#label-empty-state-link");
+  link.hidden = content.link === null;
+  if (content.link !== null) {
+    link.textContent = content.link.label;
+    link.setAttribute("href", content.link.href);
+  }
+}
+
+/**
+ * Say why the list is empty, with the one button that helps: images kept to measure are named as the reason, and
+ * an empty To label with nothing kept says that everything is labelled.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function showListEmpty(s) {
+  const names = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
+  const held = s.counts?.held_back ?? 0;
+  const link = { label: s.say("ui.boxes.empty.import_more"), href: sectionHref("data") };
+  if (names.length === 0 && s.filter.kind === "to_label") {
+    if (!s.includeHeld && held > 0) {
+      showEmptyState(s, {
+        title: s.say("ui.boxes.empty.held.title"),
+        text: s.say("ui.boxes.empty.held.text", { count: formatNumber(held) }),
+        action: { label: s.say("ui.boxes.empty.held.action"), onClick: () => chooseReview(s, { segment: "review", level: null, includeReference: true }) },
+        link,
+      });
+    } else {
+      showEmptyState(s, {
+        title: s.say("ui.boxes.empty.done.title"),
+        text: s.say("ui.boxes.empty.done.text"),
+        action: { label: s.say("ui.boxes.empty.done.action"), onClick: () => goTo(sectionHref("data")) },
+        link: null,
+      });
+    }
+    return;
+  }
+  const empty = emptyList({ kind: s.filter.kind, hasModel: s.loadedModel !== null, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.counts, waiting: s.summary?.unlabeled ?? 0, classNames: names, status: s.filter.status?.[0] ?? null });
+  showEmptyState(s, {
+    title: t(EMPTY_TITLES[s.filter.kind] ?? "ui.boxes.empty.title.other"),
+    text: empty.text,
+    action: { label: empty.label, onClick: () => (empty.next === null ? s.learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses(s) : chooseReview(s, empty.next)) },
+    link: null,
+  });
+}

@@ -49,7 +49,6 @@ from continuous_learning.ml.measure.measure_regions import (
     measure_regions,
     reference_from_objects,
 )
-from continuous_learning.ml.models import version_dir
 from continuous_learning.ml.segmentation.mask_data import reference_masks
 from continuous_learning.ml.segmentation.mask_matching import (
     ImageMasks,
@@ -63,6 +62,7 @@ from continuous_learning.ml.segmentation.mask_predictions import (
     region_class_map,
     suppress_masks,
 )
+from continuous_learning.ml.versions.models import version_dir
 
 FORMAT_VERSION = 1
 VIEWS_FILE = "measure_views.json"

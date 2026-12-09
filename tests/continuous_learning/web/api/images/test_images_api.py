@@ -8,8 +8,8 @@ import pytest
 from PIL import Image
 
 from continuous_learning.data.media import image_ingest as images_module
-from continuous_learning.ml.models import reserve_number, write_card
-from continuous_learning.ml.versions import write_order
+from continuous_learning.ml.versions.models import reserve_number, write_card
+from continuous_learning.ml.versions.versions import write_order
 
 WAIT = 10
 

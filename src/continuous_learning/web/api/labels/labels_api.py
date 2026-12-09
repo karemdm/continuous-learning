@@ -26,7 +26,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.versions import suggesting_version
+from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.web.api.labels.labels_schemas import (
     BoxesSet,
     BulkOut,

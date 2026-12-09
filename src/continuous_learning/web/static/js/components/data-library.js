@@ -36,7 +36,7 @@ import { createImportCard } from "./import-card.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createImportReport } from "./import-report.js";
 import { findImports, reportOfLast, trackJob, uploadFiles } from "./import-session.js";
-import { openBoxesImport, openShapesImport } from "./boxes-dialog.js";
+import { openBoxesImport, openShapesImport } from "./boxes/boxes-dialog.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { openLightbox } from "./lightbox.js";
 import { createMenu } from "./menu.js";

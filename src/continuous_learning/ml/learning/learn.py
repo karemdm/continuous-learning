@@ -15,14 +15,14 @@ fitted in the server) and does:
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
    "not enough data" below the floor (``ml/measure/measure.py``).
-5. **Card.** ``models/m<N>/card.json`` (``ml/models.py``), written once, with the head next to it
+5. **Card.** ``models/m<N>/card.json`` (``ml/versions/models.py``), written once, with the head next to it
    (``head.npz``: what the ONNX export of the version fuses with the backbone).
 6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
    and the three nearest examples; a class a person rejected on an image is skipped there (the next one is
    offered, at most Uncertain; the card counts those images in ``rejections``). Rejections never enter the
-   support, a head or the measure. The guesses are kept with the card (``ml/versions.py``) and written in the
-   ``suggestions`` of the label files while no version was made current, or when this one is; labels,
-   provenance and ``rev`` are never touched.
+   support, a head or the measure. The guesses are kept with the card (``ml/versions/versions.py``) and
+   written in the ``suggestions`` of the label files while no version was made current, or when this one is;
+   labels, provenance and ``rev`` are never touched.
 7. **Order.** The images it answered for, but the ones kept to measure, are put in the most useful order
    (``ml/embeddings/ranking.py``) and kept as ``models/m<N>/order.json`` for "Most useful first" in the Label
    screen.
@@ -77,9 +77,15 @@ from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.measure.measure import measure
-from continuous_learning.ml.models import HEAD_FILE, list_cards, reserve_number, write_card, write_head
 from continuous_learning.ml.runner import Limits
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import (
+    HEAD_FILE,
+    list_cards,
+    reserve_number,
+    write_card,
+    write_head,
+)
+from continuous_learning.ml.versions.versions import (
     CANCELLED,
     DONE,
     FAILED,

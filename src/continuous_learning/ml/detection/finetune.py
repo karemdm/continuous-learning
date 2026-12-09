@@ -12,9 +12,9 @@ results. NumPy only here.
    Classes with fewer than ``needs.min_per_class`` examples are left out and listed in the card.
 3. **Split**: training and validation stratified by class and by near-duplicate group (``ml/split.py``),
    with the seed of the parameters.
-4. **Worker**: trains, reports an ``epoch`` line per epoch (kept in the run log, ``ml/versions.py``), keeps
-   the best epoch by validation macro-F1, and scores the validation images and every image nobody labelled
-   (the reference images among them).
+4. **Worker**: trains, reports an ``epoch`` line per epoch (kept in the run log,
+   ``ml/versions/versions.py``), keeps the best epoch by validation macro-F1, and scores the validation
+   images and every image nobody labelled (the reference images among them).
 5. **Levels**: *Likely* from the margin of the softmax, its threshold calibrated on the validation answers
    with the rule of the memory family (``heads.margin_calibration``: a Wilson lower bound of the precision,
    and no *Likely* with too few answers); every other answer is *Uncertain*.
@@ -22,8 +22,8 @@ results. NumPy only here.
    data fingerprint, split, history per epoch, best epoch, validation metrics, the measure on the reference
    labels with intervals, timing). Suggestions are not written: a person makes a version current.
 
-**Predict** (``submit_predict``): only the current version (``ml/versions.py``) runs again on the images
-nobody labelled and writes their suggestions; a cancel keeps what was there.
+**Predict** (``submit_predict``): only the current version (``ml/versions/versions.py``) runs again on the
+images nobody labelled and writes their suggestions; a cancel keeps what was there.
 """
 
 import shutil
@@ -89,11 +89,11 @@ from continuous_learning.ml.embeddings.heads import (
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.models import read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.protocol import EPOCH, Message
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.split import split_support
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import read_card, reserve_number, version_dir, write_card
+from continuous_learning.ml.versions.versions import (
     FINETUNE_RUN,
     RunLog,
     read_current,

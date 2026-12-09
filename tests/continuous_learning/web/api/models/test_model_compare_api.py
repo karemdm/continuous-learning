@@ -7,9 +7,9 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.ml.anomaly.anomaly_learn import normal_class
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
-from continuous_learning.ml.models import reserve_number, write_card
+from continuous_learning.ml.measure import compare_boxes_cache
+from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.projects.project_models import ANOMALY
-from continuous_learning.web.api.models import model_compare_api
 
 WAIT = 60
 
@@ -174,13 +174,13 @@ def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache
     for _ in range(2):
         response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
         assert poll(client, response.json()["id"])["state"] == "done"
-    monkeypatch.setattr(model_compare_api, "BUDGET_SECONDS", 0.0)
+    monkeypatch.setattr(compare_boxes_cache, "BUDGET_SECONDS", 0.0)
     queued = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
     if queued.status_code == 202:  # over the budget: the client follows the job and asks again
         job = queued.json()["job"]
         assert job["kind"] == "ml_compare" and job["params"]["a"] == 1 and job["params"]["b"] == 2
         assert poll(client, job["id"])["state"] == "done"
-    monkeypatch.setattr(model_compare_api, "BUDGET_SECONDS", 2.0)
+    monkeypatch.setattr(compare_boxes_cache, "BUDGET_SECONDS", 2.0)
     answered = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
     assert answered.status_code == 200
     result = answered.json()

@@ -1,6 +1,6 @@
 from continuous_learning.ml.detection.box_errors_cache import ErrorsCache, fingerprint
-from continuous_learning.ml.models import version_dir
-from continuous_learning.ml.versions import write_answers
+from continuous_learning.ml.versions.models import version_dir
+from continuous_learning.ml.versions.versions import write_answers
 
 
 def test_a_key_is_built_once_and_the_oldest_view_is_dropped(tmp_path):

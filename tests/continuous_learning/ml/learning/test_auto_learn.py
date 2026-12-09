@@ -36,8 +36,8 @@ from continuous_learning.ml.learning.auto_learn import (
     write_auto_learn,
 )
 from continuous_learning.ml.learning.learn import LEARN
-from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.versions import list_runs, read_current, write_current
+from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.versions import list_runs, read_current, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.projects.projects import Projects

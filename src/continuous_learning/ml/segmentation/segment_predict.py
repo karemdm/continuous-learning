@@ -22,9 +22,6 @@ from continuous_learning.ml.detection.finetune import PREDICT, version_card
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.models import (
-    read_support,
-)
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segmentation.segment_state import (
@@ -35,7 +32,10 @@ from continuous_learning.ml.segmentation.segment_state import (
     version_inputs,
     write_answers_and_suggestions,
 )
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import (
+    read_support,
+)
+from continuous_learning.ml.versions.versions import (
     read_current,
     writes_suggestions,
 )

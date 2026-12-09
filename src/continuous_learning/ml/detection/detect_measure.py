@@ -56,12 +56,12 @@ from continuous_learning.ml.measure.measure_boxes import (
     evaluation_subset,
     measure_boxes,
 )
-from continuous_learning.ml.models import (
+from continuous_learning.ml.runner import Limits, run_worker
+from continuous_learning.ml.versions.models import (
     version_dir,
     write_measure,
 )
-from continuous_learning.ml.runner import Limits, run_worker
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.versions import (
     read_answers,
     write_answers,
 )

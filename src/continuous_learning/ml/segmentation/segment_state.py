@@ -28,10 +28,6 @@ from continuous_learning.ml.detection.detect_choice import (
 from continuous_learning.ml.detection.detect_state import held_back
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN
 from continuous_learning.ml.learning.learn import OBJECTS_UNIT, LearnState
-from continuous_learning.ml.models import (
-    list_cards,
-    version_dir,
-)
 from continuous_learning.ml.segmentation.mask_data import (
     reference_masks,
     trainable_masks,
@@ -68,6 +64,10 @@ from continuous_learning.ml.segmentation.segment_measure import (
     SegmentMeasure,
     measure_reference,
     reference_images,
+)
+from continuous_learning.ml.versions.models import (
+    list_cards,
+    version_dir,
 )
 from continuous_learning.projects.project_models import SEGMENTATION
 

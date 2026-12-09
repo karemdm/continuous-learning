@@ -6,7 +6,7 @@
 
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { TOUCH_HIT_PX } from "../box-editor.js";
+import { TOUCH_HIT_PX } from "../boxes/box-editor.js";
 import { bitsHas } from "./mask-pixels.js";
 import { COARSE, MESSAGE_MS, VERTEX_REACH_PX } from "./polygon-config.js";
 import { insideShape } from "./polygon-geometry.js";

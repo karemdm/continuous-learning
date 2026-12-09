@@ -19,7 +19,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segmentation import segment, segment_predict, segment_state
 from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
-from continuous_learning.ml.versions import read_order
+from continuous_learning.ml.versions.versions import read_order
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

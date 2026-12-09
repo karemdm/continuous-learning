@@ -1,11 +1,11 @@
 /**
  * The Label page (`#/p/<id>/label[/<task>/<job>]`): labelling the images of the project one by one. The router makes
  * the project of the address the current one before it draws the page; the real work is in
- * `components/label-screen.js` (classes of the whole image) and `components/box-screen.js` (boxes, polygons and masks).
+ * `components/label-screen.js` (classes of the whole image) and `components/boxes/box-screen.js` (boxes, polygons and masks).
  * @module pages/label
  */
 
-import { mountBoxes } from "../components/box-screen.js";
+import { mountBoxes } from "../components/boxes/box-screen.js";
 import { mountLabel } from "../components/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";

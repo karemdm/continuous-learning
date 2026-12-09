@@ -12,25 +12,21 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
-from continuous_learning.core.errors_ml import ErrorsNotAvailable, RunNotFound
+from continuous_learning.core.errors_ml import RunNotFound
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.core.workspace import now_iso
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect, detect_measure, detect_predict
-from continuous_learning.ml.detection.box_matching import ImageBoxes
 from continuous_learning.ml.detection.finetune import submit_predict, submit_train, version_card
-from continuous_learning.ml.groups import load_groups
 from continuous_learning.ml.learning.rounds import round_stats
-from continuous_learning.ml.model_export import submit_model_export
-from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.model_export import submit_model_export
+from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.promote import make_current
+from continuous_learning.ml.versions.versions import (
     list_runs,
-    read_answers,
     read_current,
     rebuild_runs,
     reconcile_runs,
@@ -255,33 +251,6 @@ def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> R
     except TypeNotAvailable:
         origins = []
     return RoundsOut(rounds=[RoundOut(**item) for item in round_stats(origins)])
-
-
-def read_view(
-    labels: Labels, project_id: str, annotation_type: str, number: int
-) -> tuple[list[ImageBoxes], dict[str, list[str]]]:
-    """Read what the errors of a version are worked out from: its answers and the reference boxes.
-
-    Args:
-        labels: the label store.
-        project_id: the project.
-        annotation_type: the annotation type of boxes.
-        number: the version.
-
-    Returns:
-        The frozen subset of the evaluation and the level of each predicted box.
-
-    Raises:
-        ErrorsNotAvailable: if the version has no answers.
-    """
-    project_dir = labels.projects.path_of(project_id)
-    answers = read_answers(project_dir, number)
-    if answers is None:
-        raise ErrorsNotAvailable(number)
-    found = load_groups(project_dir)
-    return detect_measure.reference_boxes(
-        labels, project_id, annotation_type, answers, {} if found is None else found.by_image
-    )
 
 
 @router.get(TYPE_PATH + "/models/{number}")

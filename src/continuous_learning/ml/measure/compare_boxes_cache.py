@@ -12,11 +12,14 @@ the comparison writes: it never touches the current version, and deleting the fo
 import hashlib
 import json
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
+from typing import Any
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
@@ -26,8 +29,8 @@ from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.groups import GROUPS_FILE
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
-from continuous_learning.ml.models import CARD_FILE, models_dir, version_dir
-from continuous_learning.ml.versions import ANSWERS_FILE, read_answers
+from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_dir
+from continuous_learning.ml.versions.versions import ANSWERS_FILE, read_answers
 
 COMPARE_JOB = "ml_compare"
 COMPARE_FOLDER = "compare"
@@ -221,3 +224,50 @@ def run_compare(
         return {"cancelled": True}
     write_cached(project_dir, a, b, key, result)
     return result
+
+
+def compare_boxes_answer(
+    labels: Labels,
+    scheduler: Scheduler,
+    project_id: str,
+    annotation_type: str,
+    a: int,
+    b: int,
+    groups: dict[str, str],
+) -> JsonObject | Job:
+    """Answer a comparison of boxes from the cache, from a short job, or with the job still running.
+
+    Args:
+        labels: the label store.
+        scheduler: the job queue.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        a: the version compared against.
+        b: the version judged.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        The comparison, or the job while it runs (or after it was cancelled).
+
+    Raises:
+        AppError: the error the job ended with (``models_not_comparable`` and others).
+    """
+    project_dir = labels.projects.path_of(project_id)
+    box_sides(project_dir, annotation_type, a, b)
+    key = compare_key(
+        project_dir, annotation_type, a, b, labels.evaluation_stamps(project_id, annotation_type)
+    )
+    cached = read_cached(project_dir, a, b, key)
+    if cached is not None:
+        return cached
+    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
+    job = scheduler.find_active(COMPARE_JOB, project_id, params)
+    if job is None:
+        run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
+        job = scheduler.submit(COMPARE_JOB, run, project_id, params, lane=LIGHT)
+    job = scheduler.wait(job.id, BUDGET_SECONDS)
+    if job.state == FAILED:
+        raise AppError(job.error_code or "unknown", job.error_params)
+    if job.state == DONE and job.result is not None and "cancelled" not in job.result:
+        return job.result
+    return job

@@ -69,9 +69,9 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import LEARN, LearnState, MemoryFamily, learn_state, submit_learn
-from continuous_learning.ml.models import models_dir, read_card
 from continuous_learning.ml.segmentation import segment, segment_state
-from continuous_learning.ml.versions import list_runs, read_current, run_of
+from continuous_learning.ml.versions.models import models_dir, read_card
+from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 FORMAT_VERSION = 1

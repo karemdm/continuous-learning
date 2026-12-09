@@ -198,7 +198,7 @@ export function drawRunDetail(run, options) {
   const { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true } = options;
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
-  const metric = metricOf(history);
+  const metric = metricOf(history, run.type);
   const best = bestEpoch(history, metric.key);
   const last = history[history.length - 1];
   const left = run.state === "running" ? secondsLeft(run, now) : null;

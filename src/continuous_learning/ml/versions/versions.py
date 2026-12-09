@@ -37,7 +37,14 @@ from typing import Any
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.core.workspace import now_iso
-from continuous_learning.ml.models import card_path, list_cards, models_dir, numbers, read_card, version_dir
+from continuous_learning.ml.versions.models import (
+    card_path,
+    list_cards,
+    models_dir,
+    numbers,
+    read_card,
+    version_dir,
+)
 
 FORMAT_VERSION = 1
 CURRENT_FILE = "current.json"

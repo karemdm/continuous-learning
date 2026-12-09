@@ -1,8 +1,8 @@
 """Make a model version current: the person chooses which version writes the suggestions (never automatic).
 
-``make_current`` records the choice (``ml/versions.py``) and, when the version kept its answers, queues the
-light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an image
-labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
+``make_current`` records the choice (``ml/versions/versions.py``) and, when the version kept its answers,
+queues the light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an
+image labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
 ``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
 get no answer from it; for a fine-tuned version the prediction job (``ml/detection/finetune.py``) answers
 for them.
@@ -26,7 +26,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.finetune import version_card
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation.segment_predict import submit_predict
-from continuous_learning.ml.versions import read_answers, write_current, writes_suggestions
+from continuous_learning.ml.versions.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.project_models import require_type
 
 APPLY = "ml_apply_model"

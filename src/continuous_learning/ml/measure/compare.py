@@ -1,8 +1,8 @@
 """Compare two model versions on the same reference images: is B better than A? (NumPy only).
 
-Both versions kept what they answered (``ml/versions.py``). The comparison takes the reference images that
-are still in the evaluation **and** that both versions answered, so the two are judged on exactly the same
-images, whatever their families. The primary metric of classification is the macro-F1.
+Both versions kept what they answered (``ml/versions/versions.py``). The comparison takes the reference
+images that are still in the evaluation **and** that both versions answered, so the two are judged on exactly
+the same images, whatever their families. The primary metric of classification is the macro-F1.
 
 **Verdict.** A **paired** group bootstrap: the near-duplicate groups are resampled with replacement (the
 same draw for both versions, seeded), the macro-F1 of each version is computed on every resample, and the
@@ -40,7 +40,7 @@ from continuous_learning.ml.measure.measure import (
     interval,
     measure,
 )
-from continuous_learning.ml.versions import read_answers
+from continuous_learning.ml.versions.versions import read_answers
 
 BETTER = "better"
 WORSE = "worse"

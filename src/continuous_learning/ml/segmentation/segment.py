@@ -81,11 +81,6 @@ from continuous_learning.ml.detection.finetune_data import items_of, open_entrie
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.groups import load_groups
-from continuous_learning.ml.models import (
-    reserve_number,
-    version_dir,
-    write_card,
-)
 from continuous_learning.ml.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.runner import Limits, run_worker
 from continuous_learning.ml.segmentation.mask_data import (
@@ -128,7 +123,12 @@ from continuous_learning.ml.segmentation.segment_state import (
     write_answers_and_suggestions,
 )
 from continuous_learning.ml.split import Split, split_support
-from continuous_learning.ml.versions import (
+from continuous_learning.ml.versions.models import (
+    reserve_number,
+    version_dir,
+    write_card,
+)
+from continuous_learning.ml.versions.versions import (
     FINETUNE_RUN,
     TRAIN_ORIGIN,
     write_answers,

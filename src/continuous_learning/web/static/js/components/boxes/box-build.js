@@ -1,0 +1,405 @@
+/**
+ * The widgets of the box Label screen, built in steps (header, stage, review, rail, panels, bottom bar, scope) and the buttons and the language change wired to them.
+ * @module components/boxes/box-build
+ */
+
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { anchorToasts } from "../../shell/toast.js";
+import { BOX_TYPES, typePath } from "../../shell/types.js";
+import { createErrorLayer } from "../box-error-layer.js";
+import { createBoxSession } from "../box-session.js";
+import { createBoxThreshold } from "../box-threshold.js";
+import { createClassPicker } from "../class-picker.js";
+import { createDrawMode } from "../draw-mode.js";
+import { createFilterBar } from "../filter-bar.js";
+import { createImageTune } from "../image-tune.js";
+import { createLabelCanvas } from "../label-canvas.js";
+import { createLabelInfo } from "../label-info.js";
+import { createLabelProgress } from "../label-progress.js";
+import { createLabelQueue } from "../label-queue.js";
+import { createLabelTabs } from "../label-tabs.js";
+import { createToolRail, TOOLS } from "../label-tools.js";
+import { createLearnPanel } from "../learn-panel.js";
+import { createMaskReview } from "../shapes/mask-review.js";
+import { createMaskThreshold } from "../shapes/mask-threshold.js";
+import { createMenu } from "../menu.js";
+import { createPolygonEditor } from "../shapes/polygon-editor.js";
+import { createReviewFilter } from "../review-filter.js";
+import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
+import { createShapeList } from "../shape-list.js";
+import { createBoxEditor } from "./box-editor.js";
+import { createBoxReview } from "./box-review.js";
+import { acceptAll, deleteSelection, forgetRejected, useRegionSuggestion } from "./box-answers.js";
+import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
+import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, levelsChanged, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
+import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
+import { chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
+import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
+import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
+import { paintStrip } from "./box-strip.js";
+
+const TAB_KEY = "label_box_tab";
+const QUEUE_OPEN_FROM = "(min-width: 1600px)";
+/** The save of a segmentation type starts this long after the last change (a brush stroke, issue #226). */
+const MASK_SAVE_DELAY_MS = 800;
+
+/**
+ * Build the progress, the filter bar and the review filter of the header.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildHeader(s) {
+  s.progress = createLabelProgress({ classes: s.classes, legend: false });
+  s.q("#label-progress").append(s.progress.element);
+  s.filters = createFilterBar({
+    projectId: s.project.id,
+    type: s.project.type,
+    classes: s.classes,
+    kinds: false,
+    onChange: (next) => filterChanged(s, next),
+  });
+  s.filters.set(s.filter);
+  s.q("#label-filters").append(s.filters.element);
+  s.reviewFilter = createReviewFilter({
+    boxes: true,
+    ordering: true,
+    onChange: (state) => applyReview(s, state),
+    onShow: (model) => showNewer(s, model),
+    onEverything: () => showEverything(s),
+  });
+  s.reviewFilter.set({ segment: s.filter.kind === "status" ? "labeled" : s.filter.kind, level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
+  s.reviewFilter.setCounts(s.counts, s.loadedModel);
+  s.q("#label-layout").before(s.reviewFilter.element);
+  s.wide = window.matchMedia("(min-width: 1100px)");
+}
+
+/**
+ * Build the canvas and the session that saves the boxes.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildStage(s) {
+  s.canvas = createLabelCanvas({
+    onZoom: (zoom) => paintZoom(s, zoom),
+    onSwipe: (step) => swipeImage(s, step),  // a slip of the finger never changes the image while drawing
+    onDoubleTap: () => !s.draw.isOpen() && s.draw.open(),
+  });
+  s.canvas.element.tabIndex = 0;
+  s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
+  s.q("#label-canvas").append(s.canvas.element);
+  s.session = createBoxSession({
+    projectId: s.project.id,
+    type: s.project.type,
+    shapes: s.shaped,
+    onSave: (state, error) => paintSave(s, state, error),
+    onSaved: (imageId, state) => saved(s, imageId, state),
+    onConflict: (imageId, theirs, mine) => askConflict(s, imageId, theirs, mine),
+    // a painted mask sends its PNG, at the size of the image; the save waits a little longer after a stroke
+    maskPng: (imageId, item, before) => s.editor.maskPng(item, before, maskUrl(s, imageId, item.id)),
+    delay: s.shaped ? MASK_SAVE_DELAY_MS : undefined,
+  });
+}
+
+/**
+ * Build the editor of the boxes (or of the polygons and masks of a segmentation type) in the canvas.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildEditor(s) {
+  s.editor = s.shaped ? createPolygonEditor({
+    host: s.canvas.layer("labels"),
+    onCommit: (boxes, kind) => changed(s, boxes, kind),
+    onSelect: (id) => selectBox(s, id),
+    onHover: (id) => s.shapes.setHover(id),
+    currentClass: () => s.byId.get(s.currentId) ?? null,
+    classOf: (id) => s.byId.get(id),
+    digitOf: (id) => digitOf(s, id),
+    maskUrl: (id) => maskUrl(s, s.queue.current()?.id ?? "", id),
+    announce: (text) => announce(s, text),
+    segment: segmentService(s),
+    hasRegion: () => s.review.list().some((item) => item.kind === "region"),
+    useRegion: () => useRegionSuggestion(s),
+    onNextReady: (on) => paintNextReady(s, on),
+  }) : createBoxEditor({
+    host: s.canvas.layer("labels"),
+    onCommit: (boxes, kind) => changed(s, boxes, kind),
+    onSelect: (id) => selectBox(s, id),
+    onHover: (id) => s.shapes.setHover(id),
+    currentClass: () => s.byId.get(s.currentId) ?? null,
+    classOf: (id) => s.byId.get(id),
+    digitOf: (id) => digitOf(s, id),
+    suggestionAt: (point) => s.review.hasAt(point),  // with the Box tool a click on a suggestion selects it (issue #646)
+    pickSuggestion: (point) => s.review.pickAt(point),
+  });
+  s.editor.setFill(s.fill);
+  if (s.shaped) {
+    s.q("#label-canvas").append(s.editor.hud);
+    s.q("#label-work").before(s.editor.options);
+    // Add or Cut picked with another tool on takes the polygon tool, as M does
+    s.editor.options.addEventListener("click", (event) => {
+      if (event.target.closest(".poly-mode") && s.editor.tool() !== "polygon") {
+        setTool(s, "polygon");
+      }
+    }, { signal: s.signal });
+  }
+}
+
+/**
+ * Build the threshold bar, the layer of the errors of the model and the review of the suggested boxes.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildReview(s) {
+  s.threshold = (s.shaped ? createMaskThreshold : createBoxThreshold)({
+    projectId: s.project.id,
+    onChange: (value) => thresholdChanged(s, value),
+    onAcceptAll: () => acceptAll(s),
+    onBatch: () => openBatch(s),
+    onLevels: (levels) => levelsChanged(s, levels),
+  });
+  s.errorLayer = createErrorLayer({
+    host: s.canvas.layer("errors"),
+    base: typePath(s.project.id, s.project.type),
+    imageId: () => s.queue.current()?.id ?? null,
+    onChange: () => undefined,
+  });
+  s.review = (s.shaped ? createMaskReview : createBoxReview)({
+    levels: s.shaped ? s.threshold.levels() : undefined,  // the levels the person kept for this project (they filter only with real scores)
+    host: s.canvas.layer("suggestions"),
+    projectId: s.project.id,
+    type: s.project.type,
+    session: s.session,
+    classOf: (id) => s.byId.get(id),
+    imageId: () => s.queue.current()?.id ?? null,
+    onChange: () => reviewChanged(s),
+    onSaved: (imageId, state) => reviewSaved(s, imageId, state),
+    onChanged: (model) => modelSeen(s, model),
+    announce: (text) => announce(s, text),
+    onPick: () => pickedSuggestion(s),  // the strip and Delete go to the suggestion
+    onHover: (id) => s.shapes.setHover(id, true),
+  });
+}
+
+/**
+ * Build the tool rail, the image adjustments and Draw mode.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildRail(s) {
+  s.queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
+  s.rail = createToolRail({
+    items: [
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
+      ...(TOOLS[s.project.type] ?? []).map((tool) => ({ ...tool, pressed: tool.id === s.firstTool, onClick: () => setTool(s, tool.id) })),
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
+    ],
+  });
+  s.q("#label-rail").append(s.rail.element);
+  s.tune = createImageTune({
+    projectId: s.project.id,
+    onChange: (values) => tuneChanged(s, values),
+    onToggle: (open) => s.rail.setPressed("tune", open),
+  });
+  s.q("#label-work").append(s.tune.element, s.tune.badge);
+  s.toolBeforeDraw = s.firstTool;
+  s.draw = createDrawMode({
+    words: s.say,
+    stage: s.q(".label-stage"),
+    work: s.q("#label-work"),
+    signal: s.signal,
+    tools: (TOOLS[s.project.type] ?? []).map((tool) => tool.id),
+    onOpen: () => openDraw(s),
+    onClose: () => closeDraw(s),
+    onTool: (tool) => setTool(s, tool),
+    onUndo: () => travel(s, true),
+    onComplete: () => toggleComplete(s, true),
+    onPeek: (on) => s.editor.setPeek(on),
+    onDuplicate: () => duplicateSelected(s),
+    onDelete: () => deleteSelection(s),
+    moreItems: () => [
+      { label: t("ui.draw.previous"), icon: "back", disabled: s.queue.index() <= 0, onSelect: () => s.queue.move(-1) },
+      { label: t("ui.draw.next"), icon: "open", disabled: s.queue.index() < 0 || s.queue.index() >= s.queue.state().total - 1, onSelect: () => s.queue.move(1) },
+      ...(s.shaped && s.editor.brush.active() ? [{ label: t("ui.brush.holes"), icon: "brush", onSelect: () => s.editor.brush.fillHoles() }] : []),
+      { label: s.say("ui.boxes.redo"), icon: "redo", disabled: s.redo.disabled, onSelect: () => travel(s, false) },
+      { label: s.say("ui.boxes.delete_all", { count: formatNumber(s.editor.boxes().length) }), icon: "trash", disabled: s.editor.boxes().length === 0, onSelect: () => removeAllBoxes(s) },
+    ],
+  });
+}
+
+/**
+ * Build the queue, the Info and Learn panels, the Shapes list, the tabs and the class picker.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildPanels(s) {
+  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) }, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s) });
+  s.q("#label-queue").append(s.queue.element);
+  s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
+  s.info = createLabelInfo({ onForget: (classId) => forgetRejected(s, classId) });
+  s.learn = createLearnPanel({
+    projectId: s.project.id,
+    type: s.project.type,
+    fold: true,
+    autoLearn: true,
+    toTrain: BOX_TYPES.has(s.project.type),  // boxes learn in Models > Train, as in Data
+    signal: s.signal,
+    onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
+  });
+  s.q("#label-learn").append(s.learn.button);
+  s.q("#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar
+  s.q("#label-learn-card").append(s.learn.card);
+  s.shapes = createShapeList({
+    classOf: (id) => s.byId.get(id),
+    describe: (box, guess) => (guess ? s.review.describeOne(box.id) : s.editor.describe(box)),
+    sizeOf: (box) => s.editor.sizeText(box),
+    words: s.say,
+    onSelect: (id, guess) => selectRow(s, id, guess),
+    onHover: (id, guess) => hoverRow(s, id, guess),
+    onDelete: (id, guess) => deleteRow(s, id, guess),
+    onPresent: (classId) => toggleAbsent(s, classId),
+    onDuplicate: (id) => s.editor.duplicate(id),
+    onVisibility: (hidden, isolated, guesses) => rowsVisibility(s, hidden, isolated, guesses),
+    onHideAll: (on) => hideAll(s, on),
+  });
+  s.draw.save.addEventListener("click", () => s.retryLast?.());  // the sign of a failed save retries it
+  s.auto = s.q("#label-advance");
+  s.auto.checked = s.autoAdvance;
+  s.auto.addEventListener("change", () => {
+    s.autoAdvance = s.auto.checked;
+    writeSetting(AUTO_KEY, s.autoAdvance ? "on" : "off");
+  });
+  s.tabs = createLabelTabs({
+    tabs: [
+      { id: "classes", label: "ui.label.classes", panel: s.q("#label-panel-classes") },
+      { id: "shapes", label: "ui.boxes.shapes.tab", panel: s.shapes.element, count: () => s.shapes.total() },
+      { id: "info", label: "ui.label.tab.info", panel: s.info.element },
+    ],
+    initial: readSetting(TAB_KEY, "classes"),
+    onChange: (id) => writeSetting(TAB_KEY, id),
+  });
+  s.q("#label-panel-info").remove();
+  s.panelReady = true;
+  s.q("#label-tabs").append(s.tabs.element);
+  s.picker = createClassPicker({
+    classes: s.classes,
+    counts: s.summary.per_class,
+    currentId: s.currentId,
+    describe: (item, count, place) => [s.say("ui.boxes.class.draw", { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", "),
+    onPick: (item) => chooseClass(s, item),
+    onCreate: (name) => createClass(s, name),
+  });
+  s.q("#label-picker-host").append(s.picker.element);
+  s.draw.setPicker(s.picker.element, s.q("#label-picker-host"));
+  s.progress.update(s.summary);
+}
+
+/**
+ * Build the buttons the bottom bar of the box screen adds: Redo, the fill, the errors, the more menu and Mark complete.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildBar(s) {
+  s.redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
+  s.q("#label-undo").after(s.redo);
+  s.fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
+  s.q("#label-fit").after(s.fillButton);
+  s.fillButton.after(s.errorLayer.button);
+  s.q(".label-toolbar").after(s.errorLayer.summary);
+  // "Delete box" removes the selected box; removing every box of the image is a different blast radius, so it
+  // lives in the "more" menu, written out with its count and undoable from a toast
+  s.moreMenu = createMenu({
+    label: s.say("ui.boxes.more"),
+    items: [{ label: s.say("ui.boxes.delete_all", { count: 0 }), icon: "trash", danger: true, onSelect: () => removeAllBoxes(s) }],
+  });
+  s.moreMenu.classList.add("label-more");
+  s.q("#label-clear").after(s.moreMenu);
+  s.completeButton = el(
+    "button",
+    { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
+    icon("check"),
+    el("span", { class: "label-full" }),
+    el("span", { class: "label-short" }),
+  );
+  s.moreMenu.after(s.completeButton);
+  anchorToasts(s.q(".label-toolbar"), s.signal);
+  s.q(".label-toolbar").after(s.threshold.element);
+  s.wide.addEventListener("change", () => placeActions(s));
+}
+
+/**
+ * Build the Task and Job selects of the header.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function buildScope(s) {
+  s.scopeBar = createScopeBar({ projectId: s.project.id, type: s.project.type, onChange: (next) => scopeChanged(s, next) });
+  s.scopeBar.setTasks(s.tasks);
+  s.scopeBar.set(s.scope ?? WHOLE);
+}
+
+/**
+ * Wire the buttons of the bar to what they do.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function wireButtons(s) {
+  s.q("#label-prev").addEventListener("click", () => s.queue.move(-1));
+  s.q("#label-next").addEventListener("click", () => s.queue.move(1));
+  s.q("#label-zoom-in").addEventListener("click", () => s.canvas.zoomBy(1));
+  s.q("#label-zoom-out").addEventListener("click", () => s.canvas.zoomBy(-1));
+  s.q("#label-fit").addEventListener("click", () => s.canvas.fit());
+  s.q("#label-undo").addEventListener("click", () => travel(s, true));
+  s.redo.addEventListener("click", () => travel(s, false));
+  s.q("#label-clear").addEventListener("click", () => deleteSelection(s));
+  s.fillButton.addEventListener("click", () => cycleFill(s));
+  s.completeButton.addEventListener("click", () => toggleComplete(s));
+  s.q("#label-queue-close").addEventListener("click", () => setQueueOpen(s, false));
+}
+
+/**
+ * Write every text again after the language changed.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function paintLanguage(s) {
+  s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
+  paintScope(s);
+  s.progress.refresh();
+  s.filters.refresh();
+  s.reviewFilter.refresh();
+  s.threshold.refresh();
+  s.picker.refresh();
+  s.queue.refresh();
+  s.rail.refresh();
+  s.draw.refresh();
+  s.tabs.refresh();
+  s.tune.refresh();
+  s.shapes.refresh();
+  s.learn.refreshTexts();
+  paintButtons(s);
+  paintQueue(s);
+  paintZoom(s, s.canvas.zoom());
+  paintSave(s, s.q("#label-save").dataset.state ?? "saved");
+  s.review.redraw();
+  paintStrip(s);
+  if (!s.q("#label-note").hidden && s.q("#label-note").dataset.kind === HELP_NOTE) {
+    paintHelp(s);
+  }
+}
+
+/**
+ * Show the screen: the live region, the first tool, the first paint and the first list.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export async function finishMount(s) {
+  s.q("#label-current").after(el("p", { class: "sr-only", id: "label-live", role: "status", "aria-live": "polite" }));
+  s.q("#label-app").hidden = false;
+  document.body.dataset.workspace = "label";
+  s.signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
+  setQueueOpen(s, s.queueOpen);
+  setTool(s, s.firstTool);
+  paintScope(s);
+  paintButtons(s);
+  paintZoom(s, 1);
+  paintSave(s, "saved");
+  readSteps(s);
+  // a version applied while the tab was away is offered with Show when the person comes back
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshSummary(s), { signal: s.signal });
+  await s.queue.reload(s.filter);
+  s.firstLoad = false;
+  paintQueue(s);
+}

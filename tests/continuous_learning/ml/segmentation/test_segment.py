@@ -25,11 +25,17 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import finetune_choice
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.promote import make_current
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
-from continuous_learning.ml.versions import list_runs, read_answers, read_current, read_order, write_current
+from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.promote import make_current
+from continuous_learning.ml.versions.versions import (
+    list_runs,
+    read_answers,
+    read_current,
+    read_order,
+    write_current,
+)
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

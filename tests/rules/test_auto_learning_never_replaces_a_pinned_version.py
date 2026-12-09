@@ -1,7 +1,7 @@
 """Learning again on its own never replaces a pinned version: ``current.json`` and its suggestions stay."""
 
-from continuous_learning.ml.models import list_cards
-from continuous_learning.ml.versions import current_path, read_answers, write_current
+from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.versions import current_path, read_answers, write_current
 
 TYPE = "classification"
 

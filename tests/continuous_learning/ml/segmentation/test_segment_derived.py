@@ -28,7 +28,6 @@ from continuous_learning.ml.learning.auto_learn import (
     AutoMemory,
     write_auto_learn,
 )
-from continuous_learning.ml.models import list_cards, write_card
 from continuous_learning.ml.runner import Limits
 from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict, segment_state
 from continuous_learning.ml.segmentation.segment_derived import (
@@ -38,7 +37,8 @@ from continuous_learning.ml.segmentation.segment_derived import (
     read_source,
     source_ready,
 )
-from continuous_learning.ml.versions import list_runs, read_answers, write_answers, write_current
+from continuous_learning.ml.versions.models import list_cards, write_card
+from continuous_learning.ml.versions.versions import list_runs, read_answers, write_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
