@@ -26,6 +26,7 @@ the two networks, so it runs (and is tested) without torch:
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+import _common
 import numpy as np
 from PIL import Image
 
@@ -83,20 +84,6 @@ class Bank:
         )
 
 
-def normalise(vectors: np.ndarray) -> np.ndarray:
-    """Scale every row to length 1.
-
-    Args:
-        vectors: ``(N, D)``.
-
-    Returns:
-        float32 ``(N, D)``; a zero row stays zero.
-    """
-    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    result: np.ndarray = (vectors / np.maximum(norms, EPSILON)).astype(np.float32)
-    return result
-
-
 def mask_weights(mask: np.ndarray, grid: tuple[int, int]) -> np.ndarray:
     """Give how much of each patch of the token grid a mask covers.
 
@@ -131,7 +118,7 @@ def pool(patches: np.ndarray, weights: np.ndarray) -> np.ndarray:
         vector = patches[row, col].astype(np.float32)
     else:
         vector = np.tensordot(weights, patches, axes=([0, 1], [0, 1])) / total
-    result: np.ndarray = normalise(vector[None])[0]
+    result: np.ndarray = _common.normalise(vector[None])[0]
     return result
 
 
@@ -358,7 +345,7 @@ def guided_points(grid: np.ndarray, exemplars: np.ndarray, count: int = GUIDED_P
     rows, cols, dim = grid.shape
     if exemplars.shape[0] == 0 or exemplars.shape[1] != dim or rows * cols == 0:
         return np.zeros((0, 2), dtype=np.int64)
-    similarity = (normalise(grid.reshape(rows * cols, dim)) @ exemplars.T).max(axis=1)
+    similarity = (_common.normalise(grid.reshape(rows * cols, dim)) @ exemplars.T).max(axis=1)
     picked: list[tuple[int, int]] = []
     for flat in np.argsort(-similarity, kind="stable"):
         row, col = divmod(int(flat), cols)

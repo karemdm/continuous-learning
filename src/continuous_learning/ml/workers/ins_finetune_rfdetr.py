@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _instances
 import _mask_view
@@ -475,7 +476,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
         given = self.inputs.get("validation_dataset")
         if not given or not Path(str(given)).is_file():
             return [], {}
-        lines = det_finetune.read_lines(Path(str(given)))
+        lines = _common.read_lines(Path(str(given)))
         items = [{"id": str(line["image_id"]), "path": str(line["path"])} for line in lines]
         return items, {str(line["image_id"]): self.truth_of(line) for line in lines}
 
@@ -514,7 +515,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
-        samples = self.samples(det_finetune.read_lines(Path(str(self.inputs["dataset"]))))
+        samples = self.samples(_common.read_lines(Path(str(self.inputs["dataset"]))))
         check_items, truth = self.validation_masks()
         asked = max(1, int(self.params.get("epochs", 1)))
         patience = int(self.params.get("patience", 0))

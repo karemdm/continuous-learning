@@ -46,6 +46,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import _common
 import _dfine
 import _embedding
 import _rfdetr
@@ -339,18 +340,6 @@ def engine_class(spec: dict[str, Any]) -> type[_rfdetr.RfDetrEngine]:
     return chosen
 
 
-def read_lines(path: Path) -> list[dict[str, Any]]:
-    """Read a JSON lines file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        One object per non-empty line.
-    """
-    return [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines() if text.strip()]
-
-
 def iou(box: np.ndarray, others: np.ndarray) -> np.ndarray:
     """Give the IoU of one relative ``x, y, w, h`` box with several.
 
@@ -623,7 +612,7 @@ class Family:
         given = self.inputs.get("validation_dataset")
         if not given or not Path(str(given)).is_file():
             return [], {}
-        samples = self.samples(read_lines(Path(str(given))))
+        samples = self.samples(_common.read_lines(Path(str(given))))
         items = [{"id": str(line["image_id"]), "path": str(line["path"])} for line, _, _ in samples]
         return items, {str(line["image_id"]): (boxes, labels) for line, boxes, labels in samples}
 
@@ -663,7 +652,7 @@ class Family:
             predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
-        samples = self.samples(read_lines(Path(str(self.inputs["dataset"]))))
+        samples = self.samples(_common.read_lines(Path(str(self.inputs["dataset"]))))
         check_items, truth = self.validation_truth()
         asked = max(1, int(self.params.get("epochs", 1)))
         patience = int(self.params.get("patience", 0))

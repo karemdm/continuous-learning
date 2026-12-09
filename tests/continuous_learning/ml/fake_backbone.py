@@ -9,6 +9,7 @@ test the cancel.
 import time
 from pathlib import Path
 
+import _common
 import _embedding
 import numpy as np
 
@@ -39,7 +40,7 @@ class Family:
         count, size = batch.shape[0], batch.shape[2]
         cell = size // GRID
         pooled = batch.reshape(count, 3, GRID, cell, GRID, cell).mean(axis=(3, 5)).reshape(count, -1)
-        return _embedding.normalise(pooled + 1e-3)
+        return _common.normalise(pooled + 1e-3)
 
     def encode_batch(self, batch):
         return _embedding.encode_views(self.encode, batch, self.views)

@@ -7,6 +7,7 @@ import pytest
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
+from continuous_learning.ml.workers._common import read_lines
 from continuous_learning.ml.workers._protocol import Session
 from continuous_learning.ml.workers.fake_detect import (
     BOXES_FILE,
@@ -14,7 +15,6 @@ from continuous_learning.ml.workers.fake_detect import (
     image_boxes,
     mean_boxes,
     overlap,
-    read_lines,
     valid_box,
 )
 
@@ -70,12 +70,6 @@ def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
     live.request_cancel()
     assert Family({}).self_check(live) == {"ok": False, "steps": 0, "checks": []}
-
-
-def test_read_lines_skips_blank_lines(tmp_path):
-    path = tmp_path / "x.jsonl"
-    path.write_text('{"a": 1}\n\n{"a": 2}\n', encoding="utf-8")
-    assert read_lines(path) == [{"a": 1}, {"a": 2}]
 
 
 def test_the_worker_runs_through_the_single_entry_point(tmp_path):
