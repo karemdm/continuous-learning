@@ -139,6 +139,31 @@ def test_fit_writes_the_masks_of_each_support_image_scored_without_itself(tmp_pa
     assert max(overlaps) > 0.5  # the exemplars of the other images find the object of each one
 
 
+def test_a_class_of_one_support_image_finds_nothing_of_its_own_on_it(tmp_path):
+    spec = spec_of(tmp_path, predict=[])
+    alone = picture(tmp_path / "s" / "7.png", 30, (36, 12, 60, 40))
+    line = {
+        "image_id": alone["id"],
+        "path": alone["path"],
+        "w": 64,
+        "h": 48,
+        "objects": [
+            {"kind": "mask", "class": "c002", "png": mask_png(tmp_path / "m7.png", (36, 12, 60, 40))}
+        ],
+        "absent": [],
+        "complete": True,
+    }
+    dataset = tmp_path / "dataset.jsonl"
+    dataset.write_text(dataset.read_text(encoding="utf-8") + "\n" + json.dumps(line), encoding="utf-8")
+    spec["inputs"]["classes"] = ["c001", "c002"]
+    worker.Family(spec).fit(Session("j1", io.StringIO()))
+    found = read_instances(
+        tmp_path / "out" / worker.SUPPORT / f"{alone['id']}.npz", ["c001", "c002"], (64, 48)
+    )
+    # scored with its own exemplar the square would be found as c002; left out, no reference of c002 remains
+    assert all(item.class_id != "c002" for item in found)
+
+
 def test_the_masks_kept_have_a_class_a_score_and_a_pixel_best_first_and_capped(monkeypatch):
     bank = SimpleNamespace(classes=["c001", "c002"])
     masks = np.ones((4, 3, 3), dtype=bool)

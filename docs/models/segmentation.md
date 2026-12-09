@@ -278,7 +278,8 @@ marked complete, or the class marked absent) becomes a suggestion with `check: t
 of the checks. *Accept* or *Correct* takes the mark off (complete, or the absent class) and adds the object; *Reject*
 keeps the mark; *Undo* puts the mark back. An image with other suggestions, and an image where a person already
 rejected a check of the same version, are not flagged again. The card counts the images checked and the images
-flagged (`checked`: `images`, `found`).
+whose prediction contradicts their mark (`checked`: `images`, `found`); a version that is not current, and an image
+skipped by the rules above, count in `found` without being flagged.
 
 On the Label screen the suggestions of the image are drawn as a translucent fill in the colour of the class inside a dashed box (long dash Likely, short dash Uncertain), with a tag that names the class and the level in words. Enter or A accepts, E then a digit corrects the class, X rejects, Tab walks them, Ctrl+Z undoes, and "Accept Likely in this image" (Shift+A) asks once. The level toggles and the slider of the bar show only for a version with `provides_scores: true`; for hard masks the bar says that every suggestion is Uncertain.
 

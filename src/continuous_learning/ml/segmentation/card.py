@@ -77,7 +77,9 @@ def segment_card(run: SegmentRun) -> JsonObject:
         "env": {"device": choice.device, "python": run.outcome.hello.get("python")},
         "timing": {
             "fit_s": run.result.get("train_seconds"),
-            "predict_ms_per_image": round(1000.0 * predict_seconds / max(1, len(run.answers)), 2),
+            "predict_ms_per_image": round(
+                1000.0 * predict_seconds / max(1, len(run.answers) + int(run.checked.get("images", 0))), 2
+            ),
             "device": choice.device,
             "seconds": round(time.monotonic() - run.started, 2),
         },

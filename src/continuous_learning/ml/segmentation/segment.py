@@ -412,8 +412,8 @@ def run_train(
         origin: ``train`` (a person asked) or ``auto``; it goes in the run log.
 
     Returns:
-        ``{cancelled, model, type, family, variant, output, counts, measure, levels, seconds}``; only
-        ``cancelled`` after a cancel.
+        ``{cancelled, model, type, family, variant, output, counts, measure, levels, checked, seconds}``;
+        only ``cancelled`` after a cancel.
 
     Raises:
         NotEnoughExamples: if no class has enough objects when the job starts.
