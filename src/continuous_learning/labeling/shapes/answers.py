@@ -8,6 +8,7 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.labeling.boxes.review import CHECK, checked_by
 from continuous_learning.labeling.classes.constants import LABELED
 from continuous_learning.labeling.classes.filters import box_block, ensure_shape_type
 from continuous_learning.labeling.classes.records import LabelRecord, changed_guess
@@ -24,6 +25,7 @@ from continuous_learning.labeling.shapes.mask_review import (
 )
 from continuous_learning.labeling.shapes.mask_review import (
     MaskGuess,
+    contradicting_masks,
     mask_suggestions,
     without_rejected_masks,
 )
@@ -100,6 +102,8 @@ class ShapeAnswers(ShapeLabels):
                 rejected_suggestions=block.rejected_suggestions,
                 updated=answer.updated,
                 reference=seen,
+                complete=block.complete,
+                absent=block.absent,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -128,6 +132,8 @@ class ShapeAnswers(ShapeLabels):
                 suggestions=block.suggestions,
                 rejected_suggestions=block.rejected_suggestions,
                 updated=updated,
+                complete=block.complete,
+                absent=block.absent,
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -197,6 +203,75 @@ class ShapeAnswers(ShapeLabels):
                 )
                 written += 1
         return written
+
+    def suggest_mask_checks_many(
+        self,
+        project_id: str,
+        answers: Iterable[tuple[str, Sequence[MaskGuess], int, str]],
+        *,
+        kind: str,
+        annotation_type: str = SEGMENTATION,
+    ) -> int:
+        """Flag the images marked as having no object where a version found masks or regions (checks).
+
+        An image marked complete with no shape, or with a class marked absent and no shape, keeps its label;
+        the guesses that contradict a mark (``contradicting_masks``) become suggestions with ``check: true``,
+        which replace its previous checks. An image whose answer contradicts nothing loses its previous
+        checks. An image that still has other suggestions to review, or where a person already rejected a
+        check of the same version, is left alone, as is a guess that repeats a rejection. ``answers`` is read
+        one image at a time, as in ``suggest_masks_many``.
+
+        Args:
+            project_id: the project id.
+            answers: ``(image id, guesses, model, run)``; ids the project does not list are skipped.
+            kind: ``mask`` (separate objects) or ``region`` (the pixels of a class).
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+
+        Returns:
+            How many images have checks after the write.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            InvalidRequest: if ``kind`` is not ``mask`` or ``region``.
+            ClassNotFound: if a guess names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_shape_type(annotation_type)
+        if kind not in MASK_SUGGESTION_KINDS:
+            raise InvalidRequest("kind")
+        known = self.images.load(project_id)
+        folder = self.projects.path_of(project_id)
+        flagged = 0
+        for image_id, guesses, model, run in answers:
+            if image_id not in known:
+                continue
+            with self.projects.lock(project_id):
+                project = self.projects.get(project_id)
+                for guess in guesses:
+                    find(project, guess.class_id, annotation_type)
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                others = [item for item in current.suggestions if not item.get(CHECK)]
+                if current.objects or not (current.complete or current.absent) or others:
+                    continue
+                if checked_by(current.rejected_suggestions, model):
+                    continue
+                found = contradicting_masks(guesses, current.complete, current.absent)
+                shown = without_rejected_masks(found, current.rejected_suggestions, kind, folder, image_id)
+                checks, files = mask_suggestions(shown, image_id, kind, model, run, check=True)
+                flagged += int(bool(checks))
+                if checks == current.suggestions:
+                    continue
+                for name, data in files.items():
+                    write_mask(folder, image_id, name, data)
+                self._store(
+                    project_id, stored.with_record(replace(current, suggestions=checks)), annotation_type
+                )
+        return flagged
 
     def pending_mask_suggestions(
         self, project_id: str, annotation_type: str, only: Sequence[str] | None = None

@@ -247,7 +247,11 @@ The pixels of a suggestion are PNG files under `masks/<image id>/`, never inline
 points to are removed with each write. The level of a suggestion is *Likely* from a score calibrated on the
 validation images with the rule of classification and detection, counted only on the images marked complete and
 the classes marked absent (a mask is right when it overlaps a reference mask of its class by IoU 0.5; a region when
-its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A
+its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A family
+by example trains nothing, so it can also score each image it learned from leaving that image out (`ins-matching-ntt`
+writes them under `support.instances/`, the same way as the support images of detection by example); the core counts
+them with the validation images, and a file of an image that is neither is refused. When the levels have too few
+answers, the card says how many more marked images they need. A
 rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
 rejection is forgotten. A rejection never becomes a negative example: teaching the patches of the rejected regions as
 the background of the next version was replayed offline (`tools/eval/segmentation/rejections.py`, a simulated reviewer who
@@ -267,6 +271,14 @@ keeps `from` (model, run, level, class, score, the suggestion and its PNG), so *
 the model made it, even when the pixels were edited. A class marked "not here" on the image refuses an object of its
 class (`absent_has_shapes`), and an answer to a suggestion that a newer version replaced is refused
 (`suggestion_changed`) with nothing written. *Forget* on a class takes back its rejected masks and regions.
+
+**Checks.** Each training also predicts the images marked complete with no object and the images with no object
+and a class marked "not here", as detection does. A mask or region that contradicts the mark (any class on an image
+marked complete, or the class marked absent) becomes a suggestion with `check: true`, and the review shows the note
+of the checks. *Accept* or *Correct* takes the mark off (complete, or the absent class) and adds the object; *Reject*
+keeps the mark; *Undo* puts the mark back. An image with other suggestions, and an image where a person already
+rejected a check of the same version, are not flagged again. The card counts the images checked and the images
+flagged (`checked`: `images`, `found`).
 
 On the Label screen the suggestions of the image are drawn as a translucent fill in the colour of the class inside a dashed box (long dash Likely, short dash Uncertain), with a tag that names the class and the level in words. Enter or A accepts, E then a digit corrects the class, X rejects, Tab walks them, Ctrl+Z undoes, and "Accept Likely in this image" (Shift+A) asks once. The level toggles and the slider of the bar show only for a version with `provides_scores: true`; for hard masks the bar says that every suggestion is Uncertain.
 
@@ -368,7 +380,9 @@ order to reach the mIoU random reaches at the target, on 2 of 3 public sets (Pen
 KolektorSDD, Magnetic Tile). No order saved labels steadily: the most uncertain cells lost on pedestrians,
 farthest first missed the goal on pedestrians, and the mix passed the target but fell below random order later
 in the replay on Magnetic Tile; on KolektorSDD the thin defects cover almost no patch at the default size, so no
-order could be measured there.
+order could be measured there. For the same reason a family by example writes no order from its cached regions:
+the order detection by example takes from them (farthest first on the mean patch token) is the farthest-first arm of
+this replay.
 
 ## Evaluation
 

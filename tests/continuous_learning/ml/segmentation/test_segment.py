@@ -1,8 +1,10 @@
 """Tests of segment."""
 
 import sys
+import tracemalloc
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -29,6 +31,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import measuring, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation import state as segment_state
+from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import (
@@ -77,11 +80,11 @@ class SegmentKit:
     def project_dir(self) -> Path:
         return self.projects.path_of(self.pid)
 
-    def add_images(self, count: int) -> list[str]:
+    def add_images(self, count: int, size: tuple[int, int] = (80, 60)) -> list[str]:
         paths = []
         for _ in range(count):
             self.seed += 1
-            paths.append(self.make_image(self.folder / f"{self.seed}.jpg", seed=self.seed, size=(80, 60)))
+            paths.append(self.make_image(self.folder / f"{self.seed}.jpg", seed=self.seed, size=size))
         self.images.ingest(
             self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
         )
@@ -363,3 +366,84 @@ def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unla
     record = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type=SEGMENTATION)
     assert {item["kind"] for item in record.suggestions} <= {"mask"}
     assert set(read_answers(kit.project_dir, 1)) == set(found["unlabelled"])
+
+
+def mark_empty(kit, image_id, absent=()):
+    """Mark an image as having no object: complete with no shape, or with classes marked absent."""
+    kit.labels.set_shapes(
+        kit.pid, image_id, [], 0, annotation_type=SEGMENTATION, complete=not absent, absent=list(absent)
+    )
+
+
+def test_the_images_marked_as_having_no_object_are_checked_and_a_contradiction_becomes_a_check(kit):
+    found = kit.populate(teach=6, unlabelled=1)
+    empty, partly = kit.add_images(2)
+    mark_empty(kit, empty)
+    mark_empty(kit, partly, absent=[kit.class_ids[1]])
+    done = kit.scheduler.wait(kit.train(params={"score_by_fit": True}).id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = list_cards(kit.project_dir)[0]
+    assert card["checked"] == {"images": 2, "found": 2} and done.result["checked"] == card["checked"]
+    assert set(read_answers(kit.project_dir, 1)) == set(found["unlabelled"])  # a check is not an answer
+    first = kit.labels.get(kit.pid, empty, annotation_type=SEGMENTATION)
+    assert first.complete and first.objects == () and first.suggestions
+    assert all(item["check"] is True and item["kind"] == "mask" for item in first.suggestions)
+    second = kit.labels.get(kit.pid, partly, annotation_type=SEGMENTATION)
+    assert {item["class"] for item in second.suggestions} == {kit.class_ids[1]}
+    unlabelled = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type=SEGMENTATION)
+    assert not any(item.get("check") for item in unlabelled.suggestions)
+
+
+def region_file(folder, image_id):
+    """Write a region file of one class, set on a quarter of an 8 x 8 image."""
+    probs = np.zeros((1, 4, 4), dtype=np.float16)
+    probs[0, :2, :2] = 0.9
+    folder.mkdir(parents=True, exist_ok=True)
+    np.savez(folder / f"{image_id}.npz", classes=np.array(["c1"]), probs=probs)
+
+
+def test_the_levels_count_the_support_images_a_family_by_example_scored_leaving_each_one_out(tmp_path):
+    lines = [
+        {"image_id": f"i{n}", "w": 8, "h": 8, "objects": [], "absent": [], "complete": True} for n in range(4)
+    ]
+    reading = segment_state.Reading("region_probs", REGIONS_FOLDER, ["c1"], 0.3, 0.5, 0.5, {}, True)
+    run = SimpleNamespace(
+        reading=reading, out=tmp_path, validation=lines[:1], trained_on=lines[1:], targets=["t"]
+    )
+    region_file(tmp_path / f"validation.{REGIONS_FOLDER}", "i0")
+    segment.calibrate_levels(run)  # a family that trains writes no support folder
+    assert run.calibration["answers"] == 1 and run.calibration["images_left"] == 1
+    for line in lines[1:]:
+        region_file(tmp_path / f"support.{REGIONS_FOLDER}", line["image_id"])
+    segment.calibrate_levels(run)
+    assert run.calibration["answers"] == 4 and run.threshold == float("inf")
+    region_file(tmp_path / f"support.{REGIONS_FOLDER}", "i0")  # a validation image is not a support image
+    with pytest.raises(WorkerProtocol):
+        segment.calibrate_levels(run)
+
+
+THOUSAND = 1000
+LARGE = (320, 240)  # the masks of every image at once would take far more than the bound below
+PEAK_BOUND = 32 * 1024 * 1024  # the job peaks at a few MB when it reads one image at a time
+
+
+@pytest.mark.slow
+def test_a_job_of_regions_on_a_thousand_images_reads_and_suggests_one_image_at_a_time(kit):
+    kit.populate(teach=6, unlabelled=0)
+    targets = kit.add_images(THOUSAND, LARGE)
+    for image_id in targets[:20]:
+        mark_empty(kit, image_id)
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, 30 * WAIT)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert len(read_answers(kit.project_dir, 1)) == THOUSAND - 20
+    assert list_cards(kit.project_dir)[0]["checked"]["images"] == 20
+    last = kit.labels.get(kit.pid, targets[-1], annotation_type=SEGMENTATION)
+    assert last.suggestions and {item["kind"] for item in last.suggestions} == {"region"}
+    # two classes of 320 x 240 booleans for 1,000 images are about 150 MB, before any PNG or label
+    assert peak < PEAK_BOUND, peak

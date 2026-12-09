@@ -5,6 +5,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -115,6 +116,39 @@ def test_fit_learns_the_exemplars_from_the_masks_and_writes_the_masks_it_finds(t
     assert (tmp_path / "out" / "validation.instances" / f"{validation[0]['id']}.npz").is_file()
     assert (tmp_path / "out" / "weights" / "references.json").is_file()
     assert not (tmp_path / "out" / "boxes.jsonl").exists()
+
+
+def test_fit_writes_the_masks_of_each_support_image_scored_without_itself(tmp_path):
+    spec = spec_of(tmp_path, predict=[])
+    worker.Family(spec).fit(Session("j1", io.StringIO()))
+    folder = tmp_path / "out" / worker.SUPPORT
+    lines = [
+        json.loads(line) for line in (tmp_path / "dataset.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert sorted(path.stem for path in folder.iterdir()) == sorted(line["image_id"] for line in lines)
+    overlaps = []
+    for number, line in enumerate(lines):
+        truth = np.zeros((48, 64), dtype=bool)
+        truth[8:32, 8 + number : 32 + number] = True
+        found = read_instances(folder / f"{line['image_id']}.npz", ["c001"], (64, 48))
+        overlaps.append(
+            max(
+                (int((item.mask & truth).sum()) / int((item.mask | truth).sum()) for item in found), default=0
+            )
+        )
+    assert max(overlaps) > 0.5  # the exemplars of the other images find the object of each one
+
+
+def test_the_masks_kept_have_a_class_a_score_and_a_pixel_best_first_and_capped(monkeypatch):
+    bank = SimpleNamespace(classes=["c001", "c002"])
+    masks = np.ones((4, 3, 3), dtype=bool)
+    masks[2] = False
+    best = np.array([0, 1, 0, -1])
+    scores = np.array([0.4, 0.9, 0.95, 0.99])
+    kept = worker.kept_masks(bank, best, scores, masks)
+    assert [(name, score) for name, _, score in kept] == [("c002", 0.9), ("c001", 0.4)]
+    monkeypatch.setattr(worker, "MAX_WRITTEN", 1)
+    assert len(worker.kept_masks(bank, best, scores, masks)) == 1
 
 
 def test_the_regions_are_never_cached_because_they_keep_masks(tmp_path):

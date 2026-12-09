@@ -274,6 +274,7 @@ class SupportImage:
         truth: its labelled boxes ``(T, 4)``.
         truth_labels: their class index.
         complete: marked complete (an unmatched region is a false positive).
+        masks: the pixels of each region ``(R, H, W)`` when the family keeps them, else None.
     """
 
     image_id: str
@@ -283,6 +284,7 @@ class SupportImage:
     truth: np.ndarray
     truth_labels: np.ndarray
     complete: bool
+    masks: np.ndarray | None = None
 
 
 def tune(images: Sequence[SupportImage]) -> dict[str, float]:

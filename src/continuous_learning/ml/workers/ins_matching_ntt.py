@@ -10,7 +10,9 @@ It is the worker of ``det-matching-ntt`` (``det_matching``, extended here, not c
 - **Output** is one ``instances/<image id>.npz`` per image (``validation.instances/`` for the validation
   images, ``_instances``) with the mask of each region that has a class, scored like the boxes of detection
   (``_matching.class_scores``); the core applies the score threshold and the mask NMS. At most ``MAX_WRITTEN``
-  masks are written per image, best first.
+  masks are written per image, best first. The support images, each scored without its own exemplars and
+  negatives (the leave-one-image-out of the tuning), go to ``support.instances/`` in the same format: the core
+  calibrates the levels on them too, as on ``support.boxes.jsonl`` for detection.
 
 The references (``weights/references.json`` and ``.npz``), the negatives, the guided regions and the cancel
 checks are those of detection. The same seed and inputs always give the same masks.
@@ -28,6 +30,7 @@ from PIL import Image, ImageDraw
 
 INSTANCES = "instances"
 VALIDATION = "validation.instances"
+SUPPORT = "support.instances"
 FOLDERS = {det_matching.BOXES_FILE: INSTANCES, det_matching.VALIDATION_FILE: VALIDATION}
 MAX_WRITTEN = 200
 
@@ -71,6 +74,29 @@ def polygon_mask(item: dict[str, Any], height: int, width: int) -> np.ndarray:
         if len(ring) >= 3:
             draw.polygon([(float(x) * width, float(y) * height) for x, y in ring], fill=value)
     return np.asarray(canvas) > 0
+
+
+def kept_masks(
+    bank: _matching.Bank, best: np.ndarray, scores: np.ndarray, masks: np.ndarray
+) -> list[tuple[str, np.ndarray, float]]:
+    """Give the masks of an image that are written: a class, a score of at least ``MIN_SCORE`` and a pixel.
+
+    Args:
+        bank: the references (their class ids).
+        best: the best class of each region (-1 for none).
+        scores: the score of each region.
+        masks: the pixels of each region ``(R, H, W)``.
+
+    Returns:
+        ``(class id, mask, score)`` of at most ``MAX_WRITTEN`` regions, best score first.
+    """
+    rows = [
+        row
+        for row in range(len(best))
+        if best[row] >= 0 and scores[row] >= det_matching.MIN_SCORE and bool(masks[row].any())
+    ]
+    rows = sorted(rows, key=lambda row: (-float(scores[row]), row))[:MAX_WRITTEN]
+    return [(bank.classes[int(best[row])], masks[row], round(float(scores[row]), 6)) for row in rows]
 
 
 class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
@@ -137,12 +163,20 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
         return result
 
     def write_support(self, bank: _matching.Bank, support: list[_matching.SupportImage]) -> None:
-        """Write nothing: the core calibrates the levels of masks on the validation images only.
+        """Write the masks of the support images, each scored without itself, into ``support.instances/``.
 
         Args:
-            bank: the references.
-            support: the support images.
+            bank: the references (their class ids).
+            support: the support images, scored leaving each one out, with the masks of their regions.
         """
+        folder = self.out_dir / SUPPORT
+        folder.mkdir(parents=True, exist_ok=True)
+        for item in support:
+            if item.masks is None:
+                continue
+            size = (int(item.masks.shape[2]), int(item.masks.shape[1]))
+            found = kept_masks(bank, item.labels, item.scores, item.masks)
+            _instances.write_instances(folder / f"{item.image_id}.npz", size, found)
 
     def predict_file(
         self, bank: _matching.Bank, items: list[dict[str, Any]], name: str, session: Any
@@ -174,21 +208,13 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             regions = self.with_guided(item, found[0], bank.vectors)
             best, scores = _matching.class_scores(regions["vectors"], bank, self.top_k)
             masks = regions["masks"]
-            rows = [
-                row
-                for row in range(len(best))
-                if best[row] >= 0 and scores[row] >= det_matching.MIN_SCORE and bool(masks[row].any())
-            ]
-            rows = sorted(rows, key=lambda row: (-float(scores[row]), row))[:MAX_WRITTEN]
             if masks.shape[0]:
                 size = (int(masks.shape[2]), int(masks.shape[1]))
             else:
                 rgb = np.asarray(_embedding.decode(str(item["path"])))
                 size = (int(rgb.shape[1]), int(rgb.shape[0]))
             _instances.write_instances(
-                folder / f"{item['id']}.npz",
-                size,
-                [(bank.classes[int(best[row])], masks[row], round(float(scores[row]), 6)) for row in rows],
+                folder / f"{item['id']}.npz", size, kept_masks(bank, best, scores, masks)
             )
             predicted += 1
             session.progress(det_matching.PHASE_MATCHING, number + 1, len(items))

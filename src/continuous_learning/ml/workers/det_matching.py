@@ -474,7 +474,14 @@ class Family:
             best, scores = _matching.class_scores(regions["vectors"], bank.without(image_id), self.top_k)
             scored.append(
                 _matching.SupportImage(
-                    image_id, regions["boxes"], best, scores, truth, truth_labels, complete
+                    image_id,
+                    regions["boxes"],
+                    best,
+                    scores,
+                    truth,
+                    truth_labels,
+                    complete,
+                    regions.get("masks"),
                 )
             )
         return bank, scored
@@ -497,6 +504,7 @@ class Family:
         tuned = _matching.tune(support)
         self.write_references(bank, tuned)
         self.write_support(bank, support)
+        support.clear()  # the regions of the support images (and their masks) are not needed to predict
         session.log(
             f"{bank.vectors.shape[0]} exemplars, {bank.negatives.shape[0]} negatives; tuned threshold "
             f"{tuned['score_threshold']} and NMS IoU {tuned['nms_iou']} (F1 {tuned['f1']}); "

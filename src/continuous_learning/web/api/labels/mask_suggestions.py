@@ -28,7 +28,8 @@ class MaskSuggestionOut(BaseModel):
 
     ``kind`` is ``mask`` (one object) or ``region`` (the pixels of a class, one unit). ``bbox`` and
     ``area`` are relative to the image; the level is a word, never a number (``score`` only orders and
-    filters).
+    filters). ``check`` is true for a suggestion a version found on an image a person marked as having no
+    object: accepting it takes that mark off.
     """
 
     id: str
@@ -38,6 +39,7 @@ class MaskSuggestionOut(BaseModel):
     area: float
     score: float
     level: str
+    check: bool = False
 
 
 def held_back(record: LabelRecord, include_reference: bool) -> bool:
@@ -75,6 +77,7 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
             area=float(item["area"]),
             score=float(item["score"]),
             level=str(item["level"]),
+            check=bool(item.get("check")),
         )
         for item in record.suggestions
         if item.get("kind") in KINDS

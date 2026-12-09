@@ -17,6 +17,10 @@ in the JSON::
 number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level
 (``review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
 class and by ``MASK_IOU`` or more, is left out until the rejection is forgotten.
+
+A **check** (``check: true``) is a suggestion on an image a person marked as having no object (complete with
+no shape, or a class marked "not here") that contradicts the mark (``contradicting_masks``), as for boxes
+(``boxes/review.py``): accepting it takes the mark off, rejecting it keeps the label.
 """
 
 from collections.abc import Sequence
@@ -27,7 +31,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.review import SUGGESTION_PREFIX
+from continuous_learning.labeling.boxes.review import CHECK, SUGGESTION_PREFIX
 from continuous_learning.labeling.review import suggestion_rank
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
@@ -50,6 +54,7 @@ __all__ = [
     "KIND_REGION",
     "MASK_IOU",
     "MaskGuess",
+    "contradicting_masks",
     "mask_suggestions",
     "standing_mask_rejections",
     "without_rejected_masks",
@@ -144,8 +149,24 @@ def without_rejected_masks(
     ]
 
 
+def contradicting_masks(
+    guesses: Sequence[MaskGuess], complete: bool, absent: Sequence[str]
+) -> list[MaskGuess]:
+    """Keep the guesses of a model that contradict the "no object" marks of an image.
+
+    Args:
+        guesses: the answer of a model for the image.
+        complete: the ``complete`` mark (on an image with no shape it says there is nothing to find).
+        absent: the classes marked "not here".
+
+    Returns:
+        Every guess with a pixel set when the image is marked complete, else those of a class marked absent.
+    """
+    return [guess for guess in guesses if guess.mask.any() and (complete or guess.class_id in absent)]
+
+
 def mask_suggestions(
-    guesses: Sequence[MaskGuess], image_id: str, kind: str, model: int, run: str
+    guesses: Sequence[MaskGuess], image_id: str, kind: str, model: int, run: str, check: bool = False
 ) -> tuple[tuple[JsonObject, ...], dict[str, bytes]]:
     """Turn the answer of a model for one image into its suggestions and the PNG files they point at.
 
@@ -155,6 +176,7 @@ def mask_suggestions(
         kind: ``mask`` or ``region``.
         model: the number of the version that answered.
         run: the job that computed the answer.
+        check: True for guesses that contradict a "no object" mark of the image: each gets ``check: true``.
 
     Returns:
         The suggestions in review order, with ids ``s1``, ``s2``... in that order, and the PNG bytes by file
@@ -183,6 +205,7 @@ def mask_suggestions(
                 "level": guess.level,
                 "model": model,
                 "run": run,
+                **({CHECK: True} if check else {}),
             }
         )
     return tuple(suggestions), files
