@@ -14,7 +14,7 @@
  * @module components/project-summary
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, report } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -444,10 +444,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
     ]);
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
+    report(error);
   }
   const counts = summary.per_class;
   const references = summary.reference.total;

@@ -3,10 +3,11 @@
  * @module components/boxes/box-editor-pointer
  */
 
+import { toImage } from "../../shell/dom.js";
 import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "../box-pick.js";
 import { TAP_TOUCH_PX, pickHandle, resizeBox } from "./box-geometry.js";
 import { add, commit, select } from "./box-editor-api.js";
-import { CLICK_PX, minH, minW, place, spanned, toImage } from "./box-editor-state.js";
+import { CLICK_PX, minH, minW, place, spanned } from "./box-editor-state.js";
 import { dropStroke, render, showCorner, showReadout } from "./box-editor-view.js";
 
 /**
@@ -41,7 +42,7 @@ function onPress(s, event) {
       return;
     }
   }
-  const at = toImage(s, event);
+  const at = toImage(s.surface, event);
   const touch = event.pointerType === "touch";
   const frame = s.shapes.querySelector(".box-shape.is-selected")?.getBoundingClientRect();
   const handle = touch ? (frame ? pickHandle(frame, event.clientX, event.clientY) : null) : event.target.closest?.("[data-handle]")?.dataset.handle;
@@ -101,7 +102,7 @@ function onMove(s, event) {
     }
     return;
   }
-  const at = toImage(s, event);
+  const at = toImage(s.surface, event);
   if (s.gesture.touch && s.gesture.kind === "draw" && s.corner !== null && Math.hypot(event.clientX - s.gesture.startX, event.clientY - s.gesture.startY) >= TAP_TOUCH_PX) {
     s.gesture.start = s.gesture.down;  // a drag after a stray tap draws from where the finger went down
     s.corner = null;

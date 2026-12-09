@@ -3,7 +3,7 @@
  * @module components/shapes/polygon-view
  */
 
-import { el } from "../../shell/dom.js";
+import { el, svg } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
@@ -23,7 +23,7 @@ import {
 import { TOLERANCE_DEFAULT } from "./polygon-convert.js";
 import { tracedPolygon } from "./polygon-edit.js";
 import { MIN_POINTS, ringPath, ringsOf, screenDistance } from "./polygon-geometry.js";
-import { shapeDrawOrder, svg, vertexKey } from "./polygon-helpers.js";
+import { shapeDrawOrder, vertexKey } from "./polygon-helpers.js";
 import { placeAt, reach, scale, selectedPolygon, visible } from "./polygon-query.js";
 
 /**

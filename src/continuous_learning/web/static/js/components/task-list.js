@@ -10,13 +10,12 @@
  * @module components/task-list
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, report } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
-import { showToast } from "../shell/toast.js";
 import { createMenu } from "./menu.js";
 import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -94,10 +93,7 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
     try {
       jobs.set(id, await api(`/api/projects/${project.id}/tasks/${id}/jobs?type=${encodeURIComponent(project.type)}`, { quiet: true }));
     } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      showToast(errorText(error), { kind: "error" });
+      report(error);
     }
   }
 

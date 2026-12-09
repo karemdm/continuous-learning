@@ -1,25 +1,10 @@
 /**
- * Pure helpers of the polygon editor: SVG elements, the keys of vertices, the order shapes are drawn in and what a click
+ * Pure helpers of the polygon editor: the keys of vertices, the order shapes are drawn in and what a click
  * does to the polygon being drawn.
  * @module components/shapes/polygon-helpers
  */
 
-import { SVG } from "./polygon-config.js";
 import { MIN_POINTS, shapeArea } from "./polygon-geometry.js";
-
-/**
- * Make an SVG element.
- * @param {string} name - the tag.
- * @param {Object<string, string|number>} [attributes] - its attributes.
- * @returns {SVGElement} the element.
- */
-export function svg(name, attributes = {}) {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
-  }
-  return node;
-}
 
 /**
  * Give the key of a vertex of a polygon.

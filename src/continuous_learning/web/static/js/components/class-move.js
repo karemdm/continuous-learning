@@ -5,7 +5,7 @@
  * @module components/class-move
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { api, report } from "../shell/api.js";
 import { t } from "../shell/i18n.js";
 import { pushRecent } from "../shell/recent-classes.js";
 import { showToast } from "../shell/toast.js";
@@ -85,10 +85,7 @@ export function chooseClassToMoveTo({ projectId, type = CLASSIFICATION, from, co
         showToast(t("ui.batch.failed_title", { count: failed }), { kind: "error" });
       }
     } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      showToast(errorText(error), { kind: "error" });
+      report(error);
     }
     onDone();
   }

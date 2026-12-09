@@ -9,12 +9,11 @@
  * @module components/learning-curve
  */
 
-import { el } from "../shell/dom.js";
+import { el, svg } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
 
-const SVG = "http://www.w3.org/2000/svg";
 const BOX = { width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28 };
 /** The distance in pixels between two points that learned from the same number of examples. */
 const SIDE = 12;
@@ -100,20 +99,6 @@ export function curveLayout(points, box = BOX) {
     xTicks,
     yTicks: [0, 0.5, 1].map((value) => ({ y: y(value), value })),
   };
-}
-
-/**
- * Make an SVG element.
- * @param {string} name - the tag.
- * @param {Object} attributes - its attributes.
- * @returns {SVGElement} the element.
- */
-function svg(name, attributes = {}) {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
-  }
-  return node;
 }
 
 /**

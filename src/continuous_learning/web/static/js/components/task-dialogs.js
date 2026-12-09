@@ -8,7 +8,7 @@
  * @module components/task-dialogs
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
@@ -139,10 +139,7 @@ async function impactOrNull(path, gone) {
   try {
     return await readImpact(path);
   } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    showToast(errorText(failure), { kind: "error" });
+    report(failure);
     gone(0);
     return null;
   }

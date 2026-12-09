@@ -6,7 +6,7 @@
  * @module components/example-dialog
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, quietly, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatPercent } from "../shell/format.js";
@@ -49,7 +49,7 @@ function followDownload(example, jobId) {
     const text = el("p", { role: "status", text: t("ui.example.progress.queued") });
     const bar = el("progress", { class: "import-bar", max: "100" });
     let finished = false;
-    const cancel = () => api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true }).catch(() => undefined);
+    const cancel = () => quietly(api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true }));
     const dialog = openDialog({
       title: t("ui.example.progress.title"),
       body: el("div", { class: "form", "data-example-progress": "" }, text, bar),
@@ -124,10 +124,7 @@ async function start(example, onCreated) {
     onCreated?.(made.project);
     window.location.hash = projectHref(made.project.id, "data");
   } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    showToast(errorText(failure), { kind: "error" });
+    report(failure);
   }
 }
 
@@ -160,10 +157,7 @@ export async function openExampleDialog(onCreated) {
   try {
     listing = await api("/api/examples", { quiet: true });
   } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    showToast(errorText(failure), { kind: "error" });
+    report(failure);
     return;
   }
   const choose = (example) => {

@@ -6,7 +6,7 @@
  * @module components/run-chart
  */
 
-import { el } from "../shell/dom.js";
+import { el, svg } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
@@ -18,7 +18,6 @@ const METRICS = [
   { key: "val_macro_f1", title: "ui.models.chart.macro", best: "ui.models.run.best_macro" },
 ];
 
-const SVG = "http://www.w3.org/2000/svg";
 const BOX = { width: 400, height: 150, left: 36, right: 10, top: 10, bottom: 24 };
 
 /**
@@ -68,20 +67,6 @@ export function niceMax(values) {
   const top = Math.max(0.1, ...values);
   const step = 10 ** Math.floor(Math.log10(top));
   return Math.ceil(top / step) * step;
-}
-
-/**
- * Make an SVG element.
- * @param {string} name - the tag.
- * @param {Object} attributes - its attributes.
- * @returns {SVGElement} the element.
- */
-function svg(name, attributes = {}) {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
-  }
-  return node;
 }
 
 /**
