@@ -548,5 +548,12 @@ project configuration (ARCHITECTURE.md 5). `GET /api/devices` lists what the pro
 not answer, the CPU is always there. Each device is a queue lane, so one heavy job runs per device. Each family declares `good`, `slow`, `batch` or `no`
 per device type; a family that is `no` on the CPU is shown with the tag "Requires a GPU" and, when no GPU can be used, the
 server refuses to start it (`family_requires_gpu`). Variant defaults come from `default_for`.
+
+A fine-tuning on CUDA caps its memory at what the device has free when it starts (`ml/workers/_memory.py`), so a
+batch that does not fit fails at once instead of spilling into system memory, where some drivers let it run many
+times slower. The worker then halves `batch_size` for the rest of the training, accumulates the gradients of twice
+as many batches where the family accumulates (the images per optimiser step stay the same), repeats the batch and
+writes `warning{batch_reduced}` (`batch_size`, `asked`); a batch of one image that does not fit still fails the job.
+
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.

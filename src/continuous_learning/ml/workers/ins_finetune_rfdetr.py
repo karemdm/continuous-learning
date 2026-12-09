@@ -37,6 +37,7 @@ import _det_metrics
 import _embedding
 import _instances
 import _mask_view
+import _memory
 import _rfdetr_seg
 import det_finetune
 import numpy as np
@@ -366,14 +367,13 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
         """
         rng = np.random.default_rng(self.seed + epoch)
         order = rng.permutation(len(samples))
-        batches = max(1, -(-len(samples) // self.batch_size))
         losses: list[float] = []
-        for number, start in enumerate(range(0, len(order), self.batch_size)):
+        for rows in self.batches.of(order):
             if session.cancelled():
                 break
             pixels: list[np.ndarray] = []
             targets: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
-            for row in order[start : start + self.batch_size]:
+            for row in rows:
                 line, _ = samples[int(row)]
                 mirror = self.engine.mirror and bool(rng.random() < 0.5)
                 try:
@@ -387,8 +387,8 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                     continue
                 targets.append((surround(masks), labels, masks))
             if pixels:
-                losses.append(self.engine.train_step(np.stack(pixels), targets))
-            session.progress(det_finetune.PHASE_TRAIN, (epoch - 1) * batches + number + 1, epochs * batches)
+                losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
+            session.progress(det_finetune.PHASE_TRAIN, *self.batches.progress(epoch, epochs))
         self.engine.end_epoch()
         return losses
 
@@ -516,6 +516,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
             train_seconds, predict_seconds, versions}``; ``trained`` is false when the job was cancelled.
         """
         started = time.monotonic()
+        _memory.cap(self.batches.device)
         samples = self.samples(_common.read_lines(Path(str(self.inputs["dataset"]))))
         check_items, truth = self.validation_masks()
         asked = max(1, int(self.params.get("epochs", 1)))

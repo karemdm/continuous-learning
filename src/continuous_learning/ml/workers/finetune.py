@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 import _embedding
+import _memory
 import numpy as np
 import timm
 import torch
@@ -221,6 +222,7 @@ class Family:
         self.threads = int(spec.get("threads") or 0)
         self.seed = int(self.params.get("seed", spec.get("seed") or 0))
         self.batch_size = max(1, int(self.params.get("batch_size", 16)))
+        self.batches = _memory.Batches(self.batch_size, self.device)
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.classes: list[str] = [str(name) for name in self.inputs.get("classes") or []]
@@ -501,26 +503,38 @@ class Family:
         Returns:
             The loss of every batch; it stops early when the job is cancelled.
         """
-        optimizer, loss_of = step
         pixels, labels = data
         level = str(self.params.get("augmentation", "light"))
         rotations = bool(self.params.get("rotations", False))
-        batches = max(1, -(-len(labels) // self.batch_size))
         self.train_mode(model)
         order = self.draw(labels, rng)
         losses: list[float] = []
-        for number, start in enumerate(range(0, len(order), self.batch_size)):
+        for chosen in self.batches.of(order):
             if session.cancelled():
                 break
-            chosen = order[start : start + self.batch_size]
             views = np.stack([augment(pixels[item], rng, level, rotations) for item in chosen])
-            optimizer.zero_grad(set_to_none=True)
-            loss = loss_of(model(self.tensor(views)), torch.from_numpy(labels[chosen]).to(self.device))
-            loss.backward()
-            optimizer.step()
-            losses.append(float(loss.detach().cpu()))
-            session.progress("train", (epoch[0] - 1) * batches + number + 1, epoch[1] * batches)
+            losses.extend(self.batches.run(self.learn_batch, session, model, step, views, labels[chosen]))
+            session.progress("train", *self.batches.progress(epoch[0], epoch[1]))
         return losses
+
+    def learn_batch(self, model: Any, step: tuple[Any, Any], views: np.ndarray, classes: np.ndarray) -> float:
+        """Take one optimiser step on a batch.
+
+        Args:
+            model: the network.
+            step: the optimiser and the loss function.
+            views: the augmented images ``(N, size, size, 3)``.
+            classes: their class numbers.
+
+        Returns:
+            The loss of the batch.
+        """
+        optimizer, loss_of = step
+        optimizer.zero_grad(set_to_none=True)
+        loss = loss_of(model(self.tensor(views)), torch.from_numpy(classes).to(self.device))
+        loss.backward()
+        optimizer.step()
+        return float(loss.detach().cpu())
 
     def score_targets(self, model: Any, session: Any) -> tuple[int, int]:
         """Write the scores of ``inputs.predict`` into ``scores.jsonl``.
@@ -549,6 +563,7 @@ class Family:
             predicted, skipped, device, torch, timm, weights}``.
         """
         started = time.perf_counter()
+        _memory.cap(self.device)
         train, train_pixels = load_pixels(list(self.inputs.get("train") or []), self.size, session)
         valid, valid_pixels = load_pixels(list(self.inputs.get("validation") or []), self.size, session)
         train_y, valid_y = self.class_numbers(train), self.class_numbers(valid)
