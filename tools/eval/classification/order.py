@@ -2,7 +2,7 @@
 
 A person labels the images of a project in some order and the model learns again after every few labels.
 This harness replays that loop on real images (the cached embeddings of a project, see ``data.py``) with
-the app's own head (``heads.fit``, ``auto``) and the app's own order (``ml/embeddings/ranking.py``), and
+the app's own head (``head_fit.fit``, ``auto``) and the app's own order (``ml/embeddings/ranking.py``), and
 compares five ways of choosing the next ``ROUND`` images to label:
 
 - **random**: a random order (the baseline; import order is as good as random when the files are shuffled).
