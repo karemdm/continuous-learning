@@ -260,7 +260,7 @@ def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a
     filters = read_static("js", "components", "filter-bar.js")
     assert 'class: "segmented"' in filters and "segmented-levels" in filters  # filters are segmented controls
     tasks = read_static("js", "components", "task-list.js")
-    assert 'class: "table tasks-table"' in tasks and "job-row" in tasks and "jobRows(task)" in tasks
+    assert 'class: "table tasks-table"' in tasks and "job-row" in tasks and "jobRows(s, task)" in tasks
 
 
 def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
@@ -1236,7 +1236,7 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
         "train.adopt(job)" in models
     )  # the card, the disabled button and the versions read again at its end
     train = read_static("js", "components", "train-panel.js")
-    assert "adopt: (job)" in train and "await ctx.reload();" in train
+    assert "adopt: (job)" in train and "await s.ctx.reload();" in train
     poll = read_static("js", "shell", "poll.js")
     assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
 
@@ -2882,9 +2882,9 @@ def test_compare_with_is_disabled_with_its_reason_until_there_are_two_versions()
 def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_family_can_be_used():
     train = read_static("js", "components", "train-panel.js")
     panel = read_static("js", "components", "learn-panel.js")
-    assert 'picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
+    assert 's.picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
     assert "primary: true" in train and "compact: true" in train
-    assert train.index("memoryHost, boxAuto.element, el(") < train.index("start, learn.button")
+    assert train.index("s.memoryHost, s.boxAuto.element, el(") < train.index("s.start, s.learn.button")
     assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
     assert "ui.learn.failure.again" in panel and "ui.learn.failure.details" in panel
     assert "notice notice-danger" in panel
@@ -3155,8 +3155,8 @@ def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
     assert "s.review.list(), s.review.selected()?.id ?? null)" in screen
     assert "s.review?.setHidden(guesses, isolated)" in screen and "rejectSuggestion(s, id)" in screen
     shapes = read_static("js", "components", "shape-list.js")
-    assert "onDelete(box.id, true)" in shapes and "toggleEye(box, event.shiftKey, guess)" in shapes
-    assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(hidden);" in shapes
+    assert "onDelete(box.id, true)" in shapes and "toggleEye(s, box, event.shiftKey, guess)" in shapes
+    assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(s.hidden);" in shapes
     review = read_component("box-review.js")
     assert "return shown(s, item) && !s.hiddenIds.has(item.id);" in review
     css = read_label_css()
@@ -3366,7 +3366,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;" in css
     shapes = read_static("js", "components", "shape-list.js")
     assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" in shapes
-    assert "toggleEye(box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
+    assert "toggleEye(s, box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
     assert "shape-delete" not in shapes  # no permanent delete icon on every row
     screen = read_box_screen()
     assert "count: () => s.shapes.total()" in screen  # "Shapes 45" in the tab: boxes and suggestions
@@ -4376,9 +4376,9 @@ def test_the_estimate_comes_from_finished_runs_of_the_same_family_variant_and_de
 
 def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
     panel = read_static("js", "components", "train-panel.js")
-    assert "family?.devices?.[kind] ===" in panel and "pastRate(feed.runs()" in panel
+    assert "family?.devices?.[kind] ===" in panel and "pastRate(s.feed.runs()" in panel
     assert "ui.models.train.slow_device" in panel  # a GPU the family marks slow warns too
-    assert "drawPace(boxes ? info.state.support : total)" in panel
+    assert "drawPace(s, boxes ? state.support : total)" in panel
 
 
 def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_polygon_tool():

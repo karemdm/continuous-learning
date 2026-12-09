@@ -101,17 +101,14 @@ function placeChoice(projectId, choice) {
 /**
  * Draw the panel again after the choice changed and, for the anomaly type, read the learn state for the family
  * chosen (the Normal images it needs depend on it).
- * @param {Function} paint - draws the panel.
- * @param {{learn: Object|null, asked: string|null}} wired - the learn panel and the family last asked for.
- * @param {Object} picker - the model picker.
- * @param {Object} project - the project (its `type`).
+ * @param {Object} s - the state of the panel (`asked`: the family the learn state was last read for).
  */
-function followChoice(paint, wired, picker, project) {
-  paint();
-  const id = picker.family()?.id ?? null;
-  if (project.type === "anomaly" && wired.learn !== null && id !== wired.asked) {
-    wired.asked = id;
-    wired.learn.refresh();
+function followChoice(s) {
+  paint(s);
+  const id = s.picker.family()?.id ?? null;
+  if (s.project.type === "anomaly" && s.learn && id !== s.asked) {
+    s.asked = id;
+    s.learn.refresh();
   }
 }
 
@@ -135,309 +132,391 @@ function followChoice(paint, wired, picker, project) {
  *   person left Models and came back) so the card, the button and the versions behave as if it started here.
  */
 export function createTrainPanel(ctx) {
-  const { project, base, signal, feed } = ctx;
-  const devices = ctx.devices;
-  const auto = devices.auto;
-  const usable = devices.ml_python.ok;
-  let device = "auto";
-  let watched = null;       // the job id of the training started here (its card stays after it ended)
-  let stopWatching = null;
-  let stopping = false;
-  let failure = "";
-  let queued = false;
-  const view = { open: false };
-
-  const wired = { learn: null, asked: null };  // the learn panel (made after the picker) and the family its state was read for
-  const picker = createModelPicker({ type: project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(device, auto), onChange: () => followChoice(paint, wired, picker, project), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(project.id, choice) });
-  const learn = createLearnPanel({
-    projectId: project.id,
-    type: project.type,
-    signal,
+  const s = createState(ctx);
+  s.picker = createModelPicker({ type: s.project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(s.device, s.auto), onChange: () => followChoice(s), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(s.project.id, choice) });
+  s.learn = createLearnPanel({
+    projectId: s.project.id,
+    type: s.project.type,
+    signal: s.signal,
     onLearned: () => ctx.reload(),
     onOpenVersion: (number) => ctx.openVersion(number),
-    getBlock: () => (picker.family() === null ? t("ui.models.picker.none_usable") : ""),
+    getBlock: () => (s.picker.family() === null ? t("ui.models.picker.none_usable") : ""),
     primary: true,
     compact: true,
     autoLearn: true,
-    getOptions: () => {
-      const choice = picker.choice();
-      const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
-      return { family: choice.family ?? undefined, variant: choice.variant, device, params: project.type === "anomaly" ? choice.params : undefined, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
-    },
+    getOptions: () => learnOptions(s),
   });
-
-  wired.learn = learn;
-  const memoryHost = el("div", { class: "train-learn" }, learn.card);
-  const examples = el("div", { class: "side-block" });
-  const reference = el("p", { class: "muted" });
-  const leftOut = el("p", { class: "muted", hidden: true });
-  const consent = el("p", { class: "muted side-note" });
-  const start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(false) }, icon("sparkle"), el("span"));
-  const error = el("p", { class: "field-error", role: "alert" });
-  const problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
-  const examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
-  // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
-  const boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(false), images: true });
-  const deviceBar = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "train-device-label" });
-  const deviceWhy = el("div", { class: "sr-only" });
-  deviceBar.addEventListener("keydown", (event) => {
-    const buttons = [...deviceBar.querySelectorAll("button:not([aria-disabled='true'])")];
-    const target = radioMove(buttons.length, buttons.indexOf(document.activeElement), event.key);
-    if (target !== null && buttons.length > 0) {
-      event.preventDefault();
-      buttons[target].click();
-      deviceBar.querySelector('[aria-checked="true"]')?.focus();
-    }
-  });
-  const deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
-  const pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
-
-  /**
-   * Choose the device the run asks for (Automatic, CPU or GPU) and move the defaults of the picker to its kind.
-   * @param {string} value - "auto" or a device id.
-   */
-  function chooseDevice(value) {
-    device = value;
-    picker.setDevice(deviceKind(device, auto));
-    paint();
-  }
-
-  /**
-   * Draw the three choices again for the family chosen: the ones it cannot use stay in the group with
-   * `aria-disabled`, the reason in a tooltip and in a description the screen reader reads.
-   */
-  function drawDevice() {
-    const options = deviceOptions(devices.devices, picker.family());
-    const current = options.find((item) => item.value === device && item.reason === null);
-    if (!current) {
-      device = "auto";
-    }
-    deviceWhy.replaceChildren(...options.filter((item) => item.reason).map((item) => el("span", { id: `train-device-${item.key}-why`, text: t(item.reason) })));
-    deviceBar.replaceChildren(...options.map((item) => {
-      const label = t(`ui.models.device.${item.key}`);
-      const on = item.value === device && item.reason === null;
-      const button = el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": item.reason ? `train-device-${item.key}-why` : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: label, onclick: () => (on || item.reason ? undefined : chooseDevice(item.value)) });
-      return button;
-    }));
-    picker.setDevice(deviceKind(device, auto));
-    deviceHelp.textContent = t(device === "auto" ? "ui.models.train.device_help" : deviceKind(device, auto) === "cpu" ? "ui.models.train.device_help_cpu" : "ui.models.train.device_help_gpu");
-  }
-
-  /**
-   * Say when a training is long on the device chosen (a family marked slow for that kind of device) and how long it may take, from
-   * the earlier trainings of this project with the same family, variant and kind of device.
-   * @param {number} images - the images (or examples) the run will learn from.
-   */
-  function drawPace(images) {
-    const family = picker.family();
-    const kind = deviceKind(device, auto);
-    const choice = picker.choice();
-    const epochs = Number(choice.params.epochs ?? choice.defaults.epochs ?? 0);
-    const rate = fine() ? pastRate(feed.runs(), { family: family?.id ?? null, variant: choice.variant, kind, auto }) : null;
-    const seconds = estimateSeconds(rate, images, epochs);
-    const slow = fine() && family?.devices?.[kind] === "slow";
-    const parts = [slow ? t(kind === "cpu" ? "ui.models.train.slow_cpu" : "ui.models.train.slow_device") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
-    pace.textContent = parts.filter(Boolean).join(" ");
-    pace.hidden = pace.textContent === "";
-    pace.className = slow ? "notice-inline field-help" : "muted field-help";
-  }
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), problem, examplesTitle, examples, reference, leftOut, el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), deviceBar, deviceWhy, deviceHelp, pace), consent, memoryHost, boxAuto.element, el("div", { class: "side-actions" }, start, learn.button, error));
-  const run = el("section", { class: "train-run", "aria-live": "polite" });
-  const element = el("div", { class: "train" }, el("div", { class: "train-layout" }, picker.element, side), run);
-
-  /**
-   * Say whether the chosen family runs as a training job with its own run card (fine-tuning, or a detection family
-   * whose learning runs in a worker, such as matching by example) or learns at once.
-   * @returns {boolean} true for a family that runs as a training job.
-   */
-  function fine() {
-    return runsAsTraining(picker.family());
-  }
-
-  /**
-   * Find the run to show: the one started here, else the one running, else the newest started here.
-   * @returns {Object|null} a run of the feed.
-   */
-  function shownRun() {
-    const runs = feed.runs().filter((item) => item.kind !== "memory");  // a learning from examples has its own card
-    return runs.find((item) => item.job === watched) ?? runs.find((item) => item.state === "running") ?? null;
-  }
-
-  /**
-   * Draw the side column and the run card.
-   */
-  function paint() {
-    drawDevice();
-    const info = ctx.info();
-    const family = picker.family();
-    const total = Object.values(info.state.per_class).reduce((sum, count) => sum + count, 0);
-    const shapes = info.state.unit === OBJECTS_UNIT;
-    const boxes = info.state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
-    const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
-    examplesTitle.textContent = t(words.title);
-    examples.replaceChildren(total > 0 ? examplesList(project.classes, info.state.per_class) : el("p", { class: "muted", text: t(words.none) }));
-    examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(info.state.support) }) }));
-    if (fine() && info.state.latest !== null) {
-      const again = boxes ? t("ui.models.train.again_images", { count: info.state.new_since_last, model: info.state.latest }) : t("ui.learn.again.text", { count: info.state.new_since_last, model: info.state.latest });
-      examples.children[0].after(el("p", { class: "muted", text: info.state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: info.state.latest }) }));
-    }
-    const ref = ctx.reference;
-    reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) })] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
-    leftOut.hidden = !(ctx.inProgress > 0);
-    leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => {
-      requestFilter(project.id, { kind: "status", classIds: [], status: ["in_progress"] });
-      window.location.hash = `#/p/${project.id}/data`;
-    } }));
-    problem.hidden = usable;
-    if (!usable) {
-      problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
-    }
-    consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
-    const blocked = !usable || family === null || queued || feed.runs().some((item) => item.state === "running");
-    memoryHost.hidden = fine();
-    // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page
-    if (fine() === memoryHost.contains(learn.card)) {
-      memoryHost.replaceChildren(...(fine() ? [] : [learn.card]));
-    }
-    start.hidden = !fine();
-    learn.button.hidden = fine();
-    start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
-    start.title = total === 0 ? t(words.none) : "";
-    start.querySelector("span").textContent = t(words.start, { count: total, shown: formatNumber(total) });
-    drawPace(boxes ? info.state.support : total);
-    boxAuto.update(boxes && fine() ? info.state.auto ?? null : null);
-    boxAuto.refreshTexts();
-    learn.refreshTexts();
-    error.textContent = failure;
-    paintRun();
-  }
-
-  /**
-   * Draw the card of the run that goes on (or the sentence that says there is none).
-   */
-  function paintRun() {
-    if (!fine() && shownRun() === null) {
-      run.replaceChildren();
-      return;
-    }
-    const found = shownRun();
-    if (found) {
-      const family = ctx.families.find((item) => item.id === found.family);
-      const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), drawRunDetail(found, { family, now: Date.now(), view, stopping, onCancel: () => cancel(found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
-    } else if (queued) {
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
-    } else {
-      const runs = feed.runs();
-      const others = runs.filter((item) => item.family !== picker.family()?.id).length;
-      const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t("ui.models.train.run_empty");
-      run.replaceChildren(el("h2", { text: t("ui.models.train.run_title") }), el("p", { class: "muted", text }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => ctx.openRuns() }));
-    }
-  }
-
-  /**
-   * Ask a running training to stop (it keeps the epochs it finished).
-   * @param {string} job - the job id of the run.
-   */
-  async function cancel(job) {
-    stopping = true;
-    paintRun();
-    try {
-      await api(`/api/jobs/${job}/cancel`, { method: "POST", quiet: true });
-    } catch (cause) {
-      /* the job may have ended in the meantime: the feed shows how */
-    }
-  }
-
-  /**
-   * Follow the queued job until it ends, then tell what happened.
-   * @param {Object} job - the job the API answered.
-   * @returns {Promise<void>} resolves when the training ended or the page was left.
-   */
-  async function follow(job) {
-    watched = job.id;
-    queued = true;
-    stopping = false;
-    stopWatching = feed.watch();
-    paint();
-    const ended = await pollJob(job.id, () => undefined, signal);
-    stopWatching();
-    queued = false;
-    if (signal.aborted || ended === null) {
-      return;
-    }
-    await feed.refresh();
-    await ctx.reload();
-    if (ended.state === "failed") {
-      failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
-    } else if (ended.state === "cancelled") {
-      showToast(t("ui.models.train.cancelled"), { kind: "info" });
-    } else if (ended.state === "done") {
-      const model = ended.result?.model ?? "";
-      const pinned = ctx.info().current ?? null;  // a version made current earlier keeps the suggestions
-      const levels = ended.result?.levels ?? null;  // boxes only: the boxes it suggested, by level
-      const none = levels !== null && Object.values(levels).every((count) => count === 0);
-      if (pinned !== null && pinned !== model) {
-        showToast(t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
-      } else if (none) {
-        showToast(SHAPE_TYPES.has(project.type) ? t("ui.models.train.done_no_objects", { model }) : t("ui.models.train.done_no_boxes", { model }), { kind: "info" });
-      } else {
-        showToast(t("ui.models.train.done", { model }), { kind: "ok" });
-      }
-    }
-    paint();
-  }
-
-  /**
-   * Start the training. When the pretrained weights of the variant are not downloaded yet, the consent
-   * dialog is shown first and the request is sent only after the person agreed (the server's answer
-   * `weights_consent_required` is still handled, for weights that went away meanwhile).
-   * @param {boolean} agreed - the person already agreed to the download.
-   * @returns {Promise<void>} resolves when the job ended or was refused.
-   */
-  async function train(agreed) {
-    failure = "";
-    if (!picker.valid()) {
-      return;
-    }
-    const choice = picker.choice();
-    const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
-    if (!agreed && weights && !weights.cached) {
-      if (!(await askConsent(weights, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant)))) {
-        return;
-      }
-      agreed = true;
-    }
-    queued = true;
-    paint();
-    try {
-      const job = await api(`${base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device, params: choice.params, consent: agreed }, quiet: true });
-      if (weights && agreed) {
-        weights.cached = true;  // the download is queued with the job: the next run does not ask again
-      }
-      await follow(job);
-    } catch (cause) {
-      queued = false;
-      if (cause instanceof ApiError && cause.code === "weights_consent_required") {
-        paint();
-        if (await askConsent(cause.params, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant))) {
-          await train(true);
-        }
-        return;
-      }
-      failure = cause instanceof ApiError ? errorText(cause) : String(cause);
-      paint();
-    }
-  }
-
-  feed.subscribe(() => paintRun());
-  paint();
+  buildElements(s);
+  s.deviceBar.addEventListener("keydown", (event) => onDeviceKey(s, event));
+  s.feed.subscribe(() => paintRun(s));
+  paint(s);
   return {
-    element,
-    repaint: () => {
-      learn.refresh();
-      paint();
-    },
-    adopt: (job) => (watched === null ? follow(job) : Promise.resolve()),
+    element: s.element,
+    repaint: () => repaint(s),
+    adopt: (job) => (s.watched === null ? follow(s, job) : Promise.resolve()),
   };
+}
+
+/**
+ * Make the state of the panel.
+ * @param {Object} ctx - what the page knows.
+ * @returns {Object} the state: `watched` is the job id of the training started here (its card stays after it ended).
+ */
+function createState(ctx) {
+  const { project, base, signal, feed, devices } = ctx;
+  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, stopping: false, failure: "", queued: false, view: { open: false }, asked: null, learn: null };
+}
+
+/**
+ * Give the fields of a learning of a memory family from the choice of the picker.
+ * @param {Object} s - the state of the panel.
+ * @returns {Object} the body fields of `POST .../learn`.
+ */
+function learnOptions(s) {
+  const choice = s.picker.choice();
+  const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
+  return { family: choice.family ?? undefined, variant: choice.variant, device: s.device, params: s.project.type === "anomaly" ? choice.params : undefined, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
+}
+
+/**
+ * Build the elements of the panel into its state.
+ * @param {Object} s - the state of the panel.
+ */
+function buildElements(s) {
+  const { project, ctx } = s;
+  s.memoryHost = el("div", { class: "train-learn" }, s.learn.card);
+  s.examples = el("div", { class: "side-block" });
+  s.reference = el("p", { class: "muted" });
+  s.leftOut = el("p", { class: "muted", hidden: true });
+  s.consent = el("p", { class: "muted side-note" });
+  s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
+  s.error = el("p", { class: "field-error", role: "alert" });
+  s.problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
+  s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
+  // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
+  s.boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true });
+  s.deviceBar = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "train-device-label" });
+  s.deviceWhy = el("div", { class: "sr-only" });
+  s.deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
+  s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
+  const device = el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), s.deviceBar, s.deviceWhy, s.deviceHelp, s.pace);
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.start, s.learn.button, s.error));
+  s.run = el("section", { class: "train-run", "aria-live": "polite" });
+  s.element = el("div", { class: "train" }, el("div", { class: "train-layout" }, s.picker.element, side), s.run);
+}
+
+/**
+ * Read the examples again and draw the panel.
+ * @param {Object} s - the state of the panel.
+ */
+function repaint(s) {
+  s.learn.refresh();
+  paint(s);
+}
+
+/**
+ * Move between the devices with the arrow keys.
+ * @param {Object} s - the state of the panel.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onDeviceKey(s, event) {
+  const buttons = [...s.deviceBar.querySelectorAll("button:not([aria-disabled='true'])")];
+  const target = radioMove(buttons.length, buttons.indexOf(document.activeElement), event.key);
+  if (target !== null && buttons.length > 0) {
+    event.preventDefault();
+    buttons[target].click();
+    s.deviceBar.querySelector('[aria-checked="true"]')?.focus();
+  }
+}
+
+/**
+ * Choose the device the run asks for (Automatic, CPU or GPU) and move the defaults of the picker to its kind.
+ * @param {Object} s - the state of the panel.
+ * @param {string} value - "auto" or a device id.
+ */
+function chooseDevice(s, value) {
+  s.device = value;
+  s.picker.setDevice(deviceKind(s.device, s.auto));
+  paint(s);
+}
+
+/**
+ * Build the button of one device.
+ * @param {Object} s - the state of the panel.
+ * @param {{key: string, value: string, reason: string|null}} item - the device and why it cannot be used (or null).
+ * @returns {HTMLElement} the radio button.
+ */
+function deviceButton(s, item) {
+  const on = item.value === s.device && item.reason === null;
+  return el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": item.reason ? `train-device-${item.key}-why` : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: t(`ui.models.device.${item.key}`), onclick: () => (on || item.reason ? undefined : chooseDevice(s, item.value)) });
+}
+
+/**
+ * Draw the three choices again for the family chosen: the ones it cannot use stay in the group with
+ * `aria-disabled`, the reason in a tooltip and in a description the screen reader reads.
+ * @param {Object} s - the state of the panel.
+ */
+function drawDevice(s) {
+  const options = deviceOptions(s.devices.devices, s.picker.family());
+  const current = options.find((item) => item.value === s.device && item.reason === null);
+  if (!current) {
+    s.device = "auto";
+  }
+  s.deviceWhy.replaceChildren(...options.filter((item) => item.reason).map((item) => el("span", { id: `train-device-${item.key}-why`, text: t(item.reason) })));
+  s.deviceBar.replaceChildren(...options.map((item) => deviceButton(s, item)));
+  const kind = deviceKind(s.device, s.auto);
+  s.picker.setDevice(kind);
+  s.deviceHelp.textContent = t(s.device === "auto" ? "ui.models.train.device_help" : kind === "cpu" ? "ui.models.train.device_help_cpu" : "ui.models.train.device_help_gpu");
+}
+
+/**
+ * Say when a training is long on the device chosen (a family marked slow for that kind of device) and how long it may take, from
+ * the earlier trainings of this project with the same family, variant and kind of device.
+ * @param {Object} s - the state of the panel.
+ * @param {number} images - the images (or examples) the run will learn from.
+ */
+function drawPace(s, images) {
+  const { picker, pace, auto } = s;
+  const family = picker.family();
+  const kind = deviceKind(s.device, auto);
+  const choice = picker.choice();
+  const epochs = Number(choice.params.epochs ?? choice.defaults.epochs ?? 0);
+  const rate = fine(s) ? pastRate(s.feed.runs(), { family: family?.id ?? null, variant: choice.variant, kind, auto }) : null;
+  const seconds = estimateSeconds(rate, images, epochs);
+  const slow = fine(s) && family?.devices?.[kind] === "slow";
+  const parts = [slow ? t(kind === "cpu" ? "ui.models.train.slow_cpu" : "ui.models.train.slow_device") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
+  pace.textContent = parts.filter(Boolean).join(" ");
+  pace.hidden = pace.textContent === "";
+  pace.className = slow ? "notice-inline field-help" : "muted field-help";
+}
+
+/**
+ * Say whether the chosen family runs as a training job with its own run card (fine-tuning, or a detection family
+ * whose learning runs in a worker, such as matching by example) or learns at once.
+ * @param {Object} s - the state of the panel.
+ * @returns {boolean} true for a family that runs as a training job.
+ */
+function fine(s) {
+  return runsAsTraining(s.picker.family());
+}
+
+/**
+ * Find the run to show: the one started here, else the one running, else the newest started here.
+ * @param {Object} s - the state of the panel.
+ * @returns {Object|null} a run of the feed.
+ */
+function shownRun(s) {
+  const runs = s.feed.runs().filter((item) => item.kind !== "memory");  // a learning from examples has its own card
+  return runs.find((item) => item.job === s.watched) ?? runs.find((item) => item.state === "running") ?? null;
+}
+
+/**
+ * Open Data on the images In progress (detection training leaves them out).
+ * @param {Object} s - the state of the panel.
+ */
+function showInProgress(s) {
+  requestFilter(s.project.id, { kind: "status", classIds: [], status: ["in_progress"] });
+  window.location.hash = `#/p/${s.project.id}/data`;
+}
+
+/**
+ * Draw the examples the run learns from, the line of the reference and the images left out.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} state - the learn state of the type.
+ * @param {Object} words - the text keys of the unit (examples, boxes or objects).
+ * @param {boolean} boxes - the examples are objects drawn on images.
+ * @param {number} total - the examples.
+ */
+function paintExamples(s, state, words, boxes, total) {
+  const { examples, ctx } = s;
+  s.examplesTitle.textContent = t(words.title);
+  examples.replaceChildren(total > 0 ? examplesList(s.project.classes, state.per_class) : el("p", { class: "muted", text: t(words.none) }));
+  examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }) }));
+  if (fine(s) && state.latest !== null) {
+    const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
+    examples.children[0].after(el("p", { class: "muted", text: state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest }) }));
+  }
+  const ref = ctx.reference;
+  s.reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) })] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
+  s.leftOut.hidden = !(ctx.inProgress > 0);
+  s.leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => showInProgress(s) }));
+}
+
+/**
+ * Draw the side column and the run card.
+ * @param {Object} s - the state of the panel.
+ */
+function paint(s) {
+  const { learn, start, devices, memoryHost } = s;
+  drawDevice(s);
+  const { state } = s.ctx.info();
+  const family = s.picker.family();
+  const total = Object.values(state.per_class).reduce((sum, count) => sum + count, 0);
+  const shapes = state.unit === OBJECTS_UNIT;
+  const boxes = state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
+  const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
+  paintExamples(s, state, words, boxes, total);
+  s.problem.hidden = s.usable;
+  if (!s.usable) {
+    s.problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
+  }
+  s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
+  const blocked = !s.usable || family === null || s.queued || s.feed.runs().some((item) => item.state === "running");
+  memoryHost.hidden = fine(s);
+  // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page
+  if (fine(s) === memoryHost.contains(learn.card)) {
+    memoryHost.replaceChildren(...(fine(s) ? [] : [learn.card]));
+  }
+  start.hidden = !fine(s);
+  learn.button.hidden = fine(s);
+  start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
+  start.title = total === 0 ? t(words.none) : "";
+  start.querySelector("span").textContent = t(words.start, { count: total, shown: formatNumber(total) });
+  drawPace(s, boxes ? state.support : total);
+  s.boxAuto.update(boxes && fine(s) ? state.auto ?? null : null);
+  s.boxAuto.refreshTexts();
+  learn.refreshTexts();
+  s.error.textContent = s.failure;
+  paintRun(s);
+}
+
+/**
+ * Say that no run goes on, with a link to every run.
+ * @param {Object} s - the state of the panel.
+ * @returns {HTMLElement[]} the sentence and the link.
+ */
+function emptyRun(s) {
+  const runs = s.feed.runs();
+  const others = runs.filter((item) => item.family !== s.picker.family()?.id).length;
+  const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t("ui.models.train.run_empty");
+  return [el("p", { class: "muted", text }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => s.ctx.openRuns() })];
+}
+
+/**
+ * Draw the card of the run that goes on (or the sentence that says there is none).
+ * @param {Object} s - the state of the panel.
+ */
+function paintRun(s) {
+  const { ctx, run } = s;
+  const found = shownRun(s);
+  if (!fine(s) && found === null) {
+    run.replaceChildren();
+    return;
+  }
+  const title = el("h2", { text: t("ui.models.train.run_title") });
+  if (found) {
+    const family = ctx.families.find((item) => item.id === found.family);
+    const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
+    run.replaceChildren(title, drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: () => cancel(s, found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
+  } else if (s.queued) {
+    run.replaceChildren(title, el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
+  } else {
+    run.replaceChildren(title, ...emptyRun(s));
+  }
+}
+
+/**
+ * Ask a running training to stop (it keeps the epochs it finished).
+ * @param {Object} s - the state of the panel.
+ * @param {string} job - the job id of the run.
+ */
+async function cancel(s, job) {
+  s.stopping = true;
+  paintRun(s);
+  try {
+    await api(`/api/jobs/${job}/cancel`, { method: "POST", quiet: true });
+  } catch (cause) {
+    /* the job may have ended in the meantime: the feed shows how */
+  }
+}
+
+/**
+ * Tell how a training that ended well went: a version made current earlier keeps the suggestions, and a run of
+ * boxes that suggested none says so.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} ended - the job that ended.
+ */
+function toastDone(s, ended) {
+  const model = ended.result?.model ?? "";
+  const pinned = s.ctx.info().current ?? null;  // a version made current earlier keeps the suggestions
+  const levels = ended.result?.levels ?? null;  // boxes only: the boxes it suggested, by level
+  const none = levels !== null && Object.values(levels).every((count) => count === 0);
+  if (pinned !== null && pinned !== model) {
+    showToast(t("ui.models.train.done_pinned", { model, current: pinned }), { kind: "ok" });
+  } else if (none) {
+    showToast(SHAPE_TYPES.has(s.project.type) ? t("ui.models.train.done_no_objects", { model }) : t("ui.models.train.done_no_boxes", { model }), { kind: "info" });
+  } else {
+    showToast(t("ui.models.train.done", { model }), { kind: "ok" });
+  }
+}
+
+/**
+ * Follow the queued job until it ends, then tell what happened.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} job - the job the API answered.
+ * @returns {Promise<void>} resolves when the training ended or the page was left.
+ */
+async function follow(s, job) {
+  Object.assign(s, { watched: job.id, queued: true, stopping: false, stopWatching: s.feed.watch() });
+  paint(s);
+  const ended = await pollJob(job.id, () => undefined, s.signal);
+  s.stopWatching();
+  s.queued = false;
+  if (s.signal.aborted || ended === null) {
+    return;
+  }
+  await s.feed.refresh();
+  await s.ctx.reload();
+  if (ended.state === "failed") {
+    s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
+  } else if (ended.state === "cancelled") {
+    showToast(t("ui.models.train.cancelled"), { kind: "info" });
+  } else if (ended.state === "done") {
+    toastDone(s, ended);
+  }
+  paint(s);
+}
+
+/**
+ * Start the training. When the pretrained weights of the variant are not downloaded yet, the consent
+ * dialog is shown first and the request is sent only after the person agreed (the server's answer
+ * `weights_consent_required` is still handled, for weights that went away meanwhile).
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} agreed - the person already agreed to the download.
+ * @returns {Promise<void>} resolves when the job ended or was refused.
+ */
+async function train(s, agreed) {
+  const { picker, ctx } = s;
+  s.failure = "";
+  if (!picker.valid()) {
+    return;
+  }
+  const choice = picker.choice();
+  const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
+  if (!agreed && weights && !weights.cached) {
+    if (!(await askConsent(weights, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant)))) {
+      return;
+    }
+    agreed = true;
+  }
+  s.queued = true;
+  paint(s);
+  try {
+    const job = await api(`${s.base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device: s.device, params: choice.params, consent: agreed }, quiet: true });
+    if (weights && agreed) {
+      weights.cached = true;  // the download is queued with the job: the next run does not ask again
+    }
+    await follow(s, job);
+  } catch (cause) {
+    s.queued = false;
+    if (cause instanceof ApiError && cause.code === "weights_consent_required") {
+      paint(s);
+      if (await askConsent(cause.params, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant))) {
+        await train(s, true);
+      }
+      return;
+    }
+    s.failure = cause instanceof ApiError ? errorText(cause) : String(cause);
+    paint(s);
+  }
 }
