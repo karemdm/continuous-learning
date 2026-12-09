@@ -1,0 +1,125 @@
+/**
+ * Builds the widgets of the Data page and puts them in the holes of the template: the import card, the grid, the
+ * export card, the scope selects, the name search, the ids chip, the Tasks panel, the filters and the Learn panel.
+ * @module components/data/data-build
+ */
+
+import { t } from "../../shell/i18n.js";
+import { el } from "../../shell/dom.js";
+import { showToast } from "../../shell/toast.js";
+import { BOX_TYPES } from "../../shell/types.js";
+import { createFilterBar } from "../filter-bar.js";
+import { createIdsChip } from "../ids-chip.js";
+import { createImageSearch } from "../image-search.js";
+import { createExportCard } from "../export-card.js";
+import { createImageGrid } from "../image-grid.js";
+import { createImportCard } from "../import-card.js";
+import { createLearnPanel } from "../learn-panel.js";
+import { createProvenanceLegend } from "../provenance-legend.js";
+import { createReferenceBar } from "../reference-bar.js";
+import { createReviewFilter } from "../review-filter.js";
+import { createScopeBar } from "../scope-bar.js";
+import { createTaskList } from "../task-list.js";
+import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
+import { onGridChange } from "./data-paint.js";
+import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
+import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
+import { openAt } from "./data-selection.js";
+import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
+
+/**
+ * Build the import card, the grid, the export card, the scope selects, the name search, the ids chip and the Tasks
+ * panel.
+ * @param {Object} s - the state of the page.
+ */
+export function buildTop(s) {
+  const { project, signal, q } = s;
+  s.progress = createImportCard({ onCancel: () => s.session?.cancel().catch(() => showToast(t("ui.error.network"), { kind: "error" })) });
+  q("#data-progress").append(s.progress.element);
+  s.grid = createImageGrid({
+    projectId: project.id,
+    scope: { type: project.type, ...referenceQuery(s) },
+    classes: s.classes,
+    signal,
+    onChange: (next) => onGridChange(s, next),
+    onOpen: (index) => openAt(s, index),
+  });
+  q("#data-grid").append(s.grid.element);
+  s.exportCard = createExportCard({ onCancel: (jobId) => cancelExportJob(s, jobId), onDismiss: (jobId) => dismissExport(s, jobId) });
+  q("#data-export").append(s.exportCard.element);
+  s.scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => showScope(s, next, false, false) });
+  q("#data-scope").append(s.scopeBar.element);
+  s.imageSearch = createImageSearch({ onChange: (text) => onSearch(s, text) });
+  q("#data-search").append(s.imageSearch.element);
+  s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
+  s.idsChip.set(s.ids);
+  q("#data-ids").append(s.idsChip.element);
+  s.taskPanel = createTaskList({
+    project,
+    signal,
+    onShow: (task, job) => showScope(s, { task: task.id, job }, true),
+    onExport: (task) => openExport(s, undefined, [], task),
+    onChanged: () => s.grid.reload(s.filter),
+    onTasks: (next) => onTasks(s, next),
+  });
+  q("#data-tasks").append(s.taskPanel.element);
+}
+
+/**
+ * Build the line about the images kept to measure, the filter bar, the review filter, the legend and the link that
+ * opens the same view in Label.
+ * @param {Object} s - the state of the page.
+ */
+export function buildFilters(s) {
+  const { project, q } = s;
+  s.referenceBar = createReferenceBar({
+    projectId: project.id,
+    type: project.type,
+    show: s.showReference,
+    onToggle: (on) => onReferenceToggle(s, on),
+    onReserve: () => reserveShare(s),
+    onCount: (kept) => s.filters?.setReferenceCount(kept),
+  });
+  q("#data-reference").append(s.referenceBar.element);
+  s.referenceBar.reload();
+  s.filters = createFilterBar({
+    projectId: project.id,
+    type: project.type,
+    classes: s.classes,
+    reference: true,
+    kinds: false,
+    onChange: (next) => onFilterChange(s, next),
+  });
+  s.filters.set(s.filter);
+  s.reviewFilter = createReviewFilter({
+    boxes: BOX_TYPES.has(project.type),
+    onLearn: () => focusLearn(s),
+    onChange: (state) => applyReview(s, state),
+    onEverything: () => onEverything(s),
+  });
+  s.reviewFilter.set({ segment: FILTER_SEGMENTS.has(s.filter.kind) ? s.filter.kind : null, level: s.filter.level ?? null, includeReference: Boolean(s.filter.includeReference) });
+  s.legend = createProvenanceLegend({ folded: true });
+  s.inLabel = el("button", { type: "button", class: "btn btn-secondary btn-sm review-in-label", onclick: () => openInLabel(s) });
+  q("#data-filters").append(s.reviewFilter.element);
+  q("#data-in-label").append(s.inLabel);
+  q("#data-class-filters").append(el("div", { class: "data-filter-row" }, s.filters.element, s.legend.element));
+}
+
+/**
+ * Build the Learn panel (the button in the toolbar and the card under it).
+ * @param {Object} s - the state of the page.
+ */
+export function buildLearn(s) {
+  const { project, q } = s;
+  s.learn = createLearnPanel({
+    projectId: project.id,
+    type: project.type,
+    signal: s.signal,
+    toTrain: BOX_TYPES.has(project.type),  // boxes learn in Models > Train
+    fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure
+    onLearned: () => onLearned(s),
+    onState: (data) => onModelState(s, data),
+  });
+  q("#data-learn").append(s.learn.button);
+  q("#data-learn-card").append(s.learn.card);
+}

@@ -1,0 +1,122 @@
+/**
+ * The state of the Data page: one object, built once by `createState`, that every module of the page reads and writes
+ * (`data-paint.js`, `data-scope.js`, `data-review.js`, `data-import.js`, `data-menus.js`, `data-selection.js`,
+ * `data-build.js`, `data-controls.js`, `data-drop.js` and `data-open.js`), and the constants they share.
+ * @module components/data/data-state
+ */
+
+import { ALL, classIdsFromRoute, keepClassesInRoute, takeRequestedFilter } from "../../shell/image-filter.js";
+import { readQuery, withQueryKey } from "../../shell/routes.js";
+import { readSetting } from "../../shell/store.js";
+import { idsFromRoute, idsQuery } from "../ids-chip.js";
+import { searchQuery } from "../image-search.js";
+import { WHOLE, scopeQuery } from "../scope-bar.js";
+
+export const SIZE_KEY = "thumb_size";
+export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
+export const TAB_KEY = "data_tab";
+export const DISMISSED_KEY = "dismissed_import";
+export const DISMISSED_EXPORT_KEY = "dismissed_export";
+/** How long after the page opens the counts of the header are read once more (a save of the page before may land late). */
+export const COUNTS_RECHECK_MS = 1500;
+export const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person
+/** The kinds of filter that are a segment of the review filter (or a state of the labeled images). */
+export const FILTER_SEGMENTS = new Set(["to_label", "review", "labeled", "status"]);
+
+/**
+ * Read a flag a link put in the address (Evaluate asks for the import dialog, a "Keep some" link for the reserve
+ * dialog) and take it out of the address, so it fires once.
+ * @param {string} key - the name of the query parameter.
+ * @param {string} value - the value that means "asked".
+ * @returns {boolean} true when the link asked for it.
+ */
+function takeFlag(key, value) {
+  const asked = readQuery(window.location.hash)[key] === value;
+  if (asked) {
+    window.history.replaceState(null, "", withQueryKey(window.location.hash, key, ""));
+  }
+  return asked;
+}
+
+/**
+ * Make the state of the Data page: what the person looks at (the filter, the scope, the tab, the ids and the name
+ * search) and, as `null` until the build steps make them, the widgets of the page. Every module of the page takes
+ * this object as its first argument; nothing else is shared.
+ * @param {Object} options - what the page gives.
+ * @param {HTMLElement} options.root - the page (the cloned `view-data` template).
+ * @param {Object} options.project - the project, with the annotation type worked on and its classes.
+ * @param {AbortSignal} options.signal - aborted when the person leaves the page.
+ * @returns {Object} the state; `q(selector)` finds an element of the page.
+ */
+export function createState({ root, project, signal }) {
+  const classes = project.classes ?? [];
+  const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
+  const importAsked = takeFlag("import", "labeled");
+  const reserveAsked = takeFlag("reserve", "1");
+  const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
+  const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
+  const filter = asked !== null && (FILTER_SEGMENTS.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
+  keepClassesInRoute(filter, classes);
+  return {
+    root,
+    project,
+    signal,
+    q: (selector) => root.querySelector(selector),
+    importButtons: [...root.querySelectorAll("[data-import]")],
+    importAsked,
+    reserveAsked,
+    classes,
+    filter,
+    review: null,
+    currentModel: null,  // the number of the model the suggestions come from, null while there is none
+    scope: WHOLE,
+    ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
+    nameText: "",  // what the file name search applies ("" is no search)
+    tab: readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images",
+    projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
+    showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
+    tasks: [],
+    tasksKnown: false,  // the tasks have been fetched (before that the header would say "0 tasks")
+    session: null,
+    info: { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false },
+    shownReport: null,
+    settled: false,  // the first answer of the grid has arrived
+    dropDepth: 0,
+    sizeButtons: [],
+    fileInput: null,
+    progress: null,
+    grid: null,
+    exportCard: null,
+    scopeBar: null,
+    imageSearch: null,
+    idsChip: null,
+    taskPanel: null,
+    referenceBar: null,  // the line about the images kept to measure, once it is made
+    filters: null,  // the filter bar, once it is made (the grid can report before)
+    reviewFilter: null,
+    legend: null,
+    inLabel: null,
+    learn: null,
+  };
+}
+
+/**
+ * Give the query parameter that asks the server for the class of the reference labels, only when the person
+ * switched them on.
+ * @param {Object} s - the state of the page.
+ * @returns {Object<string, string>} `{show_reference: "true"}` or nothing.
+ */
+export function referenceQuery(s) {
+  return s.showReference ? { show_reference: "true" } : {};
+}
+
+/**
+ * Give the query parameters the grid asks the server with: the type, the task and job, the reference toggle, the
+ * file name search and the ids.
+ * @param {Object} s - the state of the page.
+ * @param {{task: number|null, job: number|null}} part - the task and job to show.
+ * @returns {Object<string, string>} the parameters.
+ */
+export function gridScope(s, part) {
+  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids) };
+}
