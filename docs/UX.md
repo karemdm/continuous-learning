@@ -1074,7 +1074,8 @@ parameters used. No card shows how long a learning took or how big its weights a
   deleted version leaves Versions, Compare and the learning curve; a training log names it "(deleted)".
 - **Suggest again with this version** (current fine-tuned version only) runs it again on the images nobody labeled and
   shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
-- **Export to ONNX** (fine-tuned versions) asks for a folder, new or empty and outside the workspace. A folder the
+- **Export to ONNX** (fine-tuned versions, memory versions with their head and versions of regions with a dense
+  head) asks for a folder, new or empty and outside the workspace. A folder the
   server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
   says which package is missing and points to the install guide (README); the screen never gives a command to run.
 - **Compare with...** fills the comparison below; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).

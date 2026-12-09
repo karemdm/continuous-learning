@@ -254,3 +254,119 @@ def test_a_memory_version_is_exported_with_its_head_and_levels(train_kit, tmp_pa
     assert described["head"] == "knn" and described["preprocessing"]["views"] == 1
     assert described["levels"]["margin_threshold"] == model.describe()["margin_threshold"]
     assert described["card"]["approach"] == "memory" and described["check"]["status"] == "skipped"
+
+
+def region_card(number=1, **changes):
+    """The card of a version of ``sem-memory-dense``: its dense head is the artefact."""
+    card = {
+        "number": number,
+        "type": "segmentation",
+        "family": "sem-memory-dense",
+        "approach": "memory",
+        "variant": "vitb14",
+        "classes": ["c1", "c2"],
+        "params": {"resolution": 448, "head": "logistic"},
+        "artefact": {"kind": "head", "files": ["weights/head.npz"]},
+    }
+    return {**card, **changes}
+
+
+def export_regions(kit, folder, devices, number=1):
+    return me.submit_model_export(
+        kit.scheduler,
+        kit.images,
+        kit.families,
+        Components(),
+        devices,
+        kit.pid,
+        "segmentation",
+        number,
+        str(folder),
+        limits=FAST,
+    )
+
+
+queued_regions: list[dict] = []
+
+
+def region_spy(scheduler, images, devices, project_id, choice, card, names, target, typed, limits, params):
+    """Stand in for ``submit_region_export``: keep what the export of regions was given."""
+    queued_regions.append({"choice": choice, "card": card, "params": params})
+    return "queued"
+
+
+def test_the_choice_of_a_version_of_regions_comes_back_from_its_card():
+    card = region_card()
+    choice = me.region_choice(Families(), Components(), card)
+    assert (choice.family.id, choice.variant["id"], choice.device) == ("sem-memory-dense", "vitb14", "cpu")
+    assert [(component.id, variant.id) for component, variant in choice.parts] == [("dinov2", "vitb14")]
+    assert choice.params == card["params"] and choice.params is not card["params"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"family": "sem-matching-patchknn", "variant": "vits14", "artefact": {}},
+        {"family": "sem-finetune-unet", "approach": "finetune", "artefact": {"files": ["weights/model.pt"]}},
+        {"artefact": {"kind": "head", "files": []}},
+        {"family": "sem-matching-retired", "approach": "matching", "artefact": {}},
+    ],
+    ids=["matching", "fine-tuned", "without-head", "family-gone"],
+)
+def test_a_version_of_regions_without_a_dense_head_is_not_exportable(changes):
+    with pytest.raises(ModelNotExportable):
+        me.region_choice(Families(), Components(), region_card(**changes))
+
+
+def test_a_version_of_regions_is_never_read_as_a_memory_version(train_kit, tmp_path, monkeypatch):
+    train_kit.images.projects.add_type(train_kit.pid, "segmentation")
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    write_card(project_dir, 1, region_card())
+    (version_dir(project_dir, 1) / HEAD_FILE).write_bytes(b"not the head of a memory version")
+    devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
+    with pytest.raises(WeightsConsentRequired):  # the backbone of the regions, not the memory head
+        export_regions(train_kit, tmp_path / "r", devices)
+    monkeypatch.setattr(me, "submit_region_export", region_spy)
+    queued_regions.clear()
+    assert export_regions(train_kit, tmp_path / "r", devices) == "queued"
+    queued = queued_regions[0]
+    assert queued["choice"].family.id == "sem-memory-dense" and queued["card"]["number"] == 1
+    assert queued["params"] == {"type": "segmentation", "model": 1, "folder": str(tmp_path / "r")}
+    write_card(project_dir, 2, region_card(2, family="sem-matching-patchknn", variant="vits14", artefact={}))
+    with pytest.raises(ModelNotExportable):
+        export_regions(train_kit, tmp_path / "r", devices, number=2)
+
+
+def test_the_region_export_runs_the_worker_and_describes_the_planes(train_kit, tmp_path, monkeypatch):
+    dino = {
+        "size": 448,
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225],
+        "interpolation": "bicubic",
+    }
+    monkeypatch.setattr(me, "component_specs", lambda *_: {"dino": dino})
+    monkeypatch.setattr(me, "finish_export", finish_spy)
+    seen_exports.clear()
+    card = region_card(3)
+    choice = me.region_choice(Families(), Components(), card)
+    described = me.run_region_export(
+        train_kit.images,
+        Path("py"),
+        train_kit.pid,
+        choice,
+        card,
+        {"c1": "Rust"},
+        tmp_path,
+        "x",
+        None,
+        Context(),
+    )
+    seen = seen_exports[0]
+    assert seen["spec"]["op"] == "export" and seen["number"] == 3
+    assert seen["spec"]["inputs"]["weights"].endswith("head.npz")
+    assert seen["spec"]["inputs"]["classes"] == ["c1", "c2"]
+    assert described["input"]["shape"] == ["N", 3, 320, 320]
+    assert described["output"]["name"] == "probs" and described["output"]["shape"][:2] == ["N", 2]
+    assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
+    assert "bicubic" in described["preprocessing"]["resize"]
+    assert described["check"] == {"status": "skipped", "reason": "why", "max_difference": None}

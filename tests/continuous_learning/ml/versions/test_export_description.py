@@ -1,0 +1,59 @@
+from continuous_learning.ml.versions import export_description as ed
+
+DINO = {"size": 448, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225], "interpolation": "bicubic"}
+
+
+def region_card(**params):
+    return {
+        "number": 3,
+        "type": "segmentation",
+        "family": "sem-memory-dense",
+        "classes": ["c1", "c2"],
+        "params": {"resolution": 448, "head": "mlp", **params},
+        "artefact": {"kind": "head", "files": ["weights/head.npz"]},
+    }
+
+
+def test_a_version_of_regions_says_how_to_read_its_planes():
+    card = region_card(region_threshold=0.4, class_thresholds={"c2": 0.6}, refine_edges=True)
+    check = {
+        "classes": ["c1", "c2"],
+        "size": 448,
+        "grid": [32, 32],
+        "opset": 17,
+        "check": "passed",
+        "check_reason": "",
+        "max_difference": 1e-4,
+    }
+    described = ed.region_description(card, {"c1": "Rust"}, DINO, check)
+    assert described["format_version"] == ed.FORMAT_VERSION and described["file"] == "model.onnx"
+    assert described["input"] == {"name": "image", "shape": ["N", 3, 448, 448], "dtype": "float32"}
+    assert described["output"]["name"] == "probs" and described["output"]["shape"] == ["N", 2, 32, 32]
+    assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
+    assert described["head"] == "mlp" and described["opset"] == 17
+    assert (
+        described["preprocessing"]["mean"] == DINO["mean"]
+        and "bicubic" in described["preprocessing"]["resize"]
+    )
+    post = described["postprocessing"]
+    assert (post["region_threshold"], post["class_thresholds"]) == (0.4, {"c2": 0.6})
+    assert post["refine_edges"] == {"version": True, "in_file": False}
+    assert described["check"] == {"status": "passed", "reason": "", "max_difference": 1e-4}
+    assert described["card"] is card
+
+
+def test_a_region_description_without_the_answer_of_the_worker_falls_back_on_the_card():
+    described = ed.region_description(region_card(resolution=672), {}, DINO, {"check": "skipped"})
+    assert described["input"]["shape"] == ["N", 3, 672, 672]
+    assert [item["id"] for item in described["classes"]] == ["c1", "c2"]
+    assert described["postprocessing"]["region_threshold"] == 0.5
+    assert described["postprocessing"]["refine_edges"]["version"] is False
+
+
+def test_a_fine_tuned_classifier_says_its_logits_and_preprocessing():
+    component = {"size": 224, "mean": [0.5] * 3, "std": [0.25] * 3}
+    card = {"classes": ["a", "b"], "number": 1}
+    described = ed.model_description(card, {"a": "Cat"}, component, {"check": "passed", "opset": 17})
+    assert described["output"] == {"name": "logits", "shape": ["N", 2], "then": "softmax"}
+    assert described["input"]["shape"] == ["N", 3, 224, 224]
+    assert [item["name"] for item in described["classes"]] == ["Cat", "b"]

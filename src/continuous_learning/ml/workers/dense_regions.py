@@ -18,12 +18,20 @@ Spec (written by the server): ``component.dino`` (timm ``model``, ``weights``, `
   support only), saved in ``out/weights/head.npz``; then ``validation.regions/`` and ``regions/``.
 - ``predict``: ``regions/<image id>.npz`` for every image of ``inputs.predict`` with the head of
   ``inputs.weights``.
+- ``export``: ``out/model.onnx``, the network and the head of ``inputs.weights`` as one graph
+  (``RegionModel``): input ``image`` float32 ``(N, 3, size, size)``, output ``probs`` float32 ``(N, C, h, w)``
+  on the patch grid, the background left out, as ``image_probs`` computes it without ``refine_edges`` (the
+  tokens rounded to half precision, the standardisation, the layers, the softmax and the remap of the
+  threshold of each class). When ``onnxruntime`` is installed the file is run once on random inputs and
+  compared with that NumPy path; otherwise the check is skipped and the result says why.
 
 The tokens are kept in half precision whether they come from the cache or not, so a cached image gives the
 same file. With a cache folder, a second learning on the same images only fits the head again: the network
 is built only when an image is not in the cache.
 """
 
+import importlib
+import importlib.util
 import os
 import re
 import time
@@ -48,6 +56,84 @@ PATCH = 14  # the side of a DINOv2 patch in pixels (the default: DINOv3 has 16, 
 SELF_CHECK_CELLS = 4  # patches a side of the self-check image
 PATCH_NAME = re.compile(r"patch(\d+)")
 SELF_CHECK_CLASSES = ["a"]
+EXPORT_FILE = "model.onnx"
+EXPORT_BATCH = 2  # random images of the check of the exported file
+ONNX_OPSET = 17
+ONNX_TOLERANCE = 1e-3
+
+
+class RegionHead(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
+    """The dense head as a network, the same steps as ``_dense_head.head_probs`` on the patch grid.
+
+    Args:
+        head: the fitted head.
+        grid: the patch grid ``(h, w)``.
+    """
+
+    mean: Any
+    scale: Any
+    thresholds: Any
+    w0: Any
+    w1: Any
+    w2: Any
+    w3: Any
+
+    def __init__(self, head: _dense_head.Head, grid: tuple[int, int]) -> None:
+        super().__init__()
+        self.grid = grid
+        self.classes = int(head.thresholds.shape[0])
+        self.layers = len(head.weights)
+        arrays = {"mean": head.mean, "scale": head.scale, "thresholds": head.thresholds}
+        arrays.update({f"w{index}": value for index, value in enumerate(head.weights)})
+        for name, value in arrays.items():
+            self.register_buffer(name, torch.from_numpy(np.ascontiguousarray(value, dtype=np.float32)))
+
+    def forward(self, tokens: Any) -> Any:
+        """Give the probability of each class on the patch grid.
+
+        Args:
+            tokens: float32 ``(N, h * w, D)``, the patch tokens in the order of the grid (row by row).
+
+        Returns:
+            float32 ``(N, C, h, w)`` in 0 to 1, the background left out, each threshold moved to 0.5.
+        """
+        x = (tokens.half().float() - self.mean) / self.scale  # the half precision of the cached tokens
+        logits = x @ self.w0 + self.w1
+        if self.layers == 4:  # the MLP: a hidden layer with ReLU
+            logits = torch.relu(logits) @ self.w2 + self.w3
+        probs = torch.softmax(logits, dim=-1)[..., 1:]
+        low = 0.5 * probs / self.thresholds
+        high = 0.5 + 0.5 * (probs - self.thresholds) / (1.0 - self.thresholds)
+        mapped = torch.clamp(torch.where(probs < self.thresholds, low, high), 0.0, 1.0)
+        return mapped.transpose(1, 2).reshape(-1, self.classes, self.grid[0], self.grid[1])
+
+
+class RegionModel(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
+    """A version of regions as one network: the patch tokens of the backbone, then the dense head.
+
+    Args:
+        backbone: the timm model (``num_classes=0``).
+        prefix: the tokens before the patches (the class token and the registers).
+        head: the ``RegionHead``.
+    """
+
+    def __init__(self, backbone: Any, prefix: int, head: RegionHead) -> None:
+        super().__init__()
+        self.backbone = backbone
+        self.prefix = prefix
+        self.head = head
+
+    def forward(self, image: Any) -> Any:
+        """Give the probability of each class of a batch on the patch grid.
+
+        Args:
+            image: float32 ``(N, 3, size, size)``, after the squash resize, the scale and the mean and std.
+
+        Returns:
+            float32 ``(N, C, h, w)`` in 0 to 1.
+        """
+        features = self.backbone.forward_features(image)
+        return self.head(features[:, self.prefix :].float())
 
 
 class Family:
@@ -119,10 +205,28 @@ class Family:
             float32 ``(h, w, dim)``.
         """
         pixels = _embedding.preprocess(image, self.size, self.mean, self.std, self.interpolation)
+        return self.encode_pixels(pixels)
+
+    def prefix(self) -> int:
+        """Give the number of tokens of the network before the patches.
+
+        Returns:
+            1 for the class token, more with registers.
+        """
+        return int(getattr(self.model, "num_prefix_tokens", 1))
+
+    def encode_pixels(self, pixels: np.ndarray) -> np.ndarray:
+        """Give the patch tokens of one preprocessed image, rounded to half precision.
+
+        Args:
+            pixels: float32 ``(3, size, size)``.
+
+        Returns:
+            float32 ``(h, w, dim)``.
+        """
         with torch.inference_mode():
             features = self.model.forward_features(torch.from_numpy(pixels[None]).to(self.device))
-        prefix = int(getattr(self.model, "num_prefix_tokens", 1))
-        tokens = features[0, prefix:].float().cpu().numpy()
+        tokens = features[0, self.prefix() :].float().cpu().numpy()
         height, width = self.grid()
         result: np.ndarray = tokens.reshape(height, width, -1).astype(np.float16).astype(np.float32)
         return result
@@ -278,13 +382,89 @@ class Family:
             ``{predicted, skipped, cache_hits, predict_seconds}``.
         """
         started = time.monotonic()
+        head = self.read_head()
+        result = self.predict_folder(head, list(self.inputs.get("predict") or []), REGIONS, session)
+        return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}
+
+    def read_head(self) -> _dense_head.Head:
+        """Read the head of ``inputs.weights``, with the classes and the input size it was fitted for.
+
+        Returns:
+            The head; ``classes`` and ``size`` are those of the file.
+        """
         with np.load(str(self.inputs["weights"]), allow_pickle=False) as stored:
             arrays = {name: stored[name] for name in stored.files}
         self.classes = [str(name) for name in arrays["classes"]]
         self.size = int(arrays["resolution"])
-        head = _dense_head.head_of(arrays)
-        result = self.predict_folder(head, list(self.inputs.get("predict") or []), REGIONS, session)
-        return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}
+        return _dense_head.head_of(arrays)
+
+    def export(self, session: Any) -> dict[str, Any]:
+        """Write ``model.onnx``: the network and the head of ``inputs.weights`` as one graph, and check it.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{file, bytes, opset, classes, size, grid, check, check_reason, max_difference}``; ``check`` is
+            ``passed``, ``failed`` or ``skipped``.
+        """
+        head = self.read_head()
+        self.load()
+        model = RegionModel(self.model, self.prefix(), RegionHead(head, self.grid())).eval()
+        rng = np.random.default_rng(self.seed)
+        example = rng.standard_normal((EXPORT_BATCH, 3, self.size, self.size)).astype(np.float32)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        target = self.out_dir / EXPORT_FILE
+        session.progress("export", 0, 2)
+        torch.onnx.export(
+            model,
+            (torch.from_numpy(example).to(self.device),),
+            str(target),
+            input_names=["image"],
+            output_names=["probs"],
+            dynamic_axes={"image": {0: "batch"}, "probs": {0: "batch"}},
+            opset_version=ONNX_OPSET,
+            dynamo=False,
+        )
+        session.progress("export", 1, 2)
+        result: dict[str, Any] = {
+            "file": target.name,
+            "bytes": target.stat().st_size,
+            "opset": ONNX_OPSET,
+            "classes": list(self.classes),
+            "size": self.size,
+            "grid": list(self.grid()),
+        }
+        if importlib.util.find_spec("onnxruntime") is None:  # optional: the check is skipped without it
+            session.progress("export", 2, 2)
+            return {**result, "check": "skipped", "check_reason": "onnxruntime is not installed"}
+        onnxruntime = importlib.import_module("onnxruntime")
+        runtime = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
+        exported = np.asarray(runtime.run(["probs"], {"image": example})[0])
+        expected = np.stack([self.planes(head, self.encode_pixels(pixels)) for pixels in example])
+        difference = float(np.max(np.abs(exported - expected)))
+        session.progress("export", 2, 2)
+        return {
+            **result,
+            "check": "passed" if difference <= ONNX_TOLERANCE else "failed",
+            "check_reason": "",
+            "max_difference": difference,
+        }
+
+    def planes(self, head: _dense_head.Head, tokens: np.ndarray) -> np.ndarray:
+        """Give the class probabilities of one patch grid, one plane per class.
+
+        Args:
+            head: the head.
+            tokens: float32 ``(h, w, dim)``.
+
+        Returns:
+            float32 ``(C, h, w)`` in 0 to 1.
+        """
+        height, width = tokens.shape[:2]
+        probs = _dense_head.head_probs(head, tokens.reshape(-1, tokens.shape[2]))
+        result: np.ndarray = probs.T.reshape(-1, height, width)
+        return result
 
     def image_probs(self, head: _dense_head.Head, image_id: str, image: Image.Image) -> np.ndarray:
         """Give the class probabilities of one image.
@@ -300,8 +480,7 @@ class Family:
         """
         tokens = self.tokens_of(image_id, image)
         height, width = tokens.shape[:2]
-        probs = _dense_head.head_probs(head, tokens.reshape(-1, tokens.shape[2]))
-        planes = probs.T.reshape(-1, height, width)
+        planes = self.planes(head, tokens)
         if self.refine_edges:
             scale = _dense_head.EDGE_SCALE
             grey = image.convert("L").resize((width * scale, height * scale), Image.Resampling.BILINEAR)

@@ -29,6 +29,17 @@ project.
    the support staying.
 
 The artefact is `weights/head.npz` (classes, input size, standardisation, layers and the threshold of each class).
+
+**Export.** Models > Versions, "Export to ONNX", writes the DINOv2 backbone and the head of a version as one ONNX graph
+(opset 17), `model.onnx`, with `model.json` next to it. The input `image` is float32 `(N, 3, size, size)`: the image
+squashed to `resolution` pixels with the resize filter, the mean and the std of DINOv2. The output `probs` is float32
+`(N, classes, h, w)`: the probability of each class on the patch grid, the background left out, computed as the
+application does (the patch tokens rounded to half precision, the standardisation, the layers, the softmax and the
+remap that moves the threshold of each class to 0.5). The planes are then stretched to the image with bilinear
+interpolation (pixel centres aligned), and a pixel takes the class of the highest probability among the classes at or
+above `region_threshold`; `model.json` holds the classes in the order of the planes, the preprocessing, these steps and
+the card. The edge refinement of `refine_edges` is not in the graph. When ONNX Runtime is installed, the file is run
+once on random inputs and compared with the probabilities of the application.
 The card also measures, for context, a trivial baseline on the same reference images: the position prior, where
 each class usually is in the support images, whatever the image shows.
 
@@ -53,4 +64,4 @@ each class usually is in the support images, whatever the image shows.
   need 672, `refine_edges` or the brush.
 - One class per pixel: touching objects of a class become one region (use a family of separate objects to count
   them).
-- No ONNX export yet.
+- The ONNX export gives the patch grid: the edge refinement of `refine_edges` stays in the application.

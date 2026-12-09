@@ -141,14 +141,15 @@ function boxMeasureTiles(measure) {
 }
 
 /**
- * Tell whether a version can be exported to ONNX: a fine-tuned classifier or detector, or a memory one that
- * kept its head (a detector that finds by example has no ONNX export).
+ * Tell whether a version can be exported to ONNX: a fine-tuned classifier or detector, a memory one that kept
+ * its head, or a version of regions with a dense head (a detector that finds by example and the other versions
+ * of polygons and masks have no ONNX export).
  * @param {Object} card - a version card.
  * @returns {boolean} true when the export button is offered.
  */
 export function exportable(card) {
   if (isShapeCard(card)) {
-    return false;  // no export for polygons and masks yet
+    return card.output === "region_probs" && card.approach === "memory" && card.artefact?.kind === "head" && (card.artefact?.files?.length ?? 0) > 0;
   }
   return isFinetuned(card) || (!isBoxCard(card) && card.artefact?.kind === "head");
 }
