@@ -31,7 +31,7 @@ from continuous_learning.ml.detection.box_predictions import (
     read_boxes,
 )
 from continuous_learning.ml.detection.detect_choice import MIN_CLASSES, DetectChoice
-from continuous_learning.ml.learning.learn import BOXES_UNIT, LearnState
+from continuous_learning.ml.learning.learn_state import BOXES_UNIT, LearnState
 from continuous_learning.ml.versions.models import (
     list_cards,
 )

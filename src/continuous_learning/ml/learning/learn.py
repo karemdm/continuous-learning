@@ -71,7 +71,7 @@ from continuous_learning.ml.embeddings.heads import (
 from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.learn_run import LearnRun, learn_card, learn_result
-from continuous_learning.ml.learning.learn_state import BOXES_UNIT, OBJECTS_UNIT, LearnState, learn_state
+from continuous_learning.ml.learning.learn_state import learn_state
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
@@ -92,9 +92,6 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import CLASSIFICATION
-
-# The learn state lives in ``learn_state``; ``detect_state`` and ``segment_state`` still import these here.
-__all__ = ["BOXES_UNIT", "OBJECTS_UNIT", "LearnState"]
 
 LEARN = "learn_and_suggest"
 FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)
