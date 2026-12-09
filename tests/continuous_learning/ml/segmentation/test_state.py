@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
@@ -203,3 +204,25 @@ def test_no_order_is_kept_while_it_is_off_nor_for_a_version_of_objects(kit, monk
     monkeypatch.setattr(segment_state, "WRITES_ORDER", False)
     kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
     assert read_order(kit.project_dir, 2) is None
+
+
+def dense_card(**changes):
+    card = {"number": 1, "family": "sem-memory-dense", "variant": "vitb14", "params": {"resolution": 448}}
+    return {**card, **changes}
+
+
+def test_the_choice_of_a_version_names_the_backbone_of_its_variant(tmp_path, monkeypatch):
+    monkeypatch.setattr(segment_state, "require_consent_all", lambda root, parts, consent: None)
+    family = Families().get("sem-memory-dense")
+    choice = segment_state.version_choice(tmp_path, family, dense_card(), "cpu")
+    assert [(component.id, variant.id) for component, variant in choice.parts] == [("dinov2", "vitb14")]
+    assert (choice.variant["id"], choice.device, choice.params) == ("vitb14", "cpu", {"resolution": 448})
+    fake = Families().get("fake-semantic")
+    card = dense_card(family="fake-semantic", variant="mean")
+    assert segment_state.version_choice(tmp_path, fake, card, "cpu").parts == ()
+
+
+def test_the_choice_of_a_version_never_downloads_the_weights_it_lost(tmp_path):
+    family = Families().get("sem-memory-dense")
+    with pytest.raises(WeightsConsentRequired):
+        segment_state.version_choice(tmp_path, family, dense_card(), "cpu")

@@ -10,6 +10,7 @@ from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.groups import load_groups
@@ -35,6 +36,7 @@ from continuous_learning.ml.segmentation.state import (
     is_segmenter,
     predictable,
     reading_of,
+    version_choice,
     version_inputs,
 )
 from continuous_learning.ml.versions.models import (
@@ -148,6 +150,7 @@ def submit_measure(
     model: int,
     device: str = AUTO,
     limits: Limits | None = None,
+    components: Components | None = None,
 ) -> Job:
     """Queue "Measure again" of a segmentation version: a new prediction on the reference images it has now.
 
@@ -162,6 +165,7 @@ def submit_measure(
         model: the version (any, not only the current one).
         device: ``auto`` or a device id.
         limits: the watchdog times.
+        components: the component catalogue; None reads the in-tree one.
 
     Returns:
         The queued ``ml_measure`` job.
@@ -173,6 +177,7 @@ def submit_measure(
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a segmenter that predicts in a worker.
         FamilyNotFound: if its family is no longer in the catalogue.
+        WeightsConsentRequired: if the weights of a component of the version are no longer downloaded.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_shape_type(annotation_type)
@@ -183,10 +188,7 @@ def submit_measure(
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)
-    variant = next(
-        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
-    )
-    choice = DetectChoice(family, variant, resolved, dict(card["params"]))
+    choice = version_choice(scheduler.workspace.root, family, card, resolved, components)
     run = partial(
         run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )

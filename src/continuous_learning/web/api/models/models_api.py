@@ -394,6 +394,7 @@ def predict(
                 annotation_type,
                 body.model,
                 body.device,
+                components=components,
             )
         )
     if annotation_type in BOX_TYPES:
@@ -463,7 +464,16 @@ def measure_again(
     if annotation_type in SHAPE_TYPES:
         return job_out(
             measuring.submit_measure(
-                scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
+                scheduler,
+                images,
+                labels,
+                families,
+                devices,
+                project_id,
+                annotation_type,
+                number,
+                body.device,
+                components=components,
             )
         )
     job = detect_measure.submit_measure(
