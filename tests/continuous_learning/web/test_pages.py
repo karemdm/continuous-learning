@@ -4878,7 +4878,7 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
     assert sam.count("letGo(event, ") == 5  # the function and its four buttons
     assert "if (event.detail > 0) {" in sam
     assert "const edge = dimmed ? EDGE_DIM : selected || hovered ? 1 : EDGE_ALPHA;" in editor
-    assert "outlined(item.bits, item.color, thick)" in layer
+    assert "outlined(s, item.bits, item.color, thick)" in layer
 
 
 def test_click_to_segment_says_when_the_next_image_is_ready_and_offers_the_region_suggestion():
