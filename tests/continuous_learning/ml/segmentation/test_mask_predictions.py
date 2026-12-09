@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_ml import WorkerProtocol
-from continuous_learning.ml.mask_predictions import (
+from continuous_learning.ml.segmentation.mask_predictions import (
     BACKGROUND,
     PredictedMask,
     RegionProbs,
@@ -160,7 +160,7 @@ def test_a_region_file_that_breaks_the_format_is_refused(tmp_path, change):
 
 
 def test_a_region_file_over_the_value_cap_is_refused(tmp_path, monkeypatch):
-    monkeypatch.setattr("continuous_learning.ml.mask_predictions.MAX_REGION_VALUES", 3)
+    monkeypatch.setattr("continuous_learning.ml.segmentation.mask_predictions.MAX_REGION_VALUES", 3)
     path = write_regions(tmp_path / "regions", "a", np.zeros((1, 2, 2)), ["c1"])
     with pytest.raises(WorkerProtocol, match="size outside"):
         read_regions(path, ["c1"])
@@ -195,7 +195,7 @@ def test_the_upsampling_is_bilinear_and_the_same_in_bands(monkeypatch):
     whole = region_class_map(region, (8, 6), default_threshold=0.5)
     assert (whole[:, :4] == BACKGROUND).all()
     assert (whole[:, 4:] == 0).all()
-    monkeypatch.setattr("continuous_learning.ml.mask_predictions.BAND_VALUES", 8)
+    monkeypatch.setattr("continuous_learning.ml.segmentation.mask_predictions.BAND_VALUES", 8)
     assert np.array_equal(region_class_map(region, (8, 6), default_threshold=0.5), whole)
 
 

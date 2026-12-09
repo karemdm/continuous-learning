@@ -4,6 +4,7 @@
  * @module components/shapes/polygon-query
  */
 
+import { toImage as imagePoint } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { TOUCH_HIT_PX } from "../boxes/box-editor.js";
@@ -38,8 +39,8 @@ export function coarse(s) {
  * @returns {number[]} `[x, y]` (may be outside 0..1).
  */
 export function toImage(s, event) {
-  const rect = s.surface.getBoundingClientRect();
-  return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
+  const at = imagePoint(s.surface, event);
+  return [at.x, at.y];
 }
 
 /**

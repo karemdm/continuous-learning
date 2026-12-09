@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from continuous_learning.ml.sam_cache import STALE_SECONDS, SamCache
+from continuous_learning.ml.segmentation.sam_cache import STALE_SECONDS, SamCache
 
 
 def writer(content=b"x" * 100):

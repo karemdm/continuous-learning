@@ -17,11 +17,11 @@ from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import utc_now
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
-from continuous_learning.ml import segment
 from continuous_learning.ml.core.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect, detect_measure, detect_predict
 from continuous_learning.ml.detection.finetune import submit_predict, submit_train, version_card
 from continuous_learning.ml.learning.rounds import round_stats
+from continuous_learning.ml.segmentation import segment, segment_measuring, segment_predict
 from continuous_learning.ml.versions.model_export import submit_model_export
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.promote import make_current
@@ -76,7 +76,7 @@ def train(
     For a type of boxes the family is a detector (``produces: boxes``) and the job is the detection training
     of ``ml/detection/detect.py``: its version answers with boxes and is measured on the reference boxes.
     For polygons and masks the family is a segmenter (``produces: instance_masks`` or ``region_probs``) and
-    the job is the segmentation training of ``ml/segment.py``.
+    the job is the segmentation training of ``ml/segmentation/segment.py``.
 
     Args:
         project_id: the project.
@@ -380,7 +380,7 @@ def predict(
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
-            segment.submit_predict(
+            segment_predict.submit_predict(
                 scheduler,
                 images,
                 labels,
@@ -458,7 +458,7 @@ def measure_again(
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
-            segment.submit_measure(
+            segment_measuring.submit_measure(
                 scheduler, images, labels, families, devices, project_id, annotation_type, number, body.device
             )
         )

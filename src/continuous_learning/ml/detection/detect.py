@@ -112,7 +112,7 @@ from continuous_learning.ml.detection.detect_state import (
     to_check,
     to_suggest,
 )
-from continuous_learning.ml.detection.finetune import TRAIN, EpochLog, version_card
+from continuous_learning.ml.detection.finetune import TRAIN, start_log, version_card
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, data_fingerprint, worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.embeddings.heads import LIKELY_OK, finite_or_none
@@ -123,7 +123,6 @@ from continuous_learning.ml.versions.models import (
     write_card,
 )
 from continuous_learning.ml.versions.versions import (
-    FINETUNE_RUN,
     TRAIN_ORIGIN,
     read_current,
     write_answers,
@@ -257,26 +256,15 @@ def run_train(
     split = split_support(
         main, groups, float(choice.params.get("validation_share", 0.2)), int(choice.params.get("seed", 0))
     )
-    log = EpochLog(
+    log = start_log(
         project_dir,
         context.job_id,
-        {
-            "type": annotation_type,
-            "family": family.id,
-            "variant": choice.variant["id"],
-            "device": choice.device,
-            "params": choice.params,
-            "state": "running",
-            "started": now_iso(),
-            "split": split.describe(main, groups),
-            "kind": FINETUNE_RUN,
-            "origin": origin,
-            "support": {"images": len(support.lines), "boxes": int(support.counts()["instances"])},
-            "model": None,
-            "step": READING,
-        },
+        annotation_type,
+        choice,
+        split.describe(main, groups),
+        {"images": len(support.lines), "boxes": int(support.counts()["instances"])},
+        {"origin": origin, "step": READING},
     )
-    log.write()
     folder = run_dir(root, context.job_id)
     trained_on = view_lines(images, project_id, [by_image[i] for i in split.train], groups)
     write_view(folder / VIEW_FILE, trained_on)

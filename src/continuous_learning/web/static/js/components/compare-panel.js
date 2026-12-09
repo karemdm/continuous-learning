@@ -10,8 +10,8 @@
  * @module components/compare-panel
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
+import { ApiError, api, errorText, quietly } from "../shell/api.js";
+import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -22,7 +22,6 @@ import { reserveLink } from "./reserve-link.js";
 import { versionName } from "./version-card.js";
 import { tile } from "./run-detail.js";
 
-const SVG = "http://www.w3.org/2000/svg";
 const VERDICT_TEXT = {
   better: "ui.models.compare.verdict.better",
   no_clear_difference: "ui.models.compare.verdict.no_clear_difference",
@@ -58,22 +57,6 @@ const STRIP = {
 /** The width of the difference bar in its own units (the svg scales to its box). */
 const BAR = { width: 240, height: 28 };
 const SEEN_KEY = "compare_help_seen_";
-
-/**
- * Make an SVG element.
- * @param {string} name - the tag.
- * @param {Object} [attributes] - its attributes.
- * @param {string} [text] - its text.
- * @returns {SVGElement} the element.
- */
-function svgNode(name, attributes = {}, text = "") {
-  const node = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
-  }
-  node.textContent = text;
-  return node;
-}
 
 /**
  * Name the class of a row.
@@ -174,19 +157,19 @@ function drawAnomalyVerdict(result, families, cards) {
  */
 function differenceBar(estimate, scale, ticks = true) {
   const height = ticks ? BAR.height : 14;
-  const root = svgNode("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, role: "img", "aria-label": differenceWords(estimate), focusable: "false" });
+  const root = svg("svg", { class: `difference-bar${ticks ? "" : " difference-bar-small"}`, viewBox: `-10 0 ${BAR.width + 20} ${height}`, role: "img", "aria-label": differenceWords(estimate), focusable: "false" });
   const at = (value) => placeOnScale(value, scale) * BAR.width;
   const [low, high, point] = [at(estimate.low), at(estimate.high), at(estimate.value)];
   root.append(
-    svgNode("line", { class: "difference-zero", x1: at(0), x2: at(0), y1: 0, y2: 14 }),
-    svgNode("line", { class: "difference-band", x1: low, x2: high, y1: 7, y2: 7 }),
-    svgNode("line", { class: "difference-cap", x1: low, x2: low, y1: 3, y2: 11 }),
-    svgNode("line", { class: "difference-cap", x1: high, x2: high, y1: 3, y2: 11 }),
-    svgNode("circle", { class: "difference-point", cx: point, cy: 7, r: 3 }),
+    svg("line", { class: "difference-zero", x1: at(0), x2: at(0), y1: 0, y2: 14 }),
+    svg("line", { class: "difference-band", x1: low, x2: high, y1: 7, y2: 7 }),
+    svg("line", { class: "difference-cap", x1: low, x2: low, y1: 3, y2: 11 }),
+    svg("line", { class: "difference-cap", x1: high, x2: high, y1: 3, y2: 11 }),
+    svg("circle", { class: "difference-point", cx: point, cy: 7, r: 3 }),
   );
   if (ticks) {
     for (const [value, anchor] of [[-scale, "start"], [0, "middle"], [scale, "end"]]) {
-      root.append(svgNode("text", { class: "difference-tick", x: at(value), y: height - 1, "text-anchor": anchor }, signedValue(value, 1)));
+      root.append(svg("text", { class: "difference-tick", x: at(value), y: height - 1, "text-anchor": anchor }, signedValue(value, 1)));
     }
   }
   return root;
@@ -474,7 +457,7 @@ export function createComparePanel(ctx) {
   async function followCompare(job, mine) {
     following = new AbortController();
     const cancel = () => {
-      api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true }).catch(() => undefined);
+      quietly(api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true }));
     };
     result.replaceChildren(workingStrip(job, cancel));
     const ended = await pollJob(job.id, (update) => {

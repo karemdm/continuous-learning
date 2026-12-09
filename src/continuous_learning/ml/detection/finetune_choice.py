@@ -27,6 +27,7 @@ from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, r
 FINETUNE = "finetune"
 
 
+WEIGHTS_FILE = "weights/model.pt"
 DEFAULT_FAMILY = "cls-finetune-timm"
 
 

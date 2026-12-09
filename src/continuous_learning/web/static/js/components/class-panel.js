@@ -6,13 +6,12 @@
  * @module components/class-panel
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { showToast } from "../shell/toast.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
@@ -22,17 +21,6 @@ import { chooseColor } from "./color-dialog.js";
 
 /** Codes of the API that belong to the name field of a class. */
 const NAME_CODES = ["name_empty", "name_taken", "name_too_long"];
-
-/**
- * Show an error that belongs to the whole project (busy, not found, network) as a toast.
- * @param {Error} error - what was thrown.
- */
-function reportError(error) {
-  if (!(error instanceof ApiError)) {
-    throw error;
-  }
-  showToast(errorText(error), { kind: "error" });
-}
 
 /**
  * Give the key of the sentence that opens the classes of a type: the kinds of object to find for boxes and regions,
@@ -146,7 +134,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
       if (error instanceof ApiError && NAME_CODES.includes(error.code)) {
         return errorText(error);
       }
-      reportError(error);
+      report(error);
       return errorText(error);
     }
   }
@@ -166,7 +154,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
       draw();
       live.textContent = t("ui.class.recolored", { name: saved.name, color: saved.color });
     } catch (error) {
-      reportError(error);
+      report(error);
     }
   }
 
@@ -183,7 +171,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
       return true;
     } catch (error) {
       draw(keep);
-      reportError(error);
+      report(error);
       return false;
     }
   }
@@ -344,7 +332,7 @@ export function mountClassPanel(root, project, onChange = () => {}) {
       } else if (error instanceof ApiError && error.code === "invalid_color") {
         nameError.textContent = errorText(error);
       } else {
-        reportError(error);
+        report(error);
       }
     }
     nameInput.focus();

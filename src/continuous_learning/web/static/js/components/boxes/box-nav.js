@@ -3,7 +3,7 @@
  * @module components/boxes/box-nav
  */
 
-import { api } from "../../shell/api.js";
+import { api, quietly } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -63,7 +63,7 @@ export function showImage(s, index, image) {
     const next = s.queue.itemAt(index + step);
     if (next) {
       s.canvas.preload(`/api/images/${next.id}/file`);
-      s.session.load(next.id).catch(() => undefined);
+      quietly(s.session.load(next.id));
       s.review.prefetch(next.id);
     }
   }

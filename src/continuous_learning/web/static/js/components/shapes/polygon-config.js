@@ -3,8 +3,6 @@
  * @module components/shapes/polygon-config
  */
 
-export const SVG = "http://www.w3.org/2000/svg";
-
 export const CLICK_PX = 4;
 
 export const COARSE = "(pointer: coarse), (max-width: 767px)";

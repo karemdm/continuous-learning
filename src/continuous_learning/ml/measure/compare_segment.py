@@ -1,8 +1,8 @@
 """Compare two versions of segmentation on the same reference images: is B better than A? (NumPy only).
 
 It is the segmentation counterpart of ``ml/measure/compare_boxes.py`` and follows its rules. The model
-output decides the measure, as in Measure (``ml/segment_measure.py``), and both versions must give the same
-output:
+output decides the measure, as in Measure (``ml/segmentation/segment_measure.py``), and both versions must
+give the same output:
 
 - ``instance_masks``: the primary figure is the **mask mAP50** of B minus A (mask IoU 0.5). The versions kept
   the score of each prediction and the reference mask it was matched to (``measure_matches.json``), so the
@@ -77,7 +77,7 @@ from continuous_learning.ml.measure.measure_regions import (
     reference_from_objects,
     scores,
 )
-from continuous_learning.ml.segment_measure import (
+from continuous_learning.ml.segmentation.segment_measure import (
     INSTANCES,
     MAPS_FOLDER,
     REGIONS,

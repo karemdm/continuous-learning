@@ -1,11 +1,12 @@
 """The warm worker of click-to-segment: SAM 2.1 kept loaded while the annotation view is open.
 
-The image encoder is heavy and runs as an ``ml_sam_encode`` job on the lane of its device (``ml/sam.py``), so
-one heavy job per device still holds. Each click only runs the prompt encoder and the mask decoder on the
-cached embedding: that is light, and it must answer at once, so it does not queue. The first click starts the
-worker of the ``sam21`` component in ``serve`` mode (``<ml_python> run.py spec.json``, stdin kept open); each
-click is one request line on its stdin and one ``reply`` line on its stdout (``workers/sam.py``). The masks
-travel as PNG files in the run folder, read back and removed at once.
+The image encoder is heavy and runs as an ``ml_sam_encode`` job on the lane of its device
+(``ml/segmentation/sam.py``), so one heavy job per device still holds. Each click only runs the prompt
+encoder and the mask decoder on the cached embedding: that is light, and it must answer at once, so it does
+not queue. The first click starts the worker of the ``sam21`` component in ``serve`` mode (``<ml_python>
+run.py spec.json``, stdin kept open); each click is one request line on its stdin and one ``reply`` line on
+its stdout (``workers/sam.py``). The masks travel as PNG files in the run folder, read back and removed at
+once.
 
 The worker stops when the view closes (``close``), when it has been idle for ``IDLE_SECONDS`` (``reap``, run
 by a timer thread, so a tab closed without saying so leaves nothing behind), and when the server stops. A
@@ -42,7 +43,7 @@ from continuous_learning.ml.core.runner import (
     worker_environment,
     write_spec,
 )
-from continuous_learning.ml.sam import SamChoice, build_spec
+from continuous_learning.ml.segmentation.sam import SamChoice, build_spec
 
 SERVE = "serve"
 HELPER_JOB = "sam-helper"

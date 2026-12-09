@@ -9,7 +9,7 @@
  * @module components/project-dialogs
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { descriptionProblem, nameProblem } from "../shell/field-rules.js";
@@ -310,10 +310,7 @@ export async function deleteProjectDialog(project, onDeleted) {
   try {
     impact = await readImpact(`/api/projects/${project.id}/impact`);
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
+    report(error);
     onDeleted(project);  // a project that is gone: the page reads the projects again
     return;
   }

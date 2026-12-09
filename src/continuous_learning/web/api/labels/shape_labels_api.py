@@ -1,22 +1,16 @@
 """The polygons and masks of an image: write them, convert one, read a mask and the regions."""
 
-import base64
-import binascii
-
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from continuous_learning.core.errors_data import ImageNotFound
-from continuous_learning.core.errors_labels import MaskInvalid, ShapeInvalid
-from continuous_learning.labeling.shapes.geometry import Mask
-from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_decode
-from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
+from continuous_learning.labeling.shapes.shape_pixels import shape_pixels
+from continuous_learning.labeling.shapes.shapes import ShapeInput
 from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import (
     LabelOut,
     RegionsOut,
     ShapeConvert,
-    ShapeIn,
     ShapesSet,
 )
 from continuous_learning.web.api.labels.labels_views import label_out
@@ -24,40 +18,6 @@ from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
-
-
-def shape_pixels(item: ShapeIn, index: int, width: int, height: int) -> Mask | None:
-    """Read the pixels a client sent for a mask.
-
-    Args:
-        item: the shape as sent.
-        index: its position in the request.
-        width: the width of the image in pixels.
-        height: the height of the image in pixels.
-
-    Returns:
-        The pixels, or None for a polygon or a mask that keeps its stored file.
-
-    Raises:
-        ShapeInvalid: if a polygon carries pixels or a mask carries vertices or both ``rle`` and ``png``.
-        MaskInvalid: if the pixels cannot be read or are not of the size of the image.
-        MaskTooLarge: if the PNG is too large.
-    """
-    if item.kind == POLYGON:
-        if item.rle is not None or item.png is not None or item.points is None:
-            raise ShapeInvalid(index)
-        return None
-    if item.points is not None or item.holes or (item.rle is not None and item.png is not None):
-        raise ShapeInvalid(index)
-    if item.rle is not None:
-        return rle_decode(item.rle, width, height, index)
-    if item.png is None:
-        return None
-    try:
-        data = base64.b64decode(item.png, validate=True)
-    except (binascii.Error, ValueError) as error:
-        raise MaskInvalid(index) from error
-    return decode_png(data, width, height, index)
 
 
 @router.put(TYPE_PATH + "/labels/{image_id}/shapes", dependencies=[AfterLabelWrite])

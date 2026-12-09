@@ -146,7 +146,8 @@ def choose(
         params: the parameter values given.
         components: the component catalogue (the networks a variant names in ``component_variants``); None
             reads the in-tree one.
-        trainable: tells whether the core can follow a family (a detector by default; ``ml/segment.py`` gives
+        trainable: tells whether the core can follow a family (a detector by default;
+        ``ml/segmentation/segment.py`` gives
             the one of the segmentation families).
 
     Returns:

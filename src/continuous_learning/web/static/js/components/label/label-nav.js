@@ -3,6 +3,7 @@
  * @module components/label/label-nav
  */
 
+import { quietly } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -61,7 +62,7 @@ export function showImage(s, index, image) {
     const next = s.queue.itemAt(index + step);
     if (next) {
       s.canvas.preload(`/api/images/${next.id}/file`);
-      s.session.load(next.id).catch(() => undefined);
+      quietly(s.session.load(next.id));
     }
   }
   const wrote = s.session.changes();

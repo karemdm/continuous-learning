@@ -7,7 +7,7 @@
  * @module components/reserve-dialog
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
@@ -42,10 +42,7 @@ async function undo(project, ids, onDone) {
     showToast(t("ui.reference.reserve.undone", { count: answer.updated.length, images: formatNumber(answer.updated.length) }), { kind: "ok" });
     onDone(answer.updated);
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
+    report(error);
   }
 }
 

@@ -16,7 +16,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.sam_helper import SamHelpers
+from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import require_type
