@@ -222,376 +222,440 @@ function againText(newest, fresh, current) {
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
 export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
-  const base = typePath(projectId, type);
-  let info = null;
-  let families = [];
-  let learnable = null;  // null until the families are read; false for a kind with no learning family yet
-  let running = null;
-  let phase = null;
-  let autoTimer = null;
-  let failure = null;
-  let failureCode = "";
-  let normalId = null;  // the id of the reserved Normal class (anomaly type), to count its images
-
-  const reason = el("span", { class: "learn-reason muted", id: `learn-reason-${projectId}` });
-  const button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (toTrain ? openTrain() : start(false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
-  const wrap = el("div", { class: "learn-host" }, button, reason);
-  const title = el("p", { class: "learn-title" });
-  const bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
-  const numbers = el("span", { class: "learn-numbers" });
-  const cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop() }, icon("stop"), el("span"));
-  const line = el("p", { class: "learn-line" });
-  const hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
-  const live = el("p", { class: "sr-only", role: "status" });
-  const autoRow = autoLearn ? createAutoLearnRow({ base, signal, normal: type === "anomaly", onSaved: () => refresh(), onOpenVersions: (number) => openVersion(number), onLearnOnce: () => start(false) }) : null;
-  const failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
-  const working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, title, cancel), bar, numbers);
-  const summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
-  const folded = el("details", { class: "learn-fold", hidden: true }, summary, line, hint);
-  // folded (Label): the model line and the row of the setting leave the page flow for the popover of the header bar
-  const autoBar = fold && autoRow ? createAutoLearnBar({ content: [folded, autoRow.element] }) : null;
-  const card = el("section", { class: `learn-card${fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, working, failed, ...(fold ? (autoBar ? [] : [folded]) : [line, hint]), ...(autoRow && !autoBar ? [autoRow.element] : []), live);
-  let acting = false;  // what the fold last opened for, so a choice of the person is kept until something new needs them
-  card.hidden = true;
-  button.setAttribute("aria-describedby", reason.id);
-
-  /**
-   * Choose the version the result line describes: the current one (the one that writes the suggestions), or the
-   * newest while no version was made current.
-   * @returns {Object|null} a model card, or null when there is none.
-   */
-  function shownModel() {
-    const models = info?.models ?? [];
-    return models.find((card) => card.number === info?.current) ?? models[0] ?? null;
-  }
-
-  /**
-   * Write the label of the button; the anomaly type says how many Normal images it learns from.
-   * @param {Object|null} newest - the newest model card, or null before the first learning.
-   * @param {Object|undefined} state - the learn state of the type, when it is read.
-   * @returns {string} the text of the button.
-   */
-  function learnLabel(newest, state) {
-    if (type === "anomaly" && state) {
-      const count = normalId === null ? 0 : (state.per_class[normalId] ?? 0);
-      if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
-        return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
-      }
-      return newest
-        ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
-        : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
-    }
-    return newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
-  }
-
-  /**
-   * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
-   */
-  function paint() {
-    const state = info?.state;
-    const newest = info?.models?.[0] ?? null;
-    button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : learnLabel(newest, state);
-    const later = learnable === false;  // no family of this kind yet: the route is not called at all
-    const choice = getBlock();
-    const blocked = later || running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
-    button.disabled = blocked;
-    // what the type still misses, in its own words (the anomaly type: Normal images to learn, or to suggest)
-    const missingKey = state && !toTrain ? REASON_KEYS[state.reason] : undefined;
-    const missing = missingKey ? t(missingKey, { n: state.needed }) : "";
-    const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
-    button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
-    if (toTrain) {
-      button.title = t("ui.learn.to_train.help");
-    }
-    reason.textContent = why || missing;
-    reason.hidden = !reason.textContent;
-    working.hidden = running === null;
-    cancel.lastElementChild.textContent = t("ui.learn.cancel");
-    cancel.disabled = running?.stopping === true;
-    const shown = shownModel();
-    line.textContent = shown && !compact && !toTrain ? resultLine(shown) : "";
-    line.hidden = running !== null || !line.textContent || failure !== null;
-    paintFailure();
-    const fresh = state?.new_since_last ?? 0;
-    hint.hidden = toTrain || running !== null || !newest || !state.can_learn;
-    hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
-    const auto = learnable && state ? state.auto ?? null : null;
-    autoRow?.update(auto);
-    autoBar?.update(auto);
-    card.hidden = running === null && failed.hidden && (autoBar !== null || (line.hidden && hint.hidden && (autoRow?.element.hidden ?? true)));
-    if (fold) {
-      paintFold(shown, fresh > 0);
-    }
-    card.setAttribute("aria-label", t("ui.learn.card"));
-    if (running !== null && phase) {
-      paintPhase();
-    }
-  }
-
-  /**
-   * Draw the one line of the fold and open it only while there is something to act on.
-   * @param {Object|null} shown - the model card the line describes.
-   * @param {boolean} fresh - true when examples came after the newest version (learning again changes something).
-   */
-  function paintFold(shown, fresh) {
-    folded.hidden = !shown || (line.hidden && hint.hidden);
-    summary.querySelector(".learn-summary-text").textContent = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
-    summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
-    if (fresh !== acting) {
-      folded.open = fresh;
-      acting = fresh;
-    }
-  }
-
-  /**
-   * Draw the failure of the last learning: one sentence with Try again and See details (the code and the reason),
-   * never the text of the error that was raised.
-   */
-  function paintFailure() {
-    failed.hidden = failure === null || running !== null;
-    if (failed.hidden) {
-      failed.replaceChildren();
-      return;
-    }
-    const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: button.disabled, onclick: () => start(false) });
-    const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
-    failed.replaceChildren(el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
-  }
-
-  /**
-   * Draw the title and the numbers of the step that runs.
-   */
-  function paintPhase() {
-    const { job } = phase;
-    const embed = job.kind === EMBED;
-    const total = job.progress?.total ?? 0;
-    const download = job.state === "running" && job.progress?.unit === "bytes";
-    let key = "ui.learn.phase.queued";
-    if (job.state === "running") {
-      if (download) {
-        key = "ui.learn.phase.download";
-      } else {
-        key = embed ? "ui.learn.phase.embed" : total > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
-      }
-    }
-    const text = running.stopping ? t("ui.learn.phase.stopping") : t(key);
-    title.textContent = text;
-    bar.hidden = !(job.state === "running" && total > 0);
-    if (!bar.hidden) {
-      bar.value = Math.round((100 * job.progress.done) / total);
-    }
-    if (download && total > 0) {
-      numbers.textContent = t("ui.learn.download.progress", {
-        percent: formatPercent(job.progress.done / total),
-      });
-    } else {
-      numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
-    }
-    if (phase.spoken !== text) {
-      live.textContent = text;
-      phase.spoken = text;
-    }
-  }
-
-  /**
-   * Read the models and the state of the type from the API.
-   * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
-   */
-  async function refresh() {
-    try {
-      if (learnable === null) {
-        const answer = await api("/api/families", { quiet: true });
-        families = answer.families;
-        learnable = learnsKind(answer.families, type);
-      }
-      info = learnable ? await api(`${base}/models${modelsQuery(type, getOptions())}`, { quiet: true }) : { models: [], state: null };
-      if (type === "anomaly" && learnable) {
-        normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
-      }
-    } catch (error) {
-      return;
-    }
-    if (!signal.aborted) {
-      onState(info);
-      paint();
-      watchAuto();
-    }
-  }
-
-  /**
-   * While a learning that started on its own waits or runs, read the state again every few seconds so the row
-   * shows when it ends (the same route as always, no other polling).
-   */
-  function watchAuto() {
-    window.clearTimeout(autoTimer);
-    const busy = ["queued", "running"].includes(info?.state?.auto?.state);
-    if (busy && running === null && !signal.aborted) {
-      autoTimer = window.setTimeout(refresh, AUTO_POLL);
-    }
-  }
-
-  /**
-   * Ask a running job to stop (the job ends as cancelled and keeps what it already finished).
-   */
-  async function stop() {
-    if (running === null || running.stopping) {
-      return;
-    }
-    running.stopping = true;
-    paint();
-    try {
-      await api(`/api/jobs/${phase.job.id}/cancel`, { method: "POST", quiet: true });
-    } catch (error) {
-      /* the job may have ended in the meantime: the polling shows the outcome */
-    }
-  }
-
-  /**
-   * Open Models on Train (the place where a type of boxes learns).
-   */
-  function openTrain() {
-    writeSetting(`models_tab_${projectId}`, "train");
-    window.location.hash = `#/p/${projectId}/models`;
-  }
-
-  /**
-   * Show the new version: the page the panel is on opens it when it can, else Models opens on Versions.
-   * @param {number} number - the version.
-   */
-  function openVersion(number) {
-    if (onOpenVersion) {
-      onOpenVersion(number);
-      return;
-    }
-    writeSetting(`models_tab_${projectId}`, "versions");
-    window.location.hash = `#/p/${projectId}/models`;
-  }
-
-  /**
-   * Follow a job and the one it queues after it (the embedding is followed by the learning).
-   * @param {Object} first - the job the API answered.
-   * @returns {Promise<Object|null>} the job that ended last, or null when the page was left.
-   */
-  async function follow(first) {
-    let job = first;
-    while (job) {
-      phase = { job, spoken: phase?.spoken ?? "" };
-      paint();
-      const ended = await pollJob(job.id, (next) => {
-        phase = { job: next, spoken: phase?.spoken ?? "" };
-        paintPhase();
-      }, signal);
-      if (ended === null) {
-        return null;
-      }
-      const next = ended.kind === EMBED && ended.state === "done" ? ended.result?.next_job : null;
-      if (!next) {
-        return ended;
-      }
-      job = { id: next, kind: "learn_and_suggest", state: "queued", progress: { done: 0, total: 0 } };
-    }
-    return null;
-  }
-
-  /**
-   * Start learning (asking first for the consent when the weights have to be downloaded).
-   * @param {boolean} consent - true when the person already agreed to the download.
-   * @returns {Promise<void>} resolves when the learning ended, was cancelled or was refused.
-   */
-  async function start(consent) {
-    if (running !== null || !info?.state?.can_learn) {
-      return;
-    }
-    running = { stopping: false };
-    failure = null;
-    failureCode = "";
-    paint();
-    let ended = null;
-    try {
-      const job = await api(`${base}/learn`, { method: "POST", body: { ...getOptions(), consent }, quiet: true });
-      ended = await follow(job);
-    } catch (error) {
-      running = null;
-      if (error instanceof ApiError && error.code === "weights_consent_required") {
-        paint();
-        const chosen = getOptions();
-        if (await askConsent(error.params, "ui.learn.consent.accept", variantLabel(families, chosen.family, chosen.variant))) {
-          await start(true);
-        }
-        return;
-      }
-      failure = error instanceof ApiError ? errorText(error) : String(error);
-      failureCode = error instanceof ApiError ? error.code : "";
-    }
-    await finish(ended);
-  }
-
-  /**
-   * Show how a job ended: the failure or the new line, the toast and the call to the screen.
-   * @param {Object|null} ended - the job that ended last, or null (refused, or the page was left).
-   * @returns {Promise<void>} resolves when the panel shows the outcome.
-   */
-  async function finish(ended) {
-    running = null;
-    phase = null;
-    if (signal.aborted) {
-      return;
-    }
-    if (ended && ended.state === "failed") {
-      failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
-      failureCode = ended.error_code ?? "";
-    }
-    await refresh();
-    paint();
-    if (ended && ended.state === "done" && ended.kind === LEARN) {
-      showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok", actionLabel: t("ui.learn.see_version", { model: ended.result.model }), onAction: () => openVersion(ended.result.model) });
-      onLearned(ended.result);
-    } else if (ended && ended.state === "cancelled") {
-      showToast(t("ui.learn.cancelled"), { kind: "info" });
-    }
-    if (ended && ended.state === "done" && ended.kind === EMBED && ended.result?.cancelled) {
-      showToast(t("ui.learn.cancelled"), { kind: "info" });
-    }
-  }
-
-  /**
-   * Follow the learning (or the embedding before it) that was queued before the panel was drawn, if there is one.
-   * @returns {Promise<void>} resolves when that job ended, or at once when there is none.
-   */
-  async function adopt() {
-    const job = await findActiveJob(projectId, (item) => (item.kind === LEARN && item.params.type === type) || (item.kind === EMBED && item.params.learn_type === type));
-    if (job === null || running !== null || signal.aborted) {
-      return;
-    }
-    running = { stopping: false };
-    failure = null;
-    failureCode = "";
-    let ended = null;
-    try {
-      paint();
-      ended = await follow(job);
-    } catch (error) {
-      failure = error instanceof ApiError ? errorText(error) : String(error);
-      failureCode = error instanceof ApiError ? error.code : "";
-    }
-    await finish(ended);
-  }
-
-  paint();
-  refresh();
-  adopt();
+  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain });
+  buildElements(s, primary, autoLearn);
+  paint(s);
+  refresh(s);
+  adopt(s);
   return {
-    button: wrap,
-    card,
-    autoBar: autoBar?.element ?? null,
-    refresh,
-    refreshTexts: () => {
-      paint();
-      autoRow?.refreshTexts();
-      autoBar?.refreshTexts();
-    },
-    busy: () => running !== null,
-    start: () => start(false),
-    latest: shownModel,
+    button: s.wrap,
+    card: s.card,
+    autoBar: s.autoBar?.element ?? null,
+    refresh: () => refresh(s),
+    refreshTexts: () => refreshTexts(s),
+    busy: () => s.running !== null,
+    start: () => start(s, false),
+    latest: () => shownModel(s),
   };
+}
+
+/**
+ * Make the state of the panel.
+ * @param {Object} options - the options of `createLearnPanel`.
+ * @returns {Object} the state: `learnable` is null until the families are read (false for a kind with no learning
+ *   family yet), `normalId` the id of the reserved Normal class (anomaly type, to count its images) and `acting` what
+ *   the fold last opened for (a choice of the person is kept until something new needs them).
+ */
+function createState(options) {
+  const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: [], learnable: null };
+  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false });
+}
+
+/**
+ * Build the button, the card and their parts into the state.
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} primary - draw the button as the primary action.
+ * @param {boolean} autoLearn - draw the row "Learn again on its own".
+ */
+function buildElements(s, primary, autoLearn) {
+  s.reason = el("span", { class: "learn-reason muted", id: `learn-reason-${s.projectId}` });
+  s.button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (s.toTrain ? openTrain(s) : start(s, false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  s.wrap = el("div", { class: "learn-host" }, s.button, s.reason);
+  s.title = el("p", { class: "learn-title" });
+  s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
+  s.numbers = el("span", { class: "learn-numbers" });
+  s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("stop"), el("span"));
+  s.line = el("p", { class: "learn-line" });
+  s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
+  s.live = el("p", { class: "sr-only", role: "status" });
+  s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === "anomaly", onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => start(s, false) }) : null;
+  s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
+  s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, s.cancel), s.bar, s.numbers);
+  s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
+  s.folded = el("details", { class: "learn-fold", hidden: true }, s.summary, s.line, s.hint);
+  // folded (Label): the model line and the row of the setting leave the page flow for the popover of the header bar
+  s.autoBar = s.fold && s.autoRow ? createAutoLearnBar({ content: [s.folded, s.autoRow.element] }) : null;
+  const parts = [...(s.fold ? (s.autoBar ? [] : [s.folded]) : [s.line, s.hint]), ...(s.autoRow && !s.autoBar ? [s.autoRow.element] : [])];
+  s.card = el("section", { class: `learn-card${s.fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, s.working, s.failed, ...parts, s.live);
+  s.card.hidden = true;
+  s.button.setAttribute("aria-describedby", s.reason.id);
+}
+
+/**
+ * Write the texts again (after a language change).
+ * @param {Object} s - the state of the panel.
+ */
+function refreshTexts(s) {
+  paint(s);
+  s.autoRow?.refreshTexts();
+  s.autoBar?.refreshTexts();
+}
+
+/**
+ * Choose the version the result line describes: the current one (the one that writes the suggestions), or the
+ * newest while no version was made current.
+ * @param {Object} s - the state of the panel.
+ * @returns {Object|null} a model card, or null when there is none.
+ */
+function shownModel(s) {
+  const models = s.info?.models ?? [];
+  return models.find((card) => card.number === s.info?.current) ?? models[0] ?? null;
+}
+
+/**
+ * Write the label of the button; the anomaly type says how many Normal images it learns from.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} newest - the newest model card, or null before the first learning.
+ * @param {Object|undefined} state - the learn state of the type, when it is read.
+ * @returns {string} the text of the button.
+ */
+function learnLabel(s, newest, state) {
+  if (s.type === "anomaly" && state) {
+    const count = s.normalId === null ? 0 : (state.per_class[s.normalId] ?? 0);
+    if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
+      return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
+    }
+    return newest
+      ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
+      : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
+  }
+  return newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+}
+
+/**
+ * Draw the button: its label, whether it is off, and the reason beside it.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|undefined} state - the learn state of the type, when it is read.
+ * @param {Object|null} newest - the newest model card.
+ */
+function paintButton(s, state, newest) {
+  const { button, reason, toTrain } = s;
+  button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : learnLabel(s, newest, state);
+  const later = s.learnable === false;  // no family of this kind yet: the route is not called at all
+  const choice = s.getBlock();
+  button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
+  // what the type still misses, in its own words (the anomaly type: Normal images to learn, or to suggest)
+  const missingKey = state && !toTrain ? REASON_KEYS[state.reason] : undefined;
+  const missing = missingKey ? t(missingKey, { n: state.needed }) : "";
+  const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
+  button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
+  if (toTrain) {
+    button.title = t("ui.learn.to_train.help");
+  }
+  reason.textContent = why || missing;
+  reason.hidden = !reason.textContent;
+}
+
+/**
+ * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
+ * @param {Object} s - the state of the panel.
+ */
+function paint(s) {
+  const { info, running, line, hint, card } = s;
+  const state = info?.state;
+  const newest = info?.models?.[0] ?? null;
+  paintButton(s, state, newest);
+  s.working.hidden = running === null;
+  s.cancel.lastElementChild.textContent = t("ui.learn.cancel");
+  s.cancel.disabled = running?.stopping === true;
+  const shown = shownModel(s);
+  line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown) : "";
+  line.hidden = running !== null || !line.textContent || s.failure !== null;
+  paintFailure(s);
+  const fresh = state?.new_since_last ?? 0;
+  hint.hidden = s.toTrain || running !== null || !newest || !state.can_learn;
+  hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
+  const auto = s.learnable && state ? state.auto ?? null : null;
+  s.autoRow?.update(auto);
+  s.autoBar?.update(auto);
+  card.hidden = running === null && s.failed.hidden && (s.autoBar !== null || (line.hidden && hint.hidden && (s.autoRow?.element.hidden ?? true)));
+  if (s.fold) {
+    paintFold(s, shown, fresh > 0);
+  }
+  card.setAttribute("aria-label", t("ui.learn.card"));
+  if (running !== null && s.phase) {
+    paintPhase(s);
+  }
+}
+
+/**
+ * Draw the one line of the fold and open it only while there is something to act on.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} shown - the model card the line describes.
+ * @param {boolean} fresh - true when examples came after the newest version (learning again changes something).
+ */
+function paintFold(s, shown, fresh) {
+  s.folded.hidden = !shown || (s.line.hidden && s.hint.hidden);
+  s.summary.querySelector(".learn-summary-text").textContent = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
+  s.summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
+  if (fresh !== s.acting) {
+    s.folded.open = fresh;
+    s.acting = fresh;
+  }
+}
+
+/**
+ * Draw the failure of the last learning: one sentence with Try again and See details (the code and the reason),
+ * never the text of the error that was raised.
+ * @param {Object} s - the state of the panel.
+ */
+function paintFailure(s) {
+  const { failed, failure, failureCode } = s;
+  failed.hidden = failure === null || s.running !== null;
+  if (failed.hidden) {
+    failed.replaceChildren();
+    return;
+  }
+  const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: s.button.disabled, onclick: () => start(s, false) });
+  const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
+  failed.replaceChildren(el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
+}
+
+/**
+ * Give the key of the title of the step that runs.
+ * @param {Object} job - the job of the step.
+ * @returns {string} the text key.
+ */
+function phaseKey(job) {
+  if (job.state !== "running") {
+    return "ui.learn.phase.queued";
+  }
+  if (job.progress?.unit === "bytes") {
+    return "ui.learn.phase.download";
+  }
+  return job.kind === EMBED ? "ui.learn.phase.embed" : (job.progress?.total ?? 0) > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+}
+
+/**
+ * Draw the title and the numbers of the step that runs.
+ * @param {Object} s - the state of the panel.
+ */
+function paintPhase(s) {
+  const { job } = s.phase;
+  const total = job.progress?.total ?? 0;
+  const download = job.state === "running" && job.progress?.unit === "bytes";
+  const text = s.running.stopping ? t("ui.learn.phase.stopping") : t(phaseKey(job));
+  s.title.textContent = text;
+  s.bar.hidden = !(job.state === "running" && total > 0);
+  if (!s.bar.hidden) {
+    s.bar.value = Math.round((100 * job.progress.done) / total);
+  }
+  if (download && total > 0) {
+    s.numbers.textContent = t("ui.learn.download.progress", { percent: formatPercent(job.progress.done / total) });
+  } else {
+    s.numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
+  }
+  if (s.phase.spoken !== text) {
+    s.live.textContent = text;
+    s.phase.spoken = text;
+  }
+}
+
+/**
+ * Read the models and the state of the type from the API.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
+ */
+async function refresh(s) {
+  const { base, type } = s;
+  try {
+    if (s.learnable === null) {
+      const answer = await api("/api/families", { quiet: true });
+      s.families = answer.families;
+      s.learnable = learnsKind(answer.families, type);
+    }
+    s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, s.getOptions())}`, { quiet: true }) : { models: [], state: null };
+    if (type === "anomaly" && s.learnable) {
+      s.normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
+    }
+  } catch (error) {
+    return;
+  }
+  if (!s.signal.aborted) {
+    s.onState(s.info);
+    paint(s);
+    watchAuto(s);
+  }
+}
+
+/**
+ * While a learning that started on its own waits or runs, read the state again every few seconds so the row
+ * shows when it ends (the same route as always, no other polling).
+ * @param {Object} s - the state of the panel.
+ */
+function watchAuto(s) {
+  window.clearTimeout(s.autoTimer);
+  const busy = ["queued", "running"].includes(s.info?.state?.auto?.state);
+  if (busy && s.running === null && !s.signal.aborted) {
+    s.autoTimer = window.setTimeout(() => refresh(s), AUTO_POLL);
+  }
+}
+
+/**
+ * Ask a running job to stop (the job ends as cancelled and keeps what it already finished).
+ * @param {Object} s - the state of the panel.
+ */
+async function stop(s) {
+  if (s.running === null || s.running.stopping) {
+    return;
+  }
+  s.running.stopping = true;
+  paint(s);
+  try {
+    await api(`/api/jobs/${s.phase.job.id}/cancel`, { method: "POST", quiet: true });
+  } catch (error) {
+    /* the job may have ended in the meantime: the polling shows the outcome */
+  }
+}
+
+/**
+ * Open Models on Train (the place where a type of boxes learns).
+ * @param {Object} s - the state of the panel.
+ */
+function openTrain(s) {
+  writeSetting(`models_tab_${s.projectId}`, "train");
+  window.location.hash = `#/p/${s.projectId}/models`;
+}
+
+/**
+ * Show the new version: the page the panel is on opens it when it can, else Models opens on Versions.
+ * @param {Object} s - the state of the panel.
+ * @param {number} number - the version.
+ */
+function openVersion(s, number) {
+  if (s.onOpenVersion) {
+    s.onOpenVersion(number);
+    return;
+  }
+  writeSetting(`models_tab_${s.projectId}`, "versions");
+  window.location.hash = `#/p/${s.projectId}/models`;
+}
+
+/**
+ * Keep a new read of the job that runs.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} job - the job as read.
+ * @param {boolean} [draw=false] - also draw its title and numbers.
+ */
+function setPhase(s, job, draw = false) {
+  s.phase = { job, spoken: s.phase?.spoken ?? "" };
+  if (draw) {
+    paintPhase(s);
+  }
+}
+
+/**
+ * Follow a job and the one it queues after it (the embedding is followed by the learning).
+ * @param {Object} s - the state of the panel.
+ * @param {Object} first - the job the API answered.
+ * @returns {Promise<Object|null>} the job that ended last, or null when the page was left.
+ */
+async function follow(s, first) {
+  let job = first;
+  while (job) {
+    setPhase(s, job);
+    paint(s);
+    const ended = await pollJob(job.id, (next) => setPhase(s, next, true), s.signal);
+    if (ended === null) {
+      return null;
+    }
+    const next = ended.kind === EMBED && ended.state === "done" ? ended.result?.next_job : null;
+    if (!next) {
+      return ended;
+    }
+    job = { id: next, kind: "learn_and_suggest", state: "queued", progress: { done: 0, total: 0 } };
+  }
+  return null;
+}
+
+/**
+ * Keep the failure of an error for the card.
+ * @param {Object} s - the state of the panel.
+ * @param {Error} error - the error.
+ */
+function keepFailure(s, error) {
+  s.failure = error instanceof ApiError ? errorText(error) : String(error);
+  s.failureCode = error instanceof ApiError ? error.code : "";
+}
+
+/**
+ * Start learning (asking first for the consent when the weights have to be downloaded).
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} consent - true when the person already agreed to the download.
+ * @returns {Promise<void>} resolves when the learning ended, was cancelled or was refused.
+ */
+async function start(s, consent) {
+  if (s.running !== null || !s.info?.state?.can_learn) {
+    return;
+  }
+  Object.assign(s, { running: { stopping: false }, failure: null, failureCode: "" });
+  paint(s);
+  let ended = null;
+  try {
+    const job = await api(`${s.base}/learn`, { method: "POST", body: { ...s.getOptions(), consent }, quiet: true });
+    ended = await follow(s, job);
+  } catch (error) {
+    s.running = null;
+    if (error instanceof ApiError && error.code === "weights_consent_required") {
+      paint(s);
+      const chosen = s.getOptions();
+      if (await askConsent(error.params, "ui.learn.consent.accept", variantLabel(s.families, chosen.family, chosen.variant))) {
+        await start(s, true);
+      }
+      return;
+    }
+    keepFailure(s, error);
+  }
+  await finish(s, ended);
+}
+
+/**
+ * Show how a job ended: the failure or the new line, the toast and the call to the screen.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} ended - the job that ended last, or null (refused, or the page was left).
+ * @returns {Promise<void>} resolves when the panel shows the outcome.
+ */
+async function finish(s, ended) {
+  s.running = null;
+  s.phase = null;
+  if (s.signal.aborted) {
+    return;
+  }
+  if (ended && ended.state === "failed") {
+    s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
+    s.failureCode = ended.error_code ?? "";
+  }
+  await refresh(s);
+  paint(s);
+  if (ended && ended.state === "done" && ended.kind === LEARN) {
+    showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok", actionLabel: t("ui.learn.see_version", { model: ended.result.model }), onAction: () => openVersion(s, ended.result.model) });
+    s.onLearned(ended.result);
+  } else if (ended && ended.state === "cancelled") {
+    showToast(t("ui.learn.cancelled"), { kind: "info" });
+  }
+  if (ended && ended.state === "done" && ended.kind === EMBED && ended.result?.cancelled) {
+    showToast(t("ui.learn.cancelled"), { kind: "info" });
+  }
+}
+
+/**
+ * Follow the learning (or the embedding before it) that was queued before the panel was drawn, if there is one.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when that job ended, or at once when there is none.
+ */
+async function adopt(s) {
+  const { type } = s;
+  const job = await findActiveJob(s.projectId, (item) => (item.kind === LEARN && item.params.type === type) || (item.kind === EMBED && item.params.learn_type === type));
+  if (job === null || s.running !== null || s.signal.aborted) {
+    return;
+  }
+  Object.assign(s, { running: { stopping: false }, failure: null, failureCode: "" });
+  let ended = null;
+  try {
+    paint(s);
+    ended = await follow(s, job);
+  } catch (error) {
+    keepFailure(s, error);
+  }
+  await finish(s, ended);
 }

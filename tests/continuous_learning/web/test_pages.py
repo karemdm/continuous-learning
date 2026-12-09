@@ -588,10 +588,10 @@ def test_the_canvas_fits_the_image_again_when_the_strips_around_it_settle():
     # the frame remembers the panel size it was placed for and checks it on the next animation frame: the
     # resize observer stays silent when the panel goes back to its size after a passing redraw (#682)
     assert "placedFor = `${box.width}x${box.height}`;" in script
-    assert "settling = requestAnimationFrame(() => {" in script
-    assert "if (`${box.width}x${box.height}` !== placedFor) {" in script
-    assert "    onZoom(zoom);\n    settle();\n  }" in script
-    assert "new ResizeObserver(apply).observe(element);" in script
+    assert "s.settling = requestAnimationFrame(() => settled(s));" in script
+    assert "if (`${box.width}x${box.height}` !== s.placedFor) {" in script
+    assert "  s.onZoom(s.zoom);\n  settle(s);\n}" in script
+    assert "new ResizeObserver(() => apply(s)).observe(element);" in script
 
 
 def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
@@ -639,10 +639,10 @@ def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_
 
 def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
     picker = read_static("js", "components", "class-picker.js")
-    start = picker.index('event.key === "Enter"')
-    enter = picker[start : picker.index('event.key === "Escape"')]
-    assert "if (armed)" in enter and "create();" in enter and "armed = true;" in enter
-    assert enter.index("armed = true;") > enter.index("if (armed)")  # armed first, created on the next press
+    enter = picker[picker.index("function onEnter(s)") : picker.index("function onKey(s, event)")]
+    assert "if (s.armed)" in enter and "create(s);" in enter and "s.armed = true;" in enter
+    # armed first, created on the next press
+    assert enter.index("s.armed = true;") > enter.index("if (s.armed)")
     assert picker.count("armed = false;") >= 3  # typing, clearing and creating all disarm it
     assert "ui.picker.create_armed" in picker  # announced to a screen reader through the status line
 
@@ -907,8 +907,8 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
     )
     panel = read_static("js", "components", "learn-panel.js")
     # folded (Label): the model line and the row of the setting move into the popover (Models keeps its card)
-    assert "createAutoLearnBar({ content: [folded, autoRow.element] })" in panel
-    assert "autoRow && !autoBar ?" in panel and "autoBar: autoBar?.element ?? null" in panel
+    assert "createAutoLearnBar({ content: [s.folded, s.autoRow.element] })" in panel
+    assert "s.autoRow && !s.autoBar ?" in panel and "autoBar: s.autoBar?.element ?? null" in panel
     assert 'id="label-auto"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'q(s, "#label-auto").append(s.learn.autoBar)' in read_label_screen()
     css = read_label_css()
@@ -1266,14 +1266,14 @@ def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_t
 
 def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
     panel = read_static("js", "components", "learn-panel.js")
-    assert "async function adopt()" in panel and "findActiveJob(projectId" in panel
+    assert "async function adopt(s)" in panel and "findActiveJob(s.projectId" in panel
     assert "item.params.learn_type === type" in panel  # the embedding that queues the learning counts too
-    assert "adopt();" in panel and "await finish(ended);" in panel
+    assert "adopt(s);" in panel and "await finish(s, ended);" in panel
 
 
 def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
     panel = read_static("js", "components", "learn-panel.js")
-    assert "refresh();\n  adopt();\n  return {" in panel
+    assert "refresh(s);\n  adopt(s);\n  return {" in panel
     label = read_label_screen()
     assert "createLearnPanel(" in label  # Label relies on the panel's own first read
 
@@ -2765,7 +2765,7 @@ def test_a_version_without_the_list_of_its_training_images_says_so_on_its_card()
 
 def test_the_learn_result_line_describes_the_current_version_not_the_newest():
     panel = read_static("js", "components", "learn-panel.js")
-    assert "card.number === info?.current" in panel and "resultLine(shown)" in panel
+    assert "card.number === s.info?.current" in panel and "resultLine(shown)" in panel
     assert "resultLine(newest)" not in panel
 
 
@@ -2784,8 +2784,8 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_which_ver
 
 def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_versions():
     panel = read_static("js", "components", "learn-panel.js")
-    assert 'actionLabel: t("ui.learn.see_version"' in panel and "onOpenVersion(number)" in panel
-    assert 'writeSetting(`models_tab_${projectId}`, "versions")' in panel
+    assert 'actionLabel: t("ui.learn.see_version"' in panel and "s.onOpenVersion(number)" in panel
+    assert 'writeSetting(`models_tab_${s.projectId}`, "versions")' in panel
     assert "onOpenVersion: (number) => ctx.openVersion(number)" in read_static(
         "js", "components", "train-panel.js"
     )
@@ -3188,7 +3188,7 @@ def test_the_box_editor_keeps_a_finger_apart_from_a_pinch_and_sizes_touch_target
     # a second finger drops the stroke and is left to the canvas, which sees every finger in the capture phase
     assert "s.fingers.size > 1" in editor and "dropStroke(s);" in editor
     canvas = read_static("js", "components", "label-canvas.js")
-    assert "}, true);" in canvas and 'gesture = { kind: "pinch"' in canvas
+    assert "onFingerDown(s, event), true);" in canvas and 's.gesture = { kind: "pinch"' in canvas
     # a touch is a tap under 8 px (gesture detection, not a box size); no minimum box size
     assert "export const TAP_TOUCH_PX = 8;" in editor and "MIN_TOUCH_BOX_PX" not in editor
     assert "export const TOUCH_HIT_PX = 44;" in editor and "export function pickHandle(" in editor
@@ -3392,7 +3392,7 @@ def test_the_learn_panel_checks_the_kind_before_it_calls_the_models_route():
     check = panel.index("learnsKind(answer.families, type)")
     assert check < panel.index("${base}/models"), "the models route must come after the family check"
     assert "learnable === false" in panel and "ui.learn.reason.later" in panel
-    assert "button.disabled = blocked;" in panel
+    assert "button.disabled = later || s.running !== null" in panel
 
 
 @needs_node
@@ -3406,7 +3406,7 @@ def test_the_families_answer_is_read_through_its_families_list_so_the_header_get
 
 def test_the_header_learn_button_gives_the_reason_as_title_and_description():
     panel = read_static("js", "components", "learn-panel.js")
-    assert 'button.setAttribute("aria-describedby", reason.id);' in panel
+    assert 's.button.setAttribute("aria-describedby", s.reason.id);' in panel
     assert "button.title = why || (newest" in panel and "ui.learn.help" in panel
     assert 'const why = later ? t("ui.learn.reason.later")' in panel
 
@@ -3762,10 +3762,10 @@ def test_data_sends_a_project_of_boxes_to_train_instead_of_asking_for_a_learning
     panel = read_static("js", "components", "learn-panel.js")
     data = read_data_page()
     # "Learn and suggest" is the memory learning of classification; boxes learn in Models > Train
-    assert "onclick: () => (toTrain ? openTrain() : start(false))" in panel
-    assert 'writeSetting(`models_tab_${projectId}`, "train")' in panel
+    assert "onclick: () => (s.toTrain ? openTrain(s) : start(s, false))" in panel
+    assert 'writeSetting(`models_tab_${s.projectId}`, "train")' in panel
     assert "toTrain: BOX_TYPES.has(project.type)" in data
-    assert "line.textContent = shown && !compact && !toTrain" in panel
+    assert "line.textContent = shown && !s.compact && !s.toTrain" in panel
     assert 'button.title = t("ui.learn.to_train.help")' in panel
 
 
@@ -5033,12 +5033,12 @@ def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px()
 
 def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
     panel = read_static("js", "components", "learn-panel.js")
-    assert 'type === "anomaly" && state' in panel
+    assert 's.type === "anomaly" && state' in panel
     assert "item.reserved === true" in panel
-    assert "state.per_class[normalId]" in panel
+    assert "state.per_class[s.normalId]" in panel
     assert 't("ui.learn.button_normal", { count, shown: formatNumber(count) })' in panel
     assert 't("ui.learn.button_again_normal"' in panel
-    assert "learnLabel(newest, state)" in panel
+    assert "learnLabel(s, newest, state)" in panel
 
 
 def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
