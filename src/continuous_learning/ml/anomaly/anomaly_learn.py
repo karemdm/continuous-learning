@@ -92,14 +92,13 @@ from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import (
-    IMAGES_UNIT,
     LEARN,
     LEARNING,
     MEASURING,
     READING,
     WRITING,
-    LearnState,
 )
+from continuous_learning.ml.learning.learn_state import IMAGES_UNIT, LearnState
 from continuous_learning.ml.versions.models import list_cards, reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
     CANCELLED,

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from continuous_learning.core.errors_data import FolderNotFound
 from continuous_learning.core.errors_ml import ComponentNotFound, WeightsConsentRequired
@@ -18,6 +19,8 @@ from continuous_learning.ml.core.bench import (
     bench_images,
     bench_masks,
     bench_references,
+    click_items,
+    click_measures,
     click_prompts,
     measured,
     record,
@@ -25,7 +28,7 @@ from continuous_learning.ml.core.bench import (
     run_family_bench,
     run_interactive_bench,
 )
-from continuous_learning.ml.core.runner import Limits
+from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.detection.detect_choice import DetectChoice
 from continuous_learning.ml.envs.devices import DeviceProbe
 
@@ -237,3 +240,29 @@ def test_the_bench_clicks_are_inside_the_image_and_repeatable():
     clicks = click_prompts(5, seed=3)
     assert clicks == click_prompts(5, seed=3) and len(clicks) == 5
     assert all(0.1 <= value <= 0.9 for point in clicks for value in point)
+
+
+def test_the_click_measures_are_per_image_and_per_click_and_none_without_masks():
+    encoded = Outcome({"encoded": 4, "seconds": 2.0}, False, {"python": "3.12"})
+    decoded = Outcome({"seconds": 1.0}, False)
+    clicked = Outcome({"items": [{"clicks": 2}, {"clicks": 4}, {"clicks": None}]}, False)
+    measures = click_measures(encoded, decoded, clicked, 10)
+    assert (measures["encode_seconds"], measures["decode_seconds"], measures["clicks"]) == (0.5, 0.1, 10)
+    assert (measures["clicks_to_90"], measures["reached_90"], measures["python"]) == (3.0, "2/3", "3.12")
+    plain = click_measures(Outcome({}, False), None, None, 0)
+    assert (
+        plain["encode_seconds"]
+        is plain["decode_seconds"]
+        is plain["clicks_to_90"]
+        is plain["reached_90"]
+        is None
+    )
+
+
+def test_the_click_items_are_clicks_per_image_in_pixels(tmp_path):
+    path = tmp_path / "a.png"
+    Image.new("RGB", (40, 20)).save(path)
+    items = click_items([{"id": "a", "path": str(path), "out": "a.npz"}], tmp_path / "masks")
+    assert len(items) == bench.CLICKS_PER_IMAGE and items[0]["embedding"] == "a.npz"
+    x, y, positive = items[0]["prompt"]["points"][0]
+    assert 0 <= x <= 40 and 0 <= y <= 20 and positive == 1

@@ -22,13 +22,9 @@ from continuous_learning.ml.detection import derived
 from continuous_learning.ml.detection.detect_state import box_learn_state
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.learning.advice import finetune_advice
-from continuous_learning.ml.learning.learn import (
-    FAMILY_ID,
-    LearnState,
-    learn_state,
-    memory_family,
-    submit_learn,
-)
+from continuous_learning.ml.learning.learn import FAMILY_ID, submit_learn
+from continuous_learning.ml.learning.learn_state import LearnState, learn_state
+from continuous_learning.ml.learning.memory_family import memory_family
 from continuous_learning.ml.segmentation.segment_derived import is_stale
 from continuous_learning.ml.segmentation.segment_state import segment_learn_state
 from continuous_learning.ml.versions.models import list_cards, read_support
