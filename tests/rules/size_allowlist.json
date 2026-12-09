@@ -5,7 +5,6 @@
   ],
   "function": [
     "ml/core/bench.py::run_interactive_bench",
-    "ml/learning/learn.py::learn_steps",
     "web/static/js/components/auto-learn-row.js::createAutoLearnRow",
     "web/static/js/components/box-batch.js::openBoxBatch",
     "web/static/js/components/box-errors.js::createBoxErrors",
