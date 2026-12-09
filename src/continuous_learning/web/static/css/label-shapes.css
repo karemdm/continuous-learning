@@ -1,0 +1,138 @@
+/*
+ * The tools of the segmentation types in the Label workspace: the polygon tool, click-to-segment and the brush.
+ * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
+ */
+
+/* ---------- the polygon tool (components/shapes/polygon-editor.js, issue #225) ---------- */
+/* the HUD: one line at the bottom left of the image, what the keys do now, the number of points and, while drawing,
+   Remove last and Close (the ways without a keyboard or a double click) */
+.label-canvas { position: relative; }
+.poly-hud {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: calc(100% - var(--space-4));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--float-bg);
+  color: var(--text);
+  box-shadow: var(--elev-2);
+  font-size: var(--text-base);
+}
+.poly-hud[hidden], .poly-hud [hidden] { display: none; }
+/* from 768 px the hint is not over the image: it has a zone under it that always keeps the room of three lines, so the
+   image does not move when the hint comes and goes. The sentence wraps (nothing is cut) and the counter and the buttons
+   keep a place of their own at the end of the line (#851). On a phone the HUD floats over the image, as before. */
+@media (min-width: 768px) {
+  .label-canvas:has(> .poly-hint) { flex-direction: column; gap: var(--space-1); }
+  .poly-hint { flex: none; display: flex; min-block-size: 4rem; }
+  .poly-hint > .poly-hud { position: static; flex: 1; max-inline-size: none; flex-wrap: nowrap; background: var(--surface-2); box-shadow: none; }
+  .poly-hud > .btn, .poly-hud-count { flex: none; white-space: nowrap; }
+  .poly-hud-text { flex: 1 1 0; line-height: 1.3; }
+}
+.poly-hud.is-message .poly-hud-text { font-weight: var(--weight-strong); }
+.poly-hud-text { min-inline-size: 0; }
+.poly-hud-count { font-family: var(--mono); color: var(--text-2); white-space: nowrap; }
+/* the option strip: a 28 px band under the header while the polygon tool is on */
+.poly-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--control-sm);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-base);
+}
+.poly-options[hidden] { display: none; }
+/* the strip keeps the height of two rows (the brush and the eraser wrap onto a second one) so a change of tool never moves
+   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves (#850) */
+@media (min-width: 768px) {
+  .poly-options { align-content: flex-start; min-block-size: 5rem; }
+}
+.poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
+.poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
+/* Simplify and Convert to mask of the selected polygon (components/shapes/polygon-convert.js, issue #696): 28 px, 36 on touch */
+.poly-field { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); white-space: nowrap; }
+.poly-field[hidden], .poly-convert[hidden] { display: none; }
+.poly-simplify-slider { inline-size: clamp(5rem, 10vw, 8rem); }
+.poly-simplify-value { color: var(--text-2); font-family: var(--mono); min-inline-size: 4.5ch; }
+.poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: var(--control-sm); }
+@media (pointer: coarse) { .poly-field, .poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: 36px; } }
+/* Network of click-to-segment: the licence of its weights is a small chip next to the name (issue #243) */
+.sam-engines[hidden] { display: none; }
+.sam-engines .segmented-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
+.sam-engine-licence { font-size: var(--text-xs, 0.75rem); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding-inline: var(--space-1); }
+.sam-engine-licence.is-restricted { color: var(--warning-text, var(--text-1)); border-color: var(--warning, var(--border)); }
+/* On a narrow screen the networks stack, so a name and its licence chip never run past the edge */
+.sam-engine-licence { white-space: nowrap; }
+@media (max-width: 30rem) {
+  .sam-engines { flex-direction: column; inline-size: 100%; }
+  .sam-engines .segmented-btn { justify-content: flex-start; border-inline-start: 0; border-block-start: 1px solid var(--border-strong); }
+  .sam-engines .segmented-btn:first-child { border-block-start: 0; }
+  .sam-engines .sam-engine-licence { margin-inline-start: auto; }
+}
+@media (max-width: 767px) {
+  .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
+  .poly-hud { font-size: var(--text-sm); }
+  /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card (#711) */
+  .poly-hud { inset-block: var(--space-2) auto; max-inline-size: calc(100% - var(--hit-min) - var(--space-4)); }
+  .poly-hud-text { display: none; }  /* a phone has no keys: the counter and the two buttons stay */
+  .poly-hud.is-message .poly-hud-text { display: inline; }  /* a message (the brush on a phone, a refusal) still shows */
+  .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
+}
+
+/* ---------- click-to-segment in the option strip (components/shapes/mask-sam.js, issue #227) ---------- */
+.sam-options { display: contents; }
+.sam-region { margin-inline-start: auto; min-block-size: var(--control-sm); }
+@media (pointer: coarse) { .sam-region { min-block-size: 36px; } }
+.label-next-ready { display: inline-flex; align-items: center; gap: var(--space-1); margin-inline-start: var(--space-3); color: var(--text-2); }
+.label-next-ready[hidden] { display: none; }
+.label-next-mark { display: inline-flex; inline-size: 14px; block-size: 14px; }
+.label-next-mark svg { inline-size: 100%; block-size: 100%; }
+.sam-options[hidden], .sam-options [hidden] { display: none; }
+.sam-strip { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: var(--text-sm); }
+.sam-strip.is-error { color: var(--text); font-weight: var(--weight-strong); }
+@media (pointer: fine) and (min-width: 768px) { .sam-sign { display: none; } }
+
+/* ---------- the brush and the eraser in the option strip (components/shapes/mask-brush.js, issue #226) ---------- */
+.poly-group { display: contents; }
+.poly-group[hidden] { display: none; }
+.brush-options { display: contents; }
+.brush-options[hidden], .brush-options [hidden] { display: none; }
+.brush-field { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.brush-size-slider { inline-size: clamp(6rem, 12vw, 10rem); }
+.brush-smooth-slider { inline-size: clamp(4rem, 8vw, 7rem); }
+.brush-size-field { inline-size: 4.5rem; }
+.brush-unit, .brush-smooth-value { color: var(--text-2); font-family: var(--mono); }
+.brush-reduced { color: var(--text-2); font-size: var(--text-sm); }
+.poly-hud-done { margin-inline-start: auto; }
+@media (pointer: fine) and (min-width: 768px) { .brush-finger-option { display: none; } }
+@media (max-width: 767px) {
+  .brush-smooth-slider, .brush-options .brush-field:has(.brush-smooth-slider) { display: none; }
+  .brush-size-slider { inline-size: 7rem; }
+}
+
+/* 768 to 1099 on a touch screen: every button, tab, field and slider of the Label workspace keeps the 44 px of a
+   touch target (--hit-min); the icon-only squares of the toolbar grow with them */
+@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
+  body[data-workspace] .page-head .btn,
+  .label-app .btn,
+  .label-app .btn.btn-sm,
+  .label-app .segmented > button,
+  .label-app .tab,
+  .label-app .chip,
+  .label-app .input,
+  .label-app .picker-input,
+  .label-app input[type="range"],
+  .label-app summary { min-block-size: var(--hit-min); }
+  .label-app .btn.btn-icon,
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+  .label-app .segmented > button, body[data-workspace] .page-head .btn { min-inline-size: var(--hit-min); }
+}

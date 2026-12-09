@@ -1,0 +1,220 @@
+/*
+ * The side panel splitter, the marks of a thumbnail, the learn-again header line, the toolbar of the queue and the design review of the key badge.
+ * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
+ */
+
+/* ---------- the side panel: the splitter and 28 px class rows without tints ---------- */
+
+.label-classes { position: relative; }
+.label-splitter { position: absolute; inset-block: 0; inset-inline-start: -7px; inline-size: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
+.label-splitter::after { content: ""; position: absolute; inset-block: 0; inset-inline: 3px; border-radius: 2px; background: transparent; }
+.label-splitter:hover::after, .label-splitter[data-dragging]::after, .label-splitter:focus-visible::after { background: var(--brand); }
+@media (max-width: 1099px) { .label-splitter { display: none; } }
+
+.label-classes .picker-list { grid-template-columns: 1fr; gap: 2px; }
+.label-classes .picker-option { min-block-size: 28px; padding-block: 0; border-color: transparent; background: transparent; }
+.label-classes .picker-option:hover { background: var(--surface-2); }
+.label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
+.label-classes .picker-recent-item { min-block-size: 28px; padding-block: 0; }
+.label-classes .picker-input { min-block-size: var(--control-md); }
+.label-learn .btn, .label-head .btn { min-block-size: var(--control-sm); }
+
+/* ---------- the marks of a thumbnail of a type of boxes (as in the queue): complete, and how many boxes ---------- */
+
+.thumb-marks { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-1); block-size: 20px; padding-inline: 6px; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--weight-medium) var(--text-sm) / 20px var(--mono); font-variant-numeric: tabular-nums; }
+.thumb-marks-boxes { display: inline-flex; align-items: center; gap: var(--space-1); }
+.thumb-marks .icon { inline-size: 12px; block-size: 12px; }
+.grid.is-small .thumb-marks { display: none; }
+.thumb.has-marks .thumb-reference { inset-block-end: 28px; }
+.thumb.has-marks .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.has-marks:hover .thumb-name, .thumb.has-marks:focus-visible .thumb-name { transform: none; }
+
+/* ---------- the header line "Learn again on its own: Off · Set up" and its popover (a bottom sheet on a phone) ---------- */
+
+.label-auto { position: relative; flex: none; min-inline-size: 0; }
+.label-auto:empty { display: none; }
+.auto-bar { position: relative; }
+.auto-bar[hidden] { display: none; }
+.auto-bar-button { gap: var(--space-1_5); min-block-size: var(--control-md); padding-inline: var(--space-2); font-size: var(--text-base); white-space: nowrap; }
+.auto-bar-label { color: var(--text-2); }
+.auto-bar-state { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-medium); }
+.auto-bar-warn { display: grid; color: var(--warn); }
+.auto-bar-warn .icon { inline-size: 1rem; block-size: 1rem; }
+.auto-bar-dot { color: var(--muted); }
+.auto-bar-set { color: var(--brand); font-weight: var(--weight-medium); }
+.auto-pop {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;  /* the bar sits at the left edge below 1400 px: opening towards the right keeps the popover inside the window (#812) */
+  display: grid;
+  gap: var(--space-3);
+  inline-size: min(26rem, calc(100vw - 2rem));
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.25));
+}
+.auto-pop[hidden] { display: none; }
+@media (max-width: 767px) {
+  .label-auto { flex: 1 1 100%; }
+  .label-head { row-gap: var(--space-1); }
+  .auto-bar-button { inline-size: 100%; justify-content: flex-start; min-block-size: 40px; }
+  .auto-pop { position: fixed; inset-inline: 0; inset-block: auto calc(3.5rem + env(safe-area-inset-bottom, 0px)); inline-size: auto; max-block-size: 70dvh; overflow: auto; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+}
+
+/* ---------- the toolbar of the queue: at most two rows (segments and order; levels and the toggle of the held images) ---------- */
+
+.review-filter { gap: var(--space-1); margin-block-end: var(--space-1); }
+.review-row-lower { min-block-size: 0; }
+.review-row-lower:not(:has(> :not([hidden]))) { display: none; }
+.review-source.is-quiet { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.review-row-lower .review-include { margin: 0; }
+@media (max-width: 767px) {
+  /* row 1: the three segments; row 2: the order; row 3: the levels, all of them in view (they wrap, never scroll) */
+  .review-filter { grid-template-columns: minmax(0, 56%) minmax(0, 1fr); column-gap: var(--space-2); }
+  .review-row-upper { display: contents; }
+  .review-segments { grid-column: 1 / -1; }
+  .review-order { grid-column: 1 / -1; flex: none; }
+  .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .review-order-select { flex: 1 1 auto; min-inline-size: 0; inline-size: auto; }
+  .review-row-lower { grid-column: 1 / -1; flex-wrap: wrap; min-inline-size: 0; }
+  .review-row-lower > * { flex: none; }
+  .review-everything { display: none; }
+  .review-filter > :not(.review-row-upper):not(.review-row-lower) { grid-column: 1 / -1; }
+}
+/* from 1280 px the segments, the order, the levels and Show everything share ONE row (the rows dissolve into it) */
+@media (min-width: 1280px) {
+  .review-filter { container: review / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .review-row-upper, .review-row-lower:has(> :not([hidden])) { display: contents; }
+  .review-filter > .review-status-note, .review-filter > .review-order-help, .review-filter > .review-learn-first { flex: 1 1 100%; }
+  .review-filter > .review-order-help[hidden], .review-filter > .review-status-note[hidden], .review-filter > .review-learn-first[hidden] { display: none; }
+  .review-row-lower .review-include { flex: 1 1 auto; }
+  .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
+  .review-everything { order: 2; }
+  .review-filter > .review-status-note, .review-filter > .review-order-help, .review-filter > .review-learn-first { order: 3; }
+}
+/* with the sidebar open the row is about 1000 px: the short name of the segment and a menu without its visible word
+   make the four parts fit; the word Order stays the accessible name of the menu */
+@container review (max-width: 1299px) {
+  .review-filter .is-review .review-name-long { display: none; }
+  .review-filter .is-review .review-name-short { display: inline; }
+  .review-filter .review-levels { gap: var(--space-1); }
+  .review-filter .review-levels .chip-level { padding-inline: var(--space-2); }
+  .review-filter .review-levels .chip-level .suggest-icon, .review-filter .review-levels .chip-level .icon { display: none; }  /* the word and the count say the level */
+  .review-filter .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.label-learn .btn, .label-head #label-keys { white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1399px) {
+  /* the header has to hold the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
+  .label-head #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---------- design review #541: one slot for the key badge, 44 px targets on touch ---------- */
+
+.picker-key-slot { visibility: hidden; }  /* classes 10 and up keep the 24 px slot, so every swatch and name start at the same x */
+@media (pointer: coarse) { .picker-key { display: none; } }  /* the keys 1-9 are keyboard hints: not drawn on a touch screen */
+@media (pointer: coarse), (max-width: 767px) {
+  .tab { position: relative; }
+  .tab::after { content: ""; position: absolute; inset-inline: 0; inset-block: calc((2.25rem - 44px) / 2); }  /* a 44 px hit area on a 36 px tab */
+  .label-classes .picker-option, .picker[data-compact="true"] .picker-option { min-block-size: 44px; }
+  .label-classes .check { min-block-size: 44px; }  /* the whole row is the label: one 44 px target */
+}
+
+/* the bar of the review of suggested boxes: the slider of which boxes to show, the live count, Accept all */
+.box-threshold { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
+.box-threshold[hidden] { display: none; }
+.threshold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
+.threshold-line[hidden] { display: none; }
+.threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+.threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
+.threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.threshold-why { font-size: var(--text-sm); }
+.threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
+.threshold-note[hidden] { display: none; }
+.threshold-foot .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
+.threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.threshold-ask[hidden] { display: none; }
+.threshold-ask-text { margin: 0; flex: 1 1 16rem; font-size: var(--text-base); }
+.threshold-levels { display: flex; gap: var(--space-1); flex: none; }
+.threshold-level { display: inline-flex; align-items: center; gap: var(--space-1); }
+.threshold-level[aria-pressed="true"] { background: var(--selected-soft, var(--brand-soft, var(--surface-2))); border-color: var(--brand); }
+.threshold-level[aria-pressed="false"] .threshold-level-word { display: none; }
+.threshold-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.threshold-actions[hidden] { display: none; }
+.label-current > .threshold-actions { flex: none; margin-inline-start: auto; flex-wrap: nowrap; }
+.label-current > .threshold-actions .btn { min-block-size: 28px; white-space: nowrap; }
+.threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
+.threshold-range.is-waiting { visibility: hidden; }
+/* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the level toggles */
+@media (min-width: 1100px) {
+  .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 40px; padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
+  .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
+  .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
+  .box-threshold .threshold-end:first-child { order: 1; inline-size: 96px; text-align: end; }
+  .box-threshold .threshold-range { order: 2; flex: 1 1 120px; min-inline-size: 120px; max-inline-size: 240px; }  /* grows up to 240 px: with the side panel the bar keeps one row */
+  .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
+  .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+  .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
+  .box-threshold .threshold-levels { order: 6; margin-inline-start: auto; }
+  .box-threshold .threshold-level { min-block-size: 28px; }
+  .box-threshold .threshold-actions { order: 7; }
+  .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
+}
+.box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
+.box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */
+.box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
+.box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }
+/* the dialog of "Accept the likely": a sample of cropped boxes to mark right or wrong, the bound, the job */
+.batch-dialog { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.batch-form { display: grid; gap: var(--space-3); }
+.batch-form[hidden], .batch-progress[hidden], .batch-sample[hidden] { display: none; }
+.batch-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+@media (max-width: 767px) { .batch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.batch-card { display: grid; gap: var(--space-1); justify-items: stretch; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.batch-card[data-mark="right"] { border-color: var(--ok); }
+.batch-card[data-mark="wrong"] { border-color: var(--danger); }
+.batch-crop { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: var(--radius-sm, 4px); background: var(--surface-3); }
+.batch-class { font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
+.batch-buttons { display: flex; gap: var(--space-1); }
+.batch-buttons { gap: 0; }
+.batch-buttons .btn { flex: 1 1 0; min-block-size: 32px; border-radius: 0; }
+.batch-buttons .btn + .btn { margin-inline-start: -1px; }
+@media (max-width: 767px) { .batch-buttons .btn { min-block-size: 44px; } }
+.batch-buttons .btn[aria-pressed="true"][data-right="true"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.batch-buttons .btn[aria-pressed="true"][data-right="false"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.batch-buttons .btn[aria-pressed="true"][data-right="true"]::before { content: "\2713\00a0"; }
+.batch-buttons .btn[aria-pressed="true"][data-right="false"]::before { content: "\2715\00a0"; }
+.batch-verdict { margin: 0; font-weight: 600; min-block-size: 1.5em; }
+.batch-example-line { display: flex; align-items: center; gap: var(--space-2); }
+.batch-example p { margin: var(--space-1) 0 0; }
+@media (max-width: 767px) {
+  .label-stage > .box-threshold { grid-row: 7; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
+  .threshold-foot { justify-content: space-between; order: -1; }
+  .threshold-range { min-block-size: 44px; max-inline-size: none; }
+  .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
+  .threshold-accept, .threshold-batch { min-block-size: 44px; }
+  .threshold-level { min-block-size: 44px; min-inline-size: 44px; justify-content: center; }
+  .box-threshold .btn-link { min-block-size: 44px; }
+}
+
+/* phones: every target is 44 px; the four levels are a 2 x 2 grid of chips with their word */
+@media (max-width: 767px) {
+  .review-levels { display: flex; flex-wrap: nowrap; gap: var(--space-1); }  /* one row: the chosen level shows its word, the others their icon and count */
+  .review-levels .chip-level { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; justify-content: center; padding-inline: var(--space-1); }
+  .review-levels .chip-level[aria-pressed="true"] { flex: 2 1 0; }
+  .review-statuses .chip-status, .review-include { min-block-size: 44px; }
+  .label-toolbar .btn { min-block-size: 44px; min-inline-size: 44px; }
+  .label-tabs .tab { min-block-size: 44px; }
+  .review-filter .chip, .review-filter .btn { min-block-size: 44px; }
+}
+
+/* 768 to 1099 px: the captions stay at the ends of the track, as at the other widths */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .threshold-line { flex-wrap: nowrap; }
+  .threshold-line .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; inline-size: 96px; }
+  .threshold-line .threshold-end:first-child { text-align: end; }
+  .threshold-line .threshold-range { flex: 0 1 240px; }
+}

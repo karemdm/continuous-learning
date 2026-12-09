@@ -395,7 +395,7 @@ def test_the_class_picker_goes_compact_above_thirty_classes_in_script_and_styles
     threshold = re.search(r"COMPACT_ABOVE = (\d+)", script)
     assert threshold is not None and int(threshold.group(1)) == 30
     assert "dataset.compact = String(classes.length > COMPACT_ABOVE)" in script
-    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    css = read_label_css()
     assert '.picker[data-compact="true"]' in css
 
 
@@ -431,6 +431,13 @@ def read_shapes_group(name):
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
+def read_label_css():
+    """The stylesheets of the Label workspace joined in the order the page loads them."""
+    page = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
+    names = re.findall(r"/static/css/(label[a-z-]*[.]css)", page)
+    return "\n".join(read_static("css", name) for name in names)
+
+
 def read_polygon_editor():
     """The modules of the polygon editor joined (the editor is split in `components/shapes/polygon-*.js`)."""
     folder = STATIC_DIR / "js" / "components" / "shapes"
@@ -460,7 +467,7 @@ def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(c
 
 
 def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_screen():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
     assert "overflow: clip" in css  # the page never scrolls by itself, not even for scrollIntoView
     # phones: image 45 to 49% of the height
@@ -475,7 +482,7 @@ def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
     script = read_static("js", "components", "label-canvas.js")
     assert 'LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"]' in script
     assert 'setAttribute("type", "gamma")' in script and "setTune" in script
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".canvas-layer { position: absolute; inset: 0; pointer-events: none; }" in css
 
 
@@ -544,7 +551,7 @@ def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
 
 
 def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* 768 to 1399")]
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
@@ -561,7 +568,7 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
     assert 'el("details", { class: "learn-fold"' in panel and "ui.learn.fold.details" in panel
     assert "fold: true" in read_static("js", "components", "label-screen.js")
     assert "ui.review.segment_short.review" in read_static("js", "components", "review-filter.js")
-    css = read_static("css", "label.css")
+    css = read_label_css()
     phone = css[
         css.index("/* phones: a level chip shows its icon") : css.index(
             "/* the filter chips of the levels */"
@@ -591,7 +598,7 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
 
 
 def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in_a_wide_cell():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".suggest-chip.is-mini .suggest-name { flex: 1 1 auto; }" in css
     assert ".suggest-chip.is-mini .suggest-word { display: none; }" in css
     assert "@container (min-width: 11rem) { .suggest-chip.is-mini .suggest-word { display: inline; } }" in css
@@ -622,7 +629,7 @@ def test_the_legend_draws_the_suggestion_as_a_neutral_chip_and_the_data_button_i
         'icon("help")' in legend and 'icon("question")' not in legend
     )  # the diamond is the level Don't know
     assert "help:" in read_static("js", "shell", "icons.js")
-    assert "@media (min-width: 768px)" in read_static("css", "label.css")
+    assert "@media (min-width: 768px)" in read_label_css()
 
 
 def test_the_label_calls_use_the_routes_of_the_classification_type():
@@ -771,7 +778,7 @@ def test_class_chips_of_a_run_wrap_as_whole_chips_and_the_label_filter_rules_sta
     assert "white-space: nowrap" in chip  # a chip never breaks inside
     assert ".class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis;" in projects
     assert "flex-wrap: wrap; gap: var(--space-1_5) var(--space-2)" in projects
-    label = read_static("css", "label.css")
+    label = read_label_css()
     # the chips of the class filter (one scrolling row on a phone) must not reach the chips of a run
     assert not re.search(r"^\s*\.class-chips \{", label, re.MULTILINE)
     assert label.count(".class-filter .class-chips {") == 2
@@ -780,7 +787,7 @@ def test_class_chips_of_a_run_wrap_as_whole_chips_and_the_label_filter_rules_sta
 
 
 def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     phone = css[css.index("/* the answers are in the flow, in the row under the image") :]
     phone = phone[: phone.index("\n@media (max-width: 479px)")]
     # in the flow (row 4 of the stage), sticky above the bottom bar until it is in place under the image
@@ -807,7 +814,7 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
     assert "autoRow && !autoBar ?" in panel and "autoBar: autoBar?.element ?? null" in panel
     assert 'id="label-auto"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert '#label-auto").append(learn.autoBar)' in read_static("js", "components", "label-screen.js")
-    css = read_static("css", "label.css")
+    css = read_label_css()
     popover = css[css.index(".auto-pop {") :]
     assert "position: absolute" in popover[: popover.index("}")]  # not part of the page flow
     # opens towards the right of its button: never cut off at the left of the window (#812)
@@ -836,7 +843,7 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     assert "segments, orderBox, includeRow, everything" in source  # the held toggle sits in the order row
     assert 'source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
     assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
     phone = css[css.index("/* row 1: the three segments; row 2:") :]
     assert (
@@ -1079,7 +1086,7 @@ def test_every_page_that_shows_a_project_reads_its_types_from_the_type_route():
 def test_the_label_side_panel_has_a_splitter_and_the_rail_is_icon_only(client):
     page = client.get("/").text
     assert 'id="label-splitter"' in page
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert "--side-w: 280px" in css and ".label-splitter" in css
     assert re.search(
         r"\.tool-caption \{ display: none; \}", css
@@ -1177,7 +1184,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
 
 
 def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
-    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    css = read_label_css()
     suggestion = read_static("js", "components", "label-suggestion.js")
     assert "suggest-overlay" not in css and "suggest-overlay" not in suggestion
     assert "suggestionChip" not in suggestion and "createSuggestionOutline" in suggestion
@@ -1190,7 +1197,7 @@ def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_imag
 
 
 def test_the_label_queue_panel_scrolls_inside_itself_and_its_filters_fit():
-    css = (STATIC_DIR / "css" / "label.css").read_text(encoding="utf-8")
+    css = read_label_css()
     assert "grid-template-rows: minmax(0, 1fr);" in css  # the workspace row is as tall as the window leaves
     assert "#label-queue { flex: 1; min-block-size: 0;" in css  # the host of the list may shrink
     assert "scrollbar-width: thin;" in css and "grid-auto-rows: max-content;" in css
@@ -1236,7 +1243,7 @@ def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it()
     assert "createScopeBar({ projectId: project.id" in screen and "function changeScope(next)" in screen
     assert "label_scope_${project.id}" in screen and "window.location.replace(sectionHref(" in screen
     assert "scopeExists(" in screen  # a task or job that is gone is not opened again
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-scope-host .scope-bar" in css and ".label-scope-host[hidden]" in css
 
 
@@ -2924,7 +2931,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     assert 'type: "range"' in bar and "aria-valuetext" in bar and "ui.boxreview.accept_all.ask" in bar
     review = read_static("js", "components", "box-review.js")
     assert "batch: true, ops" in review and "setThreshold(value)" in review
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-stage > .box-threshold { grid-row: 7;" in css
 
 
@@ -3027,7 +3034,7 @@ def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
     assert "onSelect(box.id, guess)" in shapes and "const split = splitKeys(hidden);" in shapes
     review = read_static("js", "components", "box-review.js")
     assert "const visible = (item) => shown(item) && !hiddenIds.has(item.id);" in review
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".shape-row.is-suggestion .class-swatch" in css
 
 
@@ -3186,7 +3193,7 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
 
 
 def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
-    css = read_static("css", "label.css")
+    css = read_label_css()
     # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
     assert "@media (min-width: 768px) and (max-width: 1399px) {" in css
     hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
@@ -3213,7 +3220,7 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
 
 
 def test_the_strip_over_the_image_keeps_one_height_and_one_line():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert "block-size: 36px; min-block-size: 36px; flex-wrap: nowrap; container-type: inline-size;" in css
     assert (
         "@container (max-width: 900px) { .current-how { display: none; }" in css
@@ -3227,7 +3234,7 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
 
 
 def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_quiet():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     # the Classes list sits under the search field (models.css makes a .picker a grid that stretches row one)
     assert ".label-classes .picker { display: flex; align-content: start; }" in css
     # the eye and the "more" button show on hover, focus and the selected row; always on a touch screen
@@ -3399,7 +3406,7 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
 
 
 def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_waits_for_the_button():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     wide = css[css.index("@media (min-width: 1280px)") :].split("\n}\n")[0]
     assert ".review-row-upper" in wide and "display: contents" in wide
     assert ".review-everything { order: 2; }" in wide
@@ -3427,7 +3434,7 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
 def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_title_like_the_others():
     sidebar = read_static("js", "shell", "sidebar.js")
     assert "return !matches(WIDE);" in sidebar and 'section === "label"' not in sidebar
-    css = read_static("css", "label.css")
+    css = read_label_css()
     head = css[css.index(".label-head .area-title") :].splitlines()[0]
     assert "var(--text-xl)" in head and "label-project" not in css
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
@@ -3445,7 +3452,7 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
 def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on_touch():
     picker = read_static("js", "components", "class-picker.js")
     assert "picker-key-slot" in picker
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".picker-key-slot { visibility: hidden; }" in css
     assert "@media (pointer: coarse) { .picker-key { display: none; } }" in css
     assert "min-block-size: 44px" in css[css.index("design review #541") :]
@@ -3514,7 +3521,7 @@ def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n
     assert "createPopover" in row and "ui.learn.auto.info" in row and "ui.learn.auto.on" not in row
     chips = read_static("js", "components", "train-panel.js")
     assert "MAX_CHIPS = 12" in chips and 'class: "chips-more-button"' in chips
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert "inline-size: 96px" in label[label.index(".auto-every {") :].splitlines()[0]
     assert ".auto-pop .auto-row {" not in label  # one box, the same in the popover and in Models
     for lang in ("en", "pt"):
@@ -3656,14 +3663,14 @@ def test_a_review_answer_replaces_the_toast_of_the_one_before():
 
 def test_the_buttons_of_accept_in_batch_look_off_and_say_why_in_view():
     box = read_static("js", "components", "box-threshold.js")
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert 'class: "threshold-why muted"' in box and 'aria-describedby", why.id' in box
     assert ".threshold-foot .btn:disabled { opacity: 0.55;" in css
 
 
 def test_the_phone_layouts_of_train_and_review_fit_the_width():
     models = read_static("css", "models.css")
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert (
         ".picker-top { flex-wrap: wrap; }" in models
         and ".picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere;" in models
@@ -3689,7 +3696,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     threshold = read_static("js", "components", "box-threshold.js")
     assert "dock()" in threshold and "is-skeleton" in threshold
     assert "const DENSE_FROM = 3;" in read_static("js", "components", "box-review.js")
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-layout[data-empty] .label-rail" in css
     assert "@media (min-width: 1100px)" in css and ".threshold-count.is-skeleton" in css
     assert "grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }" in css
@@ -3950,7 +3957,7 @@ def test_a_detection_run_card_never_draws_the_epoch_and_loss_tiles():
 
 
 def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert ".box-threshold { display: flex; flex-wrap: wrap;" in label
     assert (
         "@container (max-width: 800px)" in label
@@ -4017,7 +4024,7 @@ def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
     toggle = source[source.index("function toggleEverything()") : source.index("function chooseOrder(")]
     assert "state.segment === null" in toggle and "change({ ...beforeEverything })" in toggle
     assert "beforeEverything = { segment: state.segment, level: state.level, status: state.status }" in toggle
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert '.review-everything[aria-pressed="true"] { background: var(--brand-soft)' in css
 
 
@@ -4028,7 +4035,7 @@ def test_the_box_screen_remembers_its_segment_and_shows_loading_not_empty():
     assert "startSegment(readSetting(segmentKey), counts)" in screen
     assert 't(loading ? "ui.loading" : "ui.label.queue.empty")' in screen
     assert "dataset.loading = String(firstLoad && index < 0)" in screen
-    assert '.label-work[data-loading="true"] .label-canvas' in read_static("css", "label.css")
+    assert '.label-work[data-loading="true"] .label-canvas' in read_label_css()
 
 
 def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
@@ -4086,7 +4093,7 @@ def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_
         assert "Enter" in words["ui.boxreview.hint"]
     screen = read_static("js", "components", "box-screen.js")
     assert '"muted current-how current-editing"' in screen
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-current:has(.current-editing) > .threshold-actions { display: none; }" in css
 
 
@@ -4095,7 +4102,7 @@ def test_the_bulk_accept_buttons_stay_in_the_strip_whatever_is_selected():
     screen = read_static("js", "components", "box-screen.js")
     assert "    if (wide.matches) {" in screen and "holder.append(threshold.actions);" in screen
     assert 'wide.matches && holder.dataset.review === "yes"' not in screen
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".box-threshold .threshold-range { order: 2; flex: 1 1 120px;" in css
 
 
@@ -4143,7 +4150,7 @@ def test_the_buttons_of_a_shape_row_are_named_with_its_number_and_the_details_wr
     assert 'words("ui.boxes.hide_one", { name, number })' in shapes
     assert 'words("ui.boxes.more_one", { name, number })' in shapes
     assert "title: `${name} ${number}, ${sizeOf(box)}`" in shapes
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".shape-name { min-inline-size: 0; overflow-wrap: anywhere;" in css
     assert ".shape-meta { display: inline-block;" in css
     for language in ("en", "pt"):
@@ -4160,14 +4167,14 @@ def test_the_errors_toggle_has_a_name_and_a_count_in_the_plural():
 
 
 def test_the_status_filters_of_the_labeled_tab_wrap_on_a_phone_instead_of_hiding_the_last_chip():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     phone = css[css.index("@media (pointer: coarse) {") :]
     rule = next(line for line in phone.splitlines() if line.strip().startswith(".review-statuses {"))
     assert "nowrap" not in rule and "overflow-x" not in rule  # a scroller cut "No object" with no cue (#888)
 
 
 def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_rows():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     # one row of four chips, not a 2 x 2 grid
     assert ".review-levels { display: flex; flex-wrap: nowrap;" in css
     # the zoom buttons are shown, only the reading is not
@@ -4668,7 +4675,7 @@ def test_the_polygon_strip_converts_to_a_mask_and_simplifies_what_came_from_a_ma
     assert "s.service.outline({ image_id: target, png: item.png })" in sam
     assert 'readSetting(KEEP_KEY, "mask")' in sam
     assert "outline: (body) => api(`${path}/outline`" in screen
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".poly-convert" in css and "min-block-size: 36px" in css
     texts = {
         language: json.loads(
@@ -4820,7 +4827,7 @@ def test_show_where_does_not_toggle_without_a_map_and_the_defect_region_says_why
     assert 'rail.setPressed("where", on && reason === null)' in screen
     assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
     assert 'event.code === "KeyD"' in screen
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".canvas-layer .anomaly-region" in css
 
 
@@ -4842,7 +4849,7 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
 
 
 def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     block = css[css.index("@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px)") :]
     selectors = (
         ".label-app .btn,",
@@ -4895,7 +4902,7 @@ def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
 
 
 def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     phone = css[css.index("@media (max-width: 767px) {  /* a phone: the legend sits below the image") :]
     assert ".anomaly-legend { position: static;" in phone.split("}")[0]
     assert ".label-work > .anomaly-legend { flex: 1 0 100%; }" in phone
@@ -4912,7 +4919,7 @@ def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
 
 
 def test_the_label_header_wraps_below_1100_px_with_a_valid_rule():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-head:has(.label-scope-host:not([hidden])) @media" not in css
     rule = (
         "@media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; }"
@@ -4928,7 +4935,7 @@ def test_the_anomaly_card_gives_the_shares_at_the_threshold_as_counts():
 
 
 def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_the_info_chip_wraps():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert "@media (max-width: 1399px) { .label-head { flex-wrap: wrap; }" in css
     assert ".info-list .suggest-chip { flex-wrap: wrap;" in css
     assert ".info-list .suggest-name { overflow: visible;" in css
@@ -4991,7 +4998,7 @@ def test_a_segmentation_run_says_what_it_learned_and_measured_by_its_output():
 
 
 def test_the_phone_row_of_a_suggestion_keeps_its_chip_above_the_answers():
-    css = read_static("css", "label.css")
+    css = read_label_css()
     # on a phone the chip says what Accept accepts, so only the state sentence and the hint give way
     assert (
         ".label-current:has(.answer-buttons) > .current-state, "
@@ -5011,7 +5018,7 @@ def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_an
     # issue #683: the bar went away and the image grew into its room, so the image moved
     bar = read_static("js", "components", "box-threshold.js")
     screen = read_static("js", "components", "box-screen.js")
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert "reserve(on)" in bar and "ui.boxreview.threshold.answered" in bar and "is-answered" in bar
     assert "threshold.reserve(answeredFor !== null)" in screen
     assert ".box-threshold.is-answered { min-block-size: 66px; }" in css
@@ -5036,7 +5043,7 @@ def test_the_toasts_of_an_image_close_when_another_image_opens():
 
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
     # issue #686: the buttons squeezed the chip to one letter; it now keeps its width
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem;" in css
     assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
 
@@ -5057,7 +5064,7 @@ def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_t
 
 def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():
     """HUD: one line from 768 px (#699), is at the top on a phone (#711), the grid hides the hint (#700)."""
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert (
         "@media (min-width: 768px) {" in label and ".poly-hud > .btn, .poly-hud-count { flex: none;" in label
     )
@@ -5069,20 +5076,20 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
 
 def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach():
     """The tall stage of a segmentation project covered the Classes, Shapes and Info tabs (#849)."""
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert ".label-stage:has(> .poly-options) { position: static; }" in label
     assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # the others keep it
 
 
 def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_not_move_the_image():
     """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850)."""
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
 
 
 def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over_it():
     """The HUD no longer covers the image or shares its line with the buttons (#851)."""
-    label = read_static("css", "label.css")
+    label = read_label_css()
     assert ".label-canvas:has(> .poly-hint) { flex-direction: column;" in label
     assert ".poly-hint { flex: none; display: flex; min-block-size: 4rem; }" in label
     assert ".poly-hint > .poly-hud { position: static;" in label
@@ -5092,7 +5099,7 @@ def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over
 
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
     # issue #689: the strip lay over the bottom of the photo
-    css = read_static("css", "label.css")
+    css = read_label_css()
     assert ".label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }" in css
     assert ".label-work { grid-row: 4;" in css
 

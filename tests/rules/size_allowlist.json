@@ -2,7 +2,6 @@
   "file": [
     "ml/segment.py",
     "ml/workers/det_finetune.py",
-    "web/static/css/label.css",
     "web/static/js/components/box-editor.js",
     "web/static/js/components/box-review.js",
     "web/static/js/components/box-screen.js",

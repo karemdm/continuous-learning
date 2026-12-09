@@ -1,0 +1,1 @@
+- The Label stylesheet is split by area into `label.css`, `label-panel.css`, `label-responsive.css`, `label-learn.css`, `label-side.css` and `label-shapes.css`, linked in the same order, so the cascade and the look are unchanged.

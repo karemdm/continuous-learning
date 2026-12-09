@@ -1,0 +1,119 @@
+/*
+ * The Label workspace on a window that fits the page (768 and up) and on narrower screens.
+ * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
+ */
+
+/* ---------- fit the window (768 and up): the page does not scroll, the panels do ---------- */
+
+@media (min-width: 768px) {
+  body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
+  body[data-workspace] .content { min-block-size: 0; }
+  body[data-workspace] .page { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; overflow: clip; }
+  body[data-workspace] .page > div, body[data-workspace] .view-page { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  body[data-workspace] .label-app { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+}
+body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-3); }
+
+/* ---------- narrower screens ---------- */
+
+/* 768 to 1099: a narrower tool rail (icons) and the queue as a filmstrip under the image */
+@media (max-width: 1099px) {
+  #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
+  .label-queue { grid-column: 1; grid-row: 2; }
+  .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
+  .queue-item { flex: none; inline-size: 5.5rem; }
+  .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
+}
+
+/* 768 to 1099 (a tablet or a small window): one column. The image gets the whole width and the queue and the tabs
+   sit under it; the page grows and scrolls instead of fitting everything into the window, so the image keeps a
+   floor of height and is never a sliver, upright or sideways */
+@media (min-width: 768px) and (max-width: 1099px) {
+  body[data-workspace] .page { overflow-y: auto; }
+  body[data-workspace] .page > div:has(.label-app), body[data-workspace] .label-app, body[data-workspace] .label-layout { flex: none; }
+  .label-layout, .label-layout[data-queue="open"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .label-stage { grid-column: 1; grid-row: 1; }
+  .label-work { min-block-size: clamp(280px, 45vh, 520px); }
+  .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
+  .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+}
+
+/* 768 to 1399: the bottom bar of boxes (Undo, Redo, Delete, Fill, Mark complete) does not fit one row beside the
+   classes; the secondary buttons show their icon only (the text stays for screen readers and the title), and
+   Mark complete keeps its text */
+@media (min-width: 768px) and (max-width: 1399px) {
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+}
+
+/* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
+@media (max-width: 767px) {
+  .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
+  .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
+  .label-classes { order: 2; block-size: auto; } /* the classes right under the image: one tap per photo */
+  .label-queue { order: 3; }
+  .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
+  .label-head .area-title { font-size: var(--text-lg); }
+    .label-head { align-items: center; }
+  .label-scope-host { flex: 1 1 calc(100% - 7rem); min-inline-size: 0; }  /* the title and the task share the first line */
+  .label-progress { flex: 1 1 6rem; min-inline-size: 6rem; }  /* the progress and Learn again share the second */
+  .label-learn { flex: 0 1 auto; max-inline-size: 100%; }  /* a long reason wraps under the button, never past the screen */
+  .label-learn .btn { padding-inline: var(--space-2); font-size: var(--text-base); }
+  .label-scope-host .scope-bar { inline-size: 100%; }  /* the two selects share the line */
+  .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
+  .label-scope-host .scope-field .input { inline-size: 100%; max-inline-size: none; }
+  .label-scope-host .label-scope { inline-size: 100%; flex-wrap: nowrap; }
+  .label-scope-host .label-scope-text { flex: 1; min-inline-size: 0; }
+  .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
+  .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
+  .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }
+  /* the image is 46% of the screen height. The stage is a small grid: the note, the name line (position and save
+     state), the state strip, the image beside its tool rail (nothing floats over the photo), the answers, the
+     tools and the bar of the review */
+  .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 46dvh auto auto auto; row-gap: 0; }
+  .label-stage > * { grid-column: 1; }
+  /* the stage of shapes is tall (the image, the option strip and the bar of actions): sticky it would cover the tabs
+     under it, so it scrolls away with the page and the Classes, Shapes and Info tabs stay in reach */
+  .label-stage:has(> .poly-options) { position: static; }
+  .label-note { grid-row: 1; margin-block-end: var(--space-2); }
+  .label-work { grid-row: 4; min-block-size: 10rem; }
+  .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
+  .label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }  /* the state strip is a row above the image, never over it */
+  .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); }
+  .label-name { display: none; }  /* the file name is in the Info tab */
+  .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
+  .tool-button { inline-size: var(--hit-min); min-block-size: var(--hit-min); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+  .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
+  .tool-caption { display: none; }
+  .tune { inset-inline-start: calc(var(--control-md) + var(--space-3)); inline-size: calc(100% - var(--control-md) - var(--space-4)); }
+  .tune-badge { inset-block-start: calc(var(--control-md) + var(--space-2)); }
+  .label-save { font-size: var(--text-base); }
+  .current-how { display: none; }
+  #label-zoom, #label-clear { display: none; }  /* Delete box is in the Shapes row and the menu, away from Mark complete */
+  /* two rows, no orphans: row 1 moves through the image (previous, next, zoom out, zoom in, fit, fill), row 2 acts on
+     it (undo, redo, more, the errors toggle) with Mark complete at the right end. The errors toggle is 44 px and
+     fits in row 2 at 375 px, so it never stands alone on a row */
+  .label-toolbar { flex-wrap: wrap; justify-content: flex-start; }
+  .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
+  .label-toolbar > * { order: 1; }
+  .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
+  .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-clear, .label-toolbar > .label-more { order: 3; }
+  .label-toolbar > #label-errors { order: 4; }
+  .label-toolbar > .label-complete { order: 5; margin-inline-start: auto; min-block-size: var(--control-lg); }
+  .label-meta { flex: 0 1 auto; font-size: var(--text-base); }
+  .label-current { flex-wrap: wrap; min-block-size: 2rem; padding-block: 0; }
+  .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
+  .tab { min-block-size: 2.25rem; }
+  body[data-workspace] .topbar { padding-block: var(--space-1); }
+  .label-classes { padding-inline: var(--space-2); }
+  .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+  /* the list takes only the room its classes need, so the first ones sit right under the image */
+  .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
+  .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+  .label-classes .picker-option { gap: var(--space-1); padding-inline: var(--space-1) var(--space-2); font-size: var(--text-base); }
+  .label-classes .picker-count { font-size: var(--text-sm); }
+  .label-classes .picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; }
+  #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
+}

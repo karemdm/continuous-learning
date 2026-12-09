@@ -1,0 +1,293 @@
+/*
+ * The right panel of the Label workspace: the tabs, the class picker, the filter chips, the class filter, reference labels and the class chip of a thumbnail.
+ * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
+ */
+
+/* ---------- the right panel: tabs ---------- */
+
+.label-classes { padding: var(--space-1) var(--space-3) var(--space-3); }
+.label-tabs-host, .label-tabs { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.label-tabs { gap: var(--space-2); }
+/* underline tabs: 36 px, muted; the selected one is darker and heavier with a 2 px blue underline */
+.tabs { display: flex; gap: var(--space-1); border-block-end: 1px solid var(--border); }
+.tab {
+  min-block-size: var(--control-md);
+  margin-block-end: -1px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.tab:hover { color: var(--text); background: var(--surface-2); }
+.tab[aria-selected="true"] { border-block-end-color: var(--brand); color: var(--text); font-weight: var(--weight-strong); }
+.tab-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.tab-panel[hidden] { display: none; }
+.label-info { overflow: auto; overscroll-behavior: contain; }
+.info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; }
+.info-list dt { font-weight: var(--weight-medium); color: var(--muted); }
+.info-list dd { margin: 0; overflow-wrap: anywhere; }
+.label-history { margin-block-start: var(--space-4); }
+.label-history[hidden] { display: none; }
+.label-history-title { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.label-history-list { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+
+/* the Shapes tab of a type with boxes (components/shape-list.js): 28 px rows, never tinted by the class colour */
+.shape-panel { flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.shape-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.shape-list-title { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.shape-eye-all { flex: none; inline-size: var(--control-sm); min-inline-size: 0; block-size: var(--control-sm); min-block-size: 0; padding: 0; }
+.shape-eye-all[aria-pressed="true"] { color: var(--text); background: var(--surface-3); }
+@media (pointer: coarse) { .shape-eye-all { inline-size: var(--hit-min); block-size: var(--hit-min); } }
+.tab-count { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--muted); }
+.shape-list-empty { margin: 0; }
+.shape-list { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.shape-row {
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;  /* eye | swatch | name | source | more */
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-sm);
+  padding-inline: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+.shape-row:hover, .shape-row.is-hovered { background: var(--surface-2); }
+.shape-row[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
+.shape-name { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.25; padding-block: var(--space-1); }  /* the name and its details wrap, never cut */
+.shape-meta { display: inline-block; margin-inline-start: var(--space-2); font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the number of the box and its size, to tell rows of one class apart */
+.shape-source { display: grid; place-items: center; }
+.shape-source .icon { inline-size: 14px; block-size: 14px; }
+/* the eye and the "more" button show on hover, on focus and on the selected row, not as a column of icons; an eye
+   that hides its box stays visible, so the box can be shown again. A touch screen has no hover: always visible */
+.shape-eye, .shape-more > .btn { inline-size: 24px; min-inline-size: 24px; block-size: var(--control-sm); min-block-size: 0; padding: 0; }
+.shape-eye, .shape-more { opacity: 0; }
+.shape-more > .btn { background: transparent; border-color: transparent; }
+.shape-more > .btn:hover, .shape-more > .btn[aria-expanded="true"] { background: var(--surface-3); }
+.shape-row:hover .shape-eye, .shape-row:hover .shape-more, .shape-row.is-hovered .shape-eye, .shape-row.is-hovered .shape-more,
+.shape-row:focus-within .shape-eye, .shape-row:focus-within .shape-more,
+.shape-row[aria-selected="true"] .shape-eye, .shape-row[aria-selected="true"] .shape-more,
+.shape-row.is-hidden .shape-eye, .shape-more:has([aria-expanded="true"]) { opacity: 1; }
+.shape-row.is-hidden .shape-name, .shape-row.is-hidden .class-swatch, .shape-row.is-hidden .shape-source { opacity: 0.5; }
+/* a suggestion waiting for an answer: a dashed swatch (a guess, as on the image) and its level in words */
+.shape-row.is-suggestion { grid-template-columns: 24px auto minmax(0, 1fr) auto 24px; }
+.shape-row.is-suggestion .class-swatch { background: transparent; box-shadow: none; outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
+.shape-row.is-suggestion.is-edited .shape-name::after { content: " *"; color: var(--muted); }
+.shape-level { font-size: var(--text-sm); white-space: nowrap; }
+@media (pointer: coarse) {
+  .shape-row { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) 14px var(--hit-min); }
+  .shape-row.is-suggestion { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) auto var(--hit-min); }
+  .shape-eye, .shape-more { opacity: 1; }
+  .shape-eye, .shape-more > .btn { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+}
+.canvas[data-tool="pan"] { cursor: grab; }
+.shape-footer { display: grid; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
+.shape-footer[hidden] { display: none; }
+.shape-state { display: flex; align-items: center; gap: var(--space-1_5); margin: 0; font-size: var(--text-base); }
+.shape-state .icon, .box-state .icon { inline-size: 1rem; block-size: 1rem; }
+.shape-absent-list { display: flex; flex-wrap: wrap; gap: var(--space-1_5); margin: 0; padding: 0; list-style: none; }
+.shape-absent { display: inline-flex; align-items: center; gap: var(--space-1_5); padding-inline-end: 0; }
+.box-state { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-medium); }
+.label-complete[aria-pressed="true"] { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+
+.label-picker-host { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.label-auto { margin-block-start: var(--space-1); font-size: var(--text-base); }
+
+/* ---------- the class picker (Label screen and dialogs) ---------- */
+
+.picker { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.label-classes .picker { display: flex; align-content: start; }  /* the list sits right under the search field (models.css makes a .picker a grid that stretches its first row) */
+.picker-search { position: sticky; inset-block-start: 0; z-index: 2; padding-block: var(--space-1) var(--space-2); background: var(--surface); }
+.picker-input { inline-size: 100%; }
+.picker-scroll { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.picker-section { margin: var(--space-3) 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-2); }
+.picker-recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.picker-recent-item, .picker-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  text-align: start;
+  cursor: pointer;
+}
+.picker-recent-item { min-block-size: var(--control-sm); max-inline-size: 100%; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+.picker-recent-item:hover, .picker-option:hover { background: var(--surface-2); }
+.picker-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2); }
+.picker-option { min-block-size: var(--control-md); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+.picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.picker-option.is-active { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
+.picker-name { flex: 1; min-inline-size: 0; overflow-wrap: break-word; }
+.picker-count { margin-inline-start: auto; color: var(--muted); font: var(--weight-regular) var(--text-sm) / 1.25 var(--mono); font-variant-numeric: tabular-nums; }
+.picker-current { display: grid; }
+.picker-current .icon { inline-size: 1.1rem; block-size: 1.1rem; stroke-width: 3; }
+.picker-key {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  block-size: 18px;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--mono);
+}
+.picker-key-shift { min-inline-size: 2rem; }
+.picker-empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-3) 0; }
+.picker-empty p { margin: 0; overflow-wrap: anywhere; }
+.picker-create.is-armed { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
+.picker-create-hint { margin: 0; font-size: var(--text-base); }
+.picker-empty[hidden], .picker-recent[hidden], .picker-section[hidden], .picker-list[hidden] { display: none; }
+
+/* many classes: one per line with a colour bar on the side; hundreds stay readable and cheap to draw */
+.picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; gap: 2px; }
+.picker[data-compact="true"] .picker-option {
+  min-block-size: var(--control-md);
+  border-color: transparent;
+  background: transparent;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+}
+.picker[data-compact="true"] .picker-option:hover { background: var(--surface-2); }
+.picker[data-compact="true"] .picker-option[aria-selected="true"] { background: var(--brand-soft); box-shadow: none; }
+.picker[data-compact="true"] .picker-name { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.class-dialog { display: grid; gap: var(--space-3); }
+.class-dialog p { margin: 0; }
+.class-dialog .picker { max-block-size: min(28rem, 55dvh); flex: none; }
+
+/* ---------- filter chips (Label queue and Data grid) ---------- */
+
+.filter-bar { align-items: center; }
+
+/* ---------- the class filter: "+ Class", a chip per class with its "x", "+N" and "Clear" ---------- */
+
+.class-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.class-add { flex: none; }
+.class-filter .class-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
+.class-chip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 28px;
+  max-inline-size: 100%;
+  padding-inline: var(--space-2) 2px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.class-chip-item:hover { background: var(--surface-3); }
+.class-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.class-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
+.class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.class-tail { display: flex; align-items: center; gap: var(--space-1); }
+.class-more, .class-clear, .class-add { flex: none; white-space: nowrap; }
+.class-multi-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-block-size: min(22rem, 45dvh); overflow-y: auto; }
+.class-multi-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-md); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.class-multi-row:hover { background: var(--surface-2); }
+.class-multi-row:has(input:checked) { background: var(--brand-soft); }
+.class-multi-row .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.class-multi-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.filter-bar, .data-filter-row { min-inline-size: 0; max-inline-size: 100%; }
+@media (max-width: 767px) {
+  /* one line: "+ Class" and the chips, which scroll inside their own row, never the page */
+  .class-filter { flex: 1 1 100%; flex-wrap: nowrap; max-inline-size: 100%; }
+  .class-filter .class-chips { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .class-tail { flex: none; }
+  .class-chip-item { flex: none; }
+  .class-chip-remove { inline-size: 40px; block-size: 40px; }
+  .class-chip-item { min-block-size: 36px; }
+  .class-clear, .class-more, .class-add { min-block-size: 40px; }
+  .class-multi-row { min-block-size: 44px; }
+}
+
+/* ---------- reference labels: kept to measure, never solid (solid means it teaches) ---------- */
+
+.thumb-reference {
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-end: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100% - 8px);
+  padding: 1px var(--space-2) 1px 4px;
+  border: 1px dashed var(--reference);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--reference);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.thumb-reference .icon { inline-size: 0.8rem; block-size: 0.8rem; flex: none; }
+.thumb.is-reference .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.is-reference:hover .thumb-name, .thumb.is-reference:focus-visible .thumb-name { transform: none; }
+/* the filter "kept to measure": a neutral chip (the text is --text, 12:1 or more), the teal only in the dashed line and the
+   10 px dot, so the dot keeps its meaning "not a normal label" without carrying the contrast */
+.chip-reference { font: inherit; display: inline-flex; align-items: center; gap: var(--space-1_5); min-block-size: var(--control-sm); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); }
+.chip-reference::before { content: ""; flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--reference); }
+button.chip-reference[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--reference); font-weight: var(--weight-strong); }
+button.chip-reference[aria-pressed="true"]::before { content: "\2713"; inline-size: auto; block-size: auto; border-radius: 0; background: none; color: var(--reference); }
+.reference-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-block: var(--space-2); padding: var(--space-2) var(--space-3); border-inline-start: 6px solid var(--reference); border-radius: var(--radius-sm); background: var(--surface-2); }
+.reference-bar[hidden] { display: none; }
+.reference-note { margin: 0; flex: 1 1 24rem; }
+@media (max-width: 767px) {
+  /* one compact strip: the sentence (at most three lines) and the switch side by side, not four stacked lines */
+  .reference-bar { flex-wrap: nowrap; gap: var(--space-3); padding-block: var(--space-1_5); }
+  .reference-note { flex: 1 1 0; min-inline-size: 0; font-size: var(--text-sm, 0.8125rem); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .reference-toggle { flex: 0 0 8.5rem; min-block-size: var(--hit-min, 44px); font-size: var(--text-sm, 0.8125rem); line-height: 1.25; }
+}
+
+/* ---------- the class chip on a thumbnail of the Data grid ---------- */
+
+.thumb-class {
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-end: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: calc(100% - 8px);
+  padding: 1px var(--space-2) 1px 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.thumb-class-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb-class:has(.person-chip) { padding: 2px; background: transparent; }
+.thumb.is-labeled .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
+.thumb.is-labeled:hover .thumb-name, .thumb.is-labeled:focus-visible .thumb-name { transform: none; }
+.thumb-check, .thumb-new { z-index: 2; }
