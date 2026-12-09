@@ -1,0 +1,1 @@
+- The previews of the labelled imports (classes, boxes) share the reading again, the prefix note and the list of new classes; the class preview is split from its source dialog.

@@ -8,6 +8,7 @@ import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { newClassesText, paintPrefix, reloadPreview } from "../import-preview.js";
 import { createMappingTable } from "../labeled-mapping.js";
 import { createPurposeChooser } from "../labeled-purpose.js";
 import { createTaskFields } from "../task-fields.js";
@@ -159,31 +160,16 @@ function paintSummary(s) {
   s.summary.textContent = s.text("summary", { labelled: formatNumber(sum.labelled), ignored: formatNumber(sum.ignored) });
   s.purpose.hide(sum.labelled === 0);
   s.purpose.paint(s.table.classTotals(), s.kind === "shapes" ? s.current.with_shapes : s.current.with_boxes);
-  if (sum.created.length > 0) {
-    s.summary.textContent += ` ${t("ui.labeled.summary_new", { count: sum.created.length, names: sum.created.slice(0, 6).join(", ") + (sum.created.length > 6 ? "…" : "") })}`;
-  }
+  s.summary.textContent += newClassesText(sum.created);
 }
 
 /**
  * Read the preview again after a setting changed.
  * @param {Object} s - the state of the dialog (`createPreviewState`).
+ * @returns {Promise<void>} resolves when the preview is shown or the refusal is written.
  */
-async function reload(s) {
-  s.serial += 1;
-  const mine = s.serial;
-  s.failure.textContent = "";
-  try {
-    const data = await requestPreview(s.project.id, s.state);
-    if (mine === s.serial) {
-      s.current = data;
-      paint(s);
-    }
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    s.failure.textContent = errorText(error);
-  }
+function reload(s) {
+  return reloadPreview(s, requestPreview, paint);
 }
 
 /**
@@ -213,29 +199,9 @@ function paint(s) {
   for (const part of [s.table.element, s.summary, s.advanced, s.listedField]) {
     part.hidden = data.images === 0;  // nothing to map or to set
   }
-  s.prefix.hidden = data.prefix === null;
-  if (data.prefix !== null) {
-    s.prefix.replaceChildren(
-      el("span", { text: t(s.state.stripPrefix ? "ui.labeled.prefix.applied" : "ui.labeled.prefix.found", { prefix: data.prefix }) }),
-      el("button", {
-        type: "button",
-        class: "btn btn-secondary",
-        text: t(s.state.stripPrefix ? "ui.labeled.prefix.keep" : "ui.labeled.prefix.strip", { prefix: data.prefix }),
-        onclick: () => togglePrefix(s),
-      }),
-    );
-  }
+  paintPrefix(s, reload);
   s.missing.replaceChildren(...ambiguousList(data), ...missingList(data));
   s.table.setGroups(data.groups);
-}
-
-/**
- * Strip the common prefix of the image names the preview found, or keep it, and read the preview again.
- * @param {Object} s - the state of the dialog (`createPreviewState`).
- */
-function togglePrefix(s) {
-  s.state.stripPrefix = !s.state.stripPrefix;
-  reload(s);
 }
 
 /**
