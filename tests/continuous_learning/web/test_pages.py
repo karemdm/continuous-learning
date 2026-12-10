@@ -1420,6 +1420,29 @@ def test_the_next_step_points_at_the_review_when_only_suggestions_are_left():
 
 
 @needs_node
+def test_the_next_step_points_to_the_versions_once_the_project_has_some():
+    cases = "[[0, false], [9, false], [9, true], [0, true]]"
+    expression = (
+        f"{cases}.map(([versions, hasCurrent]) => [0, 3].map((references) =>"
+        " pickNextStep({classes: 2, images: 100, labeled: 97, references, versions, hasCurrent})))"
+    )
+    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    # no versions: as before; versions and none current: choose one; one current: up to date
+    assert steps == [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
+    left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
+    assert node_json(("components", "project-summary.js"), "pickNextStep", left) == "keep"
+
+
+def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon():
+    summary = read_static("js", "components", "project-summary.js")
+    assert "/models/current" in summary and "versions: versions.models.length" in summary
+    assert 'modelsHref(projectId, "versions")' in summary
+    assert 'icon("tag"), t("ui.next.open_models")' not in summary
+    icons = read_static("js", "shell", "icons.js")
+    assert "models:" in icons
+
+
+@needs_node
 def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
     cases = (
         "[[2, 100, 10, 90], [2, 100, 4, 90], [2, 100, 0, 90], "

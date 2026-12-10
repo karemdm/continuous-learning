@@ -6,9 +6,10 @@
  * counts.
  *
  * The next step is a fixed rule over a few numbers (classes, images, labeled images of the type worked on, the
- * reference labels kept hidden to measure and the suggestions waiting for review): no classes, no images, nothing
- * to label but references, only suggestions left to review, nothing labeled, some labeled, all labeled and ready
- * to learn. The reference images are not work to be done, so they leave the
+ * reference labels kept hidden to measure, the suggestions waiting for review and the versions learned): no classes,
+ * no images, nothing to label but references, only suggestions left to review, nothing labeled, some labeled, all
+ * labeled and ready to learn; once versions exist and nothing is left to label, choose a current version or stay up to
+ * date. The reference images are not work to be done, so they leave the
  * count of what is left. It never needs the server to decide, so the page
  * answers at once. Only the types that exist can be added to a project; the ones that arrive later are not listed.
  * @module components/project-summary
@@ -27,6 +28,7 @@ import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { sectionHref } from "../shell/current-project.js";
+import { modelsHref } from "../shell/routes.js";
 import { labelableImages, progressFraction } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
@@ -44,11 +46,15 @@ export { labelableImages };
  * @param {number} [counts.toReview] - images with a model suggestion waiting for review (0 for a type without them).
  * @param {number} [counts.toLabel] - images with no label and no suggestion (every image left when the type has no
  *   suggestions to count).
- * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"} no classes yet, no images yet, every
- *   image is a reference, suggestions wait for review and no image is left without one, nothing labeled yet, some
- *   labeled, everything that can be labeled is (and references remain: ready to learn), or every image labeled.
+ * @param {number} [counts.versions] - versions learned for the type.
+ * @param {boolean} [counts.hasCurrent] - whether one of them is the current version.
+ * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"versions"|"current"} no classes yet,
+ *   no images yet, every image is a reference, suggestions wait for review and no image is left without one, nothing
+ *   labeled yet, some labeled, everything that can be labeled is (and references remain: ready to learn), or every
+ *   image labeled; when versions exist and nothing is left to label, "versions" (none is current) or "current" (up to
+ *   date).
  */
-export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0 }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false }) {
   if (classes === 0) {
     return "classes";
   }
@@ -64,6 +70,9 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
   }
   if (labeled < work) {
     return "keep";
+  }
+  if (versions > 0) {
+    return hasCurrent ? "current" : "versions";  // already learned: what is left is in Models, or nothing is pending
   }
   return references > 0 ? "ready" : "done";
 }
@@ -85,9 +94,10 @@ function metric(label, value, bar = null) {
  * @param {Object} data - what the band needs.
  * @param {Object} data.counts - the numbers (see `pickNextStep`).
  * @param {string} data.kind - "boxes" or "shapes" for a type whose sentences speak of boxes or regions and not of a class, else "".
+ * @param {string} data.projectId - the project (for the link to its versions).
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
  */
-function drawNextStep(host, { counts, kind, onAddClasses }) {
+function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
   const boxed = kind && BOX_STEP_TEXTS.has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
@@ -101,9 +111,10 @@ function drawNextStep(host, { counts, kind, onAddClasses }) {
     percent: formatPercent(progressFraction(counts.labeled, work)),
     review: formatNumber(counts.toReview ?? 0),
   });
-  const data = el("a", { class: step === "images" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
+  const data = el("a", { class: ["images", "current"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
   const label = el("a", { class: ["label", "keep", "review"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
-  const models = el("a", { class: step === "ready" ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("models") }, icon("tag"), t("ui.next.open_models"));
+  const modelsLink = step === "versions" ? modelsHref(projectId, "versions") : sectionHref("models");
+  const models = el("a", { class: ["ready", "versions"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: modelsLink }, icon("models"), t("ui.next.open_models"));
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
   host.replaceChildren(
@@ -113,7 +124,7 @@ function drawNextStep(host, { counts, kind, onAddClasses }) {
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
     ),
-    el("div", { class: "next-step-actions" }, classes, data, label, ["ready", "measure"].includes(step) ? models : null),
+    el("div", { class: "next-step-actions" }, classes, data, label, ["ready", "measure", "versions"].includes(step) ? models : null),
   );
   host.setAttribute("aria-labelledby", "next-step-title");
 }
@@ -419,6 +430,22 @@ async function addType(projectId, type, onTypeAdded) {
 }
 
 /**
+ * Read the versions learned for the type and which one is current. A failure here leaves the next step as it is
+ * without versions; it does not hide the rest of the page.
+ * @param {Object} project - the project with its `type`.
+ * @returns {Promise<{models: Array<Object>, current: number|null}>} the version cards and the current number.
+ */
+async function readVersions(project) {
+  const base = typePath(project.id, project.type);
+  try {
+    const [info, current] = await Promise.all([api(`${base}/models`, { quiet: true }), api(`${base}/models/current`, { quiet: true })]);
+    return { models: info.models ?? [], current: current.current ?? null };
+  } catch {
+    return { models: [], current: null };
+  }
+}
+
+/**
  * Fill the parts of the project pages.
  * @param {Object} places - where each part goes.
  * @param {HTMLElement} places.nextStep - the next-step band.
@@ -436,12 +463,14 @@ async function addType(projectId, type, onTypeAdded) {
 export async function mountProjectSummary({ nextStep, metrics, labels, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
   let list = [];
   let catalogue = [];
-    let summary = { per_class: {}, reference: { total: 0 } };
+  let summary = { per_class: {}, reference: { total: 0 } };
+  let versions = { models: [], current: null };
   try {
-    [{ tasks: list }, catalogue, summary] = await Promise.all([
+    [{ tasks: list }, catalogue, summary, versions] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
+      readVersions(project),
     ]);
   } catch (error) {
     report(error);
@@ -453,8 +482,8 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null);  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0 };
-  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", onAddClasses });
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, hasCurrent: versions.current !== null };
+  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, waiting, project.id);
