@@ -2232,6 +2232,71 @@ def test_a_version_names_the_suggestions_that_are_left():
     assert rest == "ui.models.card.suggested_rest" and whole == "ui.models.card.suggested"
 
 
+def test_the_card_of_a_version_asks_its_family_whether_it_exports():
+    card = read_static("js", "components", "version-card.js")
+    assert "if (exportable(card, family)) {" in card
+    assert 'family?.operations?.export?.where === "worker"' in card
+
+
+EXPORTING = "{approach: 'finetune', operations: {export: {where: 'worker'}}}"
+EXPORTING_HEAD = "{approach: 'memory', operations: {export: {where: 'worker'}}}"
+NOT_EXPORTING = "{approach: 'finetune', operations: {}}"
+MATCHING = "{approach: 'matching', operations: {}}"
+REGIONS = "type: 'segmentation', output: 'region_probs'"
+WEIGHTS = "artefact: {kind: 'weights', files: ['weights/model.json']}"
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("card", "family", "offered"),
+    [
+        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", EXPORTING, True),
+        (
+            f"{{{REGIONS}, approach: 'memory', artefact: {{kind: 'head', files: ['h.npz']}}}}",
+            EXPORTING_HEAD,
+            True,
+        ),
+        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", NOT_EXPORTING, False),
+        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", "null", False),
+        (f"{{{REGIONS}, approach: 'finetune', artefact: {{kind: 'weights', files: []}}}}", EXPORTING, False),
+        (
+            f"{{{REGIONS}, approach: 'matching', artefact: {{kind: 'bank', files: ['b.npz']}}}}",
+            MATCHING,
+            False,
+        ),
+        (
+            f"{{type: 'segmentation', output: 'instance_masks', approach: 'finetune', {WEIGHTS}}}",
+            NOT_EXPORTING,
+            False,
+        ),
+        (
+            f"{{type: 'segmentation', output: 'instance_masks', approach: 'matching', {WEIGHTS}}}",
+            MATCHING,
+            False,
+        ),
+        ("{type: 'detection', approach: 'finetune'}", "null", True),
+        ("{type: 'classification', approach: 'memory', artefact: {kind: 'head'}}", "null", True),
+    ],
+    ids=[
+        "fine-tuned-regions",
+        "dense-head",
+        "fine-tuned-without-export",
+        "family-gone",
+        "without-weights",
+        "regions-by-example",
+        "fine-tuned-objects",
+        "objects-by-example",
+        "detector",
+        "memory-classes",
+    ],
+)
+def test_export_is_offered_where_the_server_exports(card, family, offered):
+    """Issue #1106: a fine-tuned U-Net version offers Export; versions that find by example still do not."""
+    assert (
+        node_json(("components", "version-card.js"), "exportable", f"exportable({card}, {family})") is offered
+    )
+
+
 @needs_node
 def test_the_label_of_a_size_comes_from_the_catalogue():
     families = "[{id: 'a', variants: [{id: 'x', label: 'SAM 2.1 Hiera-T'}]}]"

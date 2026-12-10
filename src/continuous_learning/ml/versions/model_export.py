@@ -36,8 +36,18 @@ threshold of each class), so the file gives the probabilities the app stretches 
     <folder>/model.json     classes, preprocessing, the head, how the app stretches and thresholds the planes,
                             the check and the model card
 
+A **fine-tuned** version of regions (``sem-finetune-unet``) runs the ``export`` of its worker on the weights
+of the version (``models/m<N>/weights/``): the network as it predicts, with the softmax::
+
+    <folder>/model.onnx     input "image" float32 (N, 3, size, size); output "probs" (N, classes + 1, size,
+                            size), plane 0 the background, on the pixels of the input
+    <folder>/model.json     classes, preprocessing, the windows of the tile mode, how the app stretches and
+                            thresholds the planes of the classes, the check and the model card
+
 A version of polygons and masks is never read as a memory version of classes: only a family of regions with a
-dense head exports; any other version of polygons and masks is refused with ``model_not_exportable``.
+dense head or with a fine-tuned network whose worker exports does; any other version of polygons and masks (a
+family that finds by example, a matching family with no head, a fine-tuned family of separate objects) is
+refused with ``model_not_exportable``.
 
 A memory version learned before the head was kept, and a detector that cannot be exported (a family that
 finds by example), are refused with ``model_not_exportable``. What ``model.json`` says is written by
@@ -84,6 +94,7 @@ from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.segmentation.state import is_segmenter, output_of
 from continuous_learning.ml.versions.export_description import (
     detector_description,
+    finetuned_region_description,
     memory_description,
     model_description,
     region_description,
@@ -99,6 +110,9 @@ MODULES: tuple[str, ...] = REQUIRED + OPTIONAL  # what the device probe looks fo
 MEMORY = "memory"  # the approach of a family that fits a head on a frozen network
 REGION_OUTPUT = "region_probs"  # a version of regions: the probability of each class on a grid
 HEAD_ARTEFACT = "head"  # what a version of a dense head keeps: ``weights/head.npz``
+WEIGHTS_ARTEFACT = "weights"  # what a fine-tuned version keeps: its network in ``weights/``
+REGION_ARTEFACTS = {MEMORY: HEAD_ARTEFACT, FINETUNE: WEIGHTS_ARTEFACT}  # approaches of regions that export
+WORKER = "worker"  # where the export of a family of regions runs
 
 
 def finish_export(
@@ -318,20 +332,22 @@ def detector_choice(families: Families, components: Components, card: JsonObject
 
 
 def exports_regions(family: Family) -> bool:
-    """Tell whether the versions of a family of regions export: a dense head fitted on frozen patches.
+    """Tell whether the versions of a family of regions export: a dense head or a fine-tuned network.
 
     Args:
         family: the family.
 
     Returns:
-        True for a segmentation family of regions whose version keeps a head and whose worker exports.
+        True for a segmentation family of regions whose version keeps a dense head fitted on frozen patches
+        (``memory``) or the weights of a fine-tuned network (``finetune``), and whose manifest declares an
+        ``export`` that runs in its worker.
     """
+    export = family.operations.get("export") or {}
     return (
         is_segmenter(family)
         and output_of(family) == REGION_OUTPUT
-        and family.approach == MEMORY
-        and family.artefact == HEAD_ARTEFACT
-        and "export" in family.operations
+        and family.artefact == REGION_ARTEFACTS.get(family.approach)
+        and export.get("where") == WORKER
     )
 
 
@@ -344,17 +360,19 @@ def region_choice(families: Families, components: Components, card: JsonObject) 
         card: the card of the version.
 
     Returns:
-        The family, variant (with its backbone), ``cpu`` and the parameters of the version.
+        The family, variant (with its backbone or encoder), ``cpu`` and the parameters of the version.
 
     Raises:
-        ModelNotExportable: if the version keeps no dense head (read from the card first, so a version whose
-            family left the catalogue gets this answer too) or the family has no export of regions.
+        ModelNotExportable: if the version keeps neither a dense head nor fine-tuned weights (read from the
+            card first, so a version whose family left the catalogue gets this answer too) or the family has
+            no export of regions.
     """
     artefact = card.get("artefact") or {}
-    if card.get("approach") != MEMORY or artefact.get("kind") != HEAD_ARTEFACT or not artefact.get("files"):
+    kept = REGION_ARTEFACTS.get(str(card.get("approach")))
+    if kept is None or artefact.get("kind") != kept or not artefact.get("files"):
         raise ModelNotExportable(int(card["number"]))
     family = families.get(str(card["family"]))
-    if not exports_regions(family):
+    if family.approach != card.get("approach") or not exports_regions(family):
         raise ModelNotExportable(int(card["number"]))
     variant = next(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
@@ -375,7 +393,7 @@ def run_region_export(
     limits: Limits | None,
     context: JobContext,
 ) -> JsonObject:
-    """Run the export of a version of regions with a dense head (the function the scheduler calls).
+    """Run the export of a version of regions, dense head or fine-tuned (the function the scheduler calls).
 
     Args:
         images: the image store.
@@ -394,8 +412,8 @@ def run_region_export(
     """
     number = int(card["number"])
     root = images.projects.workspace.root
-    head = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
-    inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(head)}
+    kept = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
+    inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(kept)}
     component = component_specs(root, choice, False, context)
     spec = worker_spec(
         context.job_id,
@@ -407,7 +425,9 @@ def run_region_export(
         component,
         inputs,
     )
-    describe = partial(region_description, card, names, component.get(DINO_ROLE) or {})
+    finetuned = card.get("approach") == FINETUNE
+    describe_with = finetuned_region_description if finetuned else region_description
+    describe = partial(describe_with, card, names, component.get(DINO_ROLE) or {})
     return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
 
 
@@ -424,7 +444,7 @@ def submit_region_export(
     limits: Limits | None,
     params: JsonObject,
 ) -> Job:
-    """Queue the export of a version of regions once the weights of its backbone are cached.
+    """Queue the export of a version of regions once the weights of its backbone or encoder are cached.
 
     Args:
         scheduler: the job queue.
@@ -443,7 +463,7 @@ def submit_region_export(
         The queued ``ml_export_model`` job.
 
     Raises:
-        WeightsConsentRequired: if the weights of the backbone are no longer cached.
+        WeightsConsentRequired: if the weights of the backbone (the encoder of a U-Net) are no longer cached.
     """
     require_consent_all(scheduler.workspace.root, choice.parts, False)
     python = devices.python
@@ -521,10 +541,11 @@ def submit_model_export(
         ModelNotFound: if the version does not exist.
         AnomalyNotExportable: if the type is anomaly (a bank of Normal patches has no ONNX export).
         ModelNotExportable: if the version is a memory one learned before its head was kept, a detector
-            whose family does not export, or a version of polygons and masks without a dense head.
+            whose family does not export, or a version of polygons and masks with neither a dense head nor a
+            fine-tuned network whose worker exports.
         FamilyNotFound: if the family of a detector or of a version of regions is no longer in the catalogue.
         WeightsConsentRequired: if the weights of the backbone of a memory version or of a version of regions
-            are no longer cached.
+            (the encoder of a fine-tuned one) are no longer cached.
         ExportFolderInsideWorkspace: if the folder is in the workspace.
         ExportFolderNotEmpty: if the folder has something in it.
         ExportParentNotFound: if the folder above it does not exist.

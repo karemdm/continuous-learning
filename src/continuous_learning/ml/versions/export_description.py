@@ -3,7 +3,8 @@
 Every description has ``format_version``, the file, the opset, the input, the outputs, the classes (id and
 name, in the order of the outputs), the preprocessing, the check of the worker and the card of the version; a
 kind adds what a program needs to read its outputs (the head and the levels of a memory version, the
-postprocessing of a detector or of a version of regions).
+postprocessing of a detector or of a version of regions, and the windows of a fine-tuned version of regions
+that reads the image in tiles).
 """
 
 from continuous_learning.core.storage import JsonObject
@@ -13,6 +14,18 @@ from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.mask_predictions import DEFAULT_REGION_THRESHOLD
 
 FORMAT_VERSION = 1
+STRETCH = (
+    "each plane stretched to the original image, bilinear with pixel centres aligned (align_corners false) "
+    "and the edges clamped"
+)
+PIXEL_CLASS = (
+    "a pixel takes the class of the highest probability among the classes at or above their threshold; the "
+    "background when none is"
+)
+SQUASH = (
+    "the whole image to size x size (squash), bilinear"  # the worker of the U-Net resizes with PIL bilinear
+)
+KEEP_SCALE = "none: the image keeps its scale and is read in windows of size x size (tiles)"
 
 
 def model_description(
@@ -207,13 +220,96 @@ def region_description(
             "layout": "NCHW",
         },
         "postprocessing": {
-            "resize": "each plane stretched to the original image, bilinear with pixel centres aligned "
-            "(align_corners false) and the edges clamped",
-            "class": "a pixel takes the class of the highest probability among the classes at or above their "
-            "threshold; the background when none is",
+            "resize": STRETCH,
+            "class": PIXEL_CLASS,
             "region_threshold": float(params.get("region_threshold", DEFAULT_REGION_THRESHOLD)),
             "class_thresholds": {str(key): float(value) for key, value in thresholds.items()},
             "refine_edges": {"version": bool(params.get("refine_edges", False)), "in_file": False},
+        },
+        "check": {
+            "status": check.get("check"),
+            "reason": check.get("check_reason", ""),
+            "max_difference": check.get("max_difference"),
+        },
+        "card": card,
+    }
+
+
+def tiles_description(size: int, tiles: JsonObject) -> JsonObject:
+    """Say how the application reads an image in windows, so a program reads it the same way.
+
+    Args:
+        size: the side of a window (the input of the network).
+        tiles: what the worker answered (``step``, ``max_side``).
+
+    Returns:
+        The ``tiles`` block of ``model.json``.
+    """
+    return {
+        "size": size,
+        "step": int(tiles["step"]),
+        "max_side": int(tiles["max_side"]),
+        "image": "the image keeps its scale; when its longest side is above max_side it is brought down to "
+        "max_side, bilinear, before the normalisation",
+        "windows": "windows of size x size start every step pixels from the top left, with one more flush "
+        "with the right and the bottom edges; an image smaller than a window is padded at the right and the "
+        "bottom with 0 after the normalisation",
+        "merge": "the planes of the windows are averaged where they overlap, then cut to the image",
+    }
+
+
+def finetuned_region_description(
+    card: JsonObject, names: dict[str, str], component: JsonObject, check: JsonObject
+) -> JsonObject:
+    """Write what a program needs to use the exported file of a fine-tuned version of regions (a U-Net).
+
+    The network gives one plane per class plus the background (plane 0), on the pixels of its input; the
+    application leaves the background plane out and reads the planes of the classes as it reads the regions of
+    a dense head. With ``tile_size`` the image keeps its scale and is read in windows (``tiles``).
+
+    Args:
+        card: the card of the version.
+        names: class id to class name.
+        component: the encoder (``component_specs``: ``dino``; its mean and std).
+        check: the result of the worker (``size``, ``tiles``, ``check``, ``check_reason``, ``max_difference``,
+            ``opset``).
+
+    Returns:
+        The content of ``model.json``.
+    """
+    params: JsonObject = dict(card.get("params") or {})
+    classes = [str(item) for item in card["classes"]]
+    size = int(check.get("size") or params.get("tile_size") or params.get("resolution") or component["size"])
+    tiles = check.get("tiles")
+    thresholds = dict(params.get("class_thresholds") or {})
+    return {
+        "format_version": FORMAT_VERSION,
+        "file": "model.onnx",
+        "opset": check.get("opset"),
+        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "output": {
+            "name": "probs",
+            "shape": ["N", len(classes) + 1, size, size],
+            "meaning": "the softmax over the planes, on the pixels of the input: plane 0 is the background "
+            "and plane i + 1 the class i of classes",
+        },
+        "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in classes],
+        "preprocessing": {
+            "decode": "8-bit RGB after the EXIF orientation",
+            "resize": KEEP_SCALE if tiles else SQUASH,
+            "size": size,
+            "scale": "pixel / 255",
+            "mean": component["mean"],
+            "std": component["std"],
+            "layout": "NCHW",
+        },
+        "tiles": tiles_description(size, tiles) if tiles else None,
+        "postprocessing": {
+            "planes": "plane 0, the background, is left out; the application reads the planes of the classes",
+            "resize": STRETCH,
+            "class": PIXEL_CLASS,
+            "region_threshold": float(params.get("region_threshold", DEFAULT_REGION_THRESHOLD)),
+            "class_thresholds": {str(key): float(value) for key, value in thresholds.items()},
         },
         "check": {
             "status": check.get("check"),

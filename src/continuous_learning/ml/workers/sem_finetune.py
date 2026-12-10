@@ -26,8 +26,8 @@ and the weights, ``validation.regions/`` and ``regions/``. With ``inputs.start_w
 the training starts from that version (a warm start); otherwise a ``warm_start_skipped`` warning says why.
 
 **predict** loads ``inputs.weights`` and writes ``regions/``. **export** writes ``model.onnx`` (input
-``image`` ``(N, 3, size, size)``, output ``probs`` ``(N, classes + 1, size, size)``, plane 0 the background)
-and checks it in ONNX Runtime when installed.
+``image`` ``(N, 3, size, size)``, output ``probs`` ``(N, classes + 1, size, size)``, plane 0 the background),
+checks it in ONNX Runtime when installed and says the side and, in tile mode, how the windows slide.
 
 Each ``regions/<image id>.npz`` has ``classes`` and float16 ``probs`` ``(C, h, w)`` (the background plane is
 left out). An unreadable image gives a ``bad_image`` warning and no file; the cancel is checked between
@@ -710,8 +710,9 @@ class Family:
             session: the protocol session.
 
         Returns:
-            ``{file, bytes, opset, size, check, check_reason, max_difference}``; ``check`` is ``passed``,
-            ``failed`` or ``skipped``.
+            ``{file, bytes, opset, size, tiles, check, check_reason, max_difference}``; ``tiles`` is None,
+            or in tile mode the ``step`` of the windows and the ``max_side`` of an image (as ``slide`` and
+            ``probs_of``); ``check`` is ``passed``, ``failed`` or ``skipped``.
         """
         self.load_model()
         size = self.engine.size
@@ -727,6 +728,7 @@ class Family:
             "bytes": target.stat().st_size,
             "opset": _unet.ONNX_OPSET,
             "size": size,
+            "tiles": {"step": max(1, size - size // OVERLAP), "max_side": MAX_SIDE} if self.tile else None,
         }
         if isinstance(self.engine, FakeEngine):
             session.progress("export", 2, 2)

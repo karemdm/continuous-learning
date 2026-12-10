@@ -231,6 +231,17 @@ def test_predict_and_export_use_the_version_the_fit_wrote(tmp_path):
     assert result["predicted"] == 2 and result["skipped"] == []
     exported = worker.Family(again).export(session()[0])
     assert exported["check"] == "skipped" and (tmp_path / "again" / "model.onnx").is_file()
+    assert exported["size"] == 32 and exported["tiles"] is None
+
+
+def test_the_export_of_a_version_that_reads_tiles_says_how_its_windows_slide(tmp_path):
+    spec = spec_of(tmp_path, tile_size=32)
+    worker.Family(spec).fit(session()[0])
+    again = {**spec, "out_dir": str(tmp_path / "again")}
+    again["inputs"] = {**spec["inputs"], "weights": str(tmp_path / "out" / "weights" / "model.json")}
+    exported = worker.Family(again).export(session()[0])
+    assert exported["size"] == 32
+    assert exported["tiles"] == {"step": 32 - 32 // worker.OVERLAP, "max_side": worker.MAX_SIDE}
 
 
 def real_spec(folder: Path, weights: str | None = None, **params) -> dict:
@@ -263,6 +274,35 @@ def test_the_real_unet_fits_exports_and_predicts_with_random_weights(tmp_path):
     pytest.importorskip("onnx")
     exported = worker.Family(again).export(session()[0])
     assert exported["check"] in {"passed", "skipped"}
+
+
+@pytest.mark.ml
+def test_the_onnx_file_of_a_random_unet_answers_as_torch(tmp_path):
+    """Issue #1106: the file the app now exports gives the probabilities of the network, background first."""
+    pytest.importorskip("torch")
+    pytest.importorskip("segmentation_models_pytorch")
+    pytest.importorskip("onnx")
+    onnxruntime = pytest.importorskip("onnxruntime")
+    spec = real_spec(tmp_path, resolution=64)
+    made = worker.Family(spec)
+    made.engine.build(CLASSES, pretrained=False)  # random weights, no download
+    made.write_model()
+    again = {**spec, "out_dir": str(tmp_path / "again")}
+    again["inputs"] = {**spec["inputs"], "weights": str(tmp_path / "out" / "weights" / "model.json")}
+    exporter = worker.Family(again)
+    exported = exporter.export(session()[0])
+    assert exported["check"] == "passed" and exported["max_difference"] <= worker.ONNX_TOLERANCE
+    assert (exported["size"], exported["tiles"], exported["opset"]) == (64, None, 17)
+    runtime = onnxruntime.InferenceSession(
+        str(tmp_path / "again" / "model.onnx"), providers=["CPUExecutionProvider"]
+    )
+    assert [item.name for item in runtime.get_inputs()] == ["image"]
+    assert [item.name for item in runtime.get_outputs()] == ["probs"]
+    pixels = np.random.default_rng(7).standard_normal((1, 3, 64, 64)).astype(np.float32)  # another batch size
+    probs = runtime.run(["probs"], {"image": pixels})[0]
+    assert probs.shape == (1, len(CLASSES) + 1, 64, 64)
+    assert np.allclose(probs.sum(axis=1), 1.0, atol=1e-4)
+    assert np.max(np.abs(probs - exporter.engine.predict(pixels))) <= worker.ONNX_TOLERANCE
 
 
 @pytest.mark.ml

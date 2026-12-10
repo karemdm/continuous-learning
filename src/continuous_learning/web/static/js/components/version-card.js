@@ -140,16 +140,23 @@ function boxMeasureTiles(measure) {
   return el("div", { class: "metrics" }, part(t("ui.evaluate.box.map"), "map50"), part(t("ui.evaluate.box.map_strict"), "map50_95"), part(t("ui.evaluate.box.recall"), "recall"), part(t("ui.evaluate.box.precision"), "precision"));
 }
 
+/** What a version of regions keeps when it exports, by the approach of its family: a dense head or a network. */
+const REGION_ARTEFACTS = new Map([["memory", "head"], [FINETUNE, "weights"]]);
+
 /**
- * Tell whether a version can be exported to ONNX: a fine-tuned classifier or detector, a memory one that kept
- * its head, or a version of regions with a dense head (a detector that finds by example and the other versions
- * of polygons and masks have no ONNX export).
+ * Tell whether a version can be exported to ONNX, as the server decides (`ml/versions/model_export.py`): a
+ * fine-tuned classifier or detector, a memory one that kept its head, or a version of regions with a dense head or
+ * a fine-tuned network (U-Net) whose family exports in its worker. A detector that finds by example and the other
+ * versions of polygons and masks (by example, matching, separate objects) have no ONNX export.
  * @param {Object} card - a version card.
+ * @param {Object|null} [family] - its family in the catalogue (`operations`), needed for polygons and masks.
  * @returns {boolean} true when the export button is offered.
  */
-export function exportable(card) {
+export function exportable(card, family = null) {
   if (isShapeCard(card)) {
-    return card.output === "region_probs" && card.approach === "memory" && card.artefact?.kind === "head" && (card.artefact?.files?.length ?? 0) > 0;
+    const kept = REGION_ARTEFACTS.get(card.approach);
+    const regions = card.output === "region_probs" && kept !== undefined && card.artefact?.kind === kept && (card.artefact?.files?.length ?? 0) > 0;
+    return regions && family?.approach === card.approach && family?.operations?.export?.where === "worker";
   }
   return isFinetuned(card) || (!isBoxCard(card) && card.artefact?.kind === "head");
 }
@@ -235,7 +242,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (isCurrent && (finetuned || shapes)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
-  if (exportable(card)) {
+  if (exportable(card, family)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
   const reasonId = `compare-reason-${card.number}`;

@@ -1021,7 +1021,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
 | `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | yes (`ml_train`, once; it goes on from its last epoch) |
 | `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | yes (once; it starts again) |
-| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head) or a region version with a dense head (`sem-memory-dense`) | cpu | normal | no (`interrupted`) |
+| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head), a region version with a dense head (`sem-memory-dense`) or a fine-tuned region version (`sem-finetune-unet`) | cpu | normal | no (`interrupted`) |
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
