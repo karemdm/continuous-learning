@@ -1,7 +1,8 @@
 /**
  * The placeholder shown while a page reads its data: grey bars in the shape of the screen that is going to open (the
  * rows of a table, the tiles of Data, the stage and the panel of Label, the cards of Train and Evaluate). It appears
- * only after 150 ms, so a quick answer never flashes it, and after 8 s it says the page is still loading and offers
+ * only after 150 ms when it replaces a page that is still on screen (a page that has just been drawn empty shows it at
+ * once), and after 8 s it says the page is still loading and offers
  * "Try again".
  * @module shell/loading
  */
@@ -80,16 +81,22 @@ function loadingSkeleton(shape) {
  * @param {HTMLElement} host - the element that will hold the placeholder.
  * @param {string} shape - one of `SHAPES`.
  * @param {Function} retry - called when the person chooses "Try again".
+ * @param {number} [delay=SHOW_AFTER_MS] - the wait before the placeholder is drawn; a page that has just replaced the
+ *   one before it passes 0, because an empty page with only its title is worse than a short flash of the shape.
  * @returns {Function} stops the timers, removes the placeholder and `aria-busy`; safe to call again.
  */
-export function startLoading(host, shape, retry) {
+export function startLoading(host, shape, retry, delay = SHOW_AFTER_MS) {
   const skeleton = loadingSkeleton(shape);
   host.setAttribute("aria-busy", "true");
-  const showTimer = setTimeout(() => {
+  const show = () => {
     if (!host.hidden) {
       host.replaceChildren(skeleton);
     }
-  }, SHOW_AFTER_MS);
+  };
+  const showTimer = delay > 0 ? setTimeout(show, delay) : null;
+  if (delay <= 0) {
+    show();
+  }
   const slowTimer = setTimeout(() => {
     if (!host.hidden) {
       skeleton.append(el("p", { class: "skeleton-slow muted" }, el("span", { text: t("ui.loading.slow") }), " ", el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.retry"), onclick: retry })));

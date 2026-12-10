@@ -1049,7 +1049,7 @@ link), with no error colour: "This type has no models" on Models and "This type 
 sentence says that this type can be labelled, imported and exported in Label and Data.
 The page reads the family list first and does not call the models route of such a type.
 
-While Models reads its data the placeholder has the shape of the tab that opens: table rows for Runs and Versions, the picker and the side column for Train.
+A page never stands empty while it reads its data: its placeholder is drawn at once (the one that replaces the page before it, while the project is read, waits 150 ms so a quick answer shows no flash). While Models reads its data the placeholder has the shape of the tab that opens: table rows for Runs and Versions, the picker and the side column for Train.
 
 **Versions** lists the versions of the type, newest first: version, family and size, examples, when it was made, the
 reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No images kept to measure") and which one is

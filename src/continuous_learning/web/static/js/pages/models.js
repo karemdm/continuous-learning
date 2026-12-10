@@ -226,9 +226,9 @@ export function showModels(root, restart) {
     root.querySelector("#models-error-text").textContent = errorText(error);
     root.querySelector("#models-error").hidden = false;
   };
-  // the shape of the tab is drawn after 150 ms if the data has not come; the tabs replace it when they are ready
+  // the shape of the tab is drawn at once (the page is empty until the data comes); the tabs replace it when they are ready
   const expected = parseHash(window.location.hash).tab ?? readSetting(TAB_KEY + shown.id, "train");
-  const stopLoading = startLoading(body, TABS.includes(expected) && expected !== "train" ? "rows" : "train", restart);
+  const stopLoading = startLoading(body, TABS.includes(expected) && expected !== "train" ? "rows" : "train", restart, 0);
   Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#models-project").textContent = project.name;
