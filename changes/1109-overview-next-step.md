@@ -1,0 +1,2 @@
+- Overview no longer says "Ready to learn" once the project has versions: while none is current it says "Choose a current version" and opens Models > Versions, and once one is current and nothing is left to label it says "Up to date".
+- The Open Models button of Overview uses the same cube icon as the sidebar and the bottom bar, not the Label icon.

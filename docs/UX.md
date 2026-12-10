@@ -196,7 +196,7 @@ jobs, progress bar and percentage, **Show images**, **Label**) and the **classes
 manage them. For a 4-class project the page fits one 1440 x 900 screen; on phones the columns stack and the tables
 scroll sideways. Images that keep a hidden reference label (a labeled dataset imported with "Teach with some and keep
 the rest to measure") are not work to be done: the "to go" count leaves them out, and when every one of those is labeled the step is **Ready to learn** with **Open Models** as the primary
-button (**Every image is kept to measure** when all of them are references). Every screen counts the progress the same
+button (**Every image is kept to measure** when all of them are references). Once the type has learned versions and nothing is left to label, the step is **Choose a current version** while none is current (**Open Models** opens Models > Versions, to compare them and make one current) and **Up to date** once one is (with **Open Data** as the primary button, to add images); **Open Models** uses the cube of the sidebar and the bottom bar. Every screen counts the progress the same
 way, labeled images out of all the images ("59 of 128 labeled (46%)": Overview, Label, Data and the task tables). The sentence of the next step speaks of a class, of boxes or of regions, by annotation type. In Settings, the classes of a segmentation project are introduced without a "normal" class (the rest of the image is background), and when some images are kept to measure the table says that its Images column leaves them out.
 
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
