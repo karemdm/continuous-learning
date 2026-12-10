@@ -386,6 +386,7 @@
   "ui.data.remove.body.one": "A imagem sairá do projeto \"{name}\".",
   "ui.data.remove.body.other": "{count} imagens sairão do projeto \"{name}\".",
   "ui.data.remove.keep": "Os arquivos continuam no armazenamento do workspace, então nada é apagado do disco e outros projetos que usam as mesmas imagens continuam com elas.",
+  "ui.data.remove.labels": "Qualquer rótulo que essas imagens tenham neste projeto é apagado junto com elas. Isso não pode ser desfeito.",
   "ui.data.remove.confirm": "Remover do projeto",
   "ui.data.remove.done.one": "{count} imagem removida do projeto.",
   "ui.data.remove.done.other": "{count} imagens removidas do projeto.",
