@@ -9,6 +9,7 @@ from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.region_baseline import baseline_summary
 from continuous_learning.ml.segmentation.state import SegmentRun
+from continuous_learning.ml.versions.card_warnings import warning_fields
 
 MASK_RULE = (
     "likely: mask score, threshold calibrated on the validation masks and the support masks scored "
@@ -107,7 +108,7 @@ def segment_card(run: SegmentRun) -> JsonObject:
             "device": choice.device,
             "seconds": round(time.monotonic() - run.started, 2),
         },
-        "warnings": len(run.outcome.warnings),
+        **warning_fields(run.outcome.warnings),
         **inherited,
     }
 

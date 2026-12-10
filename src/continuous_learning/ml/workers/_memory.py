@@ -216,14 +216,21 @@ class Batches:
         """
         return {"size": self.size, "edge": self.edge}
 
-    def restore(self, state: dict[str, int]) -> None:
+    def restore(self, state: dict[str, int], session: Any = None) -> None:
         """Put back a copy made with ``state``: a training that resumes keeps the batch it had halved to.
+
+        The warning of the halving went with the worker that stopped, so a smaller batch is said again: the
+        card of the version keeps the batch the training ended with.
 
         Args:
             state: the copy (a missing value keeps the current one).
+            session: the protocol session, for the ``batch_reduced`` warning; None says nothing.
         """
         self.size = max(1, min(self.asked, int(state.get("size", self.size))))
         self.edge = int(state.get("edge", self.edge))
+        if session is not None and self.size < self.asked:
+            message = f"resumed with {self.size} images per batch"
+            session.warning(WARNING, message, {"batch_size": self.size, "asked": self.asked})
 
     def progress(self, epoch: int, epochs: int) -> tuple[int, int]:
         """Count the batches done and in all, in batches of the asked size (a halving never moves it back).

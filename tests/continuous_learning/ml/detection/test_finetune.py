@@ -18,7 +18,7 @@ from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
 from continuous_learning.ml.versions.models import list_cards, write_card
 from continuous_learning.ml.versions.promote import make_current
-from continuous_learning.ml.versions.versions import list_runs, write_current
+from continuous_learning.ml.versions.versions import list_runs, run_summary, write_current
 
 WAIT = 60
 
@@ -134,3 +134,18 @@ def test_a_version_of_the_memory_family_is_not_run_again(train_kit):
     write_current(project, "classification", 5)
     with pytest.raises(ModelNotFound):
         predict(train_kit)
+
+
+def test_a_batch_halved_to_fit_is_kept_on_the_card_and_the_run_gives_the_batch_used(train_kit):
+    train_kit.populate(per_class=8, teach=6, references=0)
+    done = train_kit.scheduler.wait(
+        train(train_kit, params={"epochs": 2, "batch_size": 8, "fits": 2}).id, WAIT
+    )
+    assert done.state == "done", (done.error_code, done.error_params)
+    project = train_kit.images.projects.path_of(train_kit.pid)
+    card = list_cards(project)[0]
+    assert card["params"]["batch_size"] == 8 and card["warnings"] == 2  # 8, then 4, then 2
+    assert card["warned"] == [{"code": "batch_reduced", "params": {"batch_size": 2, "asked": 8}, "count": 2}]
+    row = run_summary(list_runs(project)[0], {card["number"]: card})
+    assert row["params"]["batch_size"] == 8 and row["params_used"] == {"batch_size": 2}
+    assert row["warned"] == card["warned"]

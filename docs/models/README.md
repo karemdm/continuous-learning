@@ -565,7 +565,9 @@ writes `warning{batch_reduced}` (`batch_size`, `asked`); a batch of one image th
 A batch can also fit only just: the allocator reaches the cap, frees its cache and tries again, many times a step,
 and the training runs several times slower until a larger image finally does not fit. After two steps in a row
 that needed such a retry (`num_alloc_retries`), the worker halves the batch in the same way, keeps the loss of the
-step and repeats nothing; one retry alone changes nothing.
+step and repeats nothing; one retry alone changes nothing. The card of the version keeps the warning (`warned`,
+[ARCHITECTURE 4.2](../ARCHITECTURE.md#42-model-card-modeljson-immutable-after-creation)), so Runs and Versions show the
+batch used next to the one asked, and a training that resumes with a batch it had halved writes the warning again.
 
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.

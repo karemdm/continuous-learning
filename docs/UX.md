@@ -1016,9 +1016,11 @@ of boxes), **Reference measure** (value, 95% interval and n, or "Not enough data
 images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
 rebuilt run) and **Origin** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
-the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the examples per class, the head
-and backbone of a learning from examples, the per-epoch chart only for a training with a history, the split
-and the parameters; a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
+the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the warnings its version kept,
+one muted line each ("A batch of 4 images was too large: the training went on with 2 images per batch."), the
+examples per class, the head and backbone of a learning from examples, the per-epoch chart only for a training with a
+history, the split and the parameters, where a value the training changed follows the one asked ("Batch size 4 (2
+used)"); a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
 failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
 The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
 Examples, Started and Origin columns are left to the card. On a phone each run is a card that opens in place.
@@ -1063,8 +1065,9 @@ with a 2 px `--brand` rule at the left, and no empty block. The class chips of a
 chips (gap 4 px by 8 px, `nowrap` inside a chip, a long name is cut with an ellipsis), so no Models tab scrolls the page
 sideways at 375 px, even with 11 or more classes. A row opens the **card** of the version: what it
 measured (macro-F1, accuracy and balanced accuracy, each with its interval and n), what it learned from (examples per
-class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the charts of its training and the
-parameters used. No card shows how long a learning took or how big its weights are: those depend on the computer. The actions of the card:
+class, the split, the best epoch and the suggestions it made as Likely and Uncertain), the warnings it kept while it
+learned (one muted line each, as in Runs; none for a version made before they were kept), the charts of its training and
+the parameters used, with the value used next to the one asked when the training changed it. No card shows how long a learning took or how big its weights are: those depend on the computer. The actions of the card:
 
 - **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the

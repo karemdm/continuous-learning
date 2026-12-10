@@ -51,14 +51,53 @@ function paramText(value) {
 }
 
 /**
- * List the parameters a run used with the names of the form.
- * @param {Object} run - the run.
+ * Write a parameter as it was asked and, when the training used another value, that value next to it.
+ * @param {*} value - the value asked.
+ * @param {*} used - the value used (`params_used` of the run or of the card), or undefined.
+ * @returns {string} for example "4", or "4 (2 used)" when a batch was halved.
+ */
+function usedText(value, used) {
+  return used === undefined || used === value ? paramText(value) : t("ui.models.param.used", { value: paramText(value), used: paramText(used) });
+}
+
+/**
+ * List the parameters a run used with the names of the form: the values asked, with the value the training used
+ * instead where it changed one (a batch halved to fit, `params_used`).
+ * @param {Object} run - the run or the version card (`params`, `params_used`).
  * @param {Object|undefined} family - its family (for the names).
  * @returns {Array<[string, string]>} name and value of each parameter.
  */
 export function paramRows(run, family) {
   const props = family?.params?.properties ?? {};
-  return Object.entries(run.params ?? {}).map(([name, value]) => [localized(props[name]?.["x-label"]) || name, paramText(value)]);
+  const used = run.params_used ?? {};
+  return Object.entries(run.params ?? {}).map(([name, value]) => [localized(props[name]?.["x-label"]) || name, usedText(value, used[name])]);
+}
+
+/** The words of each warning a version keeps (`warned` of its card, `ml/versions/card_warnings.py`). */
+const WARNING_TEXT = {
+  batch_reduced: (params) => t("ui.models.warning.batch_reduced", { asked: formatNumber(params.asked ?? 0), count: Number(params.batch_size ?? 0) }),
+  bad_image: (_, count) => t("ui.models.warning.bad_image", { count }),
+  warm_start_skipped: (params) => t(params.reason === "classes" ? "ui.models.warning.warm_start_classes" : "ui.models.warning.warm_start_unreadable"),
+  bank_sampled: (params) => t("ui.models.warning.bank_sampled", { kept: formatNumber(params.kept ?? 0), patches: formatNumber(params.patches ?? 0) }),
+};
+
+/**
+ * Say in words the warnings a version kept while it learned; a code without words here is left out.
+ * @param {Array<{code: string, params: Object, count: number}>|undefined} warned - `warned` of a card or of a run
+ *   (empty for a version made before the warnings were kept).
+ * @returns {Array<string>} one sentence per warning.
+ */
+export function warningTexts(warned) {
+  return (warned ?? []).filter((item) => WARNING_TEXT[item.code]).map((item) => WARNING_TEXT[item.code](item.params ?? {}, item.count ?? 1));
+}
+
+/**
+ * Make the notes of the warnings a version kept: one muted line each, like the other notes of a card.
+ * @param {Array<Object>|undefined} warned - `warned` of a card or of a run.
+ * @returns {Array<HTMLElement>} the lines (none without warnings).
+ */
+export function warningNotes(warned) {
+  return warningTexts(warned).map((text) => el("p", { class: "muted run-warning", text }));
 }
 
 /**
@@ -173,7 +212,7 @@ function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasMo
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const rows = paramRows(run, family);
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, steps, line, facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, steps, line, ...warningNotes(run.warned), facts, params);
 }
 
 /**
@@ -212,5 +251,5 @@ export function drawRunDetail(run, options) {
   const rows = paramRows(run, family);
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, tiles, drawCurves(run, best, view), facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, tiles, drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
 }

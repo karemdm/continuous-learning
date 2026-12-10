@@ -267,6 +267,8 @@ def test_an_unreadable_image_is_a_warning_and_a_reference_without_answer_is_coun
     assert done.state == "done", (done.error_code, done.error_params)
     card = list_cards(kit.project_dir)[0]
     assert card["warnings"] == 1 and card["measure"]["without_answer"] == 1
+    # the card keeps the warning in words for the person, without the id of the image
+    assert card["warned"] == [{"code": "bad_image", "params": {}, "count": 1}]
     assert card["measure"]["status"] == "not_enough_data"  # a single reference image: below the floor
 
 

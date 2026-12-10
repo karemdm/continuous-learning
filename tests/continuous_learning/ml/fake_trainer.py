@@ -3,7 +3,9 @@
 It runs through ``run.py`` like the real one. "Training" keeps the mean colour of each class (an 8 x 8
 thumbnail); a score is the softmax of minus the distance to each mean. It writes the same files: the
 ``weights/model.pt`` (here a NumPy file), ``validation.npy`` / ``scores.npy`` with their ids. ``params``
-knobs of the tests: ``delay_ms`` (pause per epoch, to cancel), ``fail`` (raise during the training).
+knobs of the tests: ``delay_ms`` (pause per epoch, to cancel), ``fail`` (raise during the training),
+``fits`` (the most images per batch that fit: a larger ``batch_size`` is halved with a ``batch_reduced``
+warning, as ``_memory.Batches`` does).
 """
 
 import json
@@ -59,6 +61,7 @@ class Family:
         labels = np.array([self.classes.index(item["label"]) for item in train])
         means = np.stack([rows[labels == index].mean(axis=0) for index in range(len(self.classes))])
         epochs = int(self.params.get("epochs", 2))
+        self.halve(session)
         history = []
         for epoch in range(1, epochs + 1):
             if session.cancelled():
@@ -87,6 +90,13 @@ class Family:
             "torch": "fake",
             "timm": "fake",
         }
+
+    def halve(self, session):
+        asked = size = int(self.params.get("batch_size", 16))
+        fits = int(self.params.get("fits", 0))
+        while fits and size > max(1, fits):
+            size = max(1, size // 2)
+            session.warning("batch_reduced", f"{size} images per batch", {"batch_size": size, "asked": asked})
 
     def load(self):
         with Path(self.inputs["weights"]).open("rb") as handle:

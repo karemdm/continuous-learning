@@ -891,10 +891,10 @@ resumes after a restart (5.1) asks for the same images and keeps the files it ha
 whose run is rebuilt from its card on the first `GET .../runs`, key `m<N>` when the card has no job), `state`, `step`,
 `support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with `interrupted`, its
 `finished` being the last time its job was written; a run whose job resumes (5.1) stays `running`: the job keeps its id,
-so it writes the same log, keeps its `seq` and replaces the epochs it logs again. The measure and
-the suggestions of a run are read from the card of its version, never copied. `GET .../runs?limit=&before=` pages by
-`seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its history, and the cards carry `run`
-(`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
+so it writes the same log, keeps its `seq` and replaces the epochs it logs again. The measure, the
+suggestions and the warnings (`warned`, `params_used`, 4.2) of a run are read from the card of its version, never copied.
+`GET .../runs?limit=&before=` pages by `seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its
+history, and the cards carry `run` (`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
 one run.
 
 A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/core/delete.py`): its folder goes (card,
@@ -929,9 +929,20 @@ lambda are chosen by cross-validation **on the support**, never on the check set
   "env": {"package": "0.4.0", "python": "3.12.4", "numpy": "2.1.0", "torch": "2.9.0", "device": "cuda:0"},
   "counts": {"classes": 4, "support": 62, "per_class": {"1": 20, "2": 15}},
   "metrics": {"snapshot": "s2", "primary": "macro_f1", "value": 0.81, "ci95": [0.72, 0.89], "n_check": 24},
+  "warnings": 1, "warned": [{"code": "batch_reduced", "params": {"batch_size": 2, "asked": 4}, "count": 1}],
   "licences": ["Apache-2.0"], "status": "candidate"
 }
 ```
+
+`warnings` counts the `warning` lines (6) of the worker of a training: a fine-tuning of classes, boxes or regions,
+and every family of boxes, polygons and masks. `warned` (`ml/versions/card_warnings.py`) keeps the ones meant for the
+person, one entry per code with the parameters of its last line and the number of different lines: `batch_reduced`
+(`batch_size`, `asked`), `warm_start_skipped` (`reason`), `bank_sampled` (`kept`, `patches`) and `bad_image` (counted
+once per image, without its id). A value is a number, a boolean or a short word, never a path, a message or a secret.
+A card made before `warned` existed has the count alone, and the API reads it as no warning kept. `params` stay what
+the person asked; `GET .../models`, `GET .../models/{n}` and the runs add `warned` and `params_used`, the values the
+worker used instead (the batch of `batch_reduced`). A training that resumes with a batch it had halved says so again,
+so the card keeps it.
 
 `status`: `candidate -> current -> archived`, `candidate -> rejected`. Artefacts: `examples` (kB to MB), `finetune`
 (+ `weights/`), `bank` (the patch bank of the anomaly type, with its score maps). Same card for all; the registry does not care about the family. The card of
@@ -1155,7 +1166,7 @@ and `ml/core/protocol.py` validates each one on the server side:
 |---|---|---|
 | `hello` | `protocol`, `pid`, `device` (required); `python`, `threads`, `family`, `family_version`, `worker_sha256` | first line (only an `error` or a `heartbeat` may come before it); a mismatch is `worker_protocol_mismatch` |
 | `log` | `message` | informative |
-| `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`) |
+| `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`, `batch_reduced`); the card of a training keeps the ones meant for the person (4.2) |
 | `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes) |
 | `heartbeat` | none | every `spec.heartbeat_interval` seconds (30 s), from a thread of the session, from the start of the worker until its final line |
 | `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |

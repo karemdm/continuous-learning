@@ -8,6 +8,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.versions.models import write_card
+from continuous_learning.ml.versions.versions import write_run
 from continuous_learning.projects.project_models import ANOMALY
 
 WAIT = 60
@@ -367,3 +368,34 @@ def test_the_state_of_boxes_says_whether_boxes_can_be_derived_and_a_derived_card
     assert listed[0]["stale"] is False and listed[0]["source"]["model"] == 1
     write_card(state.projects.path_of(pid), 3, region_card)
     assert client.get(url).json()["models"][0]["stale"] is True
+
+
+def test_a_version_and_its_run_show_the_warnings_kept_and_an_old_card_reads_without_them(client):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "W"}).json()["id"]
+    project_dir = state.projects.path_of(pid)
+    base = f"/api/projects/{pid}{TYPE}"
+    common = {
+        "type": "classification",
+        "family": "cls-finetune-timm",
+        "approach": "finetune",
+        "variant": "tiny",
+        "params": {"batch_size": 4, "epochs": 3},
+        "support": {"n": 6, "per_class": {}},
+    }
+    write_card(project_dir, 1, {**common, "job": "j1", "warnings": 1})  # made before the warnings were kept
+    warned = [{"code": "batch_reduced", "params": {"batch_size": 2, "asked": 4}, "count": 1}]
+    write_card(project_dir, 2, {**common, "job": "j2", "warnings": 1, "warned": warned})
+    run = {"type": "classification", "kind": "finetune", "seq": 1, "state": "done", "model": 2, "history": []}
+    write_run(project_dir, "j2", {**run, "params": common["params"]})
+    new = client.get(f"{base}/models/2").json()
+    assert new["warned"] == warned and new["params_used"] == {"batch_size": 2}
+    assert new["params"]["batch_size"] == 4  # the card keeps what was asked
+    old = client.get(f"{base}/models/1").json()
+    assert old["warnings"] == 1 and old["warned"] == [] and old["params_used"] == {}
+    listed = {item["number"]: item for item in client.get(f"{base}/models").json()["models"]}
+    assert listed[2]["warned"] == warned and listed[1]["warned"] == [] and listed[1]["params_used"] == {}
+    one = client.get(f"{base}/runs/j2").json()
+    assert one["warned"] == warned and one["params_used"] == {"batch_size": 2}
+    rows = {row["job"]: row for row in client.get(f"{base}/runs").json()["runs"]}
+    assert rows["j2"]["params_used"] == {"batch_size": 2} and rows["j1"]["warned"] == []  # j1 rebuilt

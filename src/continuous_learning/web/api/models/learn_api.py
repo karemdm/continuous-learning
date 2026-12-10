@@ -27,6 +27,7 @@ from continuous_learning.ml.learning.memory_family import memory_family
 from continuous_learning.ml.learning.state import LearnState, learn_state
 from continuous_learning.ml.segmentation.derived import is_stale
 from continuous_learning.ml.segmentation.state import segment_learn_state
+from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import list_cards, read_support
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
@@ -174,7 +175,8 @@ def models(
     Returns:
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
         ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again;
-        ``stale``: a version that derives boxes follows an older region version), the
+        ``stale``: a version that derives boxes follows an older region version; ``warned`` and
+        ``params_used``: the warnings it kept and the parameters they changed, ``card_warnings``), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
         the number of the current version, if one was chosen. For a type of boxes the examples per class are
         boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
@@ -231,6 +233,7 @@ def models(
                 "needs_reinstall": card.get("family") in reinstall,
                 "source_stale": is_stale(project_dir, card, DETECTION in project_types),
                 "stale": derived.stale(project_dir, families, card),
+                **shown_warnings(card),
             }
         )
     return ModelsOut(
