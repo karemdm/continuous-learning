@@ -555,6 +555,10 @@ batch that does not fit fails at once instead of spilling into system memory, wh
 times slower. The worker then halves `batch_size` for the rest of the training, accumulates the gradients of twice
 as many batches where the family accumulates (the images per optimiser step stay the same), repeats the batch and
 writes `warning{batch_reduced}` (`batch_size`, `asked`); a batch of one image that does not fit still fails the job.
+A batch can also fit only just: the allocator reaches the cap, frees its cache and tries again, many times a step,
+and the training runs several times slower until a larger image finally does not fit. After two steps in a row
+that needed such a retry (`num_alloc_retries`), the worker halves the batch in the same way, keeps the loss of the
+step and repeats nothing; one retry alone changes nothing.
 
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.

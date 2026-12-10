@@ -3,7 +3,33 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.ml.workers import _memory
-from continuous_learning.ml.workers._memory import MARGIN_BYTES, WARNING, Batches, cap, is_out_of_memory
+from continuous_learning.ml.workers._memory import (
+    EDGE_STEPS,
+    MARGIN_BYTES,
+    WARNING,
+    Batches,
+    cap,
+    is_out_of_memory,
+    retries,
+)
+
+
+class Allocator:
+    """Stands for the retry counter of the CUDA caching allocator (``num_alloc_retries``)."""
+
+    def __init__(self) -> None:
+        self.retries = 0
+
+    def count(self, device: str) -> int:
+        return self.retries
+
+
+@pytest.fixture(autouse=True)
+def allocator(monkeypatch) -> Allocator:
+    """No torch in the tests: the retries of the allocator are counted by hand."""
+    counter = Allocator()
+    monkeypatch.setattr(_memory, "retries", counter.count)
+    return counter
 
 
 class OutOfMemoryError(RuntimeError):
@@ -96,6 +122,62 @@ def test_a_batch_of_one_that_does_not_fit_still_fails(monkeypatch):
     with pytest.raises(OutOfMemoryError):
         epoch(batches, Engine(fits=0), Recorder(), 4)
     assert batches.size == 1
+
+
+class Tight:
+    """An engine whose steps above ``easy`` images fit only after the allocator freed its cache, retrying."""
+
+    def __init__(self, allocator: Allocator, easy: int) -> None:
+        self.allocator, self.easy = allocator, easy
+        self.accumulate = 1
+        self.sizes: list[int] = []
+
+    def train_step(self, rows: list[int]) -> float:
+        self.sizes.append(len(rows))
+        if len(rows) > self.easy:
+            self.allocator.retries += 25
+        return float(len(rows))
+
+
+def test_steps_that_fit_only_after_retries_of_the_allocator_halve_the_batch_and_keep_their_loss(
+    monkeypatch, allocator
+):
+    monkeypatch.setattr(_memory, "release", lambda device: None)
+    batches, session = Batches(4, "cuda:0"), Recorder()
+    engine = Tight(allocator, easy=2)
+    losses, seen = epoch(batches, engine, session, 16)
+    assert EDGE_STEPS == 2
+    assert engine.sizes == [4, 4, 2, 2, 2, 2] and losses == [4.0, 4.0, 2.0, 2.0, 2.0, 2.0]
+    assert seen[:3] == [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]  # nothing comes again
+    assert batches.size == 2 and engine.accumulate == 2
+    assert session.warnings == [(WARNING, {"batch_size": 2, "asked": 4})]
+
+
+def test_one_step_that_needed_a_retry_alone_changes_nothing(allocator):
+    batches, session = Batches(4, "cuda:0"), Recorder()
+    engine = Engine(fits=8)
+    for number, rows in enumerate(batches.of(list(range(16)))):
+        if number % 2 == 0:  # every other step, as the first step after a validation can
+            allocator.retries += 1
+        batches.train(engine, session, list(rows))
+    assert engine.sizes == [4, 4, 4, 4] and batches.size == 4 and session.warnings == []
+
+
+def test_a_batch_of_one_at_the_edge_of_the_memory_goes_on(allocator):
+    batches, session = Batches(1, "cuda:0"), Recorder()
+    losses, _ = epoch(batches, Tight(allocator, easy=0), session, 4)
+    assert losses == [1.0] * 4 and batches.size == 1 and session.warnings == []
+
+
+def test_the_retries_are_read_on_the_device_and_are_none_elsewhere(monkeypatch):
+    monkeypatch.undo()
+    stats = {1: {"num_alloc_retries": 7}, 0: {}}
+    cuda = SimpleNamespace(memory_stats=lambda index: stats[index], current_device=lambda: 0)
+    index_of = {"cuda:1": 1, "cuda": None}
+    fake = SimpleNamespace(cuda=cuda, device=lambda name: SimpleNamespace(index=index_of[name]))
+    monkeypatch.setattr(_memory.importlib, "import_module", lambda name: fake)
+    assert retries("cuda:1") == 7 and retries("cuda") == 0
+    assert retries("cpu") == 0 and retries("mps") == 0
 
 
 def broken(rows: list[int]) -> float:
