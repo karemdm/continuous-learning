@@ -17,7 +17,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.catalog.weights import ensure_weights, is_cached
 from continuous_learning.ml.core.runner import Limits
-from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.segmentation.sam import build_spec, choose, submit_encode
 from continuous_learning.ml.segmentation.sam_cache import SamCache
 from continuous_learning.projects.projects import Projects
@@ -66,11 +66,11 @@ def encode(stack, **options):
 
 
 def test_the_job_encodes_only_what_is_not_cached_and_a_second_run_is_all_hits(stack, tmp_path, make_image):
-    scheduler, images, _, _, project = stack
+    scheduler, images, _, devices, project = stack
     add_images(images, project, tmp_path / "src", make_image, 3)
     done = encode(stack)
     assert done.state == "done", (done.error_code, done.error_params)
-    assert (done.kind, done.lane) == ("ml_sam_encode", "cpu")
+    assert (done.kind, done.lane) == ("ml_sam_encode", best_device(devices.get()))
     result = done.result
     assert (result["images"], result["hits"], result["missing"], result["encoded"]) == (3, 0, 3, 3)
     cache = SamCache(scheduler.workspace.root, "sam21", "tiny")

@@ -379,8 +379,8 @@ def test_the_anomaly_learn_runs_at_the_size_asked_for_and_refuses_one_the_family
     assert asked.status_code == 202, asked.json()
     assert asked.json()["params"]["resolution"] == "224"
     poll(client, asked.json()["id"])
-    default = client.post(url, json={"component": "fakenet"})
-    assert default.json()["params"]["resolution"] == "448"
+    default = client.post(url, json={"component": "fakenet", "device": "cpu"})
+    assert default.json()["params"]["resolution"] == "448"  # the default of the CPU; 672 on CUDA
     poll(client, default.json()["id"])
 
 

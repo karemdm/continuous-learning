@@ -23,7 +23,7 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
 from continuous_learning.ml.embeddings.ranking import AT_RANDOM, BLOCK, REASONS, VARIETY, draws_of
-from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.learning import learn as learn_module
 from continuous_learning.ml.learning.learn import (
     FAMILY_ID,
@@ -257,7 +257,7 @@ def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows
         component_id="fakenet",
         limits=FAST,
     )
-    assert job.kind == "ml_embed" and job.lane == "cpu"
+    assert job.kind == "ml_embed" and job.lane == best_device(stack.devices.get())
     embedded = stack.scheduler.wait(job.id, WAIT)
     assert embedded.state == "done" and embedded.result["embedded"] == 12
     follow = stack.scheduler.wait(embedded.result["next_job"], WAIT)
