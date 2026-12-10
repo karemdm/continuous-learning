@@ -4,12 +4,36 @@ import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.core.review_counts import reviewable_images
-from continuous_learning.ml.detection.box_levels import LEVEL_RULE
 from continuous_learning.ml.detection.card import licences_of
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.region_baseline import baseline_summary
 from continuous_learning.ml.segmentation.state import SegmentRun
+
+MASK_RULE = (
+    "likely: mask score, threshold calibrated on the validation masks and the support masks scored "
+    "leaving each image out, on images marked complete or classes marked absent (Wilson lower bound of the "
+    "share of right masks, a mask being right when it matches a reference mask at an overlap of 0.5; "
+    "box_levels.score_calibration)"
+)
+REGION_RULE = (
+    "likely: region score, threshold calibrated on the validation regions and the support regions scored "
+    "leaving each image out, on images marked complete or classes marked absent (Wilson lower bound of the "
+    "share of right regions, one region per class and image, right when its overlap with the reference "
+    "pixels of the class is at least 0.5; box_levels.score_calibration)"
+)
+
+
+def level_rule(output: str) -> str:
+    """Give the text of the rule of Likely for the output of a version.
+
+    Args:
+        output: ``instance_masks`` or ``region_probs``.
+
+    Returns:
+        What one calibrated outcome is: a mask for instance masks, a region of a class for regions.
+    """
+    return REGION_RULE if output == "region_probs" else MASK_RULE
 
 
 def segment_card(run: SegmentRun) -> JsonObject:
@@ -59,7 +83,7 @@ def segment_card(run: SegmentRun) -> JsonObject:
         "levels": {
             "likely_from": finite_or_none(run.threshold),
             "likely": run.calibration,
-            "rule": LEVEL_RULE,
+            "rule": level_rule(reading.output),
         },
         "suggested": {
             "n": reviewable_images(run.answers, run.entries, "masks"),
