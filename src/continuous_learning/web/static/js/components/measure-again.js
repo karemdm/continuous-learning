@@ -31,6 +31,7 @@ export async function measureAgain({ base, number, host, signal }) {
   let job = null;
   const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel"), onclick: async () => {
     cancel.disabled = true;
+    cancel.textContent = t("ui.evaluate.box.measure_cancelling");
     try {
       await api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true });
     } catch (cause) {

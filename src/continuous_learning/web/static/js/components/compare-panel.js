@@ -351,12 +351,12 @@ function drawVerdict(result, families, cards, classes, projectId = "") {
  * @param {Function|null} onCancel - called when Cancel is pressed (no button without it).
  * @returns {HTMLElement} the working strip.
  */
-function workingStrip(job, onCancel) {
+function workingStrip(job, onCancel, cancelling = false) {
   const total = job?.progress?.total ?? 0;
   const done = Math.min(job?.progress?.done ?? 0, total);
   const text = total > 0 ? t("ui.models.compare.working_class", { i: formatNumber(Math.min(done + 1, total)), n: formatNumber(total) }) : t("ui.models.compare.working");
   const bar = total > 0 ? el("progress", { class: "compare-progress", max: String(total), value: String(done), "aria-hidden": "true" }) : null;
-  const cancel = onCancel ? el("button", { type: "button", class: "btn btn-secondary", onclick: onCancel, text: t("ui.models.compare.cancel") }) : null;
+  const cancel = onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: cancelling, onclick: onCancel, text: t(cancelling ? "ui.models.compare.cancelling" : "ui.models.compare.cancel") }) : null;
   return el("div", { class: "compare-strip compare-strip-working", "aria-busy": "true" }, icon("hourglass"), el("div", { class: "compare-strip-text" }, el("span", { role: "status", text }), bar), cancel);
 }
 
@@ -456,13 +456,16 @@ export function createComparePanel(ctx) {
    */
   async function followCompare(job, mine) {
     following = new AbortController();
+    let cancelling = false;  // the cancel was asked for: the strip says so until the job ends
     const cancel = () => {
+      cancelling = true;
+      result.replaceChildren(workingStrip(job, cancel, true));
       quietly(api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true }));
     };
     result.replaceChildren(workingStrip(job, cancel));
     const ended = await pollJob(job.id, (update) => {
       if (mine === token && !FINISHED_STATES.includes(update.state)) {
-        result.replaceChildren(workingStrip(update, cancel));
+        result.replaceChildren(workingStrip(update, cancel, cancelling));
       }
     }, following.signal);
     if (ended === null || mine !== token) {

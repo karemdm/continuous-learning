@@ -36,6 +36,18 @@ function link(href, text) {
 }
 
 /**
+ * Say at once that the cancel was asked for; the job takes a moment to stop.
+ * @param {HTMLElement} text - the status line of the dialog.
+ * @param {HTMLProgressElement} bar - the progress bar, made indeterminate.
+ * @param {Object} dialog - the open dialog, whose button says it too.
+ */
+function showCancelling(text, bar, dialog) {
+  text.textContent = t("ui.example.progress.cancelling");
+  bar.removeAttribute("value");
+  dialog.element.querySelector(".dialog-foot .btn").textContent = t("ui.example.progress.cancelling");
+}
+
+/**
  * Show the progress of the download and let the person cancel it.
  * @param {Object} example - the example.
  * @param {string} jobId - the download job.
@@ -49,11 +61,13 @@ function followDownload(example, jobId) {
     const text = el("p", { role: "status", text: t("ui.example.progress.queued") });
     const bar = el("progress", { class: "import-bar", max: "100" });
     let finished = false;
+    let cancelling = false;
+    let ended = () => undefined;  // set below: resolves when the job has ended, so the Cancel button stays disabled
     const cancel = () => quietly(api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true }));
     const dialog = openDialog({
       title: t("ui.example.progress.title"),
       body: el("div", { class: "form", "data-example-progress": "" }, text, bar),
-      actions: [{ label: t("ui.example.progress.cancel"), kind: "secondary", onClick: () => { cancel(); return false; } }],
+      actions: [{ label: t("ui.example.progress.cancel"), kind: "secondary", onClick: () => { cancel(); cancelling = true; showCancelling(text, bar, dialog); return new Promise((done) => { ended = () => done(false); }); } }],
       closeButton: false,
       onClose: () => {
         if (!finished) {
@@ -67,7 +81,7 @@ function followDownload(example, jobId) {
       jobId,
       (job) => {
         const { done, total } = job.progress;
-        if (job.state === "running" && total > 0) {
+        if (job.state === "running" && total > 0 && !cancelling) {
           bar.value = Math.round((done / total) * 100);
           text.textContent = t("ui.example.progress.text", { name, percent: formatPercent(done / total) });
         }
@@ -76,6 +90,7 @@ function followDownload(example, jobId) {
     )
       .then((job) => {
         finished = true;
+        ended();
         dialog.close();
         if (job === null) {
           return resolve(false);
