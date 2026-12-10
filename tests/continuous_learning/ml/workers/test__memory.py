@@ -233,3 +233,15 @@ def test_a_training_that_resumes_keeps_the_batch_it_had_halved_to():
     assert (again.size, again.edge, again.asked) == (2, 1, 8)
     again.restore({"size": 99})  # never more than asked
     assert again.size == 8 and again.edge == 1
+
+
+def test_a_training_that_resumes_with_a_halved_batch_says_it_again():
+    session = Recorder()
+    again = Batches(8, "cpu")
+    # the warning of the halving left with the worker that stopped
+    again.restore({"size": 2, "edge": 0}, session)
+    assert session.warnings == [(WARNING, {"batch_size": 2, "asked": 8})]
+    whole = Batches(8, "cpu")
+    whole.restore({"size": 8}, session)
+    whole.restore({"size": 2})  # no session: nothing to say
+    assert len(session.warnings) == 1

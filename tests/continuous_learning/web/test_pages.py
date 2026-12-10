@@ -5452,3 +5452,29 @@ def test_a_version_that_follows_an_anomaly_version_says_so():
             (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         )
         assert "{model}" in words["ui.models.versions.follows_anomaly"]
+
+
+def test_a_version_and_a_run_show_the_warnings_kept_and_the_batch_used():
+    """The cards say the warnings of a version in words, and the parameters the batch used (#1111)."""
+    detail = read_static("js", "components", "run-detail.js")
+    assert "const used = run.params_used ?? {};" in detail and '"ui.models.param.used"' in detail
+    assert detail.count("...warningNotes(run.warned)") == 2  # the run cards of Train
+    assert "...warningNotes(card.warned)" in read_static("js", "components", "version-card.js")
+    assert "...warningNotes(run.warned)" in read_static("js", "components", "run-list.js")
+
+
+@needs_node
+def test_the_warnings_kept_are_said_in_words_and_the_batch_used_is_next_to_the_asked_one():
+    expression = (
+        "[paramRows({params: {batch_size: 4, epochs: 3}, params_used: {batch_size: 2}}, undefined),"
+        " paramRows({params: {batch_size: 4}}, undefined),"
+        " warningTexts([{code: 'batch_reduced', params: {batch_size: 2, asked: 4}, count: 1},"
+        " {code: 'bad_image', params: {}, count: 3}, {code: 'not_for_people', params: {}, count: 1}]),"
+        " warningTexts(undefined)]"
+    )
+    used, asked, texts, none = node_json(
+        ("components", "run-detail.js"), "paramRows, warningTexts", expression
+    )
+    assert used[0][0] == "batch_size" and used[0][1].startswith("ui.models.param.used")
+    assert used[1] == ["epochs", "3"] and asked == [["batch_size", "4"]]
+    assert len(texts) == 2 and texts[0].startswith("ui.models.warning.batch_reduced") and none == []

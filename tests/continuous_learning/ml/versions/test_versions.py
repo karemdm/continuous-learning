@@ -18,6 +18,7 @@ from continuous_learning.ml.versions.versions import (
     record_reference_look,
     run_of,
     run_path,
+    run_summary,
     runs_page,
     started_before,
     suggesting_version,
@@ -191,3 +192,16 @@ def test_rows_carry_what_the_version_measured_and_pages_follow_the_run_numbers(t
     assert [row["seq"] for row in rest] == [3, 2, 1] and end is None
     assert rest[0]["model_exists"] is False and rest[0]["measure"] is None
     assert run_of(runs)[5] == {"job": "j5", "seq": 5} and best_of([]) is None
+
+
+def test_a_row_gives_the_warnings_of_its_version_and_the_batch_it_used(tmp_path):
+    run = {"type": "classification", "seq": 1, "state": "done", "model": 2, "params": {"batch_size": 4}}
+    warned = [{"code": "batch_reduced", "params": {"batch_size": 2, "asked": 4}, "count": 1}]
+    cards = {2: {"params": {"batch_size": 4}, "warnings": 1, "warned": warned}}
+    row = run_summary(run, cards)
+    assert row["warned"] == warned and row["params_used"] == {"batch_size": 2}
+    assert row["params"] == {"batch_size": 4}  # what was asked stays the record of the choice
+    old = run_summary(run, {2: {"params": {"batch_size": 4}, "warnings": 1}})  # a card made before #1111
+    assert old["warned"] == [] and old["params_used"] == {}
+    none = run_summary({**run, "state": "cancelled", "model": None}, cards)
+    assert none["warned"] == [] and none["params_used"] == {}

@@ -171,7 +171,8 @@ class Resumable:
         """Read the checkpoint and put the training back as it was at the end of that epoch.
 
         Args:
-            session: the protocol session, for the log.
+            session: the protocol session, for the log (and the ``batch_reduced`` warning of a batch halved
+                before the stop, ``_memory.Batches.restore``).
 
         Returns:
             The state: ``epoch`` (the last one done, 0 when there is nothing to resume from), ``over``,
@@ -204,7 +205,7 @@ class Resumable:
             for name, value in state.get("counts", {}).items():
                 setattr(self.engine, name, int(value))
         if self.batches is not None:
-            self.batches.restore(state.get("batches") or {})
+            self.batches.restore(state.get("batches") or {}, session)
         set_rng_state(state["rng"])
         best = state.get("best")
         state["best"] = None if best is None else (float(best[0]), int(best[1]), state.get("best_state"))

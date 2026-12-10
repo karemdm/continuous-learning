@@ -12,6 +12,7 @@ from continuous_learning.ml.detection.state import (
     found_checks,
 )
 from continuous_learning.ml.embeddings.heads import finite_or_none
+from continuous_learning.ml.versions.card_warnings import warning_fields
 
 
 def licences_of(family: Family) -> tuple[list[str], bool]:
@@ -94,7 +95,7 @@ def detect_card(run: DetectRun) -> JsonObject:
             "device": choice.device,
             "seconds": round(time.monotonic() - run.started, 2),
         },
-        "warnings": len(run.outcome.warnings),
+        **warning_fields(run.outcome.warnings),
         "licences": licences,
         "research_only": research_only,
     }

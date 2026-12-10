@@ -26,6 +26,7 @@ from continuous_learning.ml.detection.finetune import submit_predict, submit_tra
 from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.segmentation import measuring, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
+from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.model_export import submit_model_export
 from continuous_learning.ml.versions.models import list_cards, version_card
 from continuous_learning.ml.versions.promote import make_current
@@ -274,12 +275,18 @@ def get_model(project_id: str, annotation_type: str, number: int, images: Images
         images: the image store.
 
     Returns:
-        The card with ``run`` (``{job, seq}`` of the run that made it, or None); 404 ``model_not_found``.
+        The card with ``run`` (``{job, seq}`` of the run that made it, or None), ``warned`` (the warnings it
+        kept, empty for a card made before they were kept) and ``params_used`` (the parameters the worker
+        used instead of the ones asked, ``ml/versions/card_warnings.py``); 404 ``model_not_found``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    return {**card, "run": run_of(list_runs(project_dir, annotation_type)).get(number)}
+    return {
+        **card,
+        **shown_warnings(card),
+        "run": run_of(list_runs(project_dir, annotation_type)).get(number),
+    }
 
 
 @router.get(TYPE_PATH + "/models/{number}/impact")

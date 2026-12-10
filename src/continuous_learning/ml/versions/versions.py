@@ -37,6 +37,7 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import (
     card_path,
     list_cards,
@@ -531,16 +532,17 @@ def best_of(history: list[JsonObject]) -> float | None:
 def run_summary(run: JsonObject, cards: dict[int, JsonObject]) -> JsonObject:
     """Give the row of a run: the log without its history, with what its version measured and suggested.
 
-    The measure and the suggestions are read from the card of the version (one source of truth, never copied
-    into the log).
+    The measure, the suggestions and the warnings are read from the card of the version (one source of truth,
+    never copied into the log).
 
     Args:
         run: the log.
         cards: the cards of the type by number.
 
     Returns:
-        The row: ``epochs``, ``best``, ``measure`` and ``suggested`` (None without a version) and
-        ``model_exists`` (False for a version deleted since).
+        The row: ``epochs``, ``best``, ``measure`` and ``suggested`` (None without a version),
+        ``model_exists`` (False for a version deleted since), ``warned`` (the warnings its version kept) and
+        ``params_used`` (the parameters the worker used instead of the ones asked, as ``{"batch_size": 2}``).
     """
     history = list(run.get("history") or [])
     card = cards.get(run["model"]) if isinstance(run.get("model"), int) else None
@@ -552,6 +554,7 @@ def run_summary(run: JsonObject, cards: dict[int, JsonObject]) -> JsonObject:
         "measure": None if card is None else card.get("measure"),
         "suggested": None if card is None else card.get("suggested"),
         "model_exists": card is not None,
+        **shown_warnings(card),
     }
 
 

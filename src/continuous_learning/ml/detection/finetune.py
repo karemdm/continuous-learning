@@ -261,6 +261,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         levels=run.levels,
         measured=run.measured,
         target=run.target,
+        warnings=run.outcome.warnings,
     )
     write_card(run.project_dir, run.number, card, list(run.support))
     shutil.rmtree(run.folder, ignore_errors=True)

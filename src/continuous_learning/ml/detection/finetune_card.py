@@ -10,6 +10,7 @@ from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.versions.card_warnings import warning_fields
 
 
 def train_card(
@@ -31,6 +32,7 @@ def train_card(
     levels: Mapping[str, int],
     measured: JsonObject,
     target: Path,
+    warnings: Sequence[JsonObject],
 ) -> JsonObject:
     """Build the card of a version a fine-tuning trained.
 
@@ -52,6 +54,7 @@ def train_card(
         levels: how many answers are in each level.
         measured: its measure on the images kept to measure.
         target: the weights file.
+        warnings: the warnings of the worker (``Outcome.warnings``).
 
     Returns:
         The card (``version_card`` reads it back).
@@ -108,6 +111,7 @@ def train_card(
             "predict_seconds": result.get("predict_seconds"),
             "seconds": round(time.monotonic() - started, 2),
         },
+        **warning_fields(warnings),
     }
     return card
 

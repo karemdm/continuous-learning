@@ -56,7 +56,9 @@ def test_the_state_of_an_epoch_comes_back_whole_and_goes_on_as_in_one_run(tmp_pa
     resumable = Resumable(
         tmp_path, {"model": model, "optimizer": optimizer, "schedule": schedule}, batches=again
     )
-    saved = resumable.restore(Session("j1", io.StringIO()))
+    out = io.StringIO()
+    saved = resumable.restore(Session("j1", out))
+    assert '"code":"batch_reduced"' in out.getvalue()  # the halved batch is said again for the card
     assert (saved["epoch"], saved["over"], saved["history"], again.size) == (
         1,
         False,

@@ -266,6 +266,13 @@ def finetune_families() -> Families:
         "default": 0,
         "x-label": {"pt": "Pausa", "en": "Pause"},
     }
+    properties["fits"] = {  # a knob of the fake trainer: the most images per batch that fit (0: any)
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 256,
+        "default": 0,
+        "x-label": {"pt": "Cabe", "en": "Fits"},
+    }
     families.families[real.id] = replace(
         real,
         params={**real.params, "properties": properties},
