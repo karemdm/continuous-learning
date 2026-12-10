@@ -4233,7 +4233,7 @@ def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
 
 def test_the_label_placeholder_stays_until_the_numbers_are_read():
     """Issue #1123: the page shows the shape of the screen, not an empty page, while the summary is read."""
-    assert 'startLoading(root.querySelector("#label-loading"), "stage", restart)' in read_static(
+    assert 'startLoading(root.querySelector("#label-loading"), "stage", restart, 0)' in read_static(
         "js", "pages", "label.js"
     )
     hide = '#label-loading").hidden = true;'

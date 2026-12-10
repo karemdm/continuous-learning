@@ -76,6 +76,17 @@ function loadingSkeleton(shape) {
 }
 
 /**
+ * Put the placeholder in its host, unless the host is hidden by then (the page finished or failed).
+ * @param {HTMLElement} host - the element that holds the placeholder.
+ * @param {HTMLElement} skeleton - the placeholder.
+ */
+function showSkeleton(host, skeleton) {
+  if (!host.hidden) {
+    host.replaceChildren(skeleton);
+  }
+}
+
+/**
  * Show the placeholder in a host after 150 ms, and "Still loading... Try again" after 8 s, until it is stopped. The
  * host is `aria-busy` meanwhile. Nothing is drawn when the host is hidden by then (the page finished or failed).
  * @param {HTMLElement} host - the element that will hold the placeholder.
@@ -88,14 +99,9 @@ function loadingSkeleton(shape) {
 export function startLoading(host, shape, retry, delay = SHOW_AFTER_MS) {
   const skeleton = loadingSkeleton(shape);
   host.setAttribute("aria-busy", "true");
-  const show = () => {
-    if (!host.hidden) {
-      host.replaceChildren(skeleton);
-    }
-  };
-  const showTimer = delay > 0 ? setTimeout(show, delay) : null;
+  const showTimer = delay > 0 ? setTimeout(() => showSkeleton(host, skeleton), delay) : null;
   if (delay <= 0) {
-    show();
+    showSkeleton(host, skeleton);
   }
   const slowTimer = setTimeout(() => {
     if (!host.hidden) {
