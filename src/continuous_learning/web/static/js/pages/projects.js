@@ -17,7 +17,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { withTypes } from "../shell/types.js";
+import { typePath, withTypes } from "../shell/types.js";
 import { projectHref } from "../shell/routes.js";
 
 /** Text of each reason a folder of the workspace is not a project (codes of the API). */
@@ -64,7 +64,22 @@ async function imageTotal(id, type) {
 }
 
 /**
- * Read a project for the list: its types, the counts of its first (primary) type and how many images it has.
+ * Count the images of a type that are kept to measure the model: the list leaves them out of the share labeled, as
+ * Overview, Data and Label do.
+ * @param {string} id - the project id.
+ * @param {string} type - an annotation type the project has.
+ * @returns {Promise<number>} how many (0 when it cannot be read).
+ */
+async function referenceTotal(id, type) {
+  try {
+    return (await api(`${typePath(id, type)}/labels/summary`, { quiet: true })).reference?.total ?? 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+/**
+ * Read a project for the list: its types, the counts of its first (primary) type and how many images it has and how many of them are kept to measure.
  * The list always speaks of the first type, so the classes and the labeled count do not depend on the type last
  * chosen in a project.
  * @param {Object} project - the project as the API gave it.
@@ -76,7 +91,8 @@ async function listedProject(project) {
   if (!primary) {
     return { ...full, images: null };
   }
-  return { ...full, type: primary.id, classes: primary.classes, images: await imageTotal(project.id, primary.id) };
+  const [images, references] = await Promise.all([imageTotal(project.id, primary.id), referenceTotal(project.id, primary.id)]);
+  return { ...full, type: primary.id, classes: primary.classes, images, references };
 }
 
 /**

@@ -8,6 +8,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { labelableImages, progressFraction } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
@@ -24,6 +25,16 @@ function labeledCount(project) {
 }
 
 /**
+ * Give the share of a project that is labeled, as every screen counts it: the labeled images out of the images a
+ * person can label, which leave out the ones kept to measure the model.
+ * @param {Object} project - the project, with `images` and `references` (images kept to measure).
+ * @returns {number} a fraction from 0 to 1.
+ */
+function labeledShare(project) {
+  return progressFraction(labeledCount(project), labelableImages(project.images ?? 0, project.references ?? 0));
+}
+
+/**
  * Tell how much of a project is labeled.
  * @param {Object} project - the project, with `images` (null when the count could not be read).
  * @returns {string} for example "16 · 50%", or "0" when there are no images, or "–" when it is unknown.
@@ -33,7 +44,7 @@ function labeledText(project) {
     return "–";
   }
   const labeled = labeledCount(project);
-  return project.images === 0 ? formatNumber(0) : `${formatNumber(labeled)} · ${formatPercent(labeled / project.images)}`;
+  return project.images === 0 ? formatNumber(0) : `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
 }
 
 /**
@@ -98,7 +109,7 @@ export function projectRow(project, actions) {
     { class: "project-row-summary" },
     `${project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
     el("br"),
-    `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: project.images ? formatPercent(labeledCount(project) / project.images) : formatPercent(0) })} · ${formatDate(project.updated)}`,
+    `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })} · ${formatDate(project.updated)}`,
   );
   return el(
     "tr",
@@ -143,7 +154,7 @@ export function projectCard(project, actions) {
     el(
       "p",
       { class: "muted project-dates" },
-      `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: project.images ? formatPercent(labeledCount(project) / project.images) : formatPercent(0) })}`,
+      `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })}`,
       el("br"),
       t("ui.project.updated", { date: formatDate(project.updated) }),
     ),
