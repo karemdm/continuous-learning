@@ -32,8 +32,11 @@ that use the same component at the same preprocessing share one cache.
 
 Every family below has a manifest and a worker and can be used in the application. Those marked experimental
 (`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
-table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `pe`, `bioclip`, `tips`, `convnext`, `efficientnet`, `sam21`, `samhq`, `owlv2`,
-`rfdetr`, `dfine`) with their consented weights download.
+table; the shared networks are **components** (`dinov2`, `dinov2reg`, `dinov3`, `siglip2`, `pe`, `bioclip`, `tips`, `openclip`, `convnext`, `efficientnet`, `resnet`,
+`wideresnet`, `efficientad`, `imagenette`, `sam21`, `mobilesam`, `samhq`, `seggpt`, `owlv2`, `rfdetr`, `rfdetr-seg`,
+`dfine`, `maskrcnn`) with their consented weights download. Besides the backbones and segmenters, a component can be a
+detector (`owlv2`, `rfdetr`, `rfdetr-seg`, `dfine`, `maskrcnn`), the teacher of EfficientAD (`efficientad`) or a
+dataset (`imagenette`: the penalty images of EfficientAD).
 
 - Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-pe`, `cls-memory-bioclip2`, `cls-memory-tips` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2, Perception Encoder Core, BioCLIP, TIPS or
   ConvNeXt / EfficientNet embeddings, [classification.md](classification.md#the-family-cls-memory-dinov2-available)).
@@ -45,7 +48,8 @@ table; the shared networks are **components** (`dinov2`, `dinov3`, `siglip2`, `p
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
   `sem-matching-seggpt` (SegGPT paints the region from a few of your masks) and `sem-matching-frost` (DINOv3 patches compared by a density ratio), see [segmentation.md](segmentation.md).
-- Anomaly: `ano-anomalydino`, see [anomaly.md](anomaly.md).
+- Anomaly: `ano-anomalydino`, `ano-patchcore`, `ano-padim`, `ano-efficientad`, `ano-winclip`, `ano-dinomaly` and `ano-musc`,
+  see [anomaly.md](anomaly.md).
 - Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
   predicts boxes around the mean box of each class, and `fake-instance` and `fake-semantic`, which do the same for
@@ -70,13 +74,16 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Classification | memory | ConvNeXt-T / EfficientNet-B0 (timm, ImageNet) + automatic head | Apache-2.0 | good | ConvNeXt-T on every device | available |
 | Classification | finetune | EfficientNet-B0 or DINOv2 ViT-S/14, last blocks + linear head (timm) | Apache-2.0 | slow, warned | GPU ViT-S/14, CPU EfficientNet-B0 | available |
 | Classification | finetune | DINOv2 ViT-B/14, LoRA or last blocks + linear head | Apache-2.0 | slow, warned | LoRA, rank 8 | available |
-| Detection | derived | connected components of the maps of a region version (`det-derived-regions`) | inherits its source | good | every device, experimental | available |
+| Detection | derived | connected components of the maps of a region version (`det-derived-regions`) | inherits its source | good | every device, experimental | available (experimental) |
 | Detection | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style) | Apache-2.0 | batch only | GPU, few boxes | available |
 | Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | available (experimental) |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Segmentation (objects) | finetune | Mask R-CNN ResNet-50 FPN with new heads (`ins-finetune-maskrcnn`) | BSD-3-Clause code, weights terms not stated [Verify] | no export | GPU and CPU once there are enough objects | available (experimental) |
+| Segmentation (objects) | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style; `ins-matching-ntt`) | Apache-2.0 | batch only | GPU, few masks | available |
+| Segmentation (objects) | derived | one SAM 2.1 box prompt per box of the current detection version (`ins-derived-boxsam`) | Apache-2.0 plus the licence of the detector | batch only | from 30 instances per class on top of a detector; on CPU as a background job with SAM 2.1 tiny | available |
+| Segmentation (objects) | finetune | RF-DETR segmentation head, Seg Nano to Large (`ins-finetune-rfdetr`) | Apache-2.0 | Seg Nano, warned | GPU and CPU once there are enough objects | available (experimental) |
 | Anomaly | normal_only | AnomalyDINO (patch k-NN on DINOv2) | Apache-2.0 | good at 448 px | GPU and CPU | available |
 | Anomaly | normal_only | PatchCore (patch k-NN on WideResNet-50-2, coreset bank; `ano-patchcore`) | Apache-2.0 (backbone BSD-3-Clause, ImageNet-1k) | good | many Normal images, comparison family | available |
 | Anomaly | normal_only | PaDiM (Gaussian per position on ResNet-18 or WideResNet-50-2; `ano-padim`) | Apache-2.0 (WideResNet-50-2: BSD-3-Clause; ImageNet-1k) | good | aligned images, light baseline | available |
@@ -489,7 +496,7 @@ Where the evaluation images come from (reference labels, check set, cross-valida
 | Hyper-parameters, head and thresholds tuned only by cross-validation on the support (group k-fold) | The check set stays blind |
 | Verdict = paired cluster bootstrap by group (+ exact McNemar for classification), as for any version | One rule for all |
 | Every candidate evaluated on a snapshot increments its candidate counter, across families; from 5, "Better" becomes "Better, but many candidates tested" | Trying many families is peeking too |
-| Cost columns: fit time, prediction ms per image, disk of the artefact | Quality is not the only criterion |
+| Cost columns: fit time, prediction time per image, disk of the artefact | Quality is not the only criterion |
 | Licence column with `research_only` and `verified` flags | Visible before promoting |
 
 **Compare** (Evolve area) runs `fit` + `predict` for several family/variant choices on the same snapshot, one job
@@ -504,7 +511,7 @@ comparison shows "Not enough data" for every row.
 
 | Approach | On a new label | On "Save version" | Forgetting control |
 |---|---|---|---|
-| `memory` | head recomputed from scratch on all cached embeddings (milliseconds); live suggestions | `fit` freezes the head as `m<N>` | none needed: backbone frozen, all data kept |
+| `memory` | head recomputed from scratch on all cached embeddings (fast); live suggestions | `fit` freezes the head as `m<N>` | none needed: backbone frozen, all data kept |
 | `matching` | the reference set (support exemplars and their embeddings) grows; nothing is trained | `references.json` frozen with the exemplar ids | none needed |
 | `normal_only` | a new Normal image adds its patches to the bank; threshold recomputed by cross-validation on normal images | `bank.npz` frozen (coreset with a seeded sampler) | none needed |
 | `finetune` | nothing (too expensive per label); counter "N new labels since the last version" | weights trained with **full replay** of the support, warm-started from the parent when same family and variant | replay + check set verdict; never automatic |

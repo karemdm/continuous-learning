@@ -6,7 +6,7 @@ and [models/](models/README.md).
 
 **Tags**
 - **[Fact]**: read at the source (paper table, official page, repository), with a link.
-- **[Estimate]**: reasoning or arithmetic, not measured. Replaced by measurements from the planned `bench` command.
+- **[Estimate]**: reasoning or arithmetic, not measured. Replaced by measurements from the `continuous-learning bench` command.
 - **[Verify]**: secondary source, inaccessible page, or version-dependent. Check before relying on it.
 
 Benchmark numbers come from the authors' own papers. They do not predict performance on your data: always
@@ -18,7 +18,7 @@ measure on a held-out check set. Licence notes are technical summaries, not lega
 
 - It works, but not as a single model. The proven recipe has four parts:
   1. a **frozen foundation backbone** (DINOv2) that turns each image into an embedding, computed once and cached;
-  2. a **light head or memory** (prototypes, ridge regression, k-NN) that fits in milliseconds to seconds;
+  2. a **light head or memory** (prototypes, ridge regression, k-NN) that refits fast enough to update on every label;
   3. **visual examples, not text**, as the prompt for detection and segmentation (text fails on concepts with no
      common name);
   4. **periodic fine-tuning with full replay** plus **active learning**, once there are dozens of labels.
@@ -32,8 +32,8 @@ measure on a held-out check set. Licence notes are technical summaries, not lega
 
 | Functionality | Verdict | GPU | CPU |
 |---|---|---|---|
-| Classification of texture or pattern (whole image) | **Realistic** | ViT-B/14, seconds for hundreds of images | ViT-S/14, about 0.1 s per image once |
-| Anomaly / defects from normal images only | **Realistic** on MVTec-like data, hard on MVTec AD 2-like data | Fast, larger backbones help on complex scenes | About 1 s per image at 448 px, once |
+| Classification of texture or pattern (whole image) | **Realistic** | ViT-B/14, once per image | ViT-S/14, once per image |
+| Anomaly / defects from normal images only | **Realistic** on MVTec-like data, hard on MVTec AD 2-like data | Larger backbones help on complex scenes | 448 px, once per image |
 | Semantic regions (stains, corrosion, opacities) | **Useful as coarse pre-annotation** | Higher resolution, tiling | 448 px, patch-level masks |
 | Detection / instances by example | **Weak outside the domain** | Batch job, best on GPU | Possible only as a slow batch job |
 | Fine-tuning | Worth it once there are dozens of labels | Offered, with replay | Offered only with a warning (slow) |
@@ -53,35 +53,46 @@ per job and recorded in the job and the model card. Defaults scale with the devi
 | Fine-tuning | Offered | Offered with a warning |
 | Resolution | 224 (global), 448 (patches) | same |
 
-### 2.1 Measured CPU latency
+### 2.1 Relative CPU cost of the backbones
 
-| Model | Input | Hardware | Latency | Source |
+Cost relative to DINOv3 ViT-S/16 on a 16x16 patch grid, multi-threaded (= 1). The ratios are computed here from the
+published latencies [Fact, CanViT Tab. 16, [link](https://arxiv.org/html/2603.22570v3); ratios = Estimate].
+
+| Model | 8x8 grid | 16x16 | 32x32 | 64x64 |
 |---|---|---|---|---|
-| DINOv3 ViT-S/16 | 8x8 / 16x16 / 32x32 / 64x64 grid | 16 threads, Ryzen 9 7950X, fp32 | 10.1 / 20.2 / 219 / 817 ms | [Fact, CanViT Tab. 16](https://arxiv.org/html/2603.22570v3) |
-| DINOv3 ViT-S/16 | same | 1 thread | 34.8 / 115 / 663 / 4882 ms | same |
-| DINOv3 ViT-B/16 | same | 16 threads | 27.4 / 104 / 539 / 1969 ms | same |
-| AnomalyDINO-S | 448 px | GPU A40 | about 60 ms per image | [Fact, 2405.14529 Fig. 3](https://arxiv.org/html/2405.14529) |
-| MobileSAM (full pipeline) | demo | "Mac i5 CPU" | about 3 s | [Fact, README](https://github.com/ChaoningZhang/MobileSAM); weak: encoder and decoder not separated |
-| MobileSAM vs SAM (table) | n/a | not stated (probably GPU) | encoder 8 ms vs 452 ms; decoder 4 ms for both | same |
-| SAM 3 (community OpenVINO export) | 1008 px | CPU | about 8.5 s per image | [Verify] |
+| DINOv3 ViT-S/16, multi-threaded | 0.5 | 1 | 11 | 40 |
+| DINOv3 ViT-S/16, one thread | 1.7 | 5.7 | 33 | 240 |
+| DINOv3 ViT-B/16, multi-threaded | 1.4 | 5 | 27 | 100 |
 
-DINOv2 ViT-S/14 at 224 px gives a 16x16 patch grid, the same attention cost as the DINOv3 S/16 row, so that table
-is a proxy for both [Estimate].
+- The cost grows much faster than the number of patches: going from a 16x16 to a 64x64 grid costs about 40 times
+  more.
+- ViT-B costs roughly 2.5 to 5 times what ViT-S costs on the same grid.
+- DINOv2 ViT-S/14 at 224 px gives a 16x16 patch grid, the same attention cost as the DINOv3 S/16 column, so the
+  table is a proxy for both [Estimate].
+- AnomalyDINO-S (448 px) is one ViT-S forward pass per image, so its cost follows the ViT-S row
+  [Fact, [2405.14529 Fig. 3](https://arxiv.org/html/2405.14529)].
+- MobileSAM: its image encoder is about 50 times lighter than the SAM encoder, and the decoder costs the same for
+  both [Fact, [README](https://github.com/ChaoningZhang/MobileSAM)]. The demo pipeline figure is weak: encoder and
+  decoder are not separated.
+- SAM 3 (community OpenVINO export, 1008 px): slow per image on a CPU [Verify].
 
-### 2.2 CPU estimates for a modest CPU (3 to 5x slower than the 7950X row) [Estimate]
+### 2.2 CPU cost classes [Estimate]
 
-| Operation | Per image | 500 images | 5000 images |
-|---|---|---|---|
-| ViT-S/14 global, 224 px | 60 to 120 ms | about 1 min | about 8 to 10 min |
-| ViT-S/14, 2x2 tiles + global (5 views) | 0.3 to 0.6 s | about 4 min | about 40 min |
-| ViT-B/14, 224 px | 0.3 to 0.5 s | 3 to 4 min | 30 to 40 min |
-| ViT-S/14 patches, 448 px | 0.7 to 1.1 s | about 8 min | about 1.2 h |
-| Head fit (prototype / ridge) | n/a | under 2 s | 5 to 30 s |
-| SAM tiny encoder, 1024 px | 0.3 to 1.5 s [Verify] | n/a | n/a |
-| SAM decoder per click | 10 to 50 ms | n/a | n/a |
+Relative to one ViT-S/14 global embedding at 224 px (= 1).
 
-GPU rows are not tabulated: published GPU numbers are for larger models and other cards. The planned `bench` command
-measures the user's own machine and replaces every estimate here.
+| Operation | Cost class | Relative to the ViT-S/14 global |
+|---|---|---|
+| Head fit (prototype / ridge) | negligible | far below 1 |
+| SAM decoder per click | light | below 1 |
+| ViT-S/14 global, 224 px | light | 1 |
+| ViT-B/14, 224 px | medium | about 4 |
+| ViT-S/14, 2x2 tiles + global (5 views) | medium | about 5 |
+| ViT-S/14 patches, 448 px | heavy | about 10 |
+| SAM tiny encoder, 1024 px | heavy | about 3 to 15 [Verify] |
+
+GPU rows are not tabulated: published GPU numbers are for larger models and other cards. The
+`continuous-learning bench` command measures images per second and peak RAM of a backbone on the user's own
+machine, and replaces every estimate here.
 
 Design consequences: one heavy job per device at a time; embeddings cached once per image; learning runs only on
 the cache; SAM encoder embeddings computed on demand.
@@ -97,10 +108,10 @@ the cache; SAM encoder embeddings computed on demand.
 | ORT DirectML EP | n/a | Sustained engineering only | [Fact](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) |
 | Anomalib to OpenVINO | Apache-2.0 | IR export; inferencer accepts CPU/GPU/NPU/AUTO | [Fact](https://anomalib.readthedocs.io/en/latest/markdown/guides/reference/deploy/index.html) |
 
-OpenVINO usually gives 30 to 60% on Intel CPUs for CNNs, less for some transformers; no DINOv2 measurement found
+OpenVINO usually speeds up CNNs on the CPU, less for some transformers; no DINOv2 measurement found
 [Fact partial, [2607.11356](https://arxiv.org/pdf/2607.11356); ViT gain = Estimate]. It stays an optional
 accelerator (planned). faiss, NNCF and Intel iGPU paths are out of scope: exact NumPy search over 30,000 x 384
-vectors takes milliseconds.
+vectors is already fast enough.
 
 ---
 
@@ -123,6 +134,63 @@ vectors takes milliseconds.
 - Size of an embedding: ViT-S global = 384 floats = 1.5 KB in fp32 (0.77 KB in fp16); ViT-B = 3 KB. Patch grids
   are what weigh on disk: ViT-S at 448 px = 32x32x384 = 0.77 MB per image in fp16 [Estimate: arithmetic].
 
+### 3.1 Networks: purpose, what was implemented, what was rejected
+
+One row per network. "Implemented" gives the family ids (`src/continuous_learning/ml/families/`) and, where it
+helps, the component (`src/continuous_learning/ml/components/`). Where section 3 or 8 says "later" or "planned",
+this table says what exists now. A rejection is listed only when its reason is written in the repository.
+
+#### Implemented
+
+| Network | Purpose (role) | Status | Where it is discussed |
+|---|---|---|---|
+| DINOv2 (ViT-S/14, ViT-B/14) | Frozen backbone: global embeddings for classification, patches for regions, anomaly and matching | Implemented: `cls-memory-dinov2`, `cls-finetune-dinov2`, `cls-finetune-timm`, `sem-memory-dense`, `sem-matching-patchknn`, `ano-anomalydino`, `ano-musc`, `det-matching-ntt`, `ins-matching-ntt` | Sections 3 and 4; [classification.md](models/classification.md) |
+| DINOv2 with registers | Cleaner patch maps for a reconstruction decoder | Implemented: `ano-dinomaly` | [anomaly.md](models/anomaly.md) |
+| DINOv3 (ViT-S/16, ViT-L/16) | Frozen backbone, memory classification and regions by prototypes or density ratio | Implemented: `cls-memory-dinov3`, `sem-matching-insid3`, `sem-matching-frost`; the ungated timm copies are used, licence custom | Section 8; [classification.md](models/classification.md), [segmentation.md](models/segmentation.md) |
+| SigLIP 2 (ViT-B/16) | Second backbone for memory classification, trained with text | Implemented: `cls-memory-siglip2` | [classification.md](models/classification.md) |
+| Perception Encoder Core | Backbone for memory classification | Implemented: `cls-memory-pe` | [classification.md](models/classification.md) |
+| BioCLIP / BioCLIP 2 | Backbone for biological images only | Implemented: `cls-memory-bioclip2` (experimental) | [classification.md](models/classification.md) |
+| TIPS | Backbone for memory classification | Implemented: `cls-memory-tips` (experimental) | [classification.md](models/classification.md) |
+| ConvNeXt-T, EfficientNet-B0 (timm) | Convolutional backbones for memory classification; EfficientNet-B0 also for fine-tuning | Implemented: `cls-memory-timm`, `cls-finetune-timm` | [classification.md](models/classification.md) |
+| OpenCLIP (ViT-B/16) | CLIP windows compared with sentences, for anomaly | Implemented: `ano-winclip` (experimental) | [anomaly.md](models/anomaly.md) |
+| PatchCore (WideResNet-50-2) | Anomaly: coreset bank of normal patches | Implemented: `ano-patchcore` | Section 4.2; [anomaly.md](models/anomaly.md) |
+| PaDiM (ResNet, WideResNet) | Anomaly: a Gaussian per position of CNN features | Implemented: `ano-padim` | [anomaly.md](models/anomaly.md) |
+| EfficientAD | Anomaly: student trained against a frozen teacher | Implemented: `ano-efficientad` | [anomaly.md](models/anomaly.md) |
+| WinCLIP | Anomaly with no or few Normal images | Implemented: `ano-winclip` (experimental) | [anomaly.md](models/anomaly.md) |
+| Dinomaly | Anomaly: a decoder that rebuilds DINOv2 tokens | Implemented: `ano-dinomaly` (experimental) | [anomaly.md](models/anomaly.md) |
+| MuSc | Anomaly with no label, each image against the others | Implemented: `ano-musc` (experimental) | [anomaly.md](models/anomaly.md) |
+| AnomalyDINO | Anomaly: k-NN of DINOv2 patches against normal images | Implemented: `ano-anomalydino` | Section 4.2 |
+| SAM 2.1 | Click-to-segment; automatic masks for matching and for objects from boxes | Implemented: `int-sam21`, `det-matching-ntt`, `ins-matching-ntt`, `ins-derived-boxsam` | Section 4.5; [interactive.md](models/interactive.md) |
+| MobileSAM | Click-to-segment, fast mode | Implemented: `int-mobilesam` | Section 4.5; [interactive.md](models/interactive.md) |
+| SAM-HQ | Click-to-segment with fine edges | Implemented: `int-samhq` (experimental) | [interactive.md](models/interactive.md) |
+| SegGPT | Regions in context: the labelled masks are the prompt | Implemented: `sem-matching-seggpt` | [segmentation.md](models/segmentation.md) |
+| FROST | Regions by a density ratio on DINOv3 patches | Implemented: `sem-matching-frost` | [segmentation.md](models/segmentation.md) |
+| INSID3 | Regions by prototypes on DINOv3 patches (own implementation in its style) | Implemented: `sem-matching-insid3` (experimental) | Section 4.3 |
+| No-Time-to-Train | Detection and objects by example with SAM 2.1 and DINOv2 (own implementation) | Implemented: `det-matching-ntt`, `ins-matching-ntt` | Section 4.4 |
+| OWLv2 | Detection by example, image-conditioned (no text) | Implemented: `det-matching-owlv2` (experimental) | [detection.md](models/detection.md) |
+| RF-DETR | Fine-tuned detector, and its segmentation head for objects | Implemented: `det-finetune-rfdetr`, `ins-finetune-rfdetr` (experimental) | Section 4.4; [detection.md](models/detection.md) |
+| D-FINE | Fine-tuned detector, second DETR family | Implemented: `det-finetune-dfine` (experimental) | [detection.md](models/detection.md) |
+| Mask R-CNN | Fine-tuned instance masks | Implemented: `ins-finetune-maskrcnn` (experimental) | [segmentation.md](models/segmentation.md) |
+| U-Net (`segmentation_models_pytorch`, ResNet or EfficientNet encoder) | Fine-tuned regions | Implemented: `sem-finetune-unet` (experimental) | [segmentation.md](models/segmentation.md) |
+
+#### Not included
+
+| Network | Purpose it would have had | Status | Reason (as written in the repository) |
+|---|---|---|---|
+| YOLOE / Ultralytics YOLO | Detection | Not included | "AGPL-3.0": section 8; [detection.md](models/detection.md#networks-not-included) |
+| SAM 3 | Click-to-segment, detection by exemplars | Not included | Gated licence, 0.9 B parameters, "later and behind a gate": sections 4.4, 4.5 and 8; [interactive.md](models/interactive.md#networks-not-included) |
+| EdgeSAM | Click-to-segment, fast mode | No family | NTU S-Lab License, "not permissive", "flag the licence": sections 4.5 and 8 |
+| XRay-DINO, Cell-DINO | Domain backbones | Not included | "FAIR Noncommercial": section 3 ("Never use ...") and section 8 |
+| DINO-X, T-Rex2, Grounding DINO 1.5 / 1.6 | Open-vocabulary detection | Not included | "Cloud API only": data leaves the machine, section 8; [detection.md](models/detection.md#networks-not-included) |
+| faiss, NNCF | Vector search; quantisation | Not included | "out of scope": section 2.3 (exact NumPy search is already fast enough) |
+| ProbCover | Active learning, cold start | Not used | k-means centroids beat it in round 1 and it is "sensitive to radius": section 6 |
+| TDA, DPE, BoostAdapter | Test-time adaptation | Not used | "needs class names as text, only does CLIP classification", limited gain and worse calibration: section 5 |
+| Segmentation candidates (Mask2Former, OneFormer, MaskDINO, PerSAM, VRP-SAM, FSSDINO, RMBG and others) | Regions and objects | Not included | One reason per network (licence, gated weights, no code, duplicate): [segmentation.md](models/segmentation.md#networks-not-included) |
+| Classification candidates (pathology models, Franca, I-JEPA, MAE, MetaCLIP, EVA-02 CLIP and others) | Memory classification | Not included | Gated weights, or duplicates of a family above: [classification.md](models/classification.md#networks-not-included) |
+| Anomaly candidates (FastFlow, CFlow, UFlow, RD4AD, UniAD, DRAEM and others) | Anomaly | Not included | Same function as a family above, no downloadable weights or unclear licence: [anomaly.md](models/anomaly.md#networks-not-included) |
+| Detection candidates (YOLOv9, YOLOv10, YOLO-World, RTMDet, Co-DETR, Detic and others) | Detection | Not included | Licence (GPL or AGPL), duplicates or little gain: [detection.md](models/detection.md#networks-not-included) |
+| TinySAM, SlimSAM, RepViT-SAM, Segment-and-Track-Anything, OpenWorldSAM | Click-to-segment | Not included | Same class as MobileSAM, AGPL-3.0, or not a click prompt: [interactive.md](models/interactive.md#networks-not-included) |
+
 ---
 
 ## 4. Methods per functionality
@@ -132,8 +200,7 @@ vectors takes milliseconds.
 - **Approach**: DINOv2 global embedding, optional 2x2 tiling + global with max-pooling of per-tile scores, then an
   automatic head: prototype (up to 3 examples per class), ridge (at least 3 per
   class), logistic regression as a comparison. The head is chosen by cross-validation on the support set.
-- **Growth**: a new label is a new vector in the support; a new class is a new column; refit takes milliseconds to
-  seconds.
+- **Growth**: a new label is a new vector in the support; a new class is a new column; the refit is fast.
 - **Evidence**
   - SimpleCIL (prototype = mean of frozen pretrained embeddings) beats state-of-the-art class-incremental methods
     without any training on the target data [Fact, [2303.07338](https://arxiv.org/abs/2303.07338)].
@@ -170,7 +237,7 @@ vectors takes milliseconds.
   - Anomaly says "abnormal", not "which defect". Which defect = crop the region and classify it with the
     prototype head [Estimate: composition].
   - Anomalib (Apache-2.0) includes AnomalyDINO since v2.3.0 [Fact, [repo](https://github.com/open-edge-platform/anomalib)];
-    the plan is an own implementation validated against it.
+    the app has its own implementation (`ano-anomalydino`), next to six other anomaly families (section 3.1).
 
 ### 4.3 Semantic regions (amorphous findings)
 
@@ -193,7 +260,7 @@ vectors takes milliseconds.
 - **Evidence**
   - No-Time-to-Train: 36.8 nAP on COCO 30-shot, **22.4 average on CD-FSOD** with SAM2-L + DINOv2-L; code Apache-2.0
     [Fact, [2507.02798](https://arxiv.org/abs/2507.02798)]. Expect less with tiny/small models [Estimate].
-  - FSOD-VFM: 31.6 on CD-FSOD at 10 shots, about 2.4 s per image on an A40; component licence unverified [Fact,
+  - FSOD-VFM: 31.6 on CD-FSOD at 10 shots; component licence unverified [Fact,
     [2602.03137](https://arxiv.org/abs/2602.03137)].
   - Visual prompt alone is weak out of domain: MQ-GLIP image-only 6.4 vs 33.6 for fine-tuned GroundingDINO on
     RF100-VL 10-shot [Fact, [2505.20612](https://arxiv.org/html/2505.20612v4)].
@@ -212,8 +279,8 @@ vectors takes milliseconds.
 ### 4.5 Interactive annotation (click-to-segment)
 
 - **Architecture**: the image encoder runs **once per image** and its embedding is cached on disk (key = image
-  hash + model); each click or box runs only the prompt encoder + mask decoder (about 4 M parameters; 4 ms in the
-  MobileSAM table, probably GPU; tens of ms on CPU [Estimate]).
+  hash + model); each click or box runs only the prompt encoder + mask decoder (about 4 M parameters; light next to the
+  image encoder, so a click answers at once even on a CPU [Estimate]).
 - **Candidates**
 
   | Model | Licence | Size | Notes |
@@ -234,7 +301,7 @@ vectors takes milliseconds.
 Light fine-tuning (last blocks or LoRA of the backbone, with full replay) wins once there are dozens of labels
 [Fact, NTIRE and RF100-VL results above]. Trigger: "N new labels since the last version" plus a verdict on the
 check set; never automatic. Cost [Estimate]: ViT-S, 50 images x 20 epochs at 224 px, about 1000 forward-backward
-steps = 5 to 10 min on CPU, seconds to a few minutes on GPU; detector fine-tuning on CPU takes hours (GPU
+steps: heavy on a CPU and far lighter on a GPU; detector fine-tuning on a CPU is heavier still (GPU
 recommended).
 
 ---
@@ -266,7 +333,7 @@ A labelled memory does the same job more safely [Estimate].
 | Model versions | immutable `m<N>` with card and fingerprints | head only (kB to MB) |
 | Check set | frozen ids + fingerprint | never enters the support |
 
-**When to refit**: the head on every label change (milliseconds); the anomaly bank on every new normal image;
+**When to refit**: the head on every label change (fast); the anomaly bank on every new normal image;
 fine-tuning only on request.
 
 **Regression control**
@@ -425,7 +492,7 @@ download with a token stored in the OS keyring, and approval by the organisation
 | "Tell me which defect" | **Partial** | Needs examples of each type; composition anomaly + prototype [Estimate] |
 | Visual exemplars beat text for rare concepts | **Proven** | T-Rex2; SAM 3 (+10 to +20 AP+ over T-Rex2 with 1 exemplar, a metric specific to exemplars) |
 | Fine-tuning with 10 examples gives a big gain over zero-shot | **Proven** | SAM 3 RF100-VL 15.2 to 36.5; DE-ViT CD-FSOD 5.9 to 25.2 |
-| Click-to-segment is interactive | **Realistic** with a cached encoder | Light decoder; tiny encoder about 1 s on CPU [Estimate] |
+| Click-to-segment is interactive | **Realistic** with a cached encoder | Light decoder; the tiny encoder is the heavy step on a CPU, but it runs once per image [Estimate] |
 | Segment amorphous regions with few masks | **Useful as coarse pre-annotation** | Patch resolution; diffuse borders |
 | Detect abstract instances from 10 examples | **Weak** | CD-FSOD 22.4 (large models, GPU); NEU-DET at most 23.7; image-only prompt 6.4 on RF100-VL |
 | Open-vocabulary detector finds anything from text | **Hype** for abstract concepts | CD-FSOD: Detic 2.2 mAP average out of domain |
@@ -435,7 +502,7 @@ download with a token stored in the OS keyring, and approval by the organisation
 | Generalises to the larger set | **Depends on drift** | Hence "Don't know" and the "this batch looks different" alert |
 | Text / zero-shot solves abstract concepts | **Hype** | Out of scope and weak |
 | One model solves classification, detection and segmentation few-shot in any domain | **Hype** | No benchmark supports it |
-| Large foundation model (SAM 3) interactive on a CPU | **Not viable** | 0.9 B parameters; about 8.5 s per image [Verify] |
+| Large foundation model (SAM 3) interactive on a CPU | **Not viable** | 0.9 B parameters; a community CPU export is slow per image [Verify] |
 
 ---
 

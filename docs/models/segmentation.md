@@ -115,7 +115,7 @@ Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings)
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
 
-**Continual learning**: patches of new masks join the training set and the head is refitted (seconds); patch grids
+**Continual learning**: patches of new masks join the training set and the head is refitted; patch grids
 are cached (fp16, opt-in with `keep_patches`, with a disk ceiling).
 
 ### The family `sem-memory-dense` (available)
