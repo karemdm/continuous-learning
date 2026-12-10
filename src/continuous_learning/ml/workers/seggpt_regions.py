@@ -2,10 +2,18 @@
 
 Nothing is trained and no head is fitted: the support images with their masks are the prompt. ``fit`` chooses
 the prompts of every class (``shots`` support images with the class, a large region first, then the most
-unlike, ``_seggpt.choose_shots``), saves them in ``out/weights/prompts.npz``, then predicts
-``validation.regions/`` and ``regions/``. ``predict`` predicts ``regions/`` with the prompts of
-``inputs.weights``. Every class costs one pass of the network per shot and image: the network paints one
-binary mask per pass, and the probability of the class is how white it painted each pixel (``_seggpt.py``).
+unlike, ``_seggpt.choose_shots``), saves them in ``out/weights/prompts.npz``, scores each support image the
+levels can count (marked complete or with a class marked absent) into ``support.regions/`` with prompts that
+never hold that image, then predicts ``validation.regions/`` and ``regions/``. ``predict`` predicts
+``regions/`` with the prompts of ``inputs.weights``. Every class costs one pass of the network per shot and
+image: the network paints one binary mask per pass, and the probability of the class is how white it painted
+each pixel (``_seggpt.py``).
+
+**Leave one out.** Each support image is painted with the prompts chosen as if it were not in the support
+(``left_out_prompts``). The greedy choice keeps its picks when a candidate it did not pick is taken away, so
+most images are painted with the prompts of the version; the prompts are chosen again only for an image picked
+as a prompt and, in a class with more than ``MAX_CANDIDATES`` candidates, for an image whose leaving out lets
+the next candidate in. A class whose only candidate the image was has no prompt for it and scores zero.
 
 Spec (written by the server): ``component.dino`` (``weights``: the checkpoint the server downloaded and
 verified), ``params`` (``shots``, ``ensemble``), ``inputs.classes``, ``inputs.dataset`` (``fit``: the dataset
@@ -17,6 +25,7 @@ The probabilities are written on a grid of ``GRID`` x ``GRID`` cells, which the 
 """
 
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -30,14 +39,111 @@ from PIL import Image, UnidentifiedImageError
 
 PROMPTS_FILE = "weights/prompts.npz"
 REGIONS = "regions"
+SUPPORT = f"support.{REGIONS}"  # the support images, each painted with prompts that do not hold it
+PHASE_SUPPORT = "support"
 GRID = _seggpt.SIDE // 2  # the cells a side of the probability file
 DEFAULT_SHOTS = 1
 FEATURE = "feature"
 SELF_CHECK_CLASSES = ["a"]
 THRESHOLD = 0.5
-MAX_CANDIDATES = 300  # support images kept in memory per class while the prompts are chosen
+MAX_CANDIDATES = 300  # support images a class chooses its prompts from (one more is kept, ``choose``)
 
 Prompts = dict[int, list[tuple[np.ndarray, np.ndarray]]]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A support image that can be a prompt of a class.
+
+    Attributes:
+        image_id: the support image.
+        image: uint8 ``(SIDE, SIDE, 3)``, squashed.
+        mask: bool ``(SIDE, SIDE)``, the pixels of the class, squashed.
+        look: its thumbnail (``_seggpt.thumbnail``).
+        area: the share of the squashed image the class covers.
+    """
+
+    image_id: str
+    image: np.ndarray
+    mask: np.ndarray
+    look: np.ndarray
+    area: float
+
+
+Candidates = dict[int, list[Candidate]]
+
+
+def choose(pool: list[Candidate], shots: int, without: str | None = None) -> list[Candidate]:
+    """Choose the prompts of one class from its candidates, one support image left out when asked.
+
+    The class chooses from its first ``MAX_CANDIDATES`` candidates; the pool keeps one more, so that leaving
+    one of those out gives the pool of a support without that image.
+
+    Args:
+        pool: the candidates of the class, in the order of the dataset view (``Family.candidates``).
+        shots: how many prompts the class gets (``_seggpt.choose_shots``).
+        without: the support image that may not be a prompt, or None.
+
+    Returns:
+        The candidates chosen; none when no candidate is left.
+    """
+    allowed = [item for item in pool if item.image_id != without][:MAX_CANDIDATES]
+    if not allowed:
+        return []
+    found = _seggpt.choose_shots([item.area for item in allowed], [item.look for item in allowed], shots)
+    return [allowed[at] for at in found]
+
+
+def pick_prompts(found: Candidates, shots: int) -> Prompts:
+    """Choose the prompts of every class from its candidates.
+
+    Args:
+        found: class position to its candidates.
+        shots: how many prompts a class gets.
+
+    Returns:
+        Class position to its ``[(image, mask)]`` prompts (a class without a candidate has none).
+    """
+    prompts: Prompts = {}
+    for position, pool in found.items():
+        chosen = choose(pool, shots)
+        if chosen:
+            prompts[position] = [(item.image, item.mask) for item in chosen]
+    return prompts
+
+
+def left_out_prompts(found: Candidates, shots: int, prompts: Prompts) -> dict[str, Prompts]:
+    """Choose the prompts again without each support image whose leaving out changes them.
+
+    The greedy choice (a large region first, then the unlike) keeps its picks when a candidate it did not pick
+    is taken away, so a class chooses again only without an image it picked and, when it has more than
+    ``MAX_CANDIDATES`` candidates, without any image of its pool (leaving one out lets the next one in).
+
+    Args:
+        found: class position to its candidates.
+        shots: how many prompts a class gets.
+        prompts: the prompts of the whole support (``pick_prompts``).
+
+    Returns:
+        Each support image whose prompts differ, to the prompts chosen without it (a class whose only
+        candidate it was has none); any other support image keeps ``prompts``.
+    """
+    changed: dict[str, Prompts] = {}
+    for position, pool in found.items():
+        picks = [item.image_id for item in choose(pool, shots)]
+        full = len(pool) > MAX_CANDIDATES
+        for item in pool[:MAX_CANDIDATES]:
+            if not full and item.image_id not in picks:
+                continue
+            again = choose(pool, shots, item.image_id)
+            if [other.image_id for other in again] == picks:
+                continue
+            entry = changed.setdefault(item.image_id, dict(prompts))
+            if again:
+                entry[position] = [(other.image, other.mask) for other in again]
+            else:
+                entry.pop(position, None)
+    return changed
 
 
 class Family:
@@ -74,12 +180,13 @@ class Family:
         weights = Path(str(self.weights)) if self.weights else None
         self.model = _seggpt.build_model(weights, self.random_weights, self.device)
 
-    def open_image(self, item: dict[str, Any], session: Any) -> Image.Image | None:
+    def open_image(self, item: dict[str, Any], session: Any, warn: bool = True) -> Image.Image | None:
         """Decode one image, with a ``bad_image`` warning when it cannot be read.
 
         Args:
             item: ``{id, path}`` or a line of the dataset view (``image_id``, ``path``).
             session: the protocol session.
+            warn: give the warning (False for an image that was already reported).
 
         Returns:
             The RGB image, or None.
@@ -89,20 +196,22 @@ class Family:
             image: Image.Image = _embedding.decode(str(item["path"]))
             return image
         except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            if warn:
+                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
             return None
 
-    def choose_prompts(self, lines: list[dict[str, Any]], session: Any) -> Prompts:
-        """Choose the prompts of every class from the support.
+    def candidates(self, lines: list[dict[str, Any]], session: Any) -> Candidates:
+        """Read the support images that can be a prompt of each class.
 
         Args:
             lines: the dataset view.
             session: the protocol session.
 
         Returns:
-            Class position to its ``[(image, mask)]`` prompts (a class without a mask has none).
+            Class position to its candidates (the images with a mask of the class), at most
+            ``MAX_CANDIDATES + 1`` each, in the order of the dataset view.
         """
-        found: dict[int, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+        found: Candidates = {}
         for number, line in enumerate(lines):
             if session.cancelled():
                 break
@@ -115,18 +224,23 @@ class Family:
             for position in range(len(self.classes)):
                 mask = labels == position + 1
                 pool = found.setdefault(position, [])
-                if mask.any() and len(pool) < MAX_CANDIDATES:
-                    pool.append((squashed, _squash_mask(mask), look))
+                if mask.any() and len(pool) <= MAX_CANDIDATES:
+                    small = _squash_mask(mask)
+                    pool.append(Candidate(str(line["image_id"]), squashed, small, look, float(small.mean())))
             session.progress("prompts", number + 1, len(lines))
-        prompts: Prompts = {}
-        for position, candidates in found.items():
-            if not candidates:
-                continue
-            areas = [float(mask.mean()) for _, mask, _ in candidates]
-            looks = [look for _, _, look in candidates]
-            picked = _seggpt.choose_shots(areas, looks, self.shots)
-            prompts[position] = [(candidates[at][0], candidates[at][1]) for at in picked]
-        return prompts
+        return found
+
+    def choose_prompts(self, lines: list[dict[str, Any]], session: Any) -> Prompts:
+        """Choose the prompts of every class from the support.
+
+        Args:
+            lines: the dataset view.
+            session: the protocol session.
+
+        Returns:
+            Class position to its ``[(image, mask)]`` prompts (a class without a mask has none).
+        """
+        return pick_prompts(self.candidates(lines, session), self.shots)
 
     def save_prompts(self, prompts: Prompts) -> None:
         """Write the prompts, the artefact of a version.
@@ -142,8 +256,41 @@ class Family:
             arrays[f"masks_{position}"] = np.stack([mask for _, mask in shots])
         np.savez(target, **arrays)
 
+    def predict_support(
+        self, prompts: Prompts, left_out: dict[str, Prompts], lines: list[dict[str, Any]], session: Any
+    ) -> None:
+        """Paint each support image the levels can count with prompts that never hold that image.
+
+        Only the images marked complete or with a class marked absent are painted
+        (``_common.counts_in_levels``): the core counts a guess nowhere else. Each gets
+        ``support.regions/<image id>.npz``, the format of ``regions/``. An image that cannot be read was
+        already reported while the prompts were chosen.
+
+        Args:
+            prompts: the prompts of the version.
+            left_out: each support image whose leaving out changes the prompts, to the prompts chosen without
+                it (``left_out_prompts``).
+            lines: the dataset view.
+            session: the protocol session.
+        """
+        target = self.out_dir / SUPPORT
+        target.mkdir(parents=True, exist_ok=True)
+        chosen = [line for line in lines if _common.counts_in_levels(line)]
+        for number, line in enumerate(chosen):
+            if session.cancelled():
+                break
+            image = self.open_image(line, session, warn=False)
+            if image is not None:
+                image_id = str(line["image_id"])
+                np.savez(
+                    target / f"{image_id}.npz",
+                    classes=np.array(self.classes, dtype="U32"),
+                    probs=self.image_probs(left_out.get(image_id, prompts), image),
+                )
+            session.progress(PHASE_SUPPORT, number + 1, len(chosen))
+
     def fit(self, session: Any) -> dict[str, Any]:
-        """Choose the prompts, then predict the validation and the images to suggest for.
+        """Choose the prompts, paint the support leaving each image out, then the validation and the targets.
 
         Args:
             session: the protocol session.
@@ -163,13 +310,17 @@ class Family:
             for item in line.get("objects") or []
             if str(item.get("class")) in self.classes
         )
-        prompts = self.choose_prompts(lines, session)
+        found = self.candidates(lines, session)
         if session.cancelled():
             return {"trained": False, "objects": objects}
+        prompts = pick_prompts(found, self.shots)
         if not prompts:
             raise ValueError("no image of the examples has a mask")
+        left_out = left_out_prompts(found, self.shots, prompts)
+        found.clear()  # the candidates that are no prompt are not needed any more
         self.save_prompts(prompts)
         session.log(f"{sum(len(shots) for shots in prompts.values())} prompts for {len(prompts)} classes")
+        self.predict_support(prompts, left_out, lines, session)
         trained = time.monotonic()
         validation = self.predict_folder(
             prompts, list(self.inputs.get("validation") or []), f"validation.{REGIONS}", session

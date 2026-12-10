@@ -21,6 +21,10 @@ candidate gate, and 448 or 672 px instead of the 1024 px of the paper. It is not
 5. **Smoothing.** The ratio is smoothed over the grid with a graph of patches that couples tokens, colours, distance
    and score; a logistic turns it into the probability of the class, 0.5 at the boundary.
 6. **Output.** `regions/<image id>.npz`, as in `sem-memory-dense`.
+7. **Levels.** Each support image marked complete or with a class marked absent is also scored with its own anchors
+   out of both densities, in `support.regions/<image id>.npz`; the core calibrates *Likely* on these and on the
+   validation images. The sample of the support, the whitener and the bandwidth stay those of the whole support; a
+   class that only this image shows scores 0 on it.
 
 ## Variants
 

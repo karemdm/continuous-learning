@@ -83,13 +83,24 @@ def test_a_query_patch_of_the_class_scores_above_half_and_the_rest_below():
 @pytest.mark.parametrize("size", [10, 40, 1000])
 def test_the_support_is_capped_with_the_same_room_for_every_label(size):
     labels = np.array([0] * 200 + [1] * 30 + [2] * 6)
-    tokens = np.arange(labels.size * 2, dtype=np.float32).reshape(-1, 2)
-    kept_tokens, kept_labels = frost.cap_support(tokens, labels, size, 0)
-    assert kept_tokens.shape[0] == kept_labels.shape[0] <= max(size, labels.size)
+    rows = frost.kept_rows(labels, size, 0)
+    assert rows.ndim == 1 and np.array_equal(rows, np.unique(rows))
+    kept_labels = labels[rows]
     if size >= labels.size:
-        assert kept_labels.size == labels.size
+        assert np.array_equal(rows, np.arange(labels.size))
     else:
         counts = [int((kept_labels == label).sum()) for label in (0, 1, 2)]
         assert sum(counts) <= size and counts[2] == min(6, counts[2]) and counts[0] >= counts[2]
-        again = frost.cap_support(tokens, labels, size, 0)[1]
-        assert np.array_equal(kept_labels, again)
+        assert np.array_equal(rows, frost.kept_rows(labels, size, 0))
+
+
+def test_leaving_anchors_out_keeps_the_whitener_and_the_bandwidth_and_needs_both_sides():
+    basis = frost.positional_basis(np.random.default_rng(0).normal(0, 1, (30, DIM)).astype(np.float32))
+    model = frost.build_model(tokens_of(1, 12, 14), tokens_of(0, 10, 15), basis, 0)
+    fg_kept = np.arange(12) % 3 != 0
+    bg_kept = np.arange(10) < 7
+    smaller = frost.without(model, fg_kept, bg_kept)
+    assert smaller is not None and smaller.white is model.white and smaller.sigma == model.sigma
+    assert np.array_equal(smaller.fg, model.fg[fg_kept]) and np.array_equal(smaller.bg, model.bg[bg_kept])
+    assert frost.without(model, np.zeros(12, bool), bg_kept) is None
+    assert frost.without(model, fg_kept, np.zeros(10, bool)) is None

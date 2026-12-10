@@ -18,11 +18,12 @@ no candidate gate.
    the token, the colour, the distance and the score of two patches.
 
 ``class_probabilities`` gives the probability of the class on the grid (a logistic of the smoothed ratio,
-0.5 at the boundary).
+0.5 at the boundary). ``without`` drops the anchors of one support image from both densities, to score that
+image leaving it out; the whitener and the bandwidth stay those of the whole support.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -261,24 +262,37 @@ def class_probabilities(
     return result.reshape(grid)
 
 
-def cap_support(
-    tokens: np.ndarray, labels: np.ndarray, size: int, seed: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """Keep at most ``size`` support tokens, the same room for every label.
+def without(model: ClassModel, fg_kept: np.ndarray, bg_kept: np.ndarray) -> ClassModel | None:
+    """Give the model of a class with only some of its anchors (without those of a support image left out).
+
+    Args:
+        model: the class (``build_model``).
+        fg_kept: bool ``(N_fg,)``, the anchors of the class that stay.
+        bg_kept: bool ``(N_bg,)``, the anchors of the rest that stay.
+
+    Returns:
+        The model with the same whitener and bandwidth, or None when the class or the rest has no anchor left.
+    """
+    if not fg_kept.any() or not bg_kept.any():
+        return None
+    return replace(model, fg=model.fg[fg_kept], bg=model.bg[bg_kept])
+
+
+def kept_rows(labels: np.ndarray, size: int, seed: int) -> np.ndarray:
+    """Choose at most ``size`` support tokens to keep, the same room for every label.
 
     A small label keeps all of its own tokens.
 
     Args:
-        tokens: ``(N, D)``.
         labels: int ``(N,)``.
         size: the most tokens to keep.
         seed: the seed of the sample.
 
     Returns:
-        ``(tokens, labels)`` of the kept rows, in their original order.
+        The sorted positions of the kept rows (all of them when ``N <= size``).
     """
     if labels.shape[0] <= size:
-        return tokens, labels
+        return np.arange(labels.shape[0])
     rng = np.random.default_rng(seed)
     groups = {int(label): np.flatnonzero(labels == label) for label in np.unique(labels)}
     room: dict[int, int] = {}
@@ -290,4 +304,4 @@ def cap_support(
         [np.sort(rng.choice(groups[label], room[label], replace=False)) for label in groups]
     )
     kept.sort()
-    return tokens[kept], labels[kept]
+    return kept

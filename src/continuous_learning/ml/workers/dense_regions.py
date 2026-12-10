@@ -15,7 +15,10 @@ Spec (written by the server): ``component.dino`` (timm ``model``, ``weights``, `
 ``spec["test"]["random_weights"]`` (tests only) builds the network with random weights.
 
 - ``fit``: the patch labels of every support image, the head and the threshold of each class (chosen on the
-  support only), saved in ``out/weights/head.npz``; then ``validation.regions/`` and ``regions/``.
+  support only), saved in ``out/weights/head.npz``; then ``validation.regions/`` and ``regions/``. This head
+  is fitted, so it scores no support image; a family by example built on this worker (``support_heads``)
+  also scores each support image the levels can count with a head built without that image
+  (``predict_support``) into ``support.regions/``, in the format of ``regions/``.
 - ``predict``: ``regions/<image id>.npz`` for every image of ``inputs.predict`` with the head of
   ``inputs.weights``.
 - ``export``: ``out/model.onnx``, the network and the head of ``inputs.weights`` as one graph
@@ -35,6 +38,7 @@ import importlib.util
 import os
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +55,8 @@ DEFAULT_RESOLUTION = 448
 DEFAULT_MODEL = "vit_small_patch14_dinov2.lvd142m"
 HEAD_FILE = "weights/head.npz"
 REGIONS = "regions"
+SUPPORT = f"support.{REGIONS}"  # the support images, each scored leaving itself out
+PHASE_SUPPORT = "support"
 SELF_CHECK_SIZE = 56  # four patches a side
 PATCH = 14  # the side of a DINOv2 patch in pixels (the default: DINOv3 has 16, read from the model name)
 SELF_CHECK_CELLS = 4  # patches a side of the self-check image
@@ -262,12 +268,13 @@ class Family:
             os.replace(partial, target)
         return tokens
 
-    def open_image(self, item: dict[str, Any], session: Any) -> Image.Image | None:
+    def open_image(self, item: dict[str, Any], session: Any, warn: bool = True) -> Image.Image | None:
         """Decode one image, with a ``bad_image`` warning when it cannot be read.
 
         Args:
             item: ``{id, path}`` or a line of the dataset view (``image_id``, ``path``).
             session: the protocol session.
+            warn: give the warning (False for an image that was already reported).
 
         Returns:
             The RGB image, or None.
@@ -277,7 +284,8 @@ class Family:
             image: Image.Image = _embedding.decode(str(item["path"]))
             return image
         except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            if warn:
+                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
             return None
 
     def training_patches(
@@ -353,6 +361,9 @@ class Family:
             **_dense_head.head_arrays(head),
         )
         session.log(f"fitted a {self.kind} head on {labels.size} patches of {len(lines)} images")
+        left_out = self.support_heads(head, tokens, labels, owners)
+        if left_out is not None:
+            self.predict_support(left_out, lines, session)
         trained = time.monotonic()
         validation = self.predict_folder(
             head, list(self.inputs.get("validation") or []), f"validation.{REGIONS}", session
@@ -371,6 +382,56 @@ class Family:
             "train_seconds": round(trained - started, 3),
             "predict_seconds": round(time.monotonic() - trained, 3),
         }
+
+    def support_heads(
+        self, head: _dense_head.Head, tokens: np.ndarray, labels: np.ndarray, owners: np.ndarray
+    ) -> Callable[[int], Any] | None:
+        """Tell how to build the head without one support image; a fitted head scores no support image.
+
+        Args:
+            head: the head of the whole support.
+            tokens: float32 ``(N, dim)``, the labelled patches of the support.
+            labels: int ``(N,)``.
+            owners: int ``(N,)``, the support image of each patch (its position in the dataset view).
+
+        Returns:
+            None: leaving an image out would mean fitting the head again for every support image.
+        """
+        return None
+
+    def predict_support(
+        self, left_out: Callable[[int], Any], lines: list[dict[str, Any]], session: Any
+    ) -> None:
+        """Score each support image the levels can count with a head built without that image.
+
+        Only the images marked complete or with a class marked absent are scored
+        (``_common.counts_in_levels``): the core counts a guess nowhere else. Each gets
+        ``support.regions/<image id>.npz``, the format of ``regions/``. An image that cannot be read was
+        already reported while its patches were read.
+
+        Args:
+            left_out: gives the head without the patches of one support image (its position in ``lines``), or
+                None when nothing of the other images is left to score it with (then it gets no file).
+            lines: the dataset view.
+            session: the protocol session.
+        """
+        target = self.out_dir / SUPPORT
+        target.mkdir(parents=True, exist_ok=True)
+        chosen = [number for number, line in enumerate(lines) if _common.counts_in_levels(line)]
+        for done, number in enumerate(chosen):
+            if session.cancelled():
+                break
+            line = lines[number]
+            image = self.open_image(line, session, warn=False)
+            head = None if image is None else left_out(number)
+            if image is not None and head is not None:
+                image_id = str(line["image_id"])
+                np.savez(
+                    target / f"{image_id}.npz",
+                    classes=np.array(self.classes, dtype="U32"),
+                    probs=self.image_probs(head, image_id, image),
+                )
+            session.progress(PHASE_SUPPORT, done + 1, len(chosen))
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Predict ``inputs.predict`` with the head of ``inputs.weights``.

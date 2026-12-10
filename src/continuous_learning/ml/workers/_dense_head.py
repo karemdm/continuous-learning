@@ -16,6 +16,9 @@ rest, so it can be tested without torch:
   head is fitted without each fold and scores it; each class keeps the threshold with the best patch IoU. The
   probabilities are then remapped, piecewise linear and monotone, so that the threshold of a class falls at
   0.5: the core's region threshold of 0.5 applies the threshold each class chose.
+- **Leave one out** (``prototype_sums``, ``prototype_without``): the prototype head is built again without
+  the patches of one support image from the sums of the support, so the standardisation and the prototypes
+  are exactly those of the other images; the thresholds stay those of the whole support.
 - **Edges** (``refine``): optional; the probabilities are stretched bilinearly to a grid ``EDGE_SCALE`` times
   finer and passed through a guided filter on the grey image, so a region follows the edges of the image.
 """
@@ -40,6 +43,7 @@ DEFAULT_THRESHOLD = 0.5
 EDGE_SCALE = 4  # the refined grid is this many times finer than the patch grid
 EDGE_RADIUS = 2  # cells of the refined grid
 EDGE_EPS = 1e-3
+SUM_ROWS = 8192  # tokens summed at a time in double precision (``sums_of``)
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,27 @@ class Head:
             ``logistic`` or ``mlp``.
         """
         return LOGISTIC if len(self.weights) == 2 else MLP
+
+
+@dataclass(frozen=True)
+class Prototypes:
+    """The sums of the support a prototype head is built from, to build it again without one support image.
+
+    Attributes:
+        tokens: float32 ``(N, D)``, the labelled patches (not copied).
+        labels: int ``(N,)``, 0 the background, ``i + 1`` the class ``i``.
+        owners: int ``(N,)``, the support image of each patch.
+        sums: float64 ``(count, D)``, the sum of the tokens of each label.
+        squares: float64 ``(D,)``, the sum of the squares of all the tokens.
+        counts: int64 ``(count,)``, the patches of each label.
+    """
+
+    tokens: np.ndarray
+    labels: np.ndarray
+    owners: np.ndarray
+    sums: np.ndarray
+    squares: np.ndarray
+    counts: np.ndarray
 
 
 def patch_fractions(class_map: np.ndarray, grid: tuple[int, int], count: int) -> np.ndarray:
@@ -271,10 +296,97 @@ def prototype_layers(x: np.ndarray, labels: np.ndarray, count: int) -> tuple[np.
         if found.any():
             centres[label] = x[found].mean(axis=0)
             present[label] = True
-    scale = PROTOTYPE_SHARPNESS / dim
+    return prototype_weights(centres, present)
+
+
+def prototype_weights(centres: np.ndarray, present: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Turn the prototypes of the labels into the layers of a linear head (``prototype_layers``).
+
+    Args:
+        centres: float ``(count, D)``, the prototype of each label on the standardised tokens.
+        present: bool ``(count,)``, the labels that have a patch (the others get a very low bias).
+
+    Returns:
+        ``(w1 (D, count), b1 (count,))``, float32.
+    """
+    scale = PROTOTYPE_SHARPNESS / centres.shape[1]
     bias = -0.5 * (centres * centres).sum(axis=1) * scale
     bias[~present] = -1e4
     return (centres.T * scale).astype(np.float32), bias.astype(np.float32)
+
+
+def sums_of(tokens: np.ndarray, labels: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray]:
+    """Give the sum of the tokens of each label and the sum of their squares, in double precision.
+
+    The tokens are read ``SUM_ROWS`` at a time, so no double-precision copy of them all is made.
+
+    Args:
+        tokens: float32 ``(N, D)``.
+        labels: int ``(N,)`` in 0 to ``count - 1``.
+        count: the number of labels.
+
+    Returns:
+        float64 ``(count, D)`` and float64 ``(D,)``.
+    """
+    sums = np.zeros((count, tokens.shape[1]), np.float64)
+    squares = np.zeros(tokens.shape[1], np.float64)
+    for start in range(0, len(tokens), SUM_ROWS):
+        part = tokens[start : start + SUM_ROWS].astype(np.float64)
+        found = labels[start : start + SUM_ROWS]
+        squares += (part * part).sum(axis=0)
+        for label in np.unique(found):
+            sums[label] += part[found == label].sum(axis=0)
+    return sums, squares
+
+
+def prototype_sums(tokens: np.ndarray, labels: np.ndarray, owners: np.ndarray, count: int) -> Prototypes:
+    """Give the sums a prototype head is built from, to build it again without one support image.
+
+    Args:
+        tokens: float32 ``(N, D)``, the labelled patches of the support (kept, not copied).
+        labels: int ``(N,)`` in 0 to ``count - 1``.
+        owners: int ``(N,)``, the support image of each patch.
+        count: the number of labels.
+
+    Returns:
+        The sums.
+    """
+    sums, squares = sums_of(tokens, labels, count)
+    counts = np.bincount(labels, minlength=count).astype(np.int64)
+    return Prototypes(tokens, labels, owners, sums, squares, counts)
+
+
+def prototype_without(prototypes: Prototypes, owner: int, thresholds: np.ndarray) -> Head | None:
+    """Build the prototype head without the patches of one support image, as ``fit_head`` would on the rest.
+
+    The standardisation and the prototypes come from the sums of the support minus those of the image, so
+    they are exactly those of the other images (up to rounding); only the thresholds are given.
+
+    Args:
+        prototypes: the sums of the support (``prototype_sums``).
+        owner: the support image left out.
+        thresholds: float32 ``(count - 1,)``, the thresholds of the head of the whole support.
+
+    Returns:
+        The head, or None when no patch of another image is left.
+    """
+    rows = prototypes.owners == owner
+    count = len(prototypes.counts)
+    own_sums, own_squares = sums_of(prototypes.tokens[rows], prototypes.labels[rows], count)
+    counts = prototypes.counts - np.bincount(prototypes.labels[rows], minlength=count)
+    left = int(counts.sum())
+    if not left:
+        return None
+    sums = prototypes.sums - own_sums
+    mean = sums.sum(axis=0) / left
+    variance = np.maximum((prototypes.squares - own_squares) / left - mean * mean, 0.0)
+    scale = np.maximum(np.sqrt(variance), 1e-6)
+    present = counts > 0
+    centres = np.zeros_like(sums)
+    centres[present] = (sums[present] / counts[present, None] - mean) / scale
+    return Head(
+        mean.astype(np.float32), scale.astype(np.float32), prototype_weights(centres, present), thresholds
+    )
 
 
 def standardise(tokens: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

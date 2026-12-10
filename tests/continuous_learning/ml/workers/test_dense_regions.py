@@ -99,6 +99,7 @@ def test_the_mlp_head_fits_and_predicts_probabilities(tmp_path):
     assert found["trained"] is True and found["patches"] > 0 and set(found["thresholds"]) == {"a"}
     probs = read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a"]).probs
     assert probs.shape == (1, 4, 4) and 0.0 <= float(probs.min()) and float(probs.max()) <= 1.0
+    assert not (tmp_path / "out" / "support.regions").exists()  # a fitted head scores no support image
 
 
 def test_the_manifest_declares_regions_with_real_scores_and_a_head():

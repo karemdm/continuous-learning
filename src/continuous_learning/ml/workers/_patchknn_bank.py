@@ -15,9 +15,12 @@ the labelled patches of the support in a bank and gives each patch of a new imag
   without each fold votes for it, and each class keeps the threshold with the best patch IoU (the same rule
   as the dense head, ``_dense_head.choose_thresholds``). The probabilities are remapped so that the threshold
   of a class falls at 0.5.
+- **Leave one out** (``Bank.without``): while fitting, the bank knows the support image of each of its
+  patches, so a support image can be scored with the bank minus its own patches (they do not vote). The
+  weights of the labels and the thresholds stay those of the whole support.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import _dense_head
 import numpy as np
@@ -37,12 +40,33 @@ class Bank:
         labels: int64 ``(N,)``, 0 the background, ``i + 1`` the class ``i``.
         weights: float32 ``(C + 1,)``, the weight of the vote of each label.
         thresholds: float32 ``(C,)``, the threshold of each class (not of the background).
+        owners: int64 ``(N,)``, the support image of each patch while fitting; None for a bank read from
+            ``bank.npz`` (it is not saved).
+        skip: bool ``(N,)``, the patches that do not vote (those of a support image left out), or None.
     """
 
     tokens: np.ndarray
     labels: np.ndarray
     weights: np.ndarray
     thresholds: np.ndarray
+    owners: np.ndarray | None = None
+    skip: np.ndarray | None = None
+
+    def without(self, owner: int) -> "Bank":
+        """Give the bank that scores one support image: its own patches do not vote, nothing is copied.
+
+        Args:
+            owner: the support image (its position in the dataset view).
+
+        Returns:
+            The same bank with ``skip`` set to the patches of that image.
+
+        Raises:
+            ValueError: for a bank that does not know the image of its patches.
+        """
+        if self.owners is None:
+            raise ValueError("the bank does not know the image of its patches")
+        return replace(self, skip=self.owners == owner)
 
 
 def normalise(tokens: np.ndarray) -> np.ndarray:
@@ -113,7 +137,12 @@ def stratified_sample(labels: np.ndarray, room: int, seed: int) -> np.ndarray:
 
 
 def vote(
-    tokens: np.ndarray, labels: np.ndarray, weights: np.ndarray, query: np.ndarray, k: int
+    tokens: np.ndarray,
+    labels: np.ndarray,
+    weights: np.ndarray,
+    query: np.ndarray,
+    k: int,
+    skip: np.ndarray | None = None,
 ) -> np.ndarray:
     """Give the probability of each label of each query patch from its ``k`` nearest bank patches.
 
@@ -122,18 +151,24 @@ def vote(
         labels: int ``(N,)``.
         weights: float32 ``(count,)``, the weight of the vote of each label.
         query: float ``(M, D)``, L2-normalised.
-        k: how many neighbours vote (at most ``N``).
+        k: how many neighbours vote (at most the patches that may vote).
+        skip: bool ``(N,)``, the bank patches that do not vote, or None.
 
     Returns:
-        float32 ``(M, count)``, each row summing to 1.
+        float32 ``(M, count)``, each row summing to 1; all zeros when no bank patch may vote.
     """
     count = len(weights)
-    k = max(1, min(int(k), len(tokens)))
-    bank = tokens.astype(np.float32, copy=False)
     out = np.zeros((len(query), count), dtype=np.float32)
+    voters = len(tokens) - (0 if skip is None else int(skip.sum()))
+    if voters <= 0:
+        return out
+    k = max(1, min(int(k), voters))
+    bank = tokens.astype(np.float32, copy=False)
     step = max(1, CHUNK_BYTES // (4 * max(1, len(bank))))
     for start in range(0, len(query), step):
         sims = query[start : start + step].astype(np.float32, copy=False) @ bank.T
+        if skip is not None:
+            sims[:, skip] = -np.inf  # never among the k nearest: k is at most the patches that may vote
         if k < sims.shape[1]:
             near = np.argpartition(-sims, k - 1, axis=1)[:, :k]
         else:
@@ -199,28 +234,28 @@ def build_bank(
         seed: the seed of the sample.
 
     Returns:
-        The bank.
+        The bank, with the image of each of its patches.
     """
     sample = stratified_sample(labels, capacity(bank_size, tokens.shape[1]), seed)
     unit = normalise(tokens[sample])
     kept = labels[sample]
     weights = _dense_head.class_weights(labels, count).astype(np.float32)
     thresholds = calibrate(unit, kept, owners[sample], count, k, weights)
-    return Bank(unit.astype(np.float16), kept, weights, thresholds)
+    return Bank(unit.astype(np.float16), kept, weights, thresholds, owners[sample].astype(np.int64))
 
 
 def bank_probs(bank: Bank, tokens: np.ndarray, k: int) -> np.ndarray:
     """Give the probability of each class of each patch, remapped so its threshold falls at 0.5.
 
     Args:
-        bank: the bank.
+        bank: the bank; its ``skip`` patches do not vote.
         tokens: float32 ``(M, D)``, not normalised.
         k: how many neighbours vote.
 
     Returns:
         float32 ``(M, C)``, the classes only (the background is left out), in 0 to 1.
     """
-    probs = vote(bank.tokens, bank.labels, bank.weights, normalise(tokens), k)[:, 1:]
+    probs = vote(bank.tokens, bank.labels, bank.weights, normalise(tokens), k, bank.skip)[:, 1:]
     result: np.ndarray = _dense_head.remap(probs, bank.thresholds)
     return result
 
