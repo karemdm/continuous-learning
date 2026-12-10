@@ -197,7 +197,7 @@ export function showEvaluate(root, restart) {
     }
   }, { signal });
   const loading = root.querySelector("#evaluate-loading");
-  const stopLoading = startLoading(loading, "cards", restart);
+  const stopLoading = startLoading(loading, "cards", restart, 0);
   Promise.all([api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes), api("/api/families", { quiet: true })])
     .then(async ([project, answer]) => {
       root.querySelector("#evaluate-project").textContent = project.name;

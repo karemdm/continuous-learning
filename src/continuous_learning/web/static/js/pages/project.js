@@ -62,7 +62,7 @@ export async function showProject(root, id, section) {
   const known = currentProject()?.id === id ? currentProject().name : "";
   root.querySelector("#project-title").textContent = section === "settings" ? t("area.settings") : known;
   root.querySelector("#project-context").textContent = section === "settings" ? known : "";
-  const stopLoading = startLoading(root.querySelector("#project-loading"), "cards", () => window.location.reload());
+  const stopLoading = startLoading(root.querySelector("#project-loading"), "cards", () => window.location.reload(), 0);
   let project;
   try {
     project = await withTypes(await api(`/api/projects/${id}`, { quiet: true }));

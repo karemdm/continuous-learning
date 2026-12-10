@@ -40,7 +40,7 @@ export function showLabel(root, restart, scope = null) {
   const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
   document.addEventListener("cl:language", splitter.refresh, { signal });
 
-  const stopLoading = startLoading(root.querySelector("#label-loading"), "stage", restart);
+  const stopLoading = startLoading(root.querySelector("#label-loading"), "stage", restart, 0);
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => {
       if (signal.aborted) {

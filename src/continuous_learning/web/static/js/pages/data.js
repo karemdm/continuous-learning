@@ -32,7 +32,7 @@ export function showData(root, restart) {
     { signal },
   );
 
-  const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart);
+  const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart, 0);
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
     (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal)),
     (error) => {
