@@ -90,22 +90,44 @@ def boxes_of(stack, pid, name):
     return labels.get(pid, image_id, annotation_type=DETECTION)
 
 
-def test_the_same_image_listed_twice_with_other_boxes_keeps_the_first(stack, pid, tmp_path, make_image):
+def test_the_same_image_listed_twice_joins_the_boxes_and_names_the_other_listing(
+    stack, pid, tmp_path, make_image
+):
     one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
-    two = tmp_path / "two.jpg"
+    two = tmp_path / "Two.jpg"
     two.write_bytes(one.read_bytes())
     box = RawBox("Crack", (0.1, 0.1, 0.3, 0.3))
-    other = RawBox("Crack", (0.5, 0.5, 0.3, 0.3))
+    more = RawBox("Crack", (0.5, 0.5, 0.3, 0.3))
     scan = BoxScan(
         "coco",
         [
-            ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [box]),
-            ImageBoxes(Candidate(two, "two.jpg", str(tmp_path)), [other]),
+            ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [box, more]),
+            ImageBoxes(Candidate(two, "Two.jpg", str(tmp_path)), [box, RawBox("Free", (0.0, 0.5, 0.2, 0.2))]),
         ],
     )
-    result = run(stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all")
-    assert result.result["labels"]["in_import"] == 1 and result.result["labels"]["taught"] == 1
-    assert boxes_of(stack, pid, "one").objects[0]["bbox"] == [0.1, 0.1, 0.3, 0.3]
+    result = run(stack, pid, scan, new_choices(), purpose="teach_all")
+    labels = result.result["labels"]
+    assert labels["in_import"] == 1 and labels["taught"] == 1 and labels["boxes"] == 3
+    assert labels["merged"] == [{"image": "one.jpg", "listing": "Two.jpg", "boxes": 2, "added": 1}]
+    stored = [r.name for r in stack[1].load(pid).values()]
+    label = boxes_of(stack, pid, stored[0].removesuffix(".jpg"))
+    assert len(label.objects) == 3 and label.complete
+
+
+def test_a_refused_box_is_listed_under_the_name_the_file_gave(stack, pid, tmp_path, make_image):
+    one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
+    two = tmp_path / "Two.jpg"
+    two.write_bytes(one.read_bytes())
+    flat = RawBox("Crack", (0.1, 0.1, 0.0, 0.3))
+    scan = BoxScan(
+        "coco",
+        [
+            ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [RawBox("Crack", (0.1, 0.1, 0.3, 0.3))]),
+            ImageBoxes(Candidate(two, "Two.jpg", str(tmp_path)), [flat]),
+        ],
+    )
+    result = run(stack, pid, scan, new_choices(), purpose="teach_all")
+    assert {item["image"] for item in result.result["labels"]["refused_items"]} == {"Two.jpg"}
 
 
 def test_a_bad_request_creates_nothing(stack, pid, yolo):

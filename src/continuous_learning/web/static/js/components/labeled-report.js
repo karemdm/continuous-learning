@@ -30,6 +30,7 @@ const BOX_REPORT = {
   "replaced_hint": "ui.boximport.report.replaced_hint",
   "in_import": "ui.boximport.report.in_import",
   "in_import_hint": "ui.boximport.report.in_import_hint",
+  "merged_open": "ui.boximport.report.merged_open",
   "unlabeled": "ui.boximport.report.unlabeled",
   "unlabeled_hint": "ui.boximport.report.unlabeled_hint",
   "skipped": "ui.boximport.report.skipped",
@@ -49,6 +50,7 @@ const SHAPE_REPORT = {
   "replaced": "ui.shapeimport.report.replaced",
   "replaced_hint": "ui.shapeimport.report.replaced_hint",
   "in_import": "ui.shapeimport.report.in_import",
+  "in_import_hint": "ui.shapeimport.report.in_import_hint",
   "unlabeled_hint": "ui.shapeimport.report.unlabeled_hint",
   "skipped": "ui.shapeimport.report.skipped",
   "conflicts_open": "ui.shapeimport.report.conflicts_open",
@@ -191,6 +193,17 @@ export function labelDetails(labels) {
       items.push(el("li", { class: "muted", text: t("ui.labeled.report.conflicts_more", { count: labels.conflicts_omitted }) }));
     }
     nodes.push(details(t(boxes ? reportKey(labels, "conflicts_open") : "ui.labeled.report.conflicts_open", { count: total }), items));
+  }
+  if (labels.merged?.length > 0) {
+    const items = labels.merged.map((item) =>
+      el(
+        "li",
+        { class: "refused-item" },
+        el("code", { class: "refused-name", text: item.image }),
+        el("span", { text: t("ui.boximport.report.merged_item", { listing: item.listing, boxes: item.boxes, added: item.added }) }),
+      ),
+    );
+    nodes.push(details(t(reportKey(labels, "merged_open"), { count: labels.merged.length }), items));
   }
   const refused = refusedTotal(labels);
   if (refused > 0) {

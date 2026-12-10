@@ -35,7 +35,9 @@ also when the reader refused a shape of it, or when it had boxes and every one w
 objects of it are missing. Only the images marked ``complete`` teach detection (``Labels.box_dataset``).
 
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
-``same``, ``unlabeled`` (images with no box), ``in_import`` (the same bytes listed twice with other boxes),
+``same``, ``unlabeled`` (images with no box), ``in_import`` (the same bytes listed twice: the boxes of both
+are joined) with ``merged`` (up to 200, each ``{image, listing, boxes, added}``: the first name, the other
+name, its box count and the boxes it added),
 ``taught`` and ``reference`` (images), ``boxes`` and ``reference_boxes``, ``complete``, ``refused`` (a count
 per reason), ``refused_items`` (up to 200, each ``{image, reason}``) and ``refused_omitted``, ``skipped``
 (boxes of an ignored name), ``classes_created``, ``conflicts`` (up to 200, each ``{image, from, to, kept}``
@@ -103,14 +105,17 @@ def _items(
 ) -> list[BoxItem]:
     """Check the boxes of every image that was imported and keep the ones that can be labels.
 
-    The first listing of an image wins when the same bytes were listed twice with other boxes.
+    When the same bytes are listed twice (two names, as a copy someone made), the boxes of both listings are
+    joined (a box with the same class and place in both is kept once), the image is complete only when both
+    listings say so, and each extra listing is named in ``tally.merged`` with its box count. A refused box is
+    listed under the name the file gave it, so the person finds it in their file.
 
     Args:
         images: the image store (for the size of each image and its name).
         plan: the plan.
         project_id: the project id.
         resolved: image id by position, from the report of the import.
-        tally: what is counted; ``refused``, ``items`` and the outcomes ``unlabeled`` and ``in_import``.
+        tally: what is counted (refused boxes, ``merged``, the outcomes).
 
     Returns:
         The images with boxes or marked complete, in the order of the files.
@@ -119,27 +124,43 @@ def _items(
     near = load_groups(images.projects.path_of(project_id))
     by_image = near.by_image if near is not None else None
     chosen: dict[str, BoxItem] = {}
+    first_name: dict[str, str] = {}
     for position in sorted(resolved):
         image_id, planned = resolved[position], plan.images[position]
         record = records[image_id]
         for reason in planned.refused:
             tally.refused[reason] += 1
             if len(tally.items) < REFUSED_KEPT:
-                tally.items.append({"image": record.name, "reason": reason})
+                tally.items.append({"image": planned.candidate.name, "reason": reason})
         found = [BoxInput(None, name, bbox, via=IMPORT) for name, bbox in planned.boxes]
         kept, refused = clean_import(found, record.width, record.height)
         for _, reason in refused:
             tally.refused[reason] += 1
             if len(tally.items) < REFUSED_KEPT:
-                tally.items.append({"image": record.name, "reason": reason})
+                tally.items.append({"image": planned.candidate.name, "reason": reason})
         if not kept and not (planned.complete and not planned.boxes):
             tally.outcomes["unlabeled"] += 1
             continue
         if image_id in chosen:
             tally.outcomes["in_import"] += 1
+            item = chosen[image_id]
+            known = {(box.class_id, tuple(box.bbox)) for box in item.boxes}
+            added = [box for box in kept if (box.class_id, tuple(box.bbox)) not in known]
+            item.boxes.extend(added)
+            item.complete = item.complete and planned.complete
+            if len(tally.merged) < REFUSED_KEPT:
+                tally.merged.append(
+                    {
+                        "image": first_name[image_id],
+                        "listing": planned.candidate.name,
+                        "boxes": len(kept),
+                        "added": len(added),
+                    }
+                )
             continue
         group = group_of(image_id, planned.candidate.group, by_image)
         chosen[image_id] = BoxItem(image_id, kept, planned.complete, group)
+        first_name[image_id] = planned.candidate.name
     items = list(chosen.values())
     rarest(items)
     return items
@@ -279,6 +300,7 @@ def run_import_boxes(
         "same": outcomes[SAME],
         "unlabeled": outcomes["unlabeled"],
         "in_import": outcomes["in_import"],
+        "merged": tally.merged,
         "purpose": plan.purpose,
         "per_class": plan.per_class,
         "seed": plan.seed,
