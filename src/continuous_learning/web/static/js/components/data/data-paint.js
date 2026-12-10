@@ -11,6 +11,7 @@ import { SHAPE_TYPES } from "../../shell/types.js";
 import { canPromote } from "../reference-promote.js";
 import { canReserve } from "../reserve-dialog.js";
 import { emptyList } from "../review-empty.js";
+import { wordsFor } from "../shape-words.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 
@@ -179,7 +180,7 @@ function paintNoMatch(s) {
   }
   const { filter, review } = s;
   const classNames = (filter.classIds ?? []).map((id) => s.classes.find((item) => item.id === id)?.name).filter(Boolean);
-  const empty = emptyList({ kind: filter.kind, hasModel: s.currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null });
+  const empty = emptyList({ kind: filter.kind, hasModel: s.currentModel !== null, level: filter.level ?? null, includeHeld: Boolean(filter.includeReference), review, waiting: (review?.to_label ?? 0) + (review?.to_review ?? 0), classNames, status: filter.status?.[0] ?? null, words: wordsFor(SHAPE_TYPES.has(s.project.type)) });
   q("#library-nomatch-text").textContent = empty.text;
   const button = q("#library-nomatch-action");
   button.textContent = empty.label;

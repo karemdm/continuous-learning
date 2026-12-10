@@ -20,9 +20,11 @@ const LEGEND_MAX = 8;
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
  * @param {boolean} [options.legend=true] - list the biggest classes with their counts under the bar.
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
+ *   segmentation type).
  * @returns {Object} the block: `element`, `update(summary)`, `setClasses(classes)` and `refresh()`.
  */
-export function createLabelProgress({ classes: initial, legend: withLegend = true }) {
+export function createLabelProgress({ classes: initial, legend: withLegend = true, words = t }) {
   let classes = initial;
   let summary = { total_images: 0, labeled: 0, unlabeled: 0, per_class: {} };
   const text = el("p", { class: "progress-text", "aria-live": "polite" });
@@ -38,7 +40,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     const done = total > 0 && labeled === total;
     element.setAttribute("aria-label", t("ui.label.progress.title"));
     const sentence = progressSentence(labeled, total);
-    text.title = t("ui.label.progress.hint");
+    text.title = words("ui.label.progress.hint");
     text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
     bar.setAttribute("aria-valuemax", String(total));
     bar.setAttribute("aria-valuenow", String(labeled));

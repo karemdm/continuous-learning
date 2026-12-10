@@ -21,19 +21,21 @@ import { levelText } from "./provenance-chip.js";
  * @param {Object|null} options.review - the `suggestions` block of the summary (`to_review`, `to_label`, `held_back`).
  * @param {number} options.waiting - the number of images nobody labeled.
  * @param {string|null} [options.status] - for the kind "status": the state shown (`in_progress`, `complete` or `no_object`).
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
+ *   segmentation type).
  * @param {string[]} [options.classNames] - the names of the classes in the filter; with some, the list is empty
  *   because of them and the button shows all the classes again.
  * @returns {{text: string, label: string, next: Object|null}} the sentence, the text of the button and what the button
  *   chooses on the review filter (`{segment, level, includeReference}` as far as it changes, or `{classes: []}` to clear
  *   the classes), or null for "go to Learn".
  */
-export function emptyList({ kind, hasModel, level, includeHeld, review, waiting, classNames = [], status = null }) {
+export function emptyList({ kind, hasModel, level, includeHeld, review, waiting, classNames = [], status = null, words = t }) {
   if (classNames.length > 0) {
     const segment = t(kind === "review" || kind === "to_label" || kind === "labeled" ? `ui.review.segment.${kind}` : "ui.data.filter.labeled");
     return { text: t("ui.filter.none_class", { names: classNames.join(", "), segment }), label: t("ui.filter.show_all_classes"), next: { classes: [] } };
   }
   if (kind === "status" && status !== null) {
-    return { text: t(`ui.status.empty.${status}`), label: t("ui.status.all"), next: { status: null } };
+    return { text: words(`ui.status.empty.${status}`), label: t("ui.status.all"), next: { status: null } };
   }
   const toLabel = { label: t("ui.review.empty.show_to_label"), next: { segment: "to_label", level: null } };
   if (kind === "review") {

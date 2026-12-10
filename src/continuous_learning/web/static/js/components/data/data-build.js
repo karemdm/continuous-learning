@@ -7,7 +7,7 @@
 import { t } from "../../shell/i18n.js";
 import { el } from "../../shell/dom.js";
 import { showToast } from "../../shell/toast.js";
-import { BOX_TYPES } from "../../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createIdsChip } from "../ids-chip.js";
 import { createImageSearch } from "../image-search.js";
@@ -19,6 +19,7 @@ import { createProvenanceLegend } from "../provenance-legend.js";
 import { createReferenceBar } from "../reference-bar.js";
 import { createReviewFilter } from "../review-filter.js";
 import { createScopeBar } from "../scope-bar.js";
+import { wordsFor } from "../shape-words.js";
 import { createTaskList } from "../task-list.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
@@ -93,6 +94,7 @@ export function buildFilters(s) {
   s.filters.set(s.filter);
   s.reviewFilter = createReviewFilter({
     boxes: BOX_TYPES.has(project.type),
+    words: wordsFor(SHAPE_TYPES.has(project.type)),
     onLearn: () => focusLearn(s),
     onChange: (state) => applyReview(s, state),
     onEverything: () => onEverything(s),

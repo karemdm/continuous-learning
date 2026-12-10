@@ -52,7 +52,7 @@ const MASK_SAVE_DELAY_MS = 800;
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildHeader(s) {
-  s.progress = createLabelProgress({ classes: s.classes, legend: false });
+  s.progress = createLabelProgress({ classes: s.classes, legend: false, words: s.say });
   s.q("#label-progress").append(s.progress.element);
   s.filters = createFilterBar({
     projectId: s.project.id,
@@ -65,6 +65,7 @@ export function buildHeader(s) {
   s.q("#label-filters").append(s.filters.element);
   s.reviewFilter = createReviewFilter({
     boxes: true,
+    words: s.say,
     ordering: true,
     onChange: (state) => applyReview(s, state),
     onShow: (model) => showNewer(s, model),
@@ -282,6 +283,7 @@ export function buildPanels(s) {
     classes: s.classes,
     counts: s.summary.per_class,
     currentId: s.currentId,
+    words: s.say,
     describe: (item, count, place) => [s.say("ui.boxes.class.draw", { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", "),
     onPick: (item) => chooseClass(s, item),
     onCreate: (name) => createClass(s, name),

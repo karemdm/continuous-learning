@@ -43,6 +43,8 @@ let counter = 0;
  * @param {Function} [options.onEscape] - called when Esc is pressed with nothing typed.
  * @param {Function} [options.onCreate] - makes a class from the text typed, `(name) => Promise`; it rejects
  *   with the refusal (shown under the button). Without it the picker only chooses.
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
+ *   segmentation type); it words the hint of the count of a class.
  * @param {Function} [options.describe] - gives the accessible name of a class, `(class, count, place) => string`
  *   (`place` is its position in the project order, 0 for the first).
  * @returns {Object} the picker: `element`, `focusSearch(seed)`, `clearSearch()`, `hasQuery()`, `setClasses`,
@@ -91,7 +93,7 @@ export function createClassPicker({
  *   highlights it; the second one creates).
  */
 function createState(uid, options) {
-  const s = { uid, ...options, positions: new Map(), shown: [], active: null, query: "", creating: false, createError: "", armed: false };
+  const s = { uid, words: t, ...options, positions: new Map(), shown: [], active: null, query: "", creating: false, createError: "", armed: false };
   s.input = el("input", {
     type: "search",
     class: "input picker-input",
@@ -154,7 +156,7 @@ function buildOption(s, item) {
     s.numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
     classSwatch(item),
     el("span", { class: "picker-name", text: item.name }),
-    el("span", { class: "picker-count", "aria-hidden": "true", title: t("ui.picker.count_hint"), text: formatNumber(count) }),
+    el("span", { class: "picker-count", "aria-hidden": "true", title: s.words("ui.picker.count_hint"), text: formatNumber(count) }),
     item.id === s.currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
   );
   if (item.id === s.active) {

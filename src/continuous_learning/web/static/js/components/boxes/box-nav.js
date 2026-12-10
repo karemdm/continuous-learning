@@ -228,7 +228,7 @@ export function showListEmpty(s) {
     }
     return;
   }
-  const empty = emptyList({ kind: s.filter.kind, hasModel: s.loadedModel !== null, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.counts, waiting: s.summary?.unlabeled ?? 0, classNames: names, status: s.filter.status?.[0] ?? null });
+  const empty = emptyList({ kind: s.filter.kind, hasModel: s.loadedModel !== null, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.counts, waiting: s.summary?.unlabeled ?? 0, classNames: names, status: s.filter.status?.[0] ?? null, words: s.say });
   showEmptyState(s, {
     title: t(EMPTY_TITLES[s.filter.kind] ?? "ui.boxes.empty.title.other"),
     text: empty.text,
