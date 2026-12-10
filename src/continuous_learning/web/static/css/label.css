@@ -52,8 +52,9 @@
 .label-progress { flex: 1 1 12rem; min-inline-size: 0; }
 /* the strip wraps to a second row before the progress text meets the Learn button */
 @media (max-width: 1399px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 16rem; min-inline-size: 13rem; } }
-.label-progress .progress { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: none; }
-.label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
+/* the sentence wraps (and the bar goes under it) rather than run over the box when the strip is narrow */
+.label-progress .progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0; border: 0; background: none; }
+.label-progress .progress-text { flex: 0 1 auto; min-inline-size: 0; display: inline-flex; align-items: center; font-size: var(--text-base); }
 .label-progress .progress-done { margin-inline-end: var(--space-2); }
 .label-progress .progress-bar { flex: 1; min-inline-size: 4rem; }
 
