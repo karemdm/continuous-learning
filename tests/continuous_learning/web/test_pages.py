@@ -5644,3 +5644,11 @@ def test_the_download_consent_dialog_says_how_big_the_download_is():
         for area in ("learn", "example"):
             text = texts(lang)[f"ui.{area}.consent.size"]
             assert "{size}" in text and not re.search(r"GPU|CPU|second|segundo|minut|hour|hora", text)
+
+
+def test_activity_names_the_learning_not_its_preparation_and_shows_the_step_as_a_detail():
+    """The embed job that a learning queued is named after the learning; the step is a second line (#1153)."""
+    activity = read_static("js", "shell", "activity.js")
+    assert 'job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest"' in activity
+    assert '"activity-phase muted"' in activity
+    assert ".activity-phase {" in read_static("css", "shell.css")

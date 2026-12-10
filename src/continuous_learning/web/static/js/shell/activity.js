@@ -29,21 +29,32 @@ function activeJobs(all) {
 }
 
 /**
- * Say what a row says about the job: its kind and, when the job names the step it is in, that step.
- * @param {{kind: string, progress?: {phase?: string|null}}} job - the job of the API.
- * @returns {string} "kind · phase", or only the kind when the phase is unknown or says the same.
+ * Give the name of the job as the person knows it. Learning first prepares the images in a job of its own that
+ * carries the learning it is for (`learn_type`): the row names that learning, not the preparation.
+ * @param {{kind: string, params?: Object}} job - the job of the API.
+ * @returns {string} the translated kind, or the kind itself when it has no text.
  */
-function rowLabel(job) {
-  const kindKey = `ui.activity.kind.${job.kind}`;
+function jobName(job) {
+  const kind = job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest" : job.kind;
+  const kindKey = `ui.activity.kind.${kind}`;
   const kindText = t(kindKey);
-  const kind = kindText === kindKey ? job.kind : kindText;
+  return kindText === kindKey ? kind : kindText;
+}
+
+/**
+ * Say the step the job is in, as a secondary detail of its row.
+ * @param {{kind: string, params?: Object, progress?: {phase?: string|null}}} job - the job of the API.
+ * @returns {string} the step ("Downloading the model weights"), or "" when the job names none, the text is unknown
+ *   or it only repeats the name.
+ */
+function rowPhase(job) {
   const phase = job.progress?.phase;
   if (!phase) {
-    return kind;
+    return "";
   }
   const phaseKey = `ui.activity.phase.${phase}`;
   const phaseText = t(phaseKey);
-  return phaseText === phaseKey || phaseText === kind ? kind : `${kind} \u00b7 ${phaseText}`;
+  return phaseText === phaseKey || phaseText === jobName(job) ? "" : phaseText;
 }
 
 /**
@@ -67,7 +78,7 @@ function drawActivity() {
       return el(
         "li",
         { class: "activity-row" },
-        el("span", { class: "activity-kind", text: rowLabel(job) }),
+        el("span", { class: "activity-kind" }, jobName(job), rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null),
         el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
         el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : percent === null ? "" : `${percent}%` }),
       );
