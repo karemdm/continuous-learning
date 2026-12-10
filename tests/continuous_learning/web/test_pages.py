@@ -5618,3 +5618,14 @@ def test_the_warnings_kept_are_said_in_words_and_the_batch_used_is_next_to_the_a
     assert used[0][0] == "batch_size" and used[0][1].startswith("ui.models.param.used")
     assert used[1] == ["epochs", "3"] and asked == [["batch_size", "4"]]
     assert len(texts) == 2 and texts[0].startswith("ui.models.warning.batch_reduced") and none == []
+
+
+def test_the_download_consent_dialog_says_how_big_the_download_is():
+    """Weights and examples both show the size, in both languages, with no hardware or timing word (#1143)."""
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "params.bytes > 0" in panel and 'text("size", { size: formatSize(params.bytes) })' in panel
+    assert "export function formatSize(bytes)" in read_static("js", "shell", "format.js")
+    for lang in ("pt", "en"):
+        for area in ("learn", "example"):
+            text = texts(lang)[f"ui.{area}.consent.size"]
+            assert "{size}" in text and not re.search(r"GPU|CPU|second|segundo|minut|hour|hora", text)

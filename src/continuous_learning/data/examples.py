@@ -420,7 +420,7 @@ def ensure_example(
     if is_ready(workspace_root, example):
         return folder_of(workspace_root, example)
     if not consent:
-        raise ExampleConsentRequired(example.id, example.licence, example.source)
+        raise ExampleConsentRequired(example.id, example.licence, example.source, example.bytes)
     root = example_root(workspace_root, example)
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
@@ -494,6 +494,6 @@ def submit_example_download(
     if active is not None:
         return active
     if not consent and not is_ready(workspace_root, example):
-        raise ExampleConsentRequired(example.id, example.licence, example.source)
+        raise ExampleConsentRequired(example.id, example.licence, example.source, example.bytes)
     run = partial(run_example_download, workspace_root, example, consent, url)
     return scheduler.submit(EXAMPLE_DOWNLOAD, run, None, params)

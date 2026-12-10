@@ -136,9 +136,16 @@ class ExampleNotFound(AppError):
 class ExampleConsentRequired(AppError):
     """The example project is not downloaded and downloading it needs the person's consent."""
 
-    def __init__(self, example: str, licence: str, source: str) -> None:
+    def __init__(self, example: str, licence: str, source: str, size: int = 0) -> None:
         super().__init__(
-            "example_consent_required", {"example": example, "licence": licence, "source": source}
+            "example_consent_required",
+            {
+                "example": example,
+                "licence": licence,
+                "source": source,
+                "bytes": size,
+                "mb": round(size / 1_000_000),
+            },
         )
 
 

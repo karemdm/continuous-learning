@@ -52,6 +52,19 @@ export function formatDecimal(value, digits = 2) {
 }
 
 /**
+ * Format the size of a download for the person deciding whether to agree to it.
+ * @param {number} bytes - the size in bytes.
+ * @returns {string} a rounded size in MB, or in GB from 1,000 MB (for example "85 MB", "1.2 GB" or "1,2 GB").
+ */
+export function formatSize(bytes) {
+  const mb = bytes / 1_000_000;
+  if (mb >= 1000) {
+    return `${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(mb / 1000)} GB`;
+  }
+  return `${formatNumber(Math.max(1, Math.round(mb)))} MB`;
+}
+
+/**
  * Format a share as a whole percentage.
  * @param {number} fraction - a number from 0 to 1.
  * @returns {string} for example "30%" (the sign and spacing follow the language).
