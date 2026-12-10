@@ -1001,6 +1001,15 @@ def test_removing_images_from_the_project_refreshes_the_chips_and_says_the_label
         assert texts["ui.data.remove.labels"]
 
 
+def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
+    # issue #1150: the list said 80% (240 of 300) while Overview and Data said 100% (240 of 240)
+    card = read_static("js", "components", "project-card.js")
+    assert "labelableImages(project.images ?? 0, project.references ?? 0)" in card
+    assert "labeledCount(project) / project.images" not in card
+    projects = read_static("js", "pages", "projects.js")
+    assert "/labels/summary" in projects and ".reference?.total" in projects
+
+
 @needs_node
 def test_the_header_bar_says_in_one_word_what_the_setting_is_doing():
     expression = (

@@ -1,6 +1,7 @@
 /**
- * How the progress of labelling is counted and said, the same on every screen: the labeled images against all the
- * images (the ones kept to measure the model included), as "59 of 128 labeled (46%)".
+ * How the progress of labelling is counted and said, the same on every screen: the labeled images against the
+ * images a person can label (the ones kept to measure the model are left out, see `labelableImages`), as
+ * "59 of 128 labeled (46%)".
  * @module shell/progress
  */
 
@@ -10,7 +11,7 @@ import { t } from "./i18n.js";
 /**
  * Give the share of the images that are labeled.
  * @param {number} labeled - images with a label.
- * @param {number} total - all the images.
+ * @param {number} total - the images that can be labeled (`labelableImages`).
  * @returns {number} a fraction from 0 to 1 (0 when there are no images).
  */
 export function progressFraction(labeled, total) {
