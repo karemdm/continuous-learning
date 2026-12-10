@@ -7,6 +7,7 @@ from pathlib import Path
 from continuous_learning.core.errors_ml import ModelNotPredictable
 from continuous_learning.core.phases import MEASURE as MEASURE_PHASE
 from continuous_learning.core.phases import announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -47,6 +48,8 @@ from continuous_learning.ml.versions.models import (
     write_measure,
 )
 from continuous_learning.projects.project_models import require_type
+
+RESUME_MEASURE = "segmentation.measure"  # how ``submit_measure`` is named in the ``Resume`` of its job
 
 
 def run_measure(
@@ -109,11 +112,13 @@ def run_measure(
         component,
         inputs,
     )
+    keep = False  # the run folder of a job that goes on at the next start stays
     try:
         outcome = run_worker(python, spec, folder, context, limits)
         if cache is not None:
             enforce_ceiling(root, read_support(project_dir, number) or [])
         if outcome.cancelled:
+            keep = context.resumes_later()
             return {"cancelled": True, "model": number}
         announce(context, MEASURE_PHASE)
         found_groups = load_groups(project_dir)
@@ -135,7 +140,8 @@ def run_measure(
             reading.score_threshold,
         )
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(folder, ignore_errors=True)
     write_views(project_dir, number, measured.images, measured.maps)
     write_matches(project_dir, number, measured.matches)
     write_measure(project_dir, number, measured.summary, utc_now())
@@ -196,4 +202,8 @@ def submit_measure(
         run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )
     params = {"type": annotation_type, "model": model, "family": family.id, "device": resolved}
-    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_MEASURE,
+        {"project_id": project_id, "annotation_type": annotation_type, "model": model, "device": resolved},
+    )
+    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved, resume=resume)

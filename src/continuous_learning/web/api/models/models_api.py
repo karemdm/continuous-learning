@@ -183,10 +183,12 @@ def runs(
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    active = {job.id for job in scheduler.list(project_id) if job.state in ("queued", "running")}
+    jobs = scheduler.list(project_id)
+    active = {job.id for job in jobs if job.state in ("queued", "running")}
+    ends = {job.id: job.finished for job in jobs if job.finished}
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type, active)
-        reconcile_runs(project_dir, annotation_type, active, utc_now())
+        reconcile_runs(project_dir, annotation_type, active, utc_now(), ends)
     found = list_runs(project_dir, annotation_type)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
     rows, following = runs_page(found, cards, limit, before)

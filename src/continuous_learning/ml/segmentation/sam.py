@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.phases import download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -50,6 +51,7 @@ from continuous_learning.ml.segmentation.sam_cache import (
 )
 
 SAM_ENCODE = "ml_sam_encode"
+RESUME_ENCODE = "segmentation.sam_encode"  # how ``submit_encode`` is named in the ``Resume`` of its job
 OPERATION = "encode"
 DEFAULT_COMPONENT = "sam21"
 SEGMENTER = "segmenter"
@@ -321,4 +323,18 @@ def submit_encode(
     }
     if image_ids is not None:
         params["images"] = ",".join(dict.fromkeys(image_ids))
-    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_ENCODE,
+        {
+            "project_id": project_id,
+            "component_id": component_id,
+            "variant_id": variant_id,
+            "device": resolved,
+            "consent": consent,
+            "precision": precision,
+            "ceiling": ceiling,
+            "test": None if test is None else dict(test),
+            "image_ids": None if image_ids is None else list(image_ids),
+        },
+    )
+    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved, resume=resume)

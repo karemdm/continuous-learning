@@ -38,6 +38,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _instances
 import _matching
@@ -213,10 +214,10 @@ class Family:
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped}``.
+            ``{predicted, skipped}``; an image an earlier attempt finished counts as predicted.
         """
         folder = self.out_dir / name
-        folder.mkdir(parents=True, exist_ok=True)
+        kept = _common.kept_outputs(folder, [str(item["id"]) for item in items if str(item["id"]) in boxes])
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):
@@ -225,6 +226,9 @@ class Family:
             image_id = str(item["id"])
             session.progress(PHASE, number + 1, len(items))
             if image_id not in boxes:
+                continue
+            if image_id in kept:
+                predicted += 1
                 continue
             try:
                 rgb = np.asarray(_embedding.decode(str(item["path"])))

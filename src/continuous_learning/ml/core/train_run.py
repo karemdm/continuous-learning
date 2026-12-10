@@ -58,8 +58,25 @@ class ChoiceLike(Protocol):
         ...
 
 
+def later_or_same(logged: object, epoch: object) -> bool:
+    """Tell whether a logged epoch is the one a new ``epoch`` line names or a later one.
+
+    Args:
+        logged: the epoch of a row of the history.
+        epoch: the epoch of the new line.
+
+    Returns:
+        True when both are numbers and ``logged`` is not before ``epoch``.
+    """
+    numbers = (int, float)
+    return isinstance(logged, numbers) and isinstance(epoch, numbers) and logged >= epoch
+
+
 class EpochLog(RunLog):
     """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
+
+    An ``epoch`` line replaces the rows of that epoch and the later ones, so a training that resumes (from
+    its last checkpoint, or from the start) never logs an epoch twice.
 
     Args:
         project_dir: the project folder.
@@ -75,7 +92,9 @@ class EpochLog(RunLog):
         """
         if message.type != EPOCH:
             return
-        self.history.append({"epoch": message.fields["epoch"], **message.fields["metrics"]})
+        epoch = message.fields["epoch"]
+        self.history = [row for row in self.history if not later_or_same(row.get("epoch"), epoch)]
+        self.history.append({"epoch": epoch, **message.fields["metrics"]})
         self.write(epochs=message.fields["epochs"])
 
 

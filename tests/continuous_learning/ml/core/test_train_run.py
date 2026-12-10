@@ -36,3 +36,26 @@ def test_a_training_log_starts_running_and_keeps_each_epoch(tmp_path):
     log(Message("epoch", "j1", "t", {"epoch": 1, "epochs": 2, "metrics": {"loss": 0.5}}))
     written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
     assert written["history"] == [{"epoch": 1, "loss": 0.5}] and written["epochs"] == 2
+
+
+def test_a_training_that_resumes_keeps_its_number_and_replaces_the_epochs_it_logs_again(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 3}
+    )
+    first = start_log(tmp_path, "j1", "detection", choice, {}, {}, {"step": "reading"})
+    for epoch in (1, 2):
+        first(Message("epoch", "j1", "t", {"epoch": epoch, "epochs": 3, "metrics": {"loss": 1.0 / epoch}}))
+    again = start_log(tmp_path, "j1", "detection", choice, {}, {}, {"step": "reading"})  # the app restarted
+    assert again.run["seq"] == first.run["seq"] and len(again.history) == 2
+    again(Message("epoch", "j1", "t", {"epoch": 2, "epochs": 3, "metrics": {"loss": 0.4}}))  # from epoch 1
+    again(Message("epoch", "j1", "t", {"epoch": 3, "epochs": 3, "metrics": {"loss": 0.3}}))
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert written["history"] == [
+        {"epoch": 1, "loss": 1.0},
+        {"epoch": 2, "loss": 0.4},
+        {"epoch": 3, "loss": 0.3},
+    ]
+    again(Message("epoch", "j1", "t", {"epoch": 1, "epochs": 3, "metrics": {"loss": 0.9}}))  # from the start
+    assert json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))["history"] == [
+        {"epoch": 1, "loss": 0.9}
+    ]

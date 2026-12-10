@@ -12,8 +12,11 @@ On disk, inside the project folder::
 number a deleted one had
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
-so two jobs on different lanes never get the same number. A deleted version leaves its number behind in
-``retired.json``: the numbers are never reused, so "m2" always means the same learning.
+so two jobs on different lanes never get the same number. Until its card is written the folder holds
+``reserved.json`` (``{"format_version", "job"}``): a job that resumes after a restart takes the same number
+again (no empty folder, no gap), and at start the unfinished folder of a job that will not resume goes
+(``drop_unfinished``); a folder with a card is never removed there. A deleted version leaves its number
+behind in ``retired.json``: the numbers are never reused, so "m2" always means the same learning.
 A card is written once, after the learning finished, and never changed (``measure.json`` only replaces the
 ``measure`` it shows, so the card of the day it was made stays on disk): a new learning (after new labels)
 makes the next card, so the history of what the model was and how well it did stays as it was. The card holds
@@ -22,7 +25,8 @@ measured), never the embeddings or the images.
 """
 
 import re
-from collections.abc import Sequence
+import shutil
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +43,9 @@ SUPPORT_FILE = "support.json"
 MEASURE_FILE = "measure.json"
 HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
+RESERVED_FILE = (
+    "reserved.json"  # in the folder of a version whose card is not written yet: the job holding it
+)
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 
 
@@ -127,16 +134,30 @@ def next_number(project_dir: Path) -> int:
     return max(found[-1] if found else 0, retired_highest(project_dir)) + 1
 
 
-def reserve_number(project_dir: Path) -> int:
+def reserve_number(project_dir: Path, job_id: str | None = None) -> int:
     """Take the number of the next model by creating its folder (safe when two jobs end at once).
+
+    A job that resumes after a restart gets the number it had reserved, its folder emptied of what the first
+    attempt wrote before the card.
 
     Args:
         project_dir: the project folder.
+        job_id: the job that makes the version; its folder then holds ``reserved.json`` until the card.
 
     Returns:
         The number; its folder ``models/m<N>`` exists and has no card yet.
     """
     models_dir(project_dir).mkdir(parents=True, exist_ok=True)
+    held = None if job_id is None else reserved_by(project_dir, job_id)
+    if held is not None:
+        folder = version_dir(project_dir, held)
+        for item in folder.iterdir():
+            if item.name != RESERVED_FILE:
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
+        return held
     number = next_number(project_dir)
     while True:
         try:
@@ -144,7 +165,71 @@ def reserve_number(project_dir: Path) -> int:
         except FileExistsError:
             number += 1
             continue
+        if job_id is not None:
+            write_json(
+                version_dir(project_dir, number) / RESERVED_FILE,
+                {"format_version": FORMAT_VERSION, "job": job_id},
+            )
         return number
+
+
+def holder(project_dir: Path, number: int) -> str | None:
+    """Give the job that reserved a version whose card is not written yet.
+
+    Args:
+        project_dir: the project folder.
+        number: the model number.
+
+    Returns:
+        The job id, or None when the version has a card, no ``reserved.json`` or one that cannot be read.
+    """
+    path = version_dir(project_dir, number) / RESERVED_FILE
+    if card_path(project_dir, number).exists() or not path.is_file():
+        return None
+    try:
+        job = read_json(path, FORMAT_VERSION).get("job")
+    except AppError:
+        return None
+    return job if isinstance(job, str) else None
+
+
+def reserved_by(project_dir: Path, job_id: str) -> int | None:
+    """Find the number a job reserved and has not finished yet.
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+
+    Returns:
+        The number, or None when the job holds none.
+    """
+    return next((number for number in numbers(project_dir) if holder(project_dir, number) == job_id), None)
+
+
+def drop_unfinished(project_dir: Path, keep: Collection[str]) -> list[int]:
+    """Remove the folders of versions that were never finished, unless a job that resumes holds them.
+
+    Run at start, before any job: a folder without a card goes when the job that reserved it is not in
+    ``keep``, or when it is empty (a reservation made before ``reserved.json`` existed). A folder with files
+    and no record of its job is kept, and a folder with a card is never touched.
+
+    Args:
+        project_dir: the project folder.
+        keep: the jobs that go back to the queue.
+
+    Returns:
+        The numbers whose folder was removed.
+    """
+    dropped: list[int] = []
+    for number in numbers(project_dir):
+        folder = version_dir(project_dir, number)
+        if card_path(project_dir, number).exists():
+            continue
+        job = holder(project_dir, number)
+        if (job is not None and job not in keep) or (job is None and not any(folder.iterdir())):
+            shutil.rmtree(folder, ignore_errors=True)
+            dropped.append(number)
+    return dropped
 
 
 def version_dir(project_dir: Path, number: int) -> Path:
@@ -204,6 +289,7 @@ def write_card(
         write_json(
             path.with_name(SUPPORT_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)}
         )
+    path.with_name(RESERVED_FILE).unlink(missing_ok=True)  # the version is finished
 
 
 def read_support(project_dir: Path, number: int) -> list[str] | None:

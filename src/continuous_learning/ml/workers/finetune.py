@@ -40,6 +40,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _checkpoint
 import _embedding
 import _memory
 import numpy as np
@@ -575,10 +576,15 @@ class Family:
         optimizer = self.optimizer(model)
         schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
         loss_of = torch.nn.CrossEntropyLoss(label_smoothing=LABEL_SMOOTHING)
-        history: list[dict[str, Any]] = []
-        best: tuple[float, int, dict[str, Any]] | None = None
+        parts = {"model": model, "optimizer": optimizer, "schedule": schedule}
+        resumable = _checkpoint.Resumable(self.out_dir, parts, batches=self.batches, inputs=self.inputs)
+        saved = resumable.restore(session)
+        if "rng" in saved["extra"]:  # the draw and the augmentation go on as in one run
+            rng.bit_generator.state = saved["extra"]["rng"]
+        history: list[dict[str, Any]] = list(saved["history"])
+        best: tuple[float, int, dict[str, Any]] | None = saved["best"]
         session.log(f"{self.model_name}: {len(trained)} trained tensors, {len(train)} + {len(valid)} images")
-        for epoch in range(1, epochs + 1):
+        for epoch in range(epochs + 1 if saved["over"] else saved["epoch"] + 1, epochs + 1):
             if session.cancelled():
                 break
             epoch_start = time.perf_counter()
@@ -600,7 +606,9 @@ class Family:
             session.epoch(epoch, epochs, metrics)
             if best is None or f1 > best[0]:
                 best = (f1, epoch, copy.deepcopy(model.state_dict()))
-            if patience and epoch - best[1] >= patience:
+            stop = bool(patience and epoch - best[1] >= patience)
+            resumable.save(epoch, history, best, stop or epoch == epochs, rng=rng.bit_generator.state)
+            if stop:
                 session.log(f"early stop at epoch {epoch}: no better macro-F1 since epoch {best[1]}")
                 break
         train_seconds = time.perf_counter() - started
@@ -609,6 +617,7 @@ class Family:
         model.load_state_dict(best[2])
         self.merge_lora(model)
         self.save_weights(model)
+        resumable.clear()
         predict_start = time.perf_counter()
         valid_scores = self.scores(model, valid_pixels, self.batch_size, session, "validate")
         self.write_scores("validation", [str(item["id"]) for item in valid], valid_scores)

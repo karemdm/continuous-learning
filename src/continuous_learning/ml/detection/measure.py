@@ -10,6 +10,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.phases import MEASURE as MEASURE_PHASE
 from continuous_learning.core.phases import announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -25,6 +26,7 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.box_errors import errors_page
@@ -68,6 +70,8 @@ from continuous_learning.ml.versions.versions import (
     write_answers,
 )
 from continuous_learning.projects.project_models import require_type
+
+RESUME_MEASURE = "detection.measure"  # how ``submit_measure`` is named in the ``Resume`` of its job
 
 
 def measure_reference(
@@ -259,7 +263,7 @@ def run_measure(
     outcome = run_worker(python, spec, folder, context, limits)
     keep_source_cache(root, project_dir, choice)
     if outcome.cancelled:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)
         return {"cancelled": True, "model": number}
     boxes = predicted(folder / "out", BOXES_FILE, classes, images, project_id, targets)
     shutil.rmtree(folder, ignore_errors=True)
@@ -347,4 +351,8 @@ def submit_measure(
         run_measure, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )
     params = {"type": annotation_type, "model": model, "family": family.id, "device": resolved}
-    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_MEASURE,
+        {"project_id": project_id, "annotation_type": annotation_type, "model": model, "device": resolved},
+    )
+    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved, resume=resume)

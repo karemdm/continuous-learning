@@ -7,6 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from continuous_learning.core.errors_projects import DiskFull
+from continuous_learning.core.scheduler import Job
+from continuous_learning.web.api.system.jobs_api import job_out
 from continuous_learning.web.app import create_app
 
 WAIT = 10
@@ -73,6 +75,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "error_code": None,
         "error_params": {},
         "device": None,
+        "resumed": 0,
     }
     assert body["created"] and body["started"]
     gate.set()
@@ -186,6 +189,11 @@ def test_closing_the_app_stops_the_running_job_and_a_queued_one_is_interrupted_a
     with TestClient(again, base_url=BASE_URL) as client:
         body = client.get(f"/api/jobs/{waiting.id}").json()
         assert (body["state"], body["error_code"]) == ("failed", "interrupted")
+
+
+def test_a_job_that_went_back_to_the_queue_says_how_many_times():
+    job = Job("j0001", "ml_train", "cpu", "p0001", "running", "2026-01-01T00:00:00+00:00", resumed=1)
+    assert job_out(job).resumed == 1
 
 
 def test_openapi_lists_the_job_routes(client):

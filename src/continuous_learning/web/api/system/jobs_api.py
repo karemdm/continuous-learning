@@ -28,7 +28,9 @@ class ProgressOut(BaseModel):
 class JobOut(BaseModel):
     """A job. ``error_code`` and ``error_params`` are translated by the interface (``error.<code>``).
 
-    ``device`` is the device a heavy job runs on (its lane), null for a light job.
+    ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
+    times the job went back to the queue because the app ended abruptly while it ran (it then went on from
+    where it stopped).
     """
 
     id: str
@@ -46,6 +48,7 @@ class JobOut(BaseModel):
     error_code: str | None
     error_params: dict[str, str | int]
     device: str | None
+    resumed: int = 0
 
 
 class JobListOut(BaseModel):
@@ -79,6 +82,7 @@ def job_out(job: Job) -> JobOut:
         error_code=job.error_code,
         error_params=job.error_params,
         device=job.device,
+        resumed=job.resumed,
     )
 
 

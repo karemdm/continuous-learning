@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -274,3 +275,31 @@ def test_the_pretrained_resnet_learns_two_halves_on_a_few_epochs(tmp_path):
     spec = real_spec(tmp_path, weights, epochs=12, learning_rate=0.003)
     result = worker.Family(spec).fit(session()[0])
     assert result["validation"]["miou"] > 0.8
+
+
+def stop_after_first_epoch(live, epoch, epochs, metrics):
+    """Report the epoch, then ask the training to stop (as the app does when it closes)."""
+    Session.epoch(live, epoch, epochs, metrics)
+    live.request_cancel()
+
+
+@pytest.mark.ml
+def test_a_fine_tuning_stopped_after_its_first_epoch_resumes_at_the_second_and_ends_as_in_one_go(tmp_path):
+    pytest.importorskip("torch")
+    pytest.importorskip("segmentation_models_pytorch")
+    one_go = worker.Family(real_spec(tmp_path / "one", epochs=3)).fit(session()[0])
+    spec = real_spec(tmp_path / "two", epochs=3)
+    stopped, _ = session()
+    stopped.epoch = partial(stop_after_first_epoch, stopped)
+    assert worker.Family(spec).fit(stopped)["trained"] is False
+    assert (tmp_path / "two" / "out" / "checkpoint" / "last.pt").is_file()  # the run folder keeps it
+    live, out = session()
+    result = worker.Family(spec).fit(live)  # the job made again
+    epochs = [json.loads(line) for line in out.getvalue().splitlines() if '"epoch"' in line]
+    assert [item["epoch"] for item in epochs] == [2, 3] and "resumed after epoch 1" in out.getvalue()
+    assert result["trained"] is True and result["epochs_run"] == one_go["epochs_run"] == 3
+    assert [row["epoch"] for row in result["history"]] == [1, 2, 3]
+    assert [row["loss"] for row in result["history"]] == pytest.approx(
+        [row["loss"] for row in one_go["history"]]
+    )
+    assert not (tmp_path / "two" / "out" / "checkpoint").exists()  # removed once the weights are written

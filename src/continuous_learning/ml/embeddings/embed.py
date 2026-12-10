@@ -28,6 +28,7 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.core.phases import download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -59,6 +60,7 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 
 EMBED = "ml_embed"
+RESUME_EMBED = "embeddings.embed"  # how ``submit_embed`` is named in the ``Resume`` of its job
 OPERATION = "embed"
 DEFAULT_COMPONENT = "dinov2"
 # Called with the result of a finished embed job; returns the id of the job it queued, if any.
@@ -393,4 +395,20 @@ def submit_embed(
         "download": not is_cached(root, component, extractor.variant),
         **(extra or {}),
     }
-    return scheduler.submit(EMBED, run, project_id, params, lane=resolved)
+    resume = None  # an embedding that queues the learning after it ends is not made again by itself
+    if after is None:
+        resume = Resume(
+            RESUME_EMBED,
+            {
+                "project_id": project_id,
+                "component_id": component_id,
+                "variant_id": variant_id,
+                "device": resolved,
+                "consent": consent,
+                "size": size,
+                "threshold": threshold,
+                "views": views,
+                "extra": dict(extra or {}),
+            },
+        )
+    return scheduler.submit(EMBED, run, project_id, params, lane=resolved, resume=resume)

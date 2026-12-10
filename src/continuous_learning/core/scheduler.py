@@ -15,9 +15,9 @@ State of a job: ``queued -> running -> done | failed | cancelled``.
 - An error inside a job ends it as ``failed`` with the code and params of the ``AppError``; any other
   exception is logged and becomes the code ``unknown``. A traceback never reaches the API.
 - The queue is written to ``<workspace>/queue.json`` on every state change and, while a job runs, at most
-  once a second for its progress. On start every job that was queued or running is marked ``failed`` with the
-  code ``interrupted``: an import is never run again behind the user's back. The history of finished jobs
-  (the last ``RETAIN``) is kept.
+  once a second for its progress. On start the jobs that can resume go back to the queue and every other job
+  that was queued or running is marked ``failed`` with the code ``interrupted`` (``core/restart.py``). The
+  history of finished jobs (the last ``RETAIN``) is kept.
 """
 
 import logging
@@ -31,6 +31,7 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params, publ
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.restart import Remakes, Resume, goes_back, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
 
@@ -88,6 +89,7 @@ class Job:
         eta_seconds: seconds left; only set on a running job after 5 s and 5% of the work, else None. It is
             computed when the job is read and never stored.
         device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
+        resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
     """
 
     id: str
@@ -108,6 +110,7 @@ class Job:
     error_params: Params = field(default_factory=dict)
     eta_seconds: int | None = None
     device: str | None = None
+    resumed: int = 0
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).
@@ -130,6 +133,7 @@ class Job:
             "error_code": self.error_code,
             "error_params": self.error_params,
             "device": self.device,
+            "resumed": self.resumed,
         }
 
     @classmethod
@@ -168,6 +172,7 @@ class Job:
             error_code=data.get("error_code"),
             error_params=public_params(str(data.get("error_code")), dict(data.get("error_params") or {})),
             device=None if device is None else str(device),
+            resumed=int(data.get("resumed", 0)),
         )
 
 
@@ -207,6 +212,14 @@ class JobContext:
         """
         return self._scheduler.poll_cancel(self._entry)
 
+    def resumes_later(self) -> bool:
+        """Tell whether a stop now is the app closing and sends the job back to the queue (keep its files).
+
+        Returns:
+            True when the job can be made again and the app, not a person, stops it.
+        """
+        return self._entry.app_stop and self._entry.resume is not None
+
 
 # What a job runs: it gets the context and returns the result stored in the job.
 Run = Callable[[JobContext], JsonObject]
@@ -237,8 +250,10 @@ class _Entry:
 
     Attributes:
         job: the public record.
-        run: the function to run (None for a job read from ``queue.json``, which is already finished).
+        run: the function to run (None for a job read from ``queue.json`` until its remake gives it one).
         cleanup: called when the job is over, whatever the outcome.
+        resume: how to make the job again after a restart (``core/restart.py``), or None.
+        app_stop: the stop was asked by the app closing, not by a person.
         cancel_requested: a cancel was asked.
         cancel_seen: the job saw the cancel through ``cancelled()`` (so it really stopped early).
         started_at: clock value when it began to run.
@@ -250,6 +265,8 @@ class _Entry:
     job: Job
     run: Run | None = None
     cleanup: Cleanup | None = None
+    resume: Resume | None = None
+    app_stop: bool = False
     cancel_requested: bool = False
     cancel_seen: bool = False
     started_at: float = 0.0
@@ -268,19 +285,6 @@ def is_lane(name: str) -> bool:
     return name in LANES or bool(DEVICE_LANE.match(name))
 
 
-def interrupted(job: Job, finished: str) -> None:
-    """Mark a job that was waiting or running when the app stopped.
-
-    Args:
-        job: the job, changed in place.
-        finished: the time to record.
-    """
-    job.state = FAILED
-    job.finished = finished
-    job.error_code = INTERRUPTED
-    job.error_params = {}
-
-
 class Scheduler:
     """The job queue of an open workspace. Thread-safe; call ``start`` once and ``shutdown`` at the end."""
 
@@ -291,6 +295,7 @@ class Scheduler:
         self._cond = threading.Condition()  # guards everything below
         self._entries: dict[str, _Entry] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self.remakes = Remakes(self._cond)  # makes the jobs of queue.json again (``add`` before ``start``)
         self._started = False
         self._stopping = False
         self._saved_at = 0.0
@@ -318,8 +323,8 @@ class Scheduler:
     def shutdown(self, timeout: float = SHUTDOWN_TIMEOUT) -> None:
         """Stop the workers: running jobs are asked to cancel and waited for, up to a timeout.
 
-        Jobs still queued stay in ``queue.json`` and become ``interrupted`` at the next start, as does
-        a job that did not stop in time.
+        Jobs still queued stay in ``queue.json`` for the next start (``core/restart.py``), as does a job that
+        did not stop in time; a running job that can resume and stops goes back to the queue.
 
         Args:
             timeout: seconds to wait for each lane.
@@ -328,6 +333,7 @@ class Scheduler:
             self._stopping = True
             for entry in self._entries.values():
                 if entry.job.state == RUNNING:
+                    entry.app_stop = entry.app_stop or not entry.cancel_requested  # a person's cancel stays
                     entry.cancel_requested = True
             self._cond.notify_all()
             threads = dict(self._threads)
@@ -346,6 +352,7 @@ class Scheduler:
         params: Params | None = None,
         lane: str = LIGHT,
         cleanup: Cleanup | None = None,
+        resume: Resume | None = None,
     ) -> Job:
         """Add a job to the end of its lane; a device lane gets its worker with its first job.
 
@@ -357,9 +364,10 @@ class Scheduler:
             lane: the lane to run it in: ``light`` or a device (``cpu``, ``mps``, ``cuda:N``), which is then
                 recorded as the ``device`` of the job.
             cleanup: called once when the job is over (any outcome) or cancelled before it started.
+            resume: how to make the job again after a restart (``core/restart.py``); None: never by itself.
 
         Returns:
-            The new job, ``queued``.
+            The new job, ``queued`` (or the job of ``queue.json`` that the remake on this thread fills).
 
         Raises:
             ValueError: if the lane does not exist (a programming error).
@@ -367,10 +375,14 @@ class Scheduler:
         if not is_lane(lane):
             raise ValueError(f"unknown lane {lane}")
         with self._cond:
+            remade = self._entries.get(self.remakes.claim() or "")
+            if remade is not None and remade.job.kind == kind:
+                remade.run, remade.cleanup = run, cleanup
+                return self._view(remade)
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = None if lane == LIGHT else lane
-            self._entries[job.id] = _Entry(job, run, cleanup)
+            self._entries[job.id] = _Entry(job, run, cleanup, resume)
             if self._started and not self._stopping:
                 self._start_lane(lane)
             self._save()
@@ -443,7 +455,8 @@ class Scheduler:
             A copy of the newest such job, or None when there is none.
         """
         with self._cond:
-            for entry in reversed(list(self._entries.values())):
+            remade = self.remakes.making()  # a job being made again is not a twin of itself
+            for entry in reversed([item for item in self._entries.values() if item.job.id not in remade]):
                 job = entry.job
                 if job.kind != kind or job.project != project or job.state not in ACTIVE_STATES:
                     continue
@@ -630,7 +643,7 @@ class Scheduler:
         return round(elapsed / progressed * max(job.total - job.done, 0))
 
     def _recover(self) -> None:
-        """Read ``queue.json`` and mark what was queued or running as interrupted.
+        """Read ``queue.json``: what was queued or running goes back to the queue or is marked interrupted.
 
         A damaged file is moved aside as ``queue.damaged.json`` (not lost) and the queue starts empty.
 
@@ -641,18 +654,22 @@ class Scheduler:
             return
         try:
             data = read_json(self._path, FORMAT_VERSION)
-            jobs = [Job.from_json(item) for item in data.get("jobs", [])]
+            items = data.get("jobs", [])
+            jobs = [(Job.from_json(item), Resume.from_json(item.get("resume"))) for item in items]
         except (DamagedFile, KeyError, TypeError, ValueError, AttributeError):
             LOGGER.warning("queue.json is damaged; moved aside as %s", DAMAGED_FILE)
             replace_file(self._path, self._path.with_name(DAMAGED_FILE))
             return
-        finished = utc_now()
+        finished = written_at(self._path)  # the last write while the jobs ran, never the restart
         changed = False
-        for job in jobs:
-            if job.state in ACTIVE_STATES:
-                interrupted(job, finished)
+        for job, resume in jobs:
+            if job.state in ACTIVE_STATES and goes_back(job.state == QUEUED, job.resumed, resume):
+                job.resumed += 1 if job.state == RUNNING else 0
+                job.state, job.started, changed = QUEUED, None, True
+            elif job.state in ACTIVE_STATES:
+                job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}
                 changed = True
-            self._entries[job.id] = _Entry(job)
+            self._entries[job.id] = _Entry(job, resume=resume)
         self._prune()
         if changed:
             self._save()
@@ -670,7 +687,7 @@ class Scheduler:
         """
         data: JsonObject = {
             "format_version": FORMAT_VERSION,
-            "jobs": [entry.job.to_json() for entry in self._entries.values()],
+            "jobs": [stored(entry.job.to_json(), entry.resume) for entry in self._entries.values()],
         }
         try:
             write_json(self._path, data)
@@ -721,6 +738,10 @@ class Scheduler:
         result: JsonObject | None = None
         code: str | None = None
         params: Params = {}
+        if entry.run is None:  # read from queue.json: the function that queued it makes its run again
+            error = self.remakes.call(entry.resume, entry.job.id)
+            if entry.run is None:
+                code, params = (INTERRUPTED, {}) if error is None else (error.code, error.public_params)
         try:
             if entry.run is not None:
                 result = entry.run(JobContext(self, entry))
@@ -729,18 +750,22 @@ class Scheduler:
         except Exception:
             LOGGER.exception("job %s (%s) failed", entry.job.id, entry.job.kind)
             code, params = UNKNOWN_CODE, {"code": "job"}
-        self._clean(entry.cleanup)
+        back = code is None and entry.cancel_seen and entry.app_stop and entry.resume is not None
+        if not back:  # a job that goes back to the queue is not over: it keeps its files
+            self._clean(entry.cleanup)
         with self._cond:
             job = entry.job
+            if back:  # stopped by the app closing: it goes on at the next start
+                job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
+                self._save()
+                return
             job.finished = utc_now()
             job.result = result
             if code is not None:
                 job.state, job.error_code, job.error_params = FAILED, code, params
             else:
                 job.state = CANCELLED if entry.cancel_seen else DONE
-            if (
-                job.state == DONE
-            ):  # a job that ended well is in no step; a failed one keeps the step it failed in
+            if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
                 job.phase = None
             self._prune()
             self._save()

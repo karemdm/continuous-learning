@@ -5,7 +5,10 @@ import pytest
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.versions.models import (
+    RESERVED_FILE,
     card_path,
+    drop_unfinished,
+    holder,
     list_cards,
     models_dir,
     next_number,
@@ -91,3 +94,30 @@ def test_a_version_card_is_read_only_for_its_type(tmp_path):
     card_path(tmp_path, 3).write_text("{not json", encoding="utf-8")
     with pytest.raises(ModelNotFound):
         version_card(tmp_path, "classification", 3)
+
+
+def test_a_job_that_resumes_takes_the_number_it_reserved_again_emptied(tmp_path):
+    first = reserve_number(tmp_path, "j0007")
+    (version_dir(tmp_path, first) / "answers.json").write_text("{}", encoding="utf-8")
+    (version_dir(tmp_path, first) / "weights").mkdir()
+    other = reserve_number(tmp_path, "j0008")
+    assert (first, other) == (1, 2) and holder(tmp_path, 1) == "j0007"
+    assert reserve_number(tmp_path, "j0007") == 1  # no empty folder left behind, no gap
+    assert [item.name for item in version_dir(tmp_path, 1).iterdir()] == [RESERVED_FILE]
+    write_card(tmp_path, 1, {"type": "classification"})
+    assert not (version_dir(tmp_path, 1) / RESERVED_FILE).exists() and holder(tmp_path, 1) is None
+    assert reserve_number(tmp_path, "j0007") == 3  # a finished version is never taken again
+
+
+def test_at_start_only_the_unfinished_versions_of_jobs_that_do_not_resume_go(tmp_path):
+    reserve_number(tmp_path, "j0001")  # m1: its job resumes
+    reserve_number(tmp_path, "j0002")  # m2: its job does not
+    (version_dir(tmp_path, 2) / "answers.json").write_text("{}", encoding="utf-8")
+    reserve_number(tmp_path)  # m3: empty, reserved before the record existed
+    write_card(tmp_path, 4, {"type": "classification"})  # m4: a version
+    version_dir(tmp_path, 5).mkdir()
+    (version_dir(tmp_path, 5) / "weights.pt").write_bytes(b"x")  # m5: files, no card, no record: kept
+    reserve_number(tmp_path, "j0006")  # m6: its job does not resume, but it has a card
+    write_card(tmp_path, 6, {"type": "classification"})
+    assert drop_unfinished(tmp_path, {"j0001"}) == [2, 3]
+    assert numbers(tmp_path) == [1, 4, 5, 6] and next_number(tmp_path) == 7

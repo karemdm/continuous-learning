@@ -247,15 +247,20 @@ class FakeMasks:
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped}``: how many images got a file, and the ids of the unreadable ones.
+            ``{predicted, skipped}``: how many images got a file (those an earlier attempt finished
+            included), and the ids of the unreadable ones.
         """
         target = self.out_dir / name
-        target.mkdir(parents=True, exist_ok=True)
+        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):
             if session.cancelled():
                 break
+            if str(item["id"]) in kept:
+                predicted += 1
+                session.progress("predict", number + 1, len(items))
+                continue
             try:
                 data = Path(str(item["path"])).read_bytes()
             except OSError:

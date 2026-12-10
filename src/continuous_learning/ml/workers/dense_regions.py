@@ -416,17 +416,17 @@ class Family:
             session: the protocol session.
         """
         target = self.out_dir / SUPPORT
-        target.mkdir(parents=True, exist_ok=True)
         chosen = [number for number, line in enumerate(lines) if _common.counts_in_levels(line)]
+        kept = _common.kept_outputs(target, [str(lines[number]["image_id"]) for number in chosen])
         for done, number in enumerate(chosen):
             if session.cancelled():
                 break
             line = lines[number]
-            image = self.open_image(line, session, warn=False)
+            image_id = str(line["image_id"])
+            image = None if image_id in kept else self.open_image(line, session, warn=False)
             head = None if image is None else left_out(number)
             if image is not None and head is not None:
-                image_id = str(line["image_id"])
-                np.savez(
+                _common.save_npz(
                     target / f"{image_id}.npz",
                     classes=np.array(self.classes, dtype="U32"),
                     probs=self.image_probs(head, image_id, image),
@@ -561,24 +561,26 @@ class Family:
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped}``: how many images got a file, and the ids of the unreadable ones.
+            ``{predicted, skipped}``: how many images got a file (those an earlier attempt finished
+            included), and the ids of the unreadable ones.
         """
         target = self.out_dir / name
-        target.mkdir(parents=True, exist_ok=True)
+        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):
             if session.cancelled():
                 break
-            image = self.open_image(item, session)
-            if image is None:
-                skipped.append(str(item["id"]))
-                continue
-            np.savez(
-                target / f"{item['id']}.npz",
-                classes=np.array(self.classes, dtype="U32"),
-                probs=self.image_probs(head, str(item["id"]), image),
-            )
+            if str(item["id"]) not in kept:
+                image = self.open_image(item, session)
+                if image is None:
+                    skipped.append(str(item["id"]))
+                    continue
+                _common.save_npz(
+                    target / f"{item['id']}.npz",
+                    classes=np.array(self.classes, dtype="U32"),
+                    probs=self.image_probs(head, str(item["id"]), image),
+                )
             predicted += 1
             session.progress("predict", number + 1, len(items))
         return {"predicted": predicted, "skipped": skipped}

@@ -1,4 +1,6 @@
 import dataclasses
+import inspect
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +10,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.app import create_app
+from continuous_learning.web.app import add_remakes, create_app
 
 PORT = 8096  # same as conftest.py
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -64,3 +66,14 @@ def test_spooled_uploads_of_a_stopped_run_are_removed_on_startup(app, settings):
     (leftover / "00001.jpg").write_bytes(b"x")
     with TestClient(app, base_url=BASE_URL):
         assert not (settings.workspace / "tmp").exists()
+
+
+def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in_order(tmp_path):
+    seen = {}
+    queue = SimpleNamespace(remakes=SimpleNamespace(add=seen.__setitem__))
+    add_remakes(queue, "images", "labels", "families", "components", "devices")
+    assert len(seen) == 11
+    for name, remake in seen.items():
+        given = dict(zip(inspect.signature(remake.func).parameters, remake.args, strict=False))
+        assert given.pop("scheduler") is queue, name
+        assert all(key == value for key, value in {**given, **remake.keywords}.items()), name

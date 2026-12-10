@@ -11,6 +11,7 @@ levels apply.
 from pathlib import Path
 from typing import Any
 
+import _common
 import numpy as np
 from _fake_masks import MIDDLE, FakeMasks, image_rng
 from numpy.typing import NDArray
@@ -75,7 +76,7 @@ class Family(FakeMasks):  # type: ignore[misc]  # a neighbour module, not on the
             model: class id to its mean box.
         """
         classes = self.classes or sorted(model)
-        np.savez(
+        _common.save_npz(
             path,
             classes=np.array(classes, dtype="U32"),
             probs=image_probs(data, model, classes, self.seed, self.grid),
