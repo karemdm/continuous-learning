@@ -795,7 +795,10 @@ there is one, `dinov2` (ViT-S/14 by default on CPU, ViT-B/14 on CUDA and MPS, Ap
 Weights are downloaded only from the catalogues of the components (repository on the Hugging Face hub, pinned
 commit, SHA-256, size, licence) and only with consent: a job that needs a download is refused before it is
 queued with `weights_consent_required` (409), whose params carry `bytes`, `mb` and `licence`, so the interface
-can show the size before asking; the request then repeats with `consent: true`. The download streams to
+can show the size before asking; the request then repeats with `consent: true`. A request that carries the
+header `X-Consent-Probe` (the interface always does, because a browser logs every 4xx as a console error) gets the
+consent codes (`weights_`, `example_`, `install_` and `uninstall_consent_required`) with status 200 and the header
+`X-Consent-Needed: 1` instead of 409; the body is the same. The download streams to
 `<file>.part`, is hashed on the way, and is moved into `cache/weights/` only when size and SHA-256 match
 (`weights_checksum_mismatch` otherwise, `weights_download_failed` on a network failure; nothing is kept). A
 cancel stops between chunks and deletes the partial file. The worker never downloads: timm reads the cached file

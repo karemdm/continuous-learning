@@ -83,3 +83,20 @@ def test_a_checksum_failure_ends_the_job_with_an_error_and_keeps_nothing(client,
     ended = wait_for(client, download(client).json()["id"])
     assert ended["state"] == "failed" and ended["error_code"] == "example_invalid"
     assert client.get("/api/examples").json()["examples"][0]["ready"] is False
+
+
+def test_a_client_that_probes_gets_the_consent_question_as_a_200_not_a_409(client, kit):
+    """A browser logs every 4xx as a console error; the question is not a failure (#1142)."""
+    answer = client.post(
+        "/api/examples/tiles/download", json={"consent": False}, headers={"X-Consent-Probe": "1"}
+    )
+    assert answer.status_code == 200 and answer.headers["X-Consent-Needed"] == "1"
+    assert answer.json()["code"] == "example_consent_required"
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_the_probe_header_never_hides_a_real_error(client, kit):
+    answer = client.post(
+        "/api/examples/nope/download", json={"consent": True}, headers={"X-Consent-Probe": "1"}
+    )
+    assert answer.status_code == 404 and "X-Consent-Needed" not in answer.headers

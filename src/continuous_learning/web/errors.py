@@ -152,6 +152,18 @@ STATUS_BY_CODE: dict[str, int] = {
     "example_invalid": HTTPStatus.BAD_GATEWAY,
 }
 DEFAULT_STATUS = HTTPStatus.INTERNAL_SERVER_ERROR
+# "Consent needed" is a question, not a failure. A browser logs every 4xx answer as a red console error, so a
+# client that sends ``X-Consent-Probe`` gets these codes with status 200 and the header ``X-Consent-Needed``.
+CONSENT_CODES: frozenset[str] = frozenset(
+    {
+        "weights_consent_required",
+        "example_consent_required",
+        "install_consent_required",
+        "uninstall_consent_required",
+    }
+)
+CONSENT_PROBE_HEADER = "x-consent-probe"
+CONSENT_NEEDED_HEADER = "X-Consent-Needed"
 # Status of a framework error (unknown route, wrong method) -> error code
 CODE_BY_STATUS: dict[int, str] = {
     HTTPStatus.NOT_FOUND: "not_found",
@@ -236,7 +248,11 @@ async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
         The JSON response of the error.
     """
     error = cast(AppError, exc)
-    return error_response(error.code, error.params, request_language(request))
+    response = error_response(error.code, error.params, request_language(request))
+    if error.code in CONSENT_CODES and request.headers.get(CONSENT_PROBE_HEADER):
+        response.status_code = HTTPStatus.OK
+        response.headers[CONSENT_NEEDED_HEADER] = "1"
+    return response
 
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:

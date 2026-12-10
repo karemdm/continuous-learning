@@ -94,7 +94,9 @@ export function codeText(code, params = {}) {
  * @throws {ApiError} when the server answers with an error or cannot be reached.
  */
 export async function api(path, { method = "GET", body, quiet = false } = {}) {
-  const headers = { Accept: "application/json", "Accept-Language": currentLanguage() };
+  // "Consent needed" is a question, not a failure: with this header the server answers it with 200 (and
+  // `X-Consent-Needed`), because a browser writes every 4xx answer to the console as an error.
+  const headers = { Accept: "application/json", "Accept-Language": currentLanguage(), "X-Consent-Probe": "1" };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -112,10 +114,11 @@ export async function api(path, { method = "GET", body, quiet = false } = {}) {
     return null;
   }
   const data = await response.json().catch(() => ({}));
-  if (response.ok) {
+  const consentNeeded = response.headers.get("X-Consent-Needed") !== null;
+  if (response.ok && !consentNeeded) {
     return data;
   }
-  const error = new ApiError(response.status, data.code ?? "unknown", data.params ?? { code: String(response.status) }, data.detail ?? "");
+  const error = new ApiError(consentNeeded ? 409 : response.status, data.code ?? "unknown", data.params ?? { code: String(response.status) }, data.detail ?? "");
   if (!quiet) {
     showToast(errorText(error), { kind: "error" });
   }
