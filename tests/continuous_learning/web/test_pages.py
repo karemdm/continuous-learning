@@ -2264,6 +2264,15 @@ def test_a_version_names_the_suggestions_that_are_left():
     assert rest == "ui.models.card.suggested_rest" and whole == "ui.models.card.suggested"
 
 
+def test_the_suggestions_tile_of_a_version_card_says_what_it_counts():
+    # issue #1149: Models said "Suggestions made 60" while Overview and Label said 0
+    card = read_static("js", "components", "version-card.js")
+    assert '"ui.models.card.suggestions_help"' in card
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.models.card.suggestions_help"]
+
+
 def test_the_card_of_a_version_asks_its_family_whether_it_exports():
     card = read_static("js", "components", "version-card.js")
     assert "if (exportable(card, family)) {" in card

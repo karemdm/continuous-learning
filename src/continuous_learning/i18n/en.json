@@ -1602,6 +1602,7 @@
   "ui.unknown.batch_line": "{name}: {unknown} of {images} images are Don't know ({share}), against {others} in the other batches.",
   "ui.unknown.batch_help": "A new camera, light or kind of object can make a whole batch strange to the model. Look at a few of these images before labeling them.",
   "ui.models.card.suggestions": "Suggestions made",
+  "ui.models.card.suggestions_help": "Made when this version learned, without the images kept to measure. Overview and Label count only those still waiting for an answer.",
   "ui.models.card.validation": "Validation macro-F1",
   "ui.models.card.validation_note": "{n} images, best at epoch {epoch}",
   "ui.models.card.own_examples": "On its own examples",
