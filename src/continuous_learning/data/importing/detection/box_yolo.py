@@ -11,7 +11,9 @@ The class names come from ``classes.txt`` or ``obj.names`` (one name per line) o
 ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its parent; without
 any, a class is named by its number. A line has five numbers (``class cx cy w h``) or six when a confidence
 follows; more numbers is a polygon, refused as ``box_shape``, or read as the box around it when the import
-asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``.
+asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``. A label file
+that is not text (or is too large) is not an error of the folder: its image is imported with no box, counted
+as refused (``box_unreadable``) and the file is named in ``BoxScan.unreadable``.
 """
 
 import math
@@ -24,6 +26,7 @@ from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection.box_scan import (
     INVALID,
     SHAPE,
+    UNREADABLE,
     YOLO,
     BoxScan,
     ImageBoxes,
@@ -232,13 +235,11 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
 
     Returns:
         The scan, with the class names found and the file they came from.
-
-    Raises:
-        BoxFileNotReadable: if a label file is too large or is not text.
     """
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageBoxes] = []
     unlisted = labels_seen = polygons = 0
+    unreadable: list[str] = []
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
@@ -251,8 +252,14 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
             if label is None:
                 unlisted += 1
                 continue
-            lines = read_lines(label)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
+            try:
+                lines = read_lines(label)
+            except BoxFileNotReadable:
+                unreadable.append(label.relative_to(root).as_posix())
+                entry.refused.append(UNREADABLE)
+                items.append(entry)
+                continue
             for line in lines:
                 polygons += len(line.split()) > WITH_CONFIDENCE
                 made = parse_line(line, names, polygons_as_boxes)
@@ -262,4 +269,14 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
                     entry.boxes.append(made)
             items.append(entry)
     orphans = max(0, labels_seen - len(items))
-    return BoxScan(YOLO, items, names, [], unlisted, names_file, orphans=orphans, polygons=polygons)
+    return BoxScan(
+        YOLO,
+        items,
+        names,
+        [],
+        unlisted,
+        names_file,
+        orphans=orphans,
+        polygons=polygons,
+        unreadable=unreadable,
+    )

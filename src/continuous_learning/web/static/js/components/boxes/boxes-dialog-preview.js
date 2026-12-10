@@ -12,7 +12,7 @@ import { newClassesText, paintPrefix, reloadPreview } from "../import-preview.js
 import { createMappingTable } from "../labeled-mapping.js";
 import { createPurposeChooser } from "../labeled-purpose.js";
 import { createTaskFields } from "../task-fields.js";
-import { CONFLICTS, KINDS, ambiguousList, boxesBody, missingList, nothingFound, notes, onlyShapes, requestPreview, shapeNotes, textKey } from "./boxes-dialog-parts.js";
+import { CONFLICTS, KINDS, ambiguousList, boxesBody, missingList, nothingFound, notes, onlyShapes, requestPreview, shapeNotes, unreadableList, textKey } from "./boxes-dialog-parts.js";
 import { openSource } from "./boxes-dialog-source.js";
 
 /** Do nothing (the purpose chooser needs a callback, and the summary reads its values when it paints). */
@@ -200,7 +200,7 @@ function paint(s) {
     part.hidden = data.images === 0;  // nothing to map or to set
   }
   paintPrefix(s, reload);
-  s.missing.replaceChildren(...ambiguousList(data), ...missingList(data));
+  s.missing.replaceChildren(...unreadableList(data), ...ambiguousList(data), ...missingList(data));
   s.table.setGroups(data.groups);
 }
 
