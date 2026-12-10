@@ -271,6 +271,8 @@ and the number of exported images of each).
     models/
       current.json            {classification: {n, history[]}, ...}
       m<N>/model.json         immutable card
+      m<N>/reserved.json      {format_version, job}: the number is held by a learning that has not written its card
+                              yet; removed with the card (4.1)
       m<N>/head.npz           prototypes / W, b; no pickle
       m<N>/support.json       {image_id: class_id}
       m<N>/order.json         the most useful order of the images it answered for (see 3.6)
@@ -281,7 +283,9 @@ and the number of exported images of each).
     suggestions/m<N>.jsonl    cached dense suggestions
     exports/                  generated ZIPs and ONNX
   runs/<job_id>/              run folder of a worker job: spec.json, worker.log, cancel, out/; removed when the
-                              job ends done or cancelled, kept after a failure (short path on purpose)
+                              job ends done or cancelled, kept after a failure and while the job waits to resume
+                              (5.1); at start the folders of the jobs that ended interrupted or cancelled are
+                              removed (short path on purpose)
   bench.json                  results of `continuous-learning bench` by <component or family>:<variant>:<device> (9.1)
 ```
 
@@ -869,7 +873,9 @@ examples writes the suggestions (`ml/versions/versions.py`).
 `RunLog`, a learning from examples (`kind: memory`) and a training (`kind: finetune`, with its history per epoch):
 `seq` (per type, from 1, never reused), `origin` (`train`, or `rebuilt` for a version made before runs were kept,
 whose run is rebuilt from its card on the first `GET .../runs`, key `m<N>` when the card has no job), `state`, `step`,
-`support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with `interrupted`. The measure and
+`support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with `interrupted`, its
+`finished` being the last time its job was written; a run whose job resumes (5.1) stays `running`: the job keeps its id,
+so it writes the same log, keeps its `seq` and replaces the epochs it logs again. The measure and
 the suggestions of a run are read from the card of its version, never copied. `GET .../runs?limit=&before=` pages by
 `seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its history, and the cards carry `run`
 (`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
@@ -883,6 +889,13 @@ uses it (409 `model_in_use`, the kinds of the jobs as `reason`). Numbers are nev
 removed the largest number ever used is written to `models/retired.json`, and `next_number` counts from it. The
 Compare, Evaluate and Versions lists read the cards, so a deleted version simply leaves them; a run log keeps the
 number of the version it made and the interface names it as deleted.
+
+A learning takes its number when it is about to write its version (`reserve_number`): it creates `m<N>/` with
+`reserved.json` naming its job, and the card removes that file. A job that resumes after a restart takes the same
+number again (the folder is emptied of what the first attempt wrote). At start, before any job runs
+(`ml/core/resume.py`), the folder of a number whose job does not resume, or an empty folder without
+`reserved.json`, is removed: it never was a version, so the next learning gets that number. A folder with a card is
+never removed, and a folder without a card that holds files but does not say its job is kept.
 
 Head selection (prototype for 1 to 3 examples per class, ridge from 3, logistic regression as comparison) and
 lambda are chosen by cross-validation **on the support**, never on the check set.
@@ -983,16 +996,16 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `kind` | What it does | Lane | Priority | Re-enters after crash |
 |---|---|---|---|---|
 | `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | no (`interrupted`: an import never re-runs by itself) |
-| `import_labels`, `export` | formats in section 7 | light | normal | yes |
-| `download` | weights at a pinned revision, sha256 check | net | normal | yes |
+| `import_labels`, `export` | formats in section 7 | light | normal | no (`interrupted`) |
+| `download` | weights at a pinned revision, sha256 check | net | normal | no (`interrupted`) |
 | `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
 | `fit` | build the head, save candidate, evaluate on check | light | interactive | yes |
 | `round` | rank candidates, build the review queue | light | interactive | yes |
 | `verdict` | candidate vs current | light (examples) or device | normal | yes |
 | `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
-| `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | no (`interrupted`, manual resume) |
-| `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | no (`interrupted`) |
-| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head) or a region version with a dense head (`sem-memory-dense`) | cpu | normal | yes |
+| `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | yes (`ml_train`, once; it starts its epochs again) |
+| `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | yes (once; it starts again) |
+| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head) or a region version with a dense head (`sem-memory-dense`) | cpu | normal | no (`interrupted`) |
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
@@ -1022,11 +1035,39 @@ first report of that step (a `done` that goes back starts it again) with the rul
 estimate stays steady and the time of the validations counts in the training's.
 
 `queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
-its progress. **Current behaviour differs from the plan above:** on start, jobs that were `queued` or `running` all become
-`failed` with the code `interrupted`; nothing is re-queued automatically, because an import must not run again behind the user's back. The
-last 200 finished jobs are kept; a damaged `queue.json` is moved to `queue.damaged.json` and the queue starts
-empty. On a clean shutdown the running job is asked to cancel and joined (10 s); queued jobs stay in the file
-and are marked `interrupted` at the next start.
+its progress. The last 200 finished jobs are kept; a damaged `queue.json` is moved to `queue.damaged.json` and
+the queue starts empty.
+
+**Restart** (`core/restart.py`). The ML jobs that only compute and write their result at the end go back to the queue on start
+instead of failing: `ml_train` (a training of classification, detection or segmentation), `ml_predict`,
+`ml_measure`, `learn_and_suggest` of the anomaly type, `ml_embed` queued alone and `ml_sam_encode`. Each of them
+was queued with a `Resume` (the name of the function that queued it and its arguments, the device resolved),
+kept in `queue.json`; the app registers those functions (`Scheduler.remakes`, `web/app.py`) and the scheduler
+calls the function again when the job's turn comes: its call to `submit` fills the waiting job instead of adding
+one. So the job keeps its id, and with it its run folder `runs/<job id>`, its run log and the version number it
+had reserved (4.1). Every other job that was `queued` or `running` becomes `failed` with `interrupted`: an import,
+an export (`ml_export_model`), an install or change of the ML environment, `ml_apply_model`, the acceptance of
+*Likely* suggestions, a learning by examples (`learn_and_suggest` of the other types, queued together with its
+`ml_embed`), `ml_compare` and `ml_self_check`, because they change the person's data or are quick to ask again.
+When the function cannot queue the job again (an `AppError`: its version or its examples are gone) the job fails
+with that code.
+
+- **Loop guard.** A job found `running` at start goes back at most once (`MAX_RESUMES = 1`; `resumed` in
+  `queue.json` and in the job of the API counts it): a job that itself brings the app down ends `interrupted` the
+  second time. A job found `queued` never ran in the last session: it keeps waiting and does not count.
+- **Clean shutdown.** The running job is asked to cancel and joined (10 s). A job that can resume keeps its run
+  folder (`JobContext.resumes_later`, `ml/core/resume.py`) and goes back to the queue without counting a resume;
+  any other running job ends `cancelled`. At the next start the queued jobs that can resume keep waiting and the
+  others are marked `interrupted`.
+- **`finished` of an interrupted job** is the time `queue.json` was last written, never the restart: the file is
+  written whole on every change and for the progress of a running job, so that is the last write of every job
+  that was still running.
+- **Work kept.** The run folder of a job that resumes is kept, so its worker finds the files it had written:
+  a prediction skips the images whose file is whole (section 6) and counts them as done in its progress. The
+  cancel file of the first attempt is removed before the worker starts again.
+- **Cleanup at start** (`clean_interrupted`, before any job runs): the run folders of the jobs that ended
+  `interrupted` or `cancelled`, and the version folders without a card whose job does not resume (4.1). A
+  version with a card is never removed; when a folder does not say which job made it and holds files, it stays.
 
 Jobs will carry a `group` (the user action) and `label_key`, so the UI shows **one row per user action**, not
 per internal job. ETA is computed by the server when a job is read (`eta_seconds`: only after 5 s and 5% of the
@@ -1118,6 +1159,15 @@ Rules:
 6. `_protocol.py` is the only shared module; `hello` carries the sha256 of the worker file.
 7. The worker reports the device it actually used in `hello`; if the requested CUDA device is unavailable it
    emits `error{device_unavailable}`.
+
+**One file per image.** It is written whole or not at all (`_common.save_npz`: a `.part` file renamed into place).
+Before it writes a folder of `<image id>.npz` files, a worker calls `_common.kept_outputs`: the whole files of
+the images it is asked for are kept and those images are not predicted again (they count as done in
+`progress` and in `predicted`); a `.part` file, a file that cannot be read and a file of an image no longer asked
+for are removed, so the server reads the folder as if it had been written in one go. The families by example
+(matching, memory, derived from boxes) and the fake ones skip this way. A fine-tuned family predicts after its
+training, from new weights, so it writes every file again; an anomaly or classification family writes its
+scores in one file at the end, and a detection family one file per output, so they start again.
 
 A **warm worker** (an `embed` or SAM process in `serve` mode that stays alive up to 5 minutes idle) is deferred
 until `bench` shows that embedding 1 to 5 new images is frequent; it would be shut down before any other heavy job.
@@ -1287,10 +1337,10 @@ removed by `gc`.
 
 ### 9.5 Failure recovery
 
-- Crash of a worker: `worker_crashed` + log; `embed` is re-queued once (atomic segments); `finetune` becomes
-  `interrupted` with a checkpoint.
+- Crash of a worker: `worker_crashed` + log; the job fails with that code and is not re-queued.
 - Power loss or server crash: everything is written atomically; one JSON per label bounds damage to one image; on
-  open: take over an orphan lock; remove tmp files and incomplete segments; re-queue or mark `interrupted`; stop
+  open: take over an orphan lock; remove tmp files and incomplete segments; re-queue once the ML jobs that can
+  resume, mark the others `interrupted` and remove what they left (5.1); stop
   orphan workers by checking the **command line** before killing (never by PID alone); a corrupt JSON raises
   `DamagedFile` with recovery instructions.
 - Disk full: `ENOSPC` becomes `disk_full`, the job stops cleanly, tmp is removed.

@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import threading
 from functools import partial
 
@@ -8,6 +9,7 @@ import pytest
 from continuous_learning.core import scheduler as scheduler_module
 from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DiskFull, UnsupportedFormatVersion
+from continuous_learning.core.restart import MAX_RESUMES, Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
@@ -735,3 +737,208 @@ def test_a_job_that_ends_well_is_in_no_phase_and_a_failed_one_keeps_its_phase(qu
     failed = queue.wait(queue.submit("demo", partial(write_then, True)).id, WAIT)
     assert done.state == "done" and done.phase is None
     assert failed.state == "failed" and failed.phase == "write"
+
+
+def stored_job(number, state, **extra):
+    """A job as ``queue.json`` holds it."""
+    return {
+        "id": f"j{number:04d}",
+        "kind": "demo",
+        "lane": "light",
+        "project": "p0001",
+        "state": state,
+        "created": "2026-01-01T00:00:00+00:00",
+        "params": {},
+        "progress": {"done": 4, "total": 10},
+        "started": "2026-01-01T00:00:01+00:00" if state == "running" else None,
+        "finished": None,
+        "result": None,
+        "error_code": None,
+        "error_params": {},
+        **extra,
+    }
+
+
+def answer(value, context):
+    context.progress(10, 10)
+    return {"value": value}
+
+
+def queue_again(holder, calls, value, kind="demo"):
+    """The function that queues a ``demo`` job: what a remake calls with the arguments of the job."""
+    calls.append(value)
+    return holder["scheduler"].submit(kind, partial(answer, value), "p0001", {}, resume=Resume("demo", {}))
+
+
+def refuse(value):
+    raise DiskFull("somewhere")
+
+
+def restarted(workspace, *jobs, remake=None):
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": list(jobs)})
+    scheduler = Scheduler(workspace)
+    if remake is not None:
+        scheduler.remakes.add("demo", remake)
+    return scheduler
+
+
+def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_and_keeps_its_id(workspace):
+    holder, calls = {}, []
+    resume = {"name": "demo", "args": {"value": 3}}
+    scheduler = restarted(
+        workspace, stored_job(1, "running", resume=resume), remake=partial(queue_again, holder, calls)
+    )
+    holder["scheduler"] = scheduler
+    job = scheduler.get("j0001")
+    assert (job.state, job.resumed, job.started, job.done) == ("queued", 1, None, 4)
+    stored = queue_file(workspace)["jobs"][0]
+    assert (stored["state"], stored["resumed"], stored["resume"]) == ("queued", 1, resume)
+    scheduler.start()
+    try:
+        done = scheduler.wait("j0001", WAIT)
+        assert (done.state, done.result, done.resumed) == ("done", {"value": 3}, 1)
+        assert calls == [3] and [item.id for item in scheduler.list()] == ["j0001"]  # no other job
+        assert queue_file(workspace)["jobs"][0]["resume"] is None  # kept only while it waits or runs
+    finally:
+        scheduler.shutdown()
+
+
+def test_a_job_found_running_after_its_resume_ends_interrupted_so_a_crash_never_loops(workspace):
+    stored = stored_job(1, "running", resumed=1, resume={"name": "demo", "args": {}})
+    job = restarted(workspace, stored).get("j0001")
+    assert (job.state, job.error_code, job.resumed) == ("failed", "interrupted", 1)
+    assert MAX_RESUMES == 1
+
+
+def test_a_queued_job_that_can_be_made_again_keeps_waiting_without_counting_a_resume(workspace):
+    stored = stored_job(1, "queued", resumed=1, resume={"name": "demo", "args": {}})
+    job = restarted(workspace, stored).get("j0001")
+    assert (job.state, job.resumed) == ("queued", 1)
+
+
+def test_a_job_that_cannot_be_made_again_ends_interrupted_when_the_queue_was_last_written(workspace):
+    jobs = [stored_job(1, "running"), stored_job(2, "queued")]
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": jobs})
+    os.utime(workspace.root / "queue.json", (1_767_240_000, 1_767_240_000))  # 2026-01-01T04:00:00Z
+    scheduler = Scheduler(workspace)  # the restart comes much later: it is never the end of a job
+    first, second = scheduler.get("j0001"), scheduler.get("j0002")
+    assert (first.state, first.error_code, first.finished) == (
+        "failed",
+        "interrupted",
+        "2026-01-01T04:00:00+00:00",
+    )
+    assert second.error_code == "interrupted" and second.finished == first.finished
+
+
+def test_the_progress_of_a_running_job_rewrites_the_queue_so_its_time_is_the_last_write(workspace):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock=clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_progress, (3, 9), started, gate))
+        assert started.wait(WAIT)
+        os.utime(workspace.root / "queue.json", (1_767_240_000, 1_767_240_000))
+        clock.now += scheduler_module.PERSIST_INTERVAL
+        scheduler.report_progress(scheduler._entries[job.id], 4, 9)
+        assert (workspace.root / "queue.json").stat().st_mtime > 1_767_240_000
+        assert queue_file(workspace)["jobs"][0]["progress"]["done"] == 4
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_a_remake_that_raises_ends_the_job_with_its_code(workspace):
+    scheduler = restarted(
+        workspace, stored_job(1, "running", resume={"name": "demo", "args": {"value": 1}}), remake=refuse
+    )
+    scheduler.start()
+    try:
+        job = scheduler.wait("j0001", WAIT)
+        assert (job.state, job.error_code, job.finished is not None) == ("failed", "disk_full", True)
+    finally:
+        scheduler.shutdown()
+
+
+def test_a_job_whose_remake_is_unknown_ends_interrupted(workspace):
+    scheduler = restarted(workspace, stored_job(1, "running", resume={"name": "gone", "args": {}}))
+    scheduler.start()
+    try:
+        assert scheduler.wait("j0001", WAIT).error_code == "interrupted"
+    finally:
+        scheduler.shutdown()
+
+
+def test_a_remake_that_queues_another_kind_adds_that_job_and_the_old_one_ends_interrupted(workspace):
+    holder, calls = {}, []
+    scheduler = restarted(
+        workspace,
+        stored_job(9, "running", resume={"name": "demo", "args": {"value": 2, "kind": "other"}}),
+        remake=partial(queue_again, holder, calls),
+    )
+    holder["scheduler"] = scheduler
+    scheduler.start()
+    try:
+        assert scheduler.wait("j0009", WAIT).error_code == "interrupted"
+        other = next(job for job in scheduler.list() if job.id != "j0009")
+        assert (other.kind, scheduler.wait(other.id, WAIT).result) == ("other", {"value": 2})
+    finally:
+        scheduler.shutdown()
+
+
+def remember_resume(started, seen, context):
+    """A job that works until it is asked to stop, and remembers whether it would go on later."""
+    started.set()
+    while not context.cancelled():
+        threading.Event().wait(0.001)
+    seen.append(context.resumes_later())
+    return {"cancelled": True}
+
+
+def test_a_clean_shutdown_sends_a_running_job_that_can_be_made_again_back_to_the_queue(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, seen = threading.Event(), []
+    resume = Resume("demo", {"value": 5})
+    job = scheduler.submit("demo", partial(remember_resume, started, seen), "p0001", resume=resume)
+    plain = scheduler.submit("demo", quick, "p0001")  # queued behind, cannot be made again
+    assert started.wait(WAIT)
+    scheduler.shutdown()
+    assert seen == [True]  # it knew to keep its files
+    assert (scheduler.get(job.id).state, scheduler.get(job.id).started) == ("queued", None)
+    stored = {item["id"]: item for item in queue_file(workspace)["jobs"]}
+    assert stored[job.id]["resume"] == {"name": "demo", "args": {"value": 5}}
+    again = Scheduler(workspace)
+    assert (again.get(job.id).state, again.get(job.id).resumed) == ("queued", 0)  # not a crash
+    assert again.get(plain.id).error_code == "interrupted"
+
+
+def test_a_cancel_asked_by_a_person_stays_a_cancel_when_the_app_closes(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, seen = threading.Event(), []
+    job = scheduler.submit("demo", partial(remember_resume, started, seen), resume=Resume("demo", {}))
+    assert started.wait(WAIT)
+    scheduler.cancel(job.id)
+    scheduler.shutdown()
+    assert seen == [False] and scheduler.get(job.id).state == "cancelled"
+
+
+def test_a_job_being_made_again_is_never_its_own_twin(workspace):
+    holder, found = {}, []
+
+    def twin_then_queue(value):
+        found.append(holder["scheduler"].find_active("demo", "p0001", {}))
+        return holder["scheduler"].submit("demo", partial(answer, value), "p0001")
+
+    scheduler = restarted(
+        workspace,
+        stored_job(1, "running", resume={"name": "demo", "args": {"value": 1}}),
+        remake=twin_then_queue,
+    )
+    holder["scheduler"] = scheduler
+    scheduler.start()
+    try:
+        assert scheduler.wait("j0001", WAIT).state == "done" and found == [None]
+    finally:
+        scheduler.shutdown()

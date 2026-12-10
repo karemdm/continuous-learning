@@ -154,6 +154,14 @@ def test_cancel_asks_the_worker_which_stops_early(tmp_path):
     assert outcome.result["ok"] is False
 
 
+def test_the_cancel_file_of_an_earlier_attempt_does_not_stop_the_worker_of_a_job_that_resumes(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "cancel").touch()  # left when the app stopped the first attempt
+    outcome = run_worker(PYTHON, spec(), run, Context(), FAST)
+    assert outcome.cancelled is False and outcome.result["ok"] is True
+
+
 def test_cancel_stops_a_worker_that_does_not_listen(tmp_path):
     clock = Clock(step=0.5)  # once the worker is up, the grace ends after a few turns, far from the heartbeat
     limits = Limits(heartbeat=5.0, cancel_grace=1.0, exit_grace=60.0, poll=0.02, clock=clock)

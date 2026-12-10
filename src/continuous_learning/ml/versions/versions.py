@@ -29,11 +29,12 @@ the step running.
 """
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.ml.versions.models import (
@@ -292,8 +293,30 @@ def next_seq(project_dir: Path, annotation_type: str) -> int:
     return max(seqs, default=0) + 1
 
 
+def earlier_run(project_dir: Path, job_id: str) -> JsonObject | None:
+    """Read the log a job wrote before the app stopped (a job that resumes after a restart).
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job.
+
+    Returns:
+        The log, or None when there is none or it cannot be read.
+    """
+    path = run_path(project_dir, job_id)
+    if not path.is_file():
+        return None
+    try:
+        return read_json(path, FORMAT_VERSION)
+    except AppError:
+        return None
+
+
 class RunLog:
     """The log of one learning, written from its start and rewritten at every change.
+
+    A job that resumes after a restart keeps its ``seq`` and the history of the epochs it had logged (a
+    training that starts its epochs again replaces them, see ``EpochLog``).
 
     Args:
         project_dir: the project folder.
@@ -307,7 +330,10 @@ class RunLog:
         self.run = run
         self.history: list[JsonObject] = []
         if "seq" not in self.run and isinstance(run.get("type"), str):
-            self.run["seq"] = next_seq(project_dir, str(run["type"]))
+            earlier = earlier_run(project_dir, job_id) or {}
+            seq = earlier.get("seq")
+            self.run["seq"] = seq if isinstance(seq, int) else next_seq(project_dir, str(run["type"]))
+            self.history = [row for row in earlier.get("history") or [] if isinstance(row, dict)]
         self.run.setdefault("origin", TRAIN_ORIGIN)
 
     def write(self, **changes: Any) -> None:
@@ -456,14 +482,21 @@ def rebuild_runs(project_dir: Path, annotation_type: str, active: Collection[str
     return written
 
 
-def reconcile_runs(project_dir: Path, annotation_type: str, active: Collection[str], finished: str) -> int:
+def reconcile_runs(
+    project_dir: Path,
+    annotation_type: str,
+    active: Collection[str],
+    finished: str,
+    ends: Mapping[str, str] | None = None,
+) -> int:
     """Mark as failed the runs still ``running`` whose job is no longer running (the app closed meanwhile).
 
     Args:
         project_dir: the project folder.
         annotation_type: the annotation type.
-        active: the ids of the jobs queued or running now.
-        finished: the time written as the end.
+        active: the ids of the jobs queued or running now (a job that resumes after a restart is queued).
+        finished: the time written as the end of a run whose job is not in ``ends``.
+        ends: job id to the time its job ended (an interrupted job: the last time it was written).
 
     Returns:
         How many runs were rewritten.
@@ -474,9 +507,9 @@ def reconcile_runs(project_dir: Path, annotation_type: str, active: Collection[s
         if run.get("state") == RUNNING and str(run.get("job")) not in active
     ]
     for run in stale:
-        write_run(
-            project_dir, str(run["job"]), {**run, "state": FAILED, "error": INTERRUPTED, "finished": finished}
-        )
+        job = str(run["job"])
+        end = (ends or {}).get(job, finished)
+        write_run(project_dir, job, {**run, "state": FAILED, "error": INTERRUPTED, "finished": end})
     return len(stale)
 
 

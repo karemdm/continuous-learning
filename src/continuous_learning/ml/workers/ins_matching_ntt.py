@@ -20,6 +20,7 @@ checks are those of detection. The same seed and inputs always give the same mas
 
 from typing import Any
 
+import _common
 import _embedding
 import _instances
 import _matching
@@ -170,8 +171,8 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             support: the support images, scored leaving each one out, with the masks of their regions.
         """
         folder = self.out_dir / SUPPORT
-        folder.mkdir(parents=True, exist_ok=True)
-        for item in support:
+        _common.kept_outputs(folder, [item.image_id for item in support if item.masks is not None])
+        for item in support:  # scored in memory already: every file is written again
             if item.masks is None:
                 continue
             size = (int(item.masks.shape[2]), int(item.masks.shape[1]))
@@ -191,15 +192,19 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped}``.
+            ``{predicted, skipped}``; an image an earlier attempt finished counts as predicted.
         """
         folder = self.out_dir / FOLDERS[name]
-        folder.mkdir(parents=True, exist_ok=True)
+        kept = _common.kept_outputs(folder, [str(item["id"]) for item in items])
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):
             if session.cancelled():
                 break
+            if str(item["id"]) in kept:
+                predicted += 1
+                session.progress(det_matching.PHASE_MATCHING, number + 1, len(items))
+                continue
             found = self.regions(item, session)
             session.progress(det_matching.PHASE_MASKS, number + 1, len(items))
             if found is None:

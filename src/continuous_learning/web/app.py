@@ -1,5 +1,6 @@
 """The application factory: the workspace is opened on startup and closed (lock released) on shutdown."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -13,12 +14,20 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.resume import clean_interrupted
+from continuous_learning.ml.detection import detect, finetune
+from continuous_learning.ml.detection import measure as detect_measure
+from continuous_learning.ml.detection import predict as detect_predict
+from continuous_learning.ml.embeddings import embed
 from continuous_learning.ml.embeddings.embeddings import drop_everywhere
 from continuous_learning.ml.envs.devices import DeviceProbe, default_ml_python
 from continuous_learning.ml.envs.envs import resolve_ml_python
 from continuous_learning.ml.learning.auto_learn import AutoMemory
+from continuous_learning.ml.segmentation import measuring, sam, segment
+from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -52,6 +61,53 @@ from continuous_learning.web.api.projects import projects_api, tasks_api, types_
 from continuous_learning.web.api.system import cleanup_api, envs_api, jobs_api, ml_api
 from continuous_learning.web.guard import LocalOnly
 
+LOGGER = logging.getLogger(__name__)
+
+
+def add_remakes(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    families: Families,
+    components: Components,
+    devices: DeviceProbe,
+) -> None:
+    """Tell the queue how to make again the jobs that resume after a restart (``core/restart.py``).
+
+    Each name is the ``Resume`` the function writes when it queues a job; the function gets the same
+    arguments again, with the stores of this run of the app.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        families: the family catalogue.
+        components: the component catalogue.
+        devices: the device probe.
+    """
+    stores = (scheduler, images, labels, families)
+    remakes = {
+        segment.RESUME_TRAIN: partial(segment.submit_train, *stores, devices),
+        segment_predict.RESUME_PREDICT: partial(
+            segment_predict.submit_predict, *stores, devices, components=components
+        ),
+        measuring.RESUME_MEASURE: partial(measuring.submit_measure, *stores, devices, components=components),
+        detect.RESUME_TRAIN: partial(detect.submit_train, *stores, devices, components=components),
+        detect_predict.RESUME_PREDICT: partial(
+            detect_predict.submit_predict, *stores, devices, components=components
+        ),
+        detect_measure.RESUME_MEASURE: partial(
+            detect_measure.submit_measure, *stores, devices, components=components
+        ),
+        finetune.RESUME_TRAIN: partial(finetune.submit_train, *stores, components, devices),
+        finetune.RESUME_PREDICT: partial(finetune.submit_predict, *stores, components, devices),
+        anomaly_learn.RESUME_LEARN: partial(anomaly_learn.submit_learn, *stores, devices, components),
+        embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
+        sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
+    }
+    for name, remake in remakes.items():
+        scheduler.remakes.add(name, remake)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -61,8 +117,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ``tasks``, ``types``, ``families`` (the model family catalogue), ``components`` (the shared networks),
     ``auto_memory`` (what learning again on its own remembers), ``sam_helpers`` (the warm workers of
     click-to-segment, stopped on shutdown), ``devices`` (the probe of the ML Python,
-    run on first use, or at start when the server is served) and ``scheduler``. On shutdown the running
-    job is asked to cancel, the queue stops, and the label index is saved before the lock is released.
+    run on first use, or at start when the server is served) and ``scheduler``. Before the queue starts,
+    what the interrupted jobs that do not resume left is removed (``clean_interrupted``) and the queue learns
+    how to make again the ones that do (``add_remakes``). On shutdown the running job is asked to cancel (a
+    job that can resume goes back to the queue), the queue stops, and the label index is saved before the
+    lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -108,6 +167,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
+        for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
+            LOGGER.info("removed %s, left by a job that does not resume", removed)
+        add_remakes(scheduler, images, labels, families, components, probe)
         scheduler.start()
         app.state.sam_helpers = SamHelpers(workspace.root)
         try:

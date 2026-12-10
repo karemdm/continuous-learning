@@ -47,6 +47,7 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -114,6 +115,8 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import ANOMALY, Project, require_type
+
+RESUME_LEARN = "anomaly.learn"  # how ``submit_learn`` is named in the ``Resume`` of its job
 
 MIN_NORMAL_TO_LEARN = 1  # Normal images the bank needs
 
@@ -323,7 +326,8 @@ def run_learn(
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     if result["cancelled"]:
-        log.write(state=CANCELLED, finished=utc_now())
+        if not context.resumes_later():  # the run log stays running for the job that goes on
+            log.write(state=CANCELLED, finished=utc_now())
     else:
         log.write(state=DONE, finished=utc_now(), model=result["model"])
     return result
@@ -451,7 +455,7 @@ def make_guesses(run: AnomalyRun) -> None:
     """
     run.log.write(step=WRITING)
     announce(run.context, WRITE)
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)
     run.target = version_dir(run.project_dir, run.number)
     shutil.copyfile(run.out / BANK_FILE, run.target / BANK_FILE)
     run.suggested_ids = [] if run.threshold is None else run.to_predict
@@ -705,4 +709,17 @@ def submit_learn(
     twin = scheduler.find_active(LEARN, project_id, job_params)
     if twin is not None:
         return twin
-    return scheduler.submit(LEARN, run, project_id, job_params, lane=choice.device)
+    resume = Resume(
+        RESUME_LEARN,
+        {
+            "project_id": project_id,
+            "annotation_type": annotation_type,
+            "family_id": family_id,
+            "variant_id": variant_id,
+            "device": choice.device,
+            "params": dict(params or {}),
+            "consent": consent,
+            "origin": origin,
+        },
+    )
+    return scheduler.submit(LEARN, run, project_id, job_params, lane=choice.device, resume=resume)

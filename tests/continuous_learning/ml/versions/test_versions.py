@@ -166,6 +166,15 @@ def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
     assert reconcile_runs(tmp_path, "classification", {"j2"}, "later") == 0
 
 
+def test_an_interrupted_run_ends_when_its_job_was_last_written_not_when_it_is_read(tmp_path):
+    for job in ("j1", "j2"):
+        RunLog(tmp_path, job, {"type": "classification", "state": "running"}).write()
+    ends = {"j1": "2026-12-01T09:28:05+00:00"}
+    assert reconcile_runs(tmp_path, "classification", set(), "2026-12-02T00:00:00+00:00", ends) == 2
+    finished = {run["job"]: run["finished"] for run in list_runs(tmp_path, "classification")}
+    assert finished == {"j1": "2026-12-01T09:28:05+00:00", "j2": "2026-12-02T00:00:00+00:00"}
+
+
 def test_rows_carry_what_the_version_measured_and_pages_follow_the_run_numbers(tmp_path):
     for seq in range(1, 6):
         run = {"type": "classification", "seq": seq, "state": "done", "model": seq}

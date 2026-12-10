@@ -517,14 +517,16 @@ class Family:
             How many files were written.
         """
         target = self.out_dir / name
-        target.mkdir(parents=True, exist_ok=True)
+        _common.kept_outputs(target, found)  # a file an earlier attempt left for another image goes
         written = 0
         for item in items:
             image_id = str(item["id"])
             if image_id not in found:
                 continue
             probs = np.clip(found[image_id][1:], 0.0, 1.0).astype(np.float16)
-            np.savez(target / f"{image_id}.npz", classes=np.array(self.classes, dtype="U32"), probs=probs)
+            _common.save_npz(
+                target / f"{image_id}.npz", classes=np.array(self.classes, dtype="U32"), probs=probs
+            )
             written += 1
         return written
 

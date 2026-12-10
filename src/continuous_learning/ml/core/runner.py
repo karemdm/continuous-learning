@@ -459,6 +459,7 @@ def run_worker(
     """
     limits = limits or Limits()
     cancel_file = run_dir / CANCEL_FILE
+    cancel_file.unlink(missing_ok=True)  # left by an earlier attempt the app stopped: this one resumes
     spec_path = write_spec(
         run_dir, {**spec, "cancel_file": str(cancel_file), "heartbeat_interval": limits.beat}
     )

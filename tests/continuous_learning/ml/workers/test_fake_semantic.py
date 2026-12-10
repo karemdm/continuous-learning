@@ -1,9 +1,12 @@
 import importlib.util
 import io
+import os
+import shutil
 import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
@@ -28,6 +31,7 @@ def load_worker(name):
 worker = load_worker("fake_semantic")
 Family, image_probs = worker.Family, worker.image_probs
 
+OLD = 1_000_000_000  # a modification time no file written by the test has
 MODEL = {"a": {"bbox": [0.0, 0.0, 0.5, 1.0], "n": 2}, "b": {"bbox": [0.5, 0.0, 0.5, 1.0], "n": 2}}
 
 
@@ -69,3 +73,28 @@ def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
     live.request_cancel()
     assert Family({}).self_check(live) == {"ok": False, "steps": 0, "checks": []}
+
+
+def test_a_prediction_that_resumes_skips_the_images_whose_file_is_whole(tmp_path):
+    items = []
+    for number in range(4):
+        path = tmp_path / f"i{number}.png"
+        Image.fromarray(np.full((12, 16, 3), number * 40, dtype=np.uint8)).save(path)
+        items.append({"id": f"i{number}", "path": str(path)})
+    one_go = Family({"params": {"grid": 8}, "seed": 1, "out_dir": str(tmp_path / "one")})
+    one_go.predict_folder(MODEL, items, "regions", Session("j1", io.StringIO()))
+    regions = tmp_path / "two" / "regions"
+    regions.mkdir(parents=True)
+    shutil.copy(tmp_path / "one" / "regions" / "i0.npz", regions / "i0.npz")  # finished before the stop
+    os.utime(regions / "i0.npz", (OLD, OLD))
+    (regions / "i1.npz").write_bytes(b"cut")  # being written when the app stopped
+    session, seen = Session("j1", io.StringIO()), []
+    session.progress = lambda phase, done, total: seen.append((done, total))
+    again = Family({"params": {"grid": 8}, "seed": 1, "out_dir": str(tmp_path / "two")})
+    assert again.predict_folder(MODEL, items, "regions", session) == {"predicted": 4, "skipped": []}
+    assert (regions / "i0.npz").stat().st_mtime == OLD  # not predicted again
+    assert seen == [(1, 4), (2, 4), (3, 4), (4, 4)]  # the image kept counts as done
+    for item in items:
+        mine = read_regions(regions / f"{item['id']}.npz", ["a", "b"]).probs
+        theirs = read_regions(tmp_path / "one" / "regions" / f"{item['id']}.npz", ["a", "b"]).probs
+        assert np.array_equal(mine, theirs)  # as if predicted in one go

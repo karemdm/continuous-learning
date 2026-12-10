@@ -54,6 +54,7 @@ from continuous_learning.core.errors_ml import (
     ModelNotFound,
 )
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -66,6 +67,7 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
@@ -128,6 +130,8 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import DETECTION, require_type
+
+RESUME_TRAIN = "detection.train"  # how ``submit_train`` is named in the ``Resume`` of its job
 
 VALIDATION_FILE = "validation.boxes.jsonl"
 
@@ -255,13 +259,14 @@ def write_inputs(run: DetectRun) -> None:
 
 
 def cancel_run(run: DetectRun) -> None:
-    """Remove the run folder and mark the run log cancelled.
+    """Remove the run folder and mark the run log cancelled, unless the job goes on at the next start.
 
     Args:
         run: the state.
     """
-    shutil.rmtree(run.folder, ignore_errors=True)
-    run.log.write(state="cancelled", finished=utc_now())
+    drop_run(run.folder, run.context)
+    if not run.context.resumes_later():  # the run log stays running for the job that goes on
+        run.log.write(state="cancelled", finished=utc_now())
 
 
 def make_spec(run: DetectRun) -> bool:
@@ -359,7 +364,7 @@ def measure_version(run: DetectRun) -> None:
         run: the state; it gets the number, the answers and the measure.
     """
     choice = run.choice
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)
     job = run.context.job_id
     run.answers = answers_from(run.nms, choice, run.threshold, run.number, job)
     run.rechecked = answers_from(run.to_recheck, choice, run.threshold, run.number, job)
@@ -529,4 +534,17 @@ def submit_train(
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
-    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device)
+    resume = Resume(
+        RESUME_TRAIN,
+        {
+            "project_id": project_id,
+            "annotation_type": annotation_type,
+            "family_id": family_id,
+            "variant_id": variant_id,
+            "device": choice.device,
+            "params": dict(params or {}),
+            "consent": consent,
+            "origin": origin,
+        },
+    )
+    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)

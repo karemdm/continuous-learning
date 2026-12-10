@@ -1,14 +1,24 @@
-"""Helpers the workers share: JSON lines, rows of unit length and the support images the levels count.
+"""Helpers the workers share: JSON lines, unit rows, the support images the levels count, one file per image.
 
 Standard library and NumPy only. A worker imports it as a neighbour (``import _common``), the same way it
 imports ``_protocol``, because workers run as scripts in the ML Python.
+
+**One file per image.** A worker that writes ``<image id>.npz`` per image writes it whole or not at all
+(``save_npz``: a ``.part`` file renamed into place), and before a folder it calls ``kept_outputs``: a job
+that resumes after a restart finds the files of the images an earlier attempt finished and does not predict
+them again (it still counts them in its progress), so a file cut by a crash is never taken as done.
 """
 
 import json
+import os
+import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+PART = ".part"  # the suffix of a file being written; it gets its name when it is whole
 
 
 def read_lines(path: Path) -> list[dict[str, Any]]:
@@ -50,3 +60,59 @@ def normalise(vectors: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     result: np.ndarray = (vectors / np.maximum(norms, 1e-12)).astype(np.float32)
     return result
+
+
+def save_npz(path: Path, **arrays: Any) -> None:
+    """Write an ``.npz`` file whole or not at all: into ``<name>.part``, then renamed into place.
+
+    Args:
+        path: the file.
+        **arrays: the arrays, by name.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + PART)
+    with temp.open("wb") as handle:
+        np.savez(handle, **arrays)
+    os.replace(temp, path)
+
+
+def readable_npz(path: Path) -> bool:
+    """Tell whether an ``.npz`` file opens and names its arrays (a half written one does not).
+
+    Args:
+        path: the file.
+
+    Returns:
+        True when its list of arrays can be read and is not empty.
+    """
+    try:
+        with np.load(path, allow_pickle=False) as stored:
+            return bool(stored.files)
+    except (OSError, ValueError, EOFError, zipfile.BadZipFile):
+        return False
+
+
+def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
+    """Prepare a folder of one ``<image id>.npz`` per image and give the images an earlier attempt finished.
+
+    A whole file of an image asked for again is kept. A ``.part`` file, a file that cannot be read and a file
+    of an image no longer asked for are removed, so the folder ends with files of the images asked for only.
+
+    Args:
+        folder: the folder (created when missing).
+        ids: the images the worker is asked to predict into it.
+
+    Returns:
+        The ids whose file is kept: the worker counts them as done and does not predict them again.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    wanted = set(ids)
+    kept: set[str] = set()
+    for path in folder.iterdir():
+        if not path.is_file():
+            continue
+        if path.suffix == ".npz" and path.stem in wanted and readable_npz(path):
+            kept.add(path.stem)
+        else:
+            path.unlink(missing_ok=True)
+    return kept

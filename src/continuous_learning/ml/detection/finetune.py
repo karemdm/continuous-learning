@@ -40,6 +40,7 @@ from continuous_learning.core.errors_ml import (
     NotEnoughExamples,
 )
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -56,6 +57,7 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, start_log
@@ -95,6 +97,9 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+
+RESUME_TRAIN = "classification.train"  # how ``submit_train`` and ``submit_predict`` are named in a ``Resume``
+RESUME_PREDICT = "classification.predict"
 
 
 @dataclass
@@ -201,8 +206,9 @@ def fit_worker(run: ClassifyRun) -> bool:
         raise
     run.result = run.outcome.result
     if run.outcome.cancelled or not run.result.get("trained"):
-        shutil.rmtree(run.folder, ignore_errors=True)
-        run.log.write(state="cancelled", finished=utc_now())
+        drop_run(run.folder, run.context)
+        if not run.context.resumes_later():  # the run log stays running for the job that goes on
+            run.log.write(state="cancelled", finished=utc_now())
         return False
     run.out = run.folder / "out"
     return True
@@ -217,7 +223,7 @@ def measure_version(run: ClassifyRun) -> None:
     announce(run.context, MEASURE)
     run.threshold, run.calibration = calibrate_margin(run.out, run.classes, run.support)
     ids, scores = read_scores(run.out, "scores", len(run.classes))
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)
     run.answers = guesses_from(ids, scores, run.classes, run.threshold, run.number, run.context.job_id)
     run.measured = measure_answers(run.answers, run.entries, run.groups)
 
@@ -378,7 +384,19 @@ def submit_train(
         "device": choice.device,
         "epochs": int(choice.params.get("epochs", 0)),
     }
-    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device)
+    resume = Resume(
+        RESUME_TRAIN,
+        {
+            "project_id": project_id,
+            "annotation_type": annotation_type,
+            "family_id": family_id,
+            "variant_id": variant_id,
+            "device": choice.device,
+            "params": dict(params or {}),
+            "consent": consent,
+        },
+    )
+    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)
 
 
 def run_predict(
@@ -435,7 +453,7 @@ def run_predict(
     folder = run_dir(images.projects.workspace.root, context.job_id)
     outcome = run_worker(python, spec, folder, context, limits)
     if outcome.cancelled:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)
         return {"cancelled": True, "model": number}
     ids, scores = read_scores(folder / "out", "scores", len(classes))
     shutil.rmtree(folder, ignore_errors=True)
@@ -531,4 +549,8 @@ def submit_predict(
         limits,
     )
     params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
-    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_PREDICT,
+        {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": resolved},
+    )
+    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved, resume=resume)

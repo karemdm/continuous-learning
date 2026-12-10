@@ -54,6 +54,7 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.phases import MEASURE, WRITE, announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -64,6 +65,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import Split, split_support
@@ -140,6 +142,8 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
+
+RESUME_TRAIN = "segmentation.train"  # how ``submit_train`` is named in the ``Resume`` of its job
 
 
 def read_examples(run: SegmentRun) -> None:
@@ -257,8 +261,9 @@ def fit_worker(run: SegmentRun) -> bool:
     if run.source is not None or run.choice.family.approach == MATCHING:
         keep_sam_cache(run.root, run.choice, list(run.by_image) if run.source is None else [])
     if outcome.cancelled or not run.result.get("trained"):
-        shutil.rmtree(run.folder, ignore_errors=True)
-        run.log.write(state="cancelled", finished=utc_now())
+        drop_run(run.folder, run.context)
+        if not run.context.resumes_later():  # the run log stays running for the job that goes on
+            run.log.write(state="cancelled", finished=utc_now())
         return False
     run.out = run.folder / "out"
     return True
@@ -293,7 +298,7 @@ def measure_version(run: SegmentRun) -> None:
         run: the state; it gets the number, the answers, the checks, the measure and the baseline.
     """
     reading, images = run.reading, run.images
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)
     run.live = writes_suggestions(run.project_dir, run.annotation_type, run.number)
     run.answers = write_answers_and_suggestions(
         images,
@@ -513,4 +518,17 @@ def submit_train(
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
-    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device)
+    resume = Resume(
+        RESUME_TRAIN,
+        {
+            "project_id": project_id,
+            "annotation_type": annotation_type,
+            "family_id": family_id,
+            "variant_id": variant_id,
+            "device": choice.device,
+            "params": dict(params or {}),
+            "consent": consent,
+            "origin": origin,
+        },
+    )
+    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)

@@ -452,7 +452,7 @@ class Family:
             How many files were written.
         """
         target = self.out_dir / name
-        target.mkdir(parents=True, exist_ok=True)
+        _common.kept_outputs(target, found)  # a file an earlier attempt left for another image goes
         written = 0
         for item in items:
             image_id = str(item["id"])

@@ -4,7 +4,10 @@ at 56 px, so a patch grid of 4 x 4. Marked ``ml``: skipped when the Python of th
 
 import importlib.util
 import io
+import os
+import shutil
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +26,7 @@ pytestmark = pytest.mark.ml
 WORKERS = Path(RUN_SCRIPT).parent
 TEST = {"test": {"random_weights": True}}
 SMALL = {"resolution": 56}
+OLD = 1_000_000_000  # a modification time no file written by the test has
 
 
 def load_worker():
@@ -258,3 +262,29 @@ def test_a_fit_on_cached_images_never_builds_the_network(tmp_path, monkeypatch):
     again = worker.Family(spec(tmp_path / "two", dataset=str(view), predict=items, cache=str(cache)))
     monkeypatch.setattr(again, "load", lambda: pytest.fail("the network was built"))
     assert again.fit(Session("j1", io.StringIO()))["trained"] is True
+
+
+def record_open(opened, open_image, item, *args, **options):
+    opened.append(item["id"])
+    return open_image(item, *args, **options)
+
+
+def test_a_prediction_that_resumes_opens_only_the_images_without_a_whole_file(tmp_path, monkeypatch):
+    view, items = dataset(tmp_path)
+    worker.Family(spec(tmp_path / "one", dataset=str(view), predict=items)).fit(Session("j1", io.StringIO()))
+    regions = tmp_path / "two" / "out" / "regions"
+    regions.mkdir(parents=True)
+    shutil.copy(tmp_path / "one" / "out" / "regions" / "i0.npz", regions / "i0.npz")  # done before the stop
+    os.utime(regions / "i0.npz", (OLD, OLD))
+    (regions / "i1.npz").write_bytes(b"cut")  # being written when the app stopped
+    again = worker.Family(
+        spec(tmp_path / "two", weights=str(tmp_path / "one" / "out" / "weights" / "head.npz"), predict=items)
+    )
+    opened, open_image = [], again.open_image
+    monkeypatch.setattr(again, "open_image", partial(record_open, opened, open_image))
+    assert again.predict(Session("j1", io.StringIO()))["predicted"] == len(items)
+    assert opened == ["i1", "i2"] and (regions / "i0.npz").stat().st_mtime == OLD
+    for item in items:
+        mine = read_regions(regions / f"{item['id']}.npz", ["a"]).probs
+        theirs = read_regions(tmp_path / "one" / "out" / "regions" / f"{item['id']}.npz", ["a"]).probs
+        assert np.array_equal(mine, theirs)  # as if predicted in one go

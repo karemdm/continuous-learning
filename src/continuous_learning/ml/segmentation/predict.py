@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelNotCurrent, ModelNotPredictable
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -14,6 +15,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import PREDICT
@@ -43,6 +45,8 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
+
+RESUME_PREDICT = "segmentation.predict"  # how ``submit_predict`` is named in the ``Resume`` of its job
 
 
 def run_predict(
@@ -107,7 +111,7 @@ def run_predict(
     if cache is not None:
         enforce_ceiling(root, read_support(project_dir, number) or [])
     if outcome.cancelled:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)
         return {"cancelled": True, "model": number}
     threshold = card.get("levels", {}).get("likely_from")
     live = writes_suggestions(project_dir, annotation_type, number)
@@ -197,4 +201,8 @@ def submit_predict(
         run_predict, images, labels, devices.python, project_id, annotation_type, choice, card, limits
     )
     params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
-    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_PREDICT,
+        {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": resolved},
+    )
+    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved, resume=resume)

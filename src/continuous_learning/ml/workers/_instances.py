@@ -1,11 +1,13 @@
 """The ``instances/<image id>.npz`` file of an ``instance_masks`` family (docs/models/README.md 2.3.2).
 
 Shared by the families that write masks (`fake_instance`, `ins_derived_boxsam`), one format in one place.
-NumPy only.
+NumPy only. The file is written whole or not at all (``_common.save_npz``), so a job that resumes after a
+restart can keep it.
 """
 
 from pathlib import Path
 
+import _common
 import numpy as np
 from numpy.typing import NDArray
 
@@ -37,7 +39,7 @@ def write_instances(path: Path, size: tuple[int, int], found: Found) -> None:
         found: ``(class id, mask, score)`` of each object.
     """
     encoded = [runs(mask) for _, mask, _ in found]
-    np.savez(
+    _common.save_npz(
         path,
         size=np.array([size[1], size[0]], dtype=np.int32),
         classes=np.array([name for name, _, _ in found], dtype="U32"),
