@@ -8,6 +8,7 @@ from continuous_learning.core.errors import Params
 from continuous_learning.data.media.image_records import ID_PATTERN
 from continuous_learning.labeling.classes.constants import ROLE_REFERENCE, ROLE_SUPPORT, ROLE_UNLABELED
 from continuous_learning.labeling.classes.label_index import (
+    BOX_REFERENCE,
     LabelEntry,
 )
 from continuous_learning.labeling.classes.review import (
@@ -199,14 +200,23 @@ def reference_summary(entries: Collection[LabelEntry], class_ids: Iterable[str])
         class_ids: the class ids of the annotation type (each gets a count, 0 when none).
 
     Returns:
-        The evaluation set, the images that left it and the agreement of the pairs.
+        The evaluation set, the images that left it and the agreement of the pairs. When the references hold
+        objects (boxes, polygons, masks), ``per_class`` counts the images of the evaluation with an object of
+        each class, from the index.
     """
-    counts = Counter(entry.reference for entry in entries if entry.in_evaluation)
+    evaluation = [entry for entry in entries if entry.in_evaluation]
+    per_class: Counter[str] = Counter()
+    if any(entry.reference == BOX_REFERENCE for entry in entries):
+        for entry in evaluation:
+            if entry.reference == BOX_REFERENCE:
+                per_class.update(entry.reference_classes)  # each class once per image
+    else:
+        per_class.update(entry.reference for entry in evaluation if entry.reference is not None)
     pairs = [entry for entry in entries if entry.reference is not None and entry.seen]
     paired = [entry for entry in pairs if entry.class_id is not None]
     return ReferenceSummary(
-        total=sum(counts.values()),
-        per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
+        total=len(evaluation),
+        per_class={class_id: per_class.get(class_id, 0) for class_id in class_ids},
         seen=len(pairs),
         paired=len(paired),
         agree=sum(1 for entry in paired if entry.class_id == entry.reference),

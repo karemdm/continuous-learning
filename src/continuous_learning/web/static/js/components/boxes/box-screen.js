@@ -42,9 +42,10 @@ import { registerHeld, registerKeys } from "./box-shortcuts.js";
  */
 export async function mountBoxes(root, project, signal, scope, restart) {
   const s = createState({ root, project, signal, scope, restart });
-  if (!(await openScope(s)) || !(await initReview(s))) {
+  if (!(await openScope(s))) {
     return;
   }
+  initReview(s);
   buildHeader(s);
   buildStage(s);
   buildEditor(s);

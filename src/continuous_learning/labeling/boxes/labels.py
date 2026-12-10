@@ -1,10 +1,8 @@
 """The boxes of an image: setting them, the dataset view and the boxes that came with an import."""
 
-from collections import Counter
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import AbsentHasBoxes, NoReference
 from continuous_learning.core.storage import JsonObject, utc_now
@@ -28,10 +26,6 @@ from continuous_learning.labeling.classes.constants import (
     SET,
 )
 from continuous_learning.labeling.classes.filters import clean_source, ensure_box_type
-from continuous_learning.labeling.classes.label_index import (
-    BOX_REFERENCE,
-    LabelEntry,
-)
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord, ReferenceLabel, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import ImportedBoxes
@@ -273,37 +267,6 @@ class BoxLabels(LabelStore):
                 project_id, stored.with_record(replace(current, reference=reference)), annotation_type
             )
             return ImportedBoxes(SET if before is None else REPLACED, old, len(wanted))
-
-    def _reference_box_images(
-        self,
-        project_id: str,
-        annotation_type: str,
-        entries: Collection[LabelEntry],
-        class_ids: Iterable[str],
-    ) -> dict[str, int]:
-        """Count the images of the evaluation that keep a reference box of each class.
-
-        Args:
-            project_id: the project id.
-            annotation_type: the annotation type of boxes.
-            entries: the entries of the images of the project.
-            class_ids: the class ids of the annotation type (each gets a count, 0 when none).
-
-        Returns:
-            Class id to the number of images in the evaluation with a reference box of that class; a label
-            file that cannot be read is left out (the summary also reports it as damaged).
-        """
-        counts: Counter[str] = Counter()
-        for entry in entries:
-            if entry.reference != BOX_REFERENCE or not entry.in_evaluation:
-                continue
-            try:
-                reference = self._read(project_id, entry.image_id).record(annotation_type).reference
-            except AppError:
-                continue
-            if reference is not None:
-                counts.update({str(item.get("class")) for item in reference.objects})
-        return {class_id: counts.get(class_id, 0) for class_id in class_ids}
 
     def pending_box_suggestions(
         self, project_id: str, annotation_type: str, only: Sequence[str] | None = None

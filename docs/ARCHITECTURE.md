@@ -522,15 +522,18 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   acceptance (`accepted_batch`) over a label a person made or reviewed is refused (`label_protected`).
 - **Label index** (`labeling/classes/label_index.py`): counts, filters and the support never read the label files. Each
   annotation type of a project has an in-memory index (revision, class, provenance, number of objects, boxes
-  per class, `complete`, absent classes and reference per image) built on first use and updated by every write (a write updates every loaded index of the project,
+  per class, `complete`, absent classes and reference per image, with the classes of the objects of a reference
+  of boxes, polygons or masks, which the summary counts per class) built on first use and updated by every write (a write updates every loaded index of the project,
   since the file stamp changed); it is saved to `labels.index.json` for classification and
   `labels.<type>.index.json` for another type (one row per file with its `(mtime, size)` stamp; a seventh cell,
   the number of objects, only when there are objects or a reference, then the class of the reference and `1`
   when a person has seen the image, the suggested class and level and, for boxes, the boxes per class
-  (`c001:2;c003:1`), `1` for complete and the absent classes, so the rows of classification without a
-  reference are the released rows)
+  (`c001:2;c003:1`), `1` for complete and the absent classes, then the rejected classes and, for a reference
+  of objects, its classes (`c001;c002`), so the rows of classification without a reference are the released
+  rows)
   after a scan, every
-  500 writes and on shutdown, so a restart re-reads only files that changed. The cache is disposable (delete it
+  500 writes and on shutdown, so a restart re-reads only files that changed (and the files of a reference of
+  objects whose row an earlier version saved without its classes). The cache is disposable (delete it
   and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
   `damaged` and counts as unlabelled; it never breaks a list.
 - **Review of suggestions** (`labeling/classes/review.py`, from the label index): an image is *pending review* when it

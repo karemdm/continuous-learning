@@ -3,16 +3,17 @@
 The truth is one JSON file per image (``labels/<image_id>.json``, see ``labels.py``). Reading 50,000 small
 files for every request would be slow, so each annotation type of a project keeps an index in memory with one
 small ``LabelEntry`` per file (revision, class, provenance, number of objects, boxes per class, the
-``complete`` mark and the classes marked absent, and the reference of that annotation type). The
-index is built on first use by scanning the folder and is then kept up to date by every write, so a count or a
-filter never touches the files.
+``complete`` mark and the classes marked absent, and the reference of that annotation type with the classes of
+its objects). The index is built on first use by scanning the folder and is then kept up to date by every
+write, so a count or a filter never touches the files.
 
 The index is also saved to ``labels.index.json`` so a restart does not read every file again. That file is a
 cache and always disposable: each row carries the ``(mtime_ns, size)`` stamp of the label file it describes,
 and on the next start only the files whose stamp changed (or that are new) are read again; rows of files that
-no longer exist are dropped. Deleting the cache only makes the next start slower. It is saved after a scan
-that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each write (rewriting 50,000
-rows for each click would cost more than the label itself).
+no longer exist are dropped, and so is a row of a reference of objects that an older version saved without
+the classes of the reference (its file is read again). Deleting the cache only makes the next start slower.
+It is saved after a scan that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each
+write (rewriting 50,000 rows for each click would cost more than the label itself).
 """
 
 import json
@@ -31,15 +32,17 @@ FORMAT_VERSION = 1
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file
 SEPARATOR = "|"
-BOX_REFERENCE = "boxes"  # the ``reference`` of an entry whose reference holds boxes (no class id)
+BOX_REFERENCE = "boxes"  # the ``reference`` of an entry whose reference holds objects (no class id)
 LIST_SEPARATOR = ";"  # between the items of a list cell (boxes per class, absent classes)
 COUNT_SEPARATOR = ":"  # between a class id and its count in the boxes cell
 DAMAGED_FLAG = "d"
 # The cells of a row the released versions write; the number of objects, the class of the reference and
 # whether a person has seen the image are optional cells after them, then the suggestion (class and
-# level) and, for an annotation type of boxes, the boxes per class, the ``complete`` mark and the absent
-# classes.
+# level), for an annotation type of boxes the boxes per class, the ``complete`` mark and the absent
+# classes, then the rejected classes and, for a reference of objects, the classes of its objects.
 ROW_CELLS: tuple[str, ...] = ("mtime", "size", "rev", "class", "source", "flag")
+# The cells of a full row: ``ROW_CELLS`` and the ten optional ones.
+FULL_ROW = len(ROW_CELLS) + 10
 
 # (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
 Stamp = tuple[int, int]
@@ -65,6 +68,8 @@ class LabelEntry:
         absent: the class ids a person marked "not here" on the image (boxes only).
         rejected: the classes a person rejected as the suggestion of the image, the newest last (at most
             five); the next suggestion skips them.
+        reference_classes: the classes of the objects of the reference (boxes, polygons, masks), each once in
+            the order they first appear; empty for a reference with a class or without objects.
     """
 
     image_id: str
@@ -80,6 +85,7 @@ class LabelEntry:
     complete: bool = False
     absent: tuple[str, ...] = ()
     rejected: tuple[str, ...] = ()
+    reference_classes: tuple[str, ...] = ()
 
     @property
     def labeled(self) -> bool:
@@ -163,13 +169,16 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
         ``|suggested|level`` when a model suggested a class and ``|boxes|complete|absent`` when the entry
         has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), then
-        ``|rejected`` (``c002;c005``) when a person rejected classes, so a row without any is the row the
-        released versions write and read.
+        ``|rejected`` (``c002;c005``) when a person rejected classes and ``|reference classes``
+        (``c001;c002``, empty when it has no object) when the reference holds objects, so a row without any is
+        the row the released versions write and read.
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
     cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
-    rejected = bool(entry.rejected)
+    # a reference of objects always writes its last cell, even empty: a row without it is of an older version
+    shaped = entry.reference == BOX_REFERENCE or bool(entry.reference_classes)
+    rejected = bool(entry.rejected) or shaped
     boxes = bool(entry.boxes or entry.complete or entry.absent) or rejected
     suggestion = entry.suggested is not None or entry.level is not None or boxes
     if entry.objects or entry.reference is not None or suggestion:
@@ -183,6 +192,8 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         cells.extend((counts, "1" if entry.complete else "", LIST_SEPARATOR.join(entry.absent)))
     if rejected:
         cells.append(LIST_SEPARATOR.join(entry.rejected))
+    if shaped:
+        cells.append(LIST_SEPARATOR.join(entry.reference_classes))
     return SEPARATOR.join(cells)
 
 
@@ -205,7 +216,7 @@ def decode_boxes(text: str) -> tuple[tuple[str, int], ...]:
     return tuple(found)
 
 
-def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
+def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | None:
     """Read a cache row written by ``encode_row``.
 
     Args:
@@ -213,12 +224,14 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         text: the row.
 
     Returns:
-        The entry (None for a damaged file) and the stamp.
+        The entry (None for a damaged file) and the stamp; None for the row of a reference of objects that an
+        older version wrote without the classes of the reference, so the file is read again.
 
     Raises:
         ValueError: if the row has not the expected shape.
     """
     cells = text.split(SEPARATOR)
+    full = len(cells) == FULL_ROW
     if len(cells) == len(ROW_CELLS):
         cells.append("0")
     if len(cells) == len(ROW_CELLS) + 1:
@@ -229,11 +242,15 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         cells.extend(("", "", ""))
     if len(cells) == len(ROW_CELLS) + 8:
         cells.append("")
+    if len(cells) == len(ROW_CELLS) + 9:
+        cells.append("")
     mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level, boxes = cells[:12]
-    complete, absent, rejected = cells[12:]
+    complete, absent, rejected, shaped = cells[12:]
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
+    if reference == BOX_REFERENCE and not full:
+        return None
     entry = LabelEntry(
         image_id,
         int(rev),
@@ -248,6 +265,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp]:
         complete == "1",
         tuple(absent.split(LIST_SEPARATOR)) if absent else (),
         tuple(rejected.split(LIST_SEPARATOR)) if rejected else (),
+        tuple(shaped.split(LIST_SEPARATOR)) if shaped else (),
     )
     return entry, stamp
 
@@ -259,15 +277,17 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
         cache_file: ``labels.index.json``.
 
     Returns:
-        The rows by image id; empty when the file is missing, damaged or of another version.
+        The rows by image id; empty when the file is missing, damaged or of another version. A row an older
+        version wrote without a cell this version needs is left out, so its file is read again.
     """
     try:
         data = json.loads(cache_file.read_text(encoding="utf-8"))
         if data["format_version"] != FORMAT_VERSION:
             return {}
-        return {key: decode_row(key, text) for key, text in data["rows"].items()}
+        rows = {key: decode_row(key, text) for key, text in data["rows"].items()}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return {}
+    return {key: row for key, row in rows.items() if row is not None}
 
 
 def save_cache(index: LabelIndex, cache_file: Path) -> None:

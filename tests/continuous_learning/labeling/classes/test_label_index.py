@@ -1,10 +1,13 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes import label_index
 from continuous_learning.labeling.classes.label_index import (
+    BOX_REFERENCE,
+    SEPARATOR,
     LabelEntry,
     LabelIndex,
     decode_row,
@@ -194,3 +197,39 @@ def test_a_row_with_boxes_complete_or_absent_has_three_more_cells():
     assert entry.boxes_of("c002") == 2 and entry.boxes_of("c009") == 0
     with pytest.raises(ValueError):
         decode_row(A, "1|2|3||||3|||||c002|1|")
+
+
+def test_a_reference_of_objects_keeps_its_classes_in_the_last_cell():
+    """Issue #1123: the summary counts the classes of a reference of objects without reading the file."""
+    entry = LabelEntry(A, 0, None, None, reference=BOX_REFERENCE, reference_classes=("c002", "c004"))
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|0||||0|boxes||||||||c002;c004" and decode_row(A, text) == (entry, (1, 2))
+    empty = LabelEntry(A, 0, None, None, reference=BOX_REFERENCE)  # a reference that says "no object"
+    assert encode_row(empty, (1, 2)).endswith("|") and decode_row(A, encode_row(empty, (1, 2))) == (
+        empty,
+        (1, 2),
+    )
+    full = LabelEntry(
+        A, 1, None, None, 1, BOX_REFERENCE, True, "c003", "likely", (("c001", 1),), True, (), ("c005",)
+    )
+    full = replace(full, reference_classes=("c001",))
+    assert decode_row(A, encode_row(full, (3, 4))) == (full, (3, 4))
+    assert encode_row(LabelEntry(A, 0, None, None, reference="c002"), (1, 2)) == "1|2|0||||0|c002|"
+
+
+def test_a_row_of_a_reference_of_objects_from_an_older_version_is_read_again(tmp_path):
+    older = "1|2|0||||0|boxes||c002|uncertain"  # no cell for the classes of the reference
+    assert decode_row(A, older) is None and decode_row(A, older + "||||") is None
+    assert decode_row(B, "1|2|0||||0|c002|") is not None  # a reference with a class needs no such cell
+    folder, cache = tmp_path / "labels", tmp_path / "cache.json"
+    write(folder, A, **{"class": "c001", "source": "human"})
+    write(folder, B, **{"class": "c002", "source": "human"})
+    index, _ = scan(folder, cache, reader, is_id)
+    save_cache(index, cache)
+    data = json.loads(cache.read_text(encoding="utf-8"))
+    stamp = SEPARATOR.join(data["rows"][A].split(SEPARATOR)[:2])
+    data["rows"][A] = f"{stamp}|1||||0|boxes|"
+    cache.write_text(json.dumps(data), encoding="utf-8")
+    assert set(load_cache(cache)) == {B}
+    again, read = scan(folder, cache, reader, is_id)
+    assert read == 1 and again.entries[A].class_id == "c001"

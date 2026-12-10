@@ -4094,6 +4094,66 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
     assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
 
 
+def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
+    """Issue #1123: the numbers of the scope and the review buckets come from one `labels/summary`."""
+    scope = read_static("js", "components", "label-scope.js")
+    opening = scope.split("export async function readOpening(base, project, scope, classIds, includeHeld)")[1]
+    opening = opening.split("\n}\n")[0]
+    assert opening.count("/labels/summary") == 1 and "summaryQuery(null, classIds, includeHeld)" in opening
+    assert "readLabelSummary(base, scope, classIds, includeHeld)" in opening  # a task or a job: its own scope
+    assert "export function summaryQuery(scope, classIds, includeHeld)" in read_static(
+        "js", "components", "review-scope.js"
+    )
+    boxes = read_component("box-open.js")
+    open_scope = boxes.split("export async function openScope(s)")[1].split("export function initReview(s)")[
+        0
+    ]
+    assert "readOpening(s.base, s.project, s.scope, s.classIds, s.includeHeld)" in open_scope
+    assert "s.counts = reviewOf(opening.review);" in open_scope
+    assert "readReview(" not in boxes and "readSummary(" not in boxes
+    assert "await" not in boxes.split("export function initReview(s)")[1]
+    assert (
+        "  initReview(s);\n" in read_component("box-screen.js").split("export async function mountBoxes")[1]
+    )
+    classes = read_static("js", "components", "label", "label-init.js")
+    load = classes.split("export async function loadSummary(s)")[1].split("\n}\n")[0]
+    assert (
+        "readOpening(s.base, s.project, s.scope, s.classIds, false)" in load
+    )  # this review never counts held
+    assert "s.review = opening.review?.suggestions ?? null;" in load
+    assert "loadReview" not in classes and "readReview(" not in classes and "readSummary(" not in classes
+    mount = read_static("js", "components", "label", "label-screen.js").split(
+        "export async function mountLabel"
+    )[1]
+    assert mount.index("initReview(s);") < mount.index(
+        "await loadSummary(s)"
+    )  # the classes of the route first
+
+
+def test_the_label_placeholder_stays_until_the_numbers_are_read():
+    """Issue #1123: the page shows the shape of the screen, not an empty page, while the summary is read."""
+    assert 'startLoading(root.querySelector("#label-loading"), "stage", restart)' in read_static(
+        "js", "pages", "label.js"
+    )
+    hide = '#label-loading").hidden = true;'
+    open_scope = read_component("box-open.js").split("export async function openScope(s)")[1]
+    load = read_static("js", "components", "label", "label-init.js").split(
+        "export async function loadSummary(s)"
+    )[1]
+    for body in (open_scope.split("export function initReview")[0], load.split("\n}\n")[0]):
+        assert body.count(hide) == 2, body  # after the answer, and before the error
+        assert body.index("readOpening(") < body.index(hide) < body.index("showLabelError(")
+        assert body.rindex(hide) > body.index("showLabelError(")
+    assert hide not in read_static("js", "components", "label", "label-screen.js")
+
+
+def test_the_summary_after_an_edit_is_read_as_before():
+    """Issue #1123 shares only the request of the opening; a refresh reads both again."""
+    for path in (("boxes", "box-data.js"), ("label", "label-review.js")):
+        refresh = read_static("js", "components", *path).split("export async function refreshSummary(s)")[1]
+        assert "s.summary = await readSummary(s);" in refresh and "await readReview(s)" in refresh, path
+
+
 def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
     """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
     review = read_static("js", "components", "review-filter.js")
