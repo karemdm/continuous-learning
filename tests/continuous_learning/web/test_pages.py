@@ -4570,6 +4570,8 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
         "ui.review.segment_hint.labeled",
         "ui.status.hint.in_progress",
         "ui.status.empty.in_progress",
+        "ui.labelerrors.hint",
+        "ui.evaluate.errors.kind.extra",
     ):
         assert f'"{hint}"' in words
         for language in ("en", "pt"):
@@ -4578,7 +4580,8 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
             )
             shaped = texts["ui.shapes." + hint.removeprefix("ui.")]
             assert "box" not in shaped.lower() and "caixa" not in shaped.lower(), hint
-            assert "box" in texts[hint].lower() or "caixa" in texts[hint].lower(), hint
+            if hint != "ui.labelerrors.hint" or language == "pt":  # the en hint has no box word to replace
+                assert "box" in texts[hint].lower() or "caixa" in texts[hint].lower(), hint
     for path, call in (
         (("components", "label-progress.js"), 'words("ui.label.progress.hint")'),
         (("components", "review-filter.js"), 's.words("ui.review.segment_hint.labeled")'),
@@ -4587,6 +4590,14 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
     ):
         assert call in read_static("js", *path), call
     assert "words: s.say" in read_static("js", "components", "boxes", "box-build.js")
+    # the picker hands `words` on to its state, and the error layer words its hint and its summary
+    picker = read_static("js", "components", "class-picker.js")
+    assert "words = t," in picker and "onCreate, words, describe" in picker
+    layer = read_static("js", "components", "box-error-layer.js")
+    assert 'words("ui.labelerrors.hint"' in layer and "words(`ui.evaluate.errors.kind." in layer
+    assert "onChange: () => undefined,\n    words: s.say," in read_static(
+        "js", "components", "boxes", "box-build.js"
+    )
 
 
 @needs_node

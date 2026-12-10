@@ -163,6 +163,7 @@ export function buildReview(s) {
     base: typePath(s.project.id, s.project.type),
     imageId: () => s.queue.current()?.id ?? null,
     onChange: () => undefined,
+    words: s.say,
   });
   s.review = (s.shaped ? createMaskReview : createBoxReview)({
     levels: s.shaped ? s.threshold.levels() : undefined,  // the levels the person kept for this project (they filter only with real scores)

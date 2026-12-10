@@ -2723,6 +2723,8 @@
   "ui.shapes.keys.review_correct": "Correct the selected suggestion: a digit picks another class, then accept (Esc cancels)",
   "ui.shapes.keys.review_reject": "Reject the selected suggestion (never a negative example)",
   "ui.shapes.keys.review_accept_all": "Accept all the Likely suggestions shown in this image (asks first)",
+  "ui.shapes.labelerrors.hint": "Errors of m{model} on this image: extra, missed, wrong class (E)",
+  "ui.shapes.evaluate.errors.kind.extra": "Extra shape",
   "ui.shapes.label.progress.hint": "Images with a shape, marked complete or with a class marked as not here, and no suggestion left to answer: the same images as the Labeled tab. An image whose suggestions still wait for an answer stays under Suggestions to review, even with shapes drawn.",
   "ui.shapes.picker.count_hint": "Images with a shape of this class (an image counts once, however many shapes it has)",
   "ui.shapes.review.segment_hint.labeled": "Labeled images with no suggested shape left to answer. The count above the list also includes the ones still in review.",

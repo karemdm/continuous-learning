@@ -59,10 +59,11 @@ export function createClassPicker({
   onPick,
   onEscape,
   onCreate,
+  words = t,
   describe = (item, count) => `${item.name}, ${t("ui.picker.images", { count })}`,
 }) {
   counter += 1;
-  const s = createState(`picker-${counter}`, { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, describe });
+  const s = createState(`picker-${counter}`, { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, words, describe });
   s.input.addEventListener("input", () => onInput(s));
   s.input.addEventListener("keydown", (event) => onKey(s, event));
   s.list.addEventListener("click", (event) => onListClick(s, event));
@@ -93,7 +94,7 @@ export function createClassPicker({
  *   highlights it; the second one creates).
  */
 function createState(uid, options) {
-  const s = { uid, words: t, ...options, positions: new Map(), shown: [], active: null, query: "", creating: false, createError: "", armed: false };
+  const s = { uid, ...options, positions: new Map(), shown: [], active: null, query: "", creating: false, createError: "", armed: false };
   s.input = el("input", {
     type: "search",
     class: "input picker-input",

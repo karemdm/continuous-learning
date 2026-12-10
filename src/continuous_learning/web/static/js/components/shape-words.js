@@ -12,7 +12,7 @@ const BOXES = "ui.boxes.";
 const DRAW = "ui.draw.";
 const SHAPES = "ui.shapes.";
 /** The hints outside `ui.boxes.*` that say "box" for a type of boxes: each has its text of shapes under `ui.shapes.`. */
-const HINTS = new Set(["ui.label.progress.hint", "ui.picker.count_hint", "ui.review.segment_hint.labeled", "ui.status.hint.in_progress", "ui.status.empty.in_progress"]);
+const HINTS = new Set(["ui.label.progress.hint", "ui.picker.count_hint", "ui.review.segment_hint.labeled", "ui.status.hint.in_progress", "ui.status.empty.in_progress", "ui.labelerrors.hint", "ui.evaluate.errors.kind.extra"]);
 
 /**
  * Give the key a segmentation type reads instead of a key of boxes.

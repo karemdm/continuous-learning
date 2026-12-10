@@ -2723,6 +2723,8 @@
   "ui.shapes.keys.review_correct": "Corrigir a sugestão selecionada: um dígito escolhe outra classe e depois aceite (Esc cancela)",
   "ui.shapes.keys.review_reject": "Rejeitar a sugestão selecionada (nunca vira exemplo negativo)",
   "ui.shapes.keys.review_accept_all": "Aceitar todas as sugestões Prováveis que aparecem nesta imagem (pergunta antes)",
+  "ui.shapes.labelerrors.hint": "Erros do m{model} nesta imagem: forma a mais, faltou, classe errada (E)",
+  "ui.shapes.evaluate.errors.kind.extra": "Forma a mais",
   "ui.shapes.label.progress.hint": "Imagens com uma forma, marcadas como completas ou com uma classe marcada como ausente, e sem sugestão para responder: as mesmas imagens da aba Rotuladas. Uma imagem cujas sugestões ainda esperam resposta fica em Sugestões para revisar, mesmo com formas desenhadas.",
   "ui.shapes.picker.count_hint": "Imagens com uma forma desta classe (uma imagem conta uma vez, quantas formas tiver)",
   "ui.shapes.review.segment_hint.labeled": "Imagens rotuladas sem forma sugerida para responder. A contagem acima da lista inclui também as que ainda estão em revisão.",
