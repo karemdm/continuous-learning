@@ -15,7 +15,7 @@ class Context:
         self.calls = 0
         self.cancel_after = cancel_after
 
-    def progress(self, done, total):
+    def progress(self, done, total, unit="items", phase=None):
         self.calls += 1
 
     def cancelled(self):

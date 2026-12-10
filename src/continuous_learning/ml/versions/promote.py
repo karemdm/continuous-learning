@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from functools import partial
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.phases import SUGGEST
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -45,9 +46,9 @@ def answers_of(answers: dict[str, JsonObject], context: JobContext) -> Iterator[
     for done, pair in enumerate(answers.items()):
         if context.cancelled():
             return
-        context.progress(done, len(answers))
+        context.progress(done, len(answers), "items", SUGGEST)
         yield pair
-    context.progress(len(answers), len(answers))
+    context.progress(len(answers), len(answers), "items", SUGGEST)
 
 
 def run_apply(

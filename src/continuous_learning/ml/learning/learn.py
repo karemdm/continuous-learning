@@ -42,6 +42,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughExamples
+from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -267,9 +268,9 @@ def suggestions_of(
         The same pairs.
     """
     for done, pair in enumerate(guesses):
-        context.progress(done, len(guesses))
+        context.progress(done, len(guesses), "items", SUGGEST)
         yield pair
-    context.progress(len(guesses), len(guesses))
+    context.progress(len(guesses), len(guesses), "items", SUGGEST)
 
 
 def memory_run(
@@ -413,6 +414,7 @@ def measure_head(run: LearnRun) -> bool:
         False when the job was cancelled.
     """
     run.log.write(step=MEASURING)
+    announce(run.context, MEASURE)
     stored = load_groups(run.project_dir)
     run.by_image = {} if stored is None else stored.by_image
     reference_total = sum(1 for entry in run.entries.values() if entry is not None and entry.in_evaluation)
@@ -437,6 +439,7 @@ def make_guesses(run: LearnRun) -> None:
         if (entry := entries.get(image_id)) is not None and entry.rejected and not entry.in_evaluation
     )
     run.log.write(step=WRITING)
+    announce(run.context, WRITE)
     run.number = reserve_number(run.project_dir)
     run.guesses = [
         (

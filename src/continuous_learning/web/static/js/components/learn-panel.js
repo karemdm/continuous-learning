@@ -420,10 +420,16 @@ function phaseKey(job) {
   if (job.state !== "running") {
     return "ui.learn.phase.queued";
   }
-  if (job.progress?.unit === "bytes") {
+  const phase = job.progress?.phase;
+  if (job.progress?.unit === "bytes" || phase === "download") {
     return "ui.learn.phase.download";
   }
-  return job.kind === EMBED ? "ui.learn.phase.embed" : (job.progress?.total ?? 0) > 0 ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+  if (job.kind === EMBED) {
+    return "ui.learn.phase.embed";
+  }
+  // a job that names its step says it; an older one is told from its numbers
+  const suggesting = phase ? phase === "suggest" : (job.progress?.total ?? 0) > 0;
+  return suggesting ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
 }
 
 /**

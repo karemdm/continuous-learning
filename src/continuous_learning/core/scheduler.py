@@ -78,6 +78,8 @@ class Job:
         total: units of work in all (0 while unknown).
         unit: what the units count: ``items`` (images, files, rows), ``bytes`` (a download) or ``labels`` (the
             classes set after an import). Not stored: a job read again after a restart counts items.
+        phase: the step the job is in (the phase a worker names, or a step of the server: ``download``,
+            ``measure``, ``write``, ``suggest``), or None when it does not say; the interface words it.
         started: UTC time it began to run, or None.
         finished: UTC time it ended, or None.
         result: what the job returned, or None.
@@ -98,6 +100,7 @@ class Job:
     done: int = 0
     total: int = 0
     unit: str = "items"
+    phase: str | None = None
     started: str | None = None
     finished: str | None = None
     result: JsonObject | None = None
@@ -120,7 +123,7 @@ class Job:
             "state": self.state,
             "created": self.created,
             "params": self.params,
-            "progress": {"done": self.done, "total": self.total},
+            "progress": {"done": self.done, "total": self.total, "phase": self.phase},
             "started": self.started,
             "finished": self.finished,
             "result": self.result,
@@ -147,6 +150,7 @@ class Job:
         progress = data.get("progress") or {}
         project = data.get("project")
         device = data.get("device")
+        phase = progress.get("phase")
         return cls(
             id=str(data["id"]),
             kind=str(data["kind"]),
@@ -157,6 +161,7 @@ class Job:
             params=dict(data.get("params") or {}),
             done=int(progress.get("done", 0)),
             total=int(progress.get("total", 0)),
+            phase=None if phase is None else str(phase),
             started=data.get("started"),
             finished=data.get("finished"),
             result=data.get("result"),
@@ -182,7 +187,7 @@ class JobContext:
         """
         return self._entry.job.id
 
-    def progress(self, done: int, total: int, unit: str = "items") -> None:
+    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
         """Report the work done so far.
 
         Args:
@@ -190,8 +195,9 @@ class JobContext:
             total: units of work in all.
             unit: what the units count (``items``, ``bytes`` or ``labels``); the interface words the progress
                 with it.
+            phase: the step of the job (``download``, ``predict``...), or None when it has no named steps.
         """
-        self._scheduler.report_progress(self._entry, done, total, unit)
+        self._scheduler.report_progress(self._entry, done, total, unit, phase)
 
     def cancelled(self) -> bool:
         """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.
@@ -206,6 +212,23 @@ class JobContext:
 Run = Callable[[JobContext], JsonObject]
 # Called once when the job is over or was cancelled before it started (remove temporary files).
 Cleanup = Callable[[], None]
+# A step of a job as the ETA tells them apart: its phase, its unit and its total.
+StepKey = tuple[str | None, str, int]
+
+
+@dataclass
+class _Step:
+    """When a step of a job was first reported, so its ETA counts from there.
+
+    Attributes:
+        started_at: clock value of the first report of the step.
+        first_done: the units done at that report.
+        last_done: the units done at the latest report (a smaller count means the step started again).
+    """
+
+    started_at: float
+    first_done: int
+    last_done: int
 
 
 @dataclass
@@ -219,6 +242,9 @@ class _Entry:
         cancel_requested: a cancel was asked.
         cancel_seen: the job saw the cancel through ``cancelled()`` (so it really stopped early).
         started_at: clock value when it began to run.
+        steps: the steps the job reported, by phase, unit and total (the ETA of the current one counts from
+            its first report). Two phases that alternate on every image (``masks`` and ``matching``) or once
+            per epoch (``train`` and ``validate``) each keep their own start, so the estimate stays steady.
     """
 
     job: Job
@@ -227,6 +253,7 @@ class _Entry:
     cancel_requested: bool = False
     cancel_seen: bool = False
     started_at: float = 0.0
+    steps: dict[StepKey, _Step] = field(default_factory=dict)
 
 
 def is_lane(name: str) -> bool:
@@ -495,7 +522,9 @@ class Scheduler:
             self._cond.wait_for(lambda: entry.job.state in FINISHED_STATES, timeout)
             return self._view(entry)
 
-    def report_progress(self, entry: _Entry, done: int, total: int, unit: str = "items") -> None:
+    def report_progress(
+        self, entry: _Entry, done: int, total: int, unit: str = "items", phase: str | None = None
+    ) -> None:
         """Record the progress of a running job; the file is written at most once per interval.
 
         Args:
@@ -503,11 +532,22 @@ class Scheduler:
             done: units of work done.
             total: units of work in all.
             unit: what the units count (``items``, ``bytes`` or ``labels``).
+            phase: the step of the job, or None.
         """
         with self._cond:
-            entry.job.done = done
-            entry.job.total = total
-            entry.job.unit = unit
+            job = entry.job
+            key: StepKey = (phase, unit, total)
+            step = entry.steps.get(key)
+            if step is None and not entry.steps:  # the first step counts from the start of the job, as before
+                entry.steps[key] = _Step(entry.started_at, 0, done)
+            elif step is None or done < step.last_done:  # a new step, or the same one started again
+                entry.steps[key] = _Step(self._clock(), done, done)
+            else:
+                step.last_done = done
+            job.phase = phase
+            job.done = done
+            job.total = total
+            job.unit = unit
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 
@@ -575,15 +615,19 @@ class Scheduler:
             entry: the job.
 
         Returns:
-            The estimate, or None before 5 s of work and 5% of the total (or when the total is unknown).
+            The estimate for the current phase, or None before it has run 5 s and done 5% of its total (or
+            when the total is unknown).
         """
         job = entry.job
         if job.state != RUNNING or job.total <= 0 or job.done <= 0:
             return None
-        elapsed = self._clock() - entry.started_at
-        if elapsed < ETA_AFTER_SECONDS or job.done / job.total < ETA_AFTER_FRACTION:
+        step = entry.steps.get((job.phase, job.unit, job.total))
+        started_at, first_done = (entry.started_at, 0) if step is None else (step.started_at, step.first_done)
+        elapsed = self._clock() - started_at
+        progressed = job.done - first_done
+        if elapsed < ETA_AFTER_SECONDS or job.done / job.total < ETA_AFTER_FRACTION or progressed <= 0:
             return None
-        return round(elapsed / job.done * max(job.total - job.done, 0))
+        return round(elapsed / progressed * max(job.total - job.done, 0))
 
     def _recover(self) -> None:
         """Read ``queue.json`` and mark what was queued or running as interrupted.
@@ -694,6 +738,10 @@ class Scheduler:
                 job.state, job.error_code, job.error_params = FAILED, code, params
             else:
                 job.state = CANCELLED if entry.cancel_seen else DONE
+            if (
+                job.state == DONE
+            ):  # a job that ended well is in no step; a failed one keeps the step it failed in
+                job.phase = None
             self._prune()
             self._save()
             self._cond.notify_all()

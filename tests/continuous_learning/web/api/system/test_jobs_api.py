@@ -63,7 +63,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "lane": "light",
         "project": "p0001",
         "state": "running",
-        "progress": {"done": 2, "total": 10, "unit": "items"},
+        "progress": {"done": 2, "total": 10, "unit": "items", "phase": None},
         "eta_seconds": None,
         "created": body["created"],
         "started": body["started"],
@@ -78,6 +78,27 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
     gate.set()
     done = poll(client, job.id, "done")
     assert done["result"] == {"ok": True} and done["finished"]
+
+
+def test_the_progress_of_a_job_names_its_phase(client, scheduler):
+    started, gate = threading.Event(), threading.Event()
+
+    def phased(context):
+        started.set()
+        context.progress(3, 4, "bytes", "download")
+        assert gate.wait(WAIT)
+        return {}
+
+    job = scheduler.submit("demo", phased)
+    assert started.wait(WAIT)
+    assert client.get(f"/api/jobs/{job.id}").json()["progress"] == {
+        "done": 3,
+        "total": 4,
+        "unit": "bytes",
+        "phase": "download",
+    }
+    assert client.get("/api/jobs").json()["jobs"][0]["progress"]["phase"] == "download"
+    gate.set()
 
 
 def test_list_is_newest_first_and_filters_by_project(client, scheduler):

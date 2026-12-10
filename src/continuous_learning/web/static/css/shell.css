@@ -183,7 +183,8 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-panel { inline-size: 20rem; }
 .activity-list { list-style: none; margin: 0; padding: 0; }
 .activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: baseline; padding: var(--space-1_5) var(--space-3); font-size: var(--text-base); }
-.activity-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-kind { min-inline-size: 0; overflow-wrap: anywhere; } /* "kind · step" may wrap: at 375 px it must not run over the project */
+.activity-project { max-inline-size: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-state { font-variant-numeric: tabular-nums; }
 
 /* ---------- the bottom bar of a phone ---------- */

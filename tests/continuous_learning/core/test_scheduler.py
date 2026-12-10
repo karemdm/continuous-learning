@@ -75,6 +75,14 @@ def with_progress(steps, started, gate, context):
     return {}
 
 
+def with_phases(started, gate, steps, context):
+    started.set()
+    for step in steps:
+        context.progress(*step)
+    assert gate.wait(WAIT)
+    return {}
+
+
 def quick(context):
     return {}
 
@@ -351,10 +359,10 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         assert started.wait(WAIT)
         context = scheduler_module.JobContext(scheduler, scheduler._entries[job.id])
         context.progress(5, 10)  # same instant as the write of "running": not written
-        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 0, "total": 0}
+        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 0, "total": 0, "phase": None}
         clock.now += scheduler_module.PERSIST_INTERVAL + 0.1
         context.progress(7, 10)
-        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 7, "total": 10}
+        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 7, "total": 10, "phase": None}
         assert scheduler.get(job.id).done == 7  # readers always see the latest
     finally:
         gate.set()
@@ -604,3 +612,126 @@ def test_busy_reasons_name_the_queued_and_running_jobs_of_one_project(queue):
     gate.set()
     queue.wait(waiting.id, WAIT)
     assert queue.busy_reasons("p0001") == []
+
+
+def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_phases, started, gate, [(1, 4, "items", "predict")]))
+        assert started.wait(WAIT)
+        assert scheduler.get(job.id).phase == "predict"
+        assert scheduler.list()[0].phase == "predict"
+        gate.set()
+        assert scheduler.wait(job.id, WAIT).phase is None  # it ended well: no step any more
+    finally:
+        gate.set()
+        scheduler.shutdown()
+    assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None}
+
+
+def test_a_job_that_names_no_phase_has_none_and_the_two_argument_call_still_works(queue):
+    started, gate = threading.Event(), threading.Event()
+    job = queue.submit("demo", partial(with_progress, (3, 10), started, gate))
+    assert started.wait(WAIT)
+    assert queue.get(job.id).phase is None
+    gate.set()
+
+
+def test_a_queue_json_without_a_phase_reads_as_no_phase(workspace):
+    entry = {
+        "id": "j0001",
+        "kind": "import_images",
+        "lane": "light",
+        "project": None,
+        "state": "done",
+        "created": "2026-01-01T00:00:00+00:00",
+        "progress": {"done": 2, "total": 2},
+    }
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [entry]})
+    assert Scheduler(workspace).get("j0001").phase is None
+    entry["progress"]["phase"] = "write"
+    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [entry]})
+    assert Scheduler(workspace).get("j0001").phase == "write"
+
+
+def test_the_eta_counts_from_the_start_of_the_current_phase(workspace):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 100, "items", "patches")]))
+        assert started.wait(WAIT)
+        clock.now += 100.0  # a long first phase
+        entry = scheduler._entries[job.id]
+        scheduler.report_progress(entry, 100, 100, "items", "patches")
+        scheduler.report_progress(entry, 0, 100, "items", "predict")  # the next phase starts at 0
+        clock.now += 10.0
+        scheduler.report_progress(entry, 10, 100, "items", "predict")
+        assert scheduler.get(job.id).eta_seconds == 90  # 10 s for 10 units: not 110 s for 10
+        scheduler.report_progress(entry, 10, 100, "items", "predict")
+        scheduler.report_progress(entry, 0, 100, "items", "predict")  # the same name starts again at 0
+        assert scheduler.get(job.id).eta_seconds is None  # a new phase: nothing done yet
+        clock.now += 2.0
+        scheduler.report_progress(entry, 50, 100, "items", "predict")
+        assert scheduler.get(job.id).eta_seconds is None  # not 5 s into the phase yet
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_the_eta_stays_steady_when_two_phases_alternate_on_every_image(workspace):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 0, "items", None)]))
+        assert started.wait(WAIT)
+        entry = scheduler._entries[job.id]
+        for image in range(1, 21):  # masks then matching for each of 20 of 100 images, 1 s each
+            clock.now += 0.5
+            scheduler.report_progress(entry, image, 100, "items", "masks")
+            clock.now += 0.5
+            scheduler.report_progress(entry, image, 100, "items", "matching")
+        assert scheduler.get(job.id).eta_seconds == 80  # 20 images in 20 s, 80 left: not None at every swap
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_the_eta_of_a_training_counts_its_validations_too(workspace):
+    clock = Clock()
+    scheduler = Scheduler(workspace, clock)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 0, "items", None)]))
+        assert started.wait(WAIT)
+        entry = scheduler._entries[job.id]
+        scheduler.report_progress(entry, 0, 40, "items", "train")  # 4 epochs of 10 batches
+        for epoch in range(1, 3):
+            clock.now += 8.0
+            scheduler.report_progress(entry, epoch * 10, 40, "items", "train")
+            clock.now += 2.0
+            scheduler.report_progress(entry, 5, 5, "items", "validate")
+        scheduler.report_progress(entry, 20, 40, "items", "train")  # back to the training: no new start
+        assert scheduler.get(job.id).eta_seconds == 20  # 20 batches with their validations in 20 s
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_a_job_that_ends_well_is_in_no_phase_and_a_failed_one_keeps_its_phase(queue):
+    def write_then(fail, context):
+        context.progress(0, 0, "items", "write")
+        if fail:
+            raise RuntimeError("disk")
+        return {}
+
+    done = queue.wait(queue.submit("demo", partial(write_then, False)).id, WAIT)
+    failed = queue.wait(queue.submit("demo", partial(write_then, True)).id, WAIT)
+    assert done.state == "done" and done.phase is None
+    assert failed.state == "failed" and failed.phase == "write"

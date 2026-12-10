@@ -136,6 +136,8 @@ def test_predict_writes_a_map_a_score_and_an_embedding_per_image(python, tmp_pat
         ),
     )
     assert code == 0, lines
+    # predicting says "score", not the "bank" of learning
+    assert {line["phase"] for line in lines if line["type"] == "progress"} == {"score"}
     result = lines[-1]["result"]
     assert result["scored"] == 2 and result["total"] == 2 and result["skipped"] == []
     assert np.load(predict_dir / "out" / "image_scores.npy").shape == (2,)

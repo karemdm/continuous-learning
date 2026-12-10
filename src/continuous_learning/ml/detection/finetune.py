@@ -39,6 +39,7 @@ from continuous_learning.core.errors_ml import (
     ModelNotPredictable,
     NotEnoughExamples,
 )
+from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -162,7 +163,7 @@ def fetch_weights(run: ClassifyRun) -> bool:
             choice.component,
             choice.component_variant,
             run.consent,
-            context.progress,
+            download_progress(context),
             context.cancelled,
         )
     except DownloadCancelled:
@@ -213,6 +214,7 @@ def measure_version(run: ClassifyRun) -> None:
     Args:
         run: the state; it gets ``threshold``, ``calibration``, ``number``, ``answers`` and ``measured``.
     """
+    announce(run.context, MEASURE)
     run.threshold, run.calibration = calibrate_margin(run.out, run.classes, run.support)
     ids, scores = read_scores(run.out, "scores", len(run.classes))
     run.number = reserve_number(run.project_dir)
@@ -229,6 +231,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
     Returns:
         The result of the job (``train_result``).
     """
+    announce(run.context, WRITE)
     run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FILE
     run.target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(run.out / WEIGHTS_FILE), str(run.target))
@@ -441,6 +444,8 @@ def run_predict(
         ids, scores, classes, float("inf") if threshold is None else float(threshold), number, context.job_id
     )
     current = writes_suggestions(project_dir, annotation_type, number)
+    if current:
+        announce(context, SUGGEST)
     written = (
         labels.suggest_many(project_id, iter(answers.items()), annotation_type=annotation_type)
         if current

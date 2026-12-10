@@ -1,7 +1,7 @@
 /**
  * The activity button of the top bar: how many jobs of the queue are running or waiting, and a short list of them
- * (what, which project, how far). It asks `GET /api/jobs` every few seconds while the page is visible; a failed
- * request is ignored, the next one tries again.
+ * (what and which step, which project, how far in that step). It asks `GET /api/jobs` every few seconds while the
+ * page is visible; a failed request is ignored, the next one tries again.
  * @module shell/activity
  */
 
@@ -29,6 +29,24 @@ function activeJobs(all) {
 }
 
 /**
+ * Say what a row says about the job: its kind and, when the job names the step it is in, that step.
+ * @param {{kind: string, progress?: {phase?: string|null}}} job - the job of the API.
+ * @returns {string} "kind · phase", or only the kind when the phase is unknown or says the same.
+ */
+function rowLabel(job) {
+  const kindKey = `ui.activity.kind.${job.kind}`;
+  const kindText = t(kindKey);
+  const kind = kindText === kindKey ? job.kind : kindText;
+  const phase = job.progress?.phase;
+  if (!phase) {
+    return kind;
+  }
+  const phaseKey = `ui.activity.phase.${phase}`;
+  const phaseText = t(phaseKey);
+  return phaseText === phaseKey || phaseText === kind ? kind : `${kind} \u00b7 ${phaseText}`;
+}
+
+/**
  * Draw the count on the button and the list in the panel.
  */
 function drawActivity() {
@@ -46,11 +64,10 @@ function drawActivity() {
   list.replaceChildren(
     ...jobs.slice(0, MAX_ROWS).map((job) => {
       const percent = job.progress?.total > 0 ? Math.round((100 * job.progress.done) / job.progress.total) : null;
-      const kind = t(`ui.activity.kind.${job.kind}`);
       return el(
         "li",
         { class: "activity-row" },
-        el("span", { class: "activity-kind", text: kind === `ui.activity.kind.${job.kind}` ? job.kind : kind }),
+        el("span", { class: "activity-kind", text: rowLabel(job) }),
         el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
         el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : percent === null ? "" : `${percent}%` }),
       );

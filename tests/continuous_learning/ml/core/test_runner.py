@@ -31,10 +31,12 @@ class Context:
 
     def __init__(self):
         self.updates = []
+        self.phases = []
         self.cancel = threading.Event()
 
-    def progress(self, done, total):
+    def progress(self, done, total, unit="items", phase=None):
         self.updates.append((done, total))
+        self.phases.append((phase, unit))
 
     def cancelled(self):
         return self.cancel.is_set()
@@ -115,6 +117,12 @@ def test_the_fake_self_check_runs_end_to_end(tmp_path):
     assert context.updates[-1] == (10, 10)
     assert messages[0].type == "hello" and messages[-1].type == "done"
     assert (tmp_path / "run" / "spec.json").is_file()
+
+
+def test_the_runner_forwards_the_phase_of_the_worker_with_the_unit_of_items(tmp_path):
+    context = Context()
+    run_worker(PYTHON, spec(), tmp_path / "run", context, FAST)
+    assert context.phases and set(context.phases) == {("self_check", "items")}
 
 
 def test_embed_writes_a_segment_and_skips_unreadable_files(tmp_path):

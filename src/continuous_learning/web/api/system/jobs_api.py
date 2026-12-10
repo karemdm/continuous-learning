@@ -15,11 +15,14 @@ class ProgressOut(BaseModel):
     """Work done and total (``total`` is 0 while it is not known), and what the units count.
 
     ``unit`` is ``items``, ``bytes`` (a download, in bytes) or ``labels`` (the classes set after an import).
+    ``phase`` names the step the job is in (``download``, ``predict``, ``measure``...) or is null when the
+    job does not say; ``done`` and ``total`` count that step only.
     """
 
     done: int
     total: int
     unit: str = "items"
+    phase: str | None = None
 
 
 class JobOut(BaseModel):
@@ -66,7 +69,7 @@ def job_out(job: Job) -> JobOut:
         lane=job.lane,
         project=job.project,
         state=job.state,
-        progress=ProgressOut(done=job.done, total=job.total, unit=job.unit),
+        progress=ProgressOut(done=job.done, total=job.total, unit=job.unit, phase=job.phase),
         eta_seconds=job.eta_seconds,
         created=job.created,
         started=job.started,

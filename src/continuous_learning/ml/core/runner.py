@@ -88,12 +88,14 @@ CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "
 class Context(Protocol):
     """What the runner reports to: the ``JobContext`` of the scheduler fits."""
 
-    def progress(self, done: int, total: int) -> None:
+    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
         """Report the work done.
 
         Args:
             done: units done.
             total: units in all.
+            unit: what the units count.
+            phase: the step the worker is in.
         """
 
     def cancelled(self) -> bool:
@@ -389,7 +391,12 @@ class _Run:
                 raise WorkerProtocolMismatch(message.fields["protocol"], PROTOCOL_VERSION)
             self.hello = dict(message.fields)
         elif message.type == PROGRESS:
-            self.context.progress(int(message.fields["done"]), int(message.fields["total"]))
+            self.context.progress(
+                int(message.fields["done"]),
+                int(message.fields["total"]),
+                "items",
+                str(message.fields["phase"]),
+            )
         elif message.type == WARNING or (message.type == ERROR and not message.fields["fatal"]):
             self.warnings.append(dict(message.fields))
         elif message.type == ERROR:
