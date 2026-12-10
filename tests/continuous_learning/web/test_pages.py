@@ -1424,9 +1424,11 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
     cases = "[[0, false], [9, false], [9, true], [0, true]]"
     expression = (
         f"{cases}.map(([versions, hasCurrent]) => [0, 3].map((references) =>"
-        " pickNextStep({classes: 2, images: 100, labeled: 97, references, versions, hasCurrent})))"
+        " pickNextStep({classes: 2, images: 100, labeled: 100 - references, references,"
+        " versions, hasCurrent})))"
     )
     steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    # every image that can be labeled is labeled (the references are not labeled)
     # no versions: as before; versions and none current: choose one; one current: up to date
     assert steps == [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
     left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
