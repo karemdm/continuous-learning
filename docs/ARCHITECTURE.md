@@ -286,6 +286,8 @@ and the number of exported images of each).
                               job ends done or cancelled, kept after a failure and while the job waits to resume
                               (5.1); at start the folders of the jobs that ended interrupted or cancelled are
                               removed (short path on purpose)
+    out/checkpoint/last.pt    a fine-tuning: its state at the end of its last epoch (5.1); removed once its
+                              weights are written
   bench.json                  results of `continuous-learning bench` by <component or family>:<variant>:<device> (9.1)
 ```
 
@@ -1003,7 +1005,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `round` | rank candidates, build the review queue | light | interactive | yes |
 | `verdict` | candidate vs current | light (examples) or device | normal | yes |
 | `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
-| `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | yes (`ml_train`, once; it starts its epochs again) |
+| `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | yes (`ml_train`, once; it goes on from its last epoch) |
 | `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | yes (once; it starts again) |
 | `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head) or a region version with a dense head (`sem-memory-dense`) | cpu | normal | no (`interrupted`) |
 | `gc` | clean cache, merge segments | light | background | yes |
@@ -1065,6 +1067,17 @@ with that code.
 - **Work kept.** The run folder of a job that resumes is kept, so its worker finds the files it had written:
   a prediction skips the images whose file is whole (section 6) and counts them as done in its progress. The
   cancel file of the first attempt is removed before the worker starts again.
+- **Checkpoints.** A fine-tuning (`ml/workers/_checkpoint.py`, in `finetune.py`, `det_finetune.py`,
+  `ins_finetune.py`, `ins_finetune_rfdetr.py` and `sem_finetune.py`) writes at the end of every epoch
+  `out/checkpoint/last.pt` in its run folder, whole or not at all (a `.part` file renamed into place, only the
+  last epoch kept): the weights, the optimiser, the learning rate schedule, the epoch, the batch size it may
+  have halved (`_memory.Batches`), the early stop (best value, its epoch and its weights, whether the training was
+  over), the states of the random generators and the fingerprint of its examples. The training made again
+  reads it (`weights_only`) and goes on from the next epoch with the same total of epochs; its progress and its
+  history go on too (the run log replaces an epoch logged again). It starts at epoch 1 when there is no
+  checkpoint, when the file cannot be read or when the examples changed meanwhile, and the fake engine
+  (NumPy only, no optimiser) never writes one. The checkpoint is removed once the weights are written; a stop
+  keeps it with the run folder.
 - **Cleanup at start** (`clean_interrupted`, before any job runs): the run folders of the jobs that ended
   `interrupted` or `cancelled`, and the version folders without a card whose job does not resume (4.1). A
   version with a card is never removed; when a folder does not say which job made it and holds files, it stays.
@@ -1337,7 +1350,8 @@ removed by `gc`.
 
 ### 9.5 Failure recovery
 
-- Crash of a worker: `worker_crashed` + log; the job fails with that code and is not re-queued.
+- Crash of a worker: `worker_crashed` + log; the job fails with that code and is not re-queued. A fine-tuning
+  that was running when the app closed or stopped resumes from its last epoch (5.1).
 - Power loss or server crash: everything is written atomically; one JSON per label bounds damage to one image; on
   open: take over an orphan lock; remove tmp files and incomplete segments; re-queue once the ML jobs that can
   resume, mark the others `interrupted` and remove what they left (5.1); stop

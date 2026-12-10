@@ -208,6 +208,23 @@ class Batches:
             message = f"a batch {told} the memory of {self.device}: {self.size} images per batch from now on"
             session.warning(WARNING, message, {"batch_size": self.size, "asked": self.asked})
 
+    def state(self) -> dict[str, int]:
+        """Copy what a halving changed, for the checkpoint of an epoch (``_checkpoint``).
+
+        Returns:
+            ``{size, edge}``.
+        """
+        return {"size": self.size, "edge": self.edge}
+
+    def restore(self, state: dict[str, int]) -> None:
+        """Put back a copy made with ``state``: a training that resumes keeps the batch it had halved to.
+
+        Args:
+            state: the copy (a missing value keeps the current one).
+        """
+        self.size = max(1, min(self.asked, int(state.get("size", self.size))))
+        self.edge = int(state.get("edge", self.edge))
+
     def progress(self, epoch: int, epochs: int) -> tuple[int, int]:
         """Count the batches done and in all, in batches of the asked size (a halving never moves it back).
 

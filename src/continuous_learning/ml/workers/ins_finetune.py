@@ -38,6 +38,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+import _checkpoint
 import _common
 import _embedding
 import _instances
@@ -520,12 +521,16 @@ class Family:
         epochs, floor = planned_epochs(asked, len(lines), self.batch_size, self.min_steps)
         self.engine.plan(epochs)
         self.engine.build(self.classes, pretrained=True, start=self.start_weights(session))
-        history: list[dict[str, Any]] = []
-        best: tuple[float, int, Any] | None = None
+        resumable = _checkpoint.Resumable(
+            self.out_dir, engine=self.engine, batches=self.batches, inputs=self.inputs
+        )
+        saved = resumable.restore(session)
+        history: list[dict[str, Any]] = list(saved["history"])
+        best: tuple[float, int, Any] | None = saved["best"]
         session.log(f"{len(lines)} training images, {len(check)} validation images, {epochs} epochs")
         if epochs > asked:
             session.log(f"{asked} epochs asked, {epochs} run: at least {self.min_steps} optimiser steps")
-        for epoch in range(1, epochs + 1):
+        for epoch in range(epochs + 1 if saved["over"] else saved["epoch"] + 1, epochs + 1):
             if session.cancelled():
                 break
             epoch_start = time.monotonic()
@@ -543,7 +548,9 @@ class Family:
             session.epoch(epoch, epochs, metrics)
             if best is None or value > best[0] or not truth:
                 best = (value, epoch, self.engine.state())
-            if patience and truth and epoch >= floor and epoch - best[1] >= patience:
+            stop = bool(patience and truth and epoch >= floor and epoch - best[1] >= patience)
+            resumable.save(epoch, history, best, stop or epoch == epochs)  # the next start goes on from here
+            if stop:
                 session.log(f"early stop at epoch {epoch}: no better validation AP50 since epoch {best[1]}")
                 break
         if best is None or session.cancelled():
@@ -557,6 +564,7 @@ class Family:
             }
         self.engine.load_state(best[2])
         self.write_model()
+        resumable.clear()
         trained = time.monotonic()
         validation_items = list(self.inputs.get("validation") or [])
         checked, skipped = self.find(validation_items, PHASE_VALIDATE, session)

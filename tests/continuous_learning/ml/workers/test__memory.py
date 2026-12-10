@@ -223,3 +223,13 @@ def test_the_cap_allows_the_free_memory_less_a_margin(monkeypatch):
     assert cuda.fraction == (fraction, 1)
     cap("cuda")
     assert cuda.fraction[1] == 0  # the current device
+
+
+def test_a_training_that_resumes_keeps_the_batch_it_had_halved_to():
+    batches = Batches(8, "cpu")
+    batches.size, batches.edge = 2, 1
+    again = Batches(8, "cpu")
+    again.restore(batches.state())
+    assert (again.size, again.edge, again.asked) == (2, 1, 8)
+    again.restore({"size": 99})  # never more than asked
+    assert again.size == 8 and again.edge == 1
