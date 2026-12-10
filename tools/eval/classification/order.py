@@ -296,7 +296,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--project", action="append", required=True)
-    parser.add_argument("--extractor", default=None)
+    parser.add_argument(
+        "--extractor", default=None, help="fingerprint or component:variant (for example dinov2:vitb14)"
+    )
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--seeds", type=int, default=len(SEEDS))
     args = parser.parse_args()

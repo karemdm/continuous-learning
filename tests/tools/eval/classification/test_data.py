@@ -63,3 +63,43 @@ def test_a_project_is_read_with_its_embeddings_and_true_classes(tmp_path, capsys
     out = tmp_path / "table.md"
     eval_data.write_table(out, ["| a |", "|---|"])
     assert out.read_text(encoding="utf-8") == "| a |\n|---|\n" and "| a |" in capsys.readouterr().out
+
+
+def cache_with(tmp_path, entries):
+    """Make a cache with one extractor.json per ``(fingerprint, component, variant)`` (None: no file)."""
+    for fingerprint, component, variant in entries:
+        folder = tmp_path / "cache" / "embeddings" / fingerprint
+        folder.mkdir(parents=True)
+        if component is not None:
+            (folder / "extractor.json").write_text(
+                json.dumps({"component": component, "variant": variant}), encoding="utf-8"
+            )
+    return tmp_path
+
+
+def test_the_message_names_each_cached_extractor_and_component_variant_picks_one(tmp_path):
+    workspace = cache_with(
+        tmp_path,
+        [("548fabf40302eb2f", "dinov2", "vitb14"), ("aaaa000011112222", "clip", "b32"), ("ffff", None, None)],
+    )
+    with pytest.raises(ValueError) as error:
+        eval_data.find_extractor(workspace)
+    text = str(error.value)
+    assert "548fabf40302eb2f (dinov2 vitb14)" in text and "aaaa000011112222 (clip b32)" in text
+    assert "'ffff'" in text
+    assert eval_data.find_extractor(workspace, "dinov2:vitb14") == "548fabf40302eb2f"
+    assert eval_data.find_extractor(workspace, "CLIP:B32") == "aaaa000011112222"
+    assert eval_data.find_extractor(workspace, "548fabf40302eb2f") == "548fabf40302eb2f"
+
+
+def test_component_variant_must_name_exactly_one_extractor(tmp_path):
+    workspace = cache_with(
+        tmp_path, [("a1", "dinov2", "vitb14"), ("a2", "dinov2", "vitb14"), ("b1", "clip", "b32")]
+    )
+    with pytest.raises(
+        ValueError, match=r"names several \(\['a1 \(dinov2 vitb14\)', 'a2 \(dinov2 vitb14\)'\]\)"
+    ):
+        eval_data.find_extractor(workspace, "dinov2:vitb14")
+    with pytest.raises(ValueError, match="names none.*b1 \\(clip b32\\)"):
+        eval_data.find_extractor(workspace, "dinov2:vitl14")
+    assert eval_data.find_extractor(workspace, "b1") == "b1"

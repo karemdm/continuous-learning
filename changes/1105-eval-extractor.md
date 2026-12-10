@@ -1,0 +1,1 @@
+- The classification evaluation tools list each cached extractor as `<fingerprint> (<component> <variant>)` when `--extractor` is missing, and `--extractor` also accepts `<component>:<variant>` (for example `dinov2:vitb14`) when it names exactly one extractor.
