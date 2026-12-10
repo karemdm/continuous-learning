@@ -2293,6 +2293,7 @@
   "ui.review.segment.review": "Suggestions to review",
   "ui.review.segment.labeled": "Labeled",
   "ui.review.segment_hint.labeled": "Labeled images with no suggested box left to answer. The count above the list also includes the ones still in review.",
+  "ui.review.segment_hint.labeled_image": "Labeled images with no suggestion left to answer. The count above the list also includes the ones still in review.",
   "ui.status.to_label": "To label",
   "ui.status.in_progress": "In progress",
   "ui.status.complete": "Complete",

@@ -2293,6 +2293,7 @@
   "ui.review.segment.review": "Sugestões para revisar",
   "ui.review.segment.labeled": "Rotuladas",
   "ui.review.segment_hint.labeled": "Imagens rotuladas sem caixa sugerida para responder. A contagem acima da lista inclui também as que ainda estão em revisão.",
+  "ui.review.segment_hint.labeled_image": "Imagens rotuladas sem sugestão para responder. A contagem acima da lista inclui também as que ainda estão em revisão.",
   "ui.status.to_label": "Para rotular",
   "ui.status.in_progress": "Em andamento",
   "ui.status.complete": "Completas",

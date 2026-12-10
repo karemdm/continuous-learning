@@ -4724,7 +4724,10 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
                 assert "box" in texts[hint].lower() or "caixa" in texts[hint].lower(), hint
     for path, call in (
         (("components", "label-progress.js"), 'words("ui.label.progress.hint")'),
-        (("components", "review-filter.js"), 's.words("ui.review.segment_hint.labeled")'),
+        (
+            ("components", "review-filter.js"),
+            's.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image")',
+        ),
         (("components", "review-filter.js"), "s.words(`ui.status.hint.${status}`)"),
         (("components", "review-empty.js"), "words(`ui.status.empty.${status}`)"),
     ):
@@ -4738,6 +4741,18 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
     assert "onChange: () => undefined,\n    words: s.say," in read_static(
         "js", "components", "boxes", "box-build.js"
     )
+
+
+def test_the_labeled_tab_of_an_image_type_does_not_speak_of_boxes():
+    # issue #1172: classification and anomaly have no boxes, so the tooltip of Labeled has its own words
+    filter_source = read_static("js", "components", "review-filter.js")
+    assert (
+        's.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image"' in filter_source
+    )
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        hint = texts["ui.review.segment_hint.labeled_image"]
+        assert "box" not in hint.lower() and "caixa" not in hint.lower() and "shape" not in hint.lower()
 
 
 @needs_node

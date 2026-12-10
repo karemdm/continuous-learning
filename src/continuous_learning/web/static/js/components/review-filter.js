@@ -268,7 +268,7 @@ function segmentButton(s, segment) {
       tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
       "aria-disabled": disabled ? "true" : null,
       "aria-describedby": disabled ? "review-learn-first" : null,
-      title: disabled ? null : segment === "labeled" ? s.words("ui.review.segment_hint.labeled") : null,
+      title: disabled ? null : segment === "labeled" ? s.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image") : null,
       "data-segment": segment,
       onclick: () => (disabled ? null : change(s, { segment, level: segment === "review" ? s.state.level : null, status: null })),
     },
