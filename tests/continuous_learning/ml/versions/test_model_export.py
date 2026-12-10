@@ -303,19 +303,134 @@ def test_the_choice_of_a_version_of_regions_comes_back_from_its_card():
     assert choice.params == card["params"] and choice.params is not card["params"]
 
 
+FINETUNED = {"approach": "finetune", "artefact": {"kind": "weights", "files": ["weights/model.json"]}}
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"family": "sem-matching-patchknn", "variant": "vits14", "artefact": {}},
-        {"family": "sem-finetune-unet", "approach": "finetune", "artefact": {"files": ["weights/model.pt"]}},
+        {
+            "family": "sem-matching-insid3",
+            "approach": "matching",
+            "artefact": {"kind": "head", "files": ["h"]},
+        },
+        {
+            "family": "ins-matching-ntt",
+            "approach": "matching",
+            "artefact": {"kind": "references", "files": []},
+        },
+        {**FINETUNED, "family": "ins-finetune-maskrcnn"},
+        {**FINETUNED, "family": "fake-semantic"},
+        {**FINETUNED, "family": "sem-finetune-unet", "artefact": {"kind": "weights", "files": []}},
+        {**FINETUNED, "family": "sem-finetune-unet", "artefact": {"files": ["weights/model.json"]}},
+        {"family": "sem-finetune-unet", "approach": "memory"},
         {"artefact": {"kind": "head", "files": []}},
         {"family": "sem-matching-retired", "approach": "matching", "artefact": {}},
     ],
-    ids=["matching", "fine-tuned", "without-head", "family-gone"],
+    ids=[
+        "matching",
+        "matching-with-a-head",
+        "objects-by-example",
+        "fine-tuned-objects",
+        "fine-tuned-without-export",
+        "fine-tuned-without-weights",
+        "fine-tuned-without-kind",
+        "approach-not-the-family",
+        "without-head",
+        "family-gone",
+    ],
 )
-def test_a_version_of_regions_without_a_dense_head_is_not_exportable(changes):
+def test_a_version_of_regions_without_a_dense_head_or_an_exported_network_is_not_exportable(changes):
     with pytest.raises(ModelNotExportable):
         me.region_choice(Families(), Components(), region_card(**changes))
+
+
+def unet_card(number=1, **params):
+    """The card of a version of ``sem-finetune-unet``: the weights of its network are the artefact."""
+    card = {
+        "number": number,
+        "type": "segmentation",
+        "family": "sem-finetune-unet",
+        "approach": "finetune",
+        "output": "region_probs",
+        "variant": "resnet34",
+        "classes": ["c1", "c2"],
+        "params": {"resolution": 320, "tile_size": 0, "region_threshold": 0.5, **params},
+        "artefact": {"kind": "weights", "files": ["weights/model.json", "weights/model.safetensors"]},
+    }
+    return card
+
+
+def test_the_choice_of_a_fine_tuned_version_of_regions_comes_back_from_its_card():
+    """Issue #1106: the manifest of the U-Net declares an export in its worker, so its versions export."""
+    card = unet_card()
+    assert me.exports_regions(Families().get("sem-finetune-unet"))
+    choice = me.region_choice(Families(), Components(), card)
+    assert (choice.family.id, choice.variant["id"], choice.device) == ("sem-finetune-unet", "resnet34", "cpu")
+    assert [(component.id, variant.id) for component, variant in choice.parts] == [("resnet", "r34")]
+    assert choice.params == card["params"] and choice.params is not card["params"]
+
+
+RESNET = {
+    "size": 448,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225],
+    "interpolation": "bicubic",
+}
+
+
+def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
+    train_kit, tmp_path, monkeypatch
+):
+    """Issue #1106: the export of a U-Net version runs the ``export`` of ``sem_finetune.py`` on it."""
+    train_kit.images.projects.add_type(train_kit.pid, "segmentation")
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    write_card(project_dir, 1, unet_card())
+    devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
+    with pytest.raises(WeightsConsentRequired):  # the encoder of the variant, as a prediction asks for it
+        export_regions(train_kit, tmp_path / "unet", devices)
+    monkeypatch.setattr(me, "require_consent_all", lambda *_: None)
+    monkeypatch.setattr(me, "component_specs", lambda *_: {"dino": RESNET})
+    monkeypatch.setattr(me, "finish_export", finish_spy)
+    seen_exports.clear()
+    job = export_regions(train_kit, tmp_path / "unet", devices)
+    assert (job.kind, job.lane, job.params) == (
+        me.EXPORT,
+        "cpu",
+        {"type": "segmentation", "model": 1, "folder": str(tmp_path / "unet")},
+    )
+    done = train_kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    spec = seen_exports[0]["spec"]
+    assert (spec["op"], spec["family"], spec["variant"], spec["device"]) == (
+        "export",
+        "sem-finetune-unet",
+        "resnet34",
+        "cpu",
+    )
+    assert Path(spec["worker"]).name == "sem_finetune.py" and spec["component"] == {"dino": RESNET}
+    weights = version_dir(project_dir, 1) / "weights" / "model.json"
+    assert spec["inputs"] == {"classes": ["c1", "c2"], "weights": str(weights)}
+    assert spec["params"]["resolution"] == 320 and spec["params"]["tile_size"] == 0
+    assert done.result["output"]["shape"] == ["N", 3, 320, 320] and done.result["card"]["number"] == 1
+
+
+def test_a_matching_version_of_regions_or_of_objects_is_still_refused(train_kit, tmp_path):
+    train_kit.images.projects.add_type(train_kit.pid, "segmentation")
+    project_dir = train_kit.images.projects.path_of(train_kit.pid)
+    devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
+    write_card(
+        project_dir, 1, region_card(1, family="sem-matching-patchknn", approach="matching", artefact={})
+    )
+    artefact = {"kind": "references", "files": ["weights/references.json"]}
+    write_card(
+        project_dir, 2, region_card(2, family="ins-matching-ntt", approach="matching", artefact=artefact)
+    )
+    for number in (1, 2):
+        with pytest.raises(ModelNotExportable):
+            export_regions(train_kit, tmp_path / "m", devices, number=number)
+    assert not (tmp_path / "m").exists()
 
 
 def test_a_version_of_regions_is_never_read_as_a_memory_version(train_kit, tmp_path, monkeypatch):
@@ -370,3 +485,34 @@ def test_the_region_export_runs_the_worker_and_describes_the_planes(train_kit, t
     assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
     assert "bicubic" in described["preprocessing"]["resize"]
     assert described["check"] == {"status": "skipped", "reason": "why", "max_difference": None}
+
+
+def test_the_export_of_a_fine_tuned_version_of_regions_describes_the_planes_with_the_background(
+    train_kit, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(me, "component_specs", lambda *_: {"dino": RESNET})
+    monkeypatch.setattr(me, "finish_export", finish_spy)
+    seen_exports.clear()
+    card = unet_card(4)
+    choice = me.region_choice(Families(), Components(), card)
+    described = me.run_region_export(
+        train_kit.images,
+        Path("py"),
+        train_kit.pid,
+        choice,
+        card,
+        {"c1": "Rust"},
+        tmp_path,
+        "x",
+        None,
+        Context(),
+    )
+    assert seen_exports[0]["spec"]["inputs"]["weights"].endswith("model.json")
+    assert described["input"]["shape"] == ["N", 3, 320, 320]
+    assert described["output"]["name"] == "probs" and described["output"]["shape"] == ["N", 3, 320, 320]
+    assert "plane 0 is the background" in described["output"]["meaning"]
+    assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
+    assert described["preprocessing"]["resize"] == "the whole image to size x size (squash), bilinear"
+    assert described["preprocessing"]["mean"] == RESNET["mean"] and described["tiles"] is None
+    assert "background, is left out" in described["postprocessing"]["planes"]
+    assert "head" not in described and "refine_edges" not in described["postprocessing"]

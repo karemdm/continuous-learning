@@ -175,7 +175,7 @@ src/continuous_learning/ml/
   box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
   box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation and held-out support boxes
   detect.py                  the ml_train and ml_predict jobs of the detection families: data, worker, card, measure
-  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, memory with its head, or regions with a dense head)
+  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, memory with its head, or regions with a dense head or a fine-tuned U-Net)
   export_description.py      what model.json says for each kind of exported version
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/
