@@ -17,7 +17,7 @@ from pathlib import Path, PurePath
 import numpy as np
 
 from continuous_learning.ml.core.groups import DEFAULT_THRESHOLD, near_duplicate_groups
-from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EXTRACTOR_FILE, EmbeddingStore
 
 TEST_SHARE = 0.3  # the share of the groups kept as the reference of an evaluation
 IMAGE_FOLDERS = ("imgs", "images")  # plain image folders inside a class folder (Magnetic Tile: MT_Crack/Imgs)
@@ -56,26 +56,84 @@ def true_class(source: str) -> str:
     return parent.parent.name if parent.name.lower() in IMAGE_FOLDERS else parent.name
 
 
+def extractor_parts(workspace: Path, fingerprint: str) -> tuple[str, str] | None:
+    """Read what a cached extractor is from its ``extractor.json``.
+
+    Args:
+        workspace: the workspace folder.
+        fingerprint: the extractor fingerprint (the name of its folder in the cache).
+
+    Returns:
+        ``(component, variant)``, or None when the file is missing or does not say them.
+    """
+    path = workspace / EMBEDDINGS_FOLDER / fingerprint / EXTRACTOR_FILE
+    try:
+        description = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(description, dict):
+        return None
+    component, variant = description.get("component"), description.get("variant")
+    return (component, variant) if isinstance(component, str) and isinstance(variant, str) else None
+
+
+def extractor_labels(workspace: Path, fingerprints: list[str]) -> list[str]:
+    """Name cached extractors for a person.
+
+    Args:
+        workspace: the workspace folder.
+        fingerprints: the fingerprints.
+
+    Returns:
+        ``<fingerprint> (<component> <variant>)`` for each, or the bare fingerprint when ``extractor.json``
+        does not say them.
+    """
+    labels = []
+    for name in fingerprints:
+        parts = extractor_parts(workspace, name)
+        labels.append(name if parts is None else f"{name} ({parts[0]} {parts[1]})")
+    return labels
+
+
 def find_extractor(workspace: Path, extractor: str | None = None) -> str:
     """Pick the embedding folder to read.
 
     Args:
         workspace: the workspace folder.
-        extractor: an extractor fingerprint, or None for the only one the cache holds.
+        extractor: a fingerprint, or ``<component>:<variant>`` (for example ``dinov2:vitb14``) when that names
+            exactly one cached extractor, or None for the only one the cache holds.
 
     Returns:
         The fingerprint.
 
     Raises:
-        ValueError: if none is given and the cache holds none or several.
+        ValueError: if none is given and the cache holds none or several, or if ``<component>:<variant>``
+            names none or several.
     """
-    if extractor is not None:
-        return extractor
     folder = workspace / EMBEDDINGS_FOLDER
     found = sorted(item.name for item in folder.iterdir() if item.is_dir()) if folder.is_dir() else []
-    if len(found) != 1:
-        raise ValueError(f"name the extractor with --extractor; the cache has {found}")
-    return found[0]
+    if extractor is None:
+        if len(found) != 1:
+            raise ValueError(
+                f"name the extractor with --extractor; the cache has {extractor_labels(workspace, found)}"
+            )
+        return found[0]
+    component, _, variant = extractor.partition(":")
+    if extractor in found or not variant:
+        return extractor
+    wanted = (component.strip().lower(), variant.strip().lower())
+    matches = [
+        name
+        for name in found
+        if (parts := extractor_parts(workspace, name)) and (parts[0].lower(), parts[1].lower()) == wanted
+    ]
+    if len(matches) != 1:
+        which = "names none" if not matches else f"names several ({extractor_labels(workspace, matches)})"
+        raise ValueError(
+            f"--extractor {extractor} {which}; the cache has {extractor_labels(workspace, found)}; "
+            "use a fingerprint"
+        )
+    return matches[0]
 
 
 def load_project(workspace: Path, project_id: str, extractor: str | None = None) -> EvalData:
@@ -84,7 +142,8 @@ def load_project(workspace: Path, project_id: str, extractor: str | None = None)
     Args:
         workspace: the workspace folder (the one of ``CONTINUOUS_LEARNING_HOME``).
         project_id: the project.
-        extractor: the extractor fingerprint, or None for the only one in the cache.
+        extractor: a fingerprint or ``<component>:<variant>`` (see ``find_extractor``), or None for the only
+            one in the cache.
 
     Returns:
         The data; images without an embedding are left out.
