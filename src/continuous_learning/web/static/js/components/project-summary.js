@@ -436,10 +436,9 @@ async function addType(projectId, type, onTypeAdded) {
  * @returns {Promise<{models: Array<Object>, current: number|null}>} the version cards and the current number.
  */
 async function readVersions(project) {
-  const base = typePath(project.id, project.type);
   try {
-    const [info, current] = await Promise.all([api(`${base}/models`, { quiet: true }), api(`${base}/models/current`, { quiet: true })]);
-    return { models: info.models ?? [], current: current.current ?? null };
+    const info = await api(`${typePath(project.id, project.type)}/models`, { quiet: true });  // the cards and the current number
+    return { models: info.models ?? [], current: info.current ?? null };
   } catch {
     return { models: [], current: null };
   }

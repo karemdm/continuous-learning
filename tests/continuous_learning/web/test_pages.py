@@ -1435,7 +1435,7 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
 
 def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon():
     summary = read_static("js", "components", "project-summary.js")
-    assert "/models/current" in summary and "versions: versions.models.length" in summary
+    assert "current: info.current" in summary and "versions: versions.models.length" in summary
     assert 'modelsHref(projectId, "versions")' in summary
     assert 'icon("tag"), t("ui.next.open_models")' not in summary
     icons = read_static("js", "shell", "icons.js")
