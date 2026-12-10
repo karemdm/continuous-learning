@@ -14,6 +14,7 @@ from PIL import Image
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
+from continuous_learning.ml.workers._frost import ClassModel
 from continuous_learning.ml.workers._protocol import Session
 
 pytest.importorskip("torch")
@@ -66,6 +67,15 @@ def dataset(tmp_path, count=3):
     return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
 
 
+def only_the_first_image_shows_b(view):
+    """Give the class b to the first image only, and let the levels count the first and the last."""
+    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
+    lines[0]["objects"][0]["class"] = "b"
+    lines[1]["complete"] = False
+    lines[2].update(complete=False, absent=["b"])
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+
+
 def spec(tmp_path, params=None, **inputs):
     return {
         **TEST,
@@ -95,6 +105,29 @@ def test_a_fit_keeps_the_support_and_gives_probabilities_on_the_grid(tmp_path):
         assert stored["tokens"].dtype == np.float16 and stored["labels"].shape[0] == found["anchors"]
     probs = read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a"]).probs
     assert probs.shape == (1, 4, 4) and 0.0 <= float(probs.min()) and float(probs.max()) <= 1.0
+
+
+def test_a_fit_scores_the_support_images_the_levels_count_without_their_own_anchors(tmp_path):
+    view, items = dataset(tmp_path)
+    only_the_first_image_shows_b(view)
+    family = spec(tmp_path, dataset=str(view), predict=items[:1])
+    family["inputs"]["classes"] = ["a", "b"]
+    worker.Family(family).fit(Session("j1", io.StringIO()))
+    folder = tmp_path / "out" / "support.regions"
+    assert sorted(path.name for path in folder.iterdir()) == ["i0.npz", "i2.npz"]  # i1 counts in no level
+    alone = read_regions(folder / "i0.npz", ["a", "b"]).probs
+    assert alone.shape == (2, 4, 4) and not alone[1].any()  # b has no anchor without its own patches
+    assert read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a", "b"]).probs[1].any()
+
+
+def test_leaving_an_image_out_drops_its_anchors_from_both_sides_and_keeps_the_rest():
+    models = {0: ClassModel(np.arange(3)[:, None], np.arange(4)[:, None], np.eye(1), 0.2)}
+    labels = np.array([1, 0, 1, 0, 1, 0, 0])  # the class: anchors 0, 1, 2; the rest: anchors 0, 1, 2, 3
+    owners = np.array([0, 0, 1, 1, 1, 2, 2])
+    smaller = worker.Family.left_out(models, labels, owners, 1)[0]
+    assert smaller.fg[:, 0].tolist() == [0] and smaller.bg[:, 0].tolist() == [0, 2, 3]
+    assert smaller.white is models[0].white and smaller.sigma == models[0].sigma
+    assert worker.Family.left_out(models, labels, np.zeros(7, np.int64), 0) == {}
 
 
 def test_a_small_cap_samples_the_support(tmp_path):

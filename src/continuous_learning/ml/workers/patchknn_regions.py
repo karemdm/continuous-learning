@@ -10,7 +10,10 @@ Spec: as ``dense_regions.py``, with ``params.k`` and ``params.bank_size`` instea
 
 - ``fit``: the patch labels of every support image, the bank (a stratified sample when the support is larger
   than ``bank_size`` or than the memory budget) and the threshold of each class, saved in
-  ``out/weights/bank.npz``; then ``validation.regions/`` and ``regions/``.
+  ``out/weights/bank.npz``; then ``support.regions/``: each support image the levels can count (marked
+  complete or with a class marked absent) scored with the bank minus its own patches (``Bank.without``: they
+  do not vote; the weights of the labels and the thresholds stay those of the whole support); then
+  ``validation.regions/`` and ``regions/``.
 - ``predict``: ``regions/<image id>.npz`` for every image of ``inputs.predict`` with the bank of
   ``inputs.weights``.
 """
@@ -94,6 +97,7 @@ class Family(dense_regions.Family):  # type: ignore[misc]
             **_patchknn_bank.bank_arrays(bank),
         )
         session.log(f"kept {len(bank.labels)} of {labels.size} patches of {len(lines)} images")
+        self.predict_support(bank.without, lines, session)
         trained = time.monotonic()
         validation = self.predict_folder(
             bank, list(self.inputs.get("validation") or []), f"validation.{dense_regions.REGIONS}", session

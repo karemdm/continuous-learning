@@ -146,3 +146,29 @@ def test_a_head_survives_its_arrays():
         assert again.kind == kind and np.array_equal(
             head.head_probs(again, tokens), head.head_probs(fitted, tokens)
         )
+
+
+def test_the_prototype_head_without_a_support_image_is_the_head_of_the_other_images(monkeypatch):
+    tokens, labels = separable()
+    owners = np.arange(len(labels)) % 6
+    labels[(owners != 4) & (labels == 2)] = 0  # the class 2 is only in image 4
+    monkeypatch.setattr(head, "SUM_ROWS", 7)  # sums read in many parts give the same head
+    sums = head.prototype_sums(tokens, labels, owners, 3)
+    thresholds = np.array([0.3, 0.6], np.float32)
+    for owner in (0, 4):
+        left = head.prototype_without(sums, owner, thresholds)
+        stays = owners != owner
+        rest = head.fit_head(tokens[stays], labels[stays], 3, head.PROTOTYPE, 0)
+        assert left is not None and left.thresholds is thresholds and left.kind == head.LOGISTIC
+        assert np.allclose(left.mean, rest.mean, atol=1e-5) and np.allclose(left.scale, rest.scale, rtol=1e-4)
+        for ours, theirs in zip(left.weights, rest.weights, strict=True):
+            assert np.allclose(ours, theirs, rtol=1e-3, atol=1e-3)
+    without_four = head.prototype_without(sums, 4, thresholds)
+    assert without_four is not None and without_four.weights[1][2] == -1e4
+
+
+def test_no_prototype_head_is_left_without_the_only_support_image():
+    tokens, labels = separable(40)
+    sums = head.prototype_sums(tokens, labels, np.zeros(len(labels), np.int64), 3)
+    assert head.prototype_without(sums, 0, np.full(2, 0.5, np.float32)) is None
+    assert head.prototype_without(sums, 1, np.full(2, 0.5, np.float32)) is not None

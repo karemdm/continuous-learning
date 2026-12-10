@@ -21,7 +21,11 @@ Nothing is trained, neither the network nor a head. It uses the same DINOv2 patc
    it falls at 0.5, the default `region_threshold`. The reference images are never used.
 6. **Output.** `regions/<image id>.npz`, as in `sem-memory-dense`; with `refine_edges` the probabilities are fitted
    to the edges of the image.
-7. **Continual learning.** Every new mask joins the bank on the next learning. With `keep_patches` on, the patch
+7. **Levels.** Each support image marked complete or with a class marked absent is also scored by the bank without
+   its own patches (they do not vote), in `support.regions/<image id>.npz`; the core calibrates *Likely* on these
+   and on the validation images. The weights of the labels, the sample of the bank and the thresholds stay those of
+   the whole support; a class that only this image shows scores 0 on it.
+8. **Continual learning.** Every new mask joins the bank on the next learning. With `keep_patches` on, the patch
    grids are kept so only the bank is built again.
 
 ## Variants

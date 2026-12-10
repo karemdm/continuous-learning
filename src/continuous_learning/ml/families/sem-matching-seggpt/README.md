@@ -14,7 +14,9 @@ region on the other images. Nothing is trained and no head is fitted.
    network (`ensemble: feature`) or the masks are averaged (`ensemble: mask`).
 3. **Output.** `regions/<image id>.npz` with the probability of each class on a 224 x 224 grid, which the core
    stretches to the image; a class without a prompt has probability 0.
-4. **Levels.** From the scores on the validation images, as for the other regions.
+4. **Levels.** From the scores on the validation images and on the support images marked complete or with a class
+   marked absent: each is painted, in `support.regions/<image id>.npz`, with the prompts chosen as if it were not in
+   the support (the same prompts unless it is one of them), so a class that only this image shows scores 0 on it.
 
 ## Variant
 

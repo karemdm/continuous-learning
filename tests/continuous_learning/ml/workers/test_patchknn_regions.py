@@ -4,6 +4,7 @@ at 56 px, so a patch grid of 4 x 4. Marked ``ml``: skipped when the Python of th
 
 import importlib.util
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -72,8 +73,17 @@ def dataset(tmp_path, count=3):
             }
         )
     view = tmp_path / "dataset.jsonl"
-    view.write_text("\n".join(__import__("json").dumps(line) for line in lines), encoding="utf-8")
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
     return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
+
+
+def only_the_first_image_shows_b(view):
+    """Give the class b to the first image only, and let the levels count the first and the last."""
+    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
+    lines[0]["objects"][0]["class"] = "b"
+    lines[1]["complete"] = False
+    lines[2].update(complete=False, absent=["b"])
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
 
 
 def spec(tmp_path, params=None, **inputs):
@@ -122,9 +132,23 @@ def test_a_second_fit_reads_every_image_from_the_cache_and_gives_the_same_files(
             live
         )
         results.append((found, read_regions(tmp_path / run / "out" / "regions" / "i0.npz", ["a"]).probs))
-    assert results[0][0]["cache_hits"] == len(items) and results[1][0]["cache_hits"] == 2 * len(items)
+    # the support is read again to score it leaving each image out, then the images to predict
+    assert results[0][0]["cache_hits"] == 2 * len(items) and results[1][0]["cache_hits"] == 3 * len(items)
     assert np.array_equal(results[0][1], results[1][1])
     assert sorted(path.name for path in cache.iterdir()) == ["i0.npz", "i1.npz", "i2.npz"]
+
+
+def test_a_fit_scores_the_support_images_the_levels_count_without_their_own_patches(tmp_path):
+    view, items = dataset(tmp_path)
+    only_the_first_image_shows_b(view)
+    family = spec(tmp_path, {"k": 3}, dataset=str(view), predict=items[:1])
+    family["inputs"]["classes"] = ["a", "b"]
+    worker.Family(family).fit(Session("j1", io.StringIO()))
+    folder = tmp_path / "out" / "support.regions"
+    assert sorted(path.name for path in folder.iterdir()) == ["i0.npz", "i2.npz"]  # i1 counts in no level
+    alone = read_regions(folder / "i0.npz", ["a", "b"]).probs
+    assert alone.shape == (2, 4, 4) and not alone[1].any()  # only its own patches have b: they do not vote
+    assert read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a", "b"]).probs[1].any()
 
 
 def test_refined_edges_give_a_grid_four_times_finer(tmp_path):
@@ -184,7 +208,7 @@ def test_a_broken_cache_file_is_encoded_again(tmp_path):
     found = worker.Family(spec(tmp_path, dataset=str(view), predict=[], cache=str(cache))).fit(
         Session("j1", io.StringIO())
     )
-    assert found["cache_hits"] == 0
+    assert found["cache_hits"] == 1  # encoded again, then read from the cache to score it left out
     with np.load(cache / "i0.npz") as stored:
         assert stored["tokens"].dtype == np.float16 and stored["tokens"].shape[:2] == (4, 4)
 

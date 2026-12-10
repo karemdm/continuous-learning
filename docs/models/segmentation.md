@@ -190,7 +190,8 @@ set of prompts (`prompts.npz`), `shots` images per class (the one with the large
 unlike it), so every new mask can change the prompts on the next learning. The network paints a binary mask per pass,
 so a class costs one pass per shot and image; the probability of a pixel is how white the network painted it, written
 as `region_probs` on a 224 x 224 grid, which the core stretches to the image. The levels come from those scores on the
-validation images like for the other regions. The architecture is the `transformers` implementation and the weights are
+validation images and on the support images, each painted with the prompts chosen as if it were not in the support.
+The architecture is the `transformers` implementation and the weights are
 the pinned checkpoint of `BAAI/seggpt-vit-large` (Apache-2.0, not gated); the extra is `seggpt`. Fine detail is limited
 at 448 px. It is the recommended family for regions on a CUDA GPU, because on the images it was measured on it did clearly better than the other families; compare it with `sem-matching-patchknn` on the same images in
 Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md).
@@ -261,9 +262,17 @@ validation images with the rule of classification and detection, counted only on
 the classes marked absent (a mask is right when it overlaps a reference mask of its class by IoU 0.5; a region when
 its pixels overlap the union of the objects of the class by IoU 0.5); every other suggestion is *Uncertain*. A family
 by example trains nothing, so it can also score each image it learned from leaving that image out (`ins-matching-ntt`
-writes them under `support.instances/`, the same way as the support images of detection by example); the core counts
-them with the validation images, and a file of an image that is neither is refused. When the levels have too few
-answers, the card says how many more marked images they need. A
+writes them under `support.instances/`, the same way as the support images of detection by example). The region
+families by example write them under `support.regions/`, for the support images marked complete or with a class
+marked absent (the only ones a guess is counted on), with no cap on how many, as for `ins-matching-ntt`: the patches
+of the image do not vote in the bank of `sem-matching-patchknn`, `sem-matching-insid3` builds its mean token and its
+prototypes again from the other images, `sem-matching-frost` takes the anchors of the image out of both densities,
+and `sem-matching-seggpt` paints the image with the prompts chosen as if it were not in the support; a class that
+only this image shows scores 0 on it. What a family chose on the whole support stays: the thresholds of patchknn and
+insid3, the sample of the support kept by patchknn and frost, the weights of the labels of patchknn, and the
+whitener and the bandwidth of frost. The core counts these files with the validation images, and a file of an image
+that is neither is refused. When the levels have too few answers, the card says how many more marked images they
+need. A
 rejected suggestion is kept, and a later guess of the same class that overlaps it by IoU 0.5 is left out until the
 rejection is forgotten. A rejection never becomes a negative example: teaching the patches of the rejected regions as
 the background of the next version was replayed offline (`tools/eval/segmentation/rejections.py`, a simulated reviewer who

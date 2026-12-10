@@ -11,12 +11,15 @@ the DINOv3 weights file of the component.
 Spec: as ``dense_regions.py``, with ``params.anchor_size`` instead of ``head``.
 
 - ``fit``: the patch labels of every support image, the kept tokens saved in ``out/weights/support.npz``;
-  then ``validation.regions/`` and ``regions/``.
+  then ``support.regions/``: each support image the levels can count (marked complete or with a class
+  marked absent) scored with its own anchors out of both densities (``left_out``; the whitener and the
+  bandwidth of each class stay those of the whole support); then ``validation.regions/`` and ``regions/``.
 - ``predict``: ``regions/<image id>.npz`` for every image of ``inputs.predict`` with the support of
   ``inputs.weights``.
 """
 
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +90,29 @@ class Family(dense_regions.Family):  # type: ignore[misc]
                 models[position] = found
         return models
 
+    @staticmethod
+    def left_out(models: Models, labels: np.ndarray, owners: np.ndarray, owner: int) -> Models:
+        """Give the classes without the anchors of one support image, to score that image leaving it out.
+
+        Args:
+            models: the prepared classes of the whole support.
+            labels: int ``(N,)``, the label of each kept support token (the order of the anchors).
+            owners: int ``(N,)``, the support image of each kept token.
+            owner: the support image left out.
+
+        Returns:
+            Class position to its model; a class left with no anchor of its own or of the rest is left out
+            (it scores zero).
+        """
+        stays = owners != owner
+        found: Models = {}
+        for position, model in models.items():
+            inside = labels == position + 1
+            smaller = _frost.without(model, stays[inside], stays[~inside])
+            if smaller is not None:
+                found[position] = smaller
+        return found
+
     def fit(self, session: Any) -> dict[str, Any]:
         """Keep the support tokens, then predict the validation and the images to suggest for.
 
@@ -108,12 +134,13 @@ class Family(dense_regions.Family):  # type: ignore[misc]
             for item in line.get("objects") or []
             if str(item.get("class")) in self.classes
         )
-        tokens, labels, _ = self.training_patches(lines, session)
+        tokens, labels, owners = self.training_patches(lines, session)
         if session.cancelled():
             return {"trained": False, "objects": objects}
         if not (labels > 0).any():
             raise ValueError("no patch of the examples has a label")
-        kept, kept_labels = _frost.cap_support(tokens, labels, self.anchor_size, self.seed)
+        rows = _frost.kept_rows(labels, self.anchor_size, self.seed)
+        kept, kept_labels = tokens[rows], labels[rows]
         target = self.out_dir / SUPPORT_FILE
         target.parent.mkdir(parents=True, exist_ok=True)
         np.savez(
@@ -125,6 +152,7 @@ class Family(dense_regions.Family):  # type: ignore[misc]
         )
         session.log(f"kept {len(kept_labels)} of {labels.size} patches of {len(lines)} images")
         models = self.prepare(kept.astype(np.float16).astype(np.float32), kept_labels)
+        self.predict_support(partial(self.left_out, models, kept_labels, owners[rows]), lines, session)
         trained = time.monotonic()
         validation = self.predict_folder(
             models, list(self.inputs.get("validation") or []), f"validation.{dense_regions.REGIONS}", session

@@ -18,7 +18,11 @@ the output with `sem-memory-dense`, so the two can be compared on the same image
    score it and each class keeps the threshold with the best patch IoU. The reference images are never used.
 5. **Output.** `regions/<image id>.npz`, as in `sem-memory-dense`; with `refine_edges` the probabilities are fitted
    to the edges of the image.
-6. **Continual learning.** Every new mask joins the prototypes on the next learning. With `keep_patches` on, the
+6. **Levels.** Each support image marked complete or with a class marked absent is also scored with the mean token
+   and the prototypes of the other images (built again from the sums of the support, so exactly those), in
+   `support.regions/<image id>.npz`; the core calibrates *Likely* on these and on the validation images. The
+   thresholds stay those of the whole support; a class that only this image shows scores 0 on it.
+7. **Continual learning.** Every new mask joins the prototypes on the next learning. With `keep_patches` on, the
    patch grids are kept so only the prototypes are built again.
 
 The artefact is `weights/head.npz`: the standardisation, the prototypes as the layers of a linear head and the

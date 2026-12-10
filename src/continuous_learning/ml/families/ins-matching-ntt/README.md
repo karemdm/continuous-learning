@@ -18,8 +18,9 @@ by `workers/ins_matching_ntt.py`), not copied.
    are scored too.
 4. **Output.** One mask per region that has a class (best 200 per image); the core applies `score_threshold`
    and the non-maximum suppression per class by mask IoU (`nms_iou`), and calibrates *Likely* on the validation
-   images. The regions are not cached (the cache of detection holds boxes only); the SAM embeddings of the
-   support images are.
+   images and on the support images, each scored without its own exemplars and negatives
+   (`support.instances/`). The regions are not cached (the cache of detection holds boxes only); the SAM
+   embeddings of the support images are.
 5. **Tuning.** The tuned values of detection are computed on boxes; here `score_threshold` and `nms_iou` are
    plain numbers.
 

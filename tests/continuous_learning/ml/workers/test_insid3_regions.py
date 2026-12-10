@@ -4,6 +4,7 @@ at 64 px, so a patch grid of 4 x 4. Marked ``ml``: skipped when the Python of th
 
 import importlib.util
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -72,8 +73,17 @@ def dataset(tmp_path, count=3):
             }
         )
     view = tmp_path / "dataset.jsonl"
-    view.write_text("\n".join(__import__("json").dumps(line) for line in lines), encoding="utf-8")
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
     return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
+
+
+def only_the_first_image_shows_b(view):
+    """Give the class b to the first image only, and let the levels count the first and the last."""
+    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
+    lines[0]["objects"][0]["class"] = "b"
+    lines[1]["complete"] = False
+    lines[2].update(complete=False, absent=["b"])
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
 
 
 def spec(tmp_path, **inputs):
@@ -105,6 +115,25 @@ def test_a_fit_gives_probabilities_on_the_grid_without_training(tmp_path):
     assert found["trained"] is True and found["patches"] > 0 and set(found["thresholds"]) == {"a"}
     probs = read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a"]).probs
     assert probs.shape == (1, 4, 4) and 0.0 <= float(probs.min()) and float(probs.max()) <= 1.0
+
+
+def test_a_fit_scores_the_support_images_the_levels_count_with_prototypes_of_the_others(tmp_path):
+    view, items = dataset(tmp_path)
+    only_the_first_image_shows_b(view)
+    family = spec(tmp_path, dataset=str(view), predict=items[:1])
+    family["inputs"]["classes"] = ["a", "b"]
+    worker.Family(family).fit(Session("j1", io.StringIO()))
+    folder = tmp_path / "out" / "support.regions"
+    assert sorted(path.name for path in folder.iterdir()) == ["i0.npz", "i2.npz"]  # i1 counts in no level
+    alone = read_regions(folder / "i0.npz", ["a", "b"]).probs
+    assert alone.shape == (2, 4, 4) and not alone[1].any()  # b has no prototype without its own patches
+    assert read_regions(tmp_path / "out" / "regions" / "i0.npz", ["a", "b"]).probs[1].any()
+
+
+def test_a_support_of_one_image_leaves_nothing_to_score_it_with(tmp_path):
+    view, _ = dataset(tmp_path, 1)
+    worker.Family(spec(tmp_path, dataset=str(view), predict=[])).fit(Session("j1", io.StringIO()))
+    assert not any((tmp_path / "out" / "support.regions").iterdir())
 
 
 def test_the_manifest_declares_a_custom_licence_an_experimental_matching_family_never_recommended():

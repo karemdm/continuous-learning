@@ -3,12 +3,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 # the module imports its neighbour ``_dense_head`` the way the workers do, from their own folder
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))
 bank = importlib.import_module("_patchknn_bank")
+dense_head = importlib.import_module("_dense_head")
 
 
 def two_clusters(per_class=20, seed=0):
@@ -69,3 +71,30 @@ def test_a_single_image_keeps_the_default_thresholds():
 def test_the_cap_samples_the_bank_down():
     tokens, labels, owners = two_clusters()
     assert len(bank.build_bank(tokens, labels, owners, 2, 3, 10, 0).labels) == 10
+
+
+def test_skipped_patches_never_vote_and_no_voter_left_gives_zeros():
+    tokens, labels, _ = two_clusters()
+    unit = bank.normalise(tokens)
+    skip = labels == 0
+    probs = bank.vote(unit, labels, np.ones(2, np.float32), unit[[0, 39]], 5, skip)
+    assert np.allclose(probs[:, 0], 0.0) and np.allclose(probs[:, 1], 1.0)
+    alone = bank.vote(unit, labels, np.ones(2, np.float32), unit[:1], 1000, labels < 1)
+    assert np.allclose(alone, [[0.0, 1.0]])
+    none = bank.vote(unit, labels, np.ones(2, np.float32), unit[:2], 5, np.ones(len(labels), bool))
+    assert none.shape == (2, 2) and not none.any()
+
+
+def test_a_bank_scores_a_support_image_without_its_own_patches():
+    tokens, labels, owners = two_clusters()
+    built = bank.build_bank(tokens, labels, owners, 2, 5, 1000, 0)
+    assert np.array_equal(built.owners, owners)
+    left = built.without(1)
+    assert np.array_equal(left.skip, owners == 1) and left.tokens is built.tokens and built.skip is None
+    others = bank.vote(
+        built.tokens[owners != 1], built.labels[owners != 1], built.weights, bank.normalise(tokens[:3]), 5
+    )
+    expected = dense_head.remap(others[:, 1:], built.thresholds)
+    assert np.allclose(bank.bank_probs(left, tokens[:3], 5), expected)
+    with pytest.raises(ValueError):
+        bank.bank_of(bank.bank_arrays(built)).without(1)
