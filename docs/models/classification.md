@@ -540,17 +540,27 @@ cached embeddings and the suggestions of a version; it never sees the images kep
 changes nothing in the order. Before the first version it is a farthest-first traversal (k-center greedy): the
 image nearest to the mean first, then each time the image farthest in cosine from the examples and from the
 images picked before. With a version, the images are ranked Don't know first, then by margin ascending (the
-model hesitates between two classes), and the order is built in blocks of 10: each block is picked
-farthest-first among the next 30 of that ranking, with at most one image per near-duplicate group, so a block
-never spends its labels on near-copies or on one confusable pair. After 500 images the ranking alone decides.
-Each image carries a reason in words: *Unsure* (low margin), *Looks new* (Don't know) or *Adds variety* (picked
-for coverage).
+model hesitates between two classes), and the order is built in blocks of 10: the first 8 images of a block are
+picked farthest-first among the next 30 of that ranking, with at most one image per near-duplicate group, so a
+block never spends its labels on near-copies or on one confusable pair, and the last 2 are drawn at random (see
+below). After 500 images the ranking alone decides. Each image carries a reason in words: *Unsure* (low margin),
+*Looks new* (Don't know) or *Adds variety* (picked for coverage, or drawn at random).
 
 **Strategy by round.** A round is one learning (the number of the version). In the first two rounds the order
-*explores* (blocks picked among the next 30, as above); from the third round it *refines*: a block is the next
-10 images of the uncertainty ranking, and spread only orders the images inside it, because by then the classes
-are covered and a label is worth more where the model hesitates. The switch is a pure function of the round
-(`strategy_of`), checked with a golden order in the tests.
+*explores* (the 8 picked among the next 30, as above); from the third round it *refines*: the 8 are picked among
+the next 10 images of the uncertainty ranking, and spread only chooses and orders them, because by then the
+classes are covered and a label is worth more where the model hesitates. The switch is a pure function of the
+round (`strategy_of`), checked with a golden order in the tests.
+
+**Drawn at random.** The threshold of *Likely* is learnt by leave-one-out on the examples
+([Levels](#the-family-cls-memory-dinov2-available)). An order that only picks hard images makes those examples
+hard ones: their leave-one-out answers are wrong too often even at large margins, so the threshold rises above
+every answer and nothing is Likely any more, while the images still to label are mostly easy. So the last 2
+images of every block are drawn at random among the images nobody labelled, whatever their suggestion: the
+labels of a person who follows the order keep a sample of every kind of image, and the calibration stays
+reachable. The draw is a SHA-256 of the image id (`ranking.draws_of`), so the order is the same every time and
+does not depend on the order of the files; the images kept to measure are never drawn. The calibration itself
+does not change. The cold start (no version yet) draws nothing. Measured below.
 
 **Round indicator.** Under each version in Models, one line gives how many of the suggestions of that round a
 person answered one by one were accepted without edit (`GET .../review/rounds`, from the origin kept on each
@@ -577,11 +587,55 @@ datasets; the mix does on all three. k-center alone is the best on the unbalance
 random on the balanced natural images (it labels outliers), and margin alone is weaker where classes are rare;
 the mix is never far from the best. Entropy needs probabilities the scores are not (one more tuned number) and is
 not better than margin overall (worse on weather, alike on Imagenette, better on Magnetic Tile), so the margin
-already in every suggestion is used. **Calibration:** labelling the hard images first biases the examples, and the threshold of
-*Likely*, learnt by leave-one-out on them, can become unreachable: on weather the mix ends with no Likely answer
-(random: 0.929 precision over 1,833 Likely answers), while where Likely exists its precision stays at or above 0.9
-(Magnetic Tile 0.968, Imagenette 0.983). With this order a person sees more *Uncertain* suggestions; the levels
-stay honest, only more cautious.
+already in every suggestion is used. That table was measured before the strategy by round and the images drawn
+at random: every block was picked among the next 30 and nothing was drawn.
+
+**Calibration.** Labelling the hard images first biases the examples, and the threshold of *Likely*, learnt by
+leave-one-out on them, can become unreachable: with the order of the table above, weather ended with no Likely
+answer (random: 0.929 precision over 1,833 Likely answers), while where Likely existed its precision stayed at or
+above 0.9 (Magnetic Tile 0.968, Imagenette 0.983). Oxford-IIIT Pet (37 classes, 7,349 images) showed it again and
+on two backbones, so the order now draws 2 images of each block at random (above). The same replay, with the
+tool's `mix` now calling the order as the learning does (strategy by round, draws by image id): 2 seeds, target
+the macro-F1 random reaches at 100 labels (DINOv2 ViT-B/14: 0.629; SigLIP 2 ViT-B/16: 0.489), Likely measured on
+the reference at the end of the budget (740 labels) as the app measures it (about 2,200 reference images per
+seed):
+
+| Backbone | Order | Labels to reach the target (saving) | Worst round vs random | Likely at the end: precision (answers), seed 0; seed 1 |
+|---|---|---|---|---|
+| DINOv2 ViT-B/14 | random | 100 | +0.000 | 0.941 (2,163); 0.949 (2,158) |
+| DINOv2 ViT-B/14 | mix of the first table (next 30, nothing drawn) | 48 (52%) | -0.007 | none; none |
+| DINOv2 ViT-B/14 | mix before (strategy by round, nothing drawn) | 54 (46%) | +0.001 | none; 0.998 (1,515) |
+| DINOv2 ViT-B/14 | mix, 1 drawn per block | 38 (62%) | -0.000 | 0.996 (1,653); 0.995 (1,708) |
+| DINOv2 ViT-B/14 | **mix now, 2 drawn per block** | 43 (57%) | +0.013 | 0.984 (1,962); 0.993 (1,844) |
+| SigLIP 2 ViT-B/16 | random | 100 | +0.000 | 0.929 (2,089); 0.912 (2,242) |
+| SigLIP 2 ViT-B/16 | mix of the first table (next 30, nothing drawn) | 72 (28%) | +0.011 | none; none |
+| SigLIP 2 ViT-B/16 | mix before (strategy by round, nothing drawn) | 67 (33%) | +0.011 | 0.993 (1,566); 0.992 (1,683) |
+| SigLIP 2 ViT-B/16 | mix, 1 drawn per block | 69 (31%) | +0.016 | 0.993 (1,534); 0.991 (1,736) |
+| SigLIP 2 ViT-B/16 | **mix now, 2 drawn per block** | 71 (29%) | +0.016 | 0.991 (1,727); 0.991 (1,724) |
+
+With the examples the mix of the first table picked, at 740 labels on DINOv2 (seed 0), the leave-one-out accuracy
+of the examples was 0.646 and 90% of their leave-one-out margins were at most 0.241, while the reference was
+answered right 0.957 of the time with a median margin of 0.301: the examples are hard ones, wrong even at large
+margins, not a shifted copy of the images to label. The rule fixed before the second backbone: 2 per block
+stays when, on SigLIP 2, Likely exists on both seeds at the end with a precision of at least 0.9 and the saving
+is within 10 points of the order before; it holds (29% against 33%). With 2 drawn per block Likely exists on every seed of
+both backbones, its precision stays above 0.98, and at no round with 30 Likely answers or more did it fall below
+0.955 (the same replay with the draws taken from a seeded generator); with this order a person still sees fewer
+Likely answers than with a random order (1,724 to 1,962 of about 2,200), the levels stay cautious. Three other
+ways were measured in the same replay and not adopted:
+
+- **Weighting the leave-one-out answers** so they stand for the images still to label (by margin, in 5 or 10 bins
+  of equal share of those images, or by how many of them each example is the nearest to), with the mix of the
+  first table: no Likely on any seed of SigLIP 2 and, on DINOv2, only the nearest-example weights on one seed
+  (0.991 over 1,936). The hard examples are wrong too often at every margin; weights cannot add right answers.
+- **Calibrating on the images drawn at random only**: more Likely answers (DINOv2 0.957 over 4,371, SigLIP 2
+  0.964 over 4,122, with 2 drawn per block), but the app would have to know which labels were drawn. Doing it
+  with a fixed fifth of the images (by a hash of the id) that only the draws pick from cost labels on SigLIP 2
+  (74, 26%) and its precision fell to 0.893 at one round, below the target.
+- **Drawing 1 image per block**: on DINOv2 it saved more (62%), but 2 leaves twice as many random examples
+  behind the threshold for the same cost within the noise of 2 seeds (SigLIP 2: 31% against 29%).
+
+The weather, Magnetic Tile and Imagenette replays of the first table were not run again with the draws.
 
 ## Evaluation
 

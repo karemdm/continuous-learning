@@ -69,7 +69,7 @@ from continuous_learning.ml.embeddings.heads import (
     Predictions,
     head_arrays,
 )
-from continuous_learning.ml.embeddings.ranking import most_useful_order, pool_of
+from continuous_learning.ml.embeddings.ranking import draws_of, most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_result
@@ -224,7 +224,9 @@ def useful_order(
     """Order the images a version answered for, most useful first (``ml/embeddings/ranking.py``).
 
     The images kept to measure are left out before ranking, not after: they are neither candidates nor
-    examples, so the order of every other image does not depend on them (the blind rule).
+    examples, so the order of every other image does not depend on them (the blind rule). Two images of each
+    block are drawn at random (``ranking.draws_of`` of their ids), so the labels of a person who follows the
+    order keep a sample of every kind of image and Likely stays reachable.
 
     Args:
         ids: the images with an embedding that nobody labelled, in the order of the predictions.
@@ -251,6 +253,7 @@ def useful_order(
         [predictions.level[row] for row in rows],
         [groups.get(ids[row], ids[row]) for row in rows],
         pool=pool_of(round_number),
+        draws=draws_of([ids[row] for row in rows]),
     )
     return [(ids[rows[int(index)]], reason) for index, reason in zip(order.rows, order.reasons, strict=True)]
 
