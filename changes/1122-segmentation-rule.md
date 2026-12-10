@@ -1,0 +1,1 @@
+- The card of a segmentation version states its own Likely rule, with the unit it scores (a mask or a region of a class) instead of the text of detection boxes; cards already written keep their text.
