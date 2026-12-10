@@ -586,3 +586,21 @@ stay honest, only more cautious.
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).
+
+## Measured through the application (#1084)
+
+Oxford-IIIT Pet, 37 classes, 7,349 images: 370 labelled to learn (10 per class) and 6,979 kept as reference to measure, labels the models never learn from. Each family ran with its default parameters; the measure is the one the version card shows (macro-F1 with its 95 % bootstrap interval, n = 6,979).
+
+| Family | Variant | macro-F1 (95 % interval) |
+|---|---|---|
+| `cls-memory-dinov2` | ViT-B/14 | 0.931 (0.925-0.937) |
+| `cls-memory-timm` | ConvNeXt-T | 0.910 (0.903-0.916) |
+| `cls-memory-siglip2` | ViT-B/16 | 0.915 (0.908-0.921) |
+| `cls-memory-tips` | TIPSv2 L/14 | 0.918 (0.912-0.924) |
+| `cls-memory-dinov3` | ViT-S/16 | 0.886 (0.878-0.893) |
+| `cls-memory-pe` | ViT-S/16 384 | 0.839 (0.831-0.848) |
+| `cls-memory-bioclip2` | BioCLIP 2 ViT-L/14 | 0.832 (0.824-0.841) |
+| `cls-finetune-dinov2` | ViT-B/14 | 0.901 (0.894-0.907) |
+| `cls-finetune-timm` | DINOv2 ViT-S/14 | 0.812 (0.803-0.820) |
+
+Results and problems met: https://github.com/karemdm/continuous-learning/issues/1102. DINOv2 ViT-B/14 with memory is the best and stays the default; the DINOv2 fine-tune does not beat it with 10 examples per class (0.901 against 0.931, intervals apart). `cls-finetune-timm` stopped early at epoch 21 (best 16), with a validation macro-F1 of 0.812 on 74 images.

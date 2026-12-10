@@ -132,4 +132,16 @@ Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 
 
 ## Evaluation
 
-There are no model versions or verdicts for this helper. It is measured only by speed (see above). See [evaluation.md](evaluation.md) for how model versions are measured.
+There are no model versions or verdicts for this helper. It is measured by speed (see above) and by the quality of its masks (see the measured section below). See [evaluation.md](evaluation.md) for how model versions are measured.
+
+## Measured through the application (#1084)
+
+Click-to-segment was measured on 100 reference images with a pet of Oxford-IIIT Pet (trimaps as masks): one box around the reference mask, and one click at the point farthest inside it, taking the best of the candidates the application returns. The measure is mIoU with its 95 % bootstrap interval.
+
+| Component | Variant | Box mIoU (95 % interval) | Click mIoU (95 % interval) |
+|---|---|---|---|
+| `sam21` | SAM 2.1 Hiera-S, f16 | 0.778 (0.753-0.800) | 0.757 (0.720-0.790) |
+| `mobilesam` | MobileSAM ViT-T, f16 | 0.730 (0.687-0.765) | 0.698 (0.652-0.738) |
+| `samhq` | SAM-HQ ViT-B, f16 | 0.775 (0.747-0.798) | 0.608 (0.554-0.658) |
+
+Results and problems met: https://github.com/karemdm/continuous-learning/issues/1133. SAM 2.1 is the best on both prompts and stays the default. MobileSAM gives up about 0.05 on a box and 0.06 on a click. SAM-HQ matches SAM 2.1 on a box but is clearly weaker on a single click, below the other two.

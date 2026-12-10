@@ -201,6 +201,22 @@ Uncertain and Info > Rejected can undo it. Adding the rejected images to the ban
 KolektorSDD in every setting and changes it by less than 0.01 on Magnetic Tile, so a rejection stays out of the
 bank. On KolektorSDD fewer than 30 wrong suggestions were left in some seeds, hence n below 150.
 
+## Measured through the application (#1084)
+
+VisA `candle` (public, used instead of MVTec AD), 1,100 images, two classes (Normal, Defect): 10 normal images labelled to learn and 1,090 kept as reference (990 normal, 100 with a defect). Each family ran with its default parameters; the measure is the one the version card shows (image AUROC with its 95 % bootstrap interval over 1,090 images, 1,000 resamples), plus the share of defects found and of normal images flagged at the threshold the version sets for itself.
+
+| Family | Variant | AUROC (95 % interval) | Defects found at its threshold | Normal images flagged |
+|---|---|---|---|---|
+| `ano-patchcore` | WRN-50, 256 px | 0.911 (0.884-0.934) | 48 % (38-58) | 4.3 % (3.2-5.8) |
+| `ano-anomalydino` | ViT-S/14, 672 px | 0.893 (0.860-0.923) | 69 % (59-77) | 9.6 % (7.9-11.6) |
+| `ano-dinomaly` | ViT-B/14, 1,500 steps | 0.840 (0.803-0.875) | 53 % (43-62) | 11.6 % (9.8-13.8) |
+| `ano-padim` | ResNet-18, 256 px | 0.816 (0.778-0.850) | 15 % (9-23) | 1.9 % (1.2-3.0) |
+| `ano-musc` | ViT-B/14, 224 px | 0.815 (0.776-0.855) | 24 % (17-33) | 3.6 % (2.6-5.0) |
+| `ano-winclip` | ViT-B/16, 4 shots | 0.735 (0.688-0.782) | 12 % (7-20) | 1.6 % (1.0-2.6) |
+| `ano-efficientad` | small, 2,000 steps | 0.709 (0.663-0.750) | 54 % (44-63) | 27.1 % (24.4-29.9) |
+
+Results and problems met: https://github.com/karemdm/continuous-learning/issues/1136. With only 10 normal images PatchCore ranks best (0.911) and AnomalyDINO is close (intervals overlap). The threshold each version sets from its 10 normal images gives very different trade-offs, so the two last columns say more about a first version than the AUROC does: AnomalyDINO finds 69 of 100 defects and flags 9.6 % of normal images, PaDiM and WinCLIP flag under 2 % but find only 15 and 12 defects, EfficientAD finds 54 but flags 27 %. No version reaches Likely: the cards ask for more defect images and more normal ones. WinCLIP ran with its default object name (`object`); naming the object was not tried.
+
 ## `ano-patchcore`
 
 PatchCore keeps the mid-level features of every Normal image (layers 2 and 3 of a WideResNet-50-2 trained on
