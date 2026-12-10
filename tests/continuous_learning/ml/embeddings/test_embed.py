@@ -24,7 +24,7 @@ from continuous_learning.ml.core.protocol import Message
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import SegmentSink, build_spec, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60
@@ -60,7 +60,7 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     add_images(images, project, tmp_path / "src", make_image, 5)
     done = embed(stack)
     assert done.state == "done", (done.error_code, done.error_params)
-    assert (done.kind, done.lane) == ("ml_embed", "cpu")
+    assert (done.kind, done.lane) == ("ml_embed", best_device(devices.get()))  # cuda:0 with a GPU
     result = done.result
     assert (result["images"], result["missing"], result["embedded"], result["cancelled"]) == (5, 5, 5, False)
     assert result["groups"]["images"] == 5
