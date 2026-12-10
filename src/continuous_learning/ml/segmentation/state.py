@@ -15,7 +15,9 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
+from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.train_run import TrainRun
 from continuous_learning.ml.detection.box_data import (
     BoxSupport,
@@ -222,6 +224,32 @@ def predictable(family: Family, card: JsonObject) -> bool:
     if derives(family):
         return isinstance(card.get("source"), dict)
     return bool(card.get("artefact", {}).get("files"))
+
+
+def version_choice(
+    root: Path, family: Family, card: JsonObject, device: str, components: Components | None = None
+) -> DetectChoice:
+    """Rebuild the choice of a version to predict with it: its variant with the networks it names.
+
+    Args:
+        root: the workspace.
+        family: the family of the version.
+        card: the card of the version.
+        device: the resolved device.
+        components: the component catalogue; None reads the in-tree one.
+
+    Returns:
+        The family, variant, device, parameters and components (backbone, segmenter) of the version.
+
+    Raises:
+        WeightsConsentRequired: if the weights of a component of the version are no longer downloaded.
+    """
+    variant = next(
+        (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
+    )
+    parts = variant_parts(components or Components(), variant) if family.components else ()
+    require_consent_all(root, parts, False)
+    return DetectChoice(family, variant, device, dict(card["params"]), parts)
 
 
 def segment_learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
