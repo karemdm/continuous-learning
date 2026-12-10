@@ -309,3 +309,17 @@ Measured by the core from standard prediction files, with the primary metric abo
 On a small reference (about 20 images and 50 boxes) the interval of mAP50 is about ±0.15 wide, so two versions a
 few labels apart often read "no clear difference", and a lower point estimate after more labels is within the
 noise. Reserve more images to measure when the difference between versions matters.
+
+## Measured through the application (#1084)
+
+Penn-Fudan pedestrians, 170 images, 1 class (person): 60 images with 160 boxes labelled to learn, 110 images with 263 boxes kept as reference. Each family ran with its default parameters; the measure is the one the version card shows (mAP50 and mAP50-95 with their 95 % bootstrap intervals over 110 image groups, 1,000 resamples, recall and precision at the chosen threshold).
+
+| Family | Variant | mAP50 (95 % interval) | mAP50-95 (95 % interval) | Recall | Precision |
+|---|---|---|---|---|---|
+| `det-finetune-rfdetr` | base | 0.980 (0.969-0.990) | 0.889 (0.869-0.912) | 0.996 | 0.751 |
+| `det-finetune-dfine` | medium | 0.975 (0.964-0.989) | 0.887 (0.863-0.913) | 0.981 | 0.804 |
+| `det-matching-owlv2` | base | 0.963 (0.945-0.979) | 0.842 (0.815-0.872) | 0.951 | 0.868 |
+| `det-matching-ntt` | small ViT-B/14 | 0.764 (0.715-0.821) | 0.659 (0.611-0.723) | 0.818 | 0.749 |
+| `det-derived-regions` | components, from a `sem-memory-dense` region version (ViT-B/14 at 672 px) | 0.604 (0.533-0.695) | 0.375 (0.316-0.442) | 0.669 | 0.537 |
+
+Results and problems met: https://github.com/karemdm/continuous-learning/issues/1135. The two fine-tunes reach the same level (intervals overlap) with 60 labelled images. OWLv2 by example is close behind (0.963), a good first version before a fine-tune. NTT by example is clearly below the others on this data. Boxes derived from a region version need no box learning but stay well below the box families, although the region version itself reaches mIoU 0.793 on this project: the loss is in turning regions into one box per person. Its card says Likely is `unreachable`.

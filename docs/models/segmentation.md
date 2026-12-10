@@ -421,3 +421,30 @@ this replay.
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).
+
+## Measured through the application (#1084)
+
+**Separate objects (`ins-*`).** Penn-Fudan pedestrians, 170 images, 1 class (person): 60 images with 165 object masks labelled to learn, 110 images with 276 object masks kept as reference (the same images as the detection measure, with masks). The measure is the one the version card shows (mask mAP50 with its 95 % bootstrap interval over 110 image groups, 1,000 resamples).
+
+| Family | Variant | Parameters | mask mAP50 (95 % interval) | Recall | Precision |
+|---|---|---|---|---|---|
+| `ins-finetune-maskrcnn` | R50-FPN | batch 2 | 0.930 (0.902-0.959) | 0.935 | 0.849 |
+| `ins-finetune-maskrcnn` | R50-FPN | default (batch 4) | 0.913 (0.883-0.941) | 0.935 | 0.801 |
+| `ins-finetune-rfdetr` | seg small | default | 0.928 (0.901-0.960) | 0.931 | 0.915 |
+| `ins-derived-boxsam` | small | default, from the RF-DETR detection version | 0.910 (0.868-0.947) | 0.931 | 0.813 |
+| `ins-matching-ntt` | small ViT-B/14 | default | 0.702 (0.653-0.762) | 0.783 | 0.493 |
+
+Three runs of Mask R-CNN gave 0.913 to 0.930 with overlapping intervals (the table shows two of them). The RF-DETR segmentation fine-tune reaches the level of Mask R-CNN. `ins-derived-boxsam` turns the boxes of the RF-DETR detection version into masks with no training and is only 0.02 below the fine-tunes, with a lower precision (0.81). `ins-matching-ntt` by example is well below and keeps many false objects (precision 0.49). Results and problems met: https://github.com/karemdm/continuous-learning/issues/1104.
+
+**Class of each pixel (`sem-*`).** Oxford-IIIT Pet with its trimaps as region masks (the pet as one region, class Cat or Dog), 7,349 images: 30 images labelled to learn (22 regions: Dog 12, Cat 10; the rest marked as having no object) and 7,319 kept as reference. The measure is the one the version card shows: mIoU with its 95 % bootstrap interval over the image groups (1,000 resamples), on the application's sample of 300 of the 7,319 reference images.
+
+| Family | Variant | mIoU (95 % interval) | Cat IoU | Dog IoU | Pixel accuracy |
+|---|---|---|---|---|---|
+| `sem-matching-frost` | DINOv3 ViT-L/16 | 0.733 (0.613-0.842) | 0.628 (0.409-0.835) | 0.838 | 0.887 |
+| `sem-matching-insid3` | DINOv3 ViT-S/16 | 0.709 (0.592-0.832) | 0.571 (0.342-0.810) | 0.847 | 0.878 |
+| `sem-memory-dense` | DINOv2 ViT-B/14 | 0.534 (0.481-0.587) | 0.504 | 0.565 | 0.803 |
+| `sem-matching-patchknn` | DINOv2 ViT-B/14 | 0.528 (0.464-0.582) | 0.471 | 0.584 | 0.808 |
+| `sem-finetune-unet` | U-Net ResNet-34 | 0.441 (0.391-0.485) | 0.354 | 0.528 | 0.777 |
+| `sem-matching-seggpt` | SegGPT ViT-L (1 example per class) | 0.266 (0.222-0.301) | 0.232 (0.173-0.292) | 0.299 | 0.713 |
+
+Results and problems met: https://github.com/karemdm/continuous-learning/issues/1133. With 30 labelled images the dense head on frozen DINOv2 is ahead of the U-Net fine-tune (0.534 against 0.441), which loses most on Cat. The families by example that match support patches with DINOv3 (FROST, INSID3) are the best on this data, with wide intervals because Cat varies a lot from image to image; part of the gap may come from the backbone, not only from the method. Patch kNN is no better than the dense head on the same backbone. SegGPT with one example image per class finds the pet but does not tell Cat from Dog; runs with more examples per class were not made.

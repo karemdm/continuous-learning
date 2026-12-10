@@ -508,8 +508,10 @@ download with a token stored in the OS keyring, and approval by the organisation
 
 ## 10. Open items [Verify]
 
-1. Measure on target machines (GPU and CPU): DINOv2 S and B at 224/448/672; SAM 2.1 tiny/small, MobileSAM and
-   EfficientSAM encoder and decoder.
+1. Done: every family was measured through the application on public datasets, with the application's own measure
+   and its 95 % interval: classification (https://github.com/karemdm/continuous-learning/issues/1102), anomaly (https://github.com/karemdm/continuous-learning/issues/1136), detection (https://github.com/karemdm/continuous-learning/issues/1135), instance
+   segmentation (https://github.com/karemdm/continuous-learning/issues/1104) and semantic regions with click-to-segment (https://github.com/karemdm/continuous-learning/issues/1133). The results are in the
+   "Measured through the application" section of each type document in `docs/models/`.
 2. Licences without an official page read: DTD, NEU, GC10-DET, ISIC 2018, BUSI, MoNuSeg, DAGM.
 3. Weight terms: ONNX Runtime LICENSE, MobileSAM, EfficientSAM, SlimSAM, SAM-HQ.
 4. OpenVINO iGPU on Windows for the chosen version; the matched ORT and OpenVINO EP pair.
