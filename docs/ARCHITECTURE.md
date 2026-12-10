@@ -277,6 +277,8 @@ and the number of exported images of each).
       m<N>/support.json       {image_id: class_id}
       m<N>/order.json         the most useful order of the images it answered for (see 3.6)
       m<N>/reference_scores.json  anomaly: the score of each image kept to measure (Compare)
+      m<N>/measure.json       the newest measure of a version of boxes, polygons or masks (Measure again, 4.1); the
+                              card keeps its own
       m<N>/eval.json          metrics per check snapshot
       m<N>/verdict.json       verdict against the `current` of the time
       m<N>/weights/           only fine-tuned families
@@ -870,6 +872,18 @@ Today a version is `models/m<N>/` with its card, the answers it gave to every im
 (`answers.json`), the ids of the images it learned from (`support.json`, written with the card, so the card can say how many of them no longer exist after a delete: `support_missing` in `GET .../models`, null for a version made before the list was kept) and, for a fine-tuned one, its weights; `models/current.json` names the current version of
 each type, chosen by a person (`POST .../models/{n}/current`); while none was chosen, the newest learning by
 examples writes the suggestions (`ml/versions/versions.py`).
+
+**Measure again** (`POST .../models/{n}/measure`, the job `ml_measure`, `ml/detection/measure.py` and
+`ml/segmentation/measuring.py`) measures a version of boxes, polygons or masks on the reference images still in the
+evaluation now, and keeps the result in `measure.json` (the card never changes). It predicts only to measure, so
+before the worker starts it chooses the images it measures: a large reference is cut to the frozen, stratified
+subset of at most 300 images, the pick of the measure (`choose_subset` in `ml/measure/boxes.py`, from the ids and
+the reference classes). The worker is asked for those images only, the progress of the job counts them, and the
+measure takes them without choosing again and records `subset` with `total` (the reference images), `used` and `cap`.
+A training predicts every image nobody labelled anyway (its suggestions), so it picks the subset among the images
+it answered: the same images unless the worker could not read one
+([models/evaluation.md](models/evaluation.md#measure-again)). The pick depends only on the reference, so a job that
+resumes after a restart (5.1) asks for the same images and keeps the files it had written.
 
 **Runs** (`models/runs/<job>.json`, `ml/versions/versions.py`): every learning of a type writes its log from the start through
 `RunLog`, a learning from examples (`kind: memory`) and a training (`kind: finetune`, with its history per epoch):

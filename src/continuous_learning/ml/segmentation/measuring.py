@@ -1,6 +1,7 @@
 """The measure job of a segmentation version: its measure on the images kept to measure."""
 
 import shutil
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -30,8 +31,8 @@ from continuous_learning.ml.detection.finetune_data import items_of, open_entrie
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.measure import Reading as MeasureReading
 from continuous_learning.ml.segmentation.measure import (
+    choose_reference,
     measure_reference,
-    reference_images,
     write_matches,
     write_views,
 )
@@ -65,9 +66,10 @@ def run_measure(
 ) -> JsonObject:
     """Measure a segmentation version again on its reference images now (the function the scheduler calls).
 
-    The version predicts on the images still in the evaluation (some left it since it was made, some came),
-    the measure and the views of the Measure tab are made as in the training and replace the ones kept with
-    the version. No label, suggestion or answer changes.
+    The images still in the evaluation (some left it since it was made, some came) are cut to the frozen
+    subset of the measure before the version predicts (``choose_reference``), so the worker predicts only the
+    images that are measured; the measure and the views of the Measure tab are made as in the training and
+    replace the ones kept with the version. No label, suggestion or answer changes.
 
     Args:
         images: the image store.
@@ -93,10 +95,22 @@ def run_measure(
     root = images.projects.workspace.root
     folder = run_dir(root, context.job_id)
     entries = open_entries(labels, project_id, annotation_type)
+    measure_reading = MeasureReading(
+        labels,
+        project_dir,
+        project_id,
+        annotation_type,
+        images.load(project_id),
+        folder / "out" / reading.folder,
+        reading.classes,
+        {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
+        reading.nms_iou,
+    )
+    subset = choose_reference(measure_reading, entries)
     inputs: JsonObject = {
         "classes": classes,
         **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
-        "predict": items_of(images, project_id, reference_images(entries)),
+        "predict": items_of(images, project_id, subset.ids),
     }
     component = component_specs(root, choice, False, context)
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
@@ -123,21 +137,12 @@ def run_measure(
         announce(context, MEASURE_PHASE)
         found_groups = load_groups(project_dir)
         measured = measure_reference(
-            MeasureReading(
-                labels,
-                project_dir,
-                project_id,
-                annotation_type,
-                images.load(project_id),
-                folder / "out" / reading.folder,
-                reading.classes,
-                {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
-                reading.nms_iou,
-            ),
+            replace(measure_reading, records=images.load(project_id)),  # an image deleted since is left out
             reading.output,
             entries,
             {} if found_groups is None else found_groups.by_image,
             reading.score_threshold,
+            subset,
         )
     finally:
         if not keep:

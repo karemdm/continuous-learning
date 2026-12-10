@@ -3,6 +3,7 @@
 import pytest
 from tests.continuous_learning.ml.segmentation.test_mask_matching import rect
 
+from continuous_learning.ml.measure.boxes import choose_subset
 from continuous_learning.ml.measure.masks import (
     CHECK_SET,
     MaskIndex,
@@ -126,6 +127,20 @@ def test_a_large_reference_is_capped_and_streamed() -> None:
 
     measure_instance_masks(list(reversed(only_a)), load_again, cap=6)
     assert sorted(again) == sorted(read)  # the same subset whatever the order
+
+
+def test_a_subset_chosen_before_predicting_gives_the_same_measure() -> None:
+    index, loaded = fixture(groups=True)
+    only_a = [item for item in index if item.image_id.startswith("a")]
+    before = measure_instance_masks(only_a, lambda name: loaded[name], cap=11, resamples=100)
+    chosen = choose_subset(only_a, 11)
+    kept = [item for item in only_a if item.image_id in chosen.ids]
+    after = measure_instance_masks(
+        kept, lambda name: loaded[name], cap=11, resamples=100, chosen_from=chosen.total
+    )
+    assert after.summary["status"] == MEASURED and after.summary["map50"] == before.summary["map50"]
+    assert after.summary == before.summary and after.images == before.images
+    assert after.summary["subset"] == {"total": 12, "used": 11, "cap": 11}
 
 
 def test_unknown_source_is_refused() -> None:

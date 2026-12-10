@@ -15,6 +15,11 @@ The predictions are read one image at a time from the prediction folder the work
 not depend on the number of images. A reference image the worker did not answer is counted in
 ``without_answer`` and left out of the numbers.
 
+A training predicts every image nobody labelled anyway, for its suggestions, so its measure picks the frozen
+subset of a large reference among the images that were answered. Measure again predicts only to measure, so it
+chooses the subset first (``choose_reference``, the same pick among the reference images the store has), asks
+the worker for those images alone and measures them as they are (``measure_reference`` with ``subset``).
+
 Next to the card a version keeps ``measure_views.json`` (the worst images, with their matches or their
 pixels per class: no pixel of a mask) and, for regions, one 8-bit PNG per measured image in
 ``measure_maps/`` with the class of each predicted pixel (0 is no class, ``n`` is the class at position
@@ -40,7 +45,7 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
-from continuous_learning.ml.measure.boxes import REFERENCE
+from continuous_learning.ml.measure.boxes import REFERENCE, SUBSET_CAP, Subset, choose_subset
 from continuous_learning.ml.measure.masks import MaskIndex, MaskLabel, measure_instance_masks
 from continuous_learning.ml.measure.regions import (
     ClassMap,
@@ -76,6 +81,7 @@ __all__ = [
     "KeptMatches",
     "SegmentMeasure",
     "agreement_codes",
+    "choose_reference",
     "measure_reference",
     "overlay_png",
     "read_map",
@@ -238,20 +244,19 @@ def reference_images(entries: Mapping[str, LabelEntry | None]) -> list[str]:
 
 
 def reference_index(
-    loader: Loader, ids: Sequence[str], entries: Mapping[str, LabelEntry | None], groups: Mapping[str, str]
+    reading: Reading, ids: Sequence[str], entries: Mapping[str, LabelEntry | None], groups: Mapping[str, str]
 ) -> list[MaskIndex]:
     """Tell, for each reference image, the classes it shows, its group and whether it is complete.
 
     Args:
-        loader: the reader of the reference.
-        ids: the reference images that have an answer.
+        reading: how to read the reference (the label store, the project and the type).
+        ids: the reference images.
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
 
     Returns:
         One index entry per image.
     """
-    reading = loader.reading
     index: list[MaskIndex] = []
     for image_id in ids:
         found = reading.labels.get(
@@ -263,12 +268,31 @@ def reference_index(
     return index
 
 
+def choose_reference(reading: Reading, entries: Mapping[str, LabelEntry | None]) -> Subset:
+    """Choose the reference images a version is measured on, before it predicts them.
+
+    The images are those still in the evaluation that the image store has; a large reference is cut to the
+    frozen, stratified subset of ``SUBSET_CAP`` images, which depends only on their ids and classes, so a job
+    that resumes chooses the same images. Only the label store is read; the prediction folder is not.
+
+    Args:
+        reading: how to read the reference (the label store, the project, the type and the image records).
+        entries: image id to label index entry.
+
+    Returns:
+        The chosen images, how many reference images they were chosen from and the cap.
+    """
+    wanted = [image_id for image_id in reference_images(entries) if image_id in reading.records]
+    return choose_subset(reference_index(reading, wanted, entries, {}), SUBSET_CAP)
+
+
 def measure_reference(
     reading: Reading,
     output: str,
     entries: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
     score_threshold: float,
+    subset: Subset | None = None,
 ) -> SegmentMeasure:
     """Measure the predictions of a version on the reference images that are still in the evaluation.
 
@@ -278,6 +302,9 @@ def measure_reference(
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
         score_threshold: the score of recall and precision of objects (regions have no score).
+        subset: the images ``choose_reference`` chose before they were predicted: only they are measured,
+            without choosing again, and the measure records the number they were chosen from. None measures
+            the subset of the reference images that have an answer.
 
     Returns:
         The measure, its views and, for regions, the predicted class maps.
@@ -286,17 +313,23 @@ def measure_reference(
         WorkerProtocol: if a prediction file breaks the format.
         ValueError: if the version has more than ``MAX_CLASSES`` classes and gives regions.
     """
-    wanted = [image_id for image_id in reference_images(entries) if image_id in reading.records]
+    chosen = reference_images(entries) if subset is None else subset.ids
+    wanted = [image_id for image_id in chosen if image_id in reading.records]
     ids = [image_id for image_id in wanted if (reading.folder / f"{image_id}.npz").is_file()]
     loader = Loader(reading, output)
-    index = reference_index(loader, ids, entries, groups)
+    index = reference_index(reading, ids, entries, groups)
+    cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
     if output == INSTANCES:
-        found = measure_instance_masks(index, loader.instances, REFERENCE, score_threshold)
+        found = measure_instance_masks(
+            index, loader.instances, REFERENCE, score_threshold, cap, chosen_from=total
+        )
         summary, views, kept = found.summary, found.images, found.matches
     else:
         if len(reading.classes) > MAX_CLASSES:
             raise ValueError(f"at most {MAX_CLASSES} classes can be measured")
-        measured = measure_regions(index, loader.regions, list(reading.classes), REFERENCE)
+        measured = measure_regions(
+            index, loader.regions, list(reading.classes), REFERENCE, cap, chosen_from=total
+        )
         summary, views, kept = measured.summary, measured.images, None
     summary = {**summary, "output": output, "without_answer": len(wanted) - len(ids)}
     return SegmentMeasure(summary, views, loader.maps, kept)

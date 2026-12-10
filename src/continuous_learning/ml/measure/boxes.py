@@ -17,9 +17,11 @@ It is the detection counterpart of ``ml/measure/measure.py`` and follows the sam
   than ``SMALL_TOTAL``: the 101-point AP keeps the best precision it sees, so on few boxes it tends to read a
   little high. The value is not corrected; the screen says so.
 - A large reference is capped to a **frozen, stratified evaluation subset** of at most ``SUBSET_CAP`` images
-  (on CPU, so a measure never costs hours): the images are picked by a hash of their id, so the same images
-  give the same subset whatever their order, and each class keeps its share of the images (a rare class keeps
-  at least one image).
+  (every measure passes that cap; None, no cap, is only for a caller that asks for it): the images are picked
+  by a hash of their id, so the same images give the same subset whatever their order, and each class keeps
+  its share of the images (a rare class keeps at least one image). A job that predicts only to measure
+  chooses the subset first (``choose_subset``) and predicts its images alone; the measure then takes them as
+  they are (``chosen_from``) instead of choosing again.
 
 The AP follows the COCO rules (``ml/detection/box_matching.py``). The recall and the precision are given at
 one score threshold and at IoU 0.5, overall (all boxes together) and per class, each with its interval.
@@ -74,7 +76,10 @@ __all__ = [
     "BoxMeasure",
     "Grouped",
     "Referenced",
+    "Subset",
+    "choose_subset",
     "evaluation_subset",
+    "measured_images",
     "precision_recall_curve",
     "image_matches",
     "measure_boxes",
@@ -195,7 +200,7 @@ def evaluation_subset[Image: Referenced](
 
     Args:
         images: the reference images.
-        cap: the most images to keep (None keeps all of them, for a GPU).
+        cap: the most images to keep (None keeps all of them).
         seed: the seed of the pick.
 
     Returns:
@@ -216,6 +221,61 @@ def evaluation_subset[Image: Referenced](
         )
         chosen.update(image.image_id for image in ranked[: share[name]])
     return [image for image in images if image.image_id in chosen]
+
+
+@dataclass(frozen=True)
+class Subset:
+    """The evaluation subset of a reference, chosen before its images are predicted.
+
+    Attributes:
+        ids: the images of the subset, in the order of the reference.
+        total: how many reference images it was chosen from (the ``total`` of the ``subset`` of the measure).
+        cap: the cap it was chosen with (the ``cap`` of the ``subset`` of the measure).
+    """
+
+    ids: list[str]
+    total: int
+    cap: int | None
+
+
+def choose_subset(images: Sequence[Referenced], cap: int | None = SUBSET_CAP, seed: int = SEED) -> Subset:
+    """Choose the evaluation subset of a reference before it is predicted, so only its images are predicted.
+
+    It is the pick of ``evaluation_subset``, which reads only the ids and the classes of the reference: the
+    same reference gives the same images, so a job that resumes after a restart asks for them again.
+
+    Args:
+        images: the reference images (their predictions, if any, are not read).
+        cap: the most images to keep (None keeps all of them).
+        seed: the seed of the pick.
+
+    Returns:
+        The ids of the chosen images, with how many images they were chosen from and the cap.
+    """
+    chosen = evaluation_subset(images, cap, seed)
+    return Subset([image.image_id for image in chosen], len(images), cap)
+
+
+def measured_images[Image: Referenced](
+    images: Sequence[Image], cap: int | None, seed: int, chosen_from: int | None
+) -> tuple[list[Image], JsonObject]:
+    """Give the images a measure is made on and the ``subset`` it records.
+
+    Args:
+        images: the images of the evaluation, with their answers.
+        cap: the most images evaluated.
+        seed: the seed of the pick.
+        chosen_from: None picks the subset of ``images`` here. Otherwise ``images`` are the subset
+            ``choose_subset`` already chose among that many reference images (less the ones the model did
+            not answer): they are all measured and the subset is not chosen again.
+
+    Returns:
+        The images measured, in the order given, and ``{total, used, cap}``.
+    """
+    if chosen_from is None:
+        used = evaluation_subset(images, cap, seed)
+        return used, {"total": len(images), "used": len(used), "cap": cap}
+    return list(images), {"total": chosen_from, "used": len(images), "cap": cap}
 
 
 def bootstrap_weights(images: Sequence[Grouped], resamples: int, seed: int) -> tuple[np.ndarray, int]:
@@ -432,6 +492,7 @@ def measure_boxes(
     resamples: int = RESAMPLES,
     seed: int = SEED,
     max_detections: int = MAX_DETECTIONS,
+    chosen_from: int | None = None,
 ) -> BoxMeasure:
     """Measure the predictions of a detector against the reference boxes.
 
@@ -439,10 +500,12 @@ def measure_boxes(
         images: the reference boxes and the predictions of each image of the evaluation.
         source: where the reference comes from (``reference``, ``check_set`` or ``cross_validation``).
         score_threshold: the score from which a prediction counts for recall and precision.
-        cap: the most images evaluated (``SUBSET_CAP`` on CPU, None for no cap).
+        cap: the most images evaluated (``SUBSET_CAP``, the cap of every measure; None for no cap).
         resamples: bootstrap resamples.
         seed: the seed of the subset and of the resampling.
         max_detections: the most predictions kept per image and class.
+        chosen_from: None picks the subset here; otherwise ``images`` are a subset ``choose_subset`` chose
+            among that many reference images before they were predicted (see ``measured_images``).
 
     Returns:
         A ``BoxMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, ...}``: ``n`` is
@@ -463,7 +526,7 @@ def measure_boxes(
     """
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}")
-    used = evaluation_subset(images, cap, seed)
+    used, subset = measured_images(images, cap, seed, chosen_from)
     matches = match_dataset(used, max_detections=max_detections)
     summary = summarize(matches)
     sizes = {row.label: (row.images, row.instances) for row in summary.classes}
@@ -477,7 +540,7 @@ def measure_boxes(
         "n": {"images": len(used), "instances": total},
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not total else MEASURED,
-        "subset": {"total": len(images), "used": len(used), "cap": cap},
+        "subset": subset,
         "classes": rows,
     }
     if not total:

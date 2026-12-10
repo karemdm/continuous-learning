@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from continuous_learning.ml.measure.boxes import choose_subset
 from continuous_learning.ml.measure.masks import MaskIndex, MaskLabel
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
 from continuous_learning.ml.measure.regions import (
@@ -187,6 +188,33 @@ def test_a_large_reference_is_capped_and_streamed() -> None:
     assert result.summary["subset"] == {"total": 12, "used": 6, "cap": 6}
     assert len(read) == 6
     assert len(set(read)) == 6
+
+
+def varied(count: int) -> tuple[list[MaskIndex], dict[str, ImageRegions]]:
+    """Give ``count`` images with random reference and predicted maps, three to a group."""
+    rng = np.random.default_rng(5)
+    index: list[MaskIndex] = []
+    loaded: dict[str, ImageRegions] = {}
+    for number in range(count):
+        name = f"v{number}"
+        reference, predicted = rng.integers(-1, 2, size=(2, 4, 5))
+        shown = sorted({int(value) for value in reference.flat if value >= 0})
+        index.append(MaskIndex(name, [MaskLabel(CLASSES[value]) for value in shown], f"g{number // 3}"))
+        loaded[name] = ImageRegions(name, reference, predicted)
+    return index, loaded
+
+
+def test_a_subset_chosen_before_predicting_gives_the_same_measure() -> None:
+    index, loaded = varied(30)
+    before = measure_regions(index, lambda name: loaded[name], CLASSES, cap=12, resamples=100)
+    chosen = choose_subset(index, 12)
+    kept = [item for item in index if item.image_id in chosen.ids]
+    after = measure_regions(
+        kept, lambda name: loaded[name], CLASSES, cap=12, resamples=100, chosen_from=chosen.total
+    )
+    assert after.summary["status"] == MEASURED and after.summary["miou"] == before.summary["miou"]
+    assert after.summary == before.summary and after.images == before.images
+    assert after.summary["subset"] == {"total": 30, "used": 12, "cap": 12}
 
 
 def test_unknown_source_is_refused() -> None:

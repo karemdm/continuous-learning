@@ -64,8 +64,8 @@ from continuous_learning.ml.segmentation.mask_predictions import (
 from continuous_learning.ml.segmentation.measure import Reading as MeasureReading
 from continuous_learning.ml.segmentation.measure import (
     SegmentMeasure,
+    choose_reference,
     measure_reference,
-    reference_images,
 )
 from continuous_learning.ml.segmentation.region_baseline import position_prior, write_prior
 from continuous_learning.ml.versions.models import (
@@ -555,6 +555,9 @@ def measure_baseline(
 ) -> SegmentMeasure | None:
     """Measure the position prior of the support on the reference, for context on the card of regions.
 
+    The prior is written only for the images the measure uses (``choose_reference``): the same images and
+    numbers as writing it for every reference image and picking the subset afterwards.
+
     Args:
         reading: how to read the files (its ``folder`` gets the files of the prior) and the reference.
         output: the output of the version; only ``region_probs`` has a baseline.
@@ -568,8 +571,9 @@ def measure_baseline(
     if output != "region_probs":
         return None
     prior = position_prior(lines, list(reading.classes))
-    write_prior(reading.folder, reference_images(entries), reading.classes, prior)
-    return measure_reference(reading, output, entries, groups, 0.0)
+    subset = choose_reference(reading, entries)
+    write_prior(reading.folder, subset.ids, reading.classes, prior)
+    return measure_reference(reading, output, entries, groups, 0.0, subset)
 
 
 @dataclass

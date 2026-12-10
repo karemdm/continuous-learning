@@ -1,7 +1,14 @@
-"""Measuring a detection version on the reference images, and the errors of one image."""
+"""Measuring a detection version on the reference images, and the errors of one image.
+
+A training predicts every image nobody labelled anyway, for its suggestions, so its measure picks the frozen
+subset of a large reference among the images that were answered. Measure again predicts only to measure, so it
+chooses the subset first (``choose_reference``, the same pick as the errors view), asks the worker for those
+images alone and measures them as they are (``measure_reference`` with ``subset``).
+"""
 
 import shutil
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -56,6 +63,8 @@ from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_devic
 from continuous_learning.ml.measure.boxes import (
     REFERENCE,
     SUBSET_CAP,
+    Subset,
+    choose_subset,
     evaluation_subset,
     measure_boxes,
 )
@@ -74,6 +83,63 @@ from continuous_learning.projects.project_models import require_type
 RESUME_MEASURE = "detection.measure"  # how ``submit_measure`` is named in the ``Resume`` of its job
 
 
+def reference_truth(
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    entries: Mapping[str, LabelEntry | None],
+    only: Sequence[str] | None = None,
+) -> list[ImageBoxes]:
+    """Read the reference boxes of the images still in the evaluation, without predictions or group.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        entries: image id to label index entry.
+        only: when given, only these images are read (the others are left out).
+
+    Returns:
+        One item per reference image, in the order of ``entries`` (no box when its label file has none).
+    """
+    wanted = None if only is None else set(only)
+    found: list[ImageBoxes] = []
+    for image_id, entry in entries.items():
+        if entry is None or not entry.in_evaluation or entry.reference is None:
+            continue
+        if wanted is not None and image_id not in wanted:
+            continue
+        reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
+        truth = (
+            []
+            if reference is None
+            else [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+        )
+        found.append(ImageBoxes(image_id, truth, [], None, reference is not None and reference.complete))
+    return found
+
+
+def choose_reference(
+    labels: Labels, project_id: str, annotation_type: str, entries: Mapping[str, LabelEntry | None]
+) -> Subset:
+    """Choose the reference images a version is measured on, before it predicts them.
+
+    A large reference is cut to the frozen, stratified subset of ``SUBSET_CAP`` images, which depends only on
+    their ids and classes: a job that resumes chooses the same images, and the errors view
+    (``reference_boxes``) makes the same pick.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type of boxes.
+        entries: image id to label index entry.
+
+    Returns:
+        The chosen images, how many reference images they were chosen from and the cap.
+    """
+    return choose_subset(reference_truth(labels, project_id, annotation_type, entries), SUBSET_CAP, SEED)
+
+
 def measure_reference(
     labels: Labels,
     project_id: str,
@@ -82,6 +148,7 @@ def measure_reference(
     boxes: Mapping[str, Sequence[PredictedBox]],
     groups: Mapping[str, str],
     score_threshold: float,
+    subset: Subset | None = None,
 ) -> JsonObject:
     """Measure the predicted boxes on the reference boxes of the images still in the evaluation.
 
@@ -93,29 +160,28 @@ def measure_reference(
         boxes: image id to its boxes after NMS, before the score threshold.
         groups: image id to near-duplicate group.
         score_threshold: the score of recall and precision.
+        subset: the images ``choose_reference`` chose before they were predicted: only they are measured,
+            without choosing again, and the measure records the number they were chosen from. None measures
+            the subset of the reference images that have an answer.
 
     Returns:
         The summary of ``measure_boxes`` with ``without_answer``: reference images the worker did not answer.
     """
-    evaluated: list[ImageBoxes] = []
-    without = 0
-    for image_id, entry in entries.items():
-        if entry is None or not entry.in_evaluation or entry.reference is None:
-            continue
-        if image_id not in boxes:
-            without += 1
-            continue
-        reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
-        truth = (
-            []
-            if reference is None
-            else [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+    references = reference_truth(
+        labels, project_id, annotation_type, entries, None if subset is None else subset.ids
+    )
+    evaluated = [
+        replace(
+            image,
+            predictions=[Detection(item.class_id, item.bbox, item.score) for item in boxes[image.image_id]],
+            group=groups.get(image.image_id),
         )
-        guesses = [Detection(item.class_id, item.bbox, item.score) for item in boxes[image_id]]
-        complete = reference is not None and reference.complete
-        evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), complete))
-    summary = measure_boxes(evaluated, REFERENCE, score_threshold).summary
-    return {**summary, "without_answer": without}
+        for image in references
+        if image.image_id in boxes
+    ]
+    cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
+    summary = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total).summary
+    return {**summary, "without_answer": len(references) - len(evaluated)}
 
 
 def reference_boxes(
@@ -212,9 +278,11 @@ def run_measure(
 ) -> JsonObject:
     """Measure a version again on the reference images it has now (the function the scheduler calls).
 
-    The version predicts on the images in the evaluation (some left it since it was made, some came), the
-    measure is worked out as in the training and kept next to the card, and the answers of those images are
-    refreshed so that the errors view agrees with the numbers. No label, suggestion or threshold changes.
+    The images in the evaluation (some left it since it was made, some came) are cut to the frozen subset of
+    the measure before the version predicts (``choose_reference``), so the worker predicts only the images
+    that are measured; the measure is worked out as in the training and kept next to the card, and the
+    answers of those images are refreshed so that the errors view, which shows the same images, agrees with
+    the numbers. No label, suggestion or threshold changes.
 
     Args:
         images: the image store.
@@ -235,11 +303,8 @@ def run_measure(
     classes = [str(name) for name in card["classes"]]
     weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
     entries = open_entries(labels, project_id, annotation_type)
-    targets = [
-        image_id
-        for image_id, entry in entries.items()
-        if entry is not None and entry.in_evaluation and entry.reference is not None
-    ]
+    subset = choose_reference(labels, project_id, annotation_type, entries)
+    targets = subset.ids
     inputs: JsonObject = {
         "classes": classes,
         "weights": str(weights),
@@ -272,7 +337,7 @@ def run_measure(
     groups = {} if found_groups is None else found_groups.by_image
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
     measured = measure_reference(
-        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold
+        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold, subset
     )
     likely = card.get("levels", {}).get("likely_from")
     fresh = answers_from(
