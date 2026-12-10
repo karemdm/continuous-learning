@@ -8,6 +8,12 @@ training (an engine that accumulates gradients accumulates twice as many batches
 step stay the same), writes a ``batch_reduced`` warning and gives the same images again. A step that does not
 fit with one image still fails.
 
+A step can also fit only just: the allocator reaches the cap, frees its whole cache and tries again
+(``num_alloc_retries``), many times a step, and the training runs several times slower for many epochs before
+a larger image finally raises the error. ``Batches`` halves the batch, keeping the loss of the step, when
+``EDGE_STEPS`` steps in a row needed such a retry; one retry alone (the first step after a validation, say) is
+the cache making room and changes nothing.
+
 Like every worker module it runs as a script in the ML Python; it imports torch only for a CUDA device.
 """
 
@@ -19,6 +25,7 @@ from typing import Any
 MARGIN_BYTES = 256 * 1024 * 1024  # left out of the cap for the CUDA context and the rest of the system
 MIN_FRACTION = 0.05
 WARNING = "batch_reduced"
+EDGE_STEPS = 2  # steps in a row that needed a retry of the allocator before the batch is halved
 
 
 def is_cuda(device: str) -> bool:
@@ -67,6 +74,23 @@ def is_out_of_memory(error: BaseException) -> bool:
     return type(error).__name__ == "OutOfMemoryError" or "out of memory" in str(error).lower()
 
 
+def retries(device: str) -> int:
+    """Count the allocations that had to free the CUDA cache and try again, since the process started.
+
+    Args:
+        device: ``cpu``, ``mps``, ``cuda`` or ``cuda:N``.
+
+    Returns:
+        ``num_alloc_retries`` of the device; 0 for a device that is not CUDA.
+    """
+    if not is_cuda(device):
+        return 0
+    torch = importlib.import_module("torch")
+    index = torch.device(device).index
+    index = torch.cuda.current_device() if index is None else index
+    return int(torch.cuda.memory_stats(index).get("num_alloc_retries", 0))
+
+
 def release(device: str) -> None:
     """Give back the memory of a step that failed: collect its tensors and empty the CUDA cache.
 
@@ -94,6 +118,7 @@ class Batches:
         self.done = 0
         self.current = 0
         self.count = 0
+        self.edge = 0  # the steps in a row that needed a retry of the allocator
 
     def of(self, order: Sequence[Any]) -> Iterator[Sequence[Any]]:
         """Give the rows of each batch of an epoch; after a step that did not fit, the same rows again, fewer.
@@ -130,6 +155,9 @@ class Batches:
     def run(self, train: Callable[..., float], session: Any, *batch: Any, engine: Any = None) -> list[float]:
         """Run a training step; when it does not fit, halve the batch so its rows come again, fewer at a time.
 
+        When ``EDGE_STEPS`` steps in a row fit only after a retry of the allocator, the batch is halved for
+        the next steps and the loss of this one is kept.
+
         Args:
             train: the step.
             session: the protocol session, for the warning.
@@ -143,32 +171,41 @@ class Batches:
             RuntimeError: the error of the step when it is not about memory, or when one image does not fit.
             MemoryError: the same, for the memory of the system.
         """
+        start = retries(self.device)
         try:
-            return [float(train(*batch))]
+            loss = float(train(*batch))
         except (RuntimeError, MemoryError) as error:
             if self.size == 1 or not is_out_of_memory(error):
                 raise
+        else:
+            self.edge = self.edge + 1 if retries(self.device) > start else 0
+            if self.edge >= EDGE_STEPS and self.size > 1:
+                self.halve(engine, session, again=False)
+            return [loss]
         # outside the except block, so the frames of the failed step and their tensors can be collected
         self.halve(engine, session)
         return []
 
-    def halve(self, engine: Any = None, session: Any = None) -> None:
-        """Halve the batch (of the images it really had) for the rest of the training and say so.
+    def halve(self, engine: Any = None, session: Any = None, again: bool = True) -> None:
+        """Halve the batch for the rest of the training and say so.
 
         Args:
             engine: the engine; its ``accumulate``, when it has one, grows as the batch shrinks.
             session: the protocol session, for the ``batch_reduced`` warning.
+            again: the step did not fit, so its rows come again and the half is of the images it really had;
+                false after steps that fit only just: the half is of the batch size and nothing comes again.
         """
         release(self.device)
         before = self.size
-        self.size = max(1, min(self.size, self.current or self.size) // 2)
-        self.again = True
+        base = min(self.size, self.current or self.size) if again else self.size
+        self.size = max(1, base // 2)
+        self.again = again
+        self.edge = 0
         if engine is not None and hasattr(engine, "accumulate"):
             engine.accumulate = max(1, engine.accumulate * before // self.size)
         if session is not None:
-            message = (
-                f"a batch did not fit the memory of {self.device}: {self.size} images per batch from now on"
-            )
+            told = "did not fit" if again else "filled"
+            message = f"a batch {told} the memory of {self.device}: {self.size} images per batch from now on"
             session.warning(WARNING, message, {"batch_size": self.size, "asked": self.asked})
 
     def progress(self, epoch: int, epochs: int) -> tuple[int, int]:
