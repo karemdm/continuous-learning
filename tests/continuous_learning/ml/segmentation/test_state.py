@@ -17,11 +17,14 @@ from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
+from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.segmentation import measure as segment_measure
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
+from continuous_learning.ml.segmentation.region_baseline import position_prior, write_prior
 from continuous_learning.ml.versions.versions import read_order
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -226,3 +229,37 @@ def test_the_choice_of_a_version_never_downloads_the_weights_it_lost(tmp_path):
     family = Families().get("sem-memory-dense")
     with pytest.raises(WeightsConsentRequired):
         segment_state.version_choice(tmp_path, family, dense_card(), "cpu")
+
+
+def baseline_reading(kit: SegmentKit, folder: Path) -> segment_measure.Reading:
+    """Read the reference of the kit with the files of a position prior in ``folder``."""
+    return segment_measure.Reading(
+        kit.labels,
+        kit.project_dir,
+        kit.pid,
+        SEGMENTATION,
+        kit.images.load(kit.pid),
+        folder,
+        kit.class_ids,
+        dict.fromkeys(kit.class_ids, 0.5),
+        0.5,
+    )
+
+
+def test_the_baseline_writes_the_prior_only_for_the_images_it_measures(kit, tmp_path, monkeypatch):
+    monkeypatch.setattr(segment_measure, "SUBSET_CAP", 5)
+    held = kit.add_reference(12)
+    entries = open_entries(kit.labels, kit.pid, SEGMENTATION)
+    lines = [
+        {"w": 80, "h": 60, "objects": [{"kind": "polygon", "class": kit.class_ids[1], "points": TRIANGLE}]}
+    ]
+    now = baseline_reading(kit, tmp_path / "now")
+    found = segment_state.measure_baseline(now, "region_probs", lines, entries, {})
+    chosen = segment_measure.choose_reference(now, entries)
+    assert {path.stem for path in now.folder.glob("*.npz")} == set(chosen.ids) and len(chosen.ids) == 5
+    every = baseline_reading(kit, tmp_path / "every")  # as it was: a prior for every reference image
+    write_prior(every.folder, held, kit.class_ids, position_prior(lines, kit.class_ids))
+    before = segment_measure.measure_reference(every, "region_probs", entries, {}, 0.0)
+    assert found is not None and found.summary == before.summary and found.images == before.images
+    assert found.summary["subset"] == {"total": 12, "used": 5, "cap": 5}
+    assert segment_state.measure_baseline(now, "instance_masks", lines, entries, {}) is None

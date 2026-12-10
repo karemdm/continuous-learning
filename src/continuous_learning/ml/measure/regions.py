@@ -23,7 +23,7 @@ It is the semantic counterpart of ``ml/measure/masks.py`` and keeps the rules of
   count): with fewer in any class the measure says ``not_enough_data`` and gives no mIoU; the classes that
   have enough keep their IoU and Dice.
 - A large reference is capped to the frozen, stratified evaluation subset (``SUBSET_CAP``,
-  ``evaluation_subset``).
+  ``evaluation_subset``), or measured on the subset a job chose before it predicted (``chosen_from``).
 - For the views, ``images`` lists every image with its ``iou`` (the mean IoU of the classes it has or the
   model answered, over its own pixels) and, per class, its true positive, false positive and false
   negative pixels, worst first; ``agreement_map`` gives the pixels of the overlay of the answer over the
@@ -46,7 +46,7 @@ from continuous_learning.ml.measure.boxes import (
     SOURCES,
     SUBSET_CAP,
     bootstrap_weights,
-    evaluation_subset,
+    measured_images,
 )
 from continuous_learning.ml.measure.masks import MaskIndex
 from continuous_learning.ml.measure.measure import (
@@ -300,6 +300,7 @@ def measure_regions(
     cap: int | None = SUBSET_CAP,
     resamples: int = RESAMPLES,
     seed: int = SEED,
+    chosen_from: int | None = None,
 ) -> RegionMeasure:
     """Measure the class maps of a semantic segmentation model against the reference class maps.
 
@@ -310,9 +311,11 @@ def measure_regions(
             evaluation, in order; only that image is in memory).
         classes: the class names; a class map holds the position of a name, or ``BACKGROUND``.
         source: where the reference comes from (``reference``, ``check_set`` or ``cross_validation``).
-        cap: the most images evaluated (``SUBSET_CAP`` on CPU, None for no cap).
+        cap: the most images evaluated (``SUBSET_CAP``, the cap of every measure; None for no cap).
         resamples: bootstrap resamples.
         seed: the seed of the subset and of the resampling.
+        chosen_from: None picks the subset here; otherwise ``index`` is a subset ``choose_subset`` chose among
+            that many reference images before they were predicted (see ``measured_images``).
 
     Returns:
         A ``RegionMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, subset, ...}``: ``n`` is
@@ -328,7 +331,7 @@ def measure_regions(
     """
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}")
-    used = evaluation_subset(index, cap, seed)
+    used, subset = measured_images(index, cap, seed, chosen_from)
     size = len(classes) + 1
     matrices = list(stream(used, load, size))
     counts = np.stack(matrices) if matrices else np.zeros((0, size, size), dtype=np.int64)
@@ -352,7 +355,7 @@ def measure_regions(
         "n": {"images": len(used), "pixels": int(pixels.sum())},
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not pixels.sum() else MEASURED,
-        "subset": {"total": len(index), "used": len(used), "cap": cap},
+        "subset": subset,
         "classes": rows,
     }
     if not pixels.sum():

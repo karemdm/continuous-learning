@@ -20,6 +20,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
+from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
 from continuous_learning.ml.versions.versions import read_answers
@@ -107,12 +108,22 @@ def kit(tmp_path, make_image):
         made.scheduler.shutdown()
 
 
-def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit):
+asked: list[list[str]] = []  # the images each Measure again asked the worker for (``spy_on_predicted``)
+
+
+def spy_on_predicted(job_id, family, variant, device, operation, params, component, inputs):
+    asked.append([str(item["id"]) for item in inputs["predict"]])
+    return REAL_WORKER_SPEC(job_id, family, variant, device, operation, params, component, inputs)
+
+
+def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit, monkeypatch):
     found = kit.populate(teach=6, references=12, unlabelled=2)
     kit.scheduler.wait(kit.train().id, WAIT)
     before = list_cards(kit.project_dir)[0]["measure"]
     for image_id in found["references"][:3]:  # labelled since: they leave the reference
         kit.labels.set_boxes(kit.pid, image_id, kit.boxes(0), 0)
+    asked.clear()
+    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
     job = detect_measure.submit_measure(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
     )
@@ -125,6 +136,36 @@ def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card
     on_disk = json.loads((version_dir(kit.project_dir, 1) / "card.json").read_text(encoding="utf-8"))
     assert on_disk["measure"]["n"]["images"] == 12  # the card of the day it was made stays
     assert set(read_answers(kit.project_dir, 1)) >= set(found["references"]) | set(found["unlabelled"])
+    assert [sorted(ids) for ids in asked] == [sorted(found["references"][3:])]  # fewer than the cap: all
+    assert after["measure"]["subset"] == {"total": 9, "used": 9, "cap": 300}
+
+
+def test_measuring_again_a_large_reference_predicts_only_the_images_it_measures(kit, monkeypatch):
+    monkeypatch.setattr(detect_measure, "SUBSET_CAP", 5)
+    found = kit.populate(teach=6, references=12, unlabelled=0)
+    learned = kit.scheduler.wait(kit.train().id, WAIT)  # it predicts the 12 and measures 5 of them
+    assert learned.state == "done", (learned.error_code, learned.error_params)
+    before = list_cards(kit.project_dir)[0]["measure"]
+    entries = open_entries(kit.labels, kit.pid, "detection")
+    chosen = detect_measure.choose_reference(kit.labels, kit.pid, "detection", entries)
+    backwards = dict(reversed(list(entries.items())))
+    assert set(detect_measure.choose_reference(kit.labels, kit.pid, "detection", backwards).ids) == set(
+        chosen.ids
+    )
+    asked.clear()
+    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
+    job = detect_measure.submit_measure(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
+    )
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert asked == [chosen.ids] and len(chosen.ids) == 5 and set(chosen.ids) <= set(found["references"])
+    assert done.result["measure"] == before  # the same images, the same numbers, the same record
+    assert before["subset"] == {"total": 12, "used": 5, "cap": 5} and before["without_answer"] == 0
+    shown, _ = detect_measure.reference_boxes(
+        kit.labels, kit.pid, "detection", read_answers(kit.project_dir, 1) or {}, {}
+    )
+    assert [image.image_id for image in shown] == chosen.ids  # the errors view shows the images measured
 
 
 handed: list[object] = []  # the components given to the worker by ``spy_on_worker_spec``

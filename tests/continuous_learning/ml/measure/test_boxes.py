@@ -1,5 +1,7 @@
 """Tests of the detection measure: hand-worked numbers, intervals, the floor, the subset, the error data."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,7 @@ from continuous_learning.ml.measure.boxes import (
     CHECK_SET,
     SMALL_CLASS,
     SUBSET_CAP,
+    choose_subset,
     evaluation_subset,
     measure_boxes,
     precision_recall_curve,
@@ -117,6 +120,25 @@ def test_the_measure_is_made_on_the_capped_subset():
     summary = measure_boxes(images, cap=20, resamples=50).summary
     assert summary["n"]["images"] == 20 and summary["subset"] == {"total": 40, "used": 20, "cap": 20}
     assert measure_boxes(images, cap=None, resamples=50).summary["n"]["images"] == 40
+
+
+def test_a_subset_chosen_before_predicting_gives_the_same_measure():
+    """Measure again chooses first and predicts the chosen images alone: same images, numbers and record."""
+    images = two_classes(found_a=12, refs_a=30, groups=True)
+    before = measure_boxes(images, cap=15, resamples=100)
+    unpredicted = [replace(image, predictions=[]) for image in images]
+    chosen = choose_subset(unpredicted, 15)
+    assert (chosen.total, chosen.cap) == (40, 15) and chosen.ids == [
+        image.image_id for image in evaluation_subset(images, 15)
+    ]
+    predicted = [image for image in images if image.image_id in chosen.ids]
+    after = measure_boxes(predicted, cap=15, resamples=100, chosen_from=chosen.total)
+    assert {row["class"]: "ap50" in row for row in after.summary["classes"]} == {"a": True, "b": False}
+    assert after.summary == before.summary and after.images == before.images
+    assert after.summary["subset"] == {"total": 40, "used": 15, "cap": 15}
+    unanswered = measure_boxes(predicted[1:], cap=15, resamples=100, chosen_from=chosen.total)
+    assert unanswered.summary["subset"] == {"total": 40, "used": 14, "cap": 15}  # not chosen again
+    assert choose_subset(unpredicted[:10], 15).ids == [image.image_id for image in images[:10]]
 
 
 def test_the_errors_of_each_image():

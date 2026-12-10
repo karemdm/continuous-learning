@@ -149,9 +149,11 @@ A detector is measured on the reference boxes (`ml/measure/boxes.py`, NumPy only
   corrected.
 - The **precision-recall curve** at IoU 0.5 (101 recall points, the precision envelope) is kept on the card, counted on
   the complete images, with the saved threshold marked by the screen.
-- A large reference is measured on the **frozen, stratified subset** of at most 300 images (on CPU): the images are
+- A large reference is always measured on the **frozen, stratified subset** of at most 300 images: the images are
   picked by a hash of their id, so the same reference gives the same subset in any order, and every class keeps its
-  share (a rare class keeps at least one image). The measure says how many images it was capped from.
+  share (a rare class keeps at least one image). The measure says how many images it was capped from (`subset`:
+  `total`, `used`, `cap`). A training picks the subset among the reference images it answered; Measure again picks it
+  among the reference images before the version predicts, and predicts only those ([Measure again](#measure-again)).
 - n is always given as images and boxes, with the reference as the source.
 - For the "false positives and misses" view the measure also gives, for every image, its matches (with IoU),
   the predictions without a reference box and the reference boxes without a prediction, at IoU 0.5 and the score
@@ -211,6 +213,21 @@ pixels) and, for regions, the class map it predicted for each measured image (on
 .../models/{n}/measure/images` pages the worst images, and `GET .../models/{n}/measure/images/{image_id}/overlay`
 gives a PNG with the codes of `agreement_map`, worked out against the reference of the moment it is asked for; both
 are read only.
+
+#### Measure again
+
+**Measure again** (`POST .../models/{n}/measure`, the job `ml_measure`) measures a version of boxes, polygons or masks
+on the reference images still in the evaluation now; the new measure replaces the one shown (the card keeps its own).
+It predicts only to measure, so it first chooses the images it will measure: on a large reference, the same frozen,
+stratified subset of at most 300 images (`choose_subset`), worked out from the ids and the reference classes alone.
+The worker is asked for those images only and the job's progress counts them; the measure takes them as they are,
+without choosing again, and records the same `subset` as a training would (`total` the reference images, `used`,
+`cap`). A training predicts every image nobody labelled anyway, for its suggestions, and picks the subset among the
+images it answered: the two choices are the same images unless the worker could not read a reference image. Then
+Measure again keeps that image in `total` and, when it falls in the subset, counts it in `without_answer` (a training
+leaves it out of `total` and picks its subset among the others). A job that resumes after a restart chooses the same
+images, so it keeps the files it had written. For boxes, the answers of the measured images are refreshed, and the
+errors view, which makes the same pick, shows those images.
 
 ### 2.4 Comparing two versions
 
@@ -291,9 +308,9 @@ versions, which must be the same (`models_not_comparable`, reason `different_out
 | Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |
 | Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold, share of right answers among Likely normal and Likely abnormal ([anomaly.md](anomaly.md)) | score distribution of normal vs defective, the threshold on it |
 
-Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference. A large reference is capped for
-expensive functionalities (detection and segmentation on CPU): a frozen, stratified evaluation subset of at most
-300 images, so a measure never costs hours.
+Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference. A large reference of detection or segmentation is
+always capped to a frozen, stratified evaluation subset of at most 300 images, and Measure again predicts only the
+images of that subset ([Measure again](#measure-again)).
 
 ## 4. Leakage rules
 

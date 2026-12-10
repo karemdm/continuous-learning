@@ -12,8 +12,9 @@ IoU is the one of the pixels (``ml/segmentation/mask_matching.py``):
 - The floor is ``FLOOR_PER_CLASS`` reference masks per class: with fewer in any class the measure says
   ``not_enough_data`` and gives no mAP; the classes at or above it keep their numbers.
 - A large reference is capped to the frozen, stratified evaluation subset of ``measure_boxes``
-  (``SUBSET_CAP`` images, picked by a hash of the id). The images are **streamed**: the index (ids, classes,
-  group) is all that is held, and the masks of one image are read by ``load`` when its turn comes.
+  (``SUBSET_CAP`` images, picked by a hash of the id), or measured on the subset a job chose before it
+  predicted (``chosen_from``). The images are **streamed**: the index (ids, classes, group) is all that is
+  held, and the masks of one image are read by ``load`` when its turn comes.
 - For the view of the worst images each image gets the mean over its reference masks of the best IoU with a
   prediction of the class that passes the score threshold (``iou``; 0 for a missed object), its matches at IoU
   0.5, its false positives and its misses; ``images`` lists the images from the worst.
@@ -37,7 +38,7 @@ from continuous_learning.ml.measure.boxes import (
     SUBSET_CAP,
     bootstrap_weights,
     counts_at,
-    evaluation_subset,
+    measured_images,
     precision_recall_curve,
     recall_precision,
     resampled_ap,
@@ -174,6 +175,7 @@ def measure_instance_masks(
     resamples: int = RESAMPLES,
     seed: int = SEED,
     max_detections: int = MAX_DETECTIONS,
+    chosen_from: int | None = None,
 ) -> MaskMeasure:
     """Measure the predictions of an instance segmentation model against the reference masks.
 
@@ -184,10 +186,12 @@ def measure_instance_masks(
             the evaluation, in order; only that image is in memory).
         source: where the reference comes from (``reference``, ``check_set`` or ``cross_validation``).
         score_threshold: the score from which a prediction counts for recall, precision and the views.
-        cap: the most images evaluated (``SUBSET_CAP`` on CPU, None for no cap).
+        cap: the most images evaluated (``SUBSET_CAP``, the cap of every measure; None for no cap).
         resamples: bootstrap resamples.
         seed: the seed of the subset and of the resampling.
         max_detections: the most predictions kept per image and class.
+        chosen_from: None picks the subset here; otherwise ``index`` is a subset ``choose_subset`` chose among
+            that many reference images before they were predicted (see ``measured_images``).
 
     Returns:
         A ``MaskMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, subset, ...}`` as in
@@ -201,7 +205,7 @@ def measure_instance_masks(
     """
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}")
-    used = evaluation_subset(index, cap, seed)
+    used, subset = measured_images(index, cap, seed, chosen_from)
     found = match_masks(stream(used, load), max_detections, score_threshold=score_threshold)
     summary = summarize(found.classes)
     sizes = {row.label: (row.images, row.instances) for row in summary.classes}
@@ -215,7 +219,7 @@ def measure_instance_masks(
         "n": {"images": len(used), "instances": total},
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not total else MEASURED,
-        "subset": {"total": len(index), "used": len(used), "cap": cap},
+        "subset": subset,
         "classes": rows,
     }
     if not total:
