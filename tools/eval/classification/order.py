@@ -10,8 +10,10 @@ compares five ways of choosing the next ``ROUND`` images to label:
 - **entropy**: the highest entropy of the softmax of the scores at ``TEMPERATURE`` first (random before the
   first model).
 - **k-center**: farthest-first traversal from the labelled images, with or without a model.
-- **mix**: the shipped order, ``ranking.most_useful_order`` (k-center before the first model, then Don't know
-  and low margins spread in blocks).
+- **mix**: the shipped order, ``ranking.most_useful_order`` as ``learn.useful_order`` calls it (k-center
+  before the first model, then Don't know and low margins spread in blocks, picked among the next ``POOL``
+  of the ranking in the first rounds and the next ``BLOCK`` from the third, with ``AT_RANDOM`` images of each
+  block drawn at random by ``ranking.draws_of``).
 
 Protocol per seed: a random group-aware reference (``TEST_SHARE`` of the near-duplicate groups) that is never
 chosen from; every arm starts with no label and labels ``ROUND`` images per round (the true class is the
@@ -40,7 +42,7 @@ import numpy as np
 
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import LIKELY, Model
-from continuous_learning.ml.embeddings.ranking import most_useful_order, spread_order
+from continuous_learning.ml.embeddings.ranking import draws_of, most_useful_order, pool_of, spread_order
 from tools.eval.classification.data import EvalData, load_project, split_groups, write_table
 
 SEEDS = (0, 1, 2, 3, 4)
@@ -149,6 +151,7 @@ def choose(
     labeled: list[int],
     candidates: np.ndarray,
     rng: np.random.Generator,
+    round_number: int = 1,
 ) -> list[int]:
     """Pick the next images to label with one arm.
 
@@ -159,6 +162,7 @@ def choose(
         labeled: the labelled rows.
         candidates: the rows nobody labelled yet (outside the reference).
         rng: the random draws of this run.
+        round_number: the number of the current model (its version), as the app gives it to the order.
 
     Returns:
         Up to ``ROUND`` rows.
@@ -177,7 +181,14 @@ def choose(
     else:
         groups = [data.groups[int(row)] for row in candidates]
         order = most_useful_order(
-            vectors, data.vectors[labeled], predictions.margin, predictions.level, groups, limit=ROUND
+            vectors,
+            data.vectors[labeled],
+            predictions.margin,
+            predictions.level,
+            groups,
+            pool=pool_of(round_number),
+            limit=ROUND,
+            draws=draws_of([data.ids[int(row)] for row in candidates]),
         ).rows
     return [int(candidates[row]) for row in order[:ROUND]]
 
@@ -218,13 +229,15 @@ def run(data: EvalData, arm: str, seed: int) -> Run:
     curve: list[float] = []
     counts: list[int] = []
     model: Model | None = None
+    versions = 0
     for _ in range(budget_of(data, len(pool)) // ROUND):
-        picks = choose(arm, data, model, labeled, pool[~taken[pool]], rng)
+        picks = choose(arm, data, model, labeled, pool[~taken[pool]], rng, versions)
         labeled.extend(picks)
         taken[picks] = True
         model = fit_or_none(data, labeled)
         answer = np.full(len(test), -1)
         if model is not None:
+            versions += 1
             predictions = model.predict(data.vectors[test])
             answer = np.array([position[model.classes[int(index)]] for index in predictions.top])
         curve.append(macro_f1(truth[test], answer, len(names)))

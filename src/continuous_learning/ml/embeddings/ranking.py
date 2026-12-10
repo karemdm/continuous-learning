@@ -14,6 +14,12 @@ a model exists, the margin and level of its suggestions:
   that ranking, so one block never spends its labels on near-copies or on one confusable pair; an image whose
   near-duplicate group already has an image in the block waits for a later block. After ``SPREAD_LIMIT``
   images the rest follows the ranking alone.
+- **Drawn at random** (classification, ``draws``): the last ``AT_RANDOM`` images of each block are not
+  picked by usefulness but drawn at random, in the order of a hash of their id (``draws_of``), so the order
+  is the same every time. Labelling only the hard images biases the examples the threshold of Likely is
+  calibrated on (``heads.margin_calibration``) until no answer is Likely any more; the images drawn at
+  random keep a sample of every kind of image among the labels, so a person who follows the order still
+  sees Likely answers. They carry the reason ``variety``.
 
 **Strategy by round.** The first ``EXPLORE_ROUNDS`` rounds (a round is one learning) *explore*: blocks are
 picked from the wide ``POOL`` so the labels cover the look of the dataset.
@@ -22,7 +28,7 @@ covered and the labels go where the model hesitates: it *refines*, with a pool a
 block is the next ``BLOCK`` images of the uncertainty ranking and only their order inside it follows spread.
 
 Each image gets a reason in words, never a number: ``unsure`` (a low margin), ``looks_new`` (Don't know) or
-``variety`` (picked for coverage); a Likely image after the spread part has none.
+``variety`` (picked for coverage, or drawn at random); a Likely image after the spread part has none.
 
 The constants were chosen by an offline replay on real images against a random order
 (``tools/eval/classification/order.py``,
@@ -32,6 +38,7 @@ Images kept to measure are never passed here: the caller leaves them out, so the
 does not depend on them (the blind rule).
 """
 
+import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -43,6 +50,9 @@ BLOCK = 10  # images picked together for spread (the size of a round of labels)
 POOL = 30  # candidates a block is picked from, in the uncertainty ranking
 SPREAD_LIMIT = 500  # images ordered with spread; the rest follows the ranking alone
 CHUNK = 1024  # rows of a similarity matrix computed at a time
+AT_RANDOM = 2  # images of each block drawn at random when the caller gives ``draws`` (see docs)
+DRAW_PREFIX = "most-useful-order:"  # hashed with the id, so the draw is independent of any other hash of it
+DRAW_BYTES = 6  # 48 bits: exact in a float64, so every draw is below 1
 
 EXPLORE_ROUNDS = 2  # rounds that explore; from the next one the order refines
 EXPLORE = "explore"
@@ -89,6 +99,23 @@ def pool_of(round_number: int) -> int:
         ``POOL`` while exploring, ``BLOCK`` (the next images of the ranking) while refining.
     """
     return POOL if strategy_of(round_number) == EXPLORE else BLOCK
+
+
+def draws_of(ids: Sequence[str]) -> np.ndarray:
+    """Give each image a fixed random number, the order in which it is drawn at random.
+
+    Args:
+        ids: the image ids.
+
+    Returns:
+        ``(n,)`` numbers in [0, 1) from a SHA-256 of the id, so the same image always gets the same number
+        whatever the order or the number of the images.
+    """
+    found = [
+        int.from_bytes(hashlib.sha256(f"{DRAW_PREFIX}{image_id}".encode()).digest()[:DRAW_BYTES], "big")
+        for image_id in ids
+    ]
+    return np.array(found, dtype=np.float64) / 2.0 ** (8 * DRAW_BYTES)
 
 
 def nearest_distance(vectors: np.ndarray, centres: np.ndarray, chunk: int = CHUNK) -> np.ndarray:
@@ -172,6 +199,22 @@ def reason_of(level: str) -> str | None:
     return None if level == LIKELY else UNSURE
 
 
+def next_drawn(drawn: np.ndarray, taken: np.ndarray, cursor: int) -> int:
+    """Find the next image drawn at random that is not taken yet.
+
+    Args:
+        drawn: the rows in the order they are drawn (``draws`` ascending).
+        taken: which rows are already in the order.
+        cursor: the first position of ``drawn`` that may not be taken yet.
+
+    Returns:
+        The position in ``drawn`` of that image, ``len(drawn)`` when every one is taken.
+    """
+    while cursor < len(drawn) and taken[drawn[cursor]]:
+        cursor += 1
+    return cursor
+
+
 def most_useful_order(
     vectors: np.ndarray,
     support: np.ndarray,
@@ -182,6 +225,7 @@ def most_useful_order(
     block: int = BLOCK,
     pool: int = POOL,
     limit: int = SPREAD_LIMIT,
+    draws: np.ndarray | None = None,
 ) -> Order:
     """Order the images nobody labelled, most useful first.
 
@@ -194,6 +238,8 @@ def most_useful_order(
         block: images picked together for spread.
         pool: candidates each block is picked from.
         limit: images ordered with spread; the rest follows the ranking alone.
+        draws: the fixed random number of each image (``draws_of``), or None: with it, the last
+            ``AT_RANDOM`` images of each block (at most ``block - 1``) are the next ones in its order.
 
     Returns:
         The order and the reason of each image.
@@ -204,6 +250,8 @@ def most_useful_order(
     count = len(vectors)
     if groups is not None and len(groups) != count:
         raise ValueError("one group per image")
+    if draws is not None and len(draws) != count:
+        raise ValueError("one draw per image")
     if margins is None:
         rows = spread_order(vectors, support, limit)
         return Order(rows, [VARIETY] * len(rows))
@@ -213,16 +261,20 @@ def most_useful_order(
     data = np.asarray(vectors, dtype=np.float32)
     distance = nearest_distance(data, np.asarray(support, dtype=np.float32))
     names = list(groups) if groups is not None else [str(row) for row in range(count)]
+    drawn = np.argsort(draws, kind="stable") if draws is not None else np.zeros(0, dtype=int)
+    at_random = min(AT_RANDOM, block - 1) if draws is not None else 0
     taken = np.zeros(count, dtype=bool)
     picked: list[int] = []
+    random_rows: set[int] = set()
     cursor = 0  # the first position of ``ranking`` that may not be taken yet
+    draw_cursor = 0  # the same in ``drawn``
     while len(picked) < min(limit, count):
         while taken[ranking[cursor]]:
             cursor += 1
         window = [int(row) for row in ranking[cursor:] if not taken[row]][:pool]
         in_block: set[str] = set()
         chosen = 0
-        while chosen < block and len(picked) < min(limit, count):
+        while chosen < block - at_random and len(picked) < min(limit, count):
             free = [row for row in window if not taken[row] and names[row] not in in_block]
             if not free:
                 free = [row for row in window if not taken[row]]
@@ -234,8 +286,18 @@ def most_useful_order(
             in_block.add(names[row])
             distance = np.minimum(distance, 1.0 - data @ data[row])
             chosen += 1
+        for _ in range(at_random):
+            draw_cursor = next_drawn(drawn, taken, draw_cursor)
+            if draw_cursor == count or len(picked) >= min(limit, count):
+                break
+            row = int(drawn[draw_cursor])
+            picked.append(row)
+            taken[row] = True
+            random_rows.add(row)
+            distance = np.minimum(distance, 1.0 - data @ data[row])
     rest = [int(row) for row in ranking if not taken[row]]
     reasons: list[str | None] = [
-        reason_of(levels[row]) if levels[row] != LIKELY else VARIETY for row in picked
+        reason_of(levels[row]) if levels[row] != LIKELY and row not in random_rows else VARIETY
+        for row in picked
     ] + [reason_of(levels[row]) for row in rest]
     return Order(np.array(picked + rest, dtype=int), reasons)

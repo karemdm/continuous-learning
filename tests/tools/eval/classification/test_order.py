@@ -7,6 +7,7 @@ import sys
 import numpy as np
 
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.learning import learn
 from tools.eval.classification import data as eval_data
 from tools.eval.classification import order as eval_order
 
@@ -62,6 +63,23 @@ def test_choose_never_returns_a_labelled_row():
     for arm in eval_order.ARMS:
         picks = eval_order.choose(arm, found, model, [0, 1, 30, 31, 60, 61, 90, 91], candidates, rng)
         assert len(picks) == len(set(picks)) == 10 and set(picks) <= set(candidates.tolist())
+
+
+def test_the_mix_replays_the_order_the_learning_keeps():
+    found = data()
+    labeled = [0, 1, 30, 31, 60, 61, 90, 91]
+    model = eval_order.fit_or_none(found, labeled)
+    candidates = np.array([row for row in range(len(found.truth)) if row not in labeled])
+    targets = found.vectors[candidates]
+    ids = [found.ids[int(row)] for row in candidates]
+    for round_number in (1, 3):
+        picks = eval_order.choose(
+            "mix", found, model, labeled, candidates, np.random.default_rng(0), round_number
+        )
+        kept = learn.useful_order(
+            ids, targets, found.vectors[labeled], model.predict(targets), {}, {}, round_number
+        )
+        assert [found.ids[row] for row in picks] == [image for image, _ in kept[:10]]
 
 
 def test_labels_to_reach_interpolates_between_rounds():

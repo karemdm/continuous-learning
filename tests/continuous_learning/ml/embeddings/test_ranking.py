@@ -3,13 +3,16 @@ import pytest
 
 from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, UNCERTAIN
 from continuous_learning.ml.embeddings.ranking import (
+    AT_RANDOM,
     EXPLORE,
     LOOKS_NEW,
     REFINE,
     UNSURE,
     VARIETY,
+    draws_of,
     most_useful_order,
     nearest_distance,
+    next_drawn,
     pool_of,
     reason_of,
     spread_order,
@@ -112,6 +115,8 @@ def test_lengths_must_match():
         most_useful_order(vectors, vectors[:0], np.zeros(4))
     with pytest.raises(ValueError, match="margin"):
         most_useful_order(vectors, vectors[:0], np.zeros(3), [UNCERTAIN] * 4)
+    with pytest.raises(ValueError, match="draw"):
+        most_useful_order(vectors, vectors[:0], np.zeros(4), [UNCERTAIN] * 4, draws=np.zeros(3))
 
 
 def test_a_pool_smaller_than_a_block_still_orders_every_image():
@@ -136,3 +141,48 @@ def test_golden_order_of_the_rounds():
     assert second.rows[:10].tolist() == [0, 24, 8, 1, 12, 14, 28, 2, 11, 3]  # spread over the wide pool
     assert third.rows[:10].tolist() == [0, 8, 1, 2, 7, 3, 9, 4, 5, 6]  # the ten most uncertain
     assert sorted(third.rows[:10].tolist()) == list(range(10))
+
+
+def test_the_draws_are_fixed_by_the_id_alone_and_below_one():
+    ids = [f"{number:016x}" for number in range(200)]
+    draws = draws_of(ids)
+    assert draws.shape == (200,) and ((draws >= 0) & (draws < 1)).all()
+    assert draws_of(ids[::-1]).tolist() == draws[::-1].tolist()  # the same image, the same draw
+    assert draws_of(ids[:3]).tolist() == draws[:3].tolist()  # whatever the other images are
+    assert len(set(draws.tolist())) == 200
+    assert 0.3 < float(draws.mean()) < 0.7  # spread over [0, 1), not tied to the id order
+    assert draws_of([]).shape == (0,)
+
+
+def test_the_next_drawn_image_skips_the_ones_taken():
+    taken = np.array([True, False, True, False])
+    drawn = np.array([2, 0, 3, 1])
+    assert next_drawn(drawn, taken, 0) == 2
+    assert next_drawn(drawn, taken, 3) == 3
+    assert next_drawn(drawn, np.ones(4, dtype=bool), 0) == 4
+
+
+def test_the_last_images_of_each_block_are_drawn_at_random_in_the_order_of_the_draws():
+    vectors = clusters()
+    margins = np.linspace(0.0, 1.0, 100)  # the lowest margins are the first rows
+    levels = [UNCERTAIN] * 50 + [LIKELY] * 50
+    draws = np.linspace(1.0, 0.0, 100, endpoint=False)  # the last rows are drawn first
+    plain = most_useful_order(vectors, vectors[:0], margins, levels, pool=10)
+    mixed = most_useful_order(vectors, vectors[:0], margins, levels, pool=10, draws=draws)
+    useful = 10 - AT_RANDOM
+    assert mixed.rows[:useful].tolist() == plain.rows[:useful].tolist()  # the same useful images first
+    assert mixed.rows[useful:10].tolist() == [99, 98]  # then the first draws, wherever they rank
+    assert mixed.reasons[:useful] == [UNSURE] * useful and mixed.reasons[useful:10] == [VARIETY] * 2
+    assert mixed.rows[18:20].tolist() == [97, 96]  # the next block draws the next ones
+    assert sorted(mixed.rows.tolist()) == list(range(100))
+
+
+def test_a_drawn_image_already_taken_is_skipped_and_a_block_keeps_one_useful_image():
+    vectors = clusters(per_cluster=3, count=2)
+    margins = np.arange(6.0)
+    draws = np.array([0.0, 0.1, 0.9, 0.8, 0.7, 0.6])  # the two most useful images are also drawn first
+    order = most_useful_order(vectors, vectors[:0], margins, [UNCERTAIN] * 6, block=4, pool=2, draws=draws)
+    assert order.rows[:4].tolist() in ([0, 1, 5, 4], [1, 0, 5, 4])
+    tiny = most_useful_order(vectors, vectors[:0], margins, [UNCERTAIN] * 6, block=1, pool=1, draws=draws)
+    assert tiny.rows.tolist() == list(range(6))  # a block of one stays useful: nothing is drawn
+    assert most_useful_order(vectors, vectors[:0], draws=draws).reasons == [VARIETY] * 6  # cold start
