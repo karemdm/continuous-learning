@@ -11,15 +11,18 @@ import { hasText, t } from "../shell/i18n.js";
 const BOXES = "ui.boxes.";
 const DRAW = "ui.draw.";
 const SHAPES = "ui.shapes.";
+/** The hints outside `ui.boxes.*` that say "box" for a type of boxes: each has its text of shapes under `ui.shapes.`. */
+const HINTS = new Set(["ui.label.progress.hint", "ui.picker.count_hint", "ui.review.segment_hint.labeled", "ui.status.hint.in_progress", "ui.status.empty.in_progress", "ui.labelerrors.hint", "ui.evaluate.errors.kind.extra"]);
 
 /**
  * Give the key a segmentation type reads instead of a key of boxes.
  * @param {string} key - a text key, for example `ui.boxes.delete`.
  * @returns {string} `ui.shapes.delete` (or `ui.shapes.draw.peek` for `ui.draw.peek`) when that text (or its
- *   plural forms) exists, else the key itself.
+ *   plural forms) exists, else the key itself; a key of `HINTS` gives
+ *   `ui.shapes.` and the rest (`ui.shapes.picker.count_hint`).
  */
 export function shapeKey(key) {
-  const tail = key.startsWith(BOXES) ? key.slice(BOXES.length) : key.startsWith(DRAW) ? key.slice("ui.".length) : null;
+  const tail = key.startsWith(BOXES) ? key.slice(BOXES.length) : key.startsWith(DRAW) || HINTS.has(key) ? key.slice("ui.".length) : null;
   if (tail === null) {
     return key;
   }

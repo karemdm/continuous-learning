@@ -63,13 +63,15 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
  * @param {boolean} [options.ordering=false] - draw the menu Order in "To label" and "Suggestions to review".
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
+ *   segmentation type); it words the hints of the tab Labeled and of the states.
  * @param {Function} [options.onLearn] - called when the person presses "Go to Learn" (under "Suggestions to review"
  *   while no model has learned); the link is not drawn without it.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null }) {
-  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn });
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, words = t }) {
+  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, words });
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
   s.segments.addEventListener("keydown", (event) => onSegmentKey(s, event));
@@ -266,7 +268,7 @@ function segmentButton(s, segment) {
       tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
       "aria-disabled": disabled ? "true" : null,
       "aria-describedby": disabled ? "review-learn-first" : null,
-      title: disabled ? null : segment === "labeled" ? t("ui.review.segment_hint.labeled") : null,
+      title: disabled ? null : segment === "labeled" ? s.words("ui.review.segment_hint.labeled") : null,
       "data-segment": segment,
       onclick: () => (disabled ? null : change(s, { segment, level: segment === "review" ? s.state.level : null, status: null })),
     },
@@ -368,7 +370,7 @@ function statusChip(s, status) {
       class: `chip chip-status ${status === null ? "is-all" : `is-${status}`}`,
       "aria-pressed": String(s.state.status === status),
       "aria-label": value === null ? word : `${word}, ${t("ui.picker.images", { count: value })}`,
-      title: status === null ? null : t(`ui.status.hint.${status}`),
+      title: status === null ? null : s.words(`ui.status.hint.${status}`),
       "data-status": status ?? "all",
       onclick: () => chooseStatus(s, status, word, value),
     },

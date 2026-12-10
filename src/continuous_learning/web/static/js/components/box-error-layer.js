@@ -37,9 +37,11 @@ function drawnErrors(row) {
  * @param {string} options.base - the path of the type of the project (`/api/projects/<id>/types/<type>`).
  * @param {Function} options.imageId - gives the id of the image on screen, or null.
  * @param {Function} options.onChange - called when the layer or its summary changed.
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
+ *   segmentation type).
  * @returns {Object} `button` (the toggle), `summary` (the line of counts), `setModel`, `refresh`, `setPeek`, `setZoom`.
  */
-export function createErrorLayer({ host, base, imageId, onChange }) {
+export function createErrorLayer({ host, base, imageId, onChange, words = t }) {
   const surface = el("div", { class: "er-surface" });
   host.append(surface);
   const label = el("span");
@@ -70,7 +72,7 @@ export function createErrorLayer({ host, base, imageId, onChange }) {
     ]));
     const parts = countParts(row?.counts);
     summary.hidden = !on || row === null;
-    summary.textContent = parts.length === 0 ? t("ui.labelerrors.none") : parts.map((part) => `${t(`ui.evaluate.errors.kind.${part.kind}`)} ${part.count}`).join(", ");
+    summary.textContent = parts.length === 0 ? t("ui.labelerrors.none") : parts.map((part) => `${words(`ui.evaluate.errors.kind.${part.kind}`)} ${part.count}`).join(", ");
     onChange();
   }
 
@@ -109,7 +111,7 @@ export function createErrorLayer({ host, base, imageId, onChange }) {
     model = number;
     button.hidden = number === null;
     label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
-    button.title = t("ui.labelerrors.hint", { model: number ?? "" });
+    button.title = words("ui.labelerrors.hint", { model: number ?? "" });
     button.setAttribute("aria-label", button.title);
     refresh();
   }
