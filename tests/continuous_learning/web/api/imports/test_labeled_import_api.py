@@ -215,6 +215,9 @@ def test_csv_preview_errors(client, pid, table, tmp_path):
     empty = tmp_path / "empty.csv"
     empty.write_text("", encoding="utf-8")
     assert csv_preview(client, pid, empty).json()["code"] == "table_not_readable"
+    garbage = tmp_path / "garbage.csv"
+    garbage.write_bytes(bytes(range(32)) * 4)
+    assert csv_preview(client, pid, garbage).json()["code"] == "csv_not_text"
 
 
 def test_csv_apply_imports_labels_and_reports_the_missing_rows(client, pid, table):

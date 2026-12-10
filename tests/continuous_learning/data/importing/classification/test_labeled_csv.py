@@ -2,6 +2,7 @@ import pytest
 
 from continuous_learning.core.errors_data import (
     ColumnMissing,
+    CsvNotText,
     FileNotFound,
     FileNotReadable,
     TableNotReadable,
@@ -162,16 +163,27 @@ def test_a_csv_with_one_column_cannot_be_read(photos):
     assert caught.value.params == {"columns": "pics", "count": 1}
 
 
-def test_an_empty_or_non_utf8_file_is_not_a_table(photos):
+def test_an_empty_file_is_not_a_table(photos):
     with pytest.raises(TableNotReadable):
         read_header(write_csv(photos / "empty.csv", ""))
     with pytest.raises(TableNotReadable):
         read_header(write_csv(photos / "blank.csv", "\n\n"))
-    latin = write_csv(photos / "latin.csv", "file,classe\nx,Irregulár\n", "cp1252")
     with pytest.raises(TableNotReadable):
-        scan_csv(latin, "file", "classe")
-    late = write_csv(photos / "late.csv", "file,class\n" + "x,y\n" * 3 + "z,\xe9\n", "latin-1")
-    with pytest.raises(TableNotReadable):
-        scan_csv(late, None, None)
-    with pytest.raises(TableNotReadable):
-        read_header(latin.with_name("missing-file.csv"))
+        read_header(photos / "missing-file.csv")
+
+
+def test_an_excel_csv_in_windows_1252_is_read_with_its_accents(photos):
+    text = "arquivo;classe\npics/0.jpg;círculo\npics/1.jpg;Irregulár\n"
+    scan = scan_csv(write_csv(photos / "excel.csv", text, "cp1252"), None, None)
+    assert scan.header.delimiter == ";"
+    assert [item.name for item in scan.scan.candidates] == ["0.jpg", "1.jpg"]
+    assert scan.scan.keys == ["círculo", "Irregulár"]
+    late = write_csv(photos / "late.csv", "file,class\n" + "x,y\n" * 3 + "pics/2.jpg,é\n", "latin-1")
+    assert scan_csv(late, None, None).scan.keys == ["é"]
+
+
+def test_a_file_that_is_not_text_is_refused_with_its_own_error(photos):
+    garbage = photos / "garbage.csv"
+    garbage.write_bytes(bytes(range(0, 32)) * 4 + b"\x81\x8d")
+    with pytest.raises(CsvNotText):
+        scan_csv(garbage, None, None)
