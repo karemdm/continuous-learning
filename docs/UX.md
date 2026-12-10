@@ -204,9 +204,9 @@ way, labeled images out of the images a person can label, that is all the images
 description, dates, and **Edit name and description**), **Annotation types** (two parts: **In this project**, a table with
 classes, labeled and a bar, and apart, under **Types you can add**, a quiet list of dashed rows with a short hint and
 **Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
-added, the ones that arrive later are not listed), **Classes** and, last, the
+added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes** and, last, the
 **Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**
-below). Nothing on these pages is a card inside a card.
+below). Nothing on these pages is a card inside a card. Annotation types, Classes and the danger zone appear together, once the page has read what the types need, so nothing moves under the pointer after it is shown.
 
 **Deleting** a project, a task or a job always opens a confirmation that first reads what goes and writes it as a
 short list: the images (with their files, thumbnails and embeddings), the labels, the reference labels kept to

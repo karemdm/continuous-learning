@@ -118,18 +118,27 @@ export async function showProject(root, id, section) {
    * the types and the tasks.
    * @returns {Promise<void>} resolves when the summary is drawn.
    */
-  function draw() {
+  async function draw() {
     fillHeader(root, project, section);
-    if (section === "settings") {
-      const panel = q("#class-panel");
-      panel.hidden = false;
-      mountClassPanel(panel, project, () => showSummary());
-      if (readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
-        window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
-        focusClassField();
-      }
+    if (section !== "settings") {
+      return showSummary();
     }
-    return showSummary();
+    const panel = q("#class-panel");
+    const first = panel.hidden;
+    if (first) {
+      q("#project-danger").hidden = true;  // the sections below the types wait for them, so nothing moves under the pointer
+    }
+    await showSummary();  // draws Annotation types, which sit above the classes
+    if (!root.isConnected) {
+      return;  // the person already went elsewhere
+    }
+    q("#project-danger").hidden = false;
+    panel.hidden = false;
+    mountClassPanel(panel, project, () => showSummary());
+    if (first && readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
+      window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
+      focusClassField();
+    }
   }
 
   setCurrentProject(project);
