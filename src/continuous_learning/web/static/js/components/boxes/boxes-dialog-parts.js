@@ -93,6 +93,7 @@ const REASON_TEXT = {
   box_shape: "ui.boximport.reason.box_shape",
   box_crowd: "ui.boximport.reason.box_crowd",
   box_invalid: "ui.boximport.reason.box_invalid",
+  box_unreadable: "ui.boximport.reason.box_unreadable",
   box_degenerate: "ui.boximport.reason.box_degenerate",
   box_outside: "ui.boximport.reason.box_outside",
   shape_kind: "ui.shapeimport.reason.shape_kind",
@@ -200,6 +201,25 @@ export function ambiguousList(data) {
   return [
     el("p", { class: "report-note", role: "status", text: t("ui.boximport.ambiguous_note", { count: data.ambiguous_count }) }),
     details(t("ui.boximport.ambiguous_open", { count: data.ambiguous_count }), items),
+  ];
+}
+
+/**
+ * List the label files of a YOLO folder that cannot be read (their images are imported with no box).
+ * @param {Object} data - the preview.
+ * @returns {HTMLElement[]} nothing, or a note and a closed `<details>` with the file names.
+ */
+export function unreadableList(data) {
+  if (!data.unreadable_count) {
+    return [];
+  }
+  const items = data.unreadable.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name })));
+  if (data.unreadable_count > data.unreadable.length) {
+    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.unreadable_count - data.unreadable.length }) }));
+  }
+  return [
+    el("p", { class: "report-note", role: "status", text: t("ui.boximport.unreadable_note", { count: data.unreadable_count }) }),
+    details(t("ui.boximport.unreadable_open", { count: data.unreadable_count }), items),
   ];
 }
 

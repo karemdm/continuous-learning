@@ -12,7 +12,8 @@ refusal of a degenerate box are done when the import is applied, with the size t
 
 A box a reader cannot use is not an error of the import but a refused box, counted with its reason:
 ``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
-(not four numbers, a class that is not a number). ``box_outside`` and ``box_degenerate`` (a side of zero)
+(not four numbers, a class that is not a number), ``box_unreadable`` (a YOLO label file that is not text: all
+of it is refused, and its name is in ``unreadable``). ``box_outside`` and ``box_degenerate`` (a side of zero)
 are counted by the preview; a box under one pixel comes at apply time.
 
 An image with no box is read as it is (an empty YOLO label file, a COCO image with no annotation, a CVAT image
@@ -35,6 +36,7 @@ FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT)
 SHAPE = "box_shape"
 CROWD = "box_crowd"
 INVALID = "box_invalid"
+UNREADABLE = "box_unreadable"
 
 Size = tuple[int, int]
 
@@ -82,6 +84,8 @@ class BoxScan:
             (so none was taken); the person picks the folder in the "image folder" field.
         orphans: label files of a YOLO folder that have no image next to them (the images are elsewhere).
         polygons: lines of a YOLO folder that are polygons (a YOLO-seg label file), read or not.
+        unreadable: the label files of a YOLO folder that are not text or too large (name relative to the
+            folder); their images are imported with no box, counted as refused (``box_unreadable``).
     """
 
     format: str
@@ -93,6 +97,7 @@ class BoxScan:
     ambiguous: list[str] = field(default_factory=list)
     orphans: int = 0
     polygons: int = 0
+    unreadable: list[str] = field(default_factory=list)
 
 
 def image_size(path: Path) -> Size | None:

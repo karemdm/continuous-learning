@@ -13,6 +13,7 @@ const BOX_REASON = {
   box_shape: "ui.boximport.report.reason.box_shape",
   box_crowd: "ui.boximport.report.reason.box_crowd",
   box_invalid: "ui.boximport.report.reason.box_invalid",
+  box_unreadable: "ui.boximport.report.reason.box_unreadable",
   box_degenerate: "ui.boximport.report.reason.box_degenerate",
   box_outside: "ui.boximport.report.reason.box_outside",
   shape_kind: "ui.shapeimport.report.reason.shape_kind",

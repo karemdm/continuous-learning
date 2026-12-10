@@ -213,3 +213,12 @@ def test_a_second_import_while_one_is_queued_is_refused_and_a_bad_body_changes_n
         json={"path": str(coco), "choices": [], "per_class": 0},
     )
     assert purpose.status_code == 422
+
+
+def test_a_label_file_that_is_not_text_is_named_in_the_preview_and_the_rest_is_previewed(
+    client, pid, yolo_seg
+):
+    (yolo_seg / "a.txt").write_bytes(b"\xff\xfe\x00bad")
+    data = preview(client, pid, yolo_seg, format="yolo").json()
+    assert data["unreadable"] == ["a.txt"] and data["unreadable_count"] == 1
+    assert data["images"] == 2 and data["refused"]["box_unreadable"] == 1

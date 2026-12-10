@@ -82,6 +82,8 @@ class BoxPreviewOut(BaseModel):
     ambiguous_count: int = 0
     orphans: int = 0
     polygons: int = 0
+    unreadable: list[str] = Field(default_factory=list)
+    unreadable_count: int = 0
 
 
 class BoxTarget(Strict):
@@ -159,6 +161,8 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         ambiguous_count=preview.ambiguous_count,
         orphans=preview.orphans,
         polygons=preview.polygons,
+        unreadable=preview.unreadable,
+        unreadable_count=preview.unreadable_count,
     )
 
 

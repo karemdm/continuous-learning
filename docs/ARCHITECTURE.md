@@ -705,7 +705,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   `images_folder` and, when exactly one image has the file name, anywhere under those folders; never outside them.
   Coordinates are converted with the size the app shows for the image (header only, EXIF orientation applied), then
   clamped when applied; a box with no area or entirely outside is refused (`box_degenerate`, `box_outside`), a polygon or
-  mask `box_shape`, a COCO crowd `box_crowd`, a malformed one `box_invalid`. None of them stops the import: they are
+  mask `box_shape`, a COCO crowd `box_crowd`, a malformed one `box_invalid`, a YOLO label file that is not text (or too large) `box_unreadable` (its image is imported with no box and the preview names the file in `unreadable`). None of them stops the import: they are
   counted by reason and the first 200 are listed with their image.
 - **`complete`.** The option `all_listed` (body field, on by default; in the preview "These files list every object in
   each image") says that the files are exhaustive, as COCO, YOLO and CVAT annotations are by convention. When it is on,

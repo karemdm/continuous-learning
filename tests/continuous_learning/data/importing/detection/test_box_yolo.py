@@ -1,6 +1,5 @@
 import pytest
 
-from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection import box_yolo
 from continuous_learning.data.importing.detection.box_scan import RawBox
 from continuous_learning.data.importing.detection.box_yolo import (
@@ -129,19 +128,25 @@ def test_a_names_file_is_read_from_a_yaml(tmp_path, make_image):
     assert scan_yolo(tmp_path).images[0].boxes[0].name == "Free"
 
 
-def test_a_label_file_that_is_not_text_is_not_readable(tmp_path, make_image):
-    make_image(tmp_path / "a.jpg", seed=1, size=SIZE)
+def test_a_label_file_that_is_not_text_is_named_and_its_image_has_no_box(tmp_path, make_image):
+    (tmp_path / "labels").mkdir()
+    for name in ("a", "b"):
+        make_image(tmp_path / f"{name}.jpg", seed=1, size=SIZE)
     (tmp_path / "a.txt").write_bytes(b"\xff\xfe\x00bad")
-    with pytest.raises(BoxFileNotReadable):
-        scan_yolo(tmp_path)
+    (tmp_path / "b.txt").write_text("0 0.5 0.5 0.5 0.5\n", encoding="utf-8")
+    scan = scan_yolo(tmp_path)
+    assert scan.unreadable == ["a.txt"]
+    by_name = {entry.candidate.name: entry for entry in scan.images}
+    assert (by_name["a.jpg"].boxes, by_name["a.jpg"].refused) == ([], ["box_unreadable"])
+    assert len(by_name["b.jpg"].boxes) == 1 and not by_name["b.jpg"].refused
 
 
-def test_a_label_file_that_is_too_large_is_refused(tmp_path, make_image, monkeypatch):
+def test_a_label_file_that_is_too_large_is_named_too(tmp_path, make_image, monkeypatch):
+    (tmp_path / "labels").mkdir()
     make_image(tmp_path / "a.jpg", seed=1, size=SIZE)
     (tmp_path / "a.txt").write_text("0 0.5 0.5 0.5 0.5\n", encoding="utf-8")
     monkeypatch.setattr(box_yolo, "LABEL_MAX", 3)
-    with pytest.raises(BoxFileNotReadable):
-        scan_yolo(tmp_path)
+    assert scan_yolo(tmp_path).unreadable == ["a.txt"]
 
 
 def test_label_files_with_no_image_next_to_them_are_counted(tmp_path):
