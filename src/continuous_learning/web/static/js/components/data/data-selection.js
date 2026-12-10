@@ -62,6 +62,9 @@ async function removeImages(s, ids, failure) {
     const answer = await api(`/api/projects/${s.project.id}/images`, { method: "DELETE", body: { ids }, quiet: true });
     s.grid.removeIds(answer.removed);
     s.taskPanel.reload();
+    readReview(s);  // the chips To label / To review / Labeled count the images that are left
+    s.referenceBar.reload();  // a removed image leaves the images kept to measure
+    s.learn.refresh();
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
     showToast(t("ui.data.remove.done", { count: answer.removed.length }), { kind: "ok" });
     return undefined;
@@ -86,6 +89,7 @@ function confirmRemove(s) {
     { class: "form" },
     el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }),
     el("p", { class: "muted", text: t("ui.data.remove.keep") }),
+    el("p", { text: t("ui.data.remove.labels") }),
     failure,
   );
   openDialog({

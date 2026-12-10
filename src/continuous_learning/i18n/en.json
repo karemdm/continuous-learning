@@ -386,6 +386,7 @@
   "ui.data.remove.body.one": "The image will leave the project \"{name}\".",
   "ui.data.remove.body.other": "{count} images will leave the project \"{name}\".",
   "ui.data.remove.keep": "The files stay in the workspace store, so nothing is deleted from disk and other projects that use the same images keep them.",
+  "ui.data.remove.labels": "Any label these images have in this project is deleted with them. This cannot be undone.",
   "ui.data.remove.confirm": "Remove from project",
   "ui.data.remove.done.one": "{count} image removed from the project.",
   "ui.data.remove.done.other": "{count} images removed from the project.",
