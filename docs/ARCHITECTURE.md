@@ -14,8 +14,8 @@ default port **8095** (tests use 8096), workspace `~/.continuous-learning`.
 
 ## 1. Principles
 
-1. **Memory + head, not retraining.** Frozen backbone, cached embeddings, a head that refits in milliseconds to
-   seconds. Fine-tuning is optional.
+1. **Memory + head, not retraining.** Frozen backbone, cached embeddings, a head that refits fast enough to
+   update on every label. Fine-tuning is optional.
 2. **Any machine.** GPU first (CUDA, MPS where available), CPU also supported. The server chooses the device (cuda > mps > cpu)
    **per job** and recorded in the job and model card, never in the project config.
 3. **Light core.** The server never imports torch. Heavy work runs in subprocess workers.
@@ -992,7 +992,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
 | `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | no (`interrupted`, manual resume) |
 | `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | no (`interrupted`) |
-| `export_onnx` | backbone + head to ONNX | cpu | normal | yes |
+| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head) or a region version with a dense head (`sem-memory-dense`) | cpu | normal | yes |
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
@@ -1475,7 +1475,7 @@ Short rationales behind the choices that shape the architecture.
 
 | Choice | Why |
 |---|---|
-| Memory + head instead of retraining | With a frozen backbone and cached embeddings, a refit costs milliseconds to seconds, nothing is forgotten (all data kept) and suggestions can update on every label |
+| Memory + head instead of retraining | With a frozen backbone and cached embeddings, a refit is fast, nothing is forgotten (all data kept) and suggestions can update on every label |
 | Head recomputed from scratch on each update | With small n a refit is cheap; subtracting from `XᵀX` accumulates error and class weights change globally when counts change, which breaks incremental sums. Revisit only if `bench` shows it is slow |
 | One primary metric per annotation type, fixed in advance | No metric shopping; McNemar only confirms |
 | Check set random, stratified by class and group, labelled blind | Selection by centroids or by active learning is not an i.i.d. sample, and anchoring on suggestions biases labels; the bootstrap by group stops near-duplicates from narrowing intervals |

@@ -1,0 +1,1 @@
+- The docs now match the code: the family tables, the components list, the install extras and the ONNX export (which versions export) agree with the manifests, `docs/RESEARCH.md` says for every network its purpose, what was implemented and what was left out and why, and no document names a machine or gives a duration of computation.

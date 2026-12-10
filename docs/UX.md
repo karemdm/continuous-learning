@@ -1102,7 +1102,7 @@ boxes**. The run card has no epochs: it names its steps (Reading the images, Fin
 version) with Cancel, and once the version exists one line says what it learned and measured ("Model m1 (family):
 learned from 71 boxes in 30 images. Measured on 60 images kept to measure: mAP50 0.41 (0.30 to 0.52).") or "Not measured: no
 images kept to measure" with **Reserve some** (Data). In Versions the card of a detection version shows mAP50, mAP50-95,
-recall and precision, each with its interval and n in images and boxes; it has no ONNX export.
+recall and precision, each with its interval and n in images and boxes; a fine-tuned detector has an ONNX export, a version of a family that finds by example does not.
 
 ### 4.3 Review (suggestions)
 

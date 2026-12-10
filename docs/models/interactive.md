@@ -4,7 +4,7 @@ Click or box to mask, while labelling. It is a tool, not an annotation type: it 
 person accepts each mask), never model versions, so it has no verdict.
 
 The image encoder runs once per image and its embedding is cached (`cache/sam/`, key = image id + family + variant);
-each click or box runs only the prompt encoder and mask decoder (tens of ms on CPU [Estimate]). The `decode` step
+each click or box runs only the prompt encoder and mask decoder (light enough for a CPU [Estimate]). The `decode` step
 runs in a warm worker in `serve` mode while the annotation view is open.
 
 ## Click-to-segment (`int-sam21`)
