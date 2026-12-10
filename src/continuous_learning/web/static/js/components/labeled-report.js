@@ -14,6 +14,8 @@ const BOX_REASON = {
   box_crowd: "ui.boximport.report.reason.box_crowd",
   box_invalid: "ui.boximport.report.reason.box_invalid",
   box_unreadable: "ui.boximport.report.reason.box_unreadable",
+  box_category_unknown: "ui.boximport.report.reason.box_category_unknown",
+  box_image_unlisted: "ui.boximport.report.reason.box_image_unlisted",
   box_degenerate: "ui.boximport.report.reason.box_degenerate",
   box_outside: "ui.boximport.report.reason.box_outside",
   shape_kind: "ui.shapeimport.report.reason.shape_kind",
@@ -209,7 +211,7 @@ export function labelDetails(labels) {
   const refused = refusedTotal(labels);
   if (refused > 0) {
     const items = labels.refused_items.map((item) =>
-      el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.image }), el("span", { text: t(BOX_REASON[item.reason] ?? BOX_REASON.box_invalid) })),
+      el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.image || "—" }), el("span", { text: t(BOX_REASON[item.reason] ?? BOX_REASON.box_invalid) })),
     );
     if (labels.refused_omitted > 0) {
       items.push(el("li", { class: "muted", text: t("ui.boximport.report.refused_more", { count: labels.refused_omitted }) }));

@@ -25,7 +25,10 @@ def test_a_line_is_a_box_a_box_with_confidence_a_polygon_or_wrong():
     names = ["Crack", "Free"]
     assert parse_line("1 0.5 0.5 0.2 0.4", names) == RawBox("Free", (0.4, 0.3, 0.2, 0.4))
     assert parse_line("0 0.5 0.5 0.2 0.4 0.93", names) == RawBox("Crack", (0.4, 0.3, 0.2, 0.4))
-    assert parse_line("5 0.5 0.5 0.2 0.4", names).name == "5"  # no name for the number: the number
+    assert (
+        parse_line("5 0.5 0.5 0.2 0.4", names) == "box_category_unknown"
+    )  # no class is made from the number
+    assert parse_line("5 0.5 0.5 0.2 0.4", []).name == "5"  # no names at all: the number is the name
     assert parse_line("0 0.1 0.1 0.9 0.1 0.9 0.9 0.1 0.9", names) == "box_shape"
     for line in (
         "0 0.5 0.5 0.2",

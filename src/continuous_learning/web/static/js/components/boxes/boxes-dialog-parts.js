@@ -94,6 +94,8 @@ const REASON_TEXT = {
   box_crowd: "ui.boximport.reason.box_crowd",
   box_invalid: "ui.boximport.reason.box_invalid",
   box_unreadable: "ui.boximport.reason.box_unreadable",
+  box_category_unknown: "ui.boximport.reason.box_category_unknown",
+  box_image_unlisted: "ui.boximport.reason.box_image_unlisted",
   box_degenerate: "ui.boximport.reason.box_degenerate",
   box_outside: "ui.boximport.reason.box_outside",
   shape_kind: "ui.shapeimport.reason.shape_kind",

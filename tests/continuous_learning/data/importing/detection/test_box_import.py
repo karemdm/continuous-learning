@@ -13,6 +13,7 @@ from continuous_learning.data.importing.classification.labeled_names import EXIS
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice, resolve_choices
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import (
+    build_box_preview,
     scan_boxes,
 )
 from continuous_learning.data.importing.detection.box_scan import BoxScan, ImageBoxes, RawBox
@@ -128,6 +129,21 @@ def test_a_refused_box_is_listed_under_the_name_the_file_gave(stack, pid, tmp_pa
     )
     result = run(stack, pid, scan, new_choices(), purpose="teach_all")
     assert {item["image"] for item in result.result["labels"]["refused_items"]} == {"Two.jpg"}
+
+
+def test_boxes_of_an_unlisted_image_are_in_the_preview_and_the_report(stack, pid, tmp_path, make_image):
+    one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
+    scan = BoxScan(
+        "coco",
+        [ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [RawBox("Crack", (0.1, 0.1, 0.3, 0.3))])],
+        unlisted_boxes=2,
+    )
+    classes = stack[0].get(pid).classes_of(DETECTION)
+    assert build_box_preview(scan, classes).refused == {"box_image_unlisted": 2}
+    result = run(stack, pid, scan, [ClassChoice("Crack", NEW)], purpose="teach_all")
+    labels = result.result["labels"]
+    assert labels["refused"] == {"box_image_unlisted": 2}
+    assert labels["refused_items"] == [{"image": "", "reason": "box_image_unlisted"}] * 2
 
 
 def test_a_bad_request_creates_nothing(stack, pid, yolo):

@@ -12,9 +12,12 @@ refusal of a degenerate box are done when the import is applied, with the size t
 
 A box a reader cannot use is not an error of the import but a refused box, counted with its reason:
 ``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
-(not four numbers, a class that is not a number), ``box_unreadable`` (a YOLO label file that is not text: all
-of it is refused, and its name is in ``unreadable``). ``box_outside`` and ``box_degenerate`` (a side of zero)
-are counted by the preview; a box under one pixel comes at apply time.
+(not four numbers, a class that is not a number), ``box_unreadable`` (a YOLO label file that is not
+text: all of it is refused, and its name is in ``unreadable``), ``box_category_unknown`` (a class id the
+source declares no name for, when it declares names at all: the box is left out, no class is made from the
+number) and ``box_image_unlisted`` (a COCO annotation of an image the file does not list; counted in
+``unlisted_boxes``). ``box_outside`` and ``box_degenerate`` (a side of zero) are counted by the preview; a
+box under one pixel comes at apply time.
 
 An image with no box is read as it is (an empty YOLO label file, a COCO image with no annotation, a CVAT image
 with no shape): whether it is marked complete is the choice of the import (``all_listed``), not of the reader.
@@ -37,6 +40,8 @@ SHAPE = "box_shape"
 CROWD = "box_crowd"
 INVALID = "box_invalid"
 UNREADABLE = "box_unreadable"
+UNKNOWN_CATEGORY = "box_category_unknown"
+UNLISTED_IMAGE = "box_image_unlisted"
 
 Size = tuple[int, int]
 
@@ -86,6 +91,7 @@ class BoxScan:
         polygons: lines of a YOLO folder that are polygons (a YOLO-seg label file), read or not.
         unreadable: the label files of a YOLO folder that are not text or too large (name relative to the
             folder); their images are imported with no box, counted as refused (``box_unreadable``).
+        unlisted_boxes: annotations of a COCO file that name an image the file does not list (left out).
     """
 
     format: str
@@ -98,6 +104,7 @@ class BoxScan:
     orphans: int = 0
     polygons: int = 0
     unreadable: list[str] = field(default_factory=list)
+    unlisted_boxes: int = 0
 
 
 def image_size(path: Path) -> Size | None:
