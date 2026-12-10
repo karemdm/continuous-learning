@@ -53,6 +53,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     ModelNotFound,
 )
+from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -363,6 +364,7 @@ def measure_version(run: DetectRun) -> None:
     run.answers = answers_from(run.nms, choice, run.threshold, run.number, job)
     run.rechecked = answers_from(run.to_recheck, choice, run.threshold, run.number, job)
     run.log.write(step=MEASURING)
+    announce(run.context, MEASURE)
     run.measured = measure_reference(
         run.labels,
         run.project_id,
@@ -384,6 +386,7 @@ def write_version(run: DetectRun) -> JsonObject:
         The result of the job.
     """
     run.log.write(step=WRITING)
+    announce(run.context, WRITE)
     run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FOLDER
     shutil.move(str(run.out / WEIGHTS_FOLDER), str(run.target))
     run.files = sorted(path for path in run.target.rglob("*") if path.is_file())
@@ -396,6 +399,7 @@ def write_version(run: DetectRun) -> JsonObject:
     card = detect_card(run)
     write_card(run.project_dir, run.number, card, list(run.by_image))
     if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one
+        announce(run.context, SUGGEST)
         pairs = iter(run.answers.items())
         run.labels.suggest_boxes_many(run.project_id, pairs, annotation_type=run.annotation_type)
         again = iter(run.rechecked.items())

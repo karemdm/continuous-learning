@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -323,6 +324,7 @@ def measure_version(run: SegmentRun) -> None:
         run.live,
     )
     run.log.write(step=MEASURING)
+    announce(run.context, MEASURE)
     ids = (run.labels, run.project_dir, run.project_id, run.annotation_type, images.load(run.project_id))
     run.measured = measure_reference(
         MeasureReading(
@@ -363,6 +365,7 @@ def write_version(run: SegmentRun) -> JsonObject:
     """
     reading = run.reading
     run.log.write(step=WRITING)
+    announce(run.context, WRITE)
     run.target = version_dir(run.project_dir, run.number) / WEIGHTS_FOLDER
     run.files = []
     if run.source is None:

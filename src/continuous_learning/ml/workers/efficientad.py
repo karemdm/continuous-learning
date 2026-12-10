@@ -133,11 +133,12 @@ class Family:
         array: np.ndarray = _embedding.prepare(path, _efficientad.SIZE, self.mean, self.std, "bilinear")
         return array
 
-    def read(self, session: Any) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
+    def read(self, session: Any, phase: str = FIT_PHASE) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
         """Decode the images of the spec; an unreadable image is skipped.
 
         Args:
             session: the protocol session.
+            phase: what the progress calls it (``bank`` when learning, ``score`` when predicting).
 
         Returns:
             ``(images read, their float32 arrays)``.
@@ -145,7 +146,7 @@ class Family:
         read: list[dict[str, Any]] = []
         arrays: list[np.ndarray] = []
         total = len(self.images)
-        session.progress(FIT_PHASE, 0, total)
+        session.progress(phase, 0, total)
         for index, image in enumerate(self.images):
             if session.cancelled():
                 break
@@ -154,7 +155,7 @@ class Family:
                 read.append(image)
             except (OSError, ValueError, Image.DecompressionBombError) as error:
                 session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
-            session.progress(FIT_PHASE, index + 1, total)
+            session.progress(phase, index + 1, total)
         return read, arrays
 
     def penalty_images(self) -> list[np.ndarray]:
@@ -470,7 +471,7 @@ class Family:
         maps_dir = self.out_dir / "anomaly"
         maps_dir.mkdir(parents=True, exist_ok=True)
         started = time.perf_counter()
-        read, arrays = self.read(session)
+        read, arrays = self.read(session, PREDICT_PHASE)
         local, logical, vectors = self.raw_maps(arrays, networks, stats)
         heat = self.combine(local, logical, load["scale"])
         scores = (

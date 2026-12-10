@@ -8,6 +8,7 @@ from continuous_learning.core.errors_ml import (
     ModelNotCurrent,
     ModelNotPredictable,
 )
+from continuous_learning.core.phases import SUGGEST, announce
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -117,6 +118,8 @@ def run_predict(
         nms, choice, float("inf") if threshold is None else float(threshold), number, context.job_id
     )
     current = writes_suggestions(project_dir, annotation_type, number)
+    if current:
+        announce(context, SUGGEST)
     written = (
         labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
         if current

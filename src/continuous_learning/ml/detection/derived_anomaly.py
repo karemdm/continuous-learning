@@ -9,6 +9,7 @@ threshold of the derived family means the same thing as for a region model.
 
 from pathlib import Path
 
+from continuous_learning.core.phases import download_progress
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.components import Component, Variant
@@ -35,9 +36,13 @@ def anomaly_source_inputs(root: Path, source: Source, device: str, context: JobC
     weights = None
     extras: dict[str, Path] = {}
     if component is not None and variant is not None:
-        weights = ensure_weights(root, component, variant, False, context.progress, context.cancelled)
+        weights = ensure_weights(
+            root, component, variant, False, download_progress(context), context.cancelled
+        )
         for extra, extra_variant in source.parts[1:]:
-            found = ensure_weights(root, extra, extra_variant, False, context.progress, context.cancelled)
+            found = ensure_weights(
+                root, extra, extra_variant, False, download_progress(context), context.cancelled
+            )
             if found is not None:
                 extras[extra.id] = found
     median, threshold = source.scale or (0.0, 1.0)

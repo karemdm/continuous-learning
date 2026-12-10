@@ -46,6 +46,7 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
+from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -370,13 +371,13 @@ def fetch_component(run: AnomalyRun) -> bool:
             choice.component,
             choice.component_variant,
             run.consent,
-            context.progress,
+            download_progress(context),
             context.cancelled,
         )
         extra_files = {}
         for extra, extra_variant in choice.extras:
             found_file = ensure_weights(
-                run.root, extra, extra_variant, run.consent, context.progress, context.cancelled
+                run.root, extra, extra_variant, run.consent, download_progress(context), context.cancelled
             )
             if found_file is not None:
                 extra_files[extra.id] = found_file
@@ -425,6 +426,7 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
     Args:
         run: the state; it gets the images to predict, the levels, the threshold and the measure.
     """
+    announce(run.context, MEASURE)
     scores, entries = run.scores, run.entries
     run.to_predict = [
         image_id for image_id in run.todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
@@ -448,6 +450,7 @@ def make_guesses(run: AnomalyRun) -> None:
         run: the state; it gets the number, the folder of the version and the suggestions.
     """
     run.log.write(step=WRITING)
+    announce(run.context, WRITE)
     run.number = reserve_number(run.project_dir)
     run.target = version_dir(run.project_dir, run.number)
     shutil.copyfile(run.out / BANK_FILE, run.target / BANK_FILE)
@@ -503,6 +506,7 @@ def write_version(run: AnomalyRun) -> JsonObject:
             write_order(project_dir, number, ordered)
     written = 0
     if writes_suggestions(project_dir, run.annotation_type, number):
+        announce(run.context, SUGGEST)
         written = run.labels.suggest_many(
             run.project_id, iter(run.guesses), annotation_type=run.annotation_type
         )

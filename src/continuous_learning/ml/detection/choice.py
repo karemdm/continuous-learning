@@ -9,6 +9,7 @@ from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     FamilyParamsInvalid,
 )
+from continuous_learning.core.phases import download_progress
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.catalog.families import (
@@ -203,7 +204,9 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
     """
     specs: JsonObject = {}
     for component, variant in choice.parts:
-        weights = ensure_weights(root, component, variant, consent, context.progress, context.cancelled)
+        weights = ensure_weights(
+            root, component, variant, consent, download_progress(context), context.cancelled
+        )
         preprocessing = component.preprocessing
         segmenter = component.kind == SEGMENTER
         spec: JsonObject = {

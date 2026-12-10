@@ -108,7 +108,11 @@ a link; on a phone only the project name), the **annotation type switcher** (onl
 types; it replaces the old switchers of the pages), the **activity** button, the **help** button (the shortcuts) and
 the **menu** (theme System, Light or Dark; language Português or English; App settings; shortcuts). Theme and language
 are not buttons of their own. The activity button shows a spinner and a count while the queue has running or waiting
-work and lists them (what, the project, how far); it reads the queue every few seconds while the page is visible.
+work and lists them: one row per job with what it does and, when the job names it, the step it is in
+("Training the model · Predicting the images"), the project in its own column and the percentage of that step
+(none while the step has no size, as when the server measures or writes a version). The label may wrap; a job that
+names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
+page is visible.
 
 **Phones** (under 768 px): a **bottom bar** with Overview, Data, Label, Models and **More** (Evaluate, Settings, Projects
 and App settings); outside a project it shows Projects and App settings. Targets are 44 px and the page has no

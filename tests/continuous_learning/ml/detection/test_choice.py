@@ -52,6 +52,25 @@ def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, mo
     )
 
 
+def test_the_weights_of_every_component_download_in_bytes_in_the_download_phase(tmp_path, monkeypatch):
+    calls = []
+
+    def ensure(root, component, variant, consent, progress, cancelled):
+        progress(10, 100)
+        return root / variant.id
+
+    monkeypatch.setattr(detect_choice, "ensure_weights", ensure)
+
+    class Context:
+        cancelled = None
+
+        def progress(self, done, total, unit="items", phase=None):
+            calls.append((done, total, unit, phase))
+
+    detect.component_specs(tmp_path, matching_choice(), False, Context())
+    assert calls and set(calls) == {(10, 100, "bytes", "download")}
+
+
 def test_a_detector_worker_gets_its_architecture_and_the_input_size_of_its_variant(tmp_path, monkeypatch):
     family = Families().get("det-finetune-rfdetr")
     variant = next(item for item in family.variants if item["id"] == "base")

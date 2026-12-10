@@ -1006,6 +1006,21 @@ and `params`, any other exception is logged and becomes `unknown` (no traceback 
 `created`, `started`, `finished`, `result`, `error_code`, `error_params`, `device` and `eta_seconds`
 (`queue.json` files without `device` read as before).
 
+`progress` is `{done, total, unit, phase}`: `unit` is what the numbers count (`items`, `bytes`, `labels`, `steps`)
+and `phase` names the step the job is in, or is `null` when it does not say; `done` and `total` count that step
+only, so they start again at 0 when the phase changes. `JobContext.progress(done, total, unit="items",
+phase=None)` takes it. The phase is the one a worker writes in its `progress` line (the runner forwards it) or
+a step of the server itself, named in `core/phases.py`: `download` (the weights, always in `bytes`), `measure`,
+`write` and `suggest` (announced with a total of 0 while the size is unknown, so the row shows no percentage).
+The interface words each phase with `ui.activity.phase.<phase>` and shows only the kind of the job for a phase it
+does not know. The phase is stored in `queue.json` (`progress.phase`; files without it read as `null`). The
+sequence of phases of a job is not part of the API (it changes with the family and with whether the weights are
+cached), so the Activity panel shows no "step k of n". A job that ends `done` has no phase; a failed one keeps
+the phase it failed in. The ETA is per step: a step is a phase with its unit and total, and its ETA counts from the
+first report of that step (a `done` that goes back starts it again) with the rule below. Two phases that alternate
+(`masks` and `matching` on every image, `train` and `validate` once per epoch) each keep their own start, so the
+estimate stays steady and the time of the validations counts in the training's.
+
 `queue.json` is written (atomically) on every state change and, while a job runs, at most once a second for
 its progress. **Current behaviour differs from the plan above:** on start, jobs that were `queued` or `running` all become
 `failed` with the code `interrupted`; nothing is re-queued automatically, because an import must not run again behind the user's back. The
@@ -1015,7 +1030,7 @@ and are marked `interrupted` at the next start.
 
 Jobs will carry a `group` (the user action) and `label_key`, so the UI shows **one row per user action**, not
 per internal job. ETA is computed by the server when a job is read (`eta_seconds`: only after 5 s and 5% of the
-work, otherwise null; the UI rounds it to the minute and may hide it if the rate varies by more than 2x).
+work of the current phase, otherwise null; the UI rounds it to the minute and may hide it if the rate varies by more than 2x).
 Double-clicking "Learn" or "Save version" is idempotent by key `kind + support_fp`.
 
 Cancel: a `queued` job is `cancelled` at once. A `running` one is asked (cooperative): it stops at its next

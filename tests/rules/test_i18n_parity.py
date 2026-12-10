@@ -114,7 +114,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
     # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
     # ui.type.<type>.title|hint|chip, ui.next.<step>.title|text, ui.label.save.<state>,
     # ui.label.source.<source>, ui.reason.<why a project is busy>, ui.learn.level.<level of a suggestion>,
-    # ui.activity.kind.<kind of a queue job>, ui.soon.<section without a screen yet>,
+    # ui.activity.kind.<kind of a queue job>, ui.activity.phase.<its phase>,
+    # ui.soon.<section without a screen yet>,
     # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>,
     # ui.label.via.<how a label was written>, ui.review.segment.<segment of the review>,
     # ui.review.order.<order of a segment>, ui.review.reason.<reason in the most useful order>,
@@ -149,6 +150,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.reason.",
         "ui.learn.level.",
         "ui.activity.kind.",
+        "ui.activity.phase.",  # ui.activity.phase.<phase of a queue job> (shell/activity.js)
         "ui.soon.",
         "ui.boxes.done.",
         "ui.boxes.complete.pending.",  # ui.boxes.complete.pending.<shown or hidden>
@@ -206,3 +208,20 @@ def test_every_group_of_families_has_a_name_and_a_line_in_both_languages():
             assert texts.get(f"ui.models.group.{group}.name") and texts.get(
                 f"ui.models.group.{group}.when"
             ), group
+
+
+def test_every_phase_a_job_can_report_has_a_label_in_both_languages():
+    # the phases of the workers (``session.progress(<phase>, ...)``) and the steps of the server
+    # (``core/phases.py``); a phase without a label shows only the kind of the job in the Activity panel
+    workers = I18N.parent / "ml" / "workers"
+    named = set()
+    for source in workers.glob("*.py"):
+        text = source.read_text(encoding="utf-8")
+        named |= set(re.findall(r"\w*PHASE\w*\s*=\s*\"(\w+)\"", text))
+        named |= set(re.findall(r"progress\(\s*\"(\w+)\"", text))
+    named |= {"download", "measure", "write", "suggest"}
+    named -= {"clicks"}  # the interactive click-to-segment worker is not a job of the queue
+    for lang in LANGUAGES:
+        texts = load(lang)
+        missing = sorted(name for name in named if not texts.get(f"ui.activity.phase.{name}"))
+        assert not missing, f"{lang}: no Activity label for the phases {missing}"

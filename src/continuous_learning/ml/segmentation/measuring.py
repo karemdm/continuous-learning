@@ -5,6 +5,8 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelNotPredictable
+from continuous_learning.core.phases import MEASURE as MEASURE_PHASE
+from continuous_learning.core.phases import announce
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -113,6 +115,7 @@ def run_measure(
             enforce_ceiling(root, read_support(project_dir, number) or [])
         if outcome.cancelled:
             return {"cancelled": True, "model": number}
+        announce(context, MEASURE_PHASE)
         found_groups = load_groups(project_dir)
         measured = measure_reference(
             MeasureReading(

@@ -8,6 +8,8 @@ from pathlib import Path
 from continuous_learning.core.errors_ml import (
     ModelNotPredictable,
 )
+from continuous_learning.core.phases import MEASURE as MEASURE_PHASE
+from continuous_learning.core.phases import announce
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
@@ -261,6 +263,7 @@ def run_measure(
         return {"cancelled": True, "model": number}
     boxes = predicted(folder / "out", BOXES_FILE, classes, images, project_id, targets)
     shutil.rmtree(folder, ignore_errors=True)
+    announce(context, MEASURE_PHASE)
     found_groups = load_groups(project_dir)
     groups = {} if found_groups is None else found_groups.by_image
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}

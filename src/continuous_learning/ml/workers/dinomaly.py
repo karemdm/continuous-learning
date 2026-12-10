@@ -30,6 +30,7 @@ import _embedding
 import numpy as np
 import timm
 import torch
+from efficientad import PREDICT_PHASE
 from efficientad import Family as TrainedFamily
 
 DEFAULT_STEPS = 1500
@@ -294,7 +295,7 @@ class Family(TrainedFamily):  # type: ignore[misc]
         maps_dir = self.out_dir / "anomaly"
         maps_dir.mkdir(parents=True, exist_ok=True)
         started = time.perf_counter()
-        read, arrays = self.read(session)
+        read, arrays = self.read(session, PREDICT_PHASE)
         heat, vectors = self.measure(arrays, decoder)
         heat = self.scaled(heat, stored["scale"])
         scores = (

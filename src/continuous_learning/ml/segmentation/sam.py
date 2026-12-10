@@ -26,6 +26,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.phases import download_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -211,7 +212,7 @@ def run_encode(
             choice.component,
             choice.variant,
             consent,
-            lambda done, total: context.progress(done, total, "bytes"),
+            download_progress(context),
             context.cancelled,
         )
     except DownloadCancelled:
