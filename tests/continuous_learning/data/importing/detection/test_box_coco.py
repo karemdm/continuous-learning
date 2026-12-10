@@ -55,15 +55,43 @@ def test_what_is_not_a_box_is_refused_with_its_reason(folder):
             {"image_id": 1, "category_id": 1, "bbox": [0, 0, "x", 10]},
             {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10]},
             {"image_id": 1, "category_id": 1, "bbox": [0, 0, True, 10]},
-            {"image_id": 1, "category_id": 9, "bbox": [0, 0, 10, 10]},  # no such category: named by its id
+            {
+                "image_id": 1,
+                "category_id": 9,
+                "bbox": [0, 0, 10, 10],
+            },  # no such category: refused, no class is made
             {"image_id": 99, "category_id": 1, "bbox": [0, 0, 10, 10]},  # an image the file does not list
             {"image_id": [1], "category_id": [1], "bbox": [0, 0, 10, 10]},
             "junk",
         ],
     )
-    (entry,) = scan_coco(file).images
-    assert entry.refused == ["box_crowd", "box_shape", "box_invalid", "box_invalid", "box_invalid"]
-    assert [box.name for box in entry.boxes] == ["9"]
+    scan = scan_coco(file)
+    (entry,) = scan.images
+    assert entry.refused == [
+        "box_crowd",
+        "box_shape",
+        "box_invalid",
+        "box_invalid",
+        "box_invalid",
+        "box_category_unknown",
+    ]
+    assert entry.boxes == []
+    assert scan.unlisted_boxes == 2  # image 99 and the id that is not a number
+
+
+def test_a_file_with_no_categories_names_a_class_by_its_id(folder):
+    file = write_coco(
+        folder / "annotations.json",
+        [{"id": 1, "file_name": "a.jpg"}, {"id": 2, "file_name": "nothere.jpg"}],
+        [
+            {"image_id": 1, "category_id": 9, "bbox": [0, 0, 10, 10]},
+            {"image_id": 2, "category_id": 9, "bbox": [0, 0, 10, 10]},  # the image is listed but not found
+        ],
+        categories=[],
+    )
+    scan = scan_coco(file)
+    assert [box.name for box in scan.images[0].boxes] == ["9"] and scan.images[0].refused == []
+    assert scan.unlisted_boxes == 0 and scan.missing == ["nothere.jpg"]
 
 
 def test_images_that_are_not_found_are_listed_and_the_images_folder_is_used(tmp_path, make_image):

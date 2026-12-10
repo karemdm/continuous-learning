@@ -14,6 +14,8 @@ follows; more numbers is a polygon, refused as ``box_shape``, or read as the box
 asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``. A label file
 that is not text (or is too large) is not an error of the folder: its image is imported with no box, counted
 as refused (``box_unreadable``) and the file is named in ``BoxScan.unreadable``.
+When names are known, a class number past them is refused (``box_category_unknown``) instead of becoming a
+class named by the number.
 """
 
 import math
@@ -27,6 +29,7 @@ from continuous_learning.data.importing.detection.box_scan import (
     INVALID,
     SHAPE,
     UNREADABLE,
+    UNKNOWN_CATEGORY,
     YOLO,
     BoxScan,
     ImageBoxes,
@@ -192,6 +195,8 @@ def polygon_box(tokens: Sequence[str], names: Sequence[str]) -> RawBox | str:
         return INVALID
     left, top = min(values[0::2]), min(values[1::2])
     number = int(tokens[0])
+    if names and number >= len(names):
+        return UNKNOWN_CATEGORY
     name = names[number] if number < len(names) else tokens[0]
     return RawBox(name, (left, top, max(values[0::2]) - left, max(values[1::2]) - top))
 
@@ -220,6 +225,8 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
     if not all(math.isfinite(value) for value in (cx, cy, width, height)):
         return INVALID
     number = int(tokens[0])
+    if names and number >= len(names):
+        return UNKNOWN_CATEGORY
     name = names[number] if number < len(names) else tokens[0]
     return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
 

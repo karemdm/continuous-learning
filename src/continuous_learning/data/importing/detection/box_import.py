@@ -69,6 +69,7 @@ from continuous_learning.data.importing.detection.box_plan import (
     rarest,
 )
 from continuous_learning.data.importing.detection.box_scan import (
+    UNLISTED_IMAGE,
     BoxScan,
 )
 from continuous_learning.data.importing.jobs import (
@@ -125,6 +126,10 @@ def _items(
     by_image = near.by_image if near is not None else None
     chosen: dict[str, BoxItem] = {}
     first_name: dict[str, str] = {}
+    for _ in range(plan.unlisted_boxes):  # no image to name: the file lists none for these annotations
+        tally.refused[UNLISTED_IMAGE] += 1
+        if len(tally.items) < REFUSED_KEPT:
+            tally.items.append({"image": "", "reason": UNLISTED_IMAGE})
     for position in sorted(resolved):
         image_id, planned = resolved[position], plan.images[position]
         record = records[image_id]

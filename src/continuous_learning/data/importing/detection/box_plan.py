@@ -22,6 +22,7 @@ from continuous_learning.data.importing.detection.box_scan import (
     COCO,
     CVAT,
     FORMATS,
+    UNLISTED_IMAGE,
     YOLO,
     BoxScan,
     ImageBoxes,
@@ -109,6 +110,8 @@ class BoxPreview:
         polygons: lines of a YOLO folder that are polygons (0 when it has none or for another format).
         unreadable: the label files of a YOLO folder that are not text, up to ``MISSING_KEPT``.
         unreadable_count: how many.
+        unlisted_boxes: COCO annotations of an image the file does not list; they are in ``refused`` too, as
+            ``box_image_unlisted``.
     """
 
     format: str
@@ -133,6 +136,7 @@ class BoxPreview:
     polygons: int = 0
     unreadable: list[str] = field(default_factory=list)
     unreadable_count: int = 0
+    unlisted_boxes: int = 0
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,7 @@ class BoxPlan:
         seed: the seed of the draw.
         annotation_type: the annotation type the classes and labels belong to.
         all_listed: True when the files list every object of each image (the images are marked complete).
+        unlisted_boxes: COCO annotations of an image the file does not list (refused, ``box_image_unlisted``).
     """
 
     images: list[PlannedImage]
@@ -183,6 +188,7 @@ class BoxPlan:
     seed: int = 0
     annotation_type: str = DETECTION
     all_listed: bool = True
+    unlisted_boxes: int = 0
 
 
 @dataclass
@@ -413,6 +419,8 @@ def build_box_preview(
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
+    if scan.unlisted_boxes:
+        refused[UNLISTED_IMAGE] = scan.unlisted_boxes
     with_boxes = complete = clipped = 0
     keys_by_image: list[set[str]] = []
     for entry in scan.images:
@@ -476,6 +484,7 @@ def build_box_preview(
         polygons=scan.polygons,
         unreadable=scan.unreadable[:MISSING_KEPT],
         unreadable_count=len(scan.unreadable),
+        unlisted_boxes=scan.unlisted_boxes,
     )
 
 
@@ -529,6 +538,7 @@ def build_box_plan(
         per_class,
         seed,
         all_listed=all_listed,
+        unlisted_boxes=scan.unlisted_boxes,
     )
 
 
