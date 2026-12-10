@@ -1010,6 +1010,14 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
     assert "/labels/summary" in projects and ".reference?.total" in projects
 
 
+def test_settings_draws_the_classes_and_the_danger_zone_only_after_the_types():
+    # issue #1168: the Annotation types section arrived a second later and pushed the class table down
+    page = read_static("js", "pages", "project.js")
+    draw = page[page.index("async function draw()") : page.index("setCurrentProject(project);")]
+    assert draw.index("await showSummary();") < draw.index("mountClassPanel(panel, project")
+    assert 'q("#project-danger").hidden = true;' in draw and 'q("#project-danger").hidden = false;' in draw
+
+
 @needs_node
 def test_the_header_bar_says_in_one_word_what_the_setting_is_doing():
     expression = (
