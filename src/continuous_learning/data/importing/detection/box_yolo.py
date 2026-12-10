@@ -28,8 +28,8 @@ from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection.box_scan import (
     INVALID,
     SHAPE,
-    UNREADABLE,
     UNKNOWN_CATEGORY,
+    UNREADABLE,
     YOLO,
     BoxScan,
     ImageBoxes,
