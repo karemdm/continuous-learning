@@ -2,7 +2,7 @@
  * The example project: a small public dataset offered from the Projects page. The dialog shows what it is, its
  * author, source and licence; Download asks for consent (the same dialog the model weights use), downloads with a
  * progress bar that can be cancelled (closing the dialog cancels too), then makes a classification project whose
- * classes are the folders of the dataset and goes to it while its images are imported. Nothing here shows a size.
+ * classes are the folders of the dataset and goes to it while its images are imported. The consent dialog says how big the download is.
  * @module components/example-dialog
  */
 

@@ -37,6 +37,8 @@ def test_a_download_without_consent_is_refused_with_the_licence_to_ask_about(cli
     answer = download(client, consent=False)
     assert answer.status_code == 409 and answer.json()["code"] == "example_consent_required"
     assert answer.json()["params"]["licence"] == "CC BY 4.0" and answer.json()["params"]["source"]
+    params = answer.json()["params"]
+    assert params["bytes"] > 0 and params["mb"] == round(params["bytes"] / 1_000_000)
     assert client.get("/api/jobs").json()["jobs"] == []
 
 

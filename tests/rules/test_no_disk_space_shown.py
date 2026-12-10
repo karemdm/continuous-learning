@@ -16,11 +16,16 @@ def _texts(lang: str) -> dict[str, str]:
     return json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
 
 
+# The one place a size is shown: the consent dialog of a download says how big it is (#1143), so the person
+# who agrees knows what they agree to. It is the size of the download, not the space of anything kept.
+DOWNLOAD_SIZE = {"format.js", "learn-panel.js"}
+
+
 def test_the_scripts_never_format_a_size_on_disk():
     found = [
         path.name
         for path in (ROOT / "web" / "static" / "js").rglob("*.js")
-        if SIZE_CODE.search(path.read_text(encoding="utf-8"))
+        if path.name not in DOWNLOAD_SIZE and SIZE_CODE.search(path.read_text(encoding="utf-8"))
     ]
     assert not found, found
 

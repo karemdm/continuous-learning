@@ -174,12 +174,13 @@ phones): 1 **Create a project** (marked "Next step", with the large button
 **Example project** (also a button in the header of the list): a dialog with one card per example: its name,
 what it is, how many images and which classes, its author, a link to the **Source** and a link to the
 **Licence**. **Download and create project** asks first, in the same dialog the model weights use (what it is, the
-licence, the source, where it is kept, that nothing of the person's is uploaded). After the consent a dialog shows
+licence, the source, the size of the download in MB or GB, where it is kept, that nothing of the person's is uploaded).
+After the consent a dialog shows
 the percentage of the download with **Cancel download** (closing the dialog cancels too, and nothing is kept).
 The file is checked against the pinned checksum before it is used; a file that is not the expected one is deleted.
 Then the app makes a classification project whose classes are the folders of the dataset, imports the images
 with their classes like any import with classes and opens its Data page. An example that is already downloaded
-shows **Create project** and needs no new download; a name that is already taken gets a number. No size is shown.
+shows **Create project** and needs no new download; a name that is already taken gets a number. The size is shown only in the consent dialog, not on the card.
 The catalogue is `ml/examples/<id>.json` (address, `sha256`, `bytes`, `licence`, `source`, folder of the classes).
 
 **New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection, segmentation and anomaly can be chosen. Segmentation is one

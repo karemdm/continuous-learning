@@ -21,7 +21,7 @@ import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDecimal, formatNumber, formatPercent, formatSize } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
@@ -135,6 +135,9 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
     const facts = [el("li", { text: text("licence", { licence: params.licence }) })];
     if (params.source) {
       facts.push(el("li", { text: text("source", { source: params.source }) }));
+    }
+    if (params.bytes > 0) {
+      facts.push(el("li", { text: text("size", { size: formatSize(params.bytes) }) }));
     }
     facts.push(el("li", { text: text("where") }), el("li", { text: text("private") }));
     openDialog({
