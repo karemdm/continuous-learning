@@ -10,6 +10,24 @@ import { writeSetting } from "../shell/store.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /**
+ * Build the query of the summary of the labels of a scope, for some classes.
+ * @param {{task: number|null, job: number|null}|null} scope - the scope, or null for the whole project.
+ * @param {string[]} classIds - the classes the counts are of (none: every class).
+ * @param {boolean} includeHeld - count the images kept to measure too.
+ * @returns {URLSearchParams} the query of `GET .../labels/summary`.
+ */
+export function summaryQuery(scope, classIds, includeHeld) {
+  const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
+  for (const id of classIds) {
+    query.append("class_id", id);
+  }
+  if (includeHeld) {
+    query.set("include_reference", "true");
+  }
+  return query;
+}
+
+/**
  * Read the summary of the labels of a scope (job or task) or of the whole project, for some classes.
  * @param {string} base - the path of the project under its type (`typePath`).
  * @param {{task: number|null, job: number|null}|null} scope - the scope, or null for the whole project.
@@ -18,15 +36,8 @@ import { scopeQuery } from "./scope-bar.js";
  * @returns {Promise<Object|null>} the summary (`suggestions`, `status`...), or null when it could not be read.
  */
 export async function readLabelSummary(base, scope, classIds, includeHeld = false) {
-  const query = new URLSearchParams(scope ? scopeQuery(scope) : {});
-  for (const id of classIds) {
-    query.append("class_id", id);
-  }
-  if (includeHeld) {
-    query.set("include_reference", "true");
-  }
   try {
-    return await api(`${base}/labels/summary?${query}`, { quiet: true });
+    return await api(`${base}/labels/summary?${summaryQuery(scope, classIds, includeHeld)}`, { quiet: true });
   } catch (error) {
     return null;
   }

@@ -115,6 +115,15 @@ class ReferenceLabel:
         """
         return self.class_id or BOX_REFERENCE
 
+    @property
+    def classes(self) -> tuple[str, ...]:
+        """Give the classes of the objects of the reference (what the summary counts per class).
+
+        Returns:
+            Each class id once, in the order it first appears; empty for a reference with a class.
+        """
+        return tuple(dict.fromkeys(str(item.get("class")) for item in self.objects))
+
     def to_json(self) -> JsonObject:
         """Turn the reference into its JSON shape.
 
@@ -230,7 +239,8 @@ class LabelRecord:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
             number of objects, the class of the reference with whether a person has seen the image, the class
             and level of the guess of a model (the first of ``suggestions``), the boxes per class, the
-            ``complete`` mark, the classes marked absent and the classes a person rejected as its suggestion.
+            ``complete`` mark, the classes marked absent, the classes a person rejected as its suggestion and
+            the classes of the objects of the reference.
         """
         item = self.class_label
         reference = self.reference
@@ -249,6 +259,7 @@ class LabelRecord:
             self.complete,
             self.absent,
             rejected_classes(self.rejected_suggestions, None if item is None else item.class_id),
+            () if reference is None else reference.classes,
         )
 
     def block_json(self) -> JsonObject:

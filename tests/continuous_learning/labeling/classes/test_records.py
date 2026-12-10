@@ -1,6 +1,7 @@
 from continuous_learning.labeling.classes.records import (
     ClassLabel,
     LabelRecord,
+    ReferenceLabel,
     changed_guess,
     stamp_of,
     with_history,
@@ -29,3 +30,9 @@ def test_a_changed_guess_shows_the_class_and_level_of_the_new_suggestion():
         "a" * 16, suggestions=({"class": "c003", "level": "likely", "model": 2, "run": "r1"},)
     )
     assert changed_guess(record) == {"class": "c003", "level": "likely", "model": 2, "run": "r1"}
+
+
+def test_the_classes_of_a_reference_of_objects_are_each_listed_once_in_order():
+    objects = ({"class": "c004"}, {"class": "c002"}, {"class": "c004"})
+    assert ReferenceLabel("", STAMP, "measure_all", objects=objects).classes == ("c004", "c002")
+    assert ReferenceLabel("c001", STAMP, "measure_all").classes == ()

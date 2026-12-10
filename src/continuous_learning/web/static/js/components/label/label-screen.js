@@ -28,12 +28,11 @@ import {
   initReview,
   initScope,
   initView,
-  loadReview,
   loadSummary,
   loadTasks,
   restoreScope,
 } from "./label-init.js";
-import { createState, q } from "./label-state.js";
+import { createState } from "./label-state.js";
 import { registerKeys, showScreen, wireButtons, wireEvents } from "./label-wire.js";
 
 /**
@@ -52,12 +51,8 @@ export async function mountLabel(root, project, signal, scope = null) {
   if (await restoreScope(s) || signal.aborted) {
     return;
   }
-  q(s, "#label-loading").hidden = true;
-  if (!(await loadSummary(s))) {
-    return;
-  }
   initReview(s);
-  if (!(await loadReview(s))) {
+  if (!(await loadSummary(s))) {
     return;
   }
   initView(s);

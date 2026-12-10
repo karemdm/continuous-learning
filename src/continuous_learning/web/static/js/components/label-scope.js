@@ -16,6 +16,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
+import { readLabelSummary, summaryQuery } from "./review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const PAGE = 500;
@@ -108,9 +109,40 @@ export function hasLabel(image) {
  *   the summary with `total_images` and `unlabeled` counted without the images kept to measure.
  */
 export async function readProjectSummary(base) {
-  const summary = await api(`${base}/labels/summary`, { quiet: true });
+  return projectNumbers(await api(`${base}/labels/summary`, { quiet: true }));
+}
+
+/**
+ * Count an answer of the labels summary like a task or a job: against the images a person can label.
+ * @param {Object} summary - the answer of `GET .../labels/summary`.
+ * @returns {Object} the answer with `total_images` and `unlabeled` counted without the images kept to measure.
+ */
+function projectNumbers(summary) {
   const work = labelableImages(summary.total_images, summary.reference?.total ?? 0);
   return { ...summary, total_images: work, unlabeled: Math.max(0, work - summary.labeled) };
+}
+
+/**
+ * Read the numbers a Label screen opens with, asking `labels/summary` once (issue #1123). On the whole project one
+ * answer holds both the numbers of the project and the review of the screen, since the classes and the images kept
+ * to measure change only its `suggestions` and `status`; on a task or a job the numbers come from its images and the
+ * review from the summary of the scope.
+ * @param {string} base - the path of the annotation type of the project (`typePath`).
+ * @param {{id: string, type: string}} project - the project, with the annotation type worked on.
+ * @param {{task: number, job: number|null}|null} scope - the task or the job, or null for the whole project.
+ * @param {string[]} classIds - the classes the review counts (none: every class).
+ * @param {boolean} includeHeld - count the images kept to measure in the review too.
+ * @returns {Promise<{summary: Object, review: Object|null}>} the numbers, as `readProjectSummary` and
+ *   `readScopeSummary` give them, and the answer the review reads (null when it could not be read); rejects when the
+ *   numbers cannot be read.
+ */
+export async function readOpening(base, project, scope, classIds, includeHeld) {
+  if (scope) {
+    const [summary, review] = await Promise.all([readScopeSummary(project.id, project.type, scope), readLabelSummary(base, scope, classIds, includeHeld)]);
+    return { summary, review };
+  }
+  const answer = await api(`${base}/labels/summary?${summaryQuery(null, classIds, includeHeld)}`, { quiet: true });
+  return { summary: projectNumbers(answer), review: answer };
 }
 
 /**

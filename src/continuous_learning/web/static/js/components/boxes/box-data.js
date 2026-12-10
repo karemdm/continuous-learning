@@ -49,7 +49,15 @@ export function readSummary(s) {
  * @returns {Promise<Object|null>} the `suggestions` block of the summary, or null when it could not be read.
  */
 export async function readReview(s) {
-  const out = await readLabelSummary(s.base, s.scope, s.classIds, s.includeHeld);
+  return reviewOf(await readLabelSummary(s.base, s.scope, s.classIds, s.includeHeld));
+}
+
+/**
+ * Take the counts of the review out of an answer of the summary.
+ * @param {Object|null} out - the answer of `GET .../labels/summary`, or null when it could not be read.
+ * @returns {Object|null} the `suggestions` block with the `status` of the scope, or null.
+ */
+export function reviewOf(out) {
   return out ? { ...out.suggestions, status: out.status } : null;
 }
 

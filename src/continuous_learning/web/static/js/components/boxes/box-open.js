@@ -7,14 +7,15 @@ import { api, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { formatScope, parseScope, scopeExists, showLabelError } from "../label-scope.js";
+import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
 import { segmentFilter } from "../review-scope.js";
-import { readReview, readSummary, showEmpty } from "./box-data.js";
+import { reviewOf, showEmpty } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
 
 /**
- * Read the tasks and the numbers of the scope, or say why there is nothing to label (no classes, no images, an error).
+ * Read the tasks, the request of another page, the numbers of the scope and the three buckets of the review, or say why
+ * there is nothing to label (no classes, no images, an error).
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Promise<boolean>} true when the screen can go on, false when it was replaced by a message, a redirect or
  *   the person left.
@@ -37,19 +38,22 @@ export async function openScope(s) {
   if (s.signal.aborted) {
     return false;
   }
-  s.q("#label-loading").hidden = true;
-
-
-
+  s.asked = takeRequestedReview(s.project.id);  // "Review these in Label" of Data, or an Overview count
+  s.includeHeld = Boolean(s.asked?.includeReference);
   try {
     if (s.scope) {
       s.scopeInfo = await readScope(s.project.id, s.project.type, s.scope);
     }
-    s.summary = await readSummary(s);
+    // one request gives the numbers and the review; the placeholder of the page stays until they are in
+    const opening = await readOpening(s.base, s.project, s.scope, s.classIds, s.includeHeld);
+    s.summary = opening.summary;
+    s.counts = reviewOf(opening.review);
   } catch (error) {
+    s.q("#label-loading").hidden = true;
     showLabelError(s.root, errorText(error), s.project.id, s.scope !== null);
     return false;
   }
+  s.q("#label-loading").hidden = true;
   if (s.signal.aborted) {
     return false;
   }
@@ -65,19 +69,12 @@ export async function openScope(s) {
 }
 
 /**
- * Read what the review starts from: the request of another page, the order, the three buckets and the filter of the
- * first list, the class and the fill the screen starts with.
+ * Set what the review starts from (the request of another page and the three buckets were read by `openScope`): the
+ * order, the filter of the first list, the class and the fill the screen starts with.
  * @param {Object} s - the state of the screen (`createState`).
- * @returns {Promise<boolean>} true when the screen can go on, false when the person left.
  */
-export async function initReview(s) {
-  s.asked = takeRequestedReview(s.project.id);  // "Review these in Label" of Data, or an Overview count
-  s.includeHeld = Boolean(s.asked?.includeReference);
+export function initReview(s) {
   s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
-  s.counts = await readReview(s);
-  if (s.signal.aborted) {
-    return false;
-  }
   s.filter = s.asked
     ? segmentFilter(s, s.asked.segment, s.asked.level ?? null)
     : segmentFilter(s, startSegment(readSetting(s.segmentKey), s.counts));
@@ -85,5 +82,4 @@ export async function initReview(s) {
   s.currentId = s.classes[0].id;
   s.fill = Number(readSetting(s.fillKey, s.shaped ? "20" : "0")) || 0;  // a polygon reads by its fill, a box by its outline
   s.autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
-  return true;
 }

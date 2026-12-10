@@ -27,7 +27,7 @@ import { createLabelCanvas } from "../label-canvas.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
-import { formatScope, parseScope, scopeExists, showLabelError } from "../label-scope.js";
+import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { createLabelSession } from "../label-session.js";
 import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
 import { createLabelTabs } from "../label-tabs.js";
@@ -45,8 +45,6 @@ import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty
 import {
   applyReview,
   forget,
-  readReview,
-  readSummary,
   refreshSummary,
   scheduleSummary,
 } from "./label-review.js";
@@ -99,20 +97,25 @@ export async function restoreScope(s) {
 }
 
 /**
- * Read the numbers of the scope and show the empty states.
- * @param {Object} s - the state of the screen.
- * @returns {Promise<boolean>} false when the screen shows an error or an empty state instead.
+ * Read the numbers of the scope and the review buckets with one request, then show the empty states; the placeholder
+ * of the page stays until they are in.
+ * @param {Object} s - the state of the screen (`initReview` has set its classes).
+ * @returns {Promise<boolean>} false when the screen shows an error or an empty state instead, or the person left.
  */
 export async function loadSummary(s) {
   try {
     if (s.scope) {
       s.scopeInfo = await readScope(s.project.id, s.project.type, s.scope);
     }
-    s.summary = await readSummary(s);
+    const opening = await readOpening(s.base, s.project, s.scope, s.classIds, false);
+    s.summary = opening.summary;
+    s.review = opening.review?.suggestions ?? null;
   } catch (error) {
+    q(s, "#label-loading").hidden = true;
     showLabelError(s.root, error instanceof ApiError ? errorText(error) : String(error), s.project.id, s.scope !== null);
     return false;
   }
+  q(s, "#label-loading").hidden = true;
   if (s.signal.aborted) {
     return false;
   }
@@ -142,19 +145,6 @@ export function initReview(s) {
   s.answered = new Map();
   /** Images kept to measure whose suggestion the person asked to see. */
   s.revealed = new Set();
-}
-
-/**
- * Read the review buckets of the scope.
- * @param {Object} s - the state of the screen.
- * @returns {Promise<boolean>} false when the person left the page meanwhile.
- */
-export async function loadReview(s) {
-  s.review = await readReview(s);
-  if (s.signal.aborted) {
-    return false;
-  }
-  return true;
 }
 
 /**

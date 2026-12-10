@@ -2,7 +2,6 @@
 
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import replace
 from itertools import islice
 
 from continuous_learning.core.errors import AppError
@@ -31,7 +30,6 @@ from continuous_learning.labeling.classes.filters import (
     suggests_any_class,
 )
 from continuous_learning.labeling.classes.label_index import (
-    BOX_REFERENCE,
     LabelEntry,
 )
 from continuous_learning.labeling.classes.review import (
@@ -150,11 +148,6 @@ class LabelQueries(BoxLabels):
         # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
         labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
         class_ids = [item.id for item in project.classes_of(annotation_type)]
-        reference = reference_summary(found, class_ids)
-        if any(entry.reference == BOX_REFERENCE for entry in found):
-            reference = replace(
-                reference, per_class=self._reference_box_images(project_id, annotation_type, found, class_ids)
-            )
         return LabelSummary(
             annotation_type=annotation_type,
             total_images=len(known),
@@ -162,7 +155,7 @@ class LabelQueries(BoxLabels):
             unlabeled=len(known) - labeled,
             per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
             damaged=damaged,
-            reference=reference,
+            reference=reference_summary(found, class_ids),
             boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
             complete=sum(1 for entry in found if entry.complete),
         )
