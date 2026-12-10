@@ -726,7 +726,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   gives each image the rarest class it has in the import (so rare classes get their examples) and an image with no box is
   drawn apart; it is the same reproducible draw as for classes. The job result is the usual `counts` plus `labels`
   (`set`, `replaced`, `kept`, `same`, `unlabeled`, `in_import`, `taught`, `reference`, `boxes`, `reference_boxes`,
-  `complete`, `refused`, `refused_items`, `skipped`, `classes_created`, `conflicts` with box counts, `missing`,
+  `complete`, `refused`, `refused_items`, `merged` (a picture listed under two names: the boxes of both are joined), `skipped`, `classes_created`, `conflicts` with box counts, `missing`,
   `unlisted`, `purpose`, `per_class`, `seed`, `format`).
 
 #### Polygons and masks: import from COCO, YOLO-seg, CVAT XML and mask PNG

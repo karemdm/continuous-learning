@@ -212,6 +212,7 @@ class BoxTally:
         refused: boxes refused, by reason.
         items: the first refused boxes with their image.
         conflicts: the images that had another label.
+        merged: the listings of an image already listed under another name, with their box counts.
     """
 
     outcomes: Counter[str] = field(default_factory=Counter)
@@ -221,6 +222,7 @@ class BoxTally:
     refused: Counter[str] = field(default_factory=Counter)
     items: list[JsonObject] = field(default_factory=list)
     conflicts: list[JsonObject] = field(default_factory=list)
+    merged: list[JsonObject] = field(default_factory=list)
 
 
 def check_source(path: str) -> Path:
