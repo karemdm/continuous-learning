@@ -126,6 +126,13 @@ class WeightsChecksumMismatch(AppError):
         )
 
 
+class WeightsHostRefused(AppError):
+    """The host answered with a web page (a quota or a notice) instead of the weights; nothing was kept."""
+
+    def __init__(self, component: str, host: str) -> None:
+        super().__init__("weights_host_refused", {"component": component, "host": host})
+
+
 class ExampleNotFound(AppError):
     """There is no example project with the id."""
 

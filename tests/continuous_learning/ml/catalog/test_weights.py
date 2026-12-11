@@ -5,7 +5,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
+from continuous_learning.core.errors_install import (
+    WeightsChecksumMismatch,
+    WeightsDownloadFailed,
+    WeightsHostRefused,
+)
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
@@ -26,6 +30,26 @@ REVISION = "a" * 40
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+class PageHandler(QuietHandler):
+    """A host that answers every file with a web page, as Google Drive does past its quota."""
+
+    def guess_type(self, path):
+        return "text/html"
+
+
+@pytest.fixture
+def page_hub(tmp_path):
+    folder = tmp_path / "pages" / "org" / "net" / "resolve" / REVISION
+    folder.mkdir(parents=True)
+    (folder / "model.bin").write_bytes(b"<!DOCTYPE html><html><body>Quota exceeded</body></html>")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PageHandler, directory=str(tmp_path / "pages")))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
 
 
 @pytest.fixture
@@ -89,6 +113,16 @@ def test_a_file_that_is_not_the_pinned_one_is_deleted(tmp_path, component_kit, h
     with pytest.raises(WeightsChecksumMismatch) as raised:
         ensure_weights(tmp_path / "ws2", component, variant, True, lambda *_: None, lambda: False, hub)
     assert "bytes" in raised.value.params["found"]
+
+
+def test_a_web_page_instead_of_the_file_is_refused_and_nothing_is_kept(tmp_path, component_kit, page_hub):
+    component, variant = catalogue(tmp_path, component_kit)
+    with pytest.raises(WeightsHostRefused) as raised:
+        ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, page_hub)
+    assert raised.value.code == "weights_host_refused"
+    assert raised.value.params == {"component": component.id, "host": "127.0.0.1"}
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+    assert not is_cached(tmp_path / "ws", component, variant)
 
 
 def test_a_network_failure_keeps_nothing(tmp_path, component_kit, hub):

@@ -110,10 +110,11 @@ Data.
 | `sem-matching-matcher` | Matcher style: the patches of a few of your masks are matched one to one with those of a new image, both ways (DINOv2), sets of the matched points prompt SAM 2.1, and the masks closest to the examples are joined; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-matcher/README.md)) | BSD-2-Clause code for academic use (research only), Apache-2.0 weights | SAM 2.1 Hiera-S or Hiera-L with DINOv2 ViT-B/14 (the components) | no (requires a GPU) / good | 518 (37x37 patches) for DINOv2, 1024 for SAM; regions on a 256 x 256 grid | no | experimental | available |
 | `sem-matching-sansa` | SANSA: SAM 2 Large with small trained adapters reads the support images with their masks as the memory frames of a video and follows the same kind of region on the new image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-sansa/README.md)) | MIT code and adapters, Apache-2.0 SAM 2 | SAM 2 Hiera-L (`facebook/sam2-hiera-large`, 0.9 GB) + the universal adapters (105 MB) | no / good | 640 squashed, 1024 inside SAM 2 | no | experimental | available |
 | `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | practical | available |
+| `sem-matching-sine` | SINE: a frozen DINOv2 ViT-L/14 and a matching transformer trained by the authors decode the regions of a new image from the support images with their masks; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-sine/README.md)) | BSD-2-Clause code and weights for academic use (commercial use needs the authors), the paper CC BY-NC-ND 4.0; research only | the SINE checkpoint (DINOv2 ViT-L/14 + decoder, 1.3 GB, from Google Drive) | no / good | 518 squashed, padded to 896 | no | experimental | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | yes (`model.onnx` + `model.json`, the background plane first) | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; `sem-matching-matcher`: the variant, `shots` (1 to 5), `merge`, `merge_threshold`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-sine`: `shots` (1 to 5), `region_threshold` (0.7 by default); `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; `sem-matching-matcher`: the variant, `shots` (1 to 5), `merge`, `merge_threshold`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -272,6 +273,23 @@ The architecture is the `transformers` implementation and the weights are
 the pinned checkpoint of `BAAI/seggpt-vit-large` (Apache-2.0, not gated); the extra is `seggpt`. Fine detail is limited
 at 448 px. It is the recommended family for regions on a CUDA GPU, because on the images it was measured on it did clearly better than the other families; compare it with `sem-matching-patchknn` on the same images in
 Evaluate. Method and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md).
+
+### The family `sem-matching-sine` (available, experimental, research only)
+
+An in-context alternative on DINOv2. SINE (Liu et al., NeurIPS 2024) encodes every image with a frozen DINOv2
+ViT-L/14, pools the features of the examples of a class inside their masks into queries, and a matching
+transformer trained by the authors decodes masks of the new image, each with a probability of the class. The
+probability of a pixel is the sum of the masks weighted by those probabilities, clipped to 1, written as
+`region_probs` on a 259 x 259 grid; a pixel is of the class from 0.7, the threshold of SINE's own evaluation
+(`region_threshold`). The artefact is the set of prompts (`prompts.npz`), `shots` images per class chosen as for
+SegGPT; the features of each example are computed once and kept. The weights are the one checkpoint the authors
+publish, on Google Drive (component `sine`, pinned by size and SHA-256); if Drive answers with a web page (a
+download limit or its notice) instead of the file, the download stops with `weights_host_refused` and nothing is
+kept. The licence is research only: the code is BSD-2-Clause, but the README of SINE limits it to academic use
+(commercial use needs the authors) and the arXiv listing of the paper is CC BY-NC-ND 4.0; both are shown before
+the download. Only semantic regions are offered (SINE can also give separate objects). It runs only on a CUDA
+GPU (the server refuses it without one with `family_requires_gpu`). Method and limits: the
+[card](../../src/continuous_learning/ml/families/sem-matching-sine/README.md).
 
 ## Separate objects (`ins-*`)
 

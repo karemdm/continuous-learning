@@ -1,0 +1,136 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-sine",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por exemplo (SINE, DINOv2)",
+    "en": "Regions by example (SINE, DINOv2)"
+  },
+  "summary": {
+    "pt": "Uma rede já treinada (SINE) lê as suas imagens de exemplo com as masks e desenha as regiões da mesma classe numa imagem nova, sobre o DINOv2. Não treina nada: as suas masks são o exemplo. Só para pesquisa: a licença não permite uso comercial. Precisa de uma GPU.",
+    "en": "A network already trained (SINE) reads your example images with their masks and draws the regions of the same class on a new image, on DINOv2. Nothing is trained: your masks are the example. Research only: the licence does not allow commercial use. It needs a GPU."
+  },
+  "extra": "ml",
+  "requires": [
+    "torch",
+    "timm"
+  ],
+  "components": [
+    "sine"
+  ],
+  "licence": {
+    "code": "BSD-2-Clause (academic use; commercial use needs the authors)",
+    "weights": "BSD-2-Clause (academic use) / CC BY-NC-ND 4.0 (arXiv listing of the paper)",
+    "kind": "research_only",
+    "gated": false,
+    "research_only": true,
+    "source": "https://github.com/aim-uofa/SINE",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "no",
+    "cpu": "no"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "vit-large",
+      "label": "SINE, DINOv2 ViT-L/14",
+      "params_m": 323,
+      "component_variants": [
+        "sine:vit-large"
+      ],
+      "default_for": [
+        "cuda"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "default": 1,
+        "x-label": {
+          "pt": "Exemplos por classe",
+          "en": "Examples per class"
+        },
+        "x-help": {
+          "pt": "Quantas imagens com a classe a SINE recebe como exemplo. O primeiro é o de maior região; os outros, os mais diferentes dele. A SINE foi medida com 1 e com 5.",
+          "en": "How many images with the class SINE gets as examples. The first is the one with the largest region; the others, the most unlike it. SINE was measured with 1 and with 5."
+        }
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.7,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. A SINE usa 0,7; mais baixo pega mais pixels, com mais erros.",
+          "en": "The least probability for a pixel to have a class. SINE uses 0.7; lower takes more pixels, with more mistakes."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "worker": "../../workers/sine_regions.py"
+}

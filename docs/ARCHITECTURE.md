@@ -805,7 +805,8 @@ header `X-Consent-Probe` (the interface always does, because a browser logs ever
 consent codes (`weights_`, `example_`, `install_` and `uninstall_consent_required`) with status 200 and the header
 `X-Consent-Needed: 1` instead of 409; the body is the same. The download streams to
 `<file>.part`, is hashed on the way, and is moved into `cache/weights/` only when size and SHA-256 match
-(`weights_checksum_mismatch` otherwise, `weights_download_failed` on a network failure; nothing is kept). A
+(`weights_checksum_mismatch` otherwise, `weights_download_failed` on a network failure,
+`weights_host_refused` when the host answers with a web page instead of the file; nothing is kept). A
 cancel stops between chunks and deletes the partial file. The worker never downloads: timm reads the cached file
 (`pretrained_cfg_overlay`). The timm checkpoint config still carries an older `cc-by-nc-4.0` tag; the DINOv2
 repository and the model card are Apache-2.0, which is what the catalogue records.

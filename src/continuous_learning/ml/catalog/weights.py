@@ -5,7 +5,9 @@ repository, pinned revision, SHA-256, size) **and** the person agreed (``consent
 is refused before it is queued with ``weights_consent_required``, whose params carry the size and the
 licence so the interface can ask. The download is streamed to ``<file>.part`` next to the target, hashed on
 the way, and moved into place only when the size and the SHA-256 match; otherwise it is deleted
-(``weights_checksum_mismatch``). A cancel stops between two chunks and deletes the partial file.
+(``weights_checksum_mismatch``). A host that answers with a web page instead of the file (a quota or a notice,
+as Google Drive does) is refused before anything is written (``weights_host_refused``). A cancel stops between
+two chunks and deletes the partial file.
 
 Cache: ``<workspace>/cache/weights/<component>-<variant>-<sha256[:8]><suffix>`` (one short flat name: Windows
 limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``.
@@ -14,11 +16,16 @@ limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_H
 import hashlib
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
+from continuous_learning.core.errors_install import (
+    WeightsChecksumMismatch,
+    WeightsDownloadFailed,
+    WeightsHostRefused,
+)
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.catalog.components import Component, Variant
@@ -36,6 +43,10 @@ Cancelled = Callable[[], bool]
 
 class DownloadCancelled(Exception):
     """The download stopped because the job was cancelled; the partial file was deleted."""
+
+
+class HostAnsweredPage(Exception):
+    """The host answered with a web page, not with the file."""
 
 
 def weights_path(workspace_root: Path, component: Component, variant: Variant) -> Path | None:
@@ -112,21 +123,25 @@ def stream_download(
 
     Raises:
         DownloadCancelled: if ``cancelled`` became true.
+        HostAnsweredPage: if the answer is a web page (``text/html``), before anything is written.
         OSError: for a network or disk failure (``urllib.error.URLError`` is one).
     """
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     digest = hashlib.sha256()
     received = 0
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response, part.open("wb") as handle:
-        while chunk := response.read(CHUNK):
-            if cancelled():
-                raise DownloadCancelled
-            handle.write(chunk)
-            digest.update(chunk)
-            received += len(chunk)
-            progress(min(received, total), total)
-        handle.flush()
-        os.fsync(handle.fileno())
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        if response.headers.get_content_type() == "text/html":
+            raise HostAnsweredPage
+        with part.open("wb") as handle:
+            while chunk := response.read(CHUNK):
+                if cancelled():
+                    raise DownloadCancelled
+                handle.write(chunk)
+                digest.update(chunk)
+                received += len(chunk)
+                progress(min(received, total), total)
+            handle.flush()
+            os.fsync(handle.fileno())
     return received, digest.hexdigest()
 
 
@@ -157,6 +172,7 @@ def ensure_weights(
         WeightsConsentRequired: if a download is needed without consent.
         WeightsDownloadFailed: if the network or the disk failed.
         WeightsChecksumMismatch: if the file is not the pinned one.
+        WeightsHostRefused: if the host answered with a web page instead of the file.
         DownloadCancelled: if the job was cancelled during the download.
     """
     path = weights_path(workspace_root, component, variant)
@@ -173,6 +189,10 @@ def ensure_weights(
     except DownloadCancelled:
         part.unlink(missing_ok=True)
         raise
+    except HostAnsweredPage as error:
+        part.unlink(missing_ok=True)
+        host = urllib.parse.urlsplit(weights.url(hub)).hostname or ""
+        raise WeightsHostRefused(component.id, host) from error
     except (OSError, urllib.error.URLError) as error:
         part.unlink(missing_ok=True)
         raise WeightsDownloadFailed(component.id, str(getattr(error, "reason", error))) from error

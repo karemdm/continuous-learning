@@ -146,6 +146,7 @@
   "error.sam_decode_failed": "O clique para segmentar não conseguiu fazer uma máscara com estes cliques ({reason}).",
   "error.weights_download_failed": "Não foi possível baixar os pesos de {component}. Nada foi mantido; confira a conexão e tente de novo mais tarde.",
   "error.weights_checksum_mismatch": "Os pesos baixados para {component} não são o arquivo esperado (esperado {expected}, recebido {found}), então foram apagados.",
+  "error.weights_host_refused": "{host} recusou o download dos pesos de {component}: respondeu com uma página da web (um limite de download ou um aviso) em vez do arquivo. Nada foi mantido; tente de novo mais tarde.",
   "error.empty_file": "O arquivo está vazio (0 bytes).",
   "error.unsupported_type": "O tipo de arquivo não é suportado. Use jpg, jpeg, png, bmp, tif, tiff ou webp.",
   "error.not_an_image": "O arquivo não é uma imagem legível, mesmo que o nome termine como uma.",

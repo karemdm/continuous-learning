@@ -1,0 +1,26 @@
+{
+  "component_version": 1,
+  "id": "sine",
+  "kind": "backbone",
+  "name": {"pt": "SINE", "en": "SINE"},
+  "extra": "ml",
+  "requires": ["torch", "timm"],
+  "worker": "../workers/sine_regions.py",
+  "licence": {"code": "BSD-2-Clause (academic use; commercial use needs the authors)", "weights": "BSD-2-Clause (academic use) / CC BY-NC-ND 4.0 (paper)", "source": "https://github.com/aim-uofa/SINE", "verified": true},
+  "preprocessing": {"decode_mode": "rgb8_exif", "resize": "squash", "interpolation": "bilinear", "size": 518, "sizes": [518], "multiple_of": 14, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+  "output": {"token": "features", "normalise": "none", "dtype": "float32"},
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "vit-large",
+      "alias": "sine",
+      "label": "DINOv2 ViT-L/14 + matching transformer",
+      "model": "sine-vit-large",
+      "dim": 256,
+      "params_m": 323,
+      "default_for": ["cpu", "mps", "cuda"],
+      "batch": {"cpu": 1, "mps": 1, "cuda": 1},
+      "weights": {"file": "pytorch_model.bin", "direct": "https://drive.usercontent.google.com/download?id=1GYQbbUZClbmhVESDLpRwqe-TyijW2kKb&export=download&confirm=t", "sha256": "80b72bd9ec906f334c74c88bc77de26593a1781ca22f217fe4df09a8c389fb5a", "bytes": 1292766085, "licence": "research only: BSD-2-Clause for academic use (commercial use needs the authors); the paper is CC BY-NC-ND 4.0"}
+    }
+  ]
+}

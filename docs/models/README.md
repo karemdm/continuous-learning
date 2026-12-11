@@ -33,7 +33,7 @@ that use the same component at the same preprocessing share one cache.
 Every family below has a manifest and a worker and can be used in the application. Those marked experimental
 (`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
 table; the shared networks are **components** (`dinov2`, `dinov2reg`, `dinov3`, `siglip2`, `pe`, `bioclip`, `tips`, `openclip`, `convnext`, `efficientnet`, `resnet`,
-`wideresnet`, `efficientad`, `imagenette`, `sam2`, `sam21`, `mobilesam`, `samhq`, `sansa`, `seggpt`, `owlv2`, `rfdetr`, `rfdetr-seg`,
+`wideresnet`, `efficientad`, `imagenette`, `sam2`, `sam21`, `mobilesam`, `samhq`, `sansa`, `seggpt`, `sine`, `owlv2`, `rfdetr`, `rfdetr-seg`,
 `dfine`, `maskrcnn`) with their consented weights download. Besides the backbones and segmenters, a component can be a
 detector (`owlv2`, `rfdetr`, `rfdetr-seg`, `dfine`, `maskrcnn`), the teacher of EfficientAD (`efficientad`) or a
 dataset (`imagenette`: the penalty images of EfficientAD).
@@ -48,7 +48,8 @@ dataset (`imagenette`: the penalty images of EfficientAD).
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
   `sem-matching-sansa` (SAM 2 with the SANSA adapters follows the region of a few of your masks, GPU only),
-  `sem-matching-seggpt` (SegGPT paints the region from a few of your masks), `sem-matching-frost` (DINOv3 patches compared by a density ratio), `sem-matching-gfsam` (SAM 2.1 cuts the region at points a graph over DINOv2 matches picks, GPU only) and `sem-matching-matcher` (SAM 2.1 prompted at patches matched one to one with your masks, GPU only, research only), see [segmentation.md](segmentation.md).
+  `sem-matching-seggpt` (SegGPT paints the region from a few of your masks), `sem-matching-sine` (SINE draws
+  the region of a few of your masks on DINOv2, research only, GPU only), `sem-matching-frost` (DINOv3 patches compared by a density ratio), `sem-matching-gfsam` (SAM 2.1 cuts the region at points a graph over DINOv2 matches picks, GPU only) and `sem-matching-matcher` (SAM 2.1 prompted at patches matched one to one with your masks, GPU only, research only), see [segmentation.md](segmentation.md).
 - Anomaly: `ano-anomalydino`, `ano-patchcore`, `ano-padim`, `ano-efficientad`, `ano-winclip`, `ano-dinomaly` and `ano-musc`,
   see [anomaly.md](anomaly.md).
 - Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
@@ -97,6 +98,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |
 | Segmentation | matching | SAM 2 with the SANSA adapters: your masks are memory frames (`sem-matching-sansa`) | MIT code and adapters, Apache-2.0 SAM 2 | no (GPU only) | SAM 2 Hiera-L + universal adapters on CUDA, experimental | available (experimental) |
 | Segmentation | matching | SegGPT in context: your masks are the prompt (`sem-matching-seggpt`) | Apache-2.0 weights, MIT code | slow | ViT-L/16 on every device | available |
+| Segmentation | matching | SINE in context on DINOv2: your masks are the references (`sem-matching-sine`) | BSD-2-Clause for academic use, CC BY-NC-ND 4.0 paper; research only | no (GPU only) | DINOv2 ViT-L/14 + matching transformer on CUDA, experimental | available (experimental, research only) |
 | Segmentation | matching | DINOv3 patches compared with the labelled patches by a density ratio, FROST style (`sem-matching-frost`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on CPU, ViT-L/16 on GPU | available |
 | Segmentation | matching | SAM 2.1 cuts the region at the points a graph over the DINOv2 matches picks, GF-SAM style (`sem-matching-gfsam`) | MIT code, Apache-2.0 weights | no | Hiera-L + ViT-B/14 on CUDA, experimental | available (experimental) |
 | Segmentation | matching | SAM 2.1 prompted at sets of the patches matched one to one with your masks, Matcher style (`sem-matching-matcher`) | BSD-2-Clause code for academic use, Apache-2.0 weights; **research only** | no | Hiera-L + ViT-B/14 on CUDA, experimental | available (experimental) |

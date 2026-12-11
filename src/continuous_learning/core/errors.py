@@ -221,6 +221,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "weights_consent_required",
         "weights_download_failed",
         "weights_checksum_mismatch",
+        "weights_host_refused",
         "family_not_trainable",
         "family_not_memory",
         "derived_source_missing",

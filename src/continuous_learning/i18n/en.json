@@ -146,6 +146,7 @@
   "error.sam_decode_failed": "Click-to-segment could not make a mask from these clicks ({reason}).",
   "error.weights_download_failed": "The weights of {component} could not be downloaded. Nothing was kept; check the connection and try again later.",
   "error.weights_checksum_mismatch": "The weights downloaded for {component} are not the expected file (expected {expected}, got {found}), so they were deleted.",
+  "error.weights_host_refused": "{host} refused the download of the weights of {component}: it answered with a web page (a download limit or a notice) instead of the file. Nothing was kept; try again later.",
   "error.empty_file": "The file is empty (0 bytes).",
   "error.unsupported_type": "The file type is not supported. Use jpg, jpeg, png, bmp, tif, tiff or webp.",
   "error.not_an_image": "The file is not an image that can be read, even if its name ends like one.",
