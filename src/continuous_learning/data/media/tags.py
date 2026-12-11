@@ -115,6 +115,23 @@ class Tags:
             for image, keys in found.images.items()
         }
 
+    def matching(self, project_id: str, texts: Iterable[str], every: bool = False) -> set[str]:
+        """Give the images that have any (or every) one of some tags.
+
+        Args:
+            project_id: the project id.
+            texts: the tags, in any case; one that is empty or too long matches nothing.
+            every: True for the images that have all of them, False for those that have at least one.
+
+        Returns:
+            The image ids.
+        """
+        wanted = {tag_key(" ".join(text.split())) for text in texts}
+        found = self._load(project_id)
+        if every:
+            return {image for image, keys in found.images.items() if wanted <= set(keys)}
+        return {image for image, keys in found.images.items() if wanted & set(keys)}
+
     def add(self, project_id: str, image_ids: Iterable[str], text: str) -> list[str]:
         """Put a tag on images; a tag that exists in another case keeps its name.
 

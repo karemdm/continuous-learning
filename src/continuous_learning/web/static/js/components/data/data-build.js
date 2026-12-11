@@ -25,6 +25,7 @@ import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
 import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
 import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
+import { tagDecorate } from "./data-tags.js";
 import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
@@ -43,6 +44,7 @@ export function buildTop(s) {
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),
+    decorate: tagDecorate,
     onOpen: (index) => openAt(s, index),
   });
   q("#data-grid").append(s.grid.element);

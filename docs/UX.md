@@ -418,6 +418,20 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 - **Lightbox** (a modal dialog named by the file name, described by the line under it): the original (the thumbnail shows first), name, "7 of 150", dimensions, what the image is (its class, Kept to measure, the suggestion, or the state of its boxes) and size, previous and next
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
+- **Tags** (pt *etiquetas*): free words a person puts on images to find them again ("bad lighting", "supplier B"),
+  per project, up to 40 characters, case-insensitive, never coloured. They only help to find images: the model, its
+  measures, the counts and the queues never read them. A tile with tags shows one compact neutral chip in its top
+  right corner (a tag icon, the first tag and "+2" for the others; S keeps the icon and the count; the full list is
+  the tooltip); the "New" mark of a fresh import takes that corner while it lasts. **Tags** in the selection bar (next
+  to the other actions, icon only on phones) opens a dialog with the tags of the selected images ("3 of 5" when only
+  some have one), a box to add one (the tags of the project are offered as you type), x on a chip to remove it from
+  the selection and a click on its name to rename it in the whole project (renaming onto another tag joins them). The
+  lightbox has the same editor under the picture, for the image shown; the arrow keys keep their meaning in its text
+  boxes. A change shows on every tile already loaded at once.
+- **Tag filter**: a **Tags** chip in the row of the class filter opens a panel with the tags of the project (each with
+  its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
+  as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An
+  empty result says no image here has those tags and offers **Clear the tag filter**.
 
 ### 3.3.1 Tasks and jobs in Data
 

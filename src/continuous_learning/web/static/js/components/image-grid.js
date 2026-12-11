@@ -158,19 +158,21 @@ function buildCell(image, index, classes, shaped) {
  * Create the grid.
  * @param {Object} options - how the grid works.
  * @param {string} options.projectId - the project whose images are shown.
- * @param {Object<string, string>} [options.scope] - extra query parameters of the images list: the annotation `type` whose
- *   labels are shown and, to narrow the grid, `task` and `job`.
+ * @param {Object<string, string|string[]>} [options.scope] - extra query parameters of the images list: the annotation
+ *   `type` whose labels are shown and, to narrow the grid, `task`, `job` and `tag` (a list goes as repeated keys).
  * @param {Array<{id: string, name: string, color: string}>} [options.classes] - its classes, so a labelled image
  *   shows its class colour and name.
  * @param {AbortSignal} options.signal - aborting it stops the loading and the observer.
  * @param {Function} options.onChange - called with `{total, loaded, selected, hasMore, loading, failed}` whenever
  *   one of them changes.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
+ * @param {Function} [options.decorate] - called with each tile and its image once it is built (the tag chip).
  * @returns {Object} the grid: `element`, `reload`, `loadMore`, `setScope`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
  *   `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
-export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen }) {
+export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen, decorate = null }) {
   const s = createState(projectId, scope, classes, signal, onChange, onOpen);
+  s.decorate = decorate;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadIfNear(s), { rootMargin: `${PREFETCH_PX}px` });
   observer.observe(s.sentinel);
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
@@ -315,6 +317,7 @@ function append(s, page) {
   for (const image of page) {
     const cell = buildCell(image, s.images.length, s.classes, SHAPE_TYPES.has(s.scope.type));
     cell.setAttribute("aria-selected", String(s.selected.has(image.id)));
+    s.decorate?.(cell, image);
     if (s.images.length >= s.newFrom) {
       markCell(cell);
     }
@@ -343,7 +346,7 @@ async function loadMore(s, size = PAGE_SIZE) {
   notify(s);
   const mine = s.generation;
   try {
-    const extra = new URLSearchParams(s.scope).toString();
+    const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
     const path = `/api/projects/${s.projectId}/images?offset=${s.images.length}&limit=${size}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
     const data = await api(path, { quiet: true });
     if (mine !== s.generation || s.signal.aborted) {

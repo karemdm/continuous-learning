@@ -69,3 +69,13 @@ def test_a_damaged_file_lists_no_tag(world):
     projects, tags, project = world
     (projects.path_of(project) / TAGS_FILE).write_text("not json")
     assert tags.counts(project) == []
+
+
+def test_matching_finds_the_images_with_any_or_all_of_the_tags(world):
+    _, tags, project = world
+    tags.add(project, ["a", "b"], "Night")
+    tags.add(project, ["b", "c"], "blurry")
+    assert tags.matching(project, ["  NIGHT "]) == {"a", "b"}
+    assert tags.matching(project, ["night", "Blurry"]) == {"a", "b", "c"}
+    assert tags.matching(project, ["night", "blurry"], every=True) == {"b"}
+    assert tags.matching(project, ["nope"]) == set()
