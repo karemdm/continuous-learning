@@ -519,8 +519,11 @@ the interface offers one at a time today.
 
 **Workspace layout** (built): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
-takes all the remaining space, so the image is as large as the screen allows and the page does not scroll: at least 60%
-of the window width at 1280 px (queue collapsed). While the workspace shows, the sidebar keeps only its icons.
+takes all the remaining space, so the image is as large as the screen allows: at least 60% of the window width at
+1280 px (queue collapsed). The picture keeps a floor of height of 60% of the window, never under 320 px, at every width
+from 768 px: on a short window or a zoomed page (125 to 175%), when the rows around it do not fit, the page scrolls
+instead of squeezing it, the side panels keep the height of the stage (their lists scroll inside them) and the tool rail
+stays a full column, never a scrolling strip. While the workspace shows, the sidebar keeps only its icons.
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
@@ -922,8 +925,8 @@ says what the keys do, counts the points and, while drawing, offers **Remove las
 keyboard or a double click). From 768 px it is a band under the image with the room of three lines, so the image never
 moves and the sentence is never cut by a button; on a phone it floats at the top of the image and only the counter
 and the two buttons show.
-The option strip under the header (always two rows high from 768 px, so changing the tool never moves or rescales the
-image) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
+The option strip under the header (two rows high from 768 px on a window at least 1000 px tall, so changing the tool
+never moves or rescales the image; on a shorter window it is one row and gives that room to the picture) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
 inside a polygon (the selected one, or the one under its first point, which is then selected; with none there the
 message comes before any point is drawn) becomes a hole of it (a hole that crosses the outline or another hole is refused with a
 message), then the mode goes back to Add. With Select (`V`): a click picks the smallest shape under the pointer and

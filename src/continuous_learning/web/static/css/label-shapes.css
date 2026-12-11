@@ -52,8 +52,9 @@
 }
 .poly-options[hidden] { display: none; }
 /* the strip keeps the height of two rows (the brush and the eraser wrap onto a second one) so a change of tool never moves
-   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves (#850) */
-@media (min-width: 768px) {
+   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves (#850). A short
+   window gives that room to the picture: the strip is as tall as its row (#1370) */
+@media (min-width: 768px) and (min-height: 1000px) {
   .poly-options { align-content: flex-start; min-block-size: 5rem; }
 }
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
