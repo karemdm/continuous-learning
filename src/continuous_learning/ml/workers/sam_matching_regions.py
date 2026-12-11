@@ -1,4 +1,4 @@
-"""The worker of the region families that prompt SAM 2.1 from DINOv2 matches: ``sem-matching-gfsam``.
+"""The worker of the region families that prompt SAM 2.1 from DINOv2 matches (GF-SAM and Matcher).
 
 Nothing is trained. ``fit`` chooses the shots of every class (``shots`` support images with the class, a large
 region first, then the most unlike, ``_shots``), keeps their DINOv2 patch tokens and the share of each patch
@@ -8,22 +8,25 @@ predicts ``validation.regions/`` and ``regions/``. ``predict`` predicts ``region
 ``inputs.weights``.
 
 For each image SAM 2.1 encodes it once and DINOv2 gives its patch tokens before the last norm (as the method
-reads them) at ``RESOLUTION`` pixels; then each class is found on its own from its shots (``_gfsam.segment``),
-so the cost grows with the number of classes. The region of a class is written as ``region_probs`` on a
-``_gfsam.WORK`` square grid: inside the region ``0.5 + 0.5 * score`` (the mean similarity to the shots of the
-masks that cover the pixel), outside it below 0.5 (``OUTSIDE`` times the positive mean similarity), so the
+reads them) at ``RESOLUTION`` pixels; then each class is found on its own from its shots (``_gfsam.segment``,
+or ``_matcher.segment`` for ``sem-matching-matcher``), so the cost grows with the number of classes. The
+region of a class is written as ``region_probs`` on a ``_gfsam.WORK`` square grid: inside the region ``0.5 +
+0.5 * score`` (the mean similarity to the shots of the masks that cover the pixel, for Matcher the score of
+the best mask that covers it), outside it below 0.5 (``OUTSIDE`` times the positive mean similarity), so the
 threshold of every class is 0.5.
 
 Spec (written by the server): ``component.sam`` and ``component.dino`` (the variant and its cached weights,
-downloaded with consent: the worker never downloads), ``params`` (``shots``, ``max_points``),
-``inputs.classes``, ``inputs.dataset`` (``fit``: the dataset view, masks as PNG paths, polygons also read),
-``inputs.validation`` and ``inputs.predict`` (``[{id, path}]``), ``inputs.weights`` (``predict``),
-``inputs.sam_cache`` (the SAM embeddings of the support images), ``device``, ``seed``, ``out_dir``.
-``spec["test"]["fake"]`` (tests only) swaps both networks for the tiny NumPy ones of ``sam`` and
-``det_matching``; ``spec["test"]["random_weights"]`` builds the real networks without weights.
+downloaded with consent: the worker never downloads), ``family``, ``params`` (``shots``; ``max_points`` for
+GF-SAM; ``merge`` and ``merge_threshold`` for Matcher), ``inputs.classes``, ``inputs.dataset`` (``fit``: the
+dataset view, masks as PNG paths, polygons also read), ``inputs.validation`` and ``inputs.predict`` (``[{id,
+path}]``), ``inputs.weights`` (``predict``), ``inputs.sam_cache`` (the SAM embeddings of the support images),
+``device``, ``seed``, ``out_dir``. ``spec["test"]["fake"]`` (tests only) swaps both networks for the tiny
+NumPy ones of ``sam`` and ``det_matching``; ``spec["test"]["random_weights"]`` builds the real networks
+without weights.
 """
 
 import time
+import zlib
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -32,6 +35,7 @@ import _common
 import _embedding
 import _gfsam
 import _mask_view
+import _matcher
 import _shots
 import det_matching
 import numpy as np
@@ -49,6 +53,7 @@ THRESHOLD = 0.5
 OUTSIDE = 0.49  # the most a pixel outside the region scores, so it stays below the threshold
 SELF_CHECK_SIZE = (48, 64)
 DECODE_BATCH = 32  # prompts SAM decodes at once
+MATCHER = "sem-matching-matcher"
 
 Prompts = dict[int, list[tuple[Any, np.ndarray]]]
 
@@ -139,6 +144,12 @@ class Family:
         self.shots = int(params.get("shots", DEFAULT_SHOTS))
         self.max_points = int(params.get("max_points", _gfsam.MAX_POINTS))
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
+        self.matcher = spec.get("family") == MATCHER
+        defaults = _matcher.Settings()
+        self.settings = _matcher.Settings(
+            merge=int(params.get("merge", defaults.merge)),
+            merge_threshold=float(params.get("merge_threshold", defaults.merge_threshold)),
+        )
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
@@ -313,16 +324,43 @@ class Family:
             self.decode, self.embedding(image_id, rgb, keep), (int(rgb.shape[0]), int(rgb.shape[1]))
         )
         for position, shots in sorted(prompts.items()):
-            found = _gfsam.segment(
-                query,
-                [self.shot_tokens(shot) for shot, _ in shots],
-                [self.shot_weights(mask, side) for _, mask in shots],
-                decode,
-                self.max_points,
-            )
-            planes[position] = plane(found)
+            tokens = [self.shot_tokens(shot) for shot, _ in shots]
+            weights = [self.shot_weights(mask, side) for _, mask in shots]
+            planes[position] = plane(self.find(position, image_id, query, tokens, weights, decode))
         result: np.ndarray = np.clip(planes, 0.0, 1.0).astype(np.float16)
         return result
+
+    def find(
+        self,
+        position: int,
+        image_id: str,
+        query: np.ndarray,
+        tokens: list[np.ndarray],
+        weights: list[np.ndarray],
+        decode: _gfsam.Decode,
+    ) -> _gfsam.Found:
+        """Find the region of one class on one image with the method of the family.
+
+        Matcher draws its centres and prompts from a generator seeded by the seed, the class and the image, so
+        an image gets the same region in ``fit`` and in ``predict``.
+
+        Args:
+            position: the class.
+            image_id: the image.
+            query: the patch tokens of the image.
+            tokens: per shot, its patch tokens.
+            weights: per shot, the share of each patch its mask covers.
+            decode: SAM on this image.
+
+        Returns:
+            What the method found.
+        """
+        if not self.matcher:
+            found: _gfsam.Found = _gfsam.segment(query, tokens, weights, decode, self.max_points)
+            return found
+        rng = np.random.default_rng([self.seed, position, zlib.crc32(image_id.encode("utf-8"))])
+        matched: _gfsam.Found = _matcher.segment(query, tokens, weights, decode, rng, self.settings)
+        return matched
 
     def save_prompts(self, prompts: Prompts) -> None:
         """Write the shots, the artefact: their tokens and the share of each patch their mask covers.

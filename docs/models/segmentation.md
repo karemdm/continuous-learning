@@ -107,12 +107,13 @@ Data.
 | `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
 | `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | practical | available |
 | `sem-matching-gfsam` | GF-SAM style: a graph over the DINOv2 matches of a few of your masks picks the point prompts, SAM 2.1 cuts the region; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-gfsam/README.md)) | MIT code, Apache-2.0 weights | SAM 2.1 Hiera-S or Hiera-L with DINOv2 ViT-B/14 (the components) | no (requires a GPU) / good | 518 (37x37 patches) for DINOv2, 1024 for SAM; regions on a 256 x 256 grid | no | experimental | available |
+| `sem-matching-matcher` | Matcher style: the patches of a few of your masks are matched one to one with those of a new image, both ways (DINOv2), sets of the matched points prompt SAM 2.1, and the masks closest to the examples are joined; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-matcher/README.md)) | BSD-2-Clause code for academic use (research only), Apache-2.0 weights | SAM 2.1 Hiera-S or Hiera-L with DINOv2 ViT-B/14 (the components) | no (requires a GPU) / good | 518 (37x37 patches) for DINOv2, 1024 for SAM; regions on a 256 x 256 grid | no | experimental | available |
 | `sem-matching-sansa` | SANSA: SAM 2 Large with small trained adapters reads the support images with their masks as the memory frames of a video and follows the same kind of region on the new image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-sansa/README.md)) | MIT code and adapters, Apache-2.0 SAM 2 | SAM 2 Hiera-L (`facebook/sam2-hiera-large`, 0.9 GB) + the universal adapters (105 MB) | no / good | 640 squashed, 1024 inside SAM 2 | no | experimental | available |
 | `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | practical | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | yes (`model.onnx` + `model.json`, the background plane first) | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; `sem-matching-matcher`: the variant, `shots` (1 to 5), `merge`, `merge_threshold`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -210,6 +211,20 @@ SAM 2.1 and DINOv2 ViT-B/14 components instead of SAM ViT-H and DINOv2 ViT-L, so
 paper. It needs a GPU: without one it is listed with "Requires a GPU" and the server refuses it
 (`family_device_not_supported`). Method and limits: the
 [card](../../src/continuous_learning/ml/families/sem-matching-gfsam/README.md).
+
+### The family `sem-matching-matcher` (available, experimental, research only)
+
+The same worker, shots and outputs as `sem-matching-gfsam`, with the prompts of Matcher (Liu et al., ICLR 2024):
+the patches inside the masks of the shots are assigned one to one to the patches of a new image (Hungarian, on the
+DINOv2 similarity), a match stays when the query patch is assigned back inside a mask, the matched points are
+grouped into 8 centres, and every set of 4 to 6 centres is one prompt of SAM 2.1. Each mask scores 1 minus the
+earth mover's distance between the patches of the shots and the patches under it, and the `merge` best masks above
+`merge_threshold` times the best are joined into the region of the class. The centres and prompts are drawn from a
+generator seeded by the seed, the class and the image, so a run gives the same regions again. The code of the
+method is for academic use (2-clause BSD; commercial use needs the authors), so the family is research only and its
+versions carry that mark. It is an own port on the SAM 2.1 and DINOv2 ViT-B/14 components, with an approximate
+(Sinkhorn) distance, so its results are not those of the paper. It needs a GPU, as `sem-matching-gfsam`. Method
+and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-matcher/README.md).
 
 ### The family `sem-matching-sansa` (available, experimental)
 
@@ -327,7 +342,7 @@ by example trains nothing, so it can also score each image it learned from leavi
 writes them under `support.instances/`, the same way as the support images of detection by example). The region
 families by example write them under `support.regions/`, for the support images marked complete or with a class
 marked absent (the only ones a guess is counted on), with no cap on how many, as for `ins-matching-ntt`: the patches
-of the image do not vote in the bank of `sem-matching-patchknn`, `sem-matching-gfsam` takes its shots as if it were not in the support, `sem-matching-insid3` builds its mean token and its
+of the image do not vote in the bank of `sem-matching-patchknn`, `sem-matching-gfsam` and `sem-matching-matcher` take their shots as if it were not in the support, `sem-matching-insid3` builds its mean token and its
 prototypes again from the other images, `sem-matching-frost` takes the anchors of the image out of both densities,
 and `sem-matching-seggpt` paints the image with the prompts chosen as if it were not in the support; a class that
 only this image shows scores 0 on it. What a family chose on the whole support stays: the thresholds of patchknn and
