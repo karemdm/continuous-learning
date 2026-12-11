@@ -119,7 +119,7 @@ function embeddingsBlock(data, busy, reload) {
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "embeddings" },
-    el("div", { class: "storage-head" }, el("h3", { text: t("ui.storage.embeddings.title") }), all),
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.embeddings.title") }), all),
     el("p", { class: "muted", text: t("ui.storage.embeddings.help") }),
     data.vectors === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.empty") })
@@ -159,7 +159,7 @@ function weightsBlock(data, busy, reload) {
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "weights" },
-    el("div", { class: "storage-head" }, el("h3", { text: t("ui.storage.weights.title") }), button),
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), button),
     el("p", { class: "muted", text: t("ui.storage.weights.help") }),
     data.files.length === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
@@ -196,7 +196,7 @@ function folderBlock(kind, hasContent, busy, reload) {
   return el(
     "div",
     { class: "storage-block", "data-storage-block": kind },
-    el("div", { class: "storage-head" }, el("h3", { text: t(`ui.storage.kind.${kind}.title`) }), button),
+    el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
     hasContent ? null : el("p", { class: "storage-empty", text: t("ui.storage.empty") }),
   );
