@@ -2,7 +2,7 @@
  * The "Components and caches" card of the application Settings: the environment of the models and the installed
  * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
  * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
- * the thumbnails). Every clear asks first and is refused by the server while a job runs. Each block names its
+ * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks first and is refused by the server while a job runs. Each block names its
  * folder, and the trash of deleted projects is listed last. Nothing here shows a size.
  * @module components/storage-card
  */
@@ -183,6 +183,33 @@ function weightsBlock(data, busy, reload, paths) {
 }
 
 /**
+ * Draw the setting that clears the weights no version needs after each learning (off by default, saved on change).
+ * @param {boolean} on - the saved value.
+ * @returns {HTMLElement} the row.
+ */
+function autoClearRow(on) {
+  const input = el("input", { type: "checkbox", id: "storage-auto-clear", "aria-describedby": "storage-auto-clear-hint", checked: on });
+  input.addEventListener("change", async () => {
+    try {
+      await api("/api/storage/settings", { method: "PUT", body: { clear_weights_after_learning: input.checked }, quiet: true });
+      showToast(t("ui.storage.auto_clear.saved"), { kind: "ok" });
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) {
+        throw failure;
+      }
+      input.checked = !input.checked;
+      showToast(errorText(failure), { kind: "error" });
+    }
+  });
+  return el(
+    "div",
+    { class: "labeled-listed", "data-storage": "auto-clear" },
+    el("label", { class: "check", for: input.id }, input, el("span", { text: t("ui.storage.auto_clear.label") })),
+    el("p", { class: "muted", id: "storage-auto-clear-hint", text: t("ui.storage.auto_clear.hint") }),
+  );
+}
+
+/**
  * Draw the block of a cache that is a folder of the app (install cache, model library caches, thumbnails).
  * @param {string} kind - `pip`, `hub` or `thumbs` (the allowlist of `POST /api/storage/{kind}/clear`).
  * @param {boolean} hasContent - whether the cache holds anything.
@@ -247,8 +274,9 @@ export async function showStorage(card) {
     aborter = new AbortController();
     let report;
     let storage;
+    let settings;
     try {
-      [report, storage] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true })]);
+      [report, storage, settings] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true }), api("/api/storage/settings", { quiet: true })]);
     } catch (failure) {
       if (!(failure instanceof ApiError)) {
         throw failure;
@@ -268,6 +296,7 @@ export async function showStorage(card) {
       el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
       el("p", { class: "muted", text: t("ui.storage.caches.help") }),
       weightsBlock(report.weights, busy, load, storage.paths.weights),
+      autoClearRow(settings.clear_weights_after_learning),
       ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load, storage.paths[kind])),
       embeddingsBlock(report.embeddings, busy, load, storage.paths.embeddings),
       folderBlock("thumbs", storage.caches.thumbs, busy, load, storage.paths.thumbs),

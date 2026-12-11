@@ -1,0 +1,1 @@
+- A fine-tuned classification version no longer keeps its downloaded pretrained weights from being cleared, and a new setting in Components and caches (off by default) clears the weights no version needs after each learning; deleting a project for good now also removes the image files only it listed and its patch grids (#1305).

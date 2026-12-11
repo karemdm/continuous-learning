@@ -8,9 +8,10 @@ Two kinds of files are cleared, and nothing else:
   vector for both; it is computed again where it is needed;
 - **weights** (``<workspace>/cache/weights``): the pretrained networks that were downloaded. A file is
   *in use* when a version card of any project names its component and variant (a memory version predicts with
-  that backbone, a fine-tuned one started from it) or names a family variant that runs it (a segmentation or
-  anomaly version); every other file, including a half-downloaded ``.part`` file, is *unused* and can go. The
-  next job that needs it downloads it again (and asks for consent again).
+  that backbone; a fine-tuned classification version does not count, see ``keeps_own_weights``) or names a
+  family variant that runs it (a segmentation or anomaly version); every other file,
+  including a half-downloaded ``.part`` file, is *unused* and can go. The next job that
+  needs it downloads it again (and asks for consent again).
 
 Labels, images, versions, runs and projects are never touched. Nothing is cleared while a job is queued or
 running (``CacheBusy``): a job may be reading the cache.
@@ -28,6 +29,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER
 from continuous_learning.ml.core.delete import folder_bytes
+from continuous_learning.ml.detection.finetune_choice import FINETUNE
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.versions.models import list_cards
 
@@ -108,6 +110,24 @@ def family_networks(card: JsonObject, families: Families) -> set[str]:
     return {str(name).replace(":", "-") for name in names}
 
 
+def keeps_own_weights(card: JsonObject) -> bool:
+    """Tell whether a version predicts with the weights it trained, not with a downloaded pretrained network.
+
+    A fine-tuned classification version (``approach`` ``finetune`` with a ``component`` in its card) keeps its
+    trained weights in its own folder, so it does not pin the pretrained file it started from: only a new
+    training needs it, and it is downloaded again with consent. Every other version keeps it: a memory or
+    matching version predicts with the backbone, an anomaly version scores with it, and the predict of a
+    fine-tuned detection or segmentation version still checks that the weights of its component are there.
+
+    Args:
+        card: the version card.
+
+    Returns:
+        True when the card does not need a downloaded weights file to predict.
+    """
+    return card.get("approach") == FINETUNE and isinstance(card.get("component"), dict)
+
+
 def networks_in_use(images: Images, families: Families, skip: str | None = None) -> set[str]:
     """List the networks (``<component>-<variant>``) that a version of any project names.
 
@@ -125,6 +145,8 @@ def networks_in_use(images: Images, families: Families, skip: str | None = None)
         if project.id == skip:
             continue
         for card in list_cards(projects.path_of(project.id)):
+            if keeps_own_weights(card):
+                continue
             extractor = card.get("extractor")
             component = card.get("component")
             if isinstance(extractor, dict):

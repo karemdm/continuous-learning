@@ -9,7 +9,8 @@ while a job is queued or running. Labels, images, versions and projects are neve
 which caches hold something and where each folder is (no size) and ``POST
 /api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/core/caches.py``): the weights no version
 uses, the package cache of the installs, the caches of the hubs and of torch, the embeddings and the
-thumbnails.
+thumbnails. ``GET/PUT /api/storage/settings`` read and change the setting that clears the weights no version
+needs after each learning (``core/app_settings.py``, ``ml/core/auto_clear.py``).
 """
 
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 
+from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
 from continuous_learning.web.api.deps import FamiliesDep, ImagesDep, SchedulerDep
@@ -97,6 +99,41 @@ def clear_weights(
         ``{"bytes": freed, "files": n}``; 409 ``cache_busy``.
     """
     return cleanup.clear_weights(scheduler, workspace_root(request), images, families)
+
+
+class StorageSettingsIn(Strict):
+    """Body of ``PUT /api/storage/settings``."""
+
+    clear_weights_after_learning: bool
+
+
+@storage_router.get("/settings")
+def storage_settings(request: Request) -> JsonObject:
+    """Read the settings of the caches.
+
+    Args:
+        request: the request.
+
+    Returns:
+        ``{"clear_weights_after_learning": bool}`` (off by default).
+    """
+    settings: AppSettings = request.app.state.app_settings
+    return settings.read()
+
+
+@storage_router.put("/settings")
+def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonObject:
+    """Change the settings of the caches.
+
+    Args:
+        body: the new values.
+        request: the request.
+
+    Returns:
+        The settings after the change.
+    """
+    settings: AppSettings = request.app.state.app_settings
+    return settings.update(body.clear_weights_after_learning)
 
 
 @storage_router.get("")

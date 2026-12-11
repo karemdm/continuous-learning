@@ -8,6 +8,7 @@ from functools import partial
 from fastapi import FastAPI
 
 from continuous_learning import __version__
+from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.config import Settings
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
@@ -17,6 +18,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.auto_clear import clear_after_learning
 from continuous_learning.ml.core.resume import clean_interrupted
 from continuous_learning.ml.detection import detect, finetune
 from continuous_learning.ml.detection import measure as detect_measure
@@ -164,6 +166,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.auto_memory = AutoMemory()
         scheduler = Scheduler(workspace)
         app.state.scheduler = scheduler
+        app_settings = AppSettings(workspace.root)
+        app.state.app_settings = app_settings
+        scheduler.finished.add(
+            partial(clear_after_learning, app_settings, scheduler, workspace.root, images, families)
+        )
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied

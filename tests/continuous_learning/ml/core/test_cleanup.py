@@ -201,3 +201,28 @@ def test_nothing_is_cleared_while_a_job_runs(world):
         clear_weights(busy, root, images, FAMILIES)
     assert len(list((root / "cache" / "weights").iterdir())) == 5
     assert EmbeddingStore(root, "fpA").ids() == {"a", "b", "c"}
+
+
+def test_a_finetuned_classification_version_does_not_pin_its_pretrained_weights(tmp_path):
+    root = tmp_path / "ws"
+    one, two, three = (root / "projects" / name for name in ("p1", "p2", "p3"))
+    card(
+        one,
+        1,
+        approach="finetune",
+        family="cls-finetune-timm",
+        variant="dinov2-s",
+        component={"id": "timm", "variant": "small"},
+    )
+    card(two, 1, approach="memory", component={"id": "timm", "variant": "base"})
+    card(
+        three, 1, approach="finetune", family="det-finetune-dfine", variant="nano"
+    )  # its predict checks the weights
+    projects = {"p1": one, "p2": two, "p3": three}
+    images = SimpleNamespace(
+        projects=SimpleNamespace(
+            list_projects=lambda: [SimpleNamespace(id=pid) for pid in projects],
+            path_of=lambda pid: projects[pid],
+        ),
+    )
+    assert networks_in_use(images, FAMILIES) == {"timm-base", "dfine-nano"}
