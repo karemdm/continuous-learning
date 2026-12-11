@@ -1762,6 +1762,7 @@
   "ui.evaluate.measure.how": "Os intervalos são de 95%: mostram quanto o número poderia variar com outras imagens. Vêm de {resamples} sorteios entre {groups} grupos de imagens quase iguais.",
   "ui.evaluate.similar.one": "{shown} imagem reservada para medir ficou de fora: ela é quase igual a um exemplo do qual esta versão aprendeu, e medir nela avaliaria a versão no que ela já viu.",
   "ui.evaluate.similar.other": "{shown} imagens reservadas para medir ficaram de fora: cada uma é quase igual a um exemplo do qual esta versão aprendeu, e medir nelas avaliaria a versão no que ela já viu.",
+  "ui.evaluate.measure.wilson": "Quando todos os sorteios dão o mesmo número (por exemplo, todas as respostas certas), o intervalo passa a ser o de Wilson sobre o número de grupos, e assim uma nota perfeita em poucas imagens ainda mostra quão baixo o valor real poderia ser.",
   "ui.evaluate.perclass.title": "Recall por classe",
   "ui.evaluate.perclass.caption": "Recall de cada classe com o intervalo e o número de imagens",
   "ui.evaluate.matrix.title": "Matriz de confusão",

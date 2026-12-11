@@ -211,3 +211,12 @@ def test_measure_auroc_gives_an_interval_from_the_group_bootstrap():
     assert value["value"] > 0.9
     assert measured["groups"] == 25
     assert measured == anomaly.measure_auroc(scores, flags, groups, resamples=200, seed=3)
+
+
+def test_a_perfect_separation_has_the_wilson_interval_of_the_smaller_side():
+    # 30 Normal images in 15 parts score below 20 defect images in 10 parts: AUROC 1 in every draw
+    scores = [0.1] * 30 + [0.9] * 20
+    groups = [f"n{index // 2}" for index in range(30)] + [f"d{index // 2}" for index in range(20)]
+    measured = anomaly.measure_auroc(scores, [False] * 30 + [True] * 20, groups)
+    assert measured["groups"] == 25
+    assert measured["auroc"] == {"value": 1.0, "low": 0.7225, "high": 1.0, "bound": "wilson"}

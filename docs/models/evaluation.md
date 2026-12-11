@@ -120,6 +120,18 @@ label that no person has labeled) and the numbers go into its card (`models/m<N>
   under Learn show "N images kept to measure were left out: each is nearly the same as an example this version
   learned from"). The examples are the ones kept next to the card (`support.json`). Without near-duplicate groups
   (no embedding of the project yet) every image is its own group and nothing is left out;
+- **when every draw gives the same number** the percentile interval has no width: with every answer right (or every
+  one wrong) each resample is again all right, so "1.00 (1.00-1.00)" would read as certain while it only says that the
+  draws had nothing to vary. Where the 95% percentile interval has no width, the interval is instead the **Wilson score
+  interval** (95%) of the value as a share of the groups it is counted on: all the groups for accuracy, macro-F1 and
+  balanced accuracy, the groups that hold images of the class for its recall. 30 of 30 right in 28 groups gives
+  0.88 to 1.00; a class with 10 of 10 right in 10 groups gives 0.72 to 1.00 (the figure of
+  [RESEARCH.md](../RESEARCH.md)). The estimate says so (`bound: "wilson"`) and Evaluate adds one sentence under the
+  intervals. The app already uses Wilson bounds for the Likely level (classification.md); the interval keeps a sound
+  coverage at 0 and 1 where the percentile bootstrap has none. For accuracy and recall it is the interval of a
+  binomial share counted on independent groups (each group counted once, which is conservative when a group holds
+  several images); macro-F1 and balanced accuracy are not shares, and the same bound is used for them as an
+  approximation [Estimate]. An interval that has some width stays the percentile one;
 - the floor is 10 reference images per class: with fewer in any class the measure says **Not enough data** and keeps
   only n and the per-class counts; with no reference it says so;
 - n always goes with the numbers: "Model m3: learned from 60 examples; measured on 1,284 reference images:
@@ -143,7 +155,10 @@ A detector is measured on the reference boxes (`ml/measure/boxes.py`, NumPy only
   its interval.
 - The interval is the same **group bootstrap** (1,000 resamples, seed 0). The AP of a small sample is a little high
   (its precision envelope keeps the best precision it sees), so the interval shows how much the value moves from
-  sample to sample.
+  sample to sample. Where every draw gives the same number (every box found and no false positive, for example) the
+  interval is the Wilson interval on the groups the number is counted on, as for classification: the groups with
+  reference boxes (of the class, for a row), and for precision the groups of complete images where the model drew a
+  box [Estimate for AP, which is not a share].
 - The floor is 10 reference **boxes** per class: with fewer in any class the measure says **Not enough data** and gives
   no mAP (a mean over classes with one class not measured is not mAP); the classes that have enough keep their AP50,
   mAP50-95, recall and precision, and the others only their counts.
@@ -180,8 +195,9 @@ detection):
   (101 recall points, the precision envelope). Every reference mask is one object; there are no crowd regions.
 - **Recall and precision** are given at one score threshold (IoU 0.5), all masks together and per class, each with its
   interval; precision counts only the images whose reference lists every object.
-- The interval is the same seeded **group bootstrap**, the floor is 10 reference **masks** per class (below it:
-  **Not enough data**, no mAP), and n is given as images and masks.
+- The interval is the same seeded **group bootstrap** (the Wilson interval on the groups where every draw gives the
+  same number, as for boxes), the floor is 10 reference **masks** per class (below it: **Not enough data**, no mAP),
+  and n is given as images and masks.
 - A large reference is measured on the same **frozen, stratified subset** of at most 300 images. The images are read
   **one at a time**, so only the masks of one image are in memory.
 - For the "worst images" view the measure gives, for every image, its **IoU** (the mean over its reference masks of the
@@ -203,7 +219,9 @@ project of objects (polygons and masks) gives the reference of regions as the un
   left out of the mean. **Pixel accuracy** (background included) is secondary: a large background makes it high.
 - On an image whose reference is not complete, its background pixels are ignored (the model may have found a real region
   nobody drew); the measure says on how many images the background counted.
-- The interval is the seeded **group bootstrap**; the floor is 10 reference **images** that show the class (below it:
+- The interval is the seeded **group bootstrap** (the Wilson interval on the groups where every draw gives the same
+  number: the groups of the images that show the class for its IoU and Dice, all the groups for the means); the
+  floor is 10 reference **images** that show the class (below it:
   **Not enough data**, no mIoU; the classes that have enough keep their IoU and Dice); n is images and pixels.
   Diffuse borders give a modest IoU even between people, so the interval and n always show.
 - The same measure with the class map of a person as the answer gives the **agreement** of a person with the reference.

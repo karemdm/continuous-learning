@@ -38,6 +38,7 @@ from continuous_learning.ml.measure.boxes import (
     SUBSET_CAP,
     bootstrap_weights,
     counts_at,
+    groups_in,
     measured_images,
     precision_recall_curve,
     recall_precision,
@@ -50,9 +51,8 @@ from continuous_learning.ml.measure.measure import (
     NOT_ENOUGH_DATA,
     RESAMPLES,
     SEED,
-    estimate,
-    interval,
     number,
+    steady_estimate,
 )
 from continuous_learning.ml.segmentation.mask_matching import ImageMasks, MaskMatches, match_masks
 
@@ -249,14 +249,15 @@ def measure_instance_masks(
         class_aps.append(class_ap)
         tp, fp = counts_at(match, score_threshold)
         tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
-        row["ap50"] = estimate(summary.classes[position].ap50, *(float(x) for x in interval(class_ap[:, 0])))
-        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights)
+        units = groups_in(used, match.references > 0)
+        row["ap50"] = steady_estimate(class_ap[:, 0], summary.classes[position].ap50, units)
+        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights, used)
     views = image_views(found, score_threshold)
     if any(not row["enough"] for row in rows):
         result["status"] = NOT_ENOUGH_DATA
         return MaskMeasure(result, views, found)
     map50_b = np.nanmean(np.stack(class_aps, axis=1)[:, :, 0], axis=1)
-    result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
-    result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights)
+    result["map50"] = steady_estimate(map50_b, summary.map50, groups_in(used, ref_all > 0))
+    result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights, used)
     result["curve"] = precision_recall_curve(found.classes, complete) if complete.any() else None
     return MaskMeasure(result, views, found)

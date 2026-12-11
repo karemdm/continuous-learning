@@ -113,7 +113,8 @@ def test_measured_with_interval() -> None:
         "images": 12,
         "pixels": 36,
         "enough": True,
-        "iou": {"value": 0.5, "low": 0.5, "high": 0.5},
+        # every image gives the same IoU, so no draw varies: the Wilson interval of 0.5 on the 12 groups
+        "iou": {"value": 0.5, "low": 0.2538, "high": 0.7462, "bound": "wilson"},
         "dice": row["dice"],
     }
     assert summary["small_sample"] is True

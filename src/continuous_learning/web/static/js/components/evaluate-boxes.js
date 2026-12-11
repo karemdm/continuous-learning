@@ -14,7 +14,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
 import { classChip } from "./class-chip.js";
-import { classOf } from "./evaluate-measure.js";
+import { classOf, intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
 /** The size of the interval bar of a tile. */
@@ -208,7 +208,7 @@ function drawSource(measure) {
   const source = subset.used < subset.total ? t("ui.evaluate.box.source_sample", { total: formatNumber(subset.total), used: formatNumber(subset.used), boxes: formatNumber(measure.n.instances) }) : t("ui.evaluate.box.source", { total: formatNumber(subset.total), boxes: formatNumber(measure.n.instances) });
   const word = completeWord(measure.complete);
   const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(`ui.evaluate.box.complete.${word}`) }), measure.small_sample ? el("span", { class: "badge badge-warn", title: t("ui.evaluate.box.few_tip"), tabindex: "0" }, icon("warning"), el("span", { text: t("ui.evaluate.box.few") }), el("span", { class: "sr-only", text: t("ui.evaluate.box.few_tip") })) : null);
-  const notice = el("div", { class: "box-caption" }, el("p", { text: word === "all" ? t("ui.evaluate.box.range_help") : `${t("ui.evaluate.box.range_help")} ${t("ui.evaluate.box.incomplete")}` }), el("details", {}, el("summary", { text: t("ui.evaluate.box.more") }), el("p", { text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), measure.small_sample ? el("p", { text: t("ui.evaluate.box.few_tip") }) : null));
+  const notice = el("div", { class: "box-caption" }, el("p", { text: word === "all" ? t("ui.evaluate.box.range_help") : `${t("ui.evaluate.box.range_help")} ${t("ui.evaluate.box.incomplete")}` }), el("details", {}, el("summary", { text: t("ui.evaluate.box.more") }), intervalHow(measure), measure.small_sample ? el("p", { text: t("ui.evaluate.box.few_tip") }) : null));
   return el("div", { class: "box-source" }, chips, notice);
 }
 

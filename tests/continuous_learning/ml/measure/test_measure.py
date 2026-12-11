@@ -8,6 +8,7 @@ from continuous_learning.ml.measure.measure import (
     NOT_ENOUGH_DATA,
     confusion_metrics,
     measure,
+    wilson_interval,
 )
 
 # 20 images of "a" (18 right, 2 called "b") and 15 of "b" (14 right, 1 called "a")
@@ -42,8 +43,8 @@ def test_the_interval_brackets_the_value_and_the_seed_makes_it_repeat():
 
 def test_copies_of_one_picture_count_as_one_piece_of_evidence():
     one_group = measure(TRUTH, ANSWERED, LEVELS, ["g"] * 35)
-    accuracy = one_group["accuracy"]
-    assert accuracy["low"] == accuracy["value"] == accuracy["high"] == pytest.approx(32 / 35, abs=1e-4)
+    # every draw is the one group again, so the interval is the Wilson one of 32/35 on a single group
+    assert one_group["accuracy"] == {"value": 0.9143, "low": 0.173, "high": 0.9982, "bound": "wilson"}
     blocks = measure(TRUTH, ANSWERED, LEVELS, [str(number // 12) for number in range(35)])
     singles = measure(TRUTH, ANSWERED, LEVELS, SINGLES)
     assert blocks["groups"] == 3 and singles["groups"] == 35
@@ -52,6 +53,39 @@ def test_copies_of_one_picture_count_as_one_piece_of_evidence():
         singles["accuracy"]["low"],
         singles["accuracy"]["high"],
     )
+
+
+def test_the_wilson_interval_matches_the_figures_of_the_docs():
+    # docs/RESEARCH.md: 10 of 10 right is 72 to 100%; docs/UX.md: 18 of 19 right is 74 to 99%
+    low, high = wilson_interval(np.array([1.0, 18 / 19, 0.0]), np.array([10, 19, 10]))
+    assert low.round(4).tolist() == [0.7225, 0.7536, 0.0]
+    assert high.round(4).tolist() == [1.0, 0.9906, 0.2775]
+
+
+def test_a_perfect_score_has_the_wilson_interval_of_its_groups_not_a_range_of_no_width():
+    # 10 images of "a" in 10 groups and 20 of "b" in 18 groups (two pairs of near-copies), all right
+    truth = ["a"] * 10 + ["b"] * 20
+    groups = [f"a{number}" for number in range(10)] + [
+        f"b{number // 2 if number < 4 else number}" for number in range(20)
+    ]
+    result = measure(truth, truth, ["likely"] * 30, groups)
+    assert result["groups"] == 28
+    perfect = {"value": 1.0, "low": 0.8794, "high": 1.0, "bound": "wilson"}
+    assert result["accuracy"] == result["macro_f1"] == result["balanced_accuracy"] == perfect
+    recall = {item["class"]: item["recall"] for item in result["classes"]}
+    assert recall["a"] == {"value": 1.0, "low": 0.7225, "high": 1.0, "bound": "wilson"}
+    assert recall["b"] == {"value": 1.0, "low": 0.8241, "high": 1.0, "bound": "wilson"}
+
+
+def test_only_the_numbers_whose_draws_never_vary_take_the_wilson_interval():
+    # "a" all right, "b" all called "a": accuracy varies from draw to draw, each recall does not
+    truth = ["a"] * 10 + ["b"] * 10
+    result = measure(truth, ["a"] * 20, ["uncertain"] * 20, [str(number) for number in range(20)])
+    assert result["accuracy"]["value"] == 0.5 and "bound" not in result["accuracy"]
+    assert result["accuracy"]["low"] < 0.5 < result["accuracy"]["high"]
+    recall = {item["class"]: item["recall"] for item in result["classes"]}
+    assert recall["a"] == {"value": 1.0, "low": 0.7225, "high": 1.0, "bound": "wilson"}
+    assert recall["b"] == {"value": 0.0, "low": 0.0, "high": 0.2775, "bound": "wilson"}
 
 
 def test_the_confusion_matrix_has_the_truth_in_the_rows_and_the_answer_in_the_columns():

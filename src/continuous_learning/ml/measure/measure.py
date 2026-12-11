@@ -5,6 +5,15 @@ NumPy only. The interval comes from a **group bootstrap**: the near-duplicate gr
 copies of one picture are not independent evidence. The resampling is seeded, so the same predictions give
 the same interval. The point value is computed on the images themselves.
 
+**When the draws cannot vary.** If every answer is right (or every one wrong), every resample is again all
+right, so the percentile interval is ``value-value``: it reads as certain when it only says that the draws had
+nothing to vary. Where the percentile interval has no width, ``steady_interval`` gives instead the **Wilson
+score interval** (95%) of the value as a share of the groups the number is counted on: 30 of 30 right in 28
+groups gives 0.88 to 1.00, 10 of 10 gives 0.72 to 1.00 (the figure of docs/RESEARCH.md). The estimate then
+says so (``bound``: ``wilson``). For a share of images (accuracy, recall) this is the interval of a binomial
+share counted on independent groups; for macro-F1 and balanced accuracy, which are not a share, it is the same
+bound used as an approximation [Estimate].
+
 The floor (``FLOOR_PER_CLASS``, 10 reference images per class) decides whether a number is shown: with fewer
 images in any class of the reference the measure says ``not_enough_data`` and keeps only the counts, and
 the per-class table marks the classes below the floor. ``n`` always goes with every number.
@@ -25,6 +34,8 @@ FLOOR_PER_CLASS = 10
 RESAMPLES = 1000
 SEED = 0
 CONFIDENCE = 0.95
+Z = 1.959964  # the two-sided normal quantile of CONFIDENCE, for the Wilson interval
+WILSON = "wilson"  # ``bound`` of an estimate whose interval is the Wilson interval (the draws did not vary)
 
 
 def confusion_metrics(confusion: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -69,6 +80,51 @@ def interval(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return low, high
 
 
+def wilson_interval(share: np.ndarray, count: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Give the Wilson score interval (two-sided, ``CONFIDENCE``) of shares.
+
+    Args:
+        share: the observed shares, in [0, 1].
+        count: how many independent units each share is counted on (above 0).
+
+    Returns:
+        The lower and upper bounds, in [0, 1].
+    """
+    p = np.clip(np.asarray(share, dtype=np.float64), 0.0, 1.0)
+    n = np.asarray(count, dtype=np.float64)
+    z2 = Z * Z
+    scale = 1.0 + z2 / n
+    centre = (p + z2 / (2.0 * n)) / scale
+    half = Z * np.sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) / scale
+    return np.clip(centre - half, 0.0, 1.0), np.clip(centre + half, 0.0, 1.0)
+
+
+def steady_interval(
+    samples: np.ndarray, value: np.ndarray | float, units: np.ndarray | int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Give the percentile interval, or the Wilson interval where the percentile interval has no width.
+
+    Every resample gives the same number when every answer is right (or wrong), or when the images of a class
+    are in one group; a range of no width would then read as a certain number. There the interval is the
+    Wilson score interval of the value as a share of ``units`` groups.
+
+    Args:
+        samples: ``(resamples, ...)`` the resampled values of numbers in [0, 1].
+        value: ``(...)`` the values on the images themselves.
+        units: ``(...)`` (or one for all) the groups each number is counted on.
+
+    Returns:
+        The lower bounds, the upper bounds and, for each number, whether its interval is the Wilson one.
+    """
+    low, high = interval(samples)
+    point = np.asarray(value, dtype=np.float64)
+    groups = np.broadcast_to(np.asarray(units, dtype=np.float64), point.shape)
+    with np.errstate(invalid="ignore"):
+        steady = np.isfinite(point) & (groups > 0) & np.isfinite(low) & (np.abs(high - low) < 1e-12)
+    wide_low, wide_high = wilson_interval(np.nan_to_num(point), np.maximum(groups, 1.0))
+    return np.where(steady, wide_low, low), np.where(steady, wide_high, high), steady
+
+
 def number(value: float) -> float | None:
     """Round a number for the card and turn NaN into None.
 
@@ -81,18 +137,35 @@ def number(value: float) -> float | None:
     return None if np.isnan(value) else round(float(value), 4)
 
 
-def estimate(value: float, low: float, high: float) -> JsonObject:
+def estimate(value: float, low: float, high: float, wilson: bool = False) -> JsonObject:
     """Write a value with its interval.
 
     Args:
         value: the value.
         low: the lower bound.
         high: the upper bound.
+        wilson: the interval is the Wilson one (``steady_interval``): the estimate says so in ``bound``.
 
     Returns:
-        ``{value, low, high}``.
+        ``{value, low, high}``, with ``bound: "wilson"`` when ``wilson``.
     """
-    return {"value": number(value), "low": number(low), "high": number(high)}
+    found: JsonObject = {"value": number(value), "low": number(low), "high": number(high)}
+    return {**found, "bound": WILSON} if wilson else found
+
+
+def steady_estimate(samples: np.ndarray, value: float, units: int) -> JsonObject:
+    """Write a number in [0, 1] with its interval, the Wilson one when the resamples never vary.
+
+    Args:
+        samples: ``(resamples,)`` its resampled values.
+        value: its value on the images themselves.
+        units: the groups it is counted on.
+
+    Returns:
+        ``{value, low, high}`` (and ``bound`` for a Wilson interval), as ``estimate``.
+    """
+    low, high, steady = steady_interval(samples, value, units)
+    return estimate(value, float(low), float(high), bool(steady))
 
 
 def measure(
@@ -158,20 +231,24 @@ def measure(
     resampled = (weights @ by_group).reshape(resamples, size, size)
     accuracy, macro, balanced, recall = confusion_metrics(point)
     accuracy_b, macro_b, balanced_b, recall_b = confusion_metrics(resampled)
-    bounds = {
-        "accuracy": (accuracy, *interval(accuracy_b)),
-        "macro_f1": (macro, *interval(macro_b)),
-        "balanced_accuracy": (balanced, *interval(balanced_b)),
-    }
-    for key, (value, low, high) in bounds.items():
-        result[key] = estimate(float(value), float(low), float(high))
+    for key, value, samples in (
+        ("accuracy", accuracy, accuracy_b),
+        ("macro_f1", macro, macro_b),
+        ("balanced_accuracy", balanced, balanced_b),
+    ):
+        result[key] = steady_estimate(samples, float(value), group_count)
     result["confusion"] = {"classes": labels, "counts": point.astype(int).tolist()}
-    recall_low, recall_high = interval(recall_b)
+    # the groups that hold images of each class: what the recall of the class is counted on
+    class_groups = (by_group.reshape(group_count, size, size).sum(axis=2) > 0).sum(axis=0)
+    recall_low, recall_high, steady = steady_interval(recall_b, recall, class_groups)
     for entry in rows:
         column = position.get(str(entry["class"]))
         if column is not None:
             entry["recall"] = estimate(
-                float(recall[column]), float(recall_low[column]), float(recall_high[column])
+                float(recall[column]),
+                float(recall_low[column]),
+                float(recall_high[column]),
+                bool(steady[column]),
             )
     likely = [number_ for number_, level in enumerate(levels) if level == LIKELY]
     right = sum(1 for number_ in likely if truth[number_] == answered[number_])
