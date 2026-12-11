@@ -46,6 +46,8 @@ import _mask_view
 import _maskrcnn
 import _memory
 import numpy as np
+from _det_metrics import average_precision
+from _instances import mask_iou
 from PIL import Image
 from sem_finetune import planned_epochs
 
@@ -60,46 +62,6 @@ MIN_STEPS = 100  # optimiser steps a training makes at least: new heads need a f
 MIN_AREA = 4  # smaller masks are not written
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
 Target = tuple[np.ndarray, np.ndarray, np.ndarray]
-
-
-def mask_iou(first: np.ndarray, second: np.ndarray) -> np.ndarray:
-    """Give the IoU of every pair of masks.
-
-    Args:
-        first: booleans ``(N, h, w)``.
-        second: booleans ``(M, h, w)``.
-
-    Returns:
-        float64 ``(N, M)``.
-    """
-    one = first.reshape(len(first), -1).astype(np.float64)
-    two = second.reshape(len(second), -1).astype(np.float64)
-    inter = one @ two.T
-    union = one.sum(axis=1)[:, None] + two.sum(axis=1)[None, :] - inter
-    result: np.ndarray = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
-    return result
-
-
-def average_precision(hits: list[tuple[float, bool]], positives: int) -> float:
-    """Give the area under the precision-recall curve of ranked detections.
-
-    Args:
-        hits: ``(score, is a true object)`` of every detection of a class.
-        positives: the true objects of the class.
-
-    Returns:
-        The all-point average precision, 0 without objects or detections.
-    """
-    if not positives or not hits:
-        return 0.0
-    ranked = sorted(hits, key=lambda item: -item[0])
-    flags = np.array([flag for _, flag in ranked], dtype=np.float64)
-    recall = np.cumsum(flags) / positives
-    precision = np.cumsum(flags) / np.arange(1, len(flags) + 1)
-    for index in range(len(precision) - 2, -1, -1):
-        precision[index] = max(precision[index], precision[index + 1])
-    steps = np.diff(np.concatenate(([0.0], recall)))
-    return float(np.sum(steps * precision))
 
 
 def ap50(truth: dict[str, Target], found: dict[str, Found], classes: int) -> float:

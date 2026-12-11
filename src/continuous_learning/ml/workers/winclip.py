@@ -36,6 +36,7 @@ import _winclip
 import numpy as np
 import open_clip
 import torch
+from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
 from PIL import Image
 from safetensors.torch import load_file
 
@@ -44,11 +45,6 @@ GRID = 14  # patches a side for ViT-B/16 at 224
 DEFAULT_SHOTS = 4
 DEFAULT_OBJECT = "object"
 DEFAULT_SCALES = (2, 3)
-FIT_PHASE = "bank"
-PREDICT_PHASE = "score"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"
-NORMAL_VECTORS_FILE = "normal_vectors.npy"
 CHUNK = 128  # windows embedded at once
 
 

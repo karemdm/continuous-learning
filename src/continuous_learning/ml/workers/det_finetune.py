@@ -55,6 +55,7 @@ import _embedding
 import _memory
 import _rfdetr
 import numpy as np
+from _common import ONNX_TOLERANCE
 from PIL import Image
 
 MODEL_JSON = "weights/model.json"
@@ -65,7 +66,6 @@ PHASE_VALIDATE = "validate"
 PHASE_PREDICT = "predict"
 MIN_SCORE = 0.01  # boxes below this score are not written
 SELF_CHECK_SIZE = (40, 56)
-ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
 EFFECTIVE_BATCH = 16  # images per optimiser step on a large set, accumulating the batches
 STEPS_PER_EPOCH = 4  # a small set still gets at least about this many optimiser steps an epoch

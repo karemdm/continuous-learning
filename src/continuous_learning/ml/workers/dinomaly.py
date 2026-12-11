@@ -30,6 +30,7 @@ import _embedding
 import numpy as np
 import timm
 import torch
+from _common import BANK_FILE
 from efficientad import PREDICT_PHASE
 from efficientad import Family as TrainedFamily
 
@@ -43,7 +44,6 @@ LOW_QUANTILE = 0.9
 HIGH_QUANTILE = 0.995
 MIN_SCALE = 1e-6
 TRAIN_PHASE = "train"
-BANK_FILE = "bank.npz"
 PREFIX = "rec."
 SELF_CHECK_SIZE = 56
 

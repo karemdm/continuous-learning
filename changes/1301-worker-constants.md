@@ -1,0 +1,1 @@
+- Internal: the anomaly worker file and phase names and the ONNX export constants are defined once in `ml/workers/_common.py`, the mask IoU once in `_instances.py`, and `ins_finetune.py` uses the average precision of `_det_metrics.py` (part of #1301).

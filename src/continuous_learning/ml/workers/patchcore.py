@@ -30,6 +30,7 @@ import _coreset
 import numpy as np
 import timm
 import torch
+from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
 from anomalydino import Family as PatchKnnFamily
 
 DEFAULT_RESOLUTION = 256
@@ -37,12 +38,6 @@ DEFAULT_RATIO = 0.1
 OUT_INDICES = (2, 3)  # layers 2 and 3 of the ResNet: strides 8 and 16
 STRIDE = 8  # the stride of the joined features: the patch grid is the input over 8
 BANK_CHUNK = 16384  # bank rows compared at once (patches x chunk x 4 bytes of distances)
-FIT_PHASE = "bank"
-LOO_PHASE = "normal_scores"
-PREDICT_PHASE = "score"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"
-NORMAL_VECTORS_FILE = "normal_vectors.npy"
 SELF_CHECK_SIZE = 64  # an 8 x 8 grid of patches
 SELF_TOLERANCE = 0.05  # the distance of a patch to itself the matrix product of ``cdist`` may leave
 

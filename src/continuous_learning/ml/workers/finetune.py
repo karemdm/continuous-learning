@@ -46,6 +46,7 @@ import _memory
 import numpy as np
 import timm
 import torch
+from _common import ONNX_OPSET, ONNX_TOLERANCE
 from PIL import Image
 
 WEIGHTS_FILE = "weights/model.pt"
@@ -56,8 +57,6 @@ CROP_SCALE = {"none": 1.0, "light": 0.85, "strong": 0.6}
 JITTER = {"none": 0.0, "light": 0.1, "strong": 0.2}
 NORM_NAMES = ("norm", "fc_norm", "head_drop", "conv_head", "bn2", "global_pool")
 EIGHT_BITS = 255.0
-ONNX_OPSET = 17
-ONNX_TOLERANCE = 1e-3
 SELF_CHECK_SIZE = 32
 LORA = "lora"
 LORA_ALPHA = (

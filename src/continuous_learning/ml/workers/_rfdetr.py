@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from _common import ONNX_OPSET
 
 BACKBONE_PREFIX = "model.backbone"
 BACKBONE_LR_FACTOR = 1.5
@@ -48,7 +49,6 @@ WEIGHT_DECAY = 1e-4
 CLIP_NORM = 0.1
 MAX_BOXES = 100  # the best queries kept per image
 WEIGHTS_NAME = "model.safetensors"
-ONNX_OPSET = 17
 ROW_IOU = 0.5  # the IoU a pretrained query needs with a true box to vote for the row of its class
 
 

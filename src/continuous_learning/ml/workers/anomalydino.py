@@ -36,18 +36,11 @@ import _embedding
 import numpy as np
 import timm
 import torch
+from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
 from PIL import Image
 
 DEFAULT_RESOLUTION = 448
 BANK_CHUNK = 32768  # bank rows compared at once (patches x chunk x 4 bytes of similarities)
-FIT_PHASE = "bank"
-LOO_PHASE = "normal_scores"
-PREDICT_PHASE = "score"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"  # ``predict``: the global embedding of each image, in the order of ``ids.json``
-NORMAL_VECTORS_FILE = (
-    "normal_vectors.npy"  # ``fit``: the same for the Normal images, in the order of the bank ids
-)
 SELF_CHECK_SIZE = 56  # four patches a side
 
 

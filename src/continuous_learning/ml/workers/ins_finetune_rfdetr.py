@@ -79,21 +79,6 @@ def surround(masks: np.ndarray) -> np.ndarray:
     return boxes
 
 
-def mask_iou(mask: np.ndarray, others: np.ndarray) -> np.ndarray:
-    """Give the IoU of a mask with each of several.
-
-    Args:
-        mask: booleans ``(grid, grid)``.
-        others: booleans ``(n, grid, grid)``.
-
-    Returns:
-        float64 ``(n,)``.
-    """
-    inside = np.logical_and(others, mask).sum(axis=(1, 2))
-    union = np.logical_or(others, mask).sum(axis=(1, 2))
-    return np.where(union > 0, inside / np.maximum(union, 1), 0.0)
-
-
 def mask_map50(truth: dict[str, Truth], found: dict[str, Found], classes: int) -> float:
     """Give the mask mAP50 of predictions: the mean AP at mask IoU 0.5 of the classes with a true object.
 
@@ -118,7 +103,7 @@ def mask_map50(truth: dict[str, Truth], found: dict[str, Found], classes: int) -
             mine = np.flatnonzero(predicted_labels == number)
             taken = np.zeros(len(true), bool)
             for row in mine[np.argsort(-scores[mine], kind="stable")]:
-                overlap = mask_iou(logits[row] > 0, true) if len(true) else np.zeros(0)
+                overlap = _instances.mask_iou((logits[row] > 0)[None], true)[0] if len(true) else np.zeros(0)
                 best = int(np.argmax(overlap)) if len(overlap) else -1
                 hit = best >= 0 and overlap[best] >= MATCH_IOU and not taken[best]
                 if hit:

@@ -1,5 +1,7 @@
 import numpy as np
 
+from continuous_learning.ml.anomaly import scores
+from continuous_learning.ml.workers import _common
 from continuous_learning.ml.workers._common import (
     PART,
     counts_in_levels,
@@ -56,3 +58,9 @@ def test_only_whole_files_of_the_images_asked_for_are_kept(tmp_path):
     assert kept_outputs(folder, ["i1", "i2", "i3", "i4"]) == {"i1", "i2"}
     assert sorted(item.name for item in folder.iterdir()) == ["i1.npz", "i2.npz"]
     assert kept_outputs(tmp_path / "new", ["i1"]) == set() and (tmp_path / "new").is_dir()
+
+
+def test_the_anomaly_file_names_are_the_ones_the_server_reads():
+    assert _common.BANK_FILE == scores.BANK_FILE
+    assert _common.VECTORS_FILE == scores.VECTORS_FILE
+    assert _common.NORMAL_VECTORS_FILE == scores.NORMAL_VECTORS_FILE

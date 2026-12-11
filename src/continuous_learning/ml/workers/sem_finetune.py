@@ -49,6 +49,7 @@ import _mask_view
 import _memory
 import _unet
 import numpy as np
+from _common import ONNX_TOLERANCE
 from PIL import Image
 
 MODEL_JSON = "weights/model.json"
@@ -60,7 +61,6 @@ PHASE_PREDICT = "predict"
 FAKE_SIZE = 32
 MAX_SIDE = 4096  # the longest side of an image read in tile mode
 OVERLAP = 4  # tiles slide by this many parts of the side minus one
-ONNX_TOLERANCE = 1e-3
 EXPORT_BATCH = 2
 MIN_STEPS = 60  # optimiser steps a training makes at least: a small project still gets a real fit
 

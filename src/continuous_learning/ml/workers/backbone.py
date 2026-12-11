@@ -41,10 +41,9 @@ import _embedding
 import numpy as np
 import timm
 import torch
+from _common import ONNX_OPSET, ONNX_TOLERANCE
 
 SELF_CHECK_IMAGES = 2
-ONNX_OPSET = 17
-ONNX_TOLERANCE = 1e-3
 DISTANCE_K = 3  # the nearest examples of the distance of "Don't know" (``heads.DISTANCE_K``)
 # the token of the component file -> the ``global_pool`` of timm
 POOLS = {"cls": "token", "map": "map", "avg": "avg"}

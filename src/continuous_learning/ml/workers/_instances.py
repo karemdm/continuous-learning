@@ -47,3 +47,21 @@ def write_instances(path: Path, size: tuple[int, int], found: Found) -> None:
         counts=np.array([item for part in encoded for item in part], dtype=np.int64),
         offsets=np.cumsum([0, *[len(part) for part in encoded]]).astype(np.int64),
     )
+
+
+def mask_iou(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    """Give the IoU of every pair of masks.
+
+    Args:
+        first: booleans ``(N, h, w)``.
+        second: booleans ``(M, h, w)``.
+
+    Returns:
+        float64 ``(N, M)``; 0 for two empty masks.
+    """
+    one = first.reshape(len(first), -1).astype(np.float64)
+    two = second.reshape(len(second), -1).astype(np.float64)
+    inter = one @ two.T
+    union = one.sum(axis=1)[:, None] + two.sum(axis=1)[None, :] - inter
+    result: np.ndarray = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
+    return result

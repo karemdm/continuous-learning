@@ -35,6 +35,7 @@ import _efficientad
 import _embedding
 import numpy as np
 import torch
+from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
 from PIL import Image
 
 DEFAULT_STEPS = 1000
@@ -47,12 +48,7 @@ LOW_QUANTILE = 0.9  # of the maps of the left-out images: where the scale starts
 HIGH_QUANTILE = 0.995  # and where it ends
 PENALTY_IMAGES = 400
 PENALTY_FOLDER = "/train/"
-FIT_PHASE = "bank"
 TRAIN_PHASE = "train"
-PREDICT_PHASE = "score"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"
-NORMAL_VECTORS_FILE = "normal_vectors.npy"
 STUDENT_PREFIX = "student."
 AE_PREFIX = "ae."
 MIN_SCALE = 1e-6
