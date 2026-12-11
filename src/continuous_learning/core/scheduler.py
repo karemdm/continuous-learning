@@ -664,7 +664,11 @@ class Scheduler:
         changed = False
         for job, resume in jobs:
             if job.state in ACTIVE_STATES and goes_back(job.state == QUEUED, job.resumed, resume):
-                job.resumed += 1 if job.state == RUNNING else 0
+                if (
+                    job.state == RUNNING
+                ):  # it starts again from the beginning: the old progress is not true any more
+                    job.resumed += 1
+                    job.done, job.total, job.phase = 0, 0, None
                 job.state, job.started, changed = QUEUED, None, True
             elif job.state in ACTIVE_STATES:
                 job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}

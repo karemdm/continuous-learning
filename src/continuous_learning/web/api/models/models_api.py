@@ -179,14 +179,15 @@ def runs(
         One page of runs, newest first: ``seq``, ``kind``, ``origin``, family, variant, device, parameters,
         ``state`` (``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
         (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
-        (``model``, ``model_exists``) with what it measured and suggested (from its card); ``total`` and
-        ``next``.
+        (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
+        many times the app was restarted while its job ran and the job started again); ``total`` and ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     jobs = scheduler.list(project_id)
     active = {job.id for job in jobs if job.state in ("queued", "running")}
     ends = {job.id: job.finished for job in jobs if job.finished}
+    restarted = {job.id: job.resumed for job in jobs if job.resumed}
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type, active)
         reconcile_runs(project_dir, annotation_type, active, utc_now(), ends)
@@ -196,7 +197,14 @@ def runs(
     # the history stays in the rows until the screen reads it from runs/{job}
     full = {str(run.get("job")): run.get("history", []) for run in found}
     return RunsOut(
-        runs=[{**row, "history": full.get(str(row.get("job")), [])} for row in rows],
+        runs=[
+            {
+                **row,
+                "history": full.get(str(row.get("job")), []),
+                "resumed": restarted.get(str(row.get("job")), 0),
+            }
+            for row in rows
+        ],
         total=len(found),
         next=following,
     )

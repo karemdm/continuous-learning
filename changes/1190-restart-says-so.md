@@ -1,0 +1,1 @@
+- When the app is restarted in the middle of a training, Activity and the run card say that the job started again, and a job that starts again no longer shows the progress of the run that was cut (#1190).

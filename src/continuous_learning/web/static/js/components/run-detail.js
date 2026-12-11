@@ -92,6 +92,15 @@ export function warningTexts(warned) {
 }
 
 /**
+ * Say that the app was restarted while the job of a run ran and the job started again from the beginning.
+ * @param {{resumed?: number}} run - the run of the API.
+ * @returns {Array<HTMLElement>} the line (none when the job never went back to the queue).
+ */
+export function restartedNote(run) {
+  return (run.resumed ?? 0) > 0 ? [el("p", { class: "muted run-restarted", text: t("ui.models.run.restarted") })] : [];
+}
+
+/**
  * Make the notes of the warnings a version kept: one muted line each, like the other notes of a card.
  * @param {Array<Object>|undefined} warned - `warned` of a card or of a run.
  * @returns {Array<HTMLElement>} the lines (none without warnings).
@@ -212,7 +221,7 @@ function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasMo
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const rows = paramRows(run, family);
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, steps, line, ...warningNotes(run.warned), facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), steps, line, ...warningNotes(run.warned), facts, params);
 }
 
 /**
@@ -251,5 +260,5 @@ export function drawRunDetail(run, options) {
   const rows = paramRows(run, family);
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, tiles, drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), tiles, drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
 }

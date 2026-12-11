@@ -78,7 +78,7 @@ function drawActivity() {
       return el(
         "li",
         { class: "activity-row" },
-        el("span", { class: "activity-kind" }, jobName(job), rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null),
+        el("span", { class: "activity-kind" }, jobName(job), rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null, job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null),
         el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
         el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : percent === null ? "" : `${percent}%` }),
       );
