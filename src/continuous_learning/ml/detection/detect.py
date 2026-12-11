@@ -378,6 +378,7 @@ def measure_version(run: DetectRun) -> None:
         run.nms,
         run.groups,
         choice.score_threshold,
+        list(run.by_image),
     )
 
 

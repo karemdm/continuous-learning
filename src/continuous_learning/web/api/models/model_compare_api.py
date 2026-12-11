@@ -88,5 +88,5 @@ def compare(
         folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
         by_part = parts_were_used(project_dir, annotation_type, [a, b])
         parts = part_groups(ids, folders, groups, by_part)
-        return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal)
+        return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal, groups)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)

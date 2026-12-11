@@ -18,9 +18,9 @@ def reference(count_per_class):
     return truth, entries
 
 
-def version(project, answers, family="cls-memory-dinov2"):
+def version(project, answers, family="cls-memory-dinov2", examples=None):
     number = reserve_number(project)
-    write_card(project, number, {"type": "classification", "family": family})
+    write_card(project, number, {"type": "classification", "family": family}, examples)
     if answers is not None:
         write_answers(project, number, {image: {"class": name} for image, name in answers.items()})
     return number
@@ -110,3 +110,17 @@ def test_a_comparison_carries_the_confirmation_and_few_discordant_images_hold_th
     assert cmp.guarded(cmp.BETTER, {"b_only": 5, "a_only": 0}) == (cmp.NO_CLEAR_DIFFERENCE, True)
     assert cmp.guarded(cmp.WORSE, {"b_only": 0, "a_only": 5}) == (cmp.NO_CLEAR_DIFFERENCE, True)
     assert cmp.guarded(cmp.WORSE, {"b_only": 0, "a_only": 6}) == (cmp.WORSE, False)
+
+
+def test_images_nearly_the_same_as_an_example_of_either_version_are_left_out_of_both(tmp_path):
+    truth, entries = reference(12)
+    a = version(tmp_path, truth, examples=["ea"])
+    b = version(tmp_path, wrong(truth, 0.2, 3), examples=["ea", "eb"])
+    groups = {"ea": "ga", "ia00": "ga", "eb": "gb", "ib00": "gb", "ib01": "gb", "ic00": "gc", "ic01": "gc"}
+    result = cmp.compare_versions(tmp_path, "classification", a, b, entries, groups)
+    # ia00 is near an example of A and B, ib00 and ib01 near the new example of B: out for both versions
+    assert result["similar_to_example"] == 3 and result["n"] == 36 - 3 and result["groups"] == 33 - 1
+    assert {item["class"]: item["n"] for item in result["classes"]} == {"a": 11, "b": 10, "c": 12}
+    old = version(tmp_path, truth)  # a version made before its examples were kept adds none
+    earlier = cmp.compare_versions(tmp_path, "classification", old, a, entries, groups)
+    assert earlier["similar_to_example"] == 1

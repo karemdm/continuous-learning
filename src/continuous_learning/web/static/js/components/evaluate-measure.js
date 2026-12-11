@@ -12,7 +12,7 @@ import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureStatus, rangeText } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { reserveLink } from "./reserve-link.js";
-import { measureTiles } from "./version-card.js";
+import { measureTiles, similarNote } from "./version-card.js";
 
 /**
  * Find the name and colour of a class.
@@ -96,19 +96,19 @@ export function drawMeasure(card, classes, view, redraw) {
   }
   if (status === "not_enough_data" && !Array.isArray(measure.classes)) {
     // the anomaly type measures two sides (Normal and abnormal), not a list of classes
-    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) }) }));
+    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) }) }), similarNote(measure));
   }
   if (status === "not_enough_data") {
     const below = measure.classes.filter((item) => !item.enough);
-    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: below.map((item) => classOf(classes, item.class).name).join(", ") }) }), drawPerClass(measure, classes));
+    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: below.map((item) => classOf(classes, item.class).name).join(", ") }) }), similarNote(measure), drawPerClass(measure, classes));
   }
   if (measure.auroc) {
     // the anomaly type measures Normal against abnormal: the AUROC, not the scores of a classification
-    return el("div", { class: "eval-measure" }, measureTiles(card), el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }));
+    return el("div", { class: "eval-measure" }, measureTiles(card), el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), similarNote(measure));
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
   const levels = likely && likely.n === 0 ? el("p", { class: "muted", text: t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : likely ? el("p", { class: "muted", text: t("ui.evaluate.measure.likely", { n: formatNumber(likely.n), share: formatPercent(likely.share), accuracy: likely.accuracy === null ? "–" : formatDecimal(likely.accuracy), dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : null;
-  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), levels, el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
+  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), levels, el("p", { class: "muted", text: t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) }) }), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
 }

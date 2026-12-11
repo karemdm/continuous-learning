@@ -16,6 +16,7 @@ import { isUnscored, measureStatus } from "../shell/measure.js";
 import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
+import { similarNote } from "./version-card.js";
 
 /** The worst images listed at first. */
 const PAGE = 12;
@@ -285,5 +286,5 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   const help = el("p", { class: "muted", text: t("ui.evaluate.box.range_help") });
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
-  return el("div", { class: "eval-measure" }, chips, changed, help, drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
+  return el("div", { class: "eval-measure" }, chips, changed, help, similarNote(measure), drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
 }

@@ -16,5 +16,9 @@ def test_helpers_of_the_data():
         "free": None,
     }
     assert ft.unlabelled(entries) == ["r1", "r2", "free"]
-    measured = ft.measure_answers({"r1": {"class": "a", "level": "likely"}}, entries, {})
-    assert measured["n"] == 1 and measured["without_answer"] == 1
+    measured = ft.measure_answers({"r1": {"class": "a", "level": "likely"}}, entries, {}, ["seen"])
+    assert measured["n"] == 1 and measured["without_answer"] == 1 and measured["similar_to_example"] == 0
+    answers = {"r1": {"class": "a", "level": "likely"}}
+    near = ft.measure_answers(answers, entries, {"seen": "g", "r2": "g"}, ["seen"])
+    # r2 is in the group of the example "seen": left out, not counted as without an answer
+    assert near["n"] == 1 and near["without_answer"] == 0 and near["similar_to_example"] == 1

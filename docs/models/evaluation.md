@@ -98,9 +98,10 @@ image is drawn by the rarest class it has in the import.
 The Evaluate screen draws the **learning curve** of the versions that exist: the macro-F1 of each version on the
 reference images (mAP50 for boxes, the image AUROC for the anomaly type), with its 95% interval as a band, against
 the examples per class it learned from, so a person sees whether more examples still help. There is one line per
-family; versions that learned from the same number of examples sit side by side. All versions share the reference
-images, so the points are correlated: overlapping bands do not tell two versions apart, Compare (2.4) does. The
-curve is read from the versions; nothing is simulated.
+family; versions that learned from the same number of examples sit side by side. All versions are measured on the
+reference images (each without the few that are near-copies of its own examples, section 4), so the points are
+correlated: overlapping bands do not tell two versions apart, Compare (2.4) does. The curve is read from the
+versions; nothing is simulated.
 
 ### 2.3 What is measured now
 
@@ -114,6 +115,11 @@ label that no person has labeled) and the numbers go into its card (`models/m<N>
   `confusion: {classes, counts}`; a card made before it was kept has none;
 - the interval is a **group bootstrap**: the near-duplicate groups are resampled with replacement (1,000 times,
   seed 0), because copies of one picture are not independent evidence; the same predictions give the same interval;
+- a reference image in the near-duplicate group (section 5) of an example the version learned from is **left out**
+  before anything is counted, and the measure says how many (`similar_to_example`; Evaluate, Versions and the line
+  under Learn show "N images kept to measure were left out: each is nearly the same as an example this version
+  learned from"). The examples are the ones kept next to the card (`support.json`). Without near-duplicate groups
+  (no embedding of the project yet) every image is its own group and nothing is left out;
 - the floor is 10 reference images per class: with fewer in any class the measure says **Not enough data** and keeps
   only n and the per-class counts; with no reference it says so;
 - n always goes with the numbers: "Model m3: learned from 60 examples; measured on 1,284 reference images:
@@ -217,7 +223,8 @@ are read only.
 #### Measure again
 
 **Measure again** (`POST .../models/{n}/measure`, the job `ml_measure`) measures a version of boxes, polygons or masks
-on the reference images still in the evaluation now; the new measure replaces the one shown (the card keeps its own).
+on the reference images still in the evaluation now, without the near-copies of its examples (section 4); the new
+measure replaces the one shown (the card keeps its own).
 It predicts only to measure, so it first chooses the images it will measure: on a large reference, the same frozen,
 stratified subset of at most 300 images (`choose_subset`), worked out from the ids and the reference classes alone.
 The worker is asked for those images only and the job's progress counts them; the measure takes them as they are,
@@ -233,7 +240,10 @@ errors view, which makes the same pick, shows those images.
 
 Every version keeps what it answered for every image nobody labelled when it was made (`answers.json`), so any
 two versions of a type, whatever their families, can be compared on **the same images**:
-`GET .../models/compare?a=&b=` takes the reference images that are still in the evaluation and that both answered.
+`GET .../models/compare?a=&b=` takes the reference images that are still in the evaluation and that both answered,
+without the ones in the near-duplicate group of an example of **either** version (both are judged on the same images;
+the answer counts them in `similar_to_example` and Compare says so). A version made before its examples were kept
+next to its card leaves out nothing for its side.
 
 - **Paired group bootstrap.** The near-duplicate groups are resampled with replacement (1,000 times, seed 0), the
   same draw for both versions, and the macro-F1 of each is computed on every resample; the 95% interval of the
@@ -317,7 +327,7 @@ images of that subset ([Measure again](#measure-again)).
 | Rule | Why |
 |---|---|
 | One image has one role in an evaluation: **support** or **reference**. A person's label (support) wins over the reference | The same image cannot teach and grade |
-| **Groups, not images.** Support and reference never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example") | Near-duplicates inflate any metric |
+| **Groups, not images.** Support and reference never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example", `similar_to_example`). It applies to every type (classes, boxes, polygons and masks, anomaly), to the measure a learning makes, to Measure again and the errors view, and to Compare (with the examples of both versions) | Near-duplicates inflate any metric |
 | Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
 | Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
 | A person can still label any image by hand; if it was in the reference it leaves it and becomes an example | Honest, without forbidding work |

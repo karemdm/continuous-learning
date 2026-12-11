@@ -106,7 +106,10 @@ def run_measure(
         {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
         reading.nms_iou,
     )
-    subset = choose_reference(measure_reading, entries)
+    found_groups = load_groups(project_dir)
+    groups = {} if found_groups is None else found_groups.by_image
+    examples = read_support(project_dir, number) or []
+    subset = choose_reference(measure_reading, entries, examples, groups)
     inputs: JsonObject = {
         "classes": classes,
         **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
@@ -135,13 +138,13 @@ def run_measure(
             keep = context.resumes_later()
             return {"cancelled": True, "model": number}
         announce(context, MEASURE_PHASE)
-        found_groups = load_groups(project_dir)
         measured = measure_reference(
             replace(measure_reading, records=images.load(project_id)),  # an image deleted since is left out
             reading.output,
             entries,
-            {} if found_groups is None else found_groups.by_image,
+            groups,
             reading.score_threshold,
+            examples,
             subset,
         )
     finally:

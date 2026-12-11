@@ -15,7 +15,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { classesBelowFloor, differenceScale, measureStatus, placeOnScale, signedRange, signedValue } from "../shell/measure.js";
+import { classesBelowFloor, differenceScale, measureStatus, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { reserveLink } from "./reserve-link.js";
@@ -94,6 +94,17 @@ function pValueText(value) {
 }
 
 /**
+ * Make the line that says how many images kept to measure the comparison left out of both versions because each is
+ * nearly the same as an example one of them learned from.
+ * @param {Object} result - the answer of `GET .../models/compare` (`similar_to_example`).
+ * @returns {HTMLElement|null} the line, or null when none was left out.
+ */
+function similarLine(result) {
+  const text = similarText(result, "ui.models.compare.similar");
+  return text ? el("p", { class: "muted compare-line", text }) : null;
+}
+
+/**
  * Draw the verdict of a comparison of classification.
  * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `macro_f1`).
  * @param {Array<Object>} families - the family catalogue (names of the two sides).
@@ -120,7 +131,7 @@ function drawClassVerdict(result, families, cards, classes) {
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
 /**
@@ -144,7 +155,7 @@ function drawAnomalyVerdict(result, families, cards) {
   const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const rows = result.sides.map((item) => el("tr", {}, el("td", { text: t(SIDE_TEXT[item.side]) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: item.n < result.floor ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
 /**
@@ -321,6 +332,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
   const side = (item) => tile(`m${item.model} · ${words.metric ? t(words.metric) : "mAP50"}`, item[words.side] === null ? "–" : formatDecimal(item[words.side]), versionName(cardOf(item.model), families));
   const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t(words.note, { count: formatNumber(result.n[words.count]), groups: formatNumber(result.groups) })));
   parts.push(el("div", { class: "compare-columns" }, tiles, differenceCard(result, scale)));
+  parts.push(similarLine(result));
   parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
   parts.push(boxClassTable(result, names, scale));
   return el("div", { class: "compare-result compare-boxes", role: "status" }, ...parts);

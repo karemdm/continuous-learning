@@ -124,7 +124,8 @@ Measured by the core from standard prediction files, with the primary metric abo
 
 ### Comparing two versions
 
-Compare (`ml/anomaly/compare_anomaly.py`) works on the images kept to measure that both versions scored: each version
+Compare (`ml/anomaly/compare_anomaly.py`) works on the images kept to measure that both versions scored, without the
+near-copies of an example of either version ([evaluation.md](evaluation.md#4-leakage-rules)): each version
 keeps the score of every such image (`reference_scores.json`, never shown). The difference is the image AUROC
 of B minus that of A, with a paired group bootstrap (the images of one physical part, as in the leave-one-out above, are drawn together,
 1000 resamples, fixed seed), and the verdict follows the rule of every type ([evaluation.md](evaluation.md#24-comparing-two-versions)):

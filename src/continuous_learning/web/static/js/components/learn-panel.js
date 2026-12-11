@@ -25,6 +25,7 @@ import { formatDecimal, formatNumber, formatPercent, formatSize } from "../shell
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
+import { similarText } from "../shell/measure.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
 import { writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
@@ -107,11 +108,13 @@ export function resultLine(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
   const head = { model: card.number, examples: card.support.n, head: t(NAMES[headKind(card)] ?? "ui.learn.head.prototype") };
   const start = t("ui.learn.result.start", head);
+  const similar = similarText(measure);
+  const after = similar ? ` ${similar}` : "";
   if (measure.status === "measured") {
-    return `${start}${measuredText(measure)}`;
+    return `${start}${measuredText(measure)}${after}`;
   }
   if (measure.status === "not_enough_data") {
-    return `${start}${t("ui.learn.result.not_enough", { n: measure.n, floor: measure.floor })}`;
+    return `${start}${t("ui.learn.result.not_enough", { n: measure.n, floor: measure.floor })}${after}`;
   }
   return `${start}${t("ui.learn.result.none")}`;
 }

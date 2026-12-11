@@ -1,7 +1,7 @@
 """The examples and answers of a fine-tuning: the entries it learns from and the guesses it writes."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +12,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
@@ -158,7 +159,10 @@ def rejected_by_image(entries: dict[str, LabelEntry | None]) -> dict[str, tuple[
 
 
 def measure_answers(
-    answers: dict[str, JsonObject], entries: dict[str, LabelEntry | None], groups: dict[str, str]
+    answers: dict[str, JsonObject],
+    entries: dict[str, LabelEntry | None],
+    groups: dict[str, str],
+    examples: Collection[str],
 ) -> JsonObject:
     """Measure answers on the reference images (the ones that are in the evaluation).
 
@@ -166,13 +170,17 @@ def measure_answers(
         answers: image id to answer.
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
+        examples: the images the version learned from.
 
     Returns:
-        The measure of ``ml/measure/measure.py`` with ``without_answer``: reference images that got no answer.
+        The measure of ``ml/measure/measure.py`` with ``without_answer``: reference images that got no answer,
+        and ``similar_to_example``: reference images left out because their near-duplicate group holds an
+        example (``ml/core/groups.kept_apart``).
     """
     truth, answered, levels, group_ids = [], [], [], []
+    kept, left_out = kept_apart(entries, examples, groups)
     reference_total = 0
-    for image_id, entry in entries.items():
+    for image_id, entry in kept.items():
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
         reference_total += 1
@@ -185,6 +193,7 @@ def measure_answers(
         group_ids.append(groups.get(image_id, image_id))
     result = measure(truth, answered, levels, group_ids)
     result["without_answer"] = reference_total - len(truth)
+    result["similar_to_example"] = left_out
     return result
 
 

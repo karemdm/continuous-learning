@@ -14,7 +14,8 @@ fitted in the server) and does:
 3. **Head.** ``head_fit.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
-   "not enough data" below the floor (``ml/measure/measure.py``).
+   "not enough data" below the floor (``ml/measure/measure.py``). A reference image in the near-duplicate
+   group of an example is left out and counted in ``similar_to_example``.
 5. **Card.** ``models/m<N>/card.json`` (``ml/versions/models.py``), written once, with the head next to it
    (``head.npz``: what the ONNX export of the version fuses with the backbone).
 6. **Suggestions.** Every image nobody labelled gets a guess: the top class, the level, the three best classes
@@ -34,7 +35,7 @@ previous ones.
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from functools import partial
 from typing import Any
 
@@ -50,7 +51,7 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.groups import kept_apart, load_groups
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import (
@@ -189,8 +190,9 @@ def measure_model(
     entries: dict[str, LabelEntry | None],
     groups: dict[str, str],
     reference_total: int,
+    examples: Collection[str],
 ) -> JsonObject:
-    """Measure a model on the reference images.
+    """Measure a model on the reference images, leaving out the ones nearly the same as one of its examples.
 
     Args:
         model: the model.
@@ -199,17 +201,21 @@ def measure_model(
         entries: the label index entry of every image.
         groups: the near-duplicate group of each image (an image without one is its own group).
         reference_total: how many images are in the reference (some may have no embedding).
+        examples: the images the model learned from.
 
     Returns:
         The measure (see ``ml/measure/measure.py``) with ``without_embedding``, the reference images that
-        could not be measured for lack of an embedding.
+        could not be measured for lack of an embedding, and ``similar_to_example``, the reference images left
+        out because their near-duplicate group holds an example (``ml/core/groups.kept_apart``).
     """
-    rows, truth = reference_rows(ids, entries)
+    kept, left_out = kept_apart(entries, examples, groups)
+    rows, truth = reference_rows(ids, kept)
     answered = [model.classes[int(predictions.top[row])] for row in rows]
     levels = [predictions.level[row] for row in rows]
     group_ids = [groups.get(ids[row], ids[row]) for row in rows]
     result = measure(truth, answered, levels, group_ids)
-    result["without_embedding"] = reference_total - len(rows)
+    result["without_embedding"] = reference_total - left_out - len(rows)
+    result["similar_to_example"] = left_out
     return result
 
 
@@ -423,7 +429,7 @@ def measure_head(run: LearnRun) -> bool:
     run.by_image = {} if stored is None else stored.by_image
     reference_total = sum(1 for entry in run.entries.values() if entry is not None and entry.in_evaluation)
     run.measured = measure_model(
-        run.model, run.predictions, run.ids, run.entries, run.by_image, reference_total
+        run.model, run.predictions, run.ids, run.entries, run.by_image, reference_total, run.support_ids
     )
     return not run.context.cancelled()
 

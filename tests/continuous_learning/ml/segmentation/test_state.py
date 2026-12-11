@@ -254,12 +254,12 @@ def test_the_baseline_writes_the_prior_only_for_the_images_it_measures(kit, tmp_
         {"w": 80, "h": 60, "objects": [{"kind": "polygon", "class": kit.class_ids[1], "points": TRIANGLE}]}
     ]
     now = baseline_reading(kit, tmp_path / "now")
-    found = segment_state.measure_baseline(now, "region_probs", lines, entries, {})
-    chosen = segment_measure.choose_reference(now, entries)
+    found = segment_state.measure_baseline(now, "region_probs", lines, entries, {}, [])
+    chosen = segment_measure.choose_reference(now, entries, [], {})
     assert {path.stem for path in now.folder.glob("*.npz")} == set(chosen.ids) and len(chosen.ids) == 5
     every = baseline_reading(kit, tmp_path / "every")  # as it was: a prior for every reference image
     write_prior(every.folder, held, kit.class_ids, position_prior(lines, kit.class_ids))
-    before = segment_measure.measure_reference(every, "region_probs", entries, {}, 0.0)
+    before = segment_measure.measure_reference(every, "region_probs", entries, {}, 0.0, [])
     assert found is not None and found.summary == before.summary and found.images == before.images
     assert found.summary["subset"] == {"total": 12, "used": 5, "cap": 5}
-    assert segment_state.measure_baseline(now, "instance_masks", lines, entries, {}) is None
+    assert segment_state.measure_baseline(now, "instance_masks", lines, entries, {}, []) is None

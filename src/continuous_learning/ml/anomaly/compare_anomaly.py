@@ -3,8 +3,9 @@
 Every learning of the anomaly type keeps the image score of each image kept to measure it scored
 (``models/m<N>/reference_scores.json``, written by ``ml/anomaly/learn.py``; never shown, never a
 suggestion). The comparison takes the images that are still kept to measure **and** that both versions
-scored, so the two are judged on exactly the same images. The primary metric of the type is the image AUROC
-(Normal against every defect class, ``ml/anomaly/anomaly.py``).
+scored, so the two are judged on exactly the same images; an image in the near-duplicate group of an example
+of either version is left out of both (``similar_to_example``). The primary metric of the type is the image
+AUROC (Normal against every defect class, ``ml/anomaly/anomaly.py``).
 
 **Verdict.** A **paired** group bootstrap, as ``ml/measure/compare.py``: the physical parts (the import
 folder joined with the near-duplicates, as the leave-one-out scores of the version) are resampled with
@@ -28,7 +29,8 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
-from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, verdict_of
+from continuous_learning.ml.core.groups import kept_apart
+from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, examples_of, verdict_of
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED, estimate, interval
 from continuous_learning.ml.versions.models import version_card, version_dir
 
@@ -172,6 +174,7 @@ def compare_anomaly(
     entries: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
     normal: str,
+    near: Mapping[str, str],
 ) -> JsonObject:
     """Compare two versions of the anomaly type on the images kept to measure both scored.
 
@@ -183,12 +186,15 @@ def compare_anomaly(
         entries: image id to label index entry.
         groups: image id to its physical part (``anomaly/learn.part_groups``).
         normal: the id of the reserved Normal class.
+        near: image id to near-duplicate group: an image kept to measure in the group of an example of
+            either version is left out of both (``groups.kept_apart``).
 
     Returns:
-        ``{a, b, primary, verdict, blocked, n, groups, floor, sides, classes, resamples, seed}``; ``sides`` is
-        ``[{side, n, groups}]`` for ``normal`` and ``abnormal``, ``classes`` the images per reference class;
-        ``difference`` (``{value, low, high}`` of the AUROC of B minus A) is there unless the verdict is
-        ``not_enough_data``.
+        ``{a, b, primary, verdict, blocked, n, groups, similar_to_example, floor, sides, classes, resamples,
+        seed}``; ``similar_to_example`` counts the images left out as nearly the same as an example;
+        ``sides`` is ``[{side, n, groups}]`` for ``normal`` and ``abnormal``, ``classes`` the images per
+        reference class; ``difference`` (``{value, low, high}`` of the AUROC of B minus A) is there unless the
+        verdict is ``not_enough_data``.
 
     Raises:
         ModelNotFound: if a version does not exist.
@@ -203,7 +209,8 @@ def compare_anomaly(
     first: list[float] = []
     second: list[float] = []
     group_ids: list[str] = []
-    for image_id, entry in sorted(entries.items()):
+    kept, left_out = kept_apart(entries, examples_of(project_dir, (a, b)), near)
+    for image_id, entry in sorted(kept.items()):
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
         if image_id in scores_a and image_id in scores_b:
@@ -221,6 +228,7 @@ def compare_anomaly(
         "primary": PRIMARY,
         "n": len(truth),
         "groups": len(set(group_ids)),
+        "similar_to_example": left_out,
         "floor": FLOOR_PER_SIDE,
         "blocked": False,
         "sides": sides,

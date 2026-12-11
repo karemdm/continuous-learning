@@ -2,7 +2,9 @@
 
 Both versions kept what they answered (``ml/versions/versions.py``). The comparison takes the reference
 images that are still in the evaluation **and** that both versions answered, so the two are judged on exactly
-the same images, whatever their families. The primary metric of classification is the macro-F1.
+the same images, whatever their families. A reference image in the near-duplicate group of an example of
+either version is left out for both (``similar_to_example``). The primary metric of classification is the
+macro-F1.
 
 **Verdict.** A **paired** group bootstrap: the near-duplicate groups are resampled with replacement (the
 same draw for both versions, seeded), the macro-F1 of each version is computed on every resample, and the
@@ -30,6 +32,7 @@ import numpy as np
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     RESAMPLES,
@@ -39,7 +42,7 @@ from continuous_learning.ml.measure.measure import (
     interval,
     measure,
 )
-from continuous_learning.ml.versions.models import version_card
+from continuous_learning.ml.versions.models import read_support, version_card
 from continuous_learning.ml.versions.versions import read_answers
 
 BETTER = "better"
@@ -184,6 +187,19 @@ def guarded(verdict: str, discordant: JsonObject) -> tuple[str, bool]:
     return verdict, False
 
 
+def examples_of(project_dir: Path, numbers: Sequence[int]) -> set[str]:
+    """Gather the images some versions learned from.
+
+    Args:
+        project_dir: the project folder.
+        numbers: the versions.
+
+    Returns:
+        The ids of their examples together (a version made before its examples were kept adds none).
+    """
+    return {image_id for number_ in numbers for image_id in read_support(project_dir, number_) or []}
+
+
 def summary(card: JsonObject, measured: JsonObject) -> JsonObject:
     """Describe one side of a comparison.
 
@@ -222,8 +238,10 @@ def compare_versions(
         groups: image id to near-duplicate group.
 
     Returns:
-        ``{a, b, primary, verdict, blocked, n, groups, floor, discordant, difference, classes, resamples,
-        seed}``; ``discordant`` is ``{b_only, a_only, floor, p_value}`` (exact McNemar); ``difference``
+        ``{a, b, primary, verdict, blocked, n, groups, similar_to_example, floor, discordant, difference,
+        classes, resamples, seed}``; ``similar_to_example`` counts the reference images left out because
+        their near-duplicate group holds an example of either version, so both are judged on the same images;
+        ``discordant`` is ``{b_only, a_only, floor, p_value}`` (exact McNemar); ``difference``
         (``{value, low, high}`` of the macro-F1 of B minus A) is there unless the verdict is
         ``not_enough_data``.
 
@@ -236,8 +254,9 @@ def compare_versions(
     answers_a, answers_b = read_answers(project_dir, a), read_answers(project_dir, b)
     if answers_a is None or answers_b is None:
         raise ModelsNotComparable(a, b, "answers_not_kept")
+    kept, left_out = kept_apart(entries, examples_of(project_dir, (a, b)), groups)
     truth, first, second, group_ids = [], [], [], []
-    for image_id, entry in sorted(entries.items()):
+    for image_id, entry in sorted(kept.items()):
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
         if image_id in answers_a and image_id in answers_b:
@@ -257,6 +276,7 @@ def compare_versions(
         "primary": "macro_f1",
         "n": len(truth),
         "groups": len(set(group_ids)),
+        "similar_to_example": left_out,
         "floor": FLOOR_PER_CLASS,
         "discordant": discordant,
         "blocked": False,

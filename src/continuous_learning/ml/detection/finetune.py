@@ -225,7 +225,7 @@ def measure_version(run: ClassifyRun) -> None:
     ids, scores = read_scores(run.out, "scores", len(run.classes))
     run.number = reserve_number(run.project_dir, run.context.job_id)
     run.answers = guesses_from(ids, scores, run.classes, run.threshold, run.number, run.context.job_id)
-    run.measured = measure_answers(run.answers, run.entries, run.groups)
+    run.measured = measure_answers(run.answers, run.entries, run.groups, list(run.support))
 
 
 def write_version(run: ClassifyRun) -> JsonObject:

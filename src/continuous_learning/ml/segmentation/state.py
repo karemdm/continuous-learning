@@ -552,6 +552,7 @@ def measure_baseline(
     lines: Sequence[JsonObject],
     entries: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
+    examples: Collection[str],
 ) -> SegmentMeasure | None:
     """Measure the position prior of the support on the reference, for context on the card of regions.
 
@@ -564,6 +565,7 @@ def measure_baseline(
         lines: the dataset view the version learned from.
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
+        examples: the images the version learned from (the measure leaves out the ones nearly the same).
 
     Returns:
         The measure of the prior, or None for a version of objects.
@@ -571,9 +573,9 @@ def measure_baseline(
     if output != "region_probs":
         return None
     prior = position_prior(lines, list(reading.classes))
-    subset = choose_reference(reading, entries)
+    subset = choose_reference(reading, entries, examples, groups)
     write_prior(reading.folder, subset.ids, reading.classes, prior)
-    return measure_reference(reading, output, entries, groups, 0.0, subset)
+    return measure_reference(reading, output, entries, groups, 0.0, examples, subset)
 
 
 @dataclass

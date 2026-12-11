@@ -18,6 +18,7 @@ from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import review_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -236,6 +237,27 @@ def test_with_few_reference_images_per_class_the_measure_says_not_enough_data(st
     measure = stack.learn().result["measure"]
     assert measure["status"] == NOT_ENOUGH_DATA and measure["n"] == 15 and "accuracy" not in measure
     assert all(item["enough"] is False for item in measure["classes"])
+
+
+def test_an_image_kept_to_measure_nearly_the_same_as_an_example_is_left_out_of_the_measure(stack):
+    ids, _ = stack.populate(per_class=16, teach=4, references=12)  # per class: 4 examples, then 12 to measure
+    rose, tulip = ids[:16], ids[16:32]
+    groups = {
+        rose[4]: "g1",  # one Rose kept to measure is a near-copy of a Rose example
+        rose[0]: "g1",
+        tulip[5]: "g2",  # two Tulips kept to measure are near-copies of one Tulip example
+        tulip[6]: "g2",
+        tulip[1]: "g2",
+        rose[7]: "g3",  # two images kept to measure alike, with no example: both stay
+        rose[8]: "g3",
+    }
+    save_groups(stack.images.projects.path_of(stack.pid), "fp", 0.95, groups)
+    measure = stack.learn().result["measure"]
+    assert measure["status"] == MEASURED and measure["n"] == 36 - 3
+    assert measure["similar_to_example"] == 3 and measure["without_embedding"] == 0
+    by_class = {item["class"]: item["n"] for item in measure["classes"]}
+    assert by_class == dict(zip(stack.class_ids, [11, 10, 12], strict=True))
+    assert measure["groups"] == 33 - 1  # rose[7] and rose[8] are drawn together
 
 
 def test_without_references_the_measure_is_empty_but_the_suggestions_are_written(stack):
