@@ -4219,6 +4219,9 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     assert 'reserve: "1"' in link and "ui.models.boxrun.reserve" in link
     dialog = read_static("js", "components", "reserve-dialog.js")
     assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
+    # issue #1148: the share says what it keeps, and warns when a class stays too small to measure, before
+    assert "labels/reserve/preview?percent=" in dialog and "ui.reference.reserve.too_few" in dialog
+    assert 'select.addEventListener("change", () => showShare(' in dialog
     library = read_data_page()
     assert 'takeFlag("reserve", "1")' in library and "startReserveShare" in library
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
@@ -4226,6 +4229,20 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     for language in ("en", "pt"):
         for key in ("ui.reference.reserve.button", "ui.reference.reserve.confirm", "error.not_reservable"):
             assert key in texts(language)
+
+
+@needs_node
+def test_the_share_to_keep_names_the_classes_that_would_be_too_few_to_measure():
+    names = '{c1: "circle", c2: "square"}'
+    expression = (
+        "[shareSummary({images: 9, per_class: {c2: 3, c1: 3}, kept: {c1: 3, c2: 12, c3: 0}, floor: 10},"
+        f" {names}).short, shareSummary({{images: 3, per_class: {{c1: 3}}, kept: {{c1: 3}}, floor: null}},"
+        f" {names}).short,"
+        f" shareSummary({{images: 0, per_class: {{}}, kept: {{}}, floor: 10}}, {names}).short]"
+    )
+    summaries = node_json(("components", "reserve-dialog.js"), "shareSummary", expression)
+    # a class below the floor is named; one that reaches it, or keeps nothing, is not; no floor, no warning
+    assert summaries == [["circle"], [], []]
 
 
 def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_machine():

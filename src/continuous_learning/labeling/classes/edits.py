@@ -253,6 +253,48 @@ class ClassEdits(LabelStore):
             TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
                 boxes.
         """
+        chosen = self._share_draw(project_id, percent, annotation_type)
+        return self.reserve(project_id, list(chosen), annotation_type=annotation_type)
+
+    def reserve_share_preview(
+        self, project_id: str, percent: int, *, annotation_type: str = CLASSIFICATION
+    ) -> dict[str, int]:
+        """Tell what ``reserve_share`` would keep, without keeping anything (the dialog shows it before).
+
+        Args:
+            project_id: the project id.
+            percent: the share of each class, from 1 to 90.
+            annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+
+        Returns:
+            The images that would be kept per class (per the rarest class of an image for boxes; only the
+            classes that give some).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
+        """
+        return dict(Counter(self._share_draw(project_id, percent, annotation_type).values()))
+
+    def _share_draw(self, project_id: str, percent: int, annotation_type: str) -> dict[str, str]:
+        """Draw the share of each class among the labelled images that are not kept yet.
+
+        Args:
+            project_id: the project id.
+            percent: the share of each class.
+            annotation_type: the annotation type.
+
+        Returns:
+            The image ids drawn, each with the class it was drawn for, in the order of the ids.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
+                boxes.
+        """
         require_type(self.projects.get(project_id), annotation_type)
         if annotation_type not in OBJECT_TYPES:
             ensure_image_class_type(annotation_type)
@@ -266,9 +308,9 @@ class ClassEdits(LabelStore):
         totals: Counter[str] = Counter()
         for entry in entries:
             totals.update(dict(entry.boxes))
-        items = [(entry.image_id, _stratum(entry, totals)) for entry in entries]
-        chosen = choose_reserved(items, percent, default_seed(project_id))
-        return self.reserve(project_id, chosen, annotation_type=annotation_type)
+        strata = {entry.image_id: _stratum(entry, totals) for entry in entries}
+        chosen = choose_reserved(strata.items(), percent, default_seed(project_id))
+        return {image_id: strata[image_id] for image_id in chosen}
 
     def _set_class(
         self,

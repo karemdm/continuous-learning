@@ -4,6 +4,10 @@
  * or keep a share of all the labelled ones (drawn at random inside each class, so every class is measured). The
  * label of each image kept moves into its reference label: it stops teaching and measures. Right after the answer a
  * toast offers "Undo", which turns the reference labels back into the person's labels.
+ *
+ * While the share is chosen the dialog reads what it would keep (the same draw the server makes) and says it with
+ * the numbers per class; when a class would have fewer images kept to measure than its measure needs, it says so
+ * before anything is kept, not after a learning.
  * @module components/reserve-dialog
  */
 
@@ -11,7 +15,7 @@ import { ApiError, api, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
+import { currentLanguage, t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 
@@ -68,6 +72,57 @@ async function send(project, body, onDone) {
   });
   onDone(ids);
   return true;
+}
+
+/**
+ * Write what a share would keep: how many images of each class and, when some class would stay below the floor of
+ * its measure, which ones.
+ * @param {{images: number, per_class: Object<string, number>, kept: Object<string, number>, floor: number|null}} preview -
+ *   the answer of `labels/reserve/preview`.
+ * @param {Object<string, string>} names - the name of each class id, in the order of the classes.
+ * @returns {{text: string, short: string[]}} the sentence of the counts and the names of the classes that would
+ *   have too few images kept to measure (none when the type has no floor or every class reaches it).
+ */
+export function shareSummary(preview, names) {
+  const name = (id) => names[id] ?? id;
+  if (preview.images === 0) {
+    return { text: t("ui.reference.reserve.preview_nothing"), short: [] };
+  }
+  const order = [...Object.keys(names), ...Object.keys(preview.per_class).filter((id) => !(id in names))];
+  const parts = order.filter((id) => preview.per_class[id] > 0).map((id) => `${name(id)} ${formatNumber(preview.per_class[id])}`);
+  const text = t("ui.reference.reserve.preview", { count: preview.images, images: formatNumber(preview.images), classes: parts.join(", ") });
+  if (preview.floor === null) {
+    return { text, short: [] };
+  }
+  const kept = (id) => preview.kept[id] ?? 0;
+  const short = [...order, ...Object.keys(preview.kept).filter((id) => !order.includes(id))].filter((id) => kept(id) > 0 && kept(id) < preview.floor).map(name);
+  return { text, short };
+}
+
+/**
+ * Read what the share chosen would keep and write it under the field.
+ * @param {HTMLElement} host - the place of the sentences (`aria-live`).
+ * @param {{id: string, type: string, classes?: Array<{id: string, name: string}>}} project - the project and the type.
+ * @param {number} percent - the share chosen.
+ * @returns {Promise<void>} resolves when it is written (nothing is written when it cannot be read).
+ */
+async function showShare(host, project, percent) {
+  host.dataset.percent = String(percent);
+  let preview;
+  try {
+    preview = await api(`${typePath(project.id, project.type)}/labels/reserve/preview?percent=${percent}`, { quiet: true });
+  } catch {
+    host.replaceChildren();
+    return;
+  }
+  if (host.dataset.percent !== String(percent)) {
+    return;  // another share was chosen while this one was read
+  }
+  const names = Object.fromEntries((project.classes ?? []).map((item) => [item.id, item.name]));
+  const { text, short } = shareSummary(preview, names);
+  const warning = short.length > 0 ? el("p", { class: "notice-inline", text: t("ui.reference.reserve.too_few", { floor: formatNumber(preview.floor), classes: new Intl.ListFormat(currentLanguage(), { type: "conjunction" }).format(short) }) }) : null;
+  const enough = preview.floor !== null && preview.images > 0 && short.length === 0 ? el("p", { class: "muted", text: t("ui.reference.reserve.enough", { floor: formatNumber(preview.floor) }) }) : null;
+  host.replaceChildren(...[el("p", { text }), warning, enough].filter(Boolean));
 }
 
 /**
@@ -137,10 +192,15 @@ export function startReserveSelected({ project, images, onDone }) {
 export function startReserveShare({ project, onDone }) {
   const select = el("select", { class: "input", id: "reserve-share" }, ...SHARES.map((value) => el("option", { value: String(value), text: `${formatNumber(value)}%` })));
   select.value = String(DEFAULT_SHARE);
+  const preview = el("div", { class: "reserve-preview", id: "reserve-preview", "aria-live": "polite" });
+  select.setAttribute("aria-describedby", "reserve-preview");
+  select.addEventListener("change", () => showShare(preview, project, Number(select.value)));
+  showShare(preview, project, DEFAULT_SHARE);
   openReserve({
     title: t("ui.reference.reserve.title"),
     nodes: [
       el("div", { class: "field" }, el("label", { class: "field-label", for: "reserve-share", text: t("ui.reference.reserve.share") }), select, el("p", { class: "muted", text: t("ui.reference.reserve.share_help") })),
+      preview,
       el("p", { class: "muted", text: t("ui.reference.reserve.effect") }),
     ],
     request: () => ({ percent: Number(select.value) }),
