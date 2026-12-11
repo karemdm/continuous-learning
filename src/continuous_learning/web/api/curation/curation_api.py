@@ -1,8 +1,11 @@
-"""Routes of Curation: what the app finds about the images of a project (read only).
+"""Routes of Curation: what the app finds about the images of a project (read only, but for the health job).
 
-``GET /api/projects/{id}/curation/picks`` picks diverse images to label next (farthest-first on the stored
-embeddings; it works with no model). ``GET /api/projects/{id}/curation/label-check`` lists the labelled
-images whose class disagrees with a confident prediction from the embeddings (classification and anomaly).
+``POST /api/projects/{id}/curation/health`` queues the health job (one decode per image, once) and ``GET``
+reads what it found (unreadable, missing or changed files, tiny, odd shape, flat, dark, bright and blurry
+images) at thresholds the caller moves. ``GET /api/projects/{id}/curation/picks`` picks diverse images to
+label next (farthest-first on the stored embeddings; it works with no model).
+``GET /api/projects/{id}/curation/label-check`` lists the labelled images whose class disagrees with a
+confident prediction from the embeddings (classification and anomaly).
 
 ``GET /api/projects/{id}/curation/findings`` gives the duplicate groups, the similar groups and the leaks (a
 duplicate group that holds an image taught and an image kept to measure). The embeddings are grouped by the
@@ -15,11 +18,16 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.curation.health import Thresholds
+from continuous_learning.ml.curation.health_job import submit_health
+from continuous_learning.ml.curation.health_report import build_health
 from continuous_learning.ml.curation.label_report import build_label_check
 from continuous_learning.ml.curation.picks_report import build_picks
 from continuous_learning.ml.curation.report import build_report
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.images.images_schemas import ACCEPTED
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
@@ -47,6 +55,52 @@ def curation_label_check(
     """
     project = images.projects.get(project_id)
     return build_label_check(images, labels, tasks, project_id, annotation_type or default_type(project))
+
+
+@router.post("/projects/{project_id}/curation/health", status_code=ACCEPTED)
+def start_health(project_id: str, images: ImagesDep, scheduler: SchedulerDep) -> JobOut:
+    """Queue the health job: one decode per image that has no measures yet (it follows a running one).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        scheduler: the job queue.
+
+    Returns:
+        The job (202); poll ``/api/jobs/{id}``. 404 ``project_not_found``.
+    """
+    return job_out(submit_health(scheduler, images, project_id))
+
+
+@router.get("/projects/{project_id}/curation/health")
+def curation_health(
+    project_id: str,
+    images: ImagesDep,
+    min_side: Annotated[int, Query(ge=1, le=100_000)] = Thresholds.min_side,
+    max_aspect: Annotated[float, Query(ge=1, le=1000)] = Thresholds.max_aspect,
+    min_contrast: Annotated[float, Query(ge=0, le=1)] = Thresholds.min_contrast,
+    dark: Annotated[float, Query(ge=0, le=1)] = Thresholds.dark,
+    bright: Annotated[float, Query(ge=0, le=1)] = Thresholds.bright,
+    min_sharpness: Annotated[float, Query(ge=0, le=1_000_000)] = Thresholds.min_sharpness,
+) -> JsonObject:
+    """List the images that are unusable or odd, at thresholds the caller can move.
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        min_side: a short side below this many pixels is ``tiny``.
+        max_aspect: a long side over short side above this is ``odd_shape``.
+        min_contrast: a contrast below this is ``uniform``.
+        dark: a brightness below this is ``dark``.
+        bright: a brightness above this is ``bright``.
+        min_sharpness: a sharpness below this is ``blurry``.
+
+    Returns:
+        ``ready``, ``measured``, ``total``, the ``thresholds``, ``counts`` and ``findings`` by issue (see
+        ``ml/curation/health_report.py``); 404 ``project_not_found``.
+    """
+    limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
+    return build_health(images, project_id, limits)
 
 
 @router.get("/projects/{project_id}/curation/picks")

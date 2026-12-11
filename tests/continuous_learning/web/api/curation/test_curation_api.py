@@ -130,3 +130,21 @@ def test_an_excluded_image_counts_in_no_group(client, pid, ids):
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[1]]})
     after = client.get(f"/api/projects/{pid}/ml/groups").json()
     assert after["summary"]["in_groups"] == 0 and ids[1] not in after["by_image"]
+
+
+def test_the_health_job_measures_the_images_and_the_filters_follow_the_thresholds(client, pid, ids):
+    url = f"/api/projects/{pid}/curation/health"
+    assert client.get(url).json()["ready"] is False
+    queued = client.post(url)
+    assert queued.status_code == 202 and queued.json()["kind"] == "curation_health"
+    client.app.state.scheduler.wait(queued.json()["id"], WAIT)
+    data = client.get(url).json()
+    assert data["ready"] and data["measured"] == 5 and data["counts"]["unreadable"] == 0
+    flagged = client.get(url, params={"min_sharpness": 1_000_000}).json()
+    assert flagged["counts"]["blurry"] == 5 and flagged["thresholds"]["min_sharpness"] == 1_000_000
+    store = client.app.state.images
+    path = store.original_path(ids[0], store.load(pid)[ids[0]].extension)
+    path.unlink()
+    assert [item["id"] for item in client.get(url).json()["findings"]["missing"]] == [ids[0]]
+    assert client.get(url, params={"dark": 2}).status_code == 422
+    assert client.post("/api/projects/p9/curation/health").status_code == 404
