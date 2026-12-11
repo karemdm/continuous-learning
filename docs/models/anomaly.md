@@ -51,7 +51,9 @@ never stretched per image.
 every image of the same physical part, not only the image itself. The part is the import folder when the Normal
 images span at least 5 folders and no folder holds half of them, joined with the near-duplicate groups; otherwise the
 near-duplicate group; otherwise the image alone. The version card says which rule was used (`bank.left_out`). The measure of the image AUROC and Compare resample
-the images kept to measure by the same physical part.
+the images kept to measure by the same physical part. A perfect separation gives an AUROC of 1 in every draw; its
+interval is then the Wilson interval of 1 on the parts of the smaller side (Normal or defect), as in
+[evaluation.md](evaluation.md#23-what-is-measured-now) [Estimate: the AUROC is not a share of parts].
 
 **Measured** (the app's own worker, 448 px, ViT-S/14, mask `auto`; seeded splits in halves, by physical part for
 KolektorSDD and by image for Magnetic Tile): one half gives the bank (a sample of its Normal images, left out by

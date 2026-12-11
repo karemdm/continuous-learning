@@ -91,6 +91,20 @@ def test_near_duplicate_groups_widen_the_interval():
     assert together["map50"]["high"] - together["map50"]["low"] > alone["high"] - alone["low"]
 
 
+def test_a_perfect_detector_has_the_wilson_interval_of_its_groups():
+    """Every box found, none extra: every draw gives 1, so each number takes the Wilson interval of 1.
+
+    Class a is in 2 groups of 5 images, class b in 10 images of their own: 12 groups in all.
+    """
+    summary = measure_boxes(two_classes(found_a=10, groups=True)).summary
+    assert summary["groups"] == 12
+    for key in ("map50", "map50_95", "recall", "precision"):
+        assert summary[key] == {"value": 1.0, "low": 0.7575, "high": 1.0, "bound": "wilson"}
+    classes = {item["class"]: item for item in summary["classes"]}
+    assert classes["a"]["ap50"] == {"value": 1.0, "low": 0.3424, "high": 1.0, "bound": "wilson"}
+    assert classes["b"]["recall"] == {"value": 1.0, "low": 0.7225, "high": 1.0, "bound": "wilson"}
+
+
 def test_a_class_below_the_floor_is_not_enough_data():
     measured = measure_boxes(two_classes(refs_a=9, found_a=9))
     summary = measured.summary

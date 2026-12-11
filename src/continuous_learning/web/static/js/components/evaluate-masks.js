@@ -15,7 +15,7 @@ import { t } from "../shell/i18n.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
 import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
-import { classOf } from "./evaluate-measure.js";
+import { classOf, intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
 /** The worst images listed at first. */
@@ -283,7 +283,7 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
   const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
-  const help = el("p", { class: "muted", text: t("ui.evaluate.box.range_help") });
+  const help = el("div", {}, el("p", { class: "muted", text: t("ui.evaluate.box.range_help") }), intervalHow(measure));
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
   return el("div", { class: "eval-measure" }, chips, changed, help, similarNote(measure), drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));

@@ -46,6 +46,7 @@ from continuous_learning.ml.measure.boxes import (
     SOURCES,
     SUBSET_CAP,
     bootstrap_weights,
+    groups_in,
     measured_images,
 )
 from continuous_learning.ml.measure.masks import MaskIndex
@@ -56,9 +57,8 @@ from continuous_learning.ml.measure.measure import (
     NOT_ENOUGH_DATA,
     RESAMPLES,
     SEED,
-    estimate,
-    interval,
     number,
+    steady_estimate,
 )
 from continuous_learning.ml.segmentation.mask_matching import MaskReference
 
@@ -378,8 +378,10 @@ def measure_regions(
     enough = np.array([bool(row["enough"]) for row in rows])
     for position, row in enumerate(rows):
         if row["enough"]:
-            row["iou"] = estimate(float(iou[position]), *(float(x) for x in interval(iou_b[:, position])))
-            row["dice"] = estimate(float(dice[position]), *(float(x) for x in interval(dice_b[:, position])))
+            # the groups of the images that show the class: what its IoU is counted on
+            units = groups_in(used, counts[:, position, :].sum(axis=1) > 0)
+            row["iou"] = steady_estimate(iou_b[:, position], float(iou[position]), units)
+            row["dice"] = steady_estimate(dice_b[:, position], float(dice[position]), units)
     views = sorted(
         (image_view(item.image_id, matrix, classes) for item, matrix in zip(used, counts, strict=True)),
         key=lambda view: (view["iou"] is None, view["iou"] or 0.0, str(view["image_id"])),
@@ -388,7 +390,7 @@ def measure_regions(
         result["status"] = NOT_ENOUGH_DATA
         return RegionMeasure(result, views)
     miou_b, mdice_b = mean_of(iou_b), mean_of(dice_b)
-    result["miou"] = estimate(float(mean_of(iou)), *(float(x) for x in interval(miou_b)))
-    result["dice"] = estimate(float(mean_of(dice)), *(float(x) for x in interval(mdice_b)))
-    result["pixel_accuracy"] = estimate(float(accuracy), *(float(x) for x in interval(accuracy_b)))
+    result["miou"] = steady_estimate(miou_b, float(mean_of(iou)), group_count)
+    result["dice"] = steady_estimate(mdice_b, float(mean_of(dice)), group_count)
+    result["pixel_accuracy"] = steady_estimate(accuracy_b, float(accuracy), group_count)
     return RegionMeasure(result, views)

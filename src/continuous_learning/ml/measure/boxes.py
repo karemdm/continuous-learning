@@ -55,9 +55,8 @@ from continuous_learning.ml.measure.measure import (
     NOT_ENOUGH_DATA,
     RESAMPLES,
     SEED,
-    estimate,
-    interval,
     number,
+    steady_estimate,
 )
 
 SUBSET_CAP = 300
@@ -278,6 +277,31 @@ def measured_images[Image: Referenced](
     return list(images), {"total": chosen_from, "used": len(images), "cap": cap}
 
 
+def group_key(image: Grouped) -> str:
+    """Give the group an image is resampled with.
+
+    Args:
+        image: the image (``group`` None makes it its own group).
+
+    Returns:
+        Its near-duplicate group, or a key of its own.
+    """
+    return image.group if image.group is not None else f"image:{image.image_id}"
+
+
+def groups_in(images: Sequence[Grouped], present: np.ndarray) -> int:
+    """Count the groups of some images: what a number counted on them is counted on.
+
+    Args:
+        images: the images.
+        present: ``(images,)`` true for the images the number is counted on.
+
+    Returns:
+        How many groups hold at least one of them.
+    """
+    return len({group_key(image) for image, here in zip(images, present, strict=True) if here})
+
+
 def bootstrap_weights(images: Sequence[Grouped], resamples: int, seed: int) -> tuple[np.ndarray, int]:
     """Draw how many times each image enters each resample, resampling whole groups.
 
@@ -289,7 +313,7 @@ def bootstrap_weights(images: Sequence[Grouped], resamples: int, seed: int) -> t
     Returns:
         ``(resamples, images)`` counts and the number of groups.
     """
-    keys = [image.group if image.group is not None else f"image:{image.image_id}" for image in images]
+    keys = [group_key(image) for image in images]
     _, group_index = np.unique(np.asarray(keys), return_inverse=True)
     group_count = int(group_index.max()) + 1
     draws = np.random.default_rng(seed).multinomial(
@@ -345,6 +369,7 @@ def recall_precision(
     references: np.ndarray,
     complete: np.ndarray,
     weights: np.ndarray,
+    images: Sequence[Grouped],
 ) -> tuple[JsonObject, JsonObject | None]:
     """Give recall (all images) and precision (complete images only), each with its interval.
 
@@ -354,6 +379,8 @@ def recall_precision(
         references: ``(images,)`` reference boxes.
         complete: ``(images,)`` 1.0 for an image whose reference lists every object, else 0.0.
         weights: ``(resamples, images)`` the bootstrap draws.
+        images: the images, for the groups a number is counted on when its draws never vary
+            (``measure.steady_interval``).
 
     Returns:
         The recall and the precision as ``{value, low, high}``; the precision is None without a complete
@@ -361,13 +388,14 @@ def recall_precision(
     """
     recall, _ = rates(true_positive.sum(), false_positive.sum(), references.sum())
     recall_b, _ = rates(weights @ true_positive, weights @ false_positive, weights @ references)
-    found = estimate(float(recall), *(float(x) for x in interval(recall_b)))
+    found = steady_estimate(recall_b, float(recall), groups_in(images, references > 0))
     if not complete.any():
         return found, None
     tp, fp = true_positive * complete, false_positive * complete
     _, precision = rates(tp.sum(), fp.sum(), references.sum())
     _, precision_b = rates(weights @ tp, weights @ fp, weights @ references)
-    return found, estimate(float(precision), *(float(x) for x in interval(precision_b)))
+    answered = groups_in(images, (tp + fp) > 0)
+    return found, steady_estimate(precision_b, float(precision), answered)
 
 
 def resampled_ap(match: ClassMatches, weights: np.ndarray) -> np.ndarray:
@@ -570,19 +598,19 @@ def measure_boxes(
         class_aps.append(class_ap)
         tp, fp = counts_at(match, score_threshold)
         tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
-        row["ap50"] = estimate(summary.classes[position].ap50, *(float(x) for x in interval(class_ap[:, 0])))
-        row["ap50_95"] = estimate(
-            summary.classes[position].ap50_95, *(float(x) for x in interval(class_ap.mean(axis=1)))
-        )
-        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights)
+        units = groups_in(used, match.references > 0)
+        row["ap50"] = steady_estimate(class_ap[:, 0], summary.classes[position].ap50, units)
+        row["ap50_95"] = steady_estimate(class_ap.mean(axis=1), summary.classes[position].ap50_95, units)
+        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights, used)
     if any(not row["enough"] for row in rows):
         result["status"] = NOT_ENOUGH_DATA
         return BoxMeasure(result, image_matches(used, matches, score_threshold))
     stacked = np.stack(class_aps, axis=1)
     map50_b = np.nanmean(stacked[:, :, 0], axis=1)
     map5095_b = np.nanmean(stacked.mean(axis=2), axis=1)
-    result["map50"] = estimate(summary.map50, *(float(x) for x in interval(map50_b)))
-    result["map50_95"] = estimate(summary.map50_95, *(float(x) for x in interval(map5095_b)))
-    result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights)
+    units = groups_in(used, ref_all > 0)
+    result["map50"] = steady_estimate(map50_b, summary.map50, units)
+    result["map50_95"] = steady_estimate(map5095_b, summary.map50_95, units)
+    result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights, used)
     result["curve"] = precision_recall_curve(matches, complete) if complete.any() else None
     return BoxMeasure(result, image_matches(used, matches, score_threshold))

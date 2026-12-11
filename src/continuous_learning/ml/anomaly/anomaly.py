@@ -51,8 +51,7 @@ from continuous_learning.ml.measure.measure import (
     NOT_ENOUGH_DATA,
     RESAMPLES,
     SEED,
-    estimate,
-    interval,
+    steady_estimate,
 )
 
 THRESHOLD_QUANTILE = 0.95
@@ -472,8 +471,9 @@ def measure_auroc(
     for draw in range(resamples):
         picked = np.concatenate([rows[index] for index in generator.integers(0, len(rows), len(rows))])
         samples[draw] = auroc(values[picked][~flags[picked]], values[picked][flags[picked]])
-    low, high = interval(samples)
-    result["auroc"] = estimate(auroc(values[~flags], values[flags]), float(low), float(high))
+    # a perfect separation gives 1 in every draw: then the Wilson bound on the groups of the smaller side
+    sides = [len(np.unique(members[flags == side])) for side in (False, True)]
+    result["auroc"] = steady_estimate(samples, auroc(values[~flags], values[flags]), min(sides))
     result["groups"] = len(names)
     result["resamples"] = resamples
     result["seed"] = seed

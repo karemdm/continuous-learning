@@ -186,6 +186,18 @@ export function similarText(measure, key = "ui.evaluate.similar") {
 }
 
 /**
+ * Tell whether an interval of a measure is the Wilson interval: every draw of the bootstrap gave the same number
+ * (every answer right, for example), so the range comes from the number of groups instead (`bound` of an estimate,
+ * `steady_interval` of `ml/measure/measure.py`).
+ * @param {Object|null|undefined} measure - the measure of a card.
+ * @returns {boolean} true when the measure, or the row of one of its classes, has such an interval.
+ */
+export function usesWilson(measure) {
+  const wilson = (item) => Object.values(item ?? {}).some((value) => value?.bound === "wilson");
+  return wilson(measure) || (Array.isArray(measure?.classes) && measure.classes.some(wilson));
+}
+
+/**
  * Say in words how an anomaly version chose its threshold and what is missing for a Likely level (never a score).
  * @param {{threshold: number|null, normal_images: number, likely_abnormal: number|null, missing_images?: {defect: number|null}}|null|undefined} levels - the `levels` of the card.
  * @returns {string[]} the lines: the threshold (automatic from N Normal images, or why there is none) and, when no
