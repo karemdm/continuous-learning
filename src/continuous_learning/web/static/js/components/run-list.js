@@ -300,7 +300,8 @@ function onNameKey(s, runs, index, event) {
 }
 
 /**
- * Make the name button of a run (the one tab stop of its row).
+ * Make the name button of a run (the one tab stop of its row): it opens the card of the run, scrolled into view with
+ * the focus on its title, also when the run was already selected.
  * @param {Object} s - the state of the tab.
  * @param {Object} run - the run.
  * @param {number} index - its row.
@@ -308,7 +309,7 @@ function onNameKey(s, runs, index, event) {
  * @returns {HTMLElement} the button.
  */
 function nameButton(s, run, index, runs) {
-  const button = el("button", { type: "button", class: "btn btn-link run-name", "aria-current": run.job === s.selected ? "true" : null, tabindex: run.job === s.selected ? "0" : "-1", text: runName(run), onclick: () => select(s, run.job) });
+  const button = el("button", { type: "button", class: "btn btn-link run-name", "aria-current": run.job === s.selected ? "true" : null, tabindex: run.job === s.selected ? "0" : "-1", text: runName(run), onclick: () => showCard(s, run.job) });
   button.addEventListener("keydown", (event) => onNameKey(s, runs, index, event));
   return button;
 }
@@ -520,6 +521,24 @@ function onFeed(s) {
 function repaint(s) {
   s.loaded = true;
   paint(s);
+}
+
+/**
+ * Select a run and show its card (the name of the run is clicked): the focus goes to its title, and a card that starts
+ * in the lower half of the screen is scrolled to the top, so its facts are seen.
+ * @param {Object} s - the state of the tab.
+ * @param {string} job - the run.
+ */
+function showCard(s, job) {
+  select(s, job);
+  const title = s.detail.querySelector(".run-card-title");
+  if (!title) {
+    return;
+  }
+  title.focus({ preventScroll: true });
+  if (title.getBoundingClientRect().top > window.innerHeight / 2) {
+    title.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
 }
 
 /**
