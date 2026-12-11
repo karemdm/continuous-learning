@@ -175,6 +175,7 @@
   "ui.theme.light": "Light",
   "ui.theme.dark": "Dark",
   "ui.theme.system": "Match system",
+  "ui.theme.tooltip": "Theme: {current}. Click for {next}.",
   "ui.language.label": "Language",
   "ui.language.pt": "Português",
   "ui.language.en": "English",

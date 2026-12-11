@@ -175,6 +175,7 @@
   "ui.theme.light": "Claro",
   "ui.theme.dark": "Escuro",
   "ui.theme.system": "Seguir o sistema",
+  "ui.theme.tooltip": "Tema: {current}. Clique para {next}.",
   "ui.language.label": "Idioma",
   "ui.language.pt": "Português",
   "ui.language.en": "English",

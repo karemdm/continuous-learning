@@ -159,6 +159,9 @@ a.menu-item { text-decoration: none; }
 a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .crumb:last-child { color: var(--text); font-weight: var(--weight-strong); flex-shrink: 0; }
 .topbar-actions { display: flex; align-items: center; gap: var(--space-1); }
+.topbar-lang > button { min-block-size: var(--control-sm); padding-inline: 10px; }
+.topbar-lang > button[aria-pressed="true"]::before { content: none; }
+@media (min-width: 768px) { .menu-narrow { display: none; } }  /* theme and language are direct controls in the bar; narrow screens keep them in the menu (#1299) */
 .topbar-type .type-switcher { margin: 0; flex-wrap: nowrap; }
 
 /* the activity button: a quiet icon; with work in the queue it turns and shows how many */
@@ -217,6 +220,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .nav-toggle { display: none; }
   .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   .topbar-menu { display: inline-flex; }
+  .topbar-lang, .topbar-theme { display: none; }  /* narrow: theme and language stay in the menu (#1299) */
   /* the annotation type switcher is a full-width second row of the top bar, 44 px high */
   .topbar { flex-wrap: wrap; block-size: auto; min-block-size: 48px; row-gap: 0; }
   .breadcrumb { min-block-size: 47px; display: flex; align-items: center; }

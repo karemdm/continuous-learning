@@ -13,6 +13,7 @@ import { projectHref } from "./routes.js";
 import { showHelp } from "./help-dialog.js";
 import { showShortcuts } from "./shortcuts-dialog.js";
 import { THEMES, applyTheme, currentTheme } from "./theme.js";
+import { icon } from "./icons.js";
 import { showToast } from "./toast.js";
 import { chosenType, loadTypes } from "./types.js";
 
@@ -103,6 +104,43 @@ export function syncMenu() {
   for (const item of document.querySelectorAll("[data-lang-choice]")) {
     item.setAttribute("aria-checked", String(item.dataset.langChoice === language));
   }
+  for (const item of document.querySelectorAll("[data-lang-pick]")) {
+    item.setAttribute("aria-pressed", String(item.dataset.langPick === language));
+  }
+  paintThemeButton(theme);
+}
+
+/**
+ * Show the theme now in use on the button of the top bar: its icon, and a tooltip that names it and the next one.
+ * @param {string} theme - "system", "light" or "dark".
+ */
+function paintThemeButton(theme) {
+  const button = document.getElementById("theme-button");
+  const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  const text = t("ui.theme.tooltip", { current: t(`ui.theme.${theme}`), next: t(`ui.theme.${next}`) });
+  button.replaceChildren(icon(`theme_${theme}`));
+  button.setAttribute("aria-label", text);
+  button.setAttribute("title", text);
+}
+
+/**
+ * Switch to the next theme of the cycle (System, Light, Dark).
+ */
+function cycleTheme() {
+  const theme = currentTheme();
+  applyTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]);
+}
+
+/**
+ * Change the language from a button of the top bar.
+ * @param {HTMLElement} item - the button; its `data-lang-pick` is the language.
+ */
+async function toggleLanguage(item) {
+  try {
+    await setLanguage(item.dataset.langPick);
+  } catch (error) {
+    showToast(t("ui.error.network"), { kind: "error" });
+  }
 }
 
 /**
@@ -130,6 +168,10 @@ export function initTopbar() {
         showToast(t("ui.error.network"), { kind: "error" });
       }
     });
+  }
+  document.getElementById("theme-button").addEventListener("click", cycleTheme);
+  for (const item of document.querySelectorAll("[data-lang-pick]")) {
+    item.addEventListener("click", () => toggleLanguage(item));
   }
   document.getElementById("menu-shortcuts").addEventListener("click", () => {
     menu.close(false);
