@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -49,6 +50,19 @@ def get_images(request: Request) -> Images:
     """
     images: Images = request.app.state.images
     return images
+
+
+def get_tags(request: Request) -> Tags:
+    """Give the image tags of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Tags`` kept in the application state.
+    """
+    tags: Tags = request.app.state.tags
+    return tags
 
 
 def get_projects(request: Request) -> Projects:
@@ -196,6 +210,7 @@ def get_sam_helpers(request: Request) -> SamHelpers:
 
 LabelsDep = Annotated[Labels, Depends(get_labels)]
 ImagesDep = Annotated[Images, Depends(get_images)]
+TagsDep = Annotated[Tags, Depends(get_tags)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
 ImageTrashDep = Annotated[ImageTrash, Depends(get_image_trash)]

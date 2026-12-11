@@ -5,6 +5,7 @@ from continuous_learning.web.api import deps
 STATE_NAMES = {
     "labels": deps.get_labels,
     "images": deps.get_images,
+    "tags": deps.get_tags,
     "projects": deps.get_projects,
     "classes": deps.get_classes,
     "tasks": deps.get_tasks,

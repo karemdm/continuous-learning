@@ -1,0 +1,71 @@
+import json
+
+import pytest
+
+from continuous_learning.core.errors_data import TagNameEmpty, TagNameTooLong, TagNotFound
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.media.tags import NAME_MAX, TAGS_FILE, Tags, tag_key, tag_name
+from continuous_learning.projects.projects import Projects
+
+
+@pytest.fixture
+def world(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project = projects.create("P").id
+        yield projects, Tags(projects), project
+
+
+def test_a_tag_is_cleaned_and_checked():
+    assert tag_name("  bad   lighting ") == "bad lighting"
+    assert tag_key("Bad Lighting") == tag_key("bad lighting")
+    assert tag_name("x" * NAME_MAX) == "x" * NAME_MAX
+    with pytest.raises(TagNameEmpty):
+        tag_name("   ")
+    with pytest.raises(TagNameTooLong) as long:
+        tag_name("x" * (NAME_MAX + 1))
+    assert long.value.params == {"length": NAME_MAX + 1, "max": NAME_MAX}
+
+
+def test_a_project_without_tags_lists_none(world):
+    _, tags, project = world
+    assert tags.counts(project) == [] and tags.of_images(project) == {}
+
+
+def test_add_keeps_the_first_case_and_counts_each_image_once(world):
+    projects, tags, project = world
+    assert tags.add(project, ["a", "b", "a"], "Night") == ["a", "b"]
+    assert tags.add(project, ["b", "c"], " night ") == ["c"]
+    tags.add(project, ["a"], "blurry")
+    assert tags.counts(project) == [("blurry", 1), ("Night", 3)]
+    assert tags.of_images(project)["a"] == ["blurry", "Night"]
+    saved = json.loads((projects.path_of(project) / TAGS_FILE).read_text(encoding="utf-8"))
+    assert saved["format_version"] == 1 and saved["names"] == {"blurry": "blurry", "night": "Night"}
+
+
+def test_remove_and_discard_forget_tags_and_an_empty_file_is_removed(world):
+    projects, tags, project = world
+    tags.add(project, ["a", "b"], "Night")
+    assert tags.remove(project, ["a", "z"], "NIGHT") == ["a"]
+    assert tags.counts(project) == [("Night", 1)]
+    tags.discard(project, ["b"])
+    assert tags.counts(project) == []
+    assert not (projects.path_of(project) / TAGS_FILE).exists()
+
+
+def test_rename_changes_the_case_or_joins_another_tag(world):
+    _, tags, project = world
+    tags.add(project, ["a", "b"], "night")
+    assert tags.rename(project, "NIGHT", "Night") == ("Night", 2)
+    tags.add(project, ["b", "c"], "Dark")
+    assert tags.rename(project, "night", "dark") == ("Dark", 2)
+    assert tags.counts(project) == [("Dark", 3)]
+    assert tags.of_images(project)["b"] == ["Dark"]
+    with pytest.raises(TagNotFound):
+        tags.rename(project, "night", "x")
+
+
+def test_a_damaged_file_lists_no_tag(world):
+    projects, tags, project = world
+    (projects.path_of(project) / TAGS_FILE).write_text("not json")
+    assert tags.counts(project) == []

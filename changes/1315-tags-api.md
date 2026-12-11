@@ -1,0 +1,1 @@
+- Image tags, storage and API: tags per image, listed with counts, added, removed and renamed (`/api/projects/{id}/tags`).

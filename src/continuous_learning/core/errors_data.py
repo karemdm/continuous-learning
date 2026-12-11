@@ -159,3 +159,24 @@ class ExportOutputFormat(AppError):
 
     def __init__(self, export_format: str, output: str) -> None:
         super().__init__("export_output_format", {"format": export_format, "output": output})
+
+
+class TagNameEmpty(AppError):
+    """A tag with nothing in it but spaces."""
+
+    def __init__(self) -> None:
+        super().__init__("tag_name_empty")
+
+
+class TagNameTooLong(AppError):
+    """A tag longer than the most allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("tag_name_too_long", {"length": length, "max": maximum})
+
+
+class TagNotFound(AppError):
+    """No image of the project has the tag."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("tag_not_found", {"tag": name})
