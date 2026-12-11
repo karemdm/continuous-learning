@@ -18,6 +18,7 @@ import { startReserveSelected } from "../reserve-dialog.js";
 import { createShapeOverlay } from "../shape-overlay.js";
 import { openExport } from "./data-menus.js";
 import { afterReserve, readReview } from "./data-review.js";
+import { openTrash } from "./data-trash.js";
 
 /**
  * Open the lightbox on an image of the grid.
@@ -54,19 +55,22 @@ function openSelected(s) {
  * @param {Object} s - the state of the page.
  * @param {string[]} ids - the images.
  * @param {HTMLElement} failure - where the reason goes when the API refuses.
+ * @param {boolean} forGood - true to delete for good, false to move the images to the trash.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
  */
-async function removeImages(s, ids, failure) {
+async function removeImages(s, ids, failure, forGood) {
   failure.textContent = "";
   try {
-    const answer = await api(`/api/projects/${s.project.id}/images`, { method: "DELETE", body: { ids }, quiet: true });
+    const answer = forGood
+      ? await api(`/api/projects/${s.project.id}/images?purge=true`, { method: "DELETE", body: { ids }, quiet: true })
+      : await api(`/api/projects/${s.project.id}/images/trash`, { method: "POST", body: { ids }, quiet: true }).then((moved) => ({ removed: moved.ids }));
     s.grid.removeIds(answer.removed);
     s.taskPanel.reload();
     readReview(s);  // the chips To label / To review / Labeled count the images that are left
     s.referenceBar.reload();  // a removed image leaves the images kept to measure
     s.learn.refresh();
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
-    showToast(t("ui.data.remove.done", { count: answer.removed.length }), { kind: "ok" });
+    showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: answer.removed.length }), { kind: "ok" });
     return undefined;
   } catch (error) {
     if (!(error instanceof ApiError)) {
@@ -78,24 +82,34 @@ async function removeImages(s, ids, failure) {
 }
 
 /**
+ * Build one choice of the delete dialog: a radio with its label and its hint.
+ * @param {HTMLInputElement} input - the radio.
+ * @param {string} label - the (already translated) choice.
+ * @param {string} hint - what it does.
+ * @returns {HTMLElement} the row.
+ */
+function modeRow(input, label, hint) {
+  return el("div", { class: "labeled-listed" }, el("label", { class: "check", for: input.id }, input, el("span", { text: label })), el("p", { class: "muted", text: hint }));
+}
+
+/**
  * Ask for the confirmation, then remove the selected images from the project.
  * @param {Object} s - the state of the page.
  */
 function confirmRemove(s) {
   const ids = s.grid.selectedIds();
   const failure = el("p", { class: "field-error", role: "alert" });
-  const body = el(
-    "div",
-    { class: "form" },
-    el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }),
-    el("p", { class: "muted", text: t("ui.data.remove.keep") }),
-    el("p", { text: t("ui.data.remove.labels") }),
-    failure,
-  );
-  openDialog({
+  const trash = el("input", { type: "radio", name: "remove-mode", id: "remove-mode-trash", checked: true });
+  const good = el("input", { type: "radio", name: "remove-mode", id: "remove-mode-good" });
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }), modeRow(trash, t("ui.data.remove.mode_trash"), t("ui.data.remove.mode_trash_hint")), modeRow(good, t("ui.data.remove.mode_good"), t("ui.data.remove.mode_good_hint")), failure);
+  const dialog = openDialog({
     title: t("ui.data.remove.title", { count: ids.length }),
     body,
-    actions: [{ label: t("ui.data.remove.confirm"), kind: "danger", onClick: () => removeImages(s, ids, failure) }],
+    actions: [{ label: t("ui.data.remove.confirm_trash"), kind: "danger", onClick: () => removeImages(s, ids, failure, good.checked) }],
+  });
+  const button = dialog.element.querySelector(".btn-danger");
+  body.addEventListener("change", () => {
+    button.textContent = t(good.checked ? "ui.data.remove.confirm_good" : "ui.data.remove.confirm_trash");
   });
 }
 
@@ -148,6 +162,18 @@ function afterPromote(s) {
 }
 
 /**
+ * Read the page again after images came back from the trash.
+ * @param {Object} s - the state of the page.
+ */
+function afterRestore(s) {
+  s.grid.reload(s.filter);
+  s.taskPanel.reload();
+  readReview(s);
+  s.referenceBar.reload();
+  s.learn.refresh();
+}
+
+/**
  * Wire the buttons of the selection bar.
  * @param {Object} s - the state of the page.
  */
@@ -160,5 +186,6 @@ export function wireSelection(s) {
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));
+  q("#data-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));
   q("#selection-export").addEventListener("click", () => openExport(s, undefined, grid.selectedIds()));
 }

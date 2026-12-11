@@ -65,6 +65,16 @@ Finished = Callable[["ImportReport"], None]
 
 
 # (project id, removed image ids) after images left a project
+# The state of an image, one field (``image_state``) shared by the trash and the curation exclusions: an
+# *active* image is listed and used; an *excluded* one stays in the project, hidden from learning and
+# measuring (``exclusions.json``, #1307); a *trashed* one left the project and waits in its image trash
+# (#1308). A trashed image keeps its exclusion; only removal for good (``ImageStore.notify_removed``)
+# forgets it.
+IMAGE_ACTIVE = "active"
+IMAGE_EXCLUDED = "excluded"
+IMAGE_TRASHED = "trashed"
+IMAGE_STATES = (IMAGE_ACTIVE, IMAGE_EXCLUDED, IMAGE_TRASHED)
+
 RemovalListener = Callable[[str, list[str]], None]
 
 

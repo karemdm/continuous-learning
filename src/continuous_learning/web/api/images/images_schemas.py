@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from continuous_learning.data.media.image_records import IMAGE_ACTIVE
 from continuous_learning.web.api.projects.projects_api import Strict
 
 LevelName = Literal["likely", "uncertain", "dont_know"]
@@ -76,6 +77,7 @@ class ImageOut(BaseModel):
 
     id: str
     name: str
+    image_state: str = IMAGE_ACTIVE
     aliases: list[str]
     width: int
     height: int

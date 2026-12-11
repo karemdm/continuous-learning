@@ -19,6 +19,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
@@ -74,6 +75,19 @@ def get_classes(request: Request) -> Classes:
     """
     classes: Classes = request.app.state.classes
     return classes
+
+
+def get_image_trash(request: Request) -> ImageTrash:
+    """Give the image trash of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``ImageTrash`` kept in the application state.
+    """
+    trash: ImageTrash = request.app.state.image_trash
+    return trash
 
 
 def get_tasks(request: Request) -> Tasks:
@@ -184,6 +198,7 @@ LabelsDep = Annotated[Labels, Depends(get_labels)]
 ImagesDep = Annotated[Images, Depends(get_images)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
+ImageTrashDep = Annotated[ImageTrash, Depends(get_image_trash)]
 TasksDep = Annotated[Tasks, Depends(get_tasks)]
 SchedulerDep = Annotated[Scheduler, Depends(get_scheduler)]
 ExamplesDep = Annotated[Examples, Depends(get_examples)]

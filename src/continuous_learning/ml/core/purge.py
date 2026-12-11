@@ -23,6 +23,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import CacheBusy
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.image_trash_file import read_trash
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import cleanup
@@ -31,7 +32,7 @@ from continuous_learning.ml.embeddings.embeddings import drop_everywhere
 
 
 def image_records(images: Images, project_id: str) -> list[ImageRecord]:
-    """List the images of a project, or none when its index cannot be read.
+    """List the images of a project, those in its image trash too, or none when an index cannot be read.
 
     Args:
         images: the image store.
@@ -40,8 +41,9 @@ def image_records(images: Images, project_id: str) -> list[ImageRecord]:
     Returns:
         The records in import order.
     """
+    folder = images.projects.path_of(project_id)
     try:
-        return list(images.load(project_id).values())
+        return [*images.load(project_id).values(), *(item.record for item in read_trash(folder).values())]
     except AppError:
         return []
 
