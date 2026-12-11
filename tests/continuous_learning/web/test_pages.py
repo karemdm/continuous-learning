@@ -981,8 +981,9 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     assert (
         "s.segments, s.orderBox, s.includeRow, s.everything" in source
     )  # the held toggle sits in the order row
-    assert 's.source.classList.toggle("is-quiet", newer === null)' in source  # only "Updated by m4" is drawn
-    assert 'reviewSegment.title = model === null ? "" : t("ui.review.source", { model })' in source
+    # only "Updated by m4" and the notice of a deleted version are drawn
+    assert 's.source.classList.toggle("is-quiet", newer === null && !orphaned)' in source
+    assert ': model === null ? "" : t("ui.review.source", { model })' in source
     css = read_label_css()
     assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
     phone = css[css.index("/* row 1: the three segments; row 2:") :]
@@ -4545,10 +4546,19 @@ def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
     """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
     review = read_static("js", "components", "review-filter.js")
     assert (
-        '"aria-disabled": disabled ? "true" : null' in review and "s.learnNote.hidden = s.hasModel" in review
+        '"aria-disabled": disabled ? "true" : null' in review and "learnNote.hidden = canReview(s)" in review
     )
     assert "disabled," not in review.split("function segmentButton")[1].split("function levelChip")[0]
     assert "paintLegend(s);" in read_label_screen()
+
+
+def test_suggestions_without_a_version_turn_the_review_segment_on_and_hide_the_learn_hint():
+    """Suggestions of a deleted version still count as suggestions to review (#1282)."""
+    review = read_static("js", "components", "review-filter.js")
+    helper = review.split("function canReview(s)")[1].split("}")[0]
+    assert '"to_review"' in helper and '"held_back"' in helper and "s.hasModel" in helper
+    assert 'segment === "review" && !canReview(s)' in review
+    assert "Learn" not in texts("pt")["ui.review.empty.go_learn"]
 
 
 def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total_is_written_again():
