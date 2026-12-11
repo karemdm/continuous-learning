@@ -298,7 +298,7 @@
 .canvas-failure { position: absolute; inset-inline: var(--space-3); inset-block-start: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
 .canvas-failure[hidden] { display: none; }
 
-.label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: 40px; }
+.label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-block-size: 40px; }  /* the gaps between groups grow */
 .toolbar-gap { flex: 1 1 0; min-inline-size: 0; }
 .label-fill { gap: var(--space-1); }
 .label-fill span { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the step of the fill (key O), always visible */
@@ -315,6 +315,12 @@
 .label-toolbar > * { flex-shrink: 0; }
 .label-toolbar > .toolbar-gap { flex-shrink: 1; }
 .label-toolbar > .label-complete { margin-inline-start: auto; }
+/* the image navigation: |< < [3 / 15] > >| in one cluster, tighter than the rest of the bar */
+.label-goto-cluster { display: inline-flex; align-items: center; gap: var(--space-0_5); }
+.label-goto-box { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.label-goto { inline-size: calc(var(--digits, 2) * 1ch + 2 * var(--space-1_5) + 2px); min-block-size: var(--control-sm); padding-inline: var(--space-1_5); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: light-dark(var(--surface), var(--surface-2)); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+.label-goto:hover:not(:disabled) { border-color: var(--text-2); }
+.label-goto:disabled { color: var(--muted); }
 .label-zoom { min-inline-size: 2.75rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
 
 /* ---------- the tool rail ---------- */

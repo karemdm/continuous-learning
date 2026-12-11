@@ -430,6 +430,8 @@ def test_the_label_page_registers_every_shortcut_it_documents():
         "recent",
         "previous",
         "next",
+        "first",
+        "last",
         "clear",
         "undo",
         "search",
@@ -671,7 +673,7 @@ def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
 
 def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
     css = read_label_css()
-    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* a bottom bar narrower")]
+    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* a bottom bar under 1000 px")]
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
@@ -3607,6 +3609,85 @@ def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_languag
     assert not en["ui.label.undo.done"].startswith("Undone")
 
 
+def test_the_image_navigation_is_one_cluster_with_first_last_and_a_position_field(client):
+    """|< < [3 / 15] > >| in one cluster, Home and End as shortcuts, nothing in the More menu (#1298)."""
+    page = client.get("/").text
+    cluster = page[page.index('<div class="label-goto-cluster"') : page.index('id="label-zoom-out"')]
+    order = [
+        'id="label-first"',
+        'id="label-prev"',
+        'id="label-goto"',
+        'id="label-goto-total"',
+        'id="label-next"',
+    ]
+    positions = [cluster.index(name) for name in [*order, 'id="label-last"']]
+    assert positions == sorted(positions)
+    for key in ("ui.label.first", "ui.label.last", "ui.label.goto"):
+        assert f'data-i18n-aria-label="{key}"' in cluster and f'data-i18n-title="{key}"' in cluster
+    assert 'inputmode="numeric"' in cluster
+    for screen in (read_label_screen(), read_box_screen()):
+        assert 'codes: ["Home"]' in screen and "s.queue.goTo(0)" in screen
+        assert 'codes: ["End"]' in screen and "s.queue.goTo(Infinity)" in screen
+        assert "wireGoto(" in screen and "paintGoto(" in screen
+    queue = read_static("js", "components", "label-queue.js")
+    assert "goTo: (index) => goTo(s, index)," in queue
+    assert "const target = Math.max(0, Math.min(index, s.total - 1));" in queue
+    assert "if (s.loading && s.reading) {" in queue  # First and Last wait for the page being read
+    css = read_label_css()
+    assert (
+        ".label-toolbar > .label-goto-cluster { order: 0; flex: 1 0 100%; justify-content: space-between; }"
+        in css
+    )
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert texts["ui.label.first"].endswith("(Home)") and texts["ui.label.last"].endswith("(End)")
+        assert "Enter" in texts["ui.label.goto"]
+
+
+@needs_node
+def test_the_position_field_opens_a_typed_image_and_puts_the_position_back():
+    url = STATIC_DIR.joinpath("js", "components", "label-goto.js").as_uri()
+    script = f"""
+globalThis.window = globalThis;
+globalThis.document = {{ activeElement: null, documentElement: {{ lang: "en" }}, addEventListener() {{}}, querySelector: () => null }};
+globalThis.localStorage = {{ getItem: () => null, setItem() {{}} }};
+const {{ typedIndex, paintGoto, wireGoto }} = await import("{url}");
+const made = {{}};
+const element = (id) => (made[id] ??= {{ id, value: "", disabled: false, textContent: "", dataset: {{}}, style: {{ setProperty(k, v) {{ this[k] = v; }} }}, handlers: {{}}, addEventListener(name, fn) {{ this.handlers[name] = fn; }}, select() {{}}, blur() {{}} }});
+const find = (selector) => element(selector.slice(1));
+let current = 2;
+const jumps = [];
+const queue = {{ index: () => current, goTo: async (index) => {{ jumps.push(index === Infinity ? "end" : index); current = Math.min(index, 14); return true; }} }};
+wireGoto(find, queue);
+paintGoto(find, 2, 15);
+const shown = {{ value: made["label-goto"].value, total: made["label-goto-total"].textContent, first: made["label-first"].disabled, last: made["label-last"].disabled }};
+const field = made["label-goto"];
+const key = (name) => field.handlers.keydown({{ key: name, preventDefault() {{}}, stopPropagation() {{}} }});
+field.value = "9"; field.handlers.input();
+paintGoto(find, 2, 15);
+const kept = field.value;
+key("Enter");
+await Promise.resolve(); await Promise.resolve();
+const opened = field.value;
+field.value = "x7"; field.handlers.input(); key("Enter");
+field.value = "40"; field.handlers.input(); key("Escape");
+const escaped = field.value;
+made["label-first"].handlers.click(); made["label-last"].handlers.click();
+paintGoto(find, 14, 15);
+console.log(JSON.stringify({{ shown, kept, opened, escaped, jumps, lastOff: made["label-last"].disabled, parsed: [typedIndex(" 3 "), typedIndex("0"), typedIndex("2.5"), typedIndex("")] }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    result = json.loads(done.stdout)
+    assert result["shown"] == {"value": "3", "total": "15", "first": False, "last": False}
+    assert result["kept"] == "9"  # a number being typed is never painted over
+    assert result["opened"] == "9" and result["escaped"] == "9"
+    assert result["jumps"] == [8, 0, "end"]  # letters open nothing; First and Last
+    assert result["lastOff"] is True
+    assert result["parsed"] == [2, None, None, None]
+
+
 def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
     """The More actions button of the bottom bar is off with no box or shape: its tooltip says why (#1288)."""
     box = read_box_screen()
@@ -3635,8 +3716,8 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
 
 def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
     css = read_label_css()
-    # a bar under 900 px (narrow window, wide side column): icon-only buttons, Mark complete keeps its text
-    assert "@container (max-width: 899px) {" in css
+    # a bar under 1000 px (narrow window, wide side column): icon-only buttons, Mark complete keeps its text
+    assert "@container (max-width: 999px) {" in css
     hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
     assert hidden_span in css
     # under 768 px the phone rule still hides the text of the secondary buttons (three widths covered)

@@ -9,6 +9,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
+import { paintGoto } from "../label-goto.js";
 import { createScopeStrip } from "../label-scope.js";
 import { saved } from "./box-marks.js";
 import { paintStrip } from "./box-strip.js";
@@ -124,6 +125,7 @@ export function paintQueue(s) {
   s.draw?.setPosition(s.q("#label-position").textContent);
   s.q("#label-prev").disabled = index <= 0;
   s.q("#label-next").disabled = index < 0 || index >= total - 1;
+  paintGoto(s.q, index, total);
   s.q("#label-queue-count").textContent = t("ui.data.count", { count: total });
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
 }

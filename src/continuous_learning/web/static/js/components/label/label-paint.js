@@ -11,6 +11,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { ANOMALY } from "../../shell/types.js";
+import { paintGoto } from "../label-goto.js";
 import { historyLines } from "../label-history.js";
 import { createScopeStrip } from "../label-scope.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
@@ -68,6 +69,7 @@ export function paintQueue(s) {
   q(s, "#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
   q(s, "#label-prev").disabled = index <= 0;
   q(s, "#label-next").disabled = index < 0 || index >= total - 1;
+  paintGoto((selector) => q(s, selector), index, total);
   q(s, "#label-queue-count").textContent = t("ui.data.count", { count: total });
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
   if (!s.queue.state().loading) {

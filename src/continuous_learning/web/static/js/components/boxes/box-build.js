@@ -18,6 +18,7 @@ import { createDrawMode } from "../draw-mode.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label-canvas.js";
+import { wireGoto } from "../label-goto.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
@@ -346,6 +347,7 @@ export function buildScope(s) {
 export function wireButtons(s) {
   s.q("#label-prev").addEventListener("click", () => s.queue.move(-1));
   s.q("#label-next").addEventListener("click", () => s.queue.move(1));
+  wireGoto(s.q, s.queue);
   s.q("#label-zoom-in").addEventListener("click", () => s.canvas.zoomBy(1));
   s.q("#label-zoom-out").addEventListener("click", () => s.canvas.zoomBy(-1));
   s.q("#label-fit").addEventListener("click", () => s.canvas.fit());

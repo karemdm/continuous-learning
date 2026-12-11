@@ -7,6 +7,7 @@ import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
+import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, reject, takeLabel, undo } from "./label-answer.js";
 import { AUTO_KEY, DIGIT } from "./label-config.js";
 import { isAcceptKey, isLetter } from "./label-helpers.js";
@@ -16,13 +17,14 @@ import { chooseReview, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
- * Wire the buttons of the screen: previous and next, zoom, undo, clear, the queue and auto-advance.
+ * Wire the buttons of the screen: first, previous, the position, next and last, zoom, undo, clear, the queue and auto-advance.
  * @param {Object} s - the state of the screen.
  */
 export function wireButtons(s) {
   // ---------- buttons ----------
   q(s, "#label-prev").addEventListener("click", () => s.queue.move(-1));
   q(s, "#label-next").addEventListener("click", () => s.queue.move(1));
+  wireGoto((selector) => q(s, selector), s.queue);
   q(s, "#label-zoom-in").addEventListener("click", () => s.canvas.zoomBy(1));
   q(s, "#label-zoom-out").addEventListener("click", () => s.canvas.zoomBy(-1));
   q(s, "#label-fit").addEventListener("click", () => s.canvas.fit());
@@ -49,6 +51,8 @@ export function registerKeys(s) {
       { match: (event) => DIGIT.test(event.code) && event.shiftKey, label: "Shift + 1–9", description: () => t("ui.label.keys.recent"), handler: (...args) => registerKeysHandler2(s, ...args) },
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
       { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
+      { codes: ["Home"], label: "Home", description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
+      { codes: ["End"], label: "End", description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
       { codes: ["Backspace", "Delete"], label: "Backspace / Delete", description: () => t("ui.label.keys.clear"), handler: () => clearLabel(s) },
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => undo(s) },
       { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => openSearch(s) },

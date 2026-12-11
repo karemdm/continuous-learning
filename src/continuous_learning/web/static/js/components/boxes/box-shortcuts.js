@@ -296,6 +296,8 @@ export function registerKeys(s) {
       { match: (event) => !s.shaped && event.code in ARROWS && (s.editor.selected() !== null || s.review.editing()), mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) },
       { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
       { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
+      { codes: ["Home"], label: "Home", description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
+      { codes: ["End"], label: "End", description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
       { match: (event) => event.code === "Tab" && onImage(s, event.target), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
       { codes: ["Delete", "Backspace"], label: "Delete", description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },

@@ -40,7 +40,7 @@ const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layer
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed, orderReady}` when the list
  *   changes (`orderReady`: the `order.ready` of the list in the most useful order, else null).
  * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
- * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `current`, `index`, `itemAt`, `indexOfId`,
+ * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
  */
@@ -58,6 +58,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
     reveal: () => reveal(s),
     select: (index) => select(s, index),
     move: (step) => move(s, step),
+    goTo: (index) => goTo(s, index),
     loadMore: () => loadMore(s),
     focus: () => focusCurrent(s),
     current: () => s.items[s.current] ?? null,
@@ -90,7 +91,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
  */
 function createState(projectId, signal, classes, onSelect, onChange, scope) {
   const s = { projectId, signal, onSelect, onChange, scope, classes: new Map(classes.map((item) => [item.id, item])) };
-  Object.assign(s, { items: [], total: 0, filter: ALL, current: -1, loading: false, failed: false, orderReady: null, generation: 0, swapping: false });
+  Object.assign(s, { items: [], total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
   s.list = el("ul", { class: "queue-list", role: "listbox" });
   s.sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
   s.status = el("p", { class: "muted queue-status", role: "status" });
@@ -252,14 +253,27 @@ function addPage(s, data) {
 }
 
 /**
- * Ask for the next page and add it.
+ * Ask for the next page and add it; while a page is being read, wait for that one instead of asking twice.
  * @param {Object} s - the state of the queue.
  * @returns {Promise<boolean>} true when something was added.
  */
-async function loadMore(s) {
-  if (s.loading || s.signal.aborted || (s.items.length > 0 && s.items.length >= s.total)) {
-    return false;
+function loadMore(s) {
+  if (s.loading && s.reading) {
+    return s.reading;
   }
+  if (s.loading || s.signal.aborted || (s.items.length > 0 && s.items.length >= s.total)) {
+    return Promise.resolve(false);
+  }
+  s.reading = readPage(s);
+  return s.reading;
+}
+
+/**
+ * Read the next page of the list and add it.
+ * @param {Object} s - the state of the queue.
+ * @returns {Promise<boolean>} true when something was added.
+ */
+async function readPage(s) {
   s.loading = true;
   s.failed = false;
   paintFoot(s);
@@ -348,6 +362,25 @@ async function move(s, step) {
     return false;
   }
   if (target >= s.items.length) {
+    return false;
+  }
+  select(s, target);
+  return true;
+}
+
+/**
+ * Go to an image by its position (First, Last, a typed position), reading the pages up to it first.
+ * @param {Object} s - the state of the queue.
+ * @param {number} index - the position, kept inside the list.
+ * @returns {Promise<boolean>} true when it moved.
+ */
+async function goTo(s, index) {
+  const target = Math.max(0, Math.min(index, s.total - 1));
+  let more = true;
+  while (target >= s.items.length && more) {
+    more = await loadMore(s);
+  }
+  if (!s.items[target] || target === s.current) {
     return false;
   }
   select(s, target);
