@@ -342,7 +342,7 @@ function taskRow(task, projectId) {
       el(
         "div",
         { class: "task-actions" },
-        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.open"), onclick: show }),
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.open_named", { name: task.name }), text: t("ui.tasks.open"), onclick: show }),
         createMenu({
           label: t("ui.tasks.more_named", { name: task.name }),
           items: [{ label: t("ui.project.tasks.label"), icon: "tag", onSelect: () => labelJob(task.id, null) }],

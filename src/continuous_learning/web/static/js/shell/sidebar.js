@@ -90,6 +90,11 @@ function syncSidebar() {
   toggle.setAttribute("aria-expanded", String(open));
   toggle.querySelector("[data-i18n]").dataset.i18n = open ? "ui.nav.collapse" : "ui.nav.expand";
   toggle.querySelector("[data-i18n]").textContent = t(open ? "ui.nav.collapse" : "ui.nav.expand");
+  // the visible text is the project name: the accessible name starts with it (WCAG 2.5.3 Label in Name)
+  document.getElementById("project-switcher").setAttribute(
+    "aria-label",
+    state.name ? t("ui.nav.switch_project_named", { name: state.name }) : t("ui.nav.switch_project"),
+  );
   const brand = sidebar.querySelector(".brand");
   brand.setAttribute("aria-label", t("ui.app_name"));
   for (const item of sidebar.querySelectorAll(".nav-item, .project-switcher")) {
