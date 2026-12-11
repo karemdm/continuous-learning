@@ -130,7 +130,7 @@ vectors is already fast enough.
   evaluation protocol (section 9) [Verify].
 - Keep input sizes to a small set of multiples of 14 (224, 448, 672). Positional-embedding interpolation matters
   for ONNX export [Estimate].
-- Never use the XRay-DINO or Cell-DINO weights: FAIR Noncommercial [Fact, README].
+- Do not use the XRay-DINO or Cell-DINO weights: they are medical and microscopy domain models, left out on purpose (their licence, FAIR Noncommercial, is not the reason) [Fact, README].
 - Size of an embedding: ViT-S global = 384 floats = 1.5 KB in fp32 (0.77 KB in fp16); ViT-B = 3 KB. Patch grids
   are what weigh on disk: ViT-S at 448 px = 32x32x384 = 0.77 MB per image in fp16 [Estimate: arithmetic].
 
@@ -183,13 +183,14 @@ this table says what exists now. A rejection is listed only when its reason is w
 | YOLOE / Ultralytics YOLO | Detection | Not included | "AGPL-3.0": section 8; [detection.md](models/detection.md#networks-not-included) |
 | SAM 3 | Click-to-segment, detection by exemplars | Not included | Gated licence, 0.9 B parameters, "later and behind a gate": sections 4.4, 4.5 and 8; [interactive.md](models/interactive.md#networks-not-included) |
 | EdgeSAM | Click-to-segment, fast mode | No family | NTU S-Lab License, "not permissive", "flag the licence": sections 4.5 and 8 |
-| XRay-DINO, Cell-DINO | Domain backbones | Not included | "FAIR Noncommercial": section 3 ("Never use ...") and section 8 |
+| XRay-DINO, Cell-DINO | Domain backbones | Not included | Medical and microscopy only, left out on purpose; the licence is recorded in section 8 |
 | DINO-X, T-Rex2, Grounding DINO 1.5 / 1.6 | Open-vocabulary detection | Not included | "Cloud API only": data leaves the machine, section 8; [detection.md](models/detection.md#networks-not-included) |
 | faiss, NNCF | Vector search; quantisation | Not included | "out of scope": section 2.3 (exact NumPy search is already fast enough) |
 | ProbCover | Active learning, cold start | Not used | k-means centroids beat it in round 1 and it is "sensitive to radius": section 6 |
 | TDA, DPE, BoostAdapter | Test-time adaptation | Not used | "needs class names as text, only does CLIP classification", limited gain and worse calibration: section 5 |
 | Dinomaly2 | Anomaly, successor of Dinomaly | Watched | Preview code (Apache-2.0), no released weights: [anomaly.md](models/anomaly.md#networks-not-included) |
-| DEIMv2, RT-DETRv4 | Fine-tuned detection | Not included | DEIMv2 License bars commercial use; both duplicate RF-DETR and D-FINE: [detection.md](models/detection.md#networks-not-included) |
+| DEIMv2 | Fine-tuned detection | Evaluated | Light tiers (Atto to N, 0.5 to 3.6 M parameters) reach below D-FINE Nano at the same AP class; the DEIMv2 License (research only) is recorded and is not a reason: [detection.md](models/detection.md#networks-not-included) |
+| RT-DETRv4 | Fine-tuned detection | Not included | Duplicates RF-DETR and D-FINE: [detection.md](models/detection.md#networks-not-included) |
 | Future tasks (pose, oriented boxes, panoptic, counting, OCR, depth, retrieval) | New annotation types | Not included | Need a new annotation kind each; candidates and licences in [models/README.md](models/README.md#6-possible-future-tasks) |
 | Segmentation candidates (Mask2Former, OneFormer, MaskDINO, PerSAM, VRP-SAM, FSSDINO, RMBG and others) | Regions and objects | Not included | One reason per network (licence, gated weights, no code, duplicate): [segmentation.md](models/segmentation.md#networks-not-included) |
 | Classification candidates (pathology models, Franca, I-JEPA, MAE, MetaCLIP, EVA-02 CLIP and others) | Memory classification | Not included | Gated weights, or duplicates of a family above: [classification.md](models/classification.md#networks-not-included) |
@@ -465,7 +466,7 @@ the model card for a possible future commercial use.
 | Model / package | Licence | Type | Commercial later | Source |
 |---|---|---|---|---|
 | DINOv2 code and main weights (`lvd142m`) | Apache-2.0 | Permissive | OK | [repo](https://github.com/facebookresearch/dinov2) |
-| DINOv2 XRay-DINO, Cell-DINO | FAIR Noncommercial / CC-BY-NC | **Research only** | No; never integrate | same |
+| DINOv2 XRay-DINO, Cell-DINO | FAIR Noncommercial / CC-BY-NC | **Research only** | No; domain models, left out on purpose | same |
 | DINOv3 | DINOv3 License (Meta): royalty-free, non-transferable, bars ITAR and military use, indemnity clause; gated | Custom | Silent; needs legal review | [LICENSE.md](https://raw.githubusercontent.com/facebookresearch/dinov3/main/LICENSE.md) |
 | SAM 2 / 2.1 | Apache-2.0 (+1 BSD-3 file) | Permissive | OK | [repo](https://github.com/facebookresearch/sam2) |
 | SAM 3 / 3.1 | SAM License (Meta, 2025-11-19): code and weights; bars ITAR and military use; gated | Custom | Silent; needs legal review | [LICENSE](https://raw.githubusercontent.com/facebookresearch/sam3/main/LICENSE) |
@@ -478,7 +479,7 @@ the model card for a possible future commercial use.
 | D-FINE | Apache-2.0 (code and COCO weights) | Permissive | OK; the Objects365 weights are not offered | [GitHub](https://github.com/Peterande/D-FINE) |
 | MobileSAM, EfficientSAM, SlimSAM, SAM-HQ | Code Apache-2.0; weight terms [Verify] | n/a | [Verify] | repos |
 | EdgeSAM | NTU S-Lab License 1.0 | Non-permissive | No | [repo](https://github.com/chongzhou96/EdgeSAM) |
-| DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
+| DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No (recorded; the app is not commercial) | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
 | Sapiens | CC BY-NC 4.0 | Research only | No | [repo](https://github.com/facebookresearch/sapiens) |
 | Depth Anything V2 / 3 | Code Apache-2.0; Small (V2, V3 also Base) Apache-2.0, larger sizes CC BY-NC 4.0 | Mixed | Small models only | [V2](https://github.com/DepthAnything/Depth-Anything-V2), [V3](https://github.com/ByteDance-Seed/Depth-Anything-3) |
 | Matcher | BSD-2, academic use only | **Research only** | No | [repo](https://github.com/aim-uofa/Matcher) |
