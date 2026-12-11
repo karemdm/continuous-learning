@@ -1402,7 +1402,7 @@ enough data" ring and no number.
 
 **Components and caches** (a wide card in App settings, under Appearance and Shortcuts; it shows no size, no total and
 no bar and no command; each cache and the trash name their folder). It says that only what the app can install again or rebuild is removed: labels,
-versions, images and datasets never are. Four parts, in this order.
+versions, images and datasets never are. Four parts, in this order; the Caches part starts with a checkbox, off by default, **Clear downloaded weights no version needs after each learning** (saved on change): when a learning ends and no other job runs, the app deletes the weights no version needs, and a version you fine-tuned does not count as needing its pretrained file.
 
 - **Environment of the models**: the kind (Managed by the app, Set outside the app, or Same Python as the app), the
   Python version and, only when the app manages it, **Rebuild** and **Delete environment**. Each opens a dialog that

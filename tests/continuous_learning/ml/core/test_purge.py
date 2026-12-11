@@ -38,11 +38,12 @@ def world(tmp_path):
     (weights / "timm-small-11112222.bin").write_bytes(b"x" * 200)
     index = {"p1": ["a", "b"], "p2": ["b", "c"]}
     for key in ("a", "b", "c"):
-        thumb = root / "cache" / "thumbs" / key[:2] / f"{key}.webp"
-        thumb.parent.mkdir(parents=True, exist_ok=True)
-        thumb.write_bytes(b"t")
+        patch = root / "cache" / "embeddings" / "patches" / "dinov2-vits14-448" / f"{key}.npz"
+        patch.parent.mkdir(parents=True, exist_ok=True)
+        patch.write_bytes(b"t")
     EmbeddingStore(root, "fp").add(["a", "b", "c"], np.eye(3, 4, dtype=np.float32))
     gone = []
+    freed = []
 
     def delete(project_id):
         target = root / "trash" / project_id
@@ -60,25 +61,26 @@ def world(tmp_path):
     )
     images = SimpleNamespace(
         projects=projects,
-        load=lambda pid: {key: None for key in index[pid]},
-        thumb_path=lambda key: root / "cache" / "thumbs" / key[:2] / f"{key}.webp",
+        load=lambda pid: {key: SimpleNamespace(id=key) for key in index[pid]},
+        free_unlisted=lambda records: freed.extend(record.id for record in records),
     )
-    return root, images, gone
+    return root, images, gone, freed
 
 
 def test_a_purge_removes_the_folder_the_caches_and_the_unused_weights(world):
-    root, images, gone = world
+    root, images, gone, freed = world
     purge.delete_project(IDLE, root, images, FAMILIES, "p1", purge=True)
     assert gone == ["p1"] and not (root / "trash" / "p1").exists()
-    assert not (root / "cache" / "thumbs" / "a" / "a.webp").exists()
-    assert (root / "cache" / "thumbs" / "b" / "b.webp").exists()  # p2 still lists it
+    assert freed == ["a", "b"]  # the image store frees what no other project lists
+    patches = root / "cache" / "embeddings" / "patches" / "dinov2-vits14-448"
+    assert sorted(path.name for path in patches.iterdir()) == ["c.npz"]
     assert EmbeddingStore(root, "fp").ids() == {"c"}
     left = sorted(path.name for path in (root / "cache" / "weights").iterdir())
     assert left == ["timm-small-11112222.bin"]  # p2 still uses it
 
 
 def test_a_plain_delete_keeps_the_trash_and_the_caches(world):
-    root, images, gone = world
+    root, images, gone, freed = world
     purge.delete_project(IDLE, root, images, FAMILIES, "p1", purge=False)
     assert gone == ["p1"] and (root / "trash" / "p1").is_dir()
     assert EmbeddingStore(root, "fp").ids() == {"a", "b", "c"}
@@ -86,7 +88,7 @@ def test_a_plain_delete_keeps_the_trash_and_the_caches(world):
 
 
 def test_a_purge_is_refused_while_a_job_runs_and_deletes_nothing(world):
-    root, images, gone = world
+    root, images, gone, freed = world
     with pytest.raises(CacheBusy):
         purge.delete_project(RUNNING, root, images, FAMILIES, "p1", purge=True)
     assert gone == [] and (root / "projects" / "p1").is_dir()

@@ -31,6 +31,7 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params, publ
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.finish_listeners import FinishListeners
 from continuous_learning.core.restart import Remakes, Resume, goes_back, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
@@ -295,6 +296,7 @@ class Scheduler:
         self._cond = threading.Condition()  # guards everything below
         self._entries: dict[str, _Entry] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self.finished: FinishListeners[Job] = FinishListeners()  # told after each job ends (``finished.add``)
         self.remakes = Remakes(self._cond)  # makes the jobs of queue.json again (``add`` before ``start``)
         self._started = False
         self._stopping = False
@@ -774,6 +776,7 @@ class Scheduler:
             self._prune()
             self._save()
             self._cond.notify_all()
+        self.finished.call(job)
 
     @staticmethod
     def _clean(cleanup: Cleanup | None) -> None:

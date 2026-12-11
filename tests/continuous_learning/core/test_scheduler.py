@@ -942,3 +942,16 @@ def test_a_job_being_made_again_is_never_its_own_twin(workspace):
         assert scheduler.wait("j0001", WAIT).state == "done" and found == [None]
     finally:
         scheduler.shutdown()
+
+
+def test_a_finish_listener_hears_every_job_after_it_ended(queue):
+    heard = []
+    queue.finished.add(lambda job: heard.append((job.kind, job.state, queue.get(job.id).state)))
+    ok = queue.submit("demo", partial(record, Recorder(), "a", None))
+    failing = queue.submit("demo", lambda context: 1 / 0)
+    queue.wait(ok.id, WAIT)
+    queue.wait(failing.id, WAIT)
+    deadline = threading.Event()
+    while len(heard) < 2 and not deadline.wait(0.02):
+        pass
+    assert sorted(heard) == [("demo", "done", "done"), ("demo", "failed", "failed")]

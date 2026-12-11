@@ -164,3 +164,11 @@ def test_a_purge_is_refused_while_a_job_runs_and_deletes_nothing(client, tmp_pat
     finally:
         release.set()
         poll(client, job.id)
+
+
+def test_the_setting_that_clears_weights_after_learning_is_off_until_changed(client):
+    assert client.get("/api/storage/settings").json() == {"clear_weights_after_learning": False}
+    changed = client.put("/api/storage/settings", json={"clear_weights_after_learning": True})
+    assert changed.json() == {"clear_weights_after_learning": True}
+    assert client.get("/api/storage/settings").json() == {"clear_weights_after_learning": True}
+    assert client.put("/api/storage/settings", json={"other": 1}).status_code == 422

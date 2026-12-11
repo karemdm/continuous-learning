@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -517,3 +518,20 @@ def test_free_goes_on_when_a_file_cannot_be_deleted(store, pid, src, make_image,
     store.remove(pid, [image_id], free=True)
     monkeypatch.undo()
     assert store.original_path(image_id, ".png").is_file() and log == [[image_id]]
+
+
+def test_free_unlisted_deletes_the_files_of_a_deleted_project_when_no_other_lists_them(
+    store, projects, pid, src, make_image
+):
+    other = projects.create("Other").id
+    make_image(src / "a.png", seed=1)
+    make_image(src / "b.png", seed=2)
+    import_files(store, pid, src)
+    import_files(store, other, src / "b.png")
+    records = list(store.load(pid).values())
+    shared = next(item for item in records if item.name == "b.png")
+    own = next(item for item in records if item.name == "a.png")
+    shutil.rmtree(projects.delete(pid))
+    store.free_unlisted(records)
+    assert not store.original_path(own.id, own.extension).exists() and not store.thumb_path(own.id).exists()
+    assert store.original_path(shared.id, shared.extension).is_file()

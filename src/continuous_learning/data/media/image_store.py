@@ -280,6 +280,17 @@ class ImageStore:
                 return None
         return used, masks
 
+    def free_unlisted(self, gone: Sequence[ImageRecord]) -> None:
+        """Delete the files of the images of a project that was deleted, when no project lists them.
+
+        Call it after the project folder left the workspace (a project still in the trash counts as listing
+        its images).
+
+        Args:
+            gone: the records the deleted project listed.
+        """
+        self._free(gone)
+
     def _free(self, gone: Sequence[ImageRecord]) -> None:
         """Delete the files of removed images that no project lists, and tell the free listeners.
 

@@ -35,3 +35,13 @@ def test_a_folder_under_its_ceiling_or_missing_is_left_alone(tmp_path):
     write(folder, "a", 10, 1_000)
     assert patch_cache.enforce_ceiling(tmp_path, ceiling=100) == 0
     assert (folder / "a.npz").exists()
+
+
+def test_dropping_the_patches_of_some_images_leaves_the_others(tmp_path):
+    first = tmp_path / patch_cache.PATCHES_FOLDER / "dinov2-vits14-448"
+    second = tmp_path / patch_cache.PATCHES_FOLDER / "dinov2-vitb14-448"
+    gone_one, kept_one = write(first, "a", 10, 1_000), write(first, "b", 10, 1_000)
+    gone_two = write(second, "a", 10, 1_000)
+    assert patch_cache.drop_patches(tmp_path, ["a", "z"]) == 2
+    assert not gone_one.exists() and not gone_two.exists() and kept_one.exists()
+    assert patch_cache.drop_patches(tmp_path / "missing", ["a"]) == 0

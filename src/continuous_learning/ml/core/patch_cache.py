@@ -23,7 +23,14 @@ DEFAULT_CEILING = 2 * 1024**3  # bytes for the whole folder
 KEEP_PARAM = "keep_patches"
 SUFFIX = ".npz"
 
-__all__ = ["DEFAULT_CEILING", "KEEP_PARAM", "PATCHES_FOLDER", "enforce_ceiling", "patch_cache_folder"]
+__all__ = [
+    "DEFAULT_CEILING",
+    "KEEP_PARAM",
+    "PATCHES_FOLDER",
+    "drop_patches",
+    "enforce_ceiling",
+    "patch_cache_folder",
+]
 
 
 def patch_cache_folder(root: Path, params: JsonObject, component: JsonObject) -> Path | None:
@@ -41,6 +48,30 @@ def patch_cache_folder(root: Path, params: JsonObject, component: JsonObject) ->
         return None
     name = f"{component['id']}-{component['variant']}-{int(params.get('resolution', 448))}"
     return root / PATCHES_FOLDER / name
+
+
+def drop_patches(root: Path, image_ids: Iterable[str]) -> int:
+    """Remove the patch grids of some images, whatever the backbone and size they were made for.
+
+    Args:
+        root: the workspace.
+        image_ids: the image ids.
+
+    Returns:
+        How many files were removed.
+    """
+    folder = root / PATCHES_FOLDER
+    if not folder.is_dir():
+        return 0
+    removed = 0
+    for key in image_ids:
+        for path in folder.glob(f"*/{key}{SUFFIX}"):
+            try:
+                path.unlink()
+            except OSError:  # open by another program: it stays
+                continue
+            removed += 1
+    return removed
 
 
 def enforce_ceiling(root: Path, keep: Iterable[str] = (), ceiling: int = DEFAULT_CEILING) -> int:
