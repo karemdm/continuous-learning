@@ -129,6 +129,15 @@ export function startOutput(format, remembered) {
 }
 
 /**
+ * Write the line that tells how many labeled images are in each state.
+ * @param {{status: {in_progress: number, complete: number, no_object: number}}} summary - the label summary.
+ * @returns {string} the sentence.
+ */
+function statesText(summary) {
+  return t("ui.export.states", { progress: formatNumber(summary.status.in_progress), complete: formatNumber(summary.status.complete), none: formatNumber(summary.status.no_object) });
+}
+
+/**
  * Open the dialog.
  * @param {Object} options - what to show.
  * @param {{id: string, name: string, type: string}} options.project - the project to export and the annotation type worked on.
@@ -137,13 +146,8 @@ export function startOutput(format, remembered) {
  * @param {string[]} [options.selected] - ids of the images selected in the grid (the third scope needs some).
  * @param {Function} options.onStarted - called with the queued job after the dialog closed.
  */
-export async function openExportDialog({ project, layout, selected = [], task = null, onStarted }) {
-  let counts = null;
-  try {
-    counts = task ? { total_images: task.images, labeled: task.labeled } : await api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true });
-  } catch (error) {
-    /* the options show without counts */
-  }
+export function openExportDialog({ project, layout, selected = [], task = null, onStarted }) {
+  const counts = task ? { total_images: task.images, labeled: task.labeled } : null;  // a project: read after the dialog is open
   const scopes = [
     ["all", counts ? counts.total_images : null],
     ["labeled", counts ? counts.labeled : null],
@@ -166,7 +170,7 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       const input = el("input", { type: "radio", name, id: `export-${name}-${value}`, value, disabled });
       input.checked = value === current;
       input.addEventListener("change", () => onChange(value));
-      return el("label", { class: "check", for: input.id }, input, el("span", {}, text, hint ? el("span", { class: "muted export-hint", text: hint }) : null));
+      return el("label", { class: "check", for: input.id }, input, el("span", {}, text, hint !== undefined && hint !== null ? el("span", { class: "muted export-hint", text: hint }) : null));
     });
   const folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
   const error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
@@ -253,18 +257,19 @@ export async function openExportDialog({ project, layout, selected = [], task = 
       el("legend", { class: "field-label", text: t("ui.export.scope.title") }),
       ...radios(
         "scope",
-        scopes.map(([value, count]) => [value, t(SCOPE_TEXT[value]), count === null ? "" : t("ui.export.images", { count, shown: formatNumber(count) }), value === "selected" && selected.length === 0]),
+        scopes.map(([value, count]) => [value, t(SCOPE_TEXT[value]), value === "selected" && count === 0 ? t("ui.export.selected_none") : count === null ? "" : t("ui.export.images", { count, shown: formatNumber(count) }), value === "selected" && selected.length === 0]),
         chosen.scope,
         (value) => {
           chosen.scope = value;
         },
       ),
-      boxes && counts?.status ? el("p", { class: "muted export-states", text: t("ui.export.states", { progress: formatNumber(counts.status.in_progress), complete: formatNumber(counts.status.complete), none: formatNumber(counts.status.no_object) }) }) : null,
+      boxes ? el("p", { class: "muted export-states", hidden: !counts?.status, text: counts?.status ? statesText(counts) : "" }) : null,
     ),
     layoutBlock,
     boxes && !shapes ? el("label", { class: "check", for: "export-reference" }, reference, el("span", { text: t("ui.export.reference") })) : null,
     el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, masks, el("span", { text: t("ui.export.masks") })),
-    boxes ? null : el("p", { class: "muted", text: t("ui.export.never") }),
+    boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
+    boxes ? null : el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.export.never") })),
   );
   paintLayout();
 
@@ -322,6 +327,23 @@ export async function openExportDialog({ project, layout, selected = [], task = 
     }
   });
   const dialog = openDialog({ title: boxes ? t(FORMAT_TITLE[chosen.layout]) : task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
+
+  if (!task) {
+    // the dialog opens at once; the counts of the options arrive a moment later
+    api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }).then((summary) => {
+      for (const [value, count] of [["all", summary.total_images], ["labeled", summary.labeled]]) {
+        const hint = dialog.element.querySelector(`label[for="export-scope-${value}"] .export-hint`);
+        if (hint) {
+          hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) });
+        }
+      }
+      const states = dialog.element.querySelector(".export-states");
+      if (states && summary.status) {
+        states.textContent = statesText(summary);
+        states.hidden = false;
+      }
+    }, () => undefined);  // without the counts the options stay as they are
+  }
 
   /**
    * Show the empty-path message once the field was touched; the start button stays enabled.
