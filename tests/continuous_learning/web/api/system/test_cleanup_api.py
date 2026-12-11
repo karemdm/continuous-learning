@@ -86,11 +86,14 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
     assert client.post("/api/cache/embeddings/clear", json={}).status_code == 200
 
 
-def test_the_storage_report_has_no_size_and_no_path(client):
+def test_the_storage_report_names_the_folders_and_has_no_size(client):
     data = client.get("/api/storage").json()
-    assert set(data) == {"busy", "weights", "caches"}
+    assert set(data) == {"busy", "weights", "caches", "paths"}
     assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs"}
-    assert "bytes" not in str(data) and str(client.app.state.workspace.root) not in str(data)
+    assert set(data["paths"]) == {"weights", "pip", "hub", "embeddings", "thumbs", "trash"}
+    root = str(client.app.state.workspace.root)
+    assert all(path.startswith(root) for paths in data["paths"].values() for path in paths)
+    assert "bytes" not in str(data)
 
 
 def test_a_kind_clears_only_its_own_cache(client):
@@ -122,4 +125,42 @@ def test_clearing_a_cache_waits_for_the_jobs(client):
         assert refused.status_code == 409 and refused.json()["code"] == "cache_busy"
     finally:
         gate.set()
+        poll(client, job.id)
+
+
+def test_deleting_a_project_for_good_clears_what_it_needed(client, tmp_path, make_image):
+    project, ids = project_with_vectors(client, tmp_path, make_image)
+    root = client.app.state.workspace.root
+    folder = root / "cache" / "weights"
+    folder.mkdir(parents=True)
+    (folder / "net-big-12345678.bin").write_bytes(b"x" * 1000)
+    thumb = client.app.state.images.thumb_path(ids[0])
+    thumb.parent.mkdir(parents=True, exist_ok=True)
+    thumb.write_bytes(b"t")
+    assert client.delete(f"/api/projects/{project}?purge=true").status_code == 204
+    assert list((root / "trash").glob("*")) == []
+    assert not thumb.exists() and list(folder.iterdir()) == []
+    assert EmbeddingStore(root, "fp1").ids() == set()
+
+
+def test_a_plain_delete_keeps_the_trash_copy_and_the_caches(client, tmp_path, make_image):
+    project, ids = project_with_vectors(client, tmp_path, make_image)
+    root = client.app.state.workspace.root
+    assert client.delete(f"/api/projects/{project}").status_code == 204
+    assert len(list((root / "trash").glob("*"))) == 1
+    assert EmbeddingStore(root, "fp1").ids() == set(ids)
+
+
+def test_a_purge_is_refused_while_a_job_runs_and_deletes_nothing(client, tmp_path, make_image):
+    project, _ = project_with_vectors(client, tmp_path, make_image)
+    release = threading.Event()
+    job = client.app.state.scheduler.submit(
+        "ml_embed", lambda _context: release.wait(WAIT) and {}, "other", {}
+    )
+    try:
+        refused = client.delete(f"/api/projects/{project}?purge=true")
+        assert refused.status_code == 409 and refused.json()["code"] == "cache_busy"
+        assert client.get(f"/api/projects/{project}").status_code == 200
+    finally:
+        release.set()
         poll(client, job.id)

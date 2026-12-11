@@ -108,12 +108,13 @@ def family_networks(card: JsonObject, families: Families) -> set[str]:
     return {str(name).replace(":", "-") for name in names}
 
 
-def networks_in_use(images: Images, families: Families) -> set[str]:
+def networks_in_use(images: Images, families: Families, skip: str | None = None) -> set[str]:
     """List the networks (``<component>-<variant>``) that a version of any project names.
 
     Args:
         images: the image store (it reaches the projects).
         families: the family catalogue (a version of a family names its variant, not its networks).
+        skip: a project whose versions are not counted (the one that is about to be deleted).
 
     Returns:
         The names; a card that cannot be read is left out by ``list_cards``.
@@ -121,6 +122,8 @@ def networks_in_use(images: Images, families: Families) -> set[str]:
     found: set[str] = set()
     projects = images.projects
     for project in projects.list_projects():
+        if project.id == skip:
+            continue
         for card in list_cards(projects.path_of(project.id)):
             extractor = card.get("extractor")
             component = card.get("component")
@@ -132,13 +135,16 @@ def networks_in_use(images: Images, families: Families) -> set[str]:
     return found
 
 
-def weights_files(workspace_root: Path, images: Images, families: Families) -> list[WeightsFile]:
+def weights_files(
+    workspace_root: Path, images: Images, families: Families, skip: str | None = None
+) -> list[WeightsFile]:
     """List the files of the weights cache and whether a version uses each.
 
     Args:
         workspace_root: the workspace.
         images: the image store.
         families: the family catalogue.
+        skip: a project whose versions are not counted (the one that is about to be deleted).
 
     Returns:
         The files in name order (empty when nothing was downloaded).
@@ -146,7 +152,7 @@ def weights_files(workspace_root: Path, images: Images, families: Families) -> l
     folder = workspace_root / WEIGHTS_FOLDER
     if not folder.is_dir():
         return []
-    used = networks_in_use(images, families)
+    used = networks_in_use(images, families, skip)
     found: list[WeightsFile] = []
     for path in sorted(folder.iterdir()):
         if not path.is_file():

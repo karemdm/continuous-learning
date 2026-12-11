@@ -1,0 +1,1 @@
+- Deleting a project can also delete its trash copy, its embeddings and thumbnails and the downloaded weights no remaining version uses (an option in the delete dialog, off by default, with the space it frees); Components and caches now shows the folder of each cache and of the trash (#1278).

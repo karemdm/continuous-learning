@@ -5,13 +5,17 @@ Routers only validate and call the domain.
 The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``.
 """
 
-from fastapi import APIRouter, Request, Response, status
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
+from continuous_learning.ml.core import purge
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
-from continuous_learning.web.api.deps import ClassesDep, ProjectsDep
+from continuous_learning.web.api.deps import ClassesDep, FamiliesDep, ImagesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.errors import request_language
 
 router = APIRouter(prefix="/api")
@@ -230,17 +234,32 @@ def patch_project(project_id: str, body: ProjectPatch, projects: ProjectsDep) ->
 
 
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_project(project_id: str, projects: ProjectsDep) -> Response:
-    """Delete a project (its folder goes to the workspace trash).
+def delete_project(
+    project_id: str,
+    request: Request,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    families: FamiliesDep,
+    purge_caches: Annotated[bool, Query(alias="purge")] = False,
+) -> Response:
+    """Delete a project: its folder goes to the workspace trash, or is removed for good with ``?purge=true``.
+
+    A purge also clears the embeddings and the thumbnails of the project and the weights no remaining version
+    uses (``ml/core/purge.py``); it is refused while a job runs.
 
     Args:
         project_id: the project id.
-        projects: the project store.
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+        families: the family catalogue.
+        purge_caches: remove the project for good, with its caches and the weights nothing uses.
 
     Returns:
-        An empty 204 response.
+        An empty 204 response; 404 ``project_not_found``, 409 ``project_busy`` or ``cache_busy``.
     """
-    projects.delete(project_id)
+    root: Path = request.app.state.workspace.root
+    purge.delete_project(scheduler, root, images, families, project_id, purge_caches)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -5,7 +5,8 @@
 /api/cache/weights/clear`` deletes the weights no version uses. Clearing is refused with 409 ``cache_busy``
 while a job is queued or running. Labels, images, versions and projects are never touched.
 
-``GET /api/storage`` says which caches hold something (no size, no path) and ``POST
+``GET /api/storage`` says
+which caches hold something and where each folder is (no size) and ``POST
 /api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/core/caches.py``): the weights no version
 uses, the package cache of the installs, the caches of the hubs and of torch, the embeddings and the
 thumbnails.
@@ -102,7 +103,7 @@ def clear_weights(
 def storage_report(
     request: Request, scheduler: SchedulerDep, images: ImagesDep, families: FamiliesDep
 ) -> JsonObject:
-    """Say which caches hold something, without sizes or paths.
+    """Say which caches hold something and where their folders are, without sizes.
 
     Args:
         request: the request.
@@ -111,8 +112,8 @@ def storage_report(
         families: the family catalogue.
 
     Returns:
-        ``busy``, ``weights`` (``used`` and ``unused``: how many files) and ``caches`` (whether each kind has
-        content), from ``caches.report``.
+        ``busy``, ``weights`` (``used`` and ``unused``: how many files), ``caches`` (whether each kind has
+        content) and ``paths`` (the folders of each kind and of the trash), from ``caches.report``.
     """
     return caches.report(scheduler, workspace_root(request), images, families)
 

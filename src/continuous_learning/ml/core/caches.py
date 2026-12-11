@@ -11,7 +11,8 @@ A *kind* is one of an allowlist; the interface never names a folder:
 Only folders inside the home are cleared: each folder is resolved and must stay inside the resolved home and
 must not be a symbolic link or a junction (``CacheNotClearable``); a link found inside a folder is removed as
 a link and never followed. The cache of ``pip`` of the person (outside the home) is never touched. Nothing is
-cleared while a job is queued or running (``CacheBusy``). No answer carries a path or a size.
+cleared while a job is queued or running (``CacheBusy``). The report names the folder of each kind and the
+trash (``paths``); no answer carries a size.
 """
 
 import os
@@ -25,8 +26,10 @@ from continuous_learning.data.media.image_records import THUMBS_FOLDER
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
+from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
 from continuous_learning.ml.core import cleanup
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.projects.project_models import TRASH_FOLDER
 
 WEIGHTS = "weights"
 PIP = "pip"
@@ -120,6 +123,22 @@ def empty_folder(folder: Path) -> None:
             shutil.rmtree(child, ignore_errors=True)
 
 
+def folder_paths(root: Path) -> dict[str, list[str]]:
+    """Name the folder of each cache kind and of the trash.
+
+    Args:
+        root: the home of the application.
+
+    Returns:
+        The absolute paths by ``weights``, ``pip``, ``hub``, ``embeddings``, ``thumbs`` and ``trash`` (``hub``
+        has two); the folders need not exist.
+    """
+    paths = {kind: [str(root / relative) for relative in relatives] for kind, relatives in FOLDERS.items()}
+    paths[WEIGHTS] = [str(root / WEIGHTS_FOLDER)]
+    paths["trash"] = [str(root / TRASH_FOLDER)]
+    return paths
+
+
 def report(scheduler: Scheduler, root: Path, images: Images, families: Families) -> JsonObject:
     """Say which caches hold something, without sizes or paths.
 
@@ -141,6 +160,7 @@ def report(scheduler: Scheduler, root: Path, images: Images, families: Families)
             "unused": sum(1 for item in files if not item.used),
         },
         "caches": {kind: has_content(root, kind) for kind in FOLDERS},
+        "paths": folder_paths(root),
     }
 
 
