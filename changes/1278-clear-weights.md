@@ -1,0 +1,1 @@
+- Models > Versions has an action to clear the downloaded weights no version uses; the weights a version uses are listed and stay, and nothing is cleared while a job runs (closes #1278).

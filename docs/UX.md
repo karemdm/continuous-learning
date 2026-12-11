@@ -974,6 +974,8 @@ Models (`#/p/<id>/models/<tab>`) has the tabs **Train**, **Runs** and **Versions
 `models/runs`, `models/versions`): a click on a tab is a step of the history, so Back, a reload and a shared link come to the
 same tab. The address without a tab opens the tab that was open last, which is remembered per project.
 
+Under the table of **Versions**, a line says how many downloaded weights files no version uses, with **Clear downloaded weights no version uses** (it asks first, shows no size, and is refused while a job runs) and the list of the weights a version uses, each marked **In use**; those stay. A version you trained keeps its own weights, so clearing does not change it. The line is hidden while nothing was downloaded.
+
 **Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This run" beside it (under it on a phone,
 where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with a **Reset** that goes back to the defaults. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
