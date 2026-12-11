@@ -2,7 +2,8 @@
  * The "Components and caches" card of the application Settings: the environment of the models and the installed
  * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
  * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
- * the thumbnails). Every clear asks first and is refused by the server while a job runs. Nothing here shows a size.
+ * the thumbnails). Every clear asks first and is refused by the server while a job runs. Each block names its
+ * folder, and the trash of deleted projects is listed last. Nothing here shows a size.
  * @module components/storage-card
  */
 
@@ -32,6 +33,15 @@ function line(name, detail, action, mark = "") {
     el("span", { class: "storage-detail", text: detail }),
     action,
   );
+}
+
+/**
+ * Name the folder (or folders) of a cache.
+ * @param {string[]} paths - the absolute paths.
+ * @returns {HTMLElement} the line.
+ */
+function pathLine(paths) {
+  return el("p", { class: "muted storage-path", "data-storage-path": "", text: t("ui.storage.path", { path: paths.join(", ") }) });
 }
 
 /**
@@ -76,9 +86,10 @@ function confirmClear({ title, what, label, path, body, done }) {
  * @param {Object} data - the `embeddings` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs (the buttons stay off).
  * @param {Function} reload - read the lists again.
+ * @param {string[]} paths - the folders of the cache.
  * @returns {HTMLElement} the block.
  */
-function embeddingsBlock(data, busy, reload) {
+function embeddingsBlock(data, busy, reload, paths) {
   const rows = data.projects.filter((project) => project.vectors > 0);
   const all = el("button", {
     type: "button",
@@ -121,6 +132,7 @@ function embeddingsBlock(data, busy, reload) {
     { class: "storage-block", "data-storage-block": "embeddings" },
     el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.embeddings.title") }), all),
     el("p", { class: "muted", text: t("ui.storage.embeddings.help") }),
+    pathLine(paths),
     data.vectors === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.vectors", { count: data.vectors }) }),
@@ -133,9 +145,10 @@ function embeddingsBlock(data, busy, reload) {
  * @param {Object} data - the `weights` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
+ * @param {string[]} paths - the folders of the cache.
  * @returns {HTMLElement} the block.
  */
-function weightsBlock(data, busy, reload) {
+function weightsBlock(data, busy, reload, paths) {
   const unused = data.files.filter((file) => !file.used);
   const button = el("button", {
     type: "button",
@@ -161,6 +174,7 @@ function weightsBlock(data, busy, reload) {
     { class: "storage-block", "data-storage-block": "weights" },
     el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), button),
     el("p", { class: "muted", text: t("ui.storage.weights.help") }),
+    pathLine(paths),
     data.files.length === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.weights.counts", { used: data.files.length - unused.length, unused: unused.length }) }),
@@ -174,9 +188,10 @@ function weightsBlock(data, busy, reload) {
  * @param {boolean} hasContent - whether the cache holds anything.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
+ * @param {string[]} paths - the folders of the cache.
  * @returns {HTMLElement} the block.
  */
-function folderBlock(kind, hasContent, busy, reload) {
+function folderBlock(kind, hasContent, busy, reload, paths) {
   const button = el("button", {
     type: "button",
     class: "btn btn-secondary",
@@ -198,7 +213,23 @@ function folderBlock(kind, hasContent, busy, reload) {
     { class: "storage-block", "data-storage-block": kind },
     el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
+    pathLine(paths),
     hasContent ? null : el("p", { class: "storage-empty", text: t("ui.storage.empty") }),
+  );
+}
+
+/**
+ * Draw the block of the trash, where a deleted project stays until it is removed by hand.
+ * @param {string[]} paths - the trash folder.
+ * @returns {HTMLElement} the block.
+ */
+function trashBlock(paths) {
+  return el(
+    "div",
+    { class: "storage-block", "data-storage-block": "trash" },
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.trash.title") })),
+    el("p", { class: "muted", text: t("ui.storage.trash.help") }),
+    pathLine(paths),
   );
 }
 
@@ -236,10 +267,11 @@ export async function showStorage(card) {
     body.append(
       el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
       el("p", { class: "muted", text: t("ui.storage.caches.help") }),
-      weightsBlock(report.weights, busy, load),
-      ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load)),
-      embeddingsBlock(report.embeddings, busy, load),
-      folderBlock("thumbs", storage.caches.thumbs, busy, load),
+      weightsBlock(report.weights, busy, load, storage.paths.weights),
+      ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load, storage.paths[kind])),
+      embeddingsBlock(report.embeddings, busy, load, storage.paths.embeddings),
+      folderBlock("thumbs", storage.caches.thumbs, busy, load, storage.paths.thumbs),
+      trashBlock(storage.paths.trash),
     );
   }
   /** Draw again in the new language; stop listening once the card left the page. */

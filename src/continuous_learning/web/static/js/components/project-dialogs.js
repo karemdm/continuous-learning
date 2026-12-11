@@ -299,10 +299,26 @@ export function editProjectDialog(project, focus, onSaved) {
 }
 
 /**
+ * Build the option to delete the project for good, with its caches (off by default).
+ * @returns {{row: HTMLElement, input: HTMLInputElement}} the row and its checkbox.
+ */
+function purgeOption() {
+  const input = el("input", { type: "checkbox", id: "delete-project-purge", "aria-describedby": "delete-project-purge-hint" });
+  const row = el(
+    "div",
+    { class: "labeled-listed" },
+    el("label", { class: "check", for: input.id }, input, el("span", { text: t("ui.project.delete_purge") })),
+    el("p", { class: "muted", id: "delete-project-purge-hint", text: t("ui.project.delete_purge_hint") }),
+  );
+  return { row, input };
+}
+
+/**
  * Open the confirmation to delete a project. It says what the project holds (images, labels, references and
- * suggestions) and keeps the button off until the person types the name of the project.
+ * suggestions), offers to delete it for good with its caches, and keeps the button
+ * off until the person types the name of the project.
  * @param {{id: string, name: string}} project - the project.
- * @param {Function} onDeleted - called after the dialog closed and the project is in the trash.
+ * @param {Function} onDeleted - called after the dialog closed and the project is deleted.
  * @returns {Promise<void>} resolves when the dialog is open (or the project could not be read).
  */
 export async function deleteProjectDialog(project, onDeleted) {
@@ -314,6 +330,11 @@ export async function deleteProjectDialog(project, onDeleted) {
     onDeleted(project);  // a project that is gone: the page reads the projects again
     return;
   }
+  const purge = purgeOption();
+  const recover = el("p", { class: "muted", text: t("ui.project.delete_recover") });
+  purge.input.addEventListener("change", () => {
+    recover.hidden = purge.input.checked;
+  });
   const general = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
   const body = el(
@@ -321,7 +342,8 @@ export async function deleteProjectDialog(project, onDeleted) {
     { class: "form" },
     el("p", { text: t("ui.project.delete_body", { name: project.name }) }),
     impactList(impact),
-    el("p", { class: "muted", text: t("ui.project.delete_recover") }),
+    recover,
+    purge.row,
     typed.row,
     general,
   );
@@ -346,7 +368,7 @@ export async function deleteProjectDialog(project, onDeleted) {
       return false;
     }
     try {
-      await api(`/api/projects/${project.id}`, { method: "DELETE", quiet: true });
+      await api(`/api/projects/${project.id}${purge.input.checked ? "?purge=true" : ""}`, { method: "DELETE", quiet: true });
     } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error;

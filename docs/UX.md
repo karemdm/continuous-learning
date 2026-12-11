@@ -227,7 +227,8 @@ job also says that a file another project uses stays on disk for that project, a
 already made stay as they are (each one that kept the list of its training images says, in its card, how many of them no longer exist; a version made before the list was kept says so). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
 danger zone) keeps its button off until the person types the name of the project, and says the app cannot bring the
-project back: a copy of its data stays on disk (in the `trash` folder of the workspace) and can only be recovered by hand (its files stay in the store). While a job of the
+project back: a copy of its data stays on disk (in the `trash` folder of the workspace) and can only be recovered by hand (its files stay in the store). An option, off by default, deletes the trash copy
+instead, together with the project's embeddings and thumbnails and the downloaded weights that no remaining version uses; it is refused while a job of the queue runs. While a job of the
 queue (an import, learning, a training, a prediction) uses the project, the dialog opens with the reason
 in words ("a training is running", never a job id) and the button off, before anything is asked or sent, and nothing
 is deleted; the same holds for a task or a job. The button of a delete is disabled while it runs, so a double
@@ -1393,7 +1394,7 @@ enough data" ring and no number.
 **App settings** uses the whole width: Appearance and Shortcuts share the first row (each card at least 24 rem wide) and Components and caches runs across the page; on a phone the cards stack in one column.
 
 **Components and caches** (a wide card in App settings, under Appearance and Shortcuts; it shows no size, no total and
-no bar, and no path or command). It says that only what the app can install again or rebuild is removed: labels,
+no bar and no command; each cache and the trash name their folder). It says that only what the app can install again or rebuild is removed: labels,
 versions, images and datasets never are. Four parts, in this order.
 
 - **Environment of the models**: the kind (Managed by the app, Set outside the app, or Same Python as the app), the

@@ -64,6 +64,15 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
         "busy": None,
         "weights": {"used": 0, "unused": 0},
         "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True},
+        "paths": first["paths"],
+    }
+    assert first["paths"] == {
+        "pip": [str(home / "cache" / "pip")],
+        "hub": [str(home / "cache" / "hf"), str(home / "cache" / "torch")],
+        "embeddings": [str(home / "cache" / "embeddings")],
+        "thumbs": [str(home / "cache" / "thumbs")],
+        "weights": [str(home / "cache" / "weights")],
+        "trash": [str(home / "trash")],
     }
     caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
     assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["pip"] is False
