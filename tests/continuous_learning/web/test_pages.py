@@ -840,6 +840,18 @@ def test_importing_asks_for_the_task_name_and_the_images_per_job_and_remembers_t
     assert "addFilesDialog(" in read_data_page()
 
 
+def test_the_folder_import_says_how_to_copy_a_path_and_what_a_task_and_a_job_are():
+    # issue #1146: a newcomer did not know how to get the full path, nor what "task" and "job" mean
+    fields = read_static("js", "components", "task-fields.js")
+    assert 't("ui.tasks.what")' in fields
+    assert 't("ui.tasks.what")' in read_static("js", "components", "project-summary.js")  # the Overview tasks
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "Windows" in words["ui.data.folder.help"] and "Mac" in words["ui.data.folder.help"]
+        assert "task" in words["ui.tasks.what"].lower() and "job" in words["ui.tasks.what"]
+        assert "ImageFolder" not in words["ui.labeled.intro"]
+
+
 def test_uploads_follow_the_open_task_close_protocol():
     session = read_static("js", "components", "import-session.js")
     assert "batchFields({ taskId, last: index === batches.length - 1" in session

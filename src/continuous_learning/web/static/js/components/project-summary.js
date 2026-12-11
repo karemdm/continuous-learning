@@ -363,6 +363,7 @@ function drawTasks(host, { tasks, projectId }) {
   host.hidden = false;
   host.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.tasks.title") }), el("span", { class: "count", text: formatNumber(tasks.length) })),
+    el("p", { class: "muted", text: t("ui.tasks.what") }),
     tasks.length === 0
       ? el("p", { class: "muted", text: t("ui.tasks.none") })
       : el(

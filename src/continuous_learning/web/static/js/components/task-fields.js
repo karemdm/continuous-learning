@@ -1,7 +1,8 @@
 /**
  * The two fields every import asks for: the name of the new task (the suggestion is `Task <n>`) and the images
  * per job (empty is one job with every image). Folder, files, drop and labeled import all use it, so the choice
- * is the same everywhere; the images per job is remembered for the project in this browser.
+ * is the same everywhere; the images per job is remembered for the project in this browser. One line above them says
+ * what a task and a job are.
  *
  * The checks here only save a round trip (a name already in use, a size that is not a whole number from 1 to
  * 100000); the server decides and its refusal is written under the field too.
@@ -126,6 +127,7 @@ function buildFields(projectId, tasks, images, idPrefix) {
   const element = el(
     "div",
     { class: "form task-fields" },
+    el("p", { class: "muted task-what", text: t("ui.tasks.what") }),  // a newcomer meets the words task and job here first
     el("div", { class: "field" }, el("label", { class: "field-label", for: nameId, text: t("ui.tasks.field.name") }), name, nameError),
     el(
       "div",
