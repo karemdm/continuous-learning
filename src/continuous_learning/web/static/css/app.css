@@ -28,7 +28,7 @@ code, kbd, samp { font-family: var(--mono); }
 p + p, h2 + p { margin-block-start: var(--space-3); }
 .muted { color: var(--muted); }
 .prose { max-inline-size: var(--measure); }
-.icon { display: block; flex: none; }
+.icon { display: block; flex: none; stroke-width: var(--icon-stroke); }
 kbd {
   display: inline-block;
   min-inline-size: 1.125rem;
@@ -100,11 +100,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
   text-decoration: none;
   cursor: pointer;
 }
-.btn .icon { inline-size: 16px; block-size: 16px; }
+.btn .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .btn-icon { padding-inline: var(--space-1_5); }
 .btn-lg { min-block-size: var(--control-lg); min-inline-size: var(--control-lg); padding-inline: var(--space-4); }
 .btn-sm { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); padding-inline: 10px; font-size: var(--text-base); }
-.btn-sm .icon { inline-size: 14px; block-size: 14px; }
+.btn-sm .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 @media (pointer: coarse), (max-width: 767px) {
   .btn::after { content: ""; position: absolute; inset-inline: 0; inset-block: calc((var(--control-md) - var(--hit-min)) / 2); }
   .btn-sm::after { inset-block: calc((var(--control-sm) - var(--hit-min)) / 2); }
@@ -280,7 +280,7 @@ span.chip, .badge {
 }
 .empty p { margin: 0; color: var(--text-2); }
 .empty-icon { display: grid; place-items: center; color: var(--muted); }
-.empty-icon .icon { inline-size: 40px; block-size: 40px; stroke-width: 1.5; }
+.empty-icon .icon { inline-size: var(--icon-empty); block-size: var(--icon-empty); stroke-width: var(--icon-stroke-thin); }
 
 /* ---------- dialog (native <dialog>; always a visible Close; a bottom sheet on phones) ---------- */
 

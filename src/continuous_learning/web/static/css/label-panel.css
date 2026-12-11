@@ -62,7 +62,7 @@
 .shape-name { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.25; padding-block: var(--space-1); }  /* the name and its details wrap, never cut */
 .shape-meta { display: inline-block; margin-inline-start: var(--space-2); font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the number of the box and its size, to tell rows of one class apart */
 .shape-source { display: grid; place-items: center; }
-.shape-source .icon { inline-size: 14px; block-size: 14px; }
+.shape-source .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 /* the eye and the "more" button show on hover, on focus and on the selected row, not as a column of icons; an eye
    that hides its box stays visible, so the box can be shown again. A touch screen has no hover: always visible */
 .shape-eye, .shape-more > .btn { inline-size: 24px; min-inline-size: 24px; block-size: var(--control-sm); min-block-size: 0; padding: 0; }
@@ -89,7 +89,7 @@
 .shape-footer { display: grid; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 .shape-footer[hidden] { display: none; }
 .shape-state { display: flex; align-items: center; gap: var(--space-1_5); margin: 0; font-size: var(--text-base); }
-.shape-state .icon, .box-state .icon { inline-size: 1rem; block-size: 1rem; }
+.shape-state .icon, .box-state .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .shape-absent-list { display: flex; flex-wrap: wrap; gap: var(--space-1_5); margin: 0; padding: 0; list-style: none; }
 .shape-absent { display: inline-flex; align-items: center; gap: var(--space-1_5); padding-inline-end: 0; }
 .box-state { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-medium); }
@@ -131,7 +131,7 @@
 .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: break-word; }
 .picker-count { margin-inline-start: auto; color: var(--muted); font: var(--weight-regular) var(--text-sm) / 1.25 var(--mono); font-variant-numeric: tabular-nums; }
 .picker-current { display: grid; }
-.picker-current .icon { inline-size: 1.1rem; block-size: 1.1rem; stroke-width: 3; }
+.picker-current .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .picker-key {
   flex: none;
   display: inline-grid;
@@ -203,10 +203,9 @@
   border-radius: 50%;
   background: transparent;
   color: var(--text-2);
-  font-size: 16px;
-  line-height: 1;
   cursor: pointer;
 }
+.class-chip-remove .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
 .class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .class-tail { display: flex; align-items: center; gap: var(--space-1); }
@@ -249,7 +248,7 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
-.thumb-reference .icon { inline-size: 0.8rem; block-size: 0.8rem; flex: none; }
+.thumb-reference .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); flex: none; }
 .thumb.is-reference .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.is-reference:hover .thumb-name, .thumb.is-reference:focus-visible .thumb-name { transform: none; }
 /* the filter "kept to measure": a neutral chip (the text is --text, 12:1 or more), the teal only in the dashed line and the

@@ -1470,6 +1470,12 @@ step up (`--float-bg`).
 coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip gets a 44 px hit area (an invisible
 `::after`) even when it is drawn at 40.
 
+**Icons.** One line set on a 24 px grid with a 2 px stroke, drawn at six sizes: `--icon-xs` 12 (in a chip, a badge
+or a thumbnail tag), `--icon-sm` 14 (in a small button, inline in text), `--icon-md` 16 (buttons, menus, the
+navigation), `--icon-lg` 20 (tool rails, the phone bottom bar), `--icon-xl` 24 (the status of a strip) and
+`--icon-empty` 40 (empty states, with the 1.5 stroke). A dot is a circle of radius 1, and a close button is the X of
+the set, never the "×" character.
+
 ### 5.2 Components
 
 All of them are in `app.css` (the class colour, the class tag, the picker and the library pieces are in

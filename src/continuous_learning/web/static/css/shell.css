@@ -74,7 +74,7 @@
   text-decoration: none;
   cursor: pointer;
 }
-.nav-item .icon { color: var(--area); inline-size: 16px; block-size: 16px; }
+.nav-item .icon { color: var(--area); inline-size: var(--icon-md); block-size: var(--icon-md); }
 .nav-item:hover { background: var(--surface-2); color: var(--text); }
 .nav-item[aria-current="page"] {
   background: var(--surface-3);
@@ -107,7 +107,7 @@
 .project-dot { display: grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; border-radius: var(--radius-xs); background: var(--surface-3); color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .switcher-name { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-chevron { display: flex; color: var(--text-2); }
-.project-chevron .icon { inline-size: 14px; block-size: 14px; }
+.project-chevron .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 
 /* ---------- floating panels: the project list, the activity list, the menu of the top bar, "More" ---------- */
 
@@ -133,7 +133,7 @@
 .menu-empty { padding: var(--space-2) var(--space-3); font-size: var(--text-base); }
 .menu-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item[aria-current="true"] { background: var(--surface-3); font-weight: var(--weight-strong); }
-.popover-panel .menu-item .icon { inline-size: 16px; block-size: 16px; }
+.popover-panel .menu-item .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .menu-check { display: grid; place-items: center; inline-size: 16px; opacity: 0; }
 .popover-panel .menu-check .icon { color: var(--brand); }
 [aria-checked="true"] > .menu-check { opacity: 1; }
@@ -253,7 +253,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
     text-align: center;
   }
   .bottombar .nav-item[aria-current="page"] { border-block-start-color: var(--area); }
-  .bottombar .nav-item .icon { inline-size: 20px; block-size: 20px; }
+  .bottombar .nav-item .icon { inline-size: var(--icon-lg); block-size: var(--icon-lg); }
   .bottombar .nav-item span { max-inline-size: 100%; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }  /* a long label wraps to a second line, never cut with an ellipsis (320 px, text expansion) */
   .more-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline-end: 0; inline-size: 14rem; }
   .app-menu-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }

@@ -12,6 +12,7 @@
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { openClassMultiDialog } from "./class-multi-dialog.js";
@@ -198,7 +199,7 @@ function onChipKey(s, event, id, index) {
  */
 function chip(s, item, index) {
   const label = t("ui.filter.remove_class", { name: item.name });
-  const button = el("button", { type: "button", class: "class-chip-remove", "aria-label": label, title: label, text: "×", "data-class": item.id });
+  const button = el("button", { type: "button", class: "class-chip-remove", "aria-label": label, title: label, "data-class": item.id }, icon("close"));
   button.addEventListener("click", () => remove(s, item.id, index));
   button.addEventListener("keydown", (event) => onChipKey(s, event, item.id, index));
   return el("li", { class: "class-chip-item", style: `--c: ${item.color}`, title: item.name, "data-class": item.id }, classSwatch(item), el("span", { class: "class-chip-text", text: shortName(item.name) }), button);
