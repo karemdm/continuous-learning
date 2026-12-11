@@ -60,7 +60,7 @@ export function isMeasured(run) {
  */
 export function runName(run) {
   if (run.state === "queued" && !run.seq) {
-    return t("ui.models.runs.queued_name");
+    return t("ui.models.runs.queued_name", { place: run.place ?? 1 });
   }
   return t("ui.models.runs.name", { number: run.seq ?? "–" });
 }
@@ -477,8 +477,7 @@ function paintTable(s, runs, showMeasure) {
  */
 function phoneCard(s, run) {
   const open = run.job === s.selected;
-  const family = s.ctx.families.find((item) => item.id === run.family);
-  const toggle = el("button", { type: "button", class: "run-history-card", "aria-expanded": String(open), onclick: () => select(s, open ? null : run.job) }, el("span", { class: "run-history-card-line" }, el("strong", { text: runName(run) }), stateBadge(run.state)), el("span", { class: "muted", text: localized(family?.name) || run.family }), el("span", { text: measureCell(run) }), el("span", { class: "muted", text: `${run.model ? `m${run.model} · ` : ""}${formatDate(run.started ?? run.queued)}` }));
+  const toggle = el("button", { type: "button", class: "run-history-card", "aria-expanded": String(open), onclick: () => select(s, open ? null : run.job) }, el("span", { class: "run-history-card-line" }, el("strong", { text: runName(run) }), stateBadge(run.state)), el("span", { class: "muted", text: familyText(s.ctx, run) }), el("span", { text: measureCell(run) }), el("span", { class: "muted", text: `${run.model ? `m${run.model} · ` : ""}${formatDate(run.started ?? run.queued)}` }));
   return el("li", {}, ...[toggle, open ? drawCard(s, run) : null].filter(Boolean));
 }
 

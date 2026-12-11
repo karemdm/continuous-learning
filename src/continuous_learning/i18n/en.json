@@ -1597,7 +1597,7 @@
   "ui.models.chart.hide_table": "Hide the table",
   "ui.models.runs.caption": "Every learning of this type, newest first",
   "ui.models.runs.name": "Run {number}",
-  "ui.models.runs.queued_name": "Queued learning",
+  "ui.models.runs.queued_name": "Queued learning · #{place} in line",
   "ui.models.runs.queued_note": "Waits for its turn and gets its number when it starts. Removing it from the queue leaves your labels and suggestions as they are.",
   "ui.models.runs.col_run": "Run",
   "ui.models.runs.col_family": "Family and size",

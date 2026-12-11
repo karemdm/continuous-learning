@@ -1,0 +1,1 @@
+- Queued learnings in Runs say their place in line, phone cards show family and size, and the Train card moves on to the next training when the one it follows is removed.

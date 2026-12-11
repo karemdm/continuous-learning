@@ -198,7 +198,7 @@ def runs(
     rows, following = runs_page(found, cards, limit, before)
     # the history stays in the rows until the screen reads it from runs/{job}
     full = {str(run.get("job")): run.get("history", []) for run in found}
-    queued = queued_rows(jobs, annotation_type, set(full))
+    queued = queued_rows(jobs, annotation_type, set(full), scheduler.list())
     return RunsOut(
         runs=(queued if before is None else [])
         + [

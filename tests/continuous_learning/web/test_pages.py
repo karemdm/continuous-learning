@@ -2404,6 +2404,23 @@ def test_a_queued_learning_is_named_without_a_number_and_keeps_the_feed_reading(
     assert going == [True, True, False, False]
 
 
+@needs_node
+def test_the_train_card_follows_the_next_training_after_one_is_cancelled():
+    runs = (
+        "[{job: 'j9', kind: 'memory', state: 'queued'}, {job: 'j8', kind: 'finetune', state: 'queued'},"
+        " {job: 'j7', kind: 'finetune', state: 'queued'}, {job: 'j6', kind: 'finetune', state: 'done'}]"
+    )
+    expression = f"[nextTraining({runs}, 'j8'), nextTraining({runs}, 'j7'), nextTraining([], 'j1')]"
+    after_eight, after_seven, none = node_json(("components", "train-panel.js"), "nextTraining", expression)
+    assert after_eight == {"id": "j7"} and after_seven == {"id": "j8"} and none is None
+
+
+def test_a_queued_learning_is_named_by_its_place_and_its_phone_card_says_the_size():
+    runs = read_static("js", "components", "run-list.js")
+    assert 't("ui.models.runs.queued_name", { place: run.place ?? 1 })' in runs
+    assert 'el("span", { class: "muted", text: familyText(s.ctx, run) })' in runs  # family and size
+
+
 def test_a_queued_learning_can_be_removed_from_the_runs_and_the_train_card():
     runs = read_static("js", "components", "run-list.js")
     assert '["running", "queued"].includes(run.state)' in runs and "ui.models.run.remove_queue" in runs

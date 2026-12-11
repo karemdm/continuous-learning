@@ -493,7 +493,19 @@ function toastDone(s, ended) {
 }
 
 /**
- * Follow the queued job until it ends, then tell what happened.
+ * Find the training to follow after one was cancelled: the next one that waits or runs, if there is one.
+ * @param {Array<Object>} runs - the runs of the feed.
+ * @param {string} ended - the job that was cancelled.
+ * @returns {Object|null} the job to follow (`{id}`), or null.
+ */
+export function nextTraining(runs, ended) {
+  const next = runs.find((run) => run.kind !== "memory" && run.job !== ended && ["queued", "running"].includes(run.state));
+  return next ? { id: next.job } : null;
+}
+
+/**
+ * Follow the queued job until it ends, then tell what happened. When it was cancelled (from this card or from
+ * Runs) and another training waits or runs, the card follows that one.
  * @param {Object} s - the state of the panel.
  * @param {Object} job - the job the API answered.
  * @returns {Promise<void>} resolves when the training ended or the page was left.
@@ -513,6 +525,11 @@ async function follow(s, job) {
     s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
   } else if (ended.state === "cancelled") {
     showToast(t(ended.started ? "ui.models.train.cancelled" : "ui.models.train.removed"), { kind: "info" });
+    const next = nextTraining(s.feed.runs(), job.id);
+    if (next) {
+      await follow(s, next);
+      return;
+    }
   } else if (ended.state === "done") {
     toastDone(s, ended);
   }
