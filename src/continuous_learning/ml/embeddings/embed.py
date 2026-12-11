@@ -56,6 +56,7 @@ from continuous_learning.ml.core.groups import (
 )
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 
@@ -237,7 +238,9 @@ def compute_groups(
     """
     ids, vectors = store.load(list(images.load(project_id)))
     by_image = near_duplicate_groups(ids, vectors, threshold) if ids else {}
-    return save_groups(images.projects.path_of(project_id), store.extractor_fp, threshold, by_image)
+    folder = images.projects.path_of(project_id)
+    write_findings(folder, store.extractor_fp, threshold, ids, vectors, by_image)  # the findings of Curation
+    return save_groups(folder, store.extractor_fp, threshold, by_image)
 
 
 def run_embed(

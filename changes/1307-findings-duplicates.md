@@ -1,0 +1,1 @@
+- Curation finds duplicate and similar images from the stored embeddings and flags leaks (a group of near-copies that holds an image taught and an image kept to measure); the embed job writes the groups and `GET /api/projects/{id}/curation/findings` reads them with the current roles (second step of #1307, no screen yet).

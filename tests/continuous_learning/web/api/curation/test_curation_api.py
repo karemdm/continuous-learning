@@ -1,0 +1,90 @@
+"""Tests of the findings route of Curation."""
+
+import numpy as np
+import pytest
+
+from continuous_learning.ml.core.groups import near_duplicate_groups, save_groups
+from continuous_learning.ml.curation.findings import write_findings
+
+WAIT = 10
+
+
+@pytest.fixture
+def pid(client):
+    project = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+    for name in ("Rose", "Tulip"):
+        client.post(f"/api/projects/{project}/types/classification/classes", json={"name": name})
+    return project
+
+
+@pytest.fixture
+def ids(client, pid, tmp_path, make_image):
+    folder = tmp_path / "photos"
+    for number in range(5):
+        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+
+
+def embed(client, pid, ids):
+    """Write the groups and findings the embed job would: images 0, 1 and 2 are copies, 3 is alike."""
+    vectors = np.array([[1, 0, 0], [1, 0.01, 0], [1, 0.02, 0], [1, 0.4, 0], [0, 0, 1]], dtype=np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    folder = client.app.state.images.projects.path_of(pid)
+    by_image = near_duplicate_groups(ids, vectors, 0.95)
+    write_findings(folder, "fp1", 0.95, ids, vectors, by_image)
+    save_groups(folder, "fp1", 0.95, by_image)
+
+
+def label(client, pid, image_id, class_id="c001"):
+    url = f"/api/projects/{pid}/types/classification/labels/{image_id}"
+    return client.put(url, json={"class_id": class_id, "rev": 0})
+
+
+def findings(client, pid):
+    return client.get(f"/api/projects/{pid}/curation/findings").json()
+
+
+def test_before_the_embed_nothing_is_ready(client, pid, ids):
+    data = findings(client, pid)
+    assert data["ready"] is False and data["counts"] == {"duplicates": 0, "similar": 0, "leaks": 0}
+
+
+def keep_to_measure(client, pid, image_id):
+    url = f"/api/projects/{pid}/types/classification/labels/reserve"
+    assert client.post(url, json={"image_ids": [image_id]}).status_code == 200
+
+
+def test_duplicates_and_similar_images_come_with_the_role_of_each_image(client, pid, ids):
+    embed(client, pid, ids)
+    label(client, pid, ids[0])
+    data = findings(client, pid)
+    assert data["ready"] and data["similar_ready"] and data["threshold"] == 0.95
+    assert [item["id"] for group in data["duplicates"] for item in group["images"]] == sorted(ids[:3])
+    assert [item["id"] for group in data["similar"] for item in group["images"]] == sorted(ids[:4])
+    assert data["counts"] == {"duplicates": 1, "similar": 1, "leaks": 0}
+    roles = {item["id"]: item["role"] for item in data["duplicates"][0]["images"]}
+    assert roles == {ids[0]: "taught", ids[1]: "unlabeled", ids[2]: "unlabeled"}
+
+
+def test_a_group_that_crosses_taught_and_measure_is_a_leak_until_one_is_excluded(client, pid, ids):
+    embed(client, pid, ids)
+    for image_id in ids[:3]:
+        label(client, pid, image_id)
+    keep_to_measure(client, pid, ids[2])
+    leaks = findings(client, pid)["leaks"]
+    assert len(leaks) == 1 and leaks[0]["measure"] == [ids[2]] and leaks[0]["taught"] == sorted(ids[:2])
+    assert {item["id"]: item["role"] for item in leaks[0]["images"]}[ids[2]] == "measure"
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[2]]})
+    assert findings(client, pid)["leaks"] == []
+
+
+def test_excluded_images_leave_a_group_and_a_group_of_one_is_no_finding(client, pid, ids):
+    embed(client, pid, ids)
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": ids[:2]})
+    assert findings(client, pid)["counts"]["duplicates"] == 0
+    client.post(f"/api/projects/{pid}/images/restore", json={"ids": [ids[0]]})
+    data = findings(client, pid)
+    states = {item["id"]: item["image_state"] for item in data["duplicates"][0]["images"]}
+    assert states == {ids[0]: "active", ids[1]: "excluded", ids[2]: "active"}

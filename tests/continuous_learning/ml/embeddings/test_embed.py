@@ -22,6 +22,7 @@ from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.protocol import Message
 from continuous_learning.ml.core.runner import Limits
+from continuous_learning.ml.curation.findings import read_findings
 from continuous_learning.ml.embeddings.embed import SegmentSink, build_spec, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
@@ -67,6 +68,8 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     store = EmbeddingStore(scheduler.workspace.root, result["extractor_fp"])
     assert store.stats().vectors == 5 and store.description()["component"] == "fakenet"
     assert load_groups(images.projects.path_of(project)).extractor_fp == result["extractor_fp"]
+    findings = read_findings(images.projects.path_of(project))  # the findings of Curation, from the same run
+    assert findings is not None and findings.extractor_fp == result["extractor_fp"]
     assert not run_dir(scheduler.workspace.root, done.id).exists()
     add_images(images, project, tmp_path / "src", make_image, 2, start=5)
     again = embed(stack).result
