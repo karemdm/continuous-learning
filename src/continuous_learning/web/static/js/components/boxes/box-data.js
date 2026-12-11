@@ -20,6 +20,9 @@ import { SUMMARY_DELAY_MS } from "./box-state.js";
 /** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
 const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
 
+/** The title of each empty state of the screen, by the key of its sentence. */
+const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.label.no_images": "ui.label.no_images_title" };
+
 /**
  * Show a sentence and a link instead of the screen.
  * @param {Object} s - the state of the screen (`createState`).
@@ -28,6 +31,7 @@ const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
  * @param {string} href - where the link goes.
  */
 export function showEmpty(s, textKey, linkKey, href) {
+  s.q("#label-empty-title").textContent = t(EMPTY_TITLES[textKey]);
   s.q("#label-empty-text").textContent = t(textKey);
   s.q("#label-empty-link").textContent = t(linkKey);
   s.q("#label-empty-link").setAttribute("href", href);

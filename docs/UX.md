@@ -1524,7 +1524,9 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
   errors of a form stay next to the field.
 - **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of
   the semantic colour at 40%, an icon or a title and one sentence.
-- **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title, one sentence, one primary button and one link.
+- **Empty state** (`.empty`, the drop zone): a 40 px muted icon, a title (h2), one sentence, one primary button and one
+  link, left-aligned in a full-width card on every page; only the drop zone of Data is centred, because it is the
+  target of a drop.
 - **Metric tile** (`.figure`): a label, a 24/32 number (weight 600, system face, tabular figures) and a hint, in a bordered tile. Mono is for ids and key badges only.
 - **Keyboard badge** (`kbd`): 18 px, 11 px mono, radius 3, a 1 px border.
 - **Shell.** The sidebar (232 px, 56 px collapsed), the 48 px top bar and the bottom bar of a phone are described in 3. An item is

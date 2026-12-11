@@ -26,7 +26,7 @@ import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell
  */
 export function createVersionList(ctx) {
   const s = { ctx, opened: null, predicting: null, rounds: new Map(), view: { open: false } };
-  s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   s.banner = el("p", { class: "versions-line", hidden: true });
   s.table = el("div", { class: "table-frame versions-table" });
   s.detail = el("div", { class: "runs-detail" });

@@ -504,9 +504,7 @@
 .picker-sep { color: var(--muted); }
 @media (pointer: coarse) { .pick-details summary { display: inline-flex; align-items: center; min-block-size: 44px; } }
 /* Evaluate with no images kept to measure: one empty state, centred in the content area, 480 px at most */
-.evaluate-empty { align-items: center; max-inline-size: 30rem; margin: var(--space-8) auto 0; text-align: center; }
 .evaluate-empty h2 { margin: 0; }
-.eval-body > .evaluate-empty { margin-inline: auto; }
 
 .install-box { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .install-manual { min-width: 0; }

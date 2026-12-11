@@ -210,7 +210,7 @@ export function createRunList(ctx) {
   let loaded = false;
   const states = new Map();
   const view = { open: false };
-  const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("sparkle")), el("h2", { text: t("ui.models.runs.empty_title") }), el("p", { text: t("ui.models.runs.empty_text") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  const empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("sparkle")), el("h2", { text: t("ui.models.runs.empty_title") }), el("p", { text: t("ui.models.runs.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   const banner = el("div", { class: "notice notice-warn run-history-error", hidden: true });
   const table = el("div", { class: "table-frame run-history-table" });
   const cards = el("ul", { class: "run-history-cards", "aria-label": t("ui.models.runs.caption") });
