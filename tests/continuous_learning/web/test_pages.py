@@ -4557,7 +4557,7 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
     # issue #1148: the share says what it keeps, and warns when a class stays too small to measure, before
     assert "labels/reserve/preview?percent=" in dialog and "ui.reference.reserve.too_few" in dialog
-    assert 'select.addEventListener("change", () => showShare(' in dialog
+    assert 'select.addEventListener("change", () => chooseShare(' in dialog
     library = read_data_page()
     assert 'takeFlag("reserve", "1")' in library and "startReserveShare" in library
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
