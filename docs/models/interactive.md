@@ -117,18 +117,22 @@ middle of the largest error, positive on a miss and negative on a spill; at most
 
 ## Networks not included
 
-Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (#227), `MobileSAM` (`int-mobilesam`), `SAM-HQ` (`int-samhq`),
-`EfficientSAM`, `EfficientViT-SAM`, `EdgeSAM` and `SAM 3` (#244, #57) are already tracked above.
+**Coverage.** The app uses three click-to-segment networks: SAM 2.1, MobileSAM and SAM-HQ. Left out: SAM 3 (gated), tracking-oriented or non-permissive variants (EdgeTAM, EdgeSAM, AGPL tools) and models of the same class as MobileSAM.
+
+Checked and left out (licence and weights read at the source, 2026-12-01). `SAM 2.1` (`int-sam21`), `MobileSAM` (`int-mobilesam`), `SAM-HQ` (`int-samhq`),
+`EfficientSAM`, `EfficientViT-SAM`, `EdgeSAM` and `SAM 3` are covered above or in the table below.
 
 | Network | Source | Reason |
 |---|---|---|
-| SAM 3 | [facebook/sam3](https://huggingface.co/facebook/sam3) | Gated on Hugging Face (manual approval) and SAM License [Fact]; waits for #57 |
-| TinySAM | [xinghaochen/TinySAM](https://github.com/xinghaochen/TinySAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([xinghaochen/tinysam](https://huggingface.co/xinghaochen/tinysam)); same class as MobileSAM, to be compared as a variant inside #243 with `bench` rather than a new family [Estimate] |
-| SlimSAM | [czg1225/SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([Zigeng/SlimSAM](https://huggingface.co/Zigeng/SlimSAM)); pruned SAM of the MobileSAM class, to be compared inside #243 with `bench` [Estimate] |
-| RepViT-SAM | [THU-MIG/RepViT](https://github.com/THU-MIG/RepViT) (Apache-2.0 [Fact]) | Same class as MobileSAM; last push 2024-06 [Fact]; no Hugging Face weights found in the README [Verify]; fold into the #243 comparison if wanted |
+| SAM 3 | [facebook/sam3](https://huggingface.co/facebook/sam3) | Gated on Hugging Face (manual approval) and SAM License [Fact]; left out until its licence and gate are accepted by the organisation |
+| TinySAM | [xinghaochen/TinySAM](https://github.com/xinghaochen/TinySAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([xinghaochen/tinysam](https://huggingface.co/xinghaochen/tinysam)); same class as MobileSAM, at best a variant of `int-mobilesam`, not a new family [Estimate] |
+| SlimSAM | [czg1225/SlimSAM](https://github.com/czg1225/SlimSAM) (Apache-2.0 [Fact]) | Weights on Hugging Face ([Zigeng/SlimSAM](https://huggingface.co/Zigeng/SlimSAM)); pruned SAM of the MobileSAM class, at best a variant of `int-mobilesam` [Estimate] |
+| RepViT-SAM | [THU-MIG/RepViT](https://github.com/THU-MIG/RepViT) (Apache-2.0 [Fact]) | Same class as MobileSAM; last push 2024-06 [Fact]; no Hugging Face weights found in the README [Verify]; at best a variant of `int-mobilesam` |
 | Segment-and-Track-Anything | [z-x-yang/Segment-and-Track-Anything](https://github.com/z-x-yang/Segment-and-Track-Anything) | AGPL-3.0 [Fact]: copyleft, refused by the manifest validator |
-| RITM | [SamsungLabs/ritm_interactive_segmentation](https://github.com/SamsungLabs/ritm_interactive_segmentation) | Repository not found at the path tried [Verify]; its line continues in `int-simpleclick` and `int-segnext` |
+| RITM | [SamsungLabs/ritm_interactive_segmentation](https://github.com/SamsungLabs/ritm_interactive_segmentation) | Repository not found at the path tried [Verify]; its line continues in SimpleClick and SegNeXt, which are left out as the SAM family already covers clicks |
 | OpenWorldSAM | [arXiv 2507.05427](https://arxiv.org/abs/2507.05427) | Text-prompt segmentation on SAM 2, not click or box [Fact: arXiv abstract]; out of scope for a click helper |
+| EdgeTAM, EfficientTAM, EfficientSAM, EdgeSAM | [EdgeTAM](https://github.com/facebookresearch/EdgeTAM), [EfficientTAM](https://github.com/yformer/EfficientTAM), [EdgeSAM](https://github.com/chongzhou96/EdgeSAM) | Built for video tracking or for the speed class of MobileSAM; the app has no video and clicks are covered by `int-sam21`, `int-mobilesam` and `int-samhq`. EdgeSAM also carries the non-permissive NTU S-Lab License [Fact] |
+| SimpleClick, SegNeXt (click) | [uncbiag/SimpleClick](https://github.com/uncbiag/SimpleClick) | Click models trained on COCO and LVIS, older than SAM 2.1 and with weaker masks on unseen objects [Estimate]; no new capability over the three SAM families |
 
 ## Evaluation
 

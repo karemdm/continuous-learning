@@ -172,6 +172,9 @@ this table says what exists now. A rejection is listed only when its reason is w
 | D-FINE | Fine-tuned detector, second DETR family | Implemented: `det-finetune-dfine` (experimental) | [detection.md](models/detection.md) |
 | Mask R-CNN | Fine-tuned instance masks | Implemented: `ins-finetune-maskrcnn` (experimental) | [segmentation.md](models/segmentation.md) |
 | U-Net (`segmentation_models_pytorch`, ResNet or EfficientNet encoder) | Fine-tuned regions | Implemented: `sem-finetune-unet` (experimental) | [segmentation.md](models/segmentation.md) |
+| GF-SAM | Regions from a graph over matched DINOv2 patches prompting SAM 2.1 (own implementation in its style) | Implemented: `sem-matching-gfsam` (experimental) | [segmentation.md](models/segmentation.md) |
+| Matcher | Regions by one-shot patch matching with SAM 2.1 (own implementation in its style; academic-only licence) | Implemented: `sem-matching-matcher` (experimental, research only) | [segmentation.md](models/segmentation.md) |
+| SANSA | Few-shot regions with small adapters on SAM 2 Large | Implemented: `sem-matching-sansa` (experimental) | [segmentation.md](models/segmentation.md) |
 
 #### Not included
 
@@ -185,6 +188,9 @@ this table says what exists now. A rejection is listed only when its reason is w
 | faiss, NNCF | Vector search; quantisation | Not included | "out of scope": section 2.3 (exact NumPy search is already fast enough) |
 | ProbCover | Active learning, cold start | Not used | k-means centroids beat it in round 1 and it is "sensitive to radius": section 6 |
 | TDA, DPE, BoostAdapter | Test-time adaptation | Not used | "needs class names as text, only does CLIP classification", limited gain and worse calibration: section 5 |
+| Dinomaly2 | Anomaly, successor of Dinomaly | Watched | Preview code (Apache-2.0), no released weights: [anomaly.md](models/anomaly.md#networks-not-included) |
+| DEIMv2, RT-DETRv4 | Fine-tuned detection | Not included | DEIMv2 License bars commercial use; both duplicate RF-DETR and D-FINE: [detection.md](models/detection.md#networks-not-included) |
+| Future tasks (pose, oriented boxes, panoptic, counting, OCR, depth, retrieval) | New annotation types | Not included | Need a new annotation kind each; candidates and licences in [models/README.md](models/README.md#6-possible-future-tasks) |
 | Segmentation candidates (Mask2Former, OneFormer, MaskDINO, PerSAM, VRP-SAM, FSSDINO, RMBG and others) | Regions and objects | Not included | One reason per network (licence, gated weights, no code, duplicate): [segmentation.md](models/segmentation.md#networks-not-included) |
 | Classification candidates (pathology models, Franca, I-JEPA, MAE, MetaCLIP, EVA-02 CLIP and others) | Memory classification | Not included | Gated weights, or duplicates of a family above: [classification.md](models/classification.md#networks-not-included) |
 | Anomaly candidates (FastFlow, CFlow, UFlow, RD4AD, UniAD, DRAEM and others) | Anomaly | Not included | Same function as a family above, no downloadable weights or unclear licence: [anomaly.md](models/anomaly.md#networks-not-included) |
@@ -472,9 +478,14 @@ the model card for a possible future commercial use.
 | D-FINE | Apache-2.0 (code and COCO weights) | Permissive | OK; the Objects365 weights are not offered | [GitHub](https://github.com/Peterande/D-FINE) |
 | MobileSAM, EfficientSAM, SlimSAM, SAM-HQ | Code Apache-2.0; weight terms [Verify] | n/a | [Verify] | repos |
 | EdgeSAM | NTU S-Lab License 1.0 | Non-permissive | No | [repo](https://github.com/chongzhou96/EdgeSAM) |
+| DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
+| Sapiens | CC BY-NC 4.0 | Research only | No | [repo](https://github.com/facebookresearch/sapiens) |
+| Depth Anything V2 / 3 | Code Apache-2.0; Small (V2, V3 also Base) Apache-2.0, larger sizes CC BY-NC 4.0 | Mixed | Small models only | [V2](https://github.com/DepthAnything/Depth-Anything-V2), [V3](https://github.com/ByteDance-Seed/Depth-Anything-3) |
 | Matcher | BSD-2, academic use only | **Research only** | No | [repo](https://github.com/aim-uofa/Matcher) |
 | YOLOE / Ultralytics | AGPL-3.0 | Strong copyleft | Only with commercial licence or open code | [repo](https://github.com/THU-MIG/yoloe) |
-| FSOD-VFM (UPN), GF-SAM, MuSc | **Unverified** | n/a | n/a | n/a |
+| GF-SAM | MIT code, Apache-2.0 weights | Permissive | OK | [repo](https://github.com/ANDYZAQ/GF-SAM) |
+| MuSc | MIT code, commercial terms on request; weights Apache-2.0 | Custom | Needs a commercial licence from the authors | [repo](https://github.com/HUST-SLOW/MuSc) |
+| FSOD-VFM (UPN) | **Unverified** | n/a | n/a | n/a |
 | DINO-X, T-Rex2, Grounding DINO 1.5/1.6 | Cloud API only | n/a | Data leaves the machine; not used | [API](https://github.com/IDEA-Research/DINO-X-API) |
 | faiss | MIT (wheel may bundle OpenBLAS, BSD-3) | Permissive | OK | [repo](https://github.com/facebookresearch/faiss) |
 
