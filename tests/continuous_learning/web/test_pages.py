@@ -3892,7 +3892,7 @@ def test_the_families_answer_is_read_through_its_families_list_so_the_header_get
 def test_the_header_learn_button_gives_the_reason_as_title_and_description():
     panel = read_static("js", "components", "learn-panel.js")
     assert 's.button.setAttribute("aria-describedby", s.reason.id);' in panel
-    assert "button.title = why || (newest" in panel and "ui.learn.help" in panel
+    assert "button.title = [why || (newest" in panel and "ui.learn.help" in panel
     assert 'const why = later ? t("ui.learn.reason.later")' in panel
 
 
@@ -4185,7 +4185,7 @@ def test_the_train_cards_stay_choosable_with_no_examples_and_the_learn_card_says
     assert "readOnly && /^few_/.test(unavailable?.key" in picker
     assert "familyReason(item, s.state, true)" in picker
     css = read_static("css", "models.css")
-    assert ".side-actions { display: grid; gap: var(--space-2); justify-items: end;" in css
+    assert ".side-actions { display: grid; gap: var(--space-2); justify-items: stretch;" in css
     assert "padding: var(--space-3) var(--space-4)" in css[css.index(".pick-row {") :].splitlines()[0]
 
 
@@ -6474,3 +6474,82 @@ def test_an_answer_without_a_suggestion_is_not_kept_so_a_later_one_shows():
         True,
         True,
     ]
+
+
+def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs():
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "minimum: formatNumber(state.min_classes)" in panel and "count: state.needed" in panel
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert (
+            "ui.learn.reason.need_normal" not in words
+        )  # the old sentence said 1, whatever the family needs
+        assert all("{minimum}" in words[f"ui.learn.reason.need_normal.{form}"] for form in ("one", "other"))
+    assert texts("en")["ui.learn.reason.need_normal.other"].startswith("Label {shown} more images as Normal")
+
+
+@needs_node
+def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
+    expression = """(() => {
+        const kept = new Map();
+        const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, text) => kept.set(k, text) };
+        globalThis.window = { localStorage: storage };
+        const variants = [{ id: "vits14", label: "ViT-S/14" }, { id: "vitb14", label: "ViT-B/14" }];
+        const both = { cpu: { variant: "vits14" }, cuda: { variant: "vits14" } };
+        const family = (id, name, recommended) => (
+            { id, functionality: "anomaly", name: { en: name }, recommended_for: recommended, defaults: both,
+              variants }
+        );
+        const families = [family("ano-anomalydino", "AnomalyDINO", ["cpu"]),
+            family("ano-dinomaly", "Dinomaly", [])];
+        const panel = { getOptions: null, projectId: "p0001", type: "anomaly", families };
+        const named = () => learnModelName(families, "anomaly", readTrainChoice("p0001", "anomaly"));
+        const before = [panelOptions(panel), named()];
+        const chosen = { family: "ano-dinomaly", variant: "vitb14", params: { steps: 800 } };
+        saveTrainChoice("p0001", "anomaly", chosen);
+        saveTrainChoice("p0001", "segmentation", { family: "sem-memory-dense", variant: "s" });
+        const after = [panelOptions(panel), named()];
+        const gone = panelOptions({ ...panel, families: families.slice(0, 1) });
+        const train = panelOptions({ ...panel, getOptions: () => ({ family: "ano-musc" }) });
+        return [before, after, gone, train, readTrainChoice("p0001", "segmentation")];
+    })()"""
+    names = "learnModelName, panelOptions, readTrainChoice, saveTrainChoice"
+    before, after, gone, train, other = node_json(("components", "train-choice.js"), names, expression)
+    assert before == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
+    assert after == [
+        {"family": "ano-dinomaly", "variant": "vitb14"},
+        {"name": "Dinomaly · ViT-B/14", "chosen": True},
+    ]
+    assert gone == {} and train == {"family": "ano-musc"} and other is None
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "getOptions = null" in panel and "s.getOptions()" not in panel and "modelNote(s)" in panel
+    train_panel = read_static("js", "components", "train-panel.js")
+    assert "saveTrainChoice(s.project.id, s.project.type, s.picker.choice())" in train_panel
+    assert "query: startQuery(s.project)" in train_panel
+
+
+@needs_node
+def test_reset_to_defaults_shows_only_when_the_choice_differs_and_says_it_restored_them():
+    expression = (
+        "[atDefaults({ variant: 'a', params: {} }, 'a'), atDefaults({ variant: 'b', params: {} }, 'a'),"
+        " atDefaults({ variant: 'a', params: { k: 2 } }, 'a')]"
+    )
+    assert node_json(("components", "model-picker.js"), "atDefaults", expression) == [True, False, False]
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'title: t("ui.models.picker.reset_help"), hidden: true, onclick: () => resetChoice(s)' in picker
+    assert "onChange: () => formChanged(s)" in picker
+    reset = picker[picker.index("function resetChoice(s) {") :]
+    reset = reset[: reset.index("\n}")]
+    assert "s.said.textContent = text" in reset and 'showToast(text, { kind: "ok" })' in reset
+    assert texts("en")["ui.models.picker.reset"] == "Reset to defaults"
+    assert texts("pt")["ui.models.picker.reset"] == "Restaurar padrões"
+
+
+def test_the_learn_button_of_train_spans_its_column_and_the_device_control_fits_its_choices():
+    css = read_static("css", "models.css")
+    assert ".side-actions { display: grid; gap: var(--space-2); justify-items: stretch;" in css
+    assert (
+        ".side-actions .learn-host { flex-direction: column; align-items: stretch; text-align: center; }"
+        in css
+    )
+    assert ".train-side .field > .segmented { align-self: flex-start; }" in css

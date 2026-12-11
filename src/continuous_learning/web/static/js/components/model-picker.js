@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { showToast } from "../shell/toast.js";
 import { createInstallBox, createRemoveMenu } from "./install-extra.js";
 import { createParamForm } from "./param-form.js";
 
@@ -248,7 +249,7 @@ function createState(options) {
   s.variant = s.family ? defaultsFor(s.family, s.kind).variant : "";
   s.summary = el("p", { class: "picker-summary" });
   s.said = el("span", { class: "sr-only", "aria-live": "polite" });
-  s.reset = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(s, s.family?.id ?? null, true) });
+  s.reset = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.picker.reset"), title: t("ui.models.picker.reset_help"), hidden: true, onclick: () => resetChoice(s) });
   s.stepFamily = el("div", { class: "picker-step" });
   s.stepSize = el("div", { class: "picker-step" });
   s.stepParams = el("div", { class: "picker-step" });
@@ -479,6 +480,47 @@ function drawSummary(s) {
   if (s.placing) {
     s.onPlace({ group: s.grouped ? s.group : null, network: s.family?.id ?? null, size: s.variant || null });
   }
+  drawReset(s);
+}
+
+/**
+ * Tell whether the choice keeps the defaults of its family: the default size and no parameter changed.
+ * @param {{variant: string, params: Object}} choice - what `choiceOf` gives.
+ * @param {string} variant - the default size of the family on the device.
+ * @returns {boolean} true when Reset to defaults would change nothing.
+ */
+export function atDefaults(choice, variant) {
+  return choice.variant === variant && Object.keys(choice.params).length === 0;
+}
+
+/**
+ * Show Reset to defaults only when the size or a parameter differs from the defaults of the family.
+ * @param {Object} s - the state of the picker.
+ */
+function drawReset(s) {
+  s.reset.hidden = !s.family || atDefaults(choiceOf(s), defaultsFor(s.family, s.kind).variant);
+}
+
+/**
+ * Follow a change of a parameter: Reset to defaults may appear or go, then the caller is told.
+ * @param {Object} s - the state of the picker.
+ */
+function formChanged(s) {
+  drawReset(s);
+  s.onChange();
+}
+
+/**
+ * Bring back the default size and parameters of the family chosen and say so; the focus goes to the size chosen,
+ * since the button hides once the defaults are back.
+ * @param {Object} s - the state of the picker.
+ */
+function resetChoice(s) {
+  choose(s, s.family?.id ?? null, true);
+  const text = t("ui.models.picker.reset_done");
+  s.said.textContent = text;
+  showToast(text, { kind: "ok" });
+  s.stepSize.querySelector("input:checked")?.focus();
 }
 
 /**
@@ -508,10 +550,10 @@ function drawSizes(s) {
 }
 
 /**
- * Choose a family (the first choice, a click, or Reset) and draw the steps that depend on it.
+ * Choose a family (the first choice, a click, or Reset to defaults) and draw the steps that depend on it.
  * @param {Object} s - the state of the picker.
  * @param {string|null} id - the family id.
- * @param {boolean} defaults - take the defaults of the device (a new choice or Reset).
+ * @param {boolean} defaults - take the defaults of the device (a new choice or Reset to defaults).
  * @param {boolean} [keepForm=false] - keep the form of the parameters (the device changed, not the family).
  * @param {boolean} [notify=true] - tell `onChange` (not at the first drawing, when the caller is still being built).
  */
@@ -528,7 +570,7 @@ function choose(s, id, defaults, keepForm = false, notify = true) {
   if (keepForm && s.form && s.family) {
     s.form.reset(defaultsFor(s.family, s.kind).params);
   } else {
-    s.form = s.family ? createParamForm({ schema: s.family.params, defaults: defaultsFor(s.family, s.kind).params, idPrefix: `param-${s.family.id}`, onChange: s.onChange }) : null;
+    s.form = s.family ? createParamForm({ schema: s.family.params, defaults: defaultsFor(s.family, s.kind).params, idPrefix: `param-${s.family.id}`, onChange: () => formChanged(s) }) : null;
   }
   s.stepParams.replaceChildren(heading(s.numbers.params, "ui.models.step.params", "pick-params"), s.form ? s.form.element : el("p", { class: "muted", text: t("ui.models.picker.pick_family") }));
   drawSummary(s);

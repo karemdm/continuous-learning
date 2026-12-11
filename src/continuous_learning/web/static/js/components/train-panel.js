@@ -29,6 +29,7 @@ import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { drawRunDetail } from "./run-detail.js";
+import { readTrainChoice, saveTrainChoice } from "./train-choice.js";
 
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
@@ -100,12 +101,28 @@ function placeChoice(projectId, choice) {
 }
 
 /**
- * Draw the panel again after the choice changed and, for the anomaly type, read the learn state for the family
- * chosen (the Normal images it needs depend on it).
+ * Give the choice the picker starts with: the one of the address, else the family and the size last chosen here for
+ * the type (the Learn button of Data and Label uses them).
+ * @param {{id: string, type: string}} project - the project and the type worked on.
+ * @returns {Object<string, string>} the query the picker reads.
+ */
+function startQuery(project) {
+  const query = readQuery(window.location.hash);
+  const kept = query.network ? null : readTrainChoice(project.id, project.type);
+  return kept ? { ...query, network: kept.family, size: kept.variant ?? "" } : query;
+}
+
+/**
+ * Draw the panel again after the choice changed, keep it for the Learn button of Data and Label when the family
+ * learns with that button and, for the anomaly type, read the learn state for the family chosen (the Normal images
+ * it needs depend on it).
  * @param {Object} s - the state of the panel (`asked`: the family the learn state was last read for).
  */
 function followChoice(s) {
   paint(s);
+  if (!runsAsTraining(s.picker.family())) {
+    saveTrainChoice(s.project.id, s.project.type, s.picker.choice());
+  }
   const id = s.picker.family()?.id ?? null;
   if (s.project.type === "anomaly" && s.learn && id !== s.asked) {
     s.asked = id;
@@ -134,7 +151,7 @@ function followChoice(s) {
  */
 export function createTrainPanel(ctx) {
   const s = createState(ctx);
-  s.picker = createModelPicker({ type: s.project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(s.device, s.auto), onChange: () => followChoice(s), onInstalled: ctx.restart, signal: ctx.signal, query: readQuery(window.location.hash), onPlace: (choice) => placeChoice(s.project.id, choice) });
+  s.picker = createModelPicker({ type: s.project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(s.device, s.auto), onChange: () => followChoice(s), onInstalled: ctx.restart, signal: ctx.signal, query: startQuery(s.project), onPlace: (choice) => placeChoice(s.project.id, choice) });
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,

@@ -1,0 +1,1 @@
+- Train (anomaly): the reason Learn is off names the Normal images the chosen family needs; the Learn button of Data and Label uses and names the family and size chosen in Train; Reset to defaults appears only when something differs and says it restored them; the Learn button and the device control fit the side column.

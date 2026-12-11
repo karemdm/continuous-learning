@@ -1007,7 +1007,7 @@ same tab. The address without a tab opens the tab that was open last, which is r
 Under the table of **Versions**, a line says how many downloaded weights files no version uses, with **Clear downloaded weights no version uses** (it asks first, shows no size, and is refused while a job runs) and the list of the weights a version uses, each marked **In use**; those stay. A version you trained keeps its own weights, so clearing does not change it. The line is hidden while nothing was downloaded.
 
 **Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This run" beside it (under it on a phone,
-where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with a **Reset** that goes back to the defaults. Choosing upstream filters
+where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with **Reset to defaults** ("Restaurar padrões"; tooltip "Restore the default size and parameters of this family."), shown only when the size or a parameter differs from the defaults of the family: it keeps the family, brings back its default size and parameters (the fields change at once), says "Defaults restored." in a toast and a polite live region, and moves the focus to the size chosen. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
 The footer of the "This run" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
@@ -1100,7 +1100,15 @@ in Runs makes a version current, sets a threshold or promotes. With no run the t
 
 The anomaly type has models: it uses these same tabs. **Train** shows the Learn card of the type (a family that
 builds its bank from Normal images is learned with **Learn**, never trained, so the tab never posts to the training
-route), with the reason when Learn is not available ("Label at least 1 image as Normal to learn; 5 for suggestions").
+route), with the reason when Learn is not available, in the words of the family chosen ("Label 2 more images as
+Normal to learn: this model needs at least 10."; AnomalyDINO, PaDiM and PatchCore need 1, Dinomaly and
+EfficientAD need 10). In the side column the Learn button spans the column with its label centred and the reason
+centred under it; the device control is as wide as its three choices. The family and the size chosen in Train are
+kept in the browser for the type (anomaly and classification): the **Learn** button of Data and Label learns with
+them, its tooltip names them ("Learns with Dinomaly · ViT-B/14, chosen in Models > Train."), or names the recommended
+family when nothing was chosen ("Learns with AnomalyDINO · ViT-S/14, the recommended model; choose another in Models >
+Train."), and Train opens on them when the address names no network. The parameters of the form apply to the Learn
+button of Train only.
 **Versions** lists the image AUROC with its interval and n per side (Normal and abnormal images) in the measure
 column; the card of a version adds two muted lines under its measure: "Threshold: automatic, from N Normal images" (or
 "Not enough Normal images to choose a threshold (5 needed)") and, when no suggestion can be Likely yet, "No Likely yet"
