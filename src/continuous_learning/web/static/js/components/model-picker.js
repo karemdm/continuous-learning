@@ -248,7 +248,7 @@ function createState(options) {
   s.variant = s.family ? defaultsFor(s.family, s.kind).variant : "";
   s.summary = el("p", { class: "picker-summary" });
   s.said = el("span", { class: "sr-only", "aria-live": "polite" });
-  s.reset = el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(s, s.family?.id ?? null, true) });
+  s.reset = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.picker.reset"), onclick: () => choose(s, s.family?.id ?? null, true) });
   s.stepFamily = el("div", { class: "picker-step" });
   s.stepSize = el("div", { class: "picker-step" });
   s.stepParams = el("div", { class: "picker-step" });

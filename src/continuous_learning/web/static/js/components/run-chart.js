@@ -123,7 +123,7 @@ export function drawCurves(run, best, view = { open: false }) {
   const accuracy = history.some((row) => row.val_accuracy !== undefined);
   const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t(metric.title), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
   const table = el("div", { class: "table-frame chart-table", hidden: !view.open }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row[metric.key], 3) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }) : null)))));
-  const toggle = el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": String(view.open), text: view.open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table"), onclick: () => {
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(view.open), text: view.open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table"), onclick: () => {
     view.open = !view.open;
     table.hidden = !view.open;
     toggle.setAttribute("aria-expanded", String(view.open));

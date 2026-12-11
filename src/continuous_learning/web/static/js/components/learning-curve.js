@@ -214,7 +214,7 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
   const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
-  const toggle = el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
     table.hidden = !table.hidden;
     toggle.setAttribute("aria-expanded", String(!table.hidden));
     toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
