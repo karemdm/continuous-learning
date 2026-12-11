@@ -487,8 +487,11 @@ varies one without adding a function; research-only licences alone are not a rea
 | MobileNetV4, EfficientViT, RepViT | timm | Variants of `cls-memory-timm`, not separate families; they join as variants there [Estimate] |
 | FastViT | timm | The image tower of MobileCLIP2, which overlaps the general backbones above [Estimate] |
 | RanPAC, Tip-Adapter, SimpleShot | papers and code | Head methods on top of an embedding, not networks [Fact] |
-| MobileCLIP2, AIMv2, C-RADIO | [apple/ml-mobileclip](https://github.com/apple/ml-mobileclip), [apple/ml-aim](https://github.com/apple/ml-aim), [NVlabs/RADIO](https://github.com/NVlabs/RADIO) | General backbones that duplicate DINOv2, DINOv3, SigLIP 2 and Perception Encoder, which are already offered; MobileCLIP2 and AIMv2 carry research-only terms. Not integrated; the licences are not recorded here |
-| RAD-DINO, Phikon-v2 | [microsoft/rad-dino](https://huggingface.co/microsoft/rad-dino), [owkin/phikon-v2](https://huggingface.co/owkin/phikon-v2) | Domain models (chest X-ray, histology) with non-commercial or research terms; the app targets general visual concepts, like the pathology models above |
+| MobileCLIP2 | [apple/ml-mobileclip](https://github.com/apple/ml-mobileclip) | MIT code; the models are under the Apple ML Research Model Terms of Use, whose text was not read here [Fact, README]. Overlaps the general backbones above |
+| AIMv2 | [apple/ml-aim](https://github.com/apple/ml-aim), [apple/aimv2-large-patch14-224](https://huggingface.co/apple/aimv2-large-patch14-224) | The Hugging Face card lists the licence `apple-amlr`; its terms were not read here [Fact]. Overlaps DINOv2, DINOv3 and Perception Encoder |
+| C-RADIO | [NVlabs/RADIO](https://github.com/NVlabs/RADIO) | C-RADIO weights are under the NVIDIA Open Model License, which the README says allows commercial use; the repository code is under the NVIDIA Source Code License-NC, and RADIO and E-RADIO weights under a non-commercial licence [Fact, README]. A multi-teacher backbone that overlaps the backbones above |
+| RAD-DINO | [microsoft/rad-dino](https://huggingface.co/microsoft/rad-dino) | MIT [Fact]; the card says it is shared for research only and not for clinical practice [Fact]. Chest X-ray model; the app targets general visual concepts |
+| Phikon-v2 | [owkin/phikon-v2](https://huggingface.co/owkin/phikon-v2) | Owkin non-commercial licence, linked as LICENSE.pdf on the card [Fact]. Histology model; the app targets general visual concepts |
 
 ## Parameters
 
