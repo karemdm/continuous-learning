@@ -43,7 +43,9 @@ SANSA. On random weights it gives the same mask logits as the original code (lar
   example the memory of SAM 2 holds at most 7 frames, so 5 examples are the most.
 - **Measured**: on synthetic textured images only (two classes told apart by texture, 10 images labelled),
   mIoU 0.661 with one example per class and 0.532 with five, against 0.504 and 0.696 for SegGPT with one and
-  four; valid between families, not as a number for natural images. Details in docs/models/segmentation.md.
+  four; valid between families, not as a number for natural images. On Penn-Fudan pedestrians (natural
+  images, research use) 0.795 with 1 labelled image and 0.807 with 20, the best of the families by example
+  up to 5 images. Details in docs/models/segmentation.md.
 
 Worker: `ml/workers/sansa_regions.py` (network in `_sansa.py`, the shared steps in `_example_regions.py`).
 Sources: https://github.com/ClaudiaCuttano/SANSA, https://arxiv.org/abs/2505.21795,

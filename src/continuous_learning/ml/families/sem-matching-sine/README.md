@@ -48,7 +48,9 @@ used by every layer of the decoder.
 - **Limits**: semantic regions only (SINE can also give separate objects, which would be another family); the
   518 px input limits fine detail; each class is decoded on its own, so the time per image grows with the
   classes.
-- **Measured**: see docs/models/segmentation.md.
+- **Measured**: on Penn-Fudan pedestrians (natural images, research use) mIoU 0.749 with 1 labelled image and
+  0.762 with 20, a little below SANSA and SegGPT; on synthetic textured images 0.138, far below them. Details in
+  docs/models/segmentation.md.
 
 Worker: `ml/workers/sine_regions.py` (network in `_sine.py`, the shared steps in `_example_regions.py`).
 Sources: https://github.com/aim-uofa/SINE, https://arxiv.org/abs/2410.04842.

@@ -291,6 +291,25 @@ the download. Only semantic regions are offered (SINE can also give separate obj
 GPU (the server refuses it without one with `family_requires_gpu`). Method and limits: the
 [card](../../src/continuous_learning/ml/families/sem-matching-sine/README.md).
 
+**Measured through the application on natural images.** Penn-Fudan pedestrians (the Penn-Fudan Database for
+Pedestrian Detection and Segmentation, University of Pennsylvania, offered for research use), 170 images with
+the pedestrians as one region class (`pedestrian`, every pixel of a pedestrian mask). 1, 5 or 20 images labelled
+to learn (chosen by the import with seed 0) and the other 169, 165 or 150 kept as reference; each family with its
+default parameters (one example per class for the families by example); mIoU with its 95 % bootstrap interval as
+the version card shows it.
+
+| Family | 1 image labelled | 5 images | 20 images |
+|---|---|---|---|
+| `sem-matching-sansa` | 0.795 (0.770-0.818) | 0.808 (0.782-0.833) | 0.807 (0.787-0.828) |
+| `sem-matching-seggpt` | 0.767 (0.736-0.795) | 0.796 (0.775-0.819) | 0.833 (0.813-0.854) |
+| `sem-matching-sine` | 0.749 (0.727-0.768) | 0.759 (0.736-0.781) | 0.762 (0.743-0.781) |
+| `sem-memory-dense` (DINOv2 ViT-B/14) | 0.341 (0.316-0.366) | 0.549 (0.523-0.575) | 0.660 (0.639-0.679) |
+
+With one or five labelled images the families by example are far ahead of the dense head, and SANSA is the
+best of them; with 20 SegGPT, which picks its one example from more images, passes it. SINE stays a little
+below both. On the synthetic textures of the SANSA section, where colour does not tell the classes apart, SINE
+gave 0.138 (0.113-0.166), probably because it was trained to find objects, not textures.
+
 ## Separate objects (`ins-*`)
 
 | Family id | Network | Licence | Variants and weights | CPU / GPU | ONNX | Maturity | Status |
