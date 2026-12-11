@@ -1,0 +1,1 @@
+- The export card and the export dialog are built from one state object and module functions.
