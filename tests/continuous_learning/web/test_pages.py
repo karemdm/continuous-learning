@@ -633,7 +633,8 @@ def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(c
 def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_screen():
     css = read_label_css()
     assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
-    assert "overflow: clip" in css  # the page never scrolls by itself, not even for scrollIntoView
+    # the page scrolls only when the rows around the picture do not fit (#1370), never sideways
+    assert "min-block-size: 0; overflow-x: hidden; overflow-x: clip; overflow-y: auto; }" in css
     # phones: image 45 to 49% of the height
     assert re.search(r"grid-template-rows: auto auto auto 4[5-9]dvh auto", css)
     assert '.label-layout[data-queue="open"]' in css
@@ -724,7 +725,9 @@ def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_c
     assert (
         "body[data-workspace] .page { overflow-y: auto; }" in block
     )  # the page scrolls, the image is not squeezed
-    assert ".label-work { min-block-size: clamp(280px, 45vh, 520px); }" in block
+    assert (
+        ".label-work { min-block-size: var(--picture-min); }" in css
+    )  # the floor of every width from 768 px
 
 
 def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_on_a_phone():
@@ -6125,9 +6128,11 @@ def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach(
 
 
 def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_not_move_the_image():
-    """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850)."""
+    """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850) on a tall
+    window; a short one gives that room to the picture (#1370)."""
     label = read_label_css()
     assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
+    assert "@media (min-width: 768px) and (min-height: 1000px) {\n  .poly-options { align-content" in label
 
 
 def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over_it():
@@ -6556,3 +6561,53 @@ def test_the_learn_button_of_train_spans_its_column_and_the_device_control_fits_
         in css
     )
     assert ".train-side .field > .segmented { align-self: flex-start; }" in css
+
+
+def css_rules(css: str, selector: str) -> list[str]:
+    """Give the declarations of every rule of a stylesheet whose selector list names a selector.
+
+    Args:
+        css: the stylesheet.
+        selector: the selector, for example ``".label-work"``.
+
+    Returns:
+        The declarations of each rule, in the order of the stylesheet.
+    """
+    pattern = r"(?:^|[},])\s*([^{}]*?" + re.escape(selector) + r"(?![\w-])[^{}]*)\{([^{}]*)\}"
+    return [body for _, body in re.findall(pattern, css)]
+
+
+def picture_floor(css: str) -> tuple[int, int]:
+    """Read the floor of the picture of Label: the pixels and the share of the window height.
+
+    Args:
+        css: the stylesheets of Label.
+
+    Returns:
+        ``(pixels, percent)`` of ``--picture-min: max(<pixels>px, <percent>dvh)``.
+    """
+    found = re.search(r"--picture-min: max\((\d+)px, (\d+)dvh\)", css)
+    assert found, "the picture of Label has no floor"
+    return int(found.group(1)), int(found.group(2))
+
+
+def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
+    """A zoomed page or a short window collapsed the picture to a strip (#1370).
+
+    The picture keeps max(320 px, 60% of the window) and the page scrolls when the rows around it do not fit.
+    """
+    css = read_label_css()
+    pixels, percent = picture_floor(css)
+    assert pixels >= 320 and percent >= 60
+    work = css_rules(css, ".label-work")
+    assert any("min-block-size: var(--picture-min)" in body for body in work)
+    # no later rule of the wide layouts lowers the floor (a phone has its own image row of 46% of the screen)
+    wide = css[css.index("--picture-min") : css.index("/* ---------- narrower screens")]
+    assert all("min-block-size: 0" not in body for body in css_rules(wide, ".label-work"))
+    # the blocks around the picture grow with it, so the page scrolls instead of squeezing it
+    assert "body[data-workspace] .label-layout { flex: 1 0 auto; }" in css
+    assert (
+        ".label-queue, .label-classes { contain: size; }" in css
+    )  # the side lists scroll inside the stage height
+    page = [body for body in css_rules(css, "body[data-workspace] .page") if "overflow" in body]
+    assert page and all("overflow-y: auto" in body for body in page)
