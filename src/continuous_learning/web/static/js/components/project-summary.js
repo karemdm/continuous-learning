@@ -116,7 +116,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
     review: formatNumber(counts.toReview ?? 0),
     model: counts.firstVersion ?? 1,
   });
-  const data = el("a", { class: ["images", "current"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("upload"), t("ui.next.open_data"));
+  const data = el("a", { class: ["images", "current"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("image"), t("ui.next.open_data"));
   const label = el("a", { class: ["label", "keep", "review"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
   const toVersions = ["version", "versions"].includes(step);
   const modelsLink = toVersions ? modelsHref(projectId, "versions") : sectionHref("models");

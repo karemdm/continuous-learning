@@ -177,7 +177,9 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   line-height: 16px;
   text-align: center;
 }
-.activity-button[data-state="busy"] .icon { animation: spin 1.4s linear infinite; color: var(--brand); }
+/* busy: the pulse line beats (a turning arrow would read as "reload") */
+.activity-button[data-state="busy"] .icon { animation: beat 1.4s ease-in-out infinite; color: var(--brand); }
+@keyframes beat { 50% { opacity: 0.35; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .activity-button[data-state="busy"] .icon { animation: none; } }
 .activity-panel { inline-size: 20rem; }

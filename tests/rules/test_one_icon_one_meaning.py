@@ -1,0 +1,41 @@
+"""One icon, one meaning (#1179).
+
+"Open Data" shows the picture of the Data section, the Label tag has its hole as in the sidebar, Activity is
+not the reload arrow, and App settings (a gear) differs from the Settings of a project (sliders).
+"""
+
+import re
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "web"
+RELOAD = "M21 12a9 9 0 1 1-3-6.7"
+
+
+def macro(name: str) -> str:
+    text = (WEB / "templates" / "_icons.html").read_text(encoding="utf-8")
+    start = text.index(f'name == "{name}"')
+    return text[start : text.index("{%- e", start)]
+
+
+def test_open_data_shows_the_icon_of_the_data_section():
+    summary = (WEB / "static" / "js" / "components" / "project-summary.js").read_text(encoding="utf-8")
+    line = next(text for text in summary.splitlines() if 't("ui.next.open_data")' in text)
+    assert 'icon("image")' in line
+
+
+def test_the_tag_of_the_scripts_has_the_hole_of_the_sidebar_tag():
+    icons = (WEB / "static" / "js" / "shell" / "icons.js").read_text(encoding="utf-8")
+    tag = re.search(r'^\s*tag: "([^"]+)"', icons, re.MULTILINE)
+    assert tag and "a1.2 1.2" in tag.group(1)
+
+
+def test_activity_is_not_the_reload_arrow():
+    assert RELOAD not in macro("activity")
+
+
+def test_app_settings_and_project_settings_have_different_icons():
+    base = (WEB / "templates" / "base.html").read_text(encoding="utf-8")
+    # the sections of a project draw icon(section); every link to the app settings draws the gear
+    assert 'icon("settings")' not in base
+    assert base.count('icon("app_settings")') == 4
+    assert macro("app_settings") != macro("settings")

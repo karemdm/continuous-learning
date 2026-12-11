@@ -22,8 +22,8 @@ const PATHS = {
   status_none: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5-1-1.5-1-3 0-1 1-2 2-2h3a3 3 0 0 0 3-3c0-4.5-4-8-9-8z",
   warning: "M12 4l9 16H3zM12 10v4M12 17h.01",
-  image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6",
-  tag: "M3 12V4h8l10 10-8 8z",
+  image: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M21 16l-5-5-8 8",  // the Data section of the sidebar
+  tag: "M3 12V4h8l10 10-8 8zM6.3 8.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0",  // the Label section of the sidebar
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   tasks: "M4 6h16M4 12h16M4 18h10",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
@@ -37,7 +37,7 @@ const PATHS = {
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   minus: "M5 12h14",
-  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6",
+  sliders: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",  // project settings and filters, as the sidebar
   queue: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v3H4z",
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   question: "M12 3l9 9-9 9-9-9zM10.2 10.4a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3M12 15.9h.01",
