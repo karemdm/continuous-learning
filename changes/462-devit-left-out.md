@@ -1,0 +1,1 @@
+- docs: DE-ViT (#462) is listed under "Networks not included" in the detection models page, with why it was dropped.
