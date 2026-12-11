@@ -178,7 +178,10 @@ def embeddings(
     ids = list(images.load(project_id))
     missing = len(store.missing(ids))
     weights = extractor.variant.weights
-    groups = load_groups(images.projects.path_of(project_id))
+    found_groups = load_groups(images.projects.path_of(project_id))
+    groups = (
+        None if found_groups is None else found_groups.without(images.exclusions.excluded_ids(project_id))
+    )
     return EmbeddingsOut(
         component=extractor.component.id,
         variant=extractor.variant.id,
@@ -220,4 +223,5 @@ def groups(project_id: str, images: ImagesDep) -> GroupsOut:
     found = load_groups(images.projects.path_of(project_id))
     if found is None:
         return GroupsOut(computed=False, summary={}, by_image={})
+    found = found.without(images.exclusions.excluded_ids(project_id))  # an excluded image counts in no group
     return GroupsOut(computed=True, summary=found.summary(), by_image=found.by_image)

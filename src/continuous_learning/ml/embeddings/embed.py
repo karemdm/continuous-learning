@@ -236,7 +236,7 @@ def compute_groups(
     Returns:
         The groups written (images without a vector are left out).
     """
-    ids, vectors = store.load(list(images.load(project_id)))
+    ids, vectors = store.load(list(images.active(project_id)))  # an excluded image counts in no group
     by_image = near_duplicate_groups(ids, vectors, threshold) if ids else {}
     folder = images.projects.path_of(project_id)
     write_findings(folder, store.extractor_fp, threshold, ids, vectors, by_image)  # the findings of Curation
