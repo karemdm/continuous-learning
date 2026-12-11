@@ -337,6 +337,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "no_current_version",
         "model_is_current",
         "model_in_use",
+        "suggestions_not_orphaned",
         "cache_busy",
         "cache_not_clearable",
         "model_not_predictable",

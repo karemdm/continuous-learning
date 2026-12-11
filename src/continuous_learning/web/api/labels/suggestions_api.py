@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import SuggestionsNotOrphaned
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.labeling.boxes.accept import (
@@ -26,8 +27,11 @@ from continuous_learning.labeling.classes.constants import (
     SHAPE_TYPES,
     SUGGESTION_ID,
 )
+from continuous_learning.labeling.classes.drop import every_model
 from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
+from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
+from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import LabelOut
 from continuous_learning.web.api.labels.labels_views import label_out
@@ -44,6 +48,7 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     BoxSampleItem,
     BoxSampleOut,
     BoxSummaryOut,
+    ClearOut,
     ForgetIn,
     MaskSampleItem,
     MaskSampleOut,
@@ -166,6 +171,33 @@ def get_box_bound(
     if annotation_type not in SCOPE_TYPES or wrong > checked:
         raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "wrong")
     return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
+
+
+@router.post(TYPE_PATH + "/suggestions/clear")
+def clear_orphaned(project_id: str, annotation_type: str, labels: LabelsDep) -> ClearOut:
+    """Remove the pending suggestions of a type whose version no longer exists; labels never change.
+
+    The way out for suggestions left on the images by a version that was deleted (``suggestions.orphaned`` of
+    ``GET .../labels/summary``). While the version the suggestions come from exists, nothing is removed.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        labels: the label store.
+
+    Returns:
+        ``cleared``: the images that lost a suggestion. 409 ``suggestions_not_orphaned`` while the version the
+        suggestions come from exists.
+
+    Raises:
+        SuggestionsNotOrphaned: if the version the suggestions come from exists.
+    """
+    require_type(labels.projects.get(project_id), annotation_type)
+    folder = labels.projects.path_of(project_id)
+    model = suggesting_version(folder, annotation_type)
+    if has_version(folder, annotation_type, model):
+        raise SuggestionsNotOrphaned(model)
+    return ClearOut(cleared=labels.drop_suggestions(project_id, annotation_type, every_model))
 
 
 @router.post(TYPE_PATH + "/suggestions/accept-likely", status_code=202)

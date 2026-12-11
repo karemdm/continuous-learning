@@ -35,6 +35,7 @@ import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
 import { createReviewFilter, SEGMENTS } from "../review-filter.js";
+import { clearOrphans } from "../review-orphans.js";
 import { segmentFilter } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
@@ -186,6 +187,7 @@ export function buildFilters(s) {
     onLearn: () => s.learn.button.querySelector("button")?.focus(),
     onChange: (...args) => applyReview(s, ...args),
     onShow: (...args) => showNewer(s, ...args),
+    onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => buildFiltersOnEverything(s),
   });
   s.reviewFilter.set({ segment: s.filter.kind, level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });

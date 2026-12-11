@@ -26,6 +26,7 @@ import { icon } from "../shell/icons.js";
 import { CHECK } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
+import { orphanParts } from "./review-orphans.js";
 
 /** The segments, in the order they are drawn. */
 export const SEGMENTS = ["to_label", "review", "labeled"];
@@ -67,11 +68,14 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
  *   segmentation type); it words the hints of the tab Labeled and of the states.
  * @param {Function} [options.onLearn] - called when the person presses "Go to Learn" (under "Suggestions to review"
  *   while no model has learned); the link is not drawn without it.
+ * @param {Function} [options.onClear] - called with the number of images to review when the person presses Clear
+ *   suggestions, on the line of the model when the version of the suggestions no longer exists (`orphaned` of the
+ *   summary); the button is not drawn without it.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, words = t }) {
-  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, words });
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, onClear = null, words = t }) {
+  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, words });
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
   s.segments.addEventListener("keydown", (event) => onSegmentKey(s, event));
@@ -450,17 +454,24 @@ function showButton(s, failed, showing) {
 }
 
 /**
- * Draw the line of the model: the version the suggestions come from, or the offer to show a newer one.
+ * Draw the line of the model: the version the suggestions come from, the offer to show a newer one, or (in
+ * "Suggestions to review") that their version no longer exists, with Clear suggestions.
  * @param {Object} s - the state of the filter.
  */
 function paintSource(s) {
   const { model, newer } = s;
-  s.source.hidden = model === null && newer === null;
-  s.source.classList.toggle("is-newer", newer !== null);
-  s.source.classList.toggle("is-quiet", newer === null);  // "From model m3 (current)" is the tooltip of the segment
+  // suggestions whose version no longer exists: the line says so in "Suggestions to review", with Clear suggestions
+  const orphaned = newer === null && Boolean(s.counts?.orphaned) && s.state.segment === "review";
+  s.source.hidden = model === null && newer === null && !orphaned;
+  s.source.classList.toggle("is-newer", newer !== null || orphaned);
+  s.source.classList.toggle("is-quiet", newer === null && !orphaned);  // "From model m3 (current)" is the tooltip of the segment
   const reviewSegment = s.segments.querySelector(".is-review:not([aria-disabled])");
   if (reviewSegment) {
-    reviewSegment.title = model === null ? "" : t("ui.review.source", { model });
+    reviewSegment.title = s.counts?.orphaned ? t("ui.review.orphaned.text") : model === null ? "" : t("ui.review.source", { model });
+  }
+  if (orphaned) {
+    s.source.replaceChildren(...orphanParts(s.onClear, s.counts.to_review ?? 0));
+    return;
   }
   if (newer === null) {
     const said = s.justShown === null ? [] : [el("span", { class: "sr-only", text: t("ui.review.newer.shown", { model: s.justShown }) })];

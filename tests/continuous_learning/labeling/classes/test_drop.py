@@ -8,7 +8,7 @@ import pytest
 from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.data.media.image_records import ImageRecord
-from continuous_learning.labeling.classes.drop import is_gone, is_model
+from continuous_learning.labeling.classes.drop import every_model, is_gone, is_model
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.projects.project_models import DETECTION, SEGMENTATION
 
@@ -35,6 +35,7 @@ def test_the_model_tests_name_one_version_or_the_versions_that_are_gone():
     assert is_model(2, 2) and not is_model(2, 3) and not is_model(1, True) and not is_model(2, None)
     existing = frozenset({1, 3})
     assert [is_gone(existing, model) for model in (1, 2, 3, None, "m1")] == [False, True, False, True, True]
+    assert every_model(1) and every_model(None)
 
 
 def test_the_classes_suggested_by_a_version_go_and_the_labels_stay(labels, pid, ids):

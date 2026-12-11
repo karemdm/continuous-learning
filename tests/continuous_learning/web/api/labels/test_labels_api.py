@@ -176,6 +176,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "kept": 0,
             "check": 0,
             "model": None,  # no version yet
+            "orphaned": False,
         },
         "status": None,  # only a type of boxes has the states
     }
