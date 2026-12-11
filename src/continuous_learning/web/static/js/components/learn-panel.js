@@ -19,6 +19,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { openTrain, trainKey } from "./learn-train.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent, formatSize } from "../shell/format.js";
@@ -230,8 +231,8 @@ function againText(newest, fresh, current) {
  *   live in the popover of `autoBar` ("Learn again on its own: Off · Set up", put it in the header), out of the page flow.
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
- * @param {boolean} [options.toTrain] - a type of boxes learns in a job of Models > Train, not here: the button opens
- *   Train instead of asking for a learning (Data uses it).
+ * @param {boolean} [options.toTrain] - a type of objects (boxes, polygons and masks) learns in a job of Models > Train,
+ *   not here: the button, Try again and "Learn again once" open Train instead of asking for a learning (Label and Data use it).
  * @param {boolean} [options.autoLearn] - draw at the bottom of the card the row "Learn again on its own" (the switch,
  *   the number of new examples and what it is doing); Models and Label do.
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
@@ -251,7 +252,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     refresh: () => refresh(s),
     refreshTexts: () => refreshTexts(s),
     busy: () => s.running !== null,
-    start: () => start(s, false),
+    start: () => act(s),
     latest: () => shownModel(s),
   };
 }
@@ -276,7 +277,7 @@ function createState(options) {
  */
 function buildElements(s, primary, autoLearn) {
   s.reason = el("span", { class: "learn-reason muted", id: `learn-reason-${s.projectId}` });
-  s.button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (s.toTrain ? openTrain(s) : start(s, false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
+  s.button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => act(s) }, icon("sparkle"), el("span", { class: "learn-label" }));
   s.wrap = el("div", { class: "learn-host" }, s.button, s.reason);
   s.title = el("p", { class: "learn-title", id: `learn-title-${s.projectId}` });
   s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true, "aria-labelledby": s.title.id });
@@ -285,7 +286,7 @@ function buildElements(s, primary, autoLearn) {
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   s.live = el("p", { class: "sr-only", role: "status" });
-  s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === "anomaly", onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => start(s, false) }) : null;
+  s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === "anomaly", onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, s.cancel), s.bar, s.numbers);
   s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
@@ -347,7 +348,7 @@ function learnLabel(s, newest, state) {
  */
 function paintButton(s, state, newest) {
   const { button, reason, toTrain } = s;
-  button.querySelector(".learn-label").textContent = toTrain ? t("ui.learn.to_train") : learnLabel(s, newest, state);
+  button.querySelector(".learn-label").textContent = toTrain ? t(trainKey(s.type)) : learnLabel(s, newest, state);
   const later = s.learnable === false;  // no family of this kind yet: the route is not called at all
   const choice = s.getBlock();
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
@@ -357,7 +358,7 @@ function paintButton(s, state, newest) {
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
   button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
   if (toTrain) {
-    button.title = t("ui.learn.to_train.help");
+    button.title = t(`${trainKey(s.type)}.help`);
   }
   reason.textContent = why || missing;
   reason.hidden = !reason.textContent;
@@ -423,9 +424,19 @@ function paintFailure(s) {
     failed.replaceChildren();
     return;
   }
-  const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: s.button.disabled, onclick: () => start(s, false) });
+  const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: s.button.disabled, onclick: () => act(s) });
+  const close = el("button", { type: "button", class: "btn btn-ghost btn-sm learn-failure-close", "aria-label": t("ui.close"), title: t("ui.close"), onclick: () => dismissFailure(s) }, icon("close"));
   const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
-  failed.replaceChildren(el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
+  failed.replaceChildren(close, el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
+}
+
+/**
+ * Close the failure of the last learning (it also goes when the next learning starts).
+ * @param {Object} s - the state of the panel.
+ */
+function dismissFailure(s) {
+  Object.assign(s, { failure: null, failureCode: "" });
+  paint(s);
 }
 
 /**
@@ -532,12 +543,16 @@ async function stop(s) {
 }
 
 /**
- * Open Models on Train (the place where a type of boxes learns).
+ * Do what the button says: open Train for a type of objects, else ask for a learning.
  * @param {Object} s - the state of the panel.
  */
-function openTrain(s) {
-  writeSetting(`models_tab_${s.projectId}`, "train");
-  window.location.hash = `#/p/${s.projectId}/models`;
+function act(s) {
+  if (!s.toTrain) {
+    start(s, false);
+    return;
+  }
+  Object.assign(s, { failure: null, failureCode: "" });
+  openTrain(s.projectId);
 }
 
 /**

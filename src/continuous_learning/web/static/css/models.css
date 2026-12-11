@@ -336,6 +336,8 @@
 /* the three dots of the version menus must be seen: Delete version lives there */
 .run-title .menu .icon, .versions-table .menu .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .learn-failure .card-actions { margin: 0; }
+.learn-failure { position: relative; padding-right: 44px; }
+.learn-failure-close { position: absolute; top: 6px; right: 6px; }
 .learn-failure-details summary { cursor: pointer; color: var(--text-2); }
 
 /* ---------- a detection training: its steps and the line of its version ---------- */

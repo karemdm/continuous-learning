@@ -1197,6 +1197,8 @@
   "ui.learn.button_again_normal.other": "Learn again from {shown} Normal images (m{model})",
   "ui.learn.to_train": "Learn from the boxes",
   "ui.learn.to_train.help": "Opens Train in Models, where the model learns from your boxes and then suggests boxes for the images nobody has labeled.",
+  "ui.learn.to_train_shapes": "Learn from the shapes",
+  "ui.learn.to_train_shapes.help": "Opens Train in Models, where the model learns from your shapes and then suggests shapes for the images nobody has labeled.",
   "ui.learn.help_again": "Learn again from all your examples. This creates m{model}; your labels are never changed.",
   "ui.learn.see_version": "See m{model}",
   "ui.learn.reason.few": "Needs at least 2 classes with 2 examples each (so far {ready}).",
