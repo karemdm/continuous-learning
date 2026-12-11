@@ -64,6 +64,7 @@
 .poly-simplify-slider { inline-size: clamp(5rem, 10vw, 8rem); }
 .poly-simplify-value { color: var(--text-2); font-family: var(--mono); min-inline-size: 4.5ch; }
 .poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: var(--control-sm); }
+@media (pointer: coarse), (max-width: 767px) { .poly-options .poly-modes > .segmented-btn, .poly-option { min-block-size: var(--hit-min); } }
 @media (pointer: coarse) { .poly-field, .poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: 36px; } }
 /* Network of click-to-segment: the licence of its weights is a small chip next to the name (issue #243) */
 .sam-engines[hidden] { display: none; }

@@ -421,6 +421,9 @@ textarea.input { resize: vertical; }
   .labels-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .labels-link { grid-column: 2 / -1; justify-self: start; padding-inline-start: 0; }
 }
+@media (pointer: coarse), (max-width: 767px) {
+  .labels-link .btn-link { min-block-size: var(--hit-min); }  /* the links stack in the card: each row holds its whole 44 px */
+}
 .labels-levels { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .labels-level { display: inline-flex; align-items: center; gap: var(--space-1); }
 .labels-level .suggest-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }

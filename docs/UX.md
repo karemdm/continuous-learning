@@ -1469,7 +1469,9 @@ step up (`--float-bg`).
 
 **Control heights.** `--control-sm` 28, `--control-md` 32 and `--control-lg` 36 px with a mouse; 36, 40 and 44 px on a
 coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip gets a 44 px hit area (an invisible
-`::after`) even when it is drawn at 40.
+`::after` centred on it, whatever its drawn size: a link button, a 36 px header button) even when it is drawn at 40;
+a plain link (`<a>` in a sentence, a project name in the table) gets the same with `.hit`, and links stacked in a card
+keep a 44 px row each so the areas do not overlap.
 
 **Icons.** One line set on a 24 px grid with a 2 px stroke, drawn at six sizes: `--icon-xs` 12 (in a chip, a badge
 or a thumbnail tag), `--icon-sm` 14 (in a small button, inline in text), `--icon-md` 16 (buttons, menus, the
