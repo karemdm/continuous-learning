@@ -1,4 +1,4 @@
-"""The worker of ``sem-matching-gfsam`` with the fake networks (NumPy only)."""
+"""The worker of ``sem-matching-gfsam`` and ``sem-matching-matcher`` with the fake networks (NumPy only)."""
 
 import importlib.util
 import io
@@ -18,6 +18,8 @@ from continuous_learning.ml.workers._protocol import Session
 WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"test": {"fake": True}}
 FAST = {"max_points": 16, "shots": 2}
+MATCHER = {**FAKE, "family": "sem-matching-matcher"}
+MATCHER_FAST = {"shots": 2, "merge": 4}
 
 
 def load_worker(name):
@@ -85,6 +87,41 @@ def iou(found: np.ndarray, truth: np.ndarray) -> float:
 
 def test_gfsam_passes_the_segmentation_contract(mask_contract, tmp_path, monkeypatch):
     mask_contract.check_family("sem-matching-gfsam", tmp_path, monkeypatch, extra=FAKE, params=FAST)
+
+
+def test_matcher_passes_the_segmentation_contract(mask_contract, tmp_path, monkeypatch):
+    mask_contract.check_family(
+        "sem-matching-matcher", tmp_path, monkeypatch, extra=MATCHER, params=MATCHER_FAST
+    )
+
+
+def test_the_matcher_manifest_is_research_only_on_the_same_worker_and_components():
+    family = Families().get("sem-matching-matcher")
+    assert family.licence["research_only"] is True and family.licence["kind"] == "research_only"
+    assert family.licence["code"] == "BSD-2-Clause" and not family.licence["gated"]
+    assert family.components == ("sam21", "dinov2") and family.devices["cpu"] == "no"
+    assert Path(family.worker).name == "sam_matching_regions.py"
+
+
+def test_matcher_finds_the_red_square_of_a_new_image_the_same_way_twice(tmp_path):
+    target = picture(tmp_path / "t" / "9.png", 70, (24, 12, 48, 36))
+    truth = np.zeros((48, 64), dtype=bool)
+    truth[12:36, 24:48] = True
+    found = []
+    for run in ("a", "b"):
+        spec = {**spec_of(tmp_path / run, predict=[target], validation=[]), **MATCHER, "params": MATCHER_FAST}
+        result = worker.Family(spec).fit(Session("j1", io.StringIO()))
+        assert result["trained"] and result["prompts"] == 2
+        region = read_regions(tmp_path / run / "out" / "regions" / f"{target['id']}.npz", ["c001"])
+        found.append(np.asarray(Image.fromarray(region.probs[0].astype(np.float32)).resize((64, 48))))
+    assert iou(found[0] >= 0.5, truth) > 0.5 and np.array_equal(found[0], found[1])
+
+
+def test_the_family_picks_its_method_and_matcher_its_settings():
+    gfsam = worker.Family({**FAKE, "family": "sem-matching-gfsam"})
+    matcher = worker.Family({**MATCHER, "params": {"merge": 3, "merge_threshold": 0.5}})
+    assert not gfsam.matcher and matcher.matcher
+    assert (matcher.settings.merge, matcher.settings.merge_threshold) == (3, 0.5)
 
 
 def test_the_manifest_is_a_gpu_family_of_regions_on_the_sam_and_dinov2_components():
@@ -155,6 +192,8 @@ def test_on_a_gpu_the_real_networks_pass_the_self_check_and_fit(tmp_path):
         },
     }
     assert worker.Family({**networks, "params": FAST}).self_check(Session("j0", io.StringIO()))["ok"] is True
+    matcher = {**networks, "family": "sem-matching-matcher", "params": MATCHER_FAST}
+    assert worker.Family(matcher).self_check(Session("j0", io.StringIO()))["ok"] is True
     target = picture(tmp_path / "t" / "9.png", 70, (24, 12, 48, 36))
     spec = {**spec_of(tmp_path, predict=[target]), **networks}
     result = worker.Family(spec).fit(Session("j1", io.StringIO()))

@@ -208,6 +208,7 @@ def test_list_get_and_requires():
         "sem-matching-frost",
         "sem-matching-gfsam",
         "sem-matching-insid3",
+        "sem-matching-matcher",
         "sem-matching-patchknn",
         "sem-matching-sansa",
         "sem-matching-seggpt",

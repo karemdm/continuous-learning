@@ -1,0 +1,181 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-matcher",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por pares casados com o SAM (Matcher)",
+    "en": "Regions from matched pairs with SAM (Matcher)"
+  },
+  "summary": {
+    "pt": "Casa um a um os pedaços das suas máscaras com os pedaços da imagem (DINOv2), nos dois sentidos, agrupa os pares casados em pontos e pede ao SAM 2.1 máscaras de grupos desses pontos; junta as máscaras que mais se parecem com os exemplos, no estilo do Matcher. Não treina nada. Só para pesquisa: o código é livre apenas para uso acadêmico. Precisa de uma GPU; cada classe custa uma busca por imagem.",
+    "en": "Matches the pieces of your masks one to one with the pieces of the image (DINOv2), both ways, groups the matched pairs into points and asks SAM 2.1 for masks of sets of these points; joins the masks that look most like the examples, in the style of Matcher. Nothing is trained. Research only: the code is free for academic use only. Needs a GPU; each class costs one search per image."
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "timm",
+    "sam2"
+  ],
+  "components": [
+    "sam21",
+    "dinov2"
+  ],
+  "licence": {
+    "code": "BSD-2-Clause",
+    "weights": "Apache-2.0",
+    "kind": "research_only",
+    "gated": false,
+    "research_only": true,
+    "source": "https://github.com/aim-uofa/Matcher",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "no"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "small-vitb14",
+      "label": "SAM 2.1 Hiera-S + DINOv2 ViT-B/14",
+      "params_m": 132,
+      "component_variants": [
+        "sam21:small",
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "mps"
+      ]
+    },
+    {
+      "id": "large-vitb14",
+      "label": "SAM 2.1 Hiera-L + DINOv2 ViT-B/14",
+      "params_m": 310,
+      "component_variants": [
+        "sam21:large",
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "cuda"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "default": 1,
+        "x-label": {
+          "pt": "Exemplos por classe",
+          "en": "Examples per class"
+        },
+        "x-help": {
+          "pt": "Quantas imagens com a classe servem de exemplo. A primeira é a de maior região; as outras, as mais diferentes dela. Os pedaços de todos os exemplos entram juntos no casamento.",
+          "en": "How many images with the class serve as examples. The first is the one with the largest region; the others are the most unlike it. The pieces of all the examples enter the matching together."
+        }
+      },
+      "merge": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 10,
+        "x-label": {
+          "pt": "Máscaras juntadas",
+          "en": "Masks joined"
+        },
+        "x-help": {
+          "pt": "Quantas das melhores máscaras do SAM podem ser juntadas na região de cada classe.",
+          "en": "How many of the best SAM masks can be joined into the region of each class."
+        },
+        "x-advanced": true
+      },
+      "merge_threshold": {
+        "type": "number",
+        "minimum": 0.0,
+        "maximum": 0.95,
+        "default": 0.7,
+        "x-label": {
+          "pt": "Nota mínima para juntar",
+          "en": "Least score to join"
+        },
+        "x-help": {
+          "pt": "Uma máscara entra na região quando a nota dela passa desta fração da nota da melhor. Mais alto: regiões menores e mais seguras.",
+          "en": "A mask joins the region when its score is above this share of the best score. Higher: smaller, safer regions."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale a região que o SAM recortou; abaixo, entram também pixels parecidos com os exemplos fora dela.",
+          "en": "The least probability for a pixel to have a class. At 0.5 the region SAM cut is used; below it, pixels outside it that look like the examples join too."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/sam_matching_regions.py"
+}
