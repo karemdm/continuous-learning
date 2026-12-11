@@ -52,7 +52,7 @@ async function loadEvaluate(project, families) {
  * project has labeled images, "Keep some to measure" opens the dialog that keeps a share of them.
  * @param {Object} project - the project with its types.
  * @param {number} labeled - the images a person labeled.
- * @returns {HTMLElement} the state, centred in the content area.
+ * @returns {HTMLElement} the empty state, laid out as on every page.
  */
 function drawNoReference(project, labeled) {
   const boxes = isObjectType(project.type);
@@ -72,7 +72,7 @@ function drawNoReference(project, labeled) {
  * Draw the state of a project whose type has no version yet: there is nothing to measure, so it says so and links to
  * Models, where a version is made.
  * @param {Object} project - the project with its types.
- * @returns {HTMLElement} the state, centred in the content area.
+ * @returns {HTMLElement} the empty state, laid out as on every page.
  */
 function drawNoVersions(project) {
   return el(

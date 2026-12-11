@@ -190,7 +190,8 @@
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>
     <span class="dropzone-icon" aria-hidden="true">{{ icon("upload") }}</span>
-    <h2 id="data-empty-title" data-i18n="ui.data.empty.body">{{ t["ui.data.empty.body"] }}</h2>
+    <h2 id="data-empty-title" data-i18n="ui.data.empty.title">{{ t["ui.data.empty.title"] }}</h2>
+    <p data-i18n="ui.data.empty.body">{{ t["ui.data.empty.body"] }}</p>
     <div class="dropzone-actions">
       <div class="add-buttons">
         <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
@@ -306,8 +307,9 @@
   {#- the project has no classes or no images yet: one sentence and one link -#}
   <section class="empty" id="label-empty" hidden>
     <span class="empty-icon" aria-hidden="true">{{ icon("label") }}</span>
+    <h2 id="label-empty-title"></h2>
     <p class="prose" id="label-empty-text"></p>
-    <a class="btn btn-primary btn-lg" id="label-empty-link" href="#/projects"></a>
+    <a class="btn btn-primary" id="label-empty-link" href="#/projects"></a>
   </section>
 
   <div class="label-app" id="label-app" hidden>
