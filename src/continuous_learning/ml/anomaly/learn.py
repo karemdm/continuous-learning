@@ -420,6 +420,7 @@ def score_images(run: AnomalyRun) -> bool:
     if worker_op(*ask, inputs, run.folder, run.context, run.limits) is None:
         return False
     run.scores = read_scores(run.out, "image_scores.npy", "ids.json")
+    run.leave_one_out = read_scores(run.out, "normal_scores.npy", "normal_ids.json") or run.leave_one_out
     run.vectors.update(read_vectors(run.out, VECTORS_FILE, list(run.scores)))
     return True
 

@@ -18,7 +18,9 @@ Spec: ``component`` (timm ``model``, ``weights``, ``mean``, ``std``, ``interpola
   from the pool alone.
 - ``predict``: the pool is the bank and the images of the spec; each image of the spec is scored against
   all the others: ``out/anomaly/<image id>.npy`` (float16, the patch grid), ``out/image_scores.npy``,
-  ``out/vectors.npy`` (the L2-normalised mean of the last block's tokens), ``out/ids.json``.
+  ``out/vectors.npy`` (the L2-normalised mean of the last block's tokens), ``out/ids.json``. The Normal
+  images of the bank are scored in the same pool and replace ``normal_scores.npy`` and ``normal_ids.json``:
+  a score depends on the size of its pool, so the threshold is chosen from them.
 """
 
 import json
@@ -149,7 +151,9 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
         read, tokens, vectors = self.read(session, PREDICT_PHASE)
         names = [f"new:{image['id']}" for image in read]
         pool, groups = bank + tokens, bank_groups + names
-        found = _musc.pool_scores(pool, groups, self.share, list(range(len(bank), len(pool))))
+        scored = _musc.pool_scores(pool, groups, self.share)
+        found = scored[len(bank) :]
+        self.write_bank_scores(known, scored[: len(bank)])
         side = self.size // self.patch()
         scores = np.asarray([_musc.image_score(item) for item in found], dtype=np.float32)
         for image, heat in zip(read, found, strict=True):
@@ -168,6 +172,24 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
             "foreground_mask": False,
             "device": self.device,
         }
+
+    def write_bank_scores(self, known: Any, scores: list[np.ndarray]) -> None:
+        """Score the Normal images of the bank in the pool of this prediction, for the threshold.
+
+        The score of an image depends on the pool it is scored in (the more images, the nearer the closest
+        ones), so the threshold must come from Normal images scored in the same pool as the images to
+        suggest, not from the smaller pool of ``fit``. These files replace those of ``fit``.
+
+        Args:
+            known: the bank file (``ids``), or None without a bank.
+            scores: the patch scores of the bank images, in the pool of this prediction.
+        """
+        if known is None or len(scores) < 2:
+            return
+        values = np.asarray([_musc.image_score(item) for item in scores], np.float32)
+        np.save(self.out_dir / "normal_scores.npy", values)
+        names = [str(item) for item in known["ids"]]
+        (self.out_dir / "normal_ids.json").write_text(json.dumps(names), encoding="utf-8")
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: feature shape and norm, an outlier among copies scores higher.

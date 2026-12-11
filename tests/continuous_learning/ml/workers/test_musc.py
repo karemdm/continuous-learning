@@ -139,6 +139,29 @@ def test_predict_scores_a_pool_with_no_bank_and_with_one(python, tmp_path):
     assert lines[-1]["result"]["pool"] == 5
 
 
+def test_predict_rescores_the_bank_in_its_own_pool_for_the_threshold(python, tmp_path):
+    """The score of an image depends on the size of its pool: the Normal scores come from the predict pool."""
+    code, _ = run(python, tmp_path, spec("fit", {"images": images(tmp_path, 3)}))
+    assert code == 0
+    fit_scores = np.load(tmp_path / "out" / "normal_scores.npy")
+    assert fit_scores.shape == (3,)
+    pool = tmp_path / "pool"
+    pool.mkdir()
+    code, lines = run(
+        python,
+        pool,
+        spec("predict", {"images": images(pool, 5, start=10), "bank": str(tmp_path / "out" / "bank.npz")}),
+    )
+    assert code == 0, lines
+    scores = np.load(pool / "out" / "normal_scores.npy")
+    assert scores.shape == (3,) and json.loads((pool / "out" / "normal_ids.json").read_text()) == [
+        "i0",
+        "i1",
+        "i2",
+    ]
+    assert not np.allclose(scores, fit_scores)  # scored against 7 other images, not 2
+
+
 def test_predict_with_no_image_writes_empty_results(python, tmp_path):
     code, _ = run(python, tmp_path, spec("fit", {"images": []}))
     assert code == 0
