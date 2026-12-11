@@ -114,6 +114,7 @@ def test_the_managed_environment_lists_the_extras_of_its_state(client):
                 "int-sam21",
                 "sem-matching-gfsam",
                 "sem-matching-matcher",
+                "sem-matching-sansa",
             ],
         }
     ]
