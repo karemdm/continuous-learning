@@ -122,6 +122,20 @@ def test_the_in_tree_tips_is_three_vision_only_checkpoints_from_the_official_buc
         assert variant.weights.file.endswith("_vision.npz") and len(variant.weights.sha256) == 64
 
 
+def test_the_in_tree_sam2_and_sansa_are_the_checkpoints_of_the_sansa_family():
+    sam = Components().get("sam2")
+    assert sam.kind == "segmenter" and sam.extra == "sam" and sam.worker.name == "sansa_regions.py"
+    large = sam.variant("large")
+    assert (
+        large.model == "configs/sam2/sam2_hiera_l.yaml" and large.weights.repo == "facebook/sam2-hiera-large"
+    )
+    adapters = Components().get("sansa")
+    weights = adapters.variant("universal").weights
+    assert adapters.kind == "backbone" and weights.licence == "MIT" and weights.revision == ""
+    assert weights.url("https://hub.example") == weights.direct
+    assert weights.direct.startswith("https://github.com/ClaudiaCuttano/SANSA/releases/download/")
+
+
 def test_the_in_tree_seggpt_is_one_pinned_checkpoint_read_by_its_own_worker():
     component = load_component(SEGGPT)
     assert component.id == "seggpt" and component.extra == "seggpt" and "transformers" in component.requires

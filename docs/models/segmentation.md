@@ -107,11 +107,12 @@ Data.
 | `sem-matching-insid3` | Prototypes (the mean patch of each label) of the masks on frozen DINOv3 patches, in the style of INSID3; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-insid3/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16 (ungated timm copy) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | experimental | available |
 | `sem-matching-frost` | Each class against the rest by a von Mises-Fisher density ratio on frozen DINOv3 patches (debiased, whitened), smoothed with the colours of the image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-frost/README.md)) | Apache-2.0 code, DINOv3 License (custom) weights | DINOv3 ViT-S/16, ViT-L/16 (ungated timm copies) | slow / good | 448 (28x28 patches), 672; patch label = mask fraction | no | practical | available |
 | `sem-matching-gfsam` | GF-SAM style: a graph over the DINOv2 matches of a few of your masks picks the point prompts, SAM 2.1 cuts the region; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-gfsam/README.md)) | MIT code, Apache-2.0 weights | SAM 2.1 Hiera-S or Hiera-L with DINOv2 ViT-B/14 (the components) | no (requires a GPU) / good | 518 (37x37 patches) for DINOv2, 1024 for SAM; regions on a 256 x 256 grid | no | experimental | available |
+| `sem-matching-sansa` | SANSA: SAM 2 Large with small trained adapters reads the support images with their masks as the memory frames of a video and follows the same kind of region on the new image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-sansa/README.md)) | MIT code and adapters, Apache-2.0 SAM 2 | SAM 2 Hiera-L (`facebook/sam2-hiera-large`, 0.9 GB) + the universal adapters (105 MB) | no / good | 640 squashed, 1024 inside SAM 2 | no | experimental | available |
 | `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | practical | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | yes (`model.onnx` + `model.json`, the background plane first) | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
 at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
@@ -209,6 +210,39 @@ SAM 2.1 and DINOv2 ViT-B/14 components instead of SAM ViT-H and DINOv2 ViT-L, so
 paper. It needs a GPU: without one it is listed with "Requires a GPU" and the server refuses it
 (`family_device_not_supported`). Method and limits: the
 [card](../../src/continuous_learning/ml/families/sem-matching-gfsam/README.md).
+
+### The family `sem-matching-sansa` (available, experimental)
+
+A second in-context alternative, on SAM 2 instead of a painting network. SANSA (NeurIPS 2025) adds small adapters to
+the last two stages of the image encoder of SAM 2 Large so that its features carry what kind of region a pixel is,
+and then uses the video memory of SAM 2: each support image of a class becomes a memory frame with its mask, and a
+new image is segmented as the next frame. Nothing is trained here: the adapters are the released universal
+checkpoint. The artefact is the set of prompts (`prompts.npz`), `shots` images per class chosen as for SegGPT; each
+example is encoded once and its memory kept, so a new image costs one pass of the encoder and, per class, the memory
+attention and the mask decoder. The probability of a pixel is the sigmoid of the mask logits, written as
+`region_probs` on a 160 x 160 grid; the levels come from the validation images and the support images painted
+without themselves. The network is the `sam2` package with the SAM 2 (not 2.1) Large checkpoint the adapters were
+trained on (component `sam2`, Apache-2.0) and the adapters from the release of the SANSA repository (component
+`sansa`, MIT), both pinned by SHA-256; the extra is `sam`. It runs only on a CUDA GPU (the server refuses it
+without one with `family_requires_gpu`). Method and limits: the
+[card](../../src/continuous_learning/ml/families/sem-matching-sansa/README.md).
+
+Measured through the application on **synthetic images only**, so the numbers compare the families with each
+other and say nothing about natural images: 150 generated pictures of 384 x 288 pixels with two classes told
+apart by texture alone (stripes, dots; random colours) among flat distractor shapes; 10 images (21 regions)
+labelled to learn and 140 kept as reference; mIoU with its 95 % bootstrap interval as the version card shows it.
+
+| Family | Examples per class | mIoU (95 % interval) |
+|---|---|---|
+| `sem-memory-dense` (DINOv2 ViT-B/14) | all 10 images | 0.856 (0.841-0.871) |
+| `sem-matching-seggpt` | 4 | 0.696 (0.639-0.752) |
+| `sem-matching-sansa` | 1 (default) | 0.661 (0.608-0.715) |
+| `sem-matching-sansa` | 5 | 0.532 (0.468-0.595) |
+| `sem-matching-seggpt` | 1 (default) | 0.504 (0.446-0.560) |
+
+With one example SANSA is ahead of SegGPT; with more examples SegGPT gains and SANSA loses, probably because the memory
+of SAM 2 mixes examples whose colours differ. The dense head, which learns from every labelled image, is ahead
+of both on this data.
 
 ### The family `sem-matching-seggpt` (available)
 

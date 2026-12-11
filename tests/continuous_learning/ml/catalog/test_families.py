@@ -209,6 +209,7 @@ def test_list_get_and_requires():
         "sem-matching-gfsam",
         "sem-matching-insid3",
         "sem-matching-patchknn",
+        "sem-matching-sansa",
         "sem-matching-seggpt",
         "sem-memory-dense",
     ]
