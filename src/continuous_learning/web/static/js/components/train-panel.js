@@ -28,7 +28,8 @@ import { askConsent, createLearnPanel } from "./learn-panel.js";
 import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
-import { drawRunDetail } from "./run-detail.js";
+import { drawRunDetail } from "./run-detail.js";
+
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 const MAX_CHIPS = 12;  // more classes than this: the first 12 and "+N" with the rest in a popover
@@ -309,7 +310,8 @@ function fine(s) {
  * @returns {Object|null} a run of the feed.
  */
 function shownRun(s) {
-  const runs = s.feed.runs().filter((item) => item.kind !== "memory");  // a learning from examples has its own card
+  // a learning from examples has its own card; a training still in the queue has no run to draw yet
+  const runs = s.feed.runs().filter((item) => item.kind !== "memory" && item.state !== "queued");
   return runs.find((item) => item.job === s.watched) ?? runs.find((item) => item.state === "running") ?? null;
 }
 
@@ -408,17 +410,19 @@ function emptyRun(s) {
 
 /**
  * Say, next to the Train button, that a training goes on, how far it is and offer Cancel there (the card with the
- * curves is further down the page).
+ * curves is further down the page); while it waits in the queue, offer Remove from queue.
  * @param {Object} s - the state of the panel.
  * @param {Object|null} found - the run on show.
  */
 function paintWorking(s, found) {
   const running = found !== null && found.state === "running";
   s.working.hidden = !(running || (s.queued && found === null));
-  s.workingJob = running ? found.job : null;
-  s.workingCancel.hidden = !running;
+  s.workingJob = running ? found.job : s.watched;
+  s.workingCancel.hidden = s.workingJob === null;
+  s.workingCancel.disabled = s.stopping;
   if (!running) {
     s.workingText.textContent = t("ui.models.train.queued");
+    s.workingCancel.textContent = t(s.stopping ? "ui.models.run.removing" : "ui.models.run.remove_queue");
     return;
   }
   const history = found.history ?? [];
@@ -508,7 +512,7 @@ async function follow(s, job) {
   if (ended.state === "failed") {
     s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
   } else if (ended.state === "cancelled") {
-    showToast(t("ui.models.train.cancelled"), { kind: "info" });
+    showToast(t(ended.started ? "ui.models.train.cancelled" : "ui.models.train.removed"), { kind: "info" });
   } else if (ended.state === "done") {
     toastDone(s, ended);
   }

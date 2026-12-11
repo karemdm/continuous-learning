@@ -25,9 +25,9 @@ const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
-const STATE_TEXT = { running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
-const STATE_TONE = { running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
-const STATE_ICON = { running: "sparkle", done: "check", cancelled: "stop", failed: "warning" };
+const STATE_TEXT = { queued: "ui.models.state.queued", running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
+const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
+const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", cancelled: "stop", failed: "warning" };
 
 /**
  * Make the badge of a state (an icon and a word, never colour alone).

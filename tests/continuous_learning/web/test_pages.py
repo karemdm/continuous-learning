@@ -2387,6 +2387,34 @@ def test_a_run_row_says_its_measure_and_examples_in_words():
 
 
 @needs_node
+def test_a_queued_learning_is_named_without_a_number_and_keeps_the_feed_reading():
+    names = "runName, runReason, measureCell, examplesCell"
+    expression = (
+        "[runName({state: 'queued', seq: null}), runName({state: 'running', seq: 4}),"
+        " runReason({state: 'queued'}), measureCell({state: 'queued'}), examplesCell({state: 'queued'})]"
+    )
+    queued, running, reason, measure, examples = node_json(("components", "run-list.js"), names, expression)
+    assert queued == "ui.models.runs.queued_name" and running != queued
+    assert reason == "" and measure == "–" and examples == "–"
+    going = node_json(
+        ("components", "runs-feed.js"),
+        "isGoing",
+        "['queued', 'running', 'done', 'cancelled'].map((state) => isGoing({state}))",
+    )
+    assert going == [True, True, False, False]
+
+
+def test_a_queued_learning_can_be_removed_from_the_runs_and_the_train_card():
+    runs = read_static("js", "components", "run-list.js")
+    assert '["running", "queued"].includes(run.state)' in runs and "ui.models.run.remove_queue" in runs
+    assert 't("ui.models.runs.queued_note")' in runs
+    train = read_static("js", "components", "train-panel.js")
+    assert 'item.state !== "queued"' in train  # no run card for a training that has not started
+    assert "ui.models.run.remove_queue" in train and "ui.models.train.removed" in train
+    assert 'queued: "ui.models.state.queued"' in read_static("js", "components", "run-detail.js")
+
+
+@needs_node
 def test_a_version_names_the_suggestions_that_are_left():
     expression = (
         "[suggestedLevels({boxes: 50, likely: 0, uncertain: 46}),"

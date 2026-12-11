@@ -1,7 +1,7 @@
 /**
  * The learnings of a type (the first page of `GET .../runs`), kept fresh while one runs: the log of a run is
  * rewritten at every step and epoch, so reading the list once a second gives the live chart. The feed polls only while something runs or
- * while a screen asked to watch (a training was just queued and has no log yet); with nothing to wait for it stops.
+ * waits in the queue, or while a screen asked to watch (a training was just queued); with nothing to wait for it stops.
  * @module components/runs-feed
  */
 
@@ -9,6 +9,15 @@ import { api } from "../shell/api.js";
 import { pause } from "../shell/poll.js";
 
 const EVERY_MS = 1000;
+
+/**
+ * Tell whether a run is still going: running, or waiting in the queue.
+ * @param {Object} run - a run (`state`).
+ * @returns {boolean} true while the feed has to keep reading.
+ */
+export function isGoing(run) {
+  return run.state === "running" || run.state === "queued";
+}
 
 /**
  * Create the feed.
@@ -61,7 +70,7 @@ export function createRunsFeed({ base, signal }) {
     do {
       await refresh();
       await pause(EVERY_MS, signal);
-    } while (!signal.aborted && (watching > 0 || runs.some((run) => run.state === "running")));
+    } while (!signal.aborted && (watching > 0 || runs.some(isGoing)));
     looping = false;
   }
 
@@ -71,7 +80,7 @@ export function createRunsFeed({ base, signal }) {
     error: () => failure,
     refresh: async () => {
       await refresh();
-      if (runs.some((run) => run.state === "running")) {
+      if (runs.some(isGoing)) {
         loop();
       }
     },
