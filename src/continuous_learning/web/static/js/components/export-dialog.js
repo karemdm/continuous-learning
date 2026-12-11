@@ -138,6 +138,268 @@ function statesText(summary) {
 }
 
 /**
+ * Make a group of radio buttons.
+ * @param {string} name - the name of the group (also in the ids).
+ * @param {Array<Array>} items - `[value, text, hint, disabled]` for each button.
+ * @param {string} current - the value checked.
+ * @param {Function} onChange - called with the value chosen.
+ * @returns {HTMLElement[]} the labels with their buttons.
+ */
+function radios(name, items, current, onChange) {
+  return items.map(([value, text, hint, disabled]) => {
+    const input = el("input", { type: "radio", name, id: `export-${name}-${value}`, value, disabled });
+    input.checked = value === current;
+    input.addEventListener("change", () => onChange(value));
+    return el("label", { class: "check", for: input.id }, input, el("span", {}, text, hint !== undefined && hint !== null ? el("span", { class: "muted export-hint", text: hint }) : null));
+  });
+}
+
+/**
+ * Build the state of the dialog: the options, what is chosen and the fields.
+ * @param {Object} options - what to show (see `openExportDialog`).
+ * @returns {Object} the state.
+ */
+function createState(options) {
+  const { project, layout } = options;
+  const shapes = SHAPE_TYPES.has(project.type);
+  const boxes = BOX_TYPES.has(project.type) || shapes;  // an export in a format of annotation files
+  const kind = shapes ? "shapes" : "boxes";
+  const formats = shapes ? SHAPE_FORMATS : BOX_FORMATS;
+  const remembered = boxes ? readSetting(FORMAT_KEY, formats[0]) : readSetting(LAYOUT_KEY, "folders");
+  const s = { ...options, selected: options.selected ?? [], task: options.task ?? null, shapes, boxes, kind, formats, touched: false, warning: createFolderWarning() };
+  s.counts = s.task ? { total_images: s.task.images, labeled: s.task.labeled } : null;  // a project: read after the dialog is open
+  s.chosen = { scope: s.selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
+  if (boxes && !formats.includes(s.chosen.layout)) {
+    s.chosen.layout = formats[0];
+  }
+  s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
+  s.layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
+  s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
+  s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
+  s.masks = el("input", { type: "checkbox", id: "export-masks" });
+  s.masks.checked = readSetting(MASKS_KEY, "off") === "on";
+  s.reference = el("input", { type: "checkbox", id: "export-reference" });
+  s.layoutHelp = el("p", { class: "muted" });
+  s.layoutDetail = el("p", { class: "muted" });
+  s.switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
+  s.otherFormat = el("button", { type: "button", class: "btn btn-secondary btn-sm export-other", text: t("ui.export.format.other"), onclick: () => showFormats(s) });
+  s.switcher.append(...formats.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => chooseLayout(s, value) })));
+  return s;
+}
+
+/**
+ * Show the buttons of the formats ("Choose another format").
+ * @param {Object} s - the state of the dialog.
+ */
+function showFormats(s) {
+  s.switcher.hidden = false;
+  s.otherFormat.hidden = true;
+  s.switcher.querySelector("button").focus();
+}
+
+/**
+ * Draw the line of the layout or format chosen, the buttons of the formats and the title.
+ * @param {Object} s - the state of the dialog.
+ */
+function paintLayout(s) {
+  const { chosen, boxes } = s;
+  s.layoutHelp.textContent = t(boxes ? FORMAT_LINE[s.kind][chosen.layout] : s.layoutHelpText[chosen.layout]);
+  s.layoutDetail.textContent = boxes ? t(s.layoutHelpText[chosen.layout]) : "";
+  for (const button of s.switcher.children) {
+    button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
+    button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
+  }
+  const heading = document.querySelector("dialog[open] .dialog-title");
+  if (boxes && heading) {
+    heading.textContent = t(FORMAT_TITLE[chosen.layout]);
+  }
+}
+
+/**
+ * Choose a layout (a type of classes) or a format (boxes, polygons and masks).
+ * @param {Object} s - the state of the dialog.
+ * @param {string} value - the layout or format.
+ */
+function chooseLayout(s, value) {
+  s.chosen.layout = value;
+  paintLayout(s);
+}
+
+/**
+ * Choose the output of polygons and masks; a format that does not write it gives way to the first that does.
+ * @param {Object} s - the state of the dialog.
+ * @param {string} value - `instance` or `semantic`.
+ */
+function chooseOutput(s, value) {
+  s.chosen.output = value;
+  if (!OUTPUT_FORMATS[value].includes(s.chosen.layout)) {
+    s.chosen.layout = OUTPUT_FORMATS[value][0];
+  }
+  paintLayout(s);
+}
+
+/**
+ * Build the block of the layout: the output, the format line and its switcher (boxes, polygons and masks), or the
+ * radio buttons of the layouts (a type of classes).
+ * @param {Object} s - the state of the dialog.
+ * @returns {HTMLElement} the block.
+ */
+function layoutBlock(s) {
+  if (!s.boxes) {
+    const items = Object.keys(LAYOUT_TEXT).map((value) => [value, t(LAYOUT_TEXT[value])]);
+    return el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.export.layout.title") }), ...radios("layout", items, s.chosen.layout, (value) => chooseLayout(s, value)), s.layoutHelp);
+  }
+  const outputs = Object.keys(OUTPUT_FORMATS).map((value) => [value, t(OUTPUT_TEXT[value]), t(OUTPUT_HINT[value])]);
+  const outputBlock = s.shapes
+    ? el("fieldset", { class: "labeled-conflicts export-output" }, el("legend", { class: "field-label", text: t("ui.export.output.title") }), ...radios("output", outputs, s.chosen.output, (value) => chooseOutput(s, value)))
+    : null;
+  const written = el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), s.layoutDetail, el("p", { class: "muted", text: t(NEVER[s.kind]) }));
+  return el("div", { class: "form" }, outputBlock, s.layoutHelp, s.otherFormat, s.switcher, written);
+}
+
+/**
+ * Build the block of the scope: all images, the labelled ones or the selection, with their counts.
+ * @param {Object} s - the state of the dialog.
+ * @returns {HTMLElement} the block.
+ */
+function scopeBlock(s) {
+  const { counts, selected } = s;
+  const scopes = [["all", counts ? counts.total_images : null], ["labeled", counts ? counts.labeled : null], ["selected", selected.length]];
+  const items = scopes.map(([value, count]) => [value, t(SCOPE_TEXT[value]), value === "selected" && count === 0 ? t("ui.export.selected_none") : count === null ? "" : t("ui.export.images", { count, shown: formatNumber(count) }), value === "selected" && selected.length === 0]);
+  const states = s.boxes ? el("p", { class: "muted export-states", hidden: !counts?.status, text: counts?.status ? statesText(counts) : "" }) : null;
+  return el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.export.scope.title") }), ...radios("scope", items, s.chosen.scope, (value) => (s.chosen.scope = value)), states);
+}
+
+/**
+ * Build the body of the dialog.
+ * @param {Object} s - the state of the dialog.
+ * @returns {HTMLElement} the body.
+ */
+function bodyOf(s) {
+  const { boxes, kind, task, project } = s;
+  return el(
+    "div",
+    { class: "form" },
+    el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.folder, s.error),
+    el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
+    scopeBlock(s),
+    layoutBlock(s),
+    boxes && !s.shapes ? el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t("ui.export.reference") })) : null,
+    el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, s.masks, el("span", { text: t("ui.export.masks") })),
+    boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
+    boxes ? null : el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.export.never") })),
+  );
+}
+
+/**
+ * Keep what was chosen for the next export.
+ * @param {Object} s - the state of the dialog.
+ * @param {string} typed - the folder.
+ */
+function remember(s, typed) {
+  writeSetting(FOLDER_KEY, typed);
+  writeSetting(s.boxes ? FORMAT_KEY : LAYOUT_KEY, s.chosen.layout);
+  if (s.shapes) {
+    writeSetting(OUTPUT_KEY, s.chosen.output);
+  }
+  if (!s.boxes && offersMasks(s.project)) {
+    writeSetting(MASKS_KEY, s.masks.checked ? "on" : "off");
+  }
+}
+
+/**
+ * Ask the server to export.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused.
+ */
+async function start(s) {
+  const { error, folder, chosen, boxes, project } = s;
+  error.textContent = "";
+  error.removeAttribute("title");
+  folder.removeAttribute("aria-invalid");
+  const typed = folder.value.trim();
+  if (isBlankPath(typed)) {
+    touch(s);
+    folder.focus();
+    return false;
+  }
+  try {
+    const job = await api(`/api/projects/${project.id}/export`, {
+      method: "POST",
+      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked }),
+      quiet: true,
+    });
+    remember(s, typed);
+    window.setTimeout(() => s.onStarted(job), 0);
+    return undefined;
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    error.title = errorText(failure);
+    s.warning.note(failure, typed);
+    folder.setAttribute("aria-invalid", "true");
+    folder.focus();
+    return false;
+  }
+}
+
+/**
+ * Show the empty-path message once the field was touched; the start button stays enabled.
+ * @param {Object} s - the state of the dialog.
+ */
+function check(s) {
+  const blank = isBlankPath(s.folder.value);
+  s.error.textContent = blank && s.touched ? t("ui.export.folder.empty") : "";
+  if (blank && s.touched) {
+    s.folder.setAttribute("aria-invalid", "true");
+  } else {
+    s.folder.removeAttribute("aria-invalid");
+  }
+}
+
+/**
+ * Note that the person touched the field and check it.
+ * @param {Object} s - the state of the dialog.
+ */
+function touch(s) {
+  s.touched = true;
+  check(s);
+}
+
+/**
+ * Enter in the field starts the export.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onFolderKey(event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
+  }
+}
+
+/**
+ * Write the counts of the project into the options once they arrive (the dialog opens at once).
+ * @param {HTMLDialogElement} element - the dialog.
+ * @param {Object} summary - the label summary of the type.
+ */
+function fillCounts(element, summary) {
+  for (const [value, count] of [["all", summary.total_images], ["labeled", summary.labeled]]) {
+    const hint = element.querySelector(`label[for="export-scope-${value}"] .export-hint`);
+    if (hint) {
+      hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) });
+    }
+  }
+  const states = element.querySelector(".export-states");
+  if (states && summary.status) {
+    states.textContent = statesText(summary);
+    states.hidden = false;
+  }
+}
+
+/**
  * Open the dialog.
  * @param {Object} options - what to show.
  * @param {{id: string, name: string, type: string}} options.project - the project to export and the annotation type worked on.
@@ -146,224 +408,19 @@ function statesText(summary) {
  * @param {string[]} [options.selected] - ids of the images selected in the grid (the third scope needs some).
  * @param {Function} options.onStarted - called with the queued job after the dialog closed.
  */
-export function openExportDialog({ project, layout, selected = [], task = null, onStarted }) {
-  const counts = task ? { total_images: task.images, labeled: task.labeled } : null;  // a project: read after the dialog is open
-  const scopes = [
-    ["all", counts ? counts.total_images : null],
-    ["labeled", counts ? counts.labeled : null],
-    ["selected", selected.length],
-  ];
-  const shapes = SHAPE_TYPES.has(project.type);
-  const boxes = BOX_TYPES.has(project.type) || shapes;  // an export in a format of annotation files
-  const kind = shapes ? "shapes" : "boxes";
-  const formats = shapes ? SHAPE_FORMATS : BOX_FORMATS;
-  const remembered = boxes ? readSetting(FORMAT_KEY, formats[0]) : readSetting(LAYOUT_KEY, "folders");
-  const chosen = { scope: selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
-  if (boxes && !formats.includes(chosen.layout)) {
-    chosen.layout = formats[0];
+export function openExportDialog(options) {
+  const s = createState(options);
+  const body = bodyOf(s);
+  paintLayout(s);
+  s.folder.addEventListener("keydown", onFolderKey);
+  const title = s.boxes ? t(FORMAT_TITLE[s.chosen.layout]) : s.task ? t("ui.export.title_task") : t("ui.export.title");
+  const dialog = openDialog({ title, body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });
+  if (!s.task) {
+    const { project } = s;
+    // without the counts the options stay as they are
+    api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }).then((summary) => fillCounts(dialog.element, summary), () => undefined);
   }
-  chosen.output = shapes ? startOutput(chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
-  const layoutText = LAYOUT_TEXT;
-  const layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
-  const radios = (name, items, current, onChange) =>
-    items.map(([value, text, hint, disabled]) => {
-      const input = el("input", { type: "radio", name, id: `export-${name}-${value}`, value, disabled });
-      input.checked = value === current;
-      input.addEventListener("change", () => onChange(value));
-      return el("label", { class: "check", for: input.id }, input, el("span", {}, text, hint !== undefined && hint !== null ? el("span", { class: "muted export-hint", text: hint }) : null));
-    });
-  const folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
-  const error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
-  const masks = el("input", { type: "checkbox", id: "export-masks" });
-  masks.checked = readSetting(MASKS_KEY, "off") === "on";
-  const reference = el("input", { type: "checkbox", id: "export-reference" });
-  const layoutHelp = el("p", { class: "muted" });
-  const layoutDetail = el("p", { class: "muted" });
-  const switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
-  const otherFormat = el("button", { type: "button", class: "btn btn-secondary btn-sm export-other", text: t("ui.export.format.other"), onclick: () => {
-    switcher.hidden = false;
-    otherFormat.hidden = true;
-    switcher.querySelector("button").focus();
-  } });
-  const paintLayout = () => {
-    layoutHelp.textContent = t(boxes ? FORMAT_LINE[kind][chosen.layout] : layoutHelpText[chosen.layout]);
-    layoutDetail.textContent = boxes ? t(layoutHelpText[chosen.layout]) : "";
-    for (const button of switcher.children) {
-      button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
-      button.hidden = shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
-    }
-    const heading = document.querySelector("dialog[open] .dialog-title");
-    if (boxes && heading) {
-      heading.textContent = t(FORMAT_TITLE[chosen.layout]);
-    }
-  };
-  switcher.append(...formats.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => {
-    chosen.layout = value;
-    paintLayout();
-  } })));
-  const outputBlock = shapes
-    ? el(
-        "fieldset",
-        { class: "labeled-conflicts export-output" },
-        el("legend", { class: "field-label", text: t("ui.export.output.title") }),
-        ...radios(
-          "output",
-          Object.keys(OUTPUT_FORMATS).map((value) => [value, t(OUTPUT_TEXT[value]), t(OUTPUT_HINT[value])]),
-          chosen.output,
-          (value) => {
-            chosen.output = value;
-            if (!OUTPUT_FORMATS[value].includes(chosen.layout)) {
-              chosen.layout = OUTPUT_FORMATS[value][0];
-            }
-            paintLayout();
-          },
-        ),
-      )
-    : null;
-  const layoutBlock = boxes
-    ? el(
-        "div",
-        { class: "form" },
-        outputBlock,
-        layoutHelp,
-        otherFormat,
-        switcher,
-        el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), layoutDetail, el("p", { class: "muted", text: t(NEVER[kind]) })),
-      )
-    : el(
-        "fieldset",
-        { class: "labeled-conflicts" },
-        el("legend", { class: "field-label", text: t("ui.export.layout.title") }),
-        ...radios(
-          "layout",
-          Object.keys(layoutText).map((value) => [value, t(layoutText[value])]),
-          chosen.layout,
-          (value) => {
-            chosen.layout = value;
-            paintLayout();
-          },
-        ),
-        layoutHelp,
-      );
-  const body = el(
-    "div",
-    { class: "form" },
-    el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), folder, error),
-    el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
-    el(
-      "fieldset",
-      { class: "labeled-conflicts" },
-      el("legend", { class: "field-label", text: t("ui.export.scope.title") }),
-      ...radios(
-        "scope",
-        scopes.map(([value, count]) => [value, t(SCOPE_TEXT[value]), value === "selected" && count === 0 ? t("ui.export.selected_none") : count === null ? "" : t("ui.export.images", { count, shown: formatNumber(count) }), value === "selected" && selected.length === 0]),
-        chosen.scope,
-        (value) => {
-          chosen.scope = value;
-        },
-      ),
-      boxes ? el("p", { class: "muted export-states", hidden: !counts?.status, text: counts?.status ? statesText(counts) : "" }) : null,
-    ),
-    layoutBlock,
-    boxes && !shapes ? el("label", { class: "check", for: "export-reference" }, reference, el("span", { text: t("ui.export.reference") })) : null,
-    el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, masks, el("span", { text: t("ui.export.masks") })),
-    boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
-    boxes ? null : el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.export.never") })),
-  );
-  paintLayout();
-
-  const warning = createFolderWarning();
-  let touched = false;
-
-  /**
-   * Ask the server to export.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused.
-   */
-  async function start() {
-    error.textContent = "";
-    error.removeAttribute("title");
-    folder.removeAttribute("aria-invalid");
-    const typed = folder.value.trim();
-    if (isBlankPath(typed)) {
-      touched = true;
-      check();
-      folder.focus();
-      return false;
-    }
-    try {
-      const job = await api(`/api/projects/${project.id}/export`, {
-        method: "POST",
-        body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && masks.checked, ids: selected, confirmed: warning.confirmed(typed), type: project.type, task: task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !shapes && reference.checked }),
-        quiet: true,
-      });
-      writeSetting(FOLDER_KEY, typed);
-      writeSetting(boxes ? FORMAT_KEY : LAYOUT_KEY, chosen.layout);
-      if (shapes) {
-        writeSetting(OUTPUT_KEY, chosen.output);
-      }
-      if (!boxes && offersMasks(project)) {
-        writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
-      }
-      window.setTimeout(() => onStarted(job), 0);
-      return undefined;
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      error.title = errorText(failure);
-      warning.note(failure, typed);
-      folder.setAttribute("aria-invalid", "true");
-      folder.focus();
-      return false;
-    }
-  }
-
-  folder.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
-    }
-  });
-  const dialog = openDialog({ title: boxes ? t(FORMAT_TITLE[chosen.layout]) : task ? t("ui.export.title_task") : t("ui.export.title"), body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
-
-  if (!task) {
-    // the dialog opens at once; the counts of the options arrive a moment later
-    api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }).then((summary) => {
-      for (const [value, count] of [["all", summary.total_images], ["labeled", summary.labeled]]) {
-        const hint = dialog.element.querySelector(`label[for="export-scope-${value}"] .export-hint`);
-        if (hint) {
-          hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) });
-        }
-      }
-      const states = dialog.element.querySelector(".export-states");
-      if (states && summary.status) {
-        states.textContent = statesText(summary);
-        states.hidden = false;
-      }
-    }, () => undefined);  // without the counts the options stay as they are
-  }
-
-  /**
-   * Show the empty-path message once the field was touched; the start button stays enabled.
-   */
-  function check() {
-    const blank = isBlankPath(folder.value);
-    error.textContent = blank && touched ? t("ui.export.folder.empty") : "";
-    if (blank && touched) {
-      folder.setAttribute("aria-invalid", "true");
-    } else {
-      folder.removeAttribute("aria-invalid");
-    }
-  }
-  folder.addEventListener("input", () => {
-    touched = true;
-    check();
-  });
-  folder.addEventListener("blur", () => {
-    touched = true;
-    check();
-  });
-  check();
+  s.folder.addEventListener("input", () => touch(s));
+  s.folder.addEventListener("blur", () => touch(s));
+  check(s);
 }

@@ -3043,7 +3043,7 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_b
     assert "watchFields" in dialogs and "nameProblem" in dialogs and "descriptionProblem" in dialogs
     export = read_static("js", "components", "export-dialog.js")
     assert (
-        "isBlankPath(folder.value)" in export and "disabled = blank" not in export
+        "isBlankPath(s.folder.value)" in export and "disabled = blank" not in export
     )  # the Start button stays enabled
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
@@ -3863,7 +3863,7 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
     dialog = read_static("js", "components", "export-dialog.js")
     assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog
     assert "export function startOutput(" in dialog and "output: chosen.output" in dialog
-    assert "button.hidden = shapes && !OUTPUT_FORMATS[chosen.output]" in dialog
+    assert "button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output]" in dialog
     for lang in ("en", "pt"):
         words = texts(lang)
         for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):
@@ -4454,7 +4454,7 @@ def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports
     assert "const masksRow2 = offersMasks(s.project) ?" in labeled
     export = read_static("js", "components", "export-dialog.js")
     assert "hidden: boxes || !offersMasks(project)" in export
-    assert "masks: !boxes && offersMasks(project) && masks.checked" in export
+    assert "masks: !boxes && offersMasks(project) && s.masks.checked" in export
 
 
 def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
