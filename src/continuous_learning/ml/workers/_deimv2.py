@@ -9,8 +9,8 @@ loop, the optimiser, the prediction, the weights files and the export of ``_rfde
 changes:
 
 - the network and its pretrained weights: the tensors of the ``model.safetensors`` of the authors are
-  copied by name wherever their shape fits (the class heads, whose shape depends on the number of classes, start from
-  the initial values of the authors);
+  copied by name wherever their shape fits (the class heads, whose shape depends on the number of classes,
+  start from the initial values of the authors);
 - the loss: ``DEIMCriterion`` (matching-aware focal loss, L1 and generalised IoU on the boxes, the
   fine-grained localisation and self-distillation terms, as D-FINE) over the outputs of the network and of
   its denoising queries;
