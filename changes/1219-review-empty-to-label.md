@@ -1,0 +1,1 @@
+- When every suggestion is reviewed and images still wait to be labelled, Label offers "Show To label", not "Include images kept to measure" (#1219).
