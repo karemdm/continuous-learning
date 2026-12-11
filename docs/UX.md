@@ -1483,7 +1483,8 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 `projects.css`, `label*.css` and `data.css`). Every one has a visible focus (5.5), and nothing relies on colour alone.
 
 - **Button.** Primary (`.btn-primary`: the brand fill, one per region), secondary (`.btn-secondary`: surface with a 3:1
-  border), ghost (`.btn-tertiary`, `.btn-ghost`: transparent, for toolbars, row actions and icon buttons), danger
+  border), ghost (`.btn-tertiary`, `.btn-ghost`: transparent, for toolbars, row actions and icon buttons; a text action in
+  the page or in a dialog body is a small secondary, and one that opens another page is a link, so neither reads as a label), danger
   (`.btn-danger`, in a confirmation; elsewhere `.btn-danger-outline`) and link (`.btn-link`). Sizes: `.btn-sm` 28,
   default 32, `.btn-lg` 36 px. Weight 500, radius 4, a 16 px icon with a 6 px gap. Disabled is flat and grey and the
   reason is written beside it (`aria-describedby`).

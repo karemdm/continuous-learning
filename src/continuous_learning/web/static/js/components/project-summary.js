@@ -400,7 +400,7 @@ function drawClasses(host, { classes, counts }) {
       { class: "section-head" },
       el("h2", { class: "section-title", text: t("ui.project.classes.title") }),
       el("span", { class: "count", text: formatNumber(classes.length) }),
-      el("a", { class: "btn btn-ghost btn-sm section-head-end", href: sectionHref("settings") }, t("ui.project.manage_classes")),
+      el("a", { class: "btn btn-link section-head-end", href: sectionHref("settings") }, t("ui.project.manage_classes")),
     ),
     classes.length === 0
       ? el("p", { class: "muted", text: t("ui.project.classes.empty_overview") })

@@ -184,12 +184,12 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
 
   const showNew =
     counts.added > 0
-      ? el("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: onShowNew, text: t("ui.data.report.show_new") })
+      ? el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: onShowNew, text: t("ui.data.report.show_new") })
       : null;
   const seeRefused = refused
     ? el("button", {
         type: "button",
-        class: "btn btn-ghost btn-sm",
+        class: "btn btn-secondary btn-sm",
         text: t("ui.data.report.see_refused"),
         onclick: () => {
           refused.open = true;

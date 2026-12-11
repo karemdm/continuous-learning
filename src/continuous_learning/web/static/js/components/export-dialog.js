@@ -180,7 +180,7 @@ export function openExportDialog({ project, layout, selected = [], task = null, 
   const layoutHelp = el("p", { class: "muted" });
   const layoutDetail = el("p", { class: "muted" });
   const switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
-  const otherFormat = el("button", { type: "button", class: "btn btn-ghost btn-sm export-other", text: t("ui.export.format.other"), onclick: () => {
+  const otherFormat = el("button", { type: "button", class: "btn btn-secondary btn-sm export-other", text: t("ui.export.format.other"), onclick: () => {
     switcher.hidden = false;
     otherFormat.hidden = true;
     switcher.querySelector("button").focus();
