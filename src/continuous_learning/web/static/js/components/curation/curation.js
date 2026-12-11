@@ -1,0 +1,313 @@
+/**
+ * The Curation tab of Data: findings about the images (leaks, duplicates, possible mislabels, health), diverse
+ * picks and the excluded images, each a tile that opens its panel, with a scope (all tasks or one), a selection,
+ * the actions on it and the grid of the selected images. The map of the similarity comes in its own module.
+ * Everything is a finding for a person to act on: nothing here changes an image by itself.
+ * @module components/curation/curation
+ */
+
+import { ApiError, api } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
+import { createImageGrid } from "../image-grid.js";
+import { createActionBar, excludeNow, restoreNow } from "./curation-actions.js";
+import { readCuration, readPicks, readSelection, startHealth } from "./curation-api.js";
+import { drawGroups } from "./curation-groups.js";
+import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
+import { SELECTION_GRID_MAX, createState, HEALTH_ISSUES } from "./curation-state.js";
+import { checkHelp, checkLabel } from "./curation-text.js";
+import { drawTiles } from "./curation-tiles.js";
+
+const LIMIT_DEBOUNCE_MS = 350;
+
+/**
+ * Create the tab.
+ * @param {Object} options - what the tab works on.
+ * @param {{id: string, type: string}} options.project - the project and its annotation type.
+ * @param {Array<{id: string, name: string, color: string}>} options.classes - its classes.
+ * @param {Function} options.getTasks - gives the tasks of the project (`{id, name}`).
+ * @param {Function} options.getTotal - gives how many images the project has (the share of each tile).
+ * @param {AbortSignal} options.signal - aborting it stops the loading.
+ * @returns {{element: HTMLElement, show: Function, reload: Function, repaint: Function}} the tab: its element, `show(on)`
+ *   (shown or hidden; the first time it reads the findings), `reload()` and `repaint()` (texts again).
+ */
+export function createCuration(options) {
+  const s = createState(options);
+  buildParts(s);
+  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined });
+  s.gridHost.append(s.grid.element);
+  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s) });
+  s.barHost.append(s.bar.element);
+  return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
+}
+
+/**
+ * Build the empty parts of the tab.
+ * @param {Object} s - the state of the tab.
+ */
+function buildParts(s) {
+  s.scopeSelect = el("select", { id: "cur-scope", class: "input", "aria-label": t("ui.curation.scope") });
+  s.scopeSelect.addEventListener("change", () => setScope(s));
+  s.scopeLabel = el("label", { class: "cur-scope", for: "cur-scope" }, el("span", { text: t("ui.curation.scope") }), s.scopeSelect);
+  s.tilesRow = el("div", { class: "cur-tiles", role: "group", "aria-label": t("ui.curation.checks") });
+  s.panel = el("section", { class: "cur-panel", "aria-live": "polite" });
+  s.summaryLine = el("p", { class: "cur-summary", role: "status" });
+  s.barHost = el("div", { class: "cur-bar-host" });
+  s.gridHost = el("div", { class: "cur-grid" });
+  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.panel, s.summaryLine, s.barHost, s.gridHost);
+}
+
+/**
+ * Show or hide the tab; the first time it is shown the findings are read.
+ * @param {Object} s - the state of the tab.
+ * @param {boolean} on - whether the tab is the one shown.
+ */
+function show(s, on) {
+  s.visible = on;
+  s.element.hidden = !on;
+  if (on && !s.loaded) {
+    s.loaded = true;
+    reload(s);
+  }
+}
+
+/**
+ * Read every part again and draw.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function reload(s) {
+  s.generation += 1;
+  const mine = s.generation;
+  const parts = await readCuration(s.project.id, s.project.type, s.limits);
+  if (mine !== s.generation) {
+    return;
+  }
+  s.parts = parts;
+  await refreshSelection(s);
+  paint(s);
+}
+
+/**
+ * Draw the whole tab.
+ * @param {Object} s - the state of the tab.
+ */
+function paint(s) {
+  paintScope(s);
+  drawTiles(s, s.tilesRow, (check) => setCheck(s, check));
+  paintPanel(s);
+  paintSummary(s);
+  paintBar(s);
+}
+
+/**
+ * Fill the scope select with all tasks and each task, keeping the choice.
+ * @param {Object} s - the state of the tab.
+ */
+function paintScope(s) {
+  const tasks = s.getTasks();
+  const options = [el("option", { value: "", text: t("ui.curation.scope_all") }), ...tasks.map((task) => el("option", { value: String(task.id), text: task.name }))];
+  s.scopeSelect.replaceChildren(...options);
+  s.scopeSelect.value = s.task === null ? "" : String(s.task);
+  s.scopeLabel.querySelector("span").textContent = t("ui.curation.scope");
+}
+
+/**
+ * Take the scope chosen in the select.
+ * @param {Object} s - the state of the tab.
+ */
+function setScope(s) {
+  s.task = s.scopeSelect.value === "" ? null : Number(s.scopeSelect.value);
+  s.picks = null;
+  paint(s);
+}
+
+/**
+ * Make a check the active one.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the check.
+ */
+function setCheck(s, check) {
+  s.check = check;
+  paint(s);
+}
+
+/**
+ * Draw the panel of the active check.
+ * @param {Object} s - the state of the tab.
+ */
+function paintPanel(s) {
+  const act = {
+    select: (ids) => select(s, ids),
+    excludeRest: (ids) => excludeNow(s, ids, "duplicate", () => reload(s)),
+    restore: (ids) => restoreNow(s, ids, () => reload(s)),
+    runHealth: () => runHealth(s),
+    setLimit: (name, value) => setLimit(s, name, value),
+    pick: (count) => pick(s, count),
+  };
+  const body = bodyOf(s, act);
+  s.panel.replaceChildren(el("h3", { class: "cur-panel-title", text: checkLabel(s.check) }), el("p", { class: "muted", text: checkHelp(s.check) }), body);
+}
+
+/**
+ * Draw the body of the panel for the active check.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} act - the actions of the tab.
+ * @returns {HTMLElement} the body.
+ */
+function bodyOf(s, act) {
+  if (s.check === "leaks" || s.check === "duplicates" || s.check === "similar") {
+    return drawGroups(s, s.check, act);
+  }
+  if (s.check === "mislabels") {
+    return drawMislabels(s, act);
+  }
+  if (s.check === "picks") {
+    return drawPicks(s, act);
+  }
+  if (s.check === "excluded") {
+    return drawExcluded(s, act);
+  }
+  return HEALTH_ISSUES[s.check] ? drawHealth(s, s.check, act) : el("p");
+}
+
+/**
+ * Make some images the selection and show them.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<void>} resolves when the grid is loading them.
+ */
+async function select(s, ids) {
+  s.ids = ids;
+  await refreshSelection(s);
+  paintSummary(s);
+  paintBar(s);
+}
+
+/**
+ * Read what the selection holds and show its images in the grid.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when read.
+ */
+async function refreshSelection(s) {
+  if (s.ids.length === 0) {
+    s.summary = null;
+    s.gridHost.hidden = true;
+    return;
+  }
+  try {
+    const answer = await readSelection(s.project.id, s.project.type, s.ids);
+    s.ids = answer.ids;
+    s.summary = answer.summary;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    s.summary = null;
+  }
+  s.gridHost.hidden = s.ids.length === 0;
+  if (s.ids.length > 0) {
+    s.grid.setScope({ type: s.project.type, ids: s.ids.slice(0, SELECTION_GRID_MAX).join(",") });
+    s.grid.reload();
+  }
+}
+
+/**
+ * Write the line that says what is selected.
+ * @param {Object} s - the state of the tab.
+ */
+function paintSummary(s) {
+  const summary = s.summary;
+  if (summary === null || summary.count === 0) {
+    s.summaryLine.textContent = t("ui.curation.nothing_selected");
+    return;
+  }
+  s.summaryLine.textContent = t("ui.curation.selected_summary", { count: formatNumber(summary.count), taught: summary.taught, measure: summary.measure, unlabeled: summary.unlabeled, classes: summary.classes });
+}
+
+/**
+ * Draw the action bar for what is selected.
+ * @param {Object} s - the state of the tab.
+ */
+function paintBar(s) {
+  s.bar?.paint();
+}
+
+/**
+ * Give the images the actions touch: the ones ticked in the grid, else the whole selection.
+ * @param {Object} s - the state of the tab.
+ * @returns {string[]} the ids.
+ */
+function actionIds(s) {
+  const ticked = s.grid.selectedIds();
+  return ticked.length > 0 ? ticked : s.ids;
+}
+
+/**
+ * Queue the health job and read the findings when it ends.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when queued.
+ */
+async function runHealth(s) {
+  try {
+    const job = await startHealth(s.project.id);
+    showToast(t("ui.curation.health_started"), { kind: "ok" });
+    await waitFor(job.id);
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(t("ui.error.network"), { kind: "error" });
+    return;
+  }
+  reload(s);
+}
+
+/**
+ * Wait until a job ends (polling its state).
+ * @param {string} jobId - the job.
+ * @returns {Promise<void>} resolves when it is done, failed or cancelled.
+ */
+async function waitFor(jobId) {
+  for (let tries = 0; tries < 600; tries += 1) {
+    const job = await api(`/api/jobs/${jobId}`, { quiet: true });
+    if (["done", "failed", "cancelled"].includes(job.state)) {
+      return;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+  }
+}
+
+/**
+ * Change a health threshold and read the findings again after a pause.
+ * @param {Object} s - the state of the tab.
+ * @param {string} name - the threshold.
+ * @param {number} value - its new value.
+ */
+function setLimit(s, name, value) {
+  s.limits[name] = value;
+  window.clearTimeout(s.limitTimer);
+  s.limitTimer = window.setTimeout(() => reload(s), LIMIT_DEBOUNCE_MS);
+}
+
+/**
+ * Pick diverse images to label next.
+ * @param {Object} s - the state of the tab.
+ * @param {number} count - how many.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function pick(s, count) {
+  s.pickCount = count;
+  try {
+    s.picks = await readPicks(s.project.id, s.project.type, count, s.task);
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(t("ui.error.network"), { kind: "error" });
+    return;
+  }
+  paint(s);
+}

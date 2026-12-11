@@ -128,6 +128,7 @@ def start_health(project_id: str, images: ImagesDep, scheduler: SchedulerDep) ->
 def curation_health(
     project_id: str,
     images: ImagesDep,
+    tasks: TasksDep,
     min_side: Annotated[int, Query(ge=1, le=100_000)] = Thresholds.min_side,
     max_aspect: Annotated[float, Query(ge=1, le=1000)] = Thresholds.max_aspect,
     min_contrast: Annotated[float, Query(ge=0, le=1)] = Thresholds.min_contrast,
@@ -140,6 +141,7 @@ def curation_health(
     Args:
         project_id: the project id.
         images: the image store.
+        tasks: the task store (each image says its task).
         min_side: a short side below this many pixels is ``tiny``.
         max_aspect: a long side over short side above this is ``odd_shape``.
         min_contrast: a contrast below this is ``uniform``.
@@ -152,7 +154,7 @@ def curation_health(
         ``ml/curation/health_report.py``); 404 ``project_not_found``.
     """
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
-    return build_health(images, project_id, limits)
+    return build_health(images, tasks, project_id, limits)
 
 
 @router.get("/projects/{project_id}/curation/picks")

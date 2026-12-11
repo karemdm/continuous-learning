@@ -1,0 +1,76 @@
+/**
+ * The group cards of Curation (leaks, duplicates and similar images): a few thumbnails with their role, and the
+ * buttons that select the group or exclude all but one image of it.
+ * @module components/curation/curation-groups
+ */
+
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { roleLabel } from "./curation-text.js";
+import { groupsInScope } from "./curation-state.js";
+
+const SHOWN = 6;  // thumbnails on a card
+
+/**
+ * Draw one thumbnail with its role chip and, on the first image of a group, the mark "kept".
+ * @param {{id: string, name: string, role: string, image_state: string}} image - the image of a group.
+ * @param {boolean} kept - whether it is the image kept when the others are excluded.
+ * @returns {HTMLElement} the figure.
+ */
+function thumbnail(image, kept) {
+  return el(
+    "figure",
+    { class: `cur-thumb${image.image_state === "excluded" ? " is-excluded" : ""}` },
+    el("img", { src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async" }),
+    el("figcaption", {}, el("span", { class: `cur-chip cur-role-${image.role}`, text: roleLabel(image.role) }), kept ? el("span", { class: "cur-chip cur-kept", text: t("ui.curation.kept") }) : null),
+    el("span", { class: "cur-thumb-name", text: image.name }),
+  );
+}
+
+/**
+ * Draw one group card.
+ * @param {Object} group - a group of the findings (`id`, `images`).
+ * @param {string} check - `leaks`, `duplicates` or `similar`.
+ * @param {Object} act - the actions: `select(ids)` and `excludeRest(ids)`.
+ * @returns {HTMLElement} the card.
+ */
+function groupCard(group, check, act) {
+  const active = group.images.filter((image) => image.image_state === "active");
+  const ids = group.images.map((image) => image.id);
+  const sentence = check === "leaks" ? t("ui.curation.leak_sentence", { taught: group.taught.length, measure: group.measure.length }) : t("ui.curation.group_size", { count: group.images.length });
+  return el(
+    "article",
+    { class: "cur-group", "data-group": group.id },
+    el("p", { class: "cur-group-head", text: sentence }),
+    el("div", { class: "cur-thumbs" }, ...group.images.slice(0, SHOWN).map((image, index) => thumbnail(image, index === 0))),
+    group.images.length > SHOWN ? el("p", { class: "muted", text: t("ui.curation.and_more", { count: group.images.length - SHOWN }) }) : null,
+    el(
+      "div",
+      { class: "cur-group-actions" },
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.select_group"), onclick: () => act.select(ids) }),
+      check === "similar" ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.exclude_rest"), disabled: active.length < 2, onclick: () => act.excludeRest(active.slice(1).map((image) => image.id)) }),
+    ),
+  );
+}
+
+/**
+ * Draw the cards of a check of groups.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - `leaks`, `duplicates` or `similar`.
+ * @param {Object} act - the actions of the tab.
+ * @returns {HTMLElement} the list, or a sentence when there is nothing.
+ */
+export function drawGroups(s, check, act) {
+  const { findings } = s.parts;
+  if (findings === null || !findings.ready) {
+    return el("p", { class: "muted", text: t("ui.curation.not_embedded") });
+  }
+  if (check === "similar" && !findings.similar_ready) {
+    return el("p", { class: "muted", text: t("ui.curation.similar_not_ready") });
+  }
+  const groups = groupsInScope(findings[check], s.task);
+  if (groups.length === 0) {
+    return el("p", { class: "muted", text: t("ui.curation.none_found") });
+  }
+  return el("div", { class: "cur-groups" }, ...groups.map((group) => groupCard(group, check, act)));
+}

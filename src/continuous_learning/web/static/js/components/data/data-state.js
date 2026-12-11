@@ -74,7 +74,7 @@ export function createState({ root, project, signal }) {
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
     nameText: "",  // what the file name search applies ("" is no search)
-    tab: readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images",
+    tab: ["tasks", "curation"].includes(readSetting(TAB_KEY, "images")) ? readSetting(TAB_KEY, "images") : "images",
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
     tasks: [],

@@ -209,7 +209,10 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     assert "data-import-menu" in page and "data-export-menu" in page
     assert page.count('data-import="files"') == 1 and page.count('data-import="folder"') == 1
     # the two tabs, Tasks and Images, and the checkbox for masks is no longer on the page
-    assert re.findall(r'data-tab="(\w+)"', page) == ["tasks", "images"] and 'id="upload-masks"' not in page
+    assert (
+        re.findall(r'data-tab="(\w+)"', page) == ["tasks", "images", "curation"]
+        and 'id="upload-masks"' not in page
+    )
     markers = (
         'id="data-empty"',
         'id="data-library"',

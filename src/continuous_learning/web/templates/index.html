@@ -186,7 +186,11 @@
     <button type="button" class="tab" role="tab" id="data-tab-images" aria-controls="data-library" aria-selected="true" data-tab="images">
       <span data-i18n="ui.data.tab_images">{{ t["ui.data.tab_images"] }}</span> <span class="count" id="data-tab-images-count"></span>
     </button>
+    <button type="button" class="tab" role="tab" id="data-tab-curation" aria-controls="data-curation" aria-selected="false" data-tab="curation">
+      <span data-i18n="ui.curation.tab">{{ t["ui.curation.tab"] }}</span>
+    </button>
   </div>
+  <div id="data-curation" role="tabpanel" aria-labelledby="data-tab-curation" hidden></div>
   <div id="data-tasks" role="tabpanel" aria-labelledby="data-tab-tasks" hidden></div>
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>

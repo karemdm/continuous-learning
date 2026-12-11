@@ -9,21 +9,24 @@ nothing is applied or excluded automatically.
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import ISSUES, Thresholds, issues_of, read_health
+from continuous_learning.projects.tasks import Tasks
 
 SHOWN = ("width", "height", "aspect", "brightness", "contrast", "sharpness")
 
 
-def build_health(images: Images, project_id: str, limits: Thresholds) -> JsonObject:
+def build_health(images: Images, tasks: Tasks, project_id: str, limits: Thresholds) -> JsonObject:
     """Find the images with a health issue at some thresholds.
 
     Args:
         images: the image store.
+        tasks: the task store.
         project_id: the project.
         limits: the thresholds.
 
     Returns:
         ``ready`` (the job ran), ``measured`` and ``total`` images, the ``thresholds``, ``counts`` by issue
-        and ``findings``: for each issue the images (``id``, ``name``, ``image_state``, ``measures``).
+        and ``findings``: for each issue the images (``id``, ``name``, ``task``, ``image_state``,
+        ``measures``).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -32,6 +35,7 @@ def build_health(images: Images, project_id: str, limits: Thresholds) -> JsonObj
     measures = read_health(images.projects.path_of(project_id))
     records = images.load(project_id)
     hidden = images.exclusions.excluded_ids(project_id)
+    member = tasks.membership(project_id)
     findings: dict[str, list[JsonObject]] = {name: [] for name in ISSUES}
     for image_id, record in records.items():
         present = images.original_path(image_id, record.extension).is_file()
@@ -41,6 +45,7 @@ def build_health(images: Images, project_id: str, limits: Thresholds) -> JsonObj
         item: JsonObject = {
             "id": image_id,
             "name": record.name,
+            "task": member.get(image_id),
             "image_state": "excluded" if image_id in hidden else "active",
             "measures": {} if measure is None else {key: measure[key] for key in SHOWN if key in measure},
         }

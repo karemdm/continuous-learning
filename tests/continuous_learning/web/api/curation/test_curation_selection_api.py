@@ -81,3 +81,14 @@ def test_a_role_switch_asks_first_then_changes_and_flags_the_older_measure(clien
     assert back["changes"] == 2 and back["leaving_measure"] == 2
     assert client.post(role, json={"ids": ids[:2], "role": "teach", "confirm": True}).json()["changes"] == 2
     assert client.post(role, json={"ids": ids[:2], "role": "oops"}).status_code == 422
+
+
+def test_a_role_switch_counts_only_the_images_that_can_change(client, pid, ids):
+    label(client, pid, ids[0])
+    role = f"/api/projects/{pid}/curation/role"
+    assert (
+        client.post(role, json={"ids": ids, "role": "measure"}).json()["changes"] == 1
+    )  # the others have no label
+    assert (
+        client.post(role, json={"ids": ids, "role": "teach"}).json()["changes"] == 0
+    )  # none is kept to measure

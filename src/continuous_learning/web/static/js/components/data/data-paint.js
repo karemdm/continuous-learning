@@ -50,6 +50,8 @@ export function paint(s) {
   q("#data-tabs").hidden = !s.settled || bare;
   q("#data-library").hidden = !s.settled || bare || s.tab !== "images";
   q("#data-tasks").hidden = !s.settled || bare || s.tab !== "tasks";
+  q("#data-curation").hidden = !s.settled || bare || s.tab !== "curation";
+  s.curation?.show(!q("#data-curation").hidden);  // the Curation tab keeps its own parts
   q("#data-actions").hidden = !s.settled || empty;
   for (const button of s.root.querySelectorAll("[data-tab]")) {
     const chosen = button.dataset.tab === s.tab;

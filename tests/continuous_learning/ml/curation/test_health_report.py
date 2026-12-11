@@ -14,6 +14,8 @@ GOOD = {
     "sharpness": 300.0,
 }
 
+TASKS = SimpleNamespace(membership=lambda _: {"a": 1, "b": 2})
+
 
 def world(tmp_path, measures, present=("a", "b", "c", "d"), hidden=()):
     folder = tmp_path / "project"
@@ -33,7 +35,7 @@ def world(tmp_path, measures, present=("a", "b", "c", "d"), hidden=()):
 
 
 def test_before_the_job_nothing_is_ready_but_a_missing_file_is_already_known(tmp_path):
-    data = build_health(world(tmp_path, {}, present=("a", "b", "c")), "p1", Thresholds())
+    data = build_health(world(tmp_path, {}, present=("a", "b", "c")), TASKS, "p1", Thresholds())
     assert data["ready"] is False and data["measured"] == 0 and data["total"] == 4
     assert [item["id"] for item in data["findings"]["missing"]] == ["d"]
 
@@ -46,12 +48,13 @@ def test_findings_follow_the_thresholds_and_carry_the_measures_and_the_state(tmp
         "d": {**GOOD, "brightness": 0.02},
     }
     images = world(tmp_path, measures, hidden=["b"])
-    data = build_health(images, "p1", Thresholds())
+    data = build_health(images, TASKS, "p1", Thresholds())
     assert data["ready"] and data["measured"] == 4
     assert data["counts"]["blurry"] == 1 and data["counts"]["unreadable"] == 1 and data["counts"]["dark"] == 1
     blurry = data["findings"]["blurry"][0]
     assert (
         blurry["id"] == "b" and blurry["image_state"] == "excluded" and blurry["measures"]["sharpness"] == 5.0
     )
-    assert build_health(images, "p1", Thresholds(min_sharpness=1.0))["counts"]["blurry"] == 0
+    assert build_health(images, TASKS, "p1", Thresholds(min_sharpness=1.0))["counts"]["blurry"] == 0
     assert data["thresholds"]["min_side"] == 64
+    assert blurry["task"] == 2
