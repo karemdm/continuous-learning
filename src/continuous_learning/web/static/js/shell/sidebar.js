@@ -72,7 +72,14 @@ function navKey(route) {
  */
 function syncOverlay() {
   scrim.hidden = !(drawer || peek);
-  sidebar.inert = matches(PHONE) && !drawer;
+  const phone = matches(PHONE);
+  sidebar.inert = phone && !drawer;
+  // an open drawer is modal: the page and the bottom bar cannot take the focus while it is on screen (#1210)
+  const behind = phone && drawer;
+  for (const part of [document.querySelector(".content"), document.getElementById("bottombar")]) {
+    part.inert = behind;
+  }
+  document.getElementById("open-drawer").setAttribute("aria-expanded", String(behind));
 }
 
 /**
@@ -227,7 +234,11 @@ export function initSidebar() {
     syncSidebar();
     sidebar.querySelector("a, button")?.focus();
   });
-  scrim.addEventListener("click", closeOverlays);
+  scrim.addEventListener("click", () => {
+    if (closeOverlays()) {
+      document.getElementById("open-drawer").focus();  // the focus was in the drawer that is gone
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && (drawer || peek) && closeOverlays()) {
       document.getElementById("open-drawer").focus();
