@@ -9,7 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
-import { BOX_TYPES, typePath } from "../../shell/types.js";
+import { isObjectType, typePath } from "../../shell/types.js";
 import { createErrorLayer } from "../box-error-layer.js";
 import { createBoxSession } from "../box-session.js";
 import { createBoxThreshold } from "../box-threshold.js";
@@ -243,7 +243,7 @@ export function buildPanels(s) {
     type: s.project.type,
     fold: true,
     autoLearn: true,
-    toTrain: BOX_TYPES.has(s.project.type),  // boxes learn in Models > Train, as in Data
+    toTrain: isObjectType(s.project.type),  // boxes, polygons and masks learn in Models > Train, as in Data
     signal: s.signal,
     onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
   });

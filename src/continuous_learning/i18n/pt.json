@@ -1197,6 +1197,8 @@
   "ui.learn.button_again_normal.other": "Aprender de novo com {shown} imagens Normal (m{model})",
   "ui.learn.to_train": "Aprender com as caixas",
   "ui.learn.to_train.help": "Abre Treinar em Modelos, onde o modelo aprende com as suas caixas e depois sugere caixas para as imagens que ninguém rotulou.",
+  "ui.learn.to_train_shapes": "Aprender com as formas",
+  "ui.learn.to_train_shapes.help": "Abre Treinar em Modelos, onde o modelo aprende com as suas formas e depois sugere formas para as imagens que ninguém rotulou.",
   "ui.learn.help_again": "Aprende de novo com todos os seus exemplos. Isso cria a m{model}; seus rótulos nunca são alterados.",
   "ui.learn.see_version": "Ver m{model}",
   "ui.learn.reason.few": "Precisa de pelo menos 2 classes com 2 exemplos cada (até agora {ready}).",

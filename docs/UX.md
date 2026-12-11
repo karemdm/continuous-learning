@@ -513,8 +513,10 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   version ("35 new examples since m1"), that the button creates the next version, that the suggestions of the
   images nobody labeled are replaced (or, when another version is current, that they stay from it until the new one
   is made current) and that labels are never changed. When the learning ends a toast links to the new version in
-  Models > Versions. A failure is a red notice with one sentence, **Try again** and **See details** (the code), never
-  the text of the error. Models > Train shows the same button and toast, as the primary button of its card, with one
+  Models > Versions. A failure is a red notice with one sentence, **Try again**, **See details** (the code) and a
+  Close button, never the text of the error; it also goes when the next learning starts. On a type of boxes, polygons
+  or masks the button reads **Learn from the boxes** (**Learn from the shapes**) and opens Models > Train, where those
+  types learn. Models > Train shows the same button and toast, as the primary button of its card, with one
   summary above it ("m2 learned from 8 examples (k-NN: the most similar examples). No new examples since m2. Learning again creates m3 and replaces
   the suggestions of the images nobody labeled. Your labels are never changed.") and, when no family can be used, the
   button is disabled with that reason beside it (tooltip and description) instead of starting a job that fails; a fine-tuning family shows the new-example

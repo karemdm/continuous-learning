@@ -1,0 +1,1 @@
+- On a segmentation project, the learn button of Label and Data opens Models > Train instead of failing, and the failure of a learning can be closed.

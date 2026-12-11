@@ -4131,15 +4131,28 @@ def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_f
     assert alone[2]["reason"] == "ui.models.train.device_none" and alone[0]["reason"] is None
 
 
-def test_data_sends_a_project_of_boxes_to_train_instead_of_asking_for_a_learning():
+def test_data_sends_a_project_of_objects_to_train_instead_of_asking_for_a_learning():
+    """Boxes, polygons and masks learn in Models > Train; asking for a learning there failed (#1289)."""
     panel = read_static("js", "components", "learn-panel.js")
     data = read_data_page()
-    # "Learn and suggest" is the memory learning of classification; boxes learn in Models > Train
-    assert "onclick: () => (s.toTrain ? openTrain(s) : start(s, false))" in panel
-    assert 'writeSetting(`models_tab_${s.projectId}`, "train")' in panel
-    assert "toTrain: BOX_TYPES.has(project.type)" in data
+    act = panel.split("function act(s) {")[1].split("\n}")[0]
+    assert "if (!s.toTrain) {" in act and "openTrain(s.projectId);" in act and "start(s, false);" in act
+    assert "onclick: () => act(s) }" in panel and "onLearnOnce: () => act(s) }" in panel
+    train = read_static("js", "components", "learn-train.js")
+    assert 'writeSetting(`models_tab_${projectId}`, "train")' in train
+    assert "toTrain: isObjectType(project.type)" in data
     assert "line.textContent = shown && !s.compact && !s.toTrain" in panel
-    assert 'button.title = t("ui.learn.to_train.help")' in panel
+    assert "button.title = t(`${trainKey(s.type)}.help`);" in panel
+    assert 'SHAPE_TYPES.has(type) ? "ui.learn.to_train_shapes" : "ui.learn.to_train"' in train
+
+
+def test_the_failure_of_a_learning_can_be_closed():
+    """The failure has a Close button and goes when the next learning starts (#1289)."""
+    panel = read_static("js", "components", "learn-panel.js")
+    failure = panel.split("function paintFailure(s) {")[1].split("\n}")[0]
+    assert 'onclick: () => dismissFailure(s) }, icon("close")' in failure
+    dismiss = panel.split("function dismissFailure(s) {")[1]
+    assert 'Object.assign(s, { failure: null, failureCode: "" });' in dismiss
 
 
 def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
@@ -4329,7 +4342,7 @@ def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classific
     assert 's.q("#label-learn").append(s.learn.button)' in boxes
     assert 's.q("#label-auto").append(s.learn.autoBar)' in boxes
     assert 's.q("#label-learn-card").append(s.learn.card)' in boxes
-    assert "toTrain: BOX_TYPES.has(s.project.type)" in boxes  # boxes learn in Models > Train, as in Data
+    assert "toTrain: isObjectType(s.project.type)" in boxes  # objects learn in Models > Train, as in Data
     assert 's.learn.button.querySelector("button")?.focus()' in boxes
     assert 'document.querySelector("#label-learn button")' not in boxes
     assert "s.learn.refreshTexts();" in boxes and "s.learn.refresh();" in boxes

@@ -7,7 +7,7 @@
 import { t } from "../../shell/i18n.js";
 import { el } from "../../shell/dom.js";
 import { showToast } from "../../shell/toast.js";
-import { BOX_TYPES, SHAPE_TYPES } from "../../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createIdsChip } from "../ids-chip.js";
 import { createImageSearch } from "../image-search.js";
@@ -117,7 +117,7 @@ export function buildLearn(s) {
     projectId: project.id,
     type: project.type,
     signal: s.signal,
-    toTrain: BOX_TYPES.has(project.type),  // boxes learn in Models > Train
+    toTrain: isObjectType(project.type),  // boxes, polygons and masks learn in Models > Train
     fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure
     onLearned: () => onLearned(s),
     onState: (data) => onModelState(s, data),
