@@ -67,6 +67,23 @@ def test_masks_folder_without_a_matching_image_is_not_a_pair():
     assert find_pairs([("s/images", "b.jpg"), ("s/masks", "a.png")]).masks == {}
 
 
+def test_a_ground_truth_tree_pairs_with_the_defect_folders_as_in_mvtec_ad():
+    files = [
+        ("cap/scratch", "000.png"),
+        ("cap/spot", "000.png"),
+        ("cap/ground_truth/scratch", "000_mask.png"),
+        ("cap/Ground_Truth/spot", "000_mask.png"),
+        ("cap/good", "000.png"),
+    ]
+    assert find_pairs(files).masks == {2: 0, 3: 1}
+
+
+def test_a_ground_truth_mask_with_the_name_of_its_image_pairs_and_one_without_an_image_does_not():
+    assert find_pairs([("c/a", "x.jpg"), ("c/ground_truth/a", "x.png")]).masks == {1: 0}
+    assert find_pairs([("c/a", "y.png"), ("c/ground_truth/b", "y_mask.png")]).masks == {}
+    assert find_pairs([("c/ground_truth/a", "x_mask.png")]).masks == {}
+
+
 def test_a_mask_with_several_candidate_images_is_ambiguous():
     pairs = find_pairs([("d", "a.jpg"), ("d", "a.webp"), ("d", "a.png")])
     assert pairs.masks == {} and pairs.ambiguous == {2}

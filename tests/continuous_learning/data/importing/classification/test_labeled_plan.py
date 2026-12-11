@@ -21,6 +21,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
 )
 from continuous_learning.data.importing.classification.labeled_plan import (
     ClassChoice,
+    Resolved,
     Scan,
     build_plan,
     build_preview,
@@ -115,6 +116,22 @@ def test_preview_counts_images_and_masks_and_suggests_without_applying_the_prefi
     assert names["MT_Free"].suggestion.action == EXISTING and names["MT_Free"].label == "Free"
     assert names["MT_Fray"].suggestion.name == "Fray"
     assert names["MT_Crack"].suggestion.action == EXISTING  # the whole name still matches
+
+
+def test_the_ground_truth_masks_of_an_mvtec_tree_are_paired_not_counted_as_images(
+    stack, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "ano", {"good": 2, "scratch": 2})
+    (root / "ground_truth" / "scratch").mkdir(parents=True)
+    for number in range(2):
+        Image.new("L", (64, 48)).save(root / "ground_truth" / "scratch" / f"{number}_mask.png")
+    found = scan_folder(check_folder(str(root)), FILE, 1)
+    preview = build_preview(found.scan, stack[0].get(pid).classes, True)
+    assert preview.total_images == 4 and preview.total_masks == 2
+    assert [(g.name, g.images, g.masks) for g in preview.groups] == [("good", 2, 0), ("scratch", 2, 2)]
+    resolved = Resolved({"good": "c001", "scratch": "c002"}, ())
+    plan = build_plan(found.scan, resolved, False, True)
+    assert sorted(plan.class_ids) == ["c001"] * 2 + ["c002"] * 4 and plan.skipped == 0
 
 
 def test_anomaly_preview_maps_names_to_normal_or_a_defect_class_never_a_new_class(stack, tmp_path, dataset):

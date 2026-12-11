@@ -213,6 +213,9 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
     unclassified = 0
     for position, key in enumerate(scan.keys):
         is_mask = position in pairs.masks
+        if is_mask:
+            # a mask counts with its image, whatever folder it is in (the ground_truth tree of MVTec AD)
+            key = scan.keys[pairs.masks[position]] or key
         if key is None:
             unclassified += 0 if is_mask else 1
             continue
@@ -381,7 +384,13 @@ def build_plan(
     candidates: list[Candidate] = []
     class_ids: list[str] = []
     skipped = 0
-    for candidate, key in zip(scan.candidates, scan.keys, strict=True):
+    keys = list(scan.keys)
+    if detect_masks:
+        # a mask goes with its image whatever its folder name says (the ground_truth tree of MVTec AD)
+        found = find_pairs([(item.group, item.name) for item in scan.candidates])
+        for mask, image in found.masks.items():
+            keys[mask] = keys[image] if keys[image] is not None else keys[mask]
+    for candidate, key in zip(scan.candidates, keys, strict=True):
         class_id = NO_CLASS if key is None and import_unclassified else None
         if key is not None:
             class_id = resolved.by_name.get(normalize_name(key))

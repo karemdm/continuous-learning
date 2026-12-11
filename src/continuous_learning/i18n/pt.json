@@ -407,7 +407,7 @@
   "ui.data.folder.empty": "Digite o caminho de uma pasta.",
   "ui.data.folder.start": "Começar a importar esta pasta",
   "ui.data.folder.masks": "Detectar máscaras de segmentação",
-  "ui.data.folder.masks_help": "Um PNG, TIFF ou BMP ao lado de uma foto com o mesmo nome (ou terminado em _mask, _gt, _label ou _segmentation, ou numa pasta masks) e com poucos valores de pixel é guardado com a foto como máscara dela, em vez de ser importado como imagem. Na dúvida, é importado como imagem.",
+  "ui.data.folder.masks_help": "Um PNG, TIFF ou BMP ao lado de uma foto com o mesmo nome (ou terminado em _mask, _gt, _label ou _segmentation, numa pasta masks ou numa árvore ground_truth que repete as pastas das imagens) e com poucos valores de pixel é guardado com a foto como máscara dela, em vez de ser importado como imagem. Na dúvida, é importado como imagem.",
   "ui.data.import.title.sending": "Enviando arquivos para o app…",
   "ui.data.import.title.queued": "Aguardando a importação começar…",
   "ui.data.import.title.scanning": "Procurando imagens na pasta…",

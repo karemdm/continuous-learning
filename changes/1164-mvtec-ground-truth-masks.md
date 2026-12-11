@@ -1,0 +1,1 @@
+- A dataset in the layout of MVTec AD (`ground_truth/<defect>/<name>_mask.png` for `<defect>/<name>.png`) is imported with each mask paired with its image, no longer as Defect images kept to measure (#1164).
