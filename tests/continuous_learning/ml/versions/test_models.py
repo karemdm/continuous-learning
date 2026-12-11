@@ -8,6 +8,7 @@ from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
     card_path,
     drop_unfinished,
+    has_version,
     holder,
     list_cards,
     models_dir,
@@ -137,3 +138,15 @@ def test_a_deleted_number_is_kept_per_annotation_type_too(tmp_path):
     assert retired_types(tmp_path) == {"classification": 2, "detection": 5} and retired_highest(tmp_path) == 5
     (models_dir(tmp_path) / "retired.json").write_text('{"format_version": 1, "types": [1]}')
     assert retired_types(tmp_path) == {}
+
+
+def test_a_version_exists_when_its_card_of_that_type_can_be_read(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"})
+    (models_dir(tmp_path) / "m2").mkdir()
+    (models_dir(tmp_path) / "m2" / "card.json").write_text("not json")
+    assert has_version(tmp_path, "classification", 1)
+    assert not has_version(tmp_path, "detection", 1)
+    assert not has_version(tmp_path, "classification", 2)  # damaged
+    assert not has_version(tmp_path, "classification", 3) and not has_version(
+        tmp_path, "classification", None
+    )

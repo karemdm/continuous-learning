@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from continuous_learning.web.api.labels.suggestion_schemas import ForgetIn, ReviewOpIn, ReviewSet
+from continuous_learning.web.api.labels.suggestion_schemas import ClearOut, ForgetIn, ReviewOpIn, ReviewSet
 
 
 def test_an_answer_takes_a_known_action_only():
@@ -22,3 +22,7 @@ def test_forgetting_a_rejection_names_the_class():
     assert not ForgetIn(rev=0, class_id="c001").restore
     with pytest.raises(ValidationError):
         ForgetIn(rev=0, class_id="")
+
+
+def test_clearing_answers_the_images_that_lost_a_suggestion():
+    assert ClearOut(cleared=3).model_dump() == {"cleared": 3}

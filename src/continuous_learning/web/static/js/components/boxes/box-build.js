@@ -29,6 +29,7 @@ import { createMaskThreshold } from "../shapes/mask-threshold.js";
 import { createMenu } from "../menu.js";
 import { createPolygonEditor } from "../shapes/polygon-editor.js";
 import { createReviewFilter } from "../review-filter.js";
+import { clearOrphans } from "../review-orphans.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { createShapeList } from "../shape-list.js";
 import { createBoxEditor } from "./box-editor.js";
@@ -69,6 +70,7 @@ export function buildHeader(s) {
     ordering: true,
     onChange: (state) => applyReview(s, state),
     onShow: (model) => showNewer(s, model),
+    onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => showEverything(s),
   });
   s.reviewFilter.set({ segment: s.filter.kind === "status" ? "labeled" : s.filter.kind, level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });

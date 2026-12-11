@@ -230,7 +230,9 @@ class ReviewOut(BaseModel):
     include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach); ``check``
     the images to review that a person marked as having no object (a part of ``to_review``).
     ``model`` is the version the suggestions on the images come from (the current one, else the newest), or
-    None before the first: a screen that sees it change offers to show the new suggestions.
+    None before the first: a screen that sees it change offers to show the new suggestions. ``orphaned`` is
+    True when images wait for review but that version no longer exists (or there is none): the Label screen
+    then offers to clear them (``POST .../suggestions/clear``).
     """
 
     total: int
@@ -245,6 +247,7 @@ class ReviewOut(BaseModel):
     kept: int = 0
     check: int = 0
     model: int | None = None
+    orphaned: bool = False
 
 
 class StatusOut(BaseModel):

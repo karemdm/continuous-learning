@@ -27,6 +27,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
+from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
@@ -80,7 +81,8 @@ def type_labels_summary(
         The counts; ``status`` (types of boxes only) has the images of the scope in To label, In progress,
         Complete and No object; ``damaged`` lists the images whose label file cannot be read; ``suggestions``
         has the three buckets of the scope (to label, to review, labelled), the suggestions per level and
-        ``model``, the version the suggestions on the images come from (the current one, else the newest).
+        ``model``, the version the suggestions on the images come from (the current one, else the newest),
+        and ``orphaned``, True when images wait for review but that version no longer exists.
 
     Raises:
         InvalidRequest: if ``job`` is given without ``task``.
@@ -106,8 +108,12 @@ def type_labels_summary(
         if annotation_type in OBJECT_TYPES
         else None
     )
-    model = suggesting_version(labels.projects.path_of(project_id), annotation_type)
-    return summary_out(labels.summary(project_id, annotation_type=annotation_type), review, states, model)
+    folder = labels.projects.path_of(project_id)
+    model = suggesting_version(folder, annotation_type)
+    orphaned = review.to_review > 0 and not has_version(folder, annotation_type, model)
+    return summary_out(
+        labels.summary(project_id, annotation_type=annotation_type), review, states, model, orphaned
+    )
 
 
 @router.post(TYPE_PATH + "/labels/bulk", dependencies=[AfterLabelWrite])

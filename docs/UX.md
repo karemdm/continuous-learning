@@ -588,6 +588,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
   version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the line says
   "The order is ready after the next learning. Until then the list keeps its usual order."
+- **Suggestions of a deleted version** (built, Label): deleting a version removes the suggestions it left on the
+  images. Suggestions still waiting on the images whose version no longer exists (`suggestions.orphaned`) make the
+  line of the model, in "Suggestions to review", say "(!) These suggestions come from a version that no longer
+  exists." with **Clear suggestions**: it asks first ("The pending suggestions of N images are removed. Your labels
+  do not change.") and then reloads the list and the counts. It is the line that already names the version, so the
+  way out stays next to what it explains, in both Label screens (classes and objects).
 - **A new version while reviewing** (built, Label): a learning never swaps the list under the person's hands.
   When the summary says the suggestions now come from a newer version (checked after each write and when the
   window gets focus), the line of the model changes in place to "(i) Updated by m4. Show the new suggestions" with

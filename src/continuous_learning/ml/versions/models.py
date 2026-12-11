@@ -108,6 +108,25 @@ def retired_highest(project_dir: Path) -> int:
         return 0
 
 
+def has_version(project_dir: Path, annotation_type: str, number: int | None) -> bool:
+    """Tell whether a version of an annotation type exists (its card can be read).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        number: the version, or None.
+
+    Returns:
+        True when the card exists, can be read and is of the annotation type; False for None.
+    """
+    if number is None or not card_path(project_dir, number).is_file():
+        return False
+    try:
+        return read_card(project_dir, number).get("type") == annotation_type
+    except AppError:
+        return False
+
+
 def retired_types(project_dir: Path) -> dict[str, int]:
     """Give, per annotation type, the largest number a deleted version of that type had.
 

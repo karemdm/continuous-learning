@@ -43,6 +43,19 @@ def is_gone(existing: frozenset[int], model: object) -> bool:
     return not isinstance(model, int) or isinstance(model, bool) or model not in existing
 
 
+def every_model(model: object) -> bool:
+    """Take every suggestion, whatever version wrote it.
+
+    Args:
+        model: the ``model`` of the suggestion.
+
+    Returns:
+        Always True.
+    """
+    del model
+    return True
+
+
 class SuggestionDrops(LabelStore):
     """Removing the pending suggestions of some model versions, for every annotation type."""
 

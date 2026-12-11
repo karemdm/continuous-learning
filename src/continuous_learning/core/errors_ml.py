@@ -269,6 +269,13 @@ class ModelNotCurrent(AppError):
             super().__init__("model_not_current", {"model": model, "current": current})
 
 
+class SuggestionsNotOrphaned(AppError):
+    """The version the suggestions come from exists, so they are not cleared as left behind."""
+
+    def __init__(self, model: int | None) -> None:
+        super().__init__("suggestions_not_orphaned", {"model": model})
+
+
 class ModelIsCurrent(AppError):
     """The current version cannot be deleted: another one must be made current first."""
 

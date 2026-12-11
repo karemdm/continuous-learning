@@ -111,12 +111,13 @@ def reference_out(summary: ReferenceSummary) -> ReferenceOut:
     )
 
 
-def review_out(counts: ReviewCounts, model: int | None = None) -> ReviewOut:
+def review_out(counts: ReviewCounts, model: int | None = None, orphaned: bool = False) -> ReviewOut:
     """Turn the counts of the review into their JSON shape.
 
     Args:
         counts: the counts.
         model: the version the suggestions come from, or None.
+        orphaned: True when images wait for review but that version no longer exists.
 
     Returns:
         The response model.
@@ -134,6 +135,7 @@ def review_out(counts: ReviewCounts, model: int | None = None) -> ReviewOut:
         kept=counts.kept,
         check=counts.check,
         model=model,
+        orphaned=orphaned,
     )
 
 
@@ -142,6 +144,7 @@ def summary_out(
     review: ReviewCounts | None = None,
     status: StatusCounts | None = None,
     model: int | None = None,
+    orphaned: bool = False,
 ) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
@@ -150,6 +153,8 @@ def summary_out(
         review: the counts of the review in the scope asked, or None.
         status: the counts of the states of boxes in the same scope, or None for a type that is not of boxes.
         model: the version the suggestions come from (``suggestions.model``), or None.
+        orphaned: True when images wait for review but that version no longer exists
+            (``suggestions.orphaned``).
 
     Returns:
         The response model.
@@ -164,6 +169,6 @@ def summary_out(
         damaged=list(summary.damaged),
         boxes_per_class=summary.boxes_per_class,
         complete=summary.complete,
-        suggestions=None if review is None else review_out(review, model),
+        suggestions=None if review is None else review_out(review, model, orphaned),
         status=None if status is None else StatusOut(**asdict(status)),
     )

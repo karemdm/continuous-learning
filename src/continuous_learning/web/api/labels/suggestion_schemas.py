@@ -192,3 +192,9 @@ class ReviewSet(Strict):
     batch: bool = False
     use_as_example: bool = False
     run: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class ClearOut(BaseModel):
+    """The answer of clearing the suggestions whose version no longer exists."""
+
+    cleared: int

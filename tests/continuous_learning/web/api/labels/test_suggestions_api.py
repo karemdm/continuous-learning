@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.versions.models import write_card
 
 WAIT = 60
 
@@ -334,3 +335,30 @@ def test_an_image_kept_to_measure_gets_no_chip_level_or_map_after_learning(clien
     assert (refused.status_code, refused.json()["params"]["reason"]) == (404, "kept_to_measure")
     open_image = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/suggestions/{by_name['u0.png']}").json()
     assert open_image["has_suggestion"] is True
+
+
+def test_suggestions_of_a_version_that_no_longer_exists_can_be_cleared(client, project, ids):
+    state = client.app.state
+    label(client, project, ids[:2], "c001")
+    guess = {"class": "c002", "score": 0.9, "level": "likely", "model": 3, "run": "j3"}
+    state.labels.suggest_many(project, [(image_id, guess) for image_id in ids[2:5]])
+    base = f"/api/projects/{project}/{TYPE}"
+    summary = client.get(f"{base}/labels/summary").json()["suggestions"]
+    assert (summary["to_review"], summary["model"], summary["orphaned"]) == (3, None, True)
+    assert client.post(f"{base}/suggestions/clear").json() == {"cleared": 3}
+    after = client.get(f"{base}/labels/summary").json()
+    assert after["suggestions"]["to_review"] == 0 and after["suggestions"]["orphaned"] is False
+    assert after["labeled"] == 2
+
+
+def test_suggestions_whose_version_exists_are_not_cleared(client, project, ids):
+    state = client.app.state
+    write_card(state.projects.path_of(project), 4, {"type": "classification"})
+    guess = {"class": "c002", "score": 0.9, "level": "likely", "model": 4, "run": "j4"}
+    state.labels.suggest_many(project, [(ids[0], guess)])
+    base = f"/api/projects/{project}/{TYPE}"
+    summary = client.get(f"{base}/labels/summary").json()["suggestions"]
+    assert (summary["model"], summary["orphaned"]) == (4, False)
+    refused = client.post(f"{base}/suggestions/clear")
+    assert refused.status_code == 409 and refused.json()["code"] == "suggestions_not_orphaned"
+    assert client.get(f"{base}/labels/summary").json()["suggestions"]["to_review"] == 1
