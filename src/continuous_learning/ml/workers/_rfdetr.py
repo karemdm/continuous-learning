@@ -108,6 +108,7 @@ class RfDetrEngine:
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
     LAYER_DECAY = LAYER_DECAY
     KEEP_CLASS_ROWS = True  # the class heads of another size start from the pretrained rows
+    BACKBONE_PREFIX = BACKBONE_PREFIX  # the names of the parameters of the backbone start with it
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
@@ -215,7 +216,7 @@ class RfDetrEngine:
             model = getattr(transformers, self.MODEL_CLASS)(config)
         if self.freeze_backbone:
             for name, parameter in model.named_parameters():
-                if name.startswith(BACKBONE_PREFIX):
+                if name.startswith(self.BACKBONE_PREFIX):
                     parameter.requires_grad_(False)
         self.model = model.to(self.device)
         self.make_optimiser()
@@ -304,7 +305,7 @@ class RfDetrEngine:
             if not parameter.requires_grad:
                 continue
             factor = 1.0
-            if name.startswith(BACKBONE_PREFIX):
+            if name.startswith(self.BACKBONE_PREFIX):
                 factor = self.BACKBONE_FACTOR * layer_factor(name, layers, self.LAYER_DECAY)
             factors.setdefault(factor, []).append(parameter)
         groups = [{"params": params, "lr": self.learning_rate * factor} for factor, params in factors.items()]
@@ -436,7 +437,7 @@ class RfDetrEngine:
             ``(scores, boxes)`` of the network on the example, to compare with the exported file.
         """
         torch, _ = self.modules()
-        module = type("DetrExport", (torch.nn.Module,), {"forward": export_forward})()
+        module = type("DetrExport", (torch.nn.Module,), {"forward": self.export_function()})()
         module.inner = self.model
         module.eval()  # the export puts back the mode of the wrapper, and of the network under it
         self.prepare_export(torch)
@@ -454,6 +455,14 @@ class RfDetrEngine:
         with torch.inference_mode():
             scores, boxes = module(tensor)
         return scores.float().cpu().numpy(), boxes.float().cpu().numpy()
+
+    def export_function(self) -> Any:
+        """Give the ``forward`` of the exported module.
+
+        Returns:
+            A function ``(module, image) -> (scores, boxes)``.
+        """
+        return export_forward
 
     def prepare_export(self, torch: Any) -> None:
         """Make the network traceable at the input size (the position table of the backbone).

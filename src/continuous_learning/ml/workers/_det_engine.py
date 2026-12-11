@@ -1,20 +1,25 @@
 """The networks of the DETR fine-tuning worker: the contract of the loop, the NumPy stand-in, the choice.
 
 ``Engine`` is what ``det_finetune.Family`` needs from a network; ``FakeEngine`` is a tiny NumPy detector with
-that contract (tests only, ``spec["test"]["fake"]``); ``engine_class`` picks ``_rfdetr.RfDetrEngine`` or
-``_dfine.DFineEngine`` from the component of a job (``ENGINES``).
+that contract (tests only, ``spec["test"]["fake"]``); ``engine_class`` picks ``_rfdetr.RfDetrEngine``,
+``_dfine.DFineEngine`` or ``_deimv2.DeimEngine`` from the component of a job (``ENGINES``).
 """
 
 from pathlib import Path
 from typing import Any, Protocol
 
+import _deimv2
 import _det_metrics
 import _dfine
 import _rfdetr
 import numpy as np
 
 FAKE_SIZE = 16
-ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {"rfdetr": _rfdetr.RfDetrEngine, "dfine": _dfine.DFineEngine}
+ENGINES: dict[str, type[_rfdetr.RfDetrEngine]] = {
+    "rfdetr": _rfdetr.RfDetrEngine,
+    "dfine": _dfine.DFineEngine,
+    "deimv2": _deimv2.DeimEngine,
+}
 
 
 class Engine(Protocol):

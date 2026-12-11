@@ -1437,6 +1437,7 @@
   "ui.components.name.samhq": "Fine-edge segmentation (SAM-HQ)",
   "ui.components.name.onnx": "Export to ONNX",
   "ui.components.name.dfine": "D-FINE",
+  "ui.components.name.deimv2": "DEIMv2",
   "ui.components.name.owl": "Detection by example (OWLv2)",
   "ui.components.name.seggpt": "Regions in context (SegGPT)",
   "ui.components.name.rfdetr": "RF-DETR",

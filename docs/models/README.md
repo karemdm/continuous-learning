@@ -34,8 +34,8 @@ Every family below has a manifest and a worker and can be used in the applicatio
 (`maturity` in the manifest) are offered under "More families". The families with a card are listed in the
 table; the shared networks are **components** (`dinov2`, `dinov2reg`, `dinov3`, `siglip2`, `pe`, `bioclip`, `tips`, `openclip`, `convnext`, `efficientnet`, `resnet`,
 `wideresnet`, `efficientad`, `imagenette`, `sam2`, `sam21`, `mobilesam`, `samhq`, `sansa`, `seggpt`, `owlv2`, `rfdetr`, `rfdetr-seg`,
-`dfine`, `maskrcnn`) with their consented weights download. Besides the backbones and segmenters, a component can be a
-detector (`owlv2`, `rfdetr`, `rfdetr-seg`, `dfine`, `maskrcnn`), the teacher of EfficientAD (`efficientad`) or a
+`dfine`, `deimv2`, `maskrcnn`) with their consented weights download. Besides the backbones and segmenters, a component can be a
+detector (`owlv2`, `rfdetr`, `rfdetr-seg`, `dfine`, `deimv2`, `maskrcnn`), the teacher of EfficientAD (`efficientad`) or a
 dataset (`imagenette`: the penalty images of EfficientAD).
 
 - Classification by examples: `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2`, `cls-memory-pe`, `cls-memory-bioclip2`, `cls-memory-tips` and `cls-memory-timm` (DINOv2, DINOv3, SigLIP 2, Perception Encoder Core, BioCLIP, TIPS or
@@ -43,7 +43,7 @@ dataset (`imagenette`: the penalty images of EfficientAD).
 - Classification by fine-tuning: `cls-finetune-timm` (EfficientNet-B0 or DINOv2 ViT-S/14) and `cls-finetune-dinov2`
   (DINOv2 ViT-B/14 with LoRA or its last blocks).
 - Detection: `det-matching-ntt` (by example with SAM 2.1 and DINOv2, no training), `det-matching-owlv2`,
-  `det-finetune-rfdetr`, `det-finetune-dfine` and `det-derived-regions`, see [detection.md](detection.md#families).
+  `det-finetune-rfdetr`, `det-finetune-dfine`, `det-finetune-deimv2` and `det-derived-regions`, see [detection.md](detection.md#families).
 - Objects: `ins-matching-ntt`, `ins-derived-boxsam` and `ins-finetune-rfdetr` (the segmentation head of RF-DETR, experimental), see [segmentation.md](segmentation.md).
 - Regions: `sem-memory-dense` (DINOv2 patches), `sem-matching-patchknn` (the same patches voted by their nearest
   labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
@@ -80,6 +80,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | matching | OWLv2 B/16 or L/14 image-conditioned, no text (`det-matching-owlv2`) | Apache-2.0 | batch only | GPU, experimental | available (experimental) |
 | Detection | finetune | RF-DETR Nano to Large (`det-finetune-rfdetr`) | Apache-2.0 (XL/2XL: PML 1.0, not offered) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
+| Detection | finetune | DEIMv2 Atto to N, 0.5 to 3.6 M parameters (`det-finetune-deimv2`) | DEIMv2 License (research only), weights not gated | N, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Segmentation (objects) | finetune | Mask R-CNN ResNet-50 FPN with new heads (`ins-finetune-maskrcnn`) | BSD-3-Clause code, weights terms not stated [Verify] | no export | GPU and CPU once there are enough objects | available (experimental) |
 | Segmentation (objects) | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style; `ins-matching-ntt`) | Apache-2.0 | batch only | GPU, few masks | available |
@@ -141,7 +142,7 @@ src/continuous_learning/ml/
   workers/_derived.py        threshold, morphology and connected components of a probability plane (NumPy)
   workers/det_owl.py         worker of det-matching-owlv2 (OWLv2 by example, over det_matching.py): fit, predict, self_check
   workers/_owl.py            its network: OWLv2 of transformers, a box, objectness and class embedding per patch
-  workers/det_finetune.py    worker of det-finetune-rfdetr and det-finetune-dfine (the loop, the validation mAP50, the files): fit, predict, export, self_check
+  workers/det_finetune.py    worker of the det-finetune-* families (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/ins_finetune_rfdetr.py  worker of ins-finetune-rfdetr (the same loop on masks, the validation mask mAP50, instances/): fit, predict, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/sem_finetune.py    worker of sem-finetune-unet (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
@@ -149,6 +150,8 @@ src/continuous_learning/ml/
   workers/_maskrcnn.py       its network: Mask R-CNN of torchvision, COCO weights, new heads, optimiser
   workers/_unet.py           its network: the U-Net of segmentation_models_pytorch over a timm encoder, optimiser, ONNX export
   workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate
+  workers/_deimv2.py         the DEIMv2 network, over the RF-DETR engine: the vendored model code, its loss and weights
+  workers/deimv2/            the model code of DEIMv2 (HGNetv2 variants), vendored with its licence and notice
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
@@ -244,7 +247,7 @@ src/continuous_learning/ml/
 | `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever, equal to the folder name. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int`; `fake` is reserved for test families |
 | `name`, `summary` | Texts in pt and en carried by the manifest, so a family brings its own texts |
 | `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
-| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `owl`, `anomalib`, `segtrain`, `samhq`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `deimv2`, `owl`, `anomalib`, `segtrain`, `samhq`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
 | `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
 | `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
 | `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |

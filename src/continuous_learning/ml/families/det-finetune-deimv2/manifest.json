@@ -1,0 +1,284 @@
+{
+  "manifest_version": 1,
+  "id": "det-finetune-deimv2",
+  "family_version": 1,
+  "functionality": "detection",
+  "approach": "finetune",
+  "name": {
+    "pt": "Fine-tuning (DEIMv2)",
+    "en": "Fine-tuning (DEIMv2)"
+  },
+  "summary": {
+    "pt": "Treina um detector DEIMv2 pré-treinado com todas as suas caixas; tamanhos pequenos o bastante para a CPU. Para cerca de 30 caixas por classe ou mais; cada classe nova pede um novo treino.",
+    "en": "Trains a pretrained DEIMv2 detector on all your boxes, in sizes small enough for a CPU. For about 30 boxes per class or more; each new class needs a new training."
+  },
+  "extra": "deimv2",
+  "requires": [
+    "torch",
+    "torchvision",
+    "scipy",
+    "safetensors"
+  ],
+  "components": [
+    "deimv2"
+  ],
+  "licence": {
+    "code": "DEIMv2 License",
+    "weights": "DEIMv2 License",
+    "kind": "research_only",
+    "gated": false,
+    "research_only": true,
+    "source": "https://github.com/Intellindust-AI-Lab/DEIMv2",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "slow"
+  },
+  "needs": {
+    "data": [
+      "boxes"
+    ],
+    "min_per_class": 30,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "boxes"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "export": {
+      "where": "worker",
+      "lane": "cpu",
+      "formats": [
+        "onnx"
+      ]
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "weights",
+  "variants": [
+    {
+      "id": "atto",
+      "label": "DEIMv2 Atto",
+      "params_m": 0.5,
+      "component_variants": [
+        "deimv2:atto"
+      ]
+    },
+    {
+      "id": "femto",
+      "label": "DEIMv2 Femto",
+      "params_m": 1.0,
+      "component_variants": [
+        "deimv2:femto"
+      ]
+    },
+    {
+      "id": "pico",
+      "label": "DEIMv2 Pico",
+      "params_m": 1.5,
+      "component_variants": [
+        "deimv2:pico"
+      ]
+    },
+    {
+      "id": "n",
+      "label": "DEIMv2 N",
+      "params_m": 3.6,
+      "component_variants": [
+        "deimv2:n"
+      ],
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "epochs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 300,
+        "default": 50,
+        "x-default-by-device": {
+          "cpu": 20
+        },
+        "x-label": {
+          "pt": "Epochs",
+          "en": "Epochs"
+        },
+        "x-help": {
+          "pt": "Quantas vezes no máximo o treino percorre as imagens.",
+          "en": "The most passes the training makes over the images."
+        }
+      },
+      "batch_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 64,
+        "default": 4,
+        "x-default-by-device": {
+          "cpu": 2
+        },
+        "x-label": {
+          "pt": "Tamanho do batch",
+          "en": "Batch size"
+        },
+        "x-help": {
+          "pt": "Imagens por passo; os passos se somam até cerca de 16 imagens por atualização.",
+          "en": "Images per step; steps add up to about 16 images per update."
+        },
+        "x-advanced": true
+      },
+      "learning_rate": {
+        "type": "number",
+        "minimum": 1e-06,
+        "maximum": 0.01,
+        "default": 0.0002,
+        "x-label": {
+          "pt": "Taxa de aprendizado",
+          "en": "Learning rate"
+        },
+        "x-help": {
+          "pt": "A do detector; o backbone usa um décimo desta.",
+          "en": "Of the detector; the backbone uses a tenth of this."
+        },
+        "x-advanced": true
+      },
+      "freeze_backbone": {
+        "type": "boolean",
+        "default": false,
+        "x-label": {
+          "pt": "Congelar o backbone",
+          "en": "Freeze the backbone"
+        },
+        "x-help": {
+          "pt": "Treina só o decodificador e os heads: mais rápido, em geral menos preciso.",
+          "en": "Trains only the decoder and the heads: faster, usually less accurate."
+        },
+        "x-advanced": true
+      },
+      "warm_start": {
+        "type": "boolean",
+        "default": true,
+        "x-label": {
+          "pt": "Partir da versão atual",
+          "en": "Start from the current version"
+        },
+        "x-help": {
+          "pt": "Quando a versão atual é deste tamanho e tem as mesmas classes, o treino continua dela em vez de recomeçar dos pesos pré-treinados.",
+          "en": "When the current version has this size and the same classes, the training continues from it instead of starting again from the pretrained weights."
+        },
+        "x-advanced": true
+      },
+      "resolution": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "320",
+          "416",
+          "480",
+          "512",
+          "576",
+          "640",
+          "704",
+          "768"
+        ],
+        "default": "auto",
+        "x-label": {
+          "pt": "Resolução",
+          "en": "Resolution"
+        },
+        "x-help": {
+          "pt": "O lado da imagem na entrada da rede. Automática: a da variante. Maior ajuda objetos pequenos e é mais lenta.",
+          "en": "The side of the image at the input of the network. Automatic: the one of the variant. Larger helps small objects and is slower."
+        },
+        "x-advanced": true
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 10,
+        "x-label": {
+          "pt": "Paciência",
+          "en": "Patience"
+        },
+        "x-help": {
+          "pt": "Para depois de tantas epochs sem melhorar o mAP50 da validação (0: nunca para antes).",
+          "en": "Stops after this many epochs without a better validation mAP50 (0: never stops early)."
+        },
+        "x-advanced": true
+      },
+      "score_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.3,
+        "x-label": {
+          "pt": "Limiar de score",
+          "en": "Score threshold"
+        },
+        "x-help": {
+          "pt": "Caixas com score menor não viram sugestão.",
+          "en": "Boxes with a lower score do not become suggestions."
+        }
+      },
+      "nms_iou": {
+        "type": "number",
+        "minimum": 0.3,
+        "maximum": 0.95,
+        "default": 0.7,
+        "x-label": {
+          "pt": "IoU do NMS",
+          "en": "NMS IoU"
+        },
+        "x-help": {
+          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida.",
+          "en": "A box that overlaps a better box of its class by this IoU or more is removed."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "cnn",
+  "worker": "../../workers/det_finetune.py"
+}

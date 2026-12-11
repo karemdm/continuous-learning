@@ -10,6 +10,7 @@ from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))
 try:
+    import _deimv2
     import _det_engine
     import _dfine
     import _rfdetr
@@ -19,6 +20,7 @@ finally:
 
 def test_the_engine_follows_the_component_of_the_job():
     assert _det_engine.engine_class({"component": {"detector": {"id": "dfine"}}}) is _dfine.DFineEngine
+    assert _det_engine.engine_class({"component": {"detector": {"id": "deimv2"}}}) is _deimv2.DeimEngine
     assert _det_engine.engine_class({"component": {"detector": {"id": "rfdetr"}}}) is _rfdetr.RfDetrEngine
     assert _det_engine.engine_class({"component": {"detector": {"id": "other"}}}) is _rfdetr.RfDetrEngine
     assert _det_engine.engine_class({}) is _rfdetr.RfDetrEngine

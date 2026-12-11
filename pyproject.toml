@@ -62,6 +62,8 @@ maskrcnn = ["torch>=2.2", "torchvision>=0.17", "safetensors>=0.4"]
 # U-Net fine-tuning (regions): segmentation_models_pytorch over a timm encoder
 segtrain = ["torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"]
 dfine = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
+# DEIMv2 (detector component): the model code is vendored (ml/workers/deimv2), so no transformers
+deimv2 = ["torch>=2.2", "torchvision>=0.17", "scipy>=1.11", "safetensors>=0.4"]
 # OWLv2 (detector component that matches by example): the network of transformers, no text tower used
 owl = ["torch>=2.2", "transformers>=5.9,<6"]
 seggpt = ["torch>=2.2", "transformers>=5.9,<6", "safetensors>=0.4"]
@@ -102,7 +104,7 @@ where = ["src"]
 
 # the pt and en texts and the web interface (templates, CSS, JavaScript, icons) ship inside the wheel
 [tool.setuptools.package-data]
-continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "web/static/js/*/*/*.js", "ml/families/*/manifest.json", "ml/components/*.json", "ml/examples/*.json"]
+continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "web/static/js/*/*/*.js", "ml/families/*/manifest.json", "ml/components/*.json", "ml/examples/*.json", "ml/workers/deimv2/*.md"]
 
 # ---------------------------------------------------------------------------
 [tool.ruff]
@@ -126,6 +128,8 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "ANN", "DOC"]
+# the model code of DEIMv2, vendored as it is (see its NOTICE.md): the style of the authors, no annotations
+"src/continuous_learning/ml/workers/deimv2/*.py" = ["E", "F", "W", "I", "B", "UP", "D", "ANN", "DOC", "PLC0415"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["continuous_learning"]
@@ -139,6 +143,11 @@ explicit_package_bases = true
 strict = true
 warn_unused_ignores = true
 ignore_missing_imports = true
+
+# the model code of DEIMv2 is vendored as it is (see its NOTICE.md) and is not annotated
+[[tool.mypy.overrides]]
+module = "continuous_learning.ml.workers.deimv2.*"
+ignore_errors = true
 
 # ---------------------------------------------------------------------------
 [tool.coverage.run]

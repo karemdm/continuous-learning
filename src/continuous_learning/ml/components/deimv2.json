@@ -1,0 +1,351 @@
+{
+  "component_version": 1,
+  "id": "deimv2",
+  "kind": "detector",
+  "name": {
+    "pt": "DEIMv2",
+    "en": "DEIMv2"
+  },
+  "extra": "deimv2",
+  "requires": [
+    "torch",
+    "torchvision",
+    "scipy",
+    "safetensors"
+  ],
+  "worker": "../workers/det_finetune.py",
+  "licence": {
+    "code": "DEIMv2 License (research and other non-commercial use)",
+    "weights": "DEIMv2 License (research and other non-commercial use)",
+    "source": "https://github.com/Intellindust-AI-Lab/DEIMv2",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 640,
+    "sizes": [
+      320,
+      416,
+      640
+    ],
+    "multiple_of": 32,
+    "mean": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "std": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "output": {
+    "token": "boxes",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "config": {},
+  "variants": [
+    {
+      "id": "atto",
+      "alias": "deimv2-atto",
+      "label": "DEIMv2 Atto",
+      "model": "deimv2",
+      "dim": 64,
+      "params_m": 0.5,
+      "default_for": [],
+      "batch": {
+        "cpu": 2,
+        "mps": 4,
+        "cuda": 8
+      },
+      "config": {
+        "DEIMTransformer": {
+          "dim_feedforward": 160,
+          "eval_idx": -1,
+          "feat_channels": [
+            64,
+            64
+          ],
+          "feat_strides": [
+            16,
+            32
+          ],
+          "hidden_dim": 64,
+          "num_layers": 3,
+          "num_levels": 2,
+          "num_points": [
+            4,
+            2
+          ],
+          "num_queries": 100,
+          "share_bbox_head": true,
+          "use_gateway": false
+        },
+        "HGNetv2": {
+          "freeze_at": -1,
+          "freeze_norm": false,
+          "name": "Atto",
+          "return_idx": [
+            2
+          ],
+          "use_lab": true
+        },
+        "LiteEncoder": {
+          "act": "silu",
+          "depth_mult": 0.5,
+          "expansion": 0.34,
+          "feat_strides": [
+            16
+          ],
+          "hidden_dim": 64,
+          "in_channels": [
+            256
+          ]
+        },
+        "resolution": 320
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "Intellindust/DEIMv2_HGNetv2_ATTO_COCO",
+        "revision": "21fbe0e24abeb35ed216dbfd8a32855dbc03214f",
+        "sha256": "774dd877ef7b90e10d4136f31555f34627a62dc00a0d6908d9b1a48574002730",
+        "bytes": 2120688,
+        "licence": "DEIMv2 License"
+      }
+    },
+    {
+      "id": "femto",
+      "alias": "deimv2-femto",
+      "label": "DEIMv2 Femto",
+      "model": "deimv2",
+      "dim": 96,
+      "params_m": 1.0,
+      "default_for": [],
+      "batch": {
+        "cpu": 2,
+        "mps": 4,
+        "cuda": 8
+      },
+      "config": {
+        "DEIMTransformer": {
+          "dim_feedforward": 256,
+          "eval_idx": -1,
+          "feat_channels": [
+            96,
+            96
+          ],
+          "feat_strides": [
+            16,
+            32
+          ],
+          "hidden_dim": 96,
+          "num_layers": 3,
+          "num_levels": 2,
+          "num_points": [
+            4,
+            2
+          ],
+          "num_queries": 150,
+          "share_bbox_head": true,
+          "use_gateway": false
+        },
+        "HGNetv2": {
+          "freeze_at": -1,
+          "freeze_norm": false,
+          "name": "Femto",
+          "return_idx": [
+            2
+          ],
+          "use_lab": true
+        },
+        "LiteEncoder": {
+          "act": "silu",
+          "depth_mult": 0.5,
+          "expansion": 0.34,
+          "feat_strides": [
+            16
+          ],
+          "hidden_dim": 96,
+          "in_channels": [
+            512
+          ]
+        },
+        "resolution": 416
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "Intellindust/DEIMv2_HGNetv2_FEMTO_COCO",
+        "revision": "ccbd03616ce5373c32622c605fb29bbb7dec4b52",
+        "sha256": "db7026cc3a7c308934a8cf3fa8244f9967078d7cc8ec20da8e5250ef8842e75f",
+        "bytes": 4033545,
+        "licence": "DEIMv2 License"
+      }
+    },
+    {
+      "id": "pico",
+      "alias": "deimv2-pico",
+      "label": "DEIMv2 Pico",
+      "model": "deimv2",
+      "dim": 112,
+      "params_m": 1.5,
+      "default_for": [],
+      "batch": {
+        "cpu": 2,
+        "mps": 4,
+        "cuda": 8
+      },
+      "config": {
+        "DEIMTransformer": {
+          "dim_feedforward": 320,
+          "eval_idx": -1,
+          "feat_channels": [
+            112,
+            112
+          ],
+          "feat_strides": [
+            16,
+            32
+          ],
+          "hidden_dim": 112,
+          "num_layers": 3,
+          "num_levels": 2,
+          "num_points": [
+            4,
+            2
+          ],
+          "num_queries": 200,
+          "share_bbox_head": true,
+          "use_gateway": false
+        },
+        "HGNetv2": {
+          "freeze_at": -1,
+          "freeze_norm": false,
+          "name": "Pico",
+          "return_idx": [
+            2
+          ],
+          "use_lab": true
+        },
+        "LiteEncoder": {
+          "act": "silu",
+          "depth_mult": 0.5,
+          "expansion": 0.34,
+          "feat_strides": [
+            16
+          ],
+          "hidden_dim": 112,
+          "in_channels": [
+            512
+          ]
+        },
+        "resolution": 640
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "Intellindust/DEIMv2_HGNetv2_PICO_COCO",
+        "revision": "849bb61f94f3d42a8977cabb38b998fa91fed44a",
+        "sha256": "788b3a42297333ae3d47c337a89d859187f9000a7303f748773e88db8a454e0f",
+        "bytes": 6293772,
+        "licence": "DEIMv2 License"
+      }
+    },
+    {
+      "id": "n",
+      "alias": "deimv2-n",
+      "label": "DEIMv2 N",
+      "model": "deimv2",
+      "dim": 128,
+      "params_m": 3.6,
+      "default_for": [
+        "cpu"
+      ],
+      "batch": {
+        "cpu": 2,
+        "mps": 4,
+        "cuda": 8
+      },
+      "config": {
+        "DEIMTransformer": {
+          "activation": "silu",
+          "box_noise_scale": 1.0,
+          "cross_attn_method": "default",
+          "dim_feedforward": 512,
+          "eval_idx": -1,
+          "feat_channels": [
+            128,
+            128
+          ],
+          "feat_strides": [
+            16,
+            32
+          ],
+          "hidden_dim": 128,
+          "label_noise_ratio": 0.5,
+          "layer_scale": 1,
+          "mlp_act": "silu",
+          "num_denoising": 100,
+          "num_layers": 3,
+          "num_levels": 2,
+          "num_points": [
+            6,
+            6
+          ],
+          "num_queries": 300,
+          "query_select_method": "default",
+          "reg_max": 32,
+          "reg_scale": 4
+        },
+        "HGNetv2": {
+          "freeze_at": -1,
+          "freeze_norm": false,
+          "freeze_stem_only": true,
+          "name": "B0",
+          "return_idx": [
+            2,
+            3
+          ],
+          "use_lab": true
+        },
+        "HybridEncoder": {
+          "act": "silu",
+          "csp_type": "csp2",
+          "depth_mult": 0.5,
+          "dim_feedforward": 512,
+          "dropout": 0.0,
+          "enc_act": "gelu",
+          "expansion": 0.34,
+          "feat_strides": [
+            16,
+            32
+          ],
+          "fuse_op": "sum",
+          "hidden_dim": 128,
+          "in_channels": [
+            512,
+            1024
+          ],
+          "nhead": 8,
+          "num_encoder_layers": 1,
+          "use_encoder_idx": [
+            1
+          ],
+          "version": "dfine"
+        },
+        "resolution": 640
+      },
+      "weights": {
+        "file": "model.safetensors",
+        "repo": "Intellindust/DEIMv2_HGNetv2_N_COCO",
+        "revision": "47f40396e40453719386cd5c238a57aae954e83f",
+        "sha256": "0de14388a703d86c95200589b32a4497b0b00dceb1d2d381c6a14fbd958856cb",
+        "bytes": 14574360,
+        "licence": "DEIMv2 License"
+      }
+    }
+  ]
+}
