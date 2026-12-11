@@ -6,7 +6,7 @@
   "approach": "finetune",
   "name": {"pt": "Fine-tuning (timm)", "en": "Fine-tuning (timm)"},
   "summary": {
-    "pt": "Treina os últimos blocos de uma rede pré-treinada (EfficientNet-B0 ou DINOv2 ViT-S/14) e uma cabeça linear com todos os seus exemplos.",
+    "pt": "Treina os últimos blocos de uma rede pré-treinada (EfficientNet-B0 ou DINOv2 ViT-S/14) e um head linear com todos os seus exemplos.",
     "en": "Trains the last blocks of a pretrained network (EfficientNet-B0 or DINOv2 ViT-S/14) and a linear head on all your examples."
   },
   "extra": "ml",
@@ -42,7 +42,7 @@
     "properties": {
       "epochs": {
         "type": "integer", "minimum": 1, "maximum": 200, "default": 30, "x-default-by-device": {"cpu": 12},
-        "x-label": {"pt": "Épocas", "en": "Epochs"},
+        "x-label": {"pt": "Epochs", "en": "Epochs"},
         "x-help": {"pt": "Quantas vezes no máximo o treino percorre os exemplos.", "en": "The most passes the training makes over the examples."}
       },
       "batch_size": {
@@ -52,13 +52,13 @@
       "learning_rate": {
         "type": "number", "minimum": 0.000001, "maximum": 0.1, "default": 0.0003,
         "x-label": {"pt": "Taxa de aprendizado", "en": "Learning rate"},
-        "x-help": {"pt": "A dos blocos treinados; a cabeça nova usa 10 vezes mais.", "en": "Of the trained blocks; the new head uses 10 times more."},
+        "x-help": {"pt": "A dos blocos treinados; o head novo usa 10 vezes mais.", "en": "Of the trained blocks; the new head uses 10 times more."},
         "x-advanced": true
       },
       "unfrozen_blocks": {
         "type": "integer", "minimum": 0, "maximum": 64, "default": 2,
         "x-label": {"pt": "Blocos treinados", "en": "Trained blocks"},
-        "x-help": {"pt": "Os últimos blocos da rede que são ajustados (0: só a cabeça; o total da rede: tudo).", "en": "The last blocks of the network that are adjusted (0: the head only; as many as the network has: everything)."},
+        "x-help": {"pt": "Os últimos blocos da rede que são ajustados (0: só o head; o total da rede: tudo).", "en": "The last blocks of the network that are adjusted (0: the head only; as many as the network has: everything)."},
         "x-advanced": true
       },
       "image_size": {
@@ -85,7 +85,7 @@
       "patience": {
         "type": "integer", "minimum": 0, "maximum": 100, "default": 5,
         "x-label": {"pt": "Paciência", "en": "Patience"},
-        "x-help": {"pt": "Para depois de tantas épocas sem melhorar o macro-F1 da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation macro-F1 (0: never stops early)."},
+        "x-help": {"pt": "Para depois de tantas epochs sem melhorar o macro-F1 da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation macro-F1 (0: never stops early)."},
         "x-advanced": true
       },
       "validation_share": {

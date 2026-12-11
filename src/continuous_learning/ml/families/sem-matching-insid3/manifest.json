@@ -6,7 +6,7 @@
   "approach": "matching",
   "name": {"pt": "Regiões por protótipos (DINOv3, estilo INSID3)", "en": "Regions by prototypes (DINOv3, INSID3 style)"},
   "summary": {
-    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com o pedaço médio de cada classe nas suas máscaras, no estilo do INSID3: o DINOv3 descreve cada pedaço e nada é treinado, nem a rede nem uma cabeça. Cada máscara nova entra nos protótipos. Experimental; lento no CPU; os pesos têm a licença do DINOv3.",
+    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com o pedaço médio de cada classe nas suas máscaras, no estilo do INSID3: o DINOv3 descreve cada pedaço e nada é treinado, nem a rede nem um head. Cada máscara nova entra nos protótipos. Experimental; lento no CPU; os pesos têm a licença do DINOv3.",
     "en": "Gives each piece of the image a class by comparing it with the mean piece of each class in your masks, in the style of INSID3: DINOv3 describes every piece and nothing is trained, neither the network nor a head. Every new mask joins the prototypes. Experimental; slow on CPU; the weights are under the DINOv3 licence."
   },
   "extra": "ml",
@@ -67,7 +67,7 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Guardar os pedaços", "en": "Keep the pieces"},
         "x-help": {
-          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar o head. Ocupa disco, até um teto; as mais antigas saem primeiro.",
           "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
         },
         "x-advanced": true

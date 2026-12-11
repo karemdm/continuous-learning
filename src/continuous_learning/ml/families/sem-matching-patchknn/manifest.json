@@ -9,7 +9,7 @@
     "en": "Regions by neighbours (DINOv2 + patch k-NN)"
   },
   "summary": {
-    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com os pedaços rotulados das suas máscaras: os k mais parecidos votam. Não treina nada, nem a rede nem uma cabeça; cada máscara nova entra no banco de pedaços. Bom para regiões sem forma fixa e como comparação com a cabeça densa.",
+    "pt": "Dá uma classe a cada pedaço da imagem comparando-o com os pedaços rotulados das suas máscaras: os k mais parecidos votam. Não treina nada, nem a rede nem um head; cada máscara nova entra no banco de pedaços. Bom para regiões sem forma fixa e como comparação com o head denso.",
     "en": "Gives each piece of the image a class by comparing it with the labelled pieces of your masks: the k most similar ones vote. Nothing is trained, neither the network nor a head; every new mask joins the bank of pieces. Good for regions without a fixed shape and as a comparison with the dense head."
   },
   "extra": "ml",

@@ -143,7 +143,7 @@
           "en": "Keep the pieces"
         },
         "x-help": {
-          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar o head. Ocupa disco, até um teto; as mais antigas saem primeiro.",
           "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
         },
         "x-advanced": true
