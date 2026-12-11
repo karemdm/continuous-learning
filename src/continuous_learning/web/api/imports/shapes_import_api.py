@@ -47,7 +47,11 @@ router = APIRouter(prefix="/api")
 
 
 class ShapeGroupOut(BaseModel):
-    """A class name found with its shapes and images, the proposed mapping and whether the source names it."""
+    """A class name found with its shapes and images, the proposed mapping and whether the source names it.
+
+    ``drawn`` counts the images the draw of what teaches counts for the name (where it is the rarest one, as
+    the apply draws them), so the groups add up to the images with shapes.
+    """
 
     name: str
     label: str
@@ -56,6 +60,7 @@ class ShapeGroupOut(BaseModel):
     example: str
     suggestion: SuggestionOut
     known: bool
+    drawn: int = 0
 
 
 class ShapePreviewOut(BaseModel):
@@ -117,6 +122,7 @@ def shape_group_out(group: ShapeGroup) -> ShapeGroupOut:
             action=suggestion.action, class_id=suggestion.class_id, name=suggestion.name
         ),
         known=group.known,
+        drawn=group.drawn,
     )
 
 

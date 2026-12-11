@@ -140,6 +140,32 @@ def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, picture
     assert masks.names_file is not None and all(group.known for group in masks.groups)
 
 
+def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stack, pid, pictures):
+    """Issue #1162: Cell has two parts in the mask file: two objects are stored, as the preview says."""
+    preview = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), [], SEGMENTATION)
+    assert [(group.name, group.shapes, group.images) for group in preview.groups] == [
+        ("Cell", 2, 1),
+        ("Dust", 1, 1),
+    ]
+    assert (preview.shapes, preview.masks) == (3, 3)
+
+
+def test_the_preview_counts_each_image_once_for_the_draw_of_what_teaches(tmp_path):
+    """Issue #1162: each image is drawn for its rarest name, as in the apply; groups add up to the images."""
+    square = ((0.1, 0.1), (0.4, 0.1), (0.4, 0.4))
+
+    def image(name, *classes):
+        shapes = [RawShape(item, RINGS, (square,)) for item in classes]
+        return ImageShapes(Candidate(tmp_path / name, name, str(tmp_path)), (WIDTH, HEIGHT), shapes)
+
+    scan = ShapeScan(
+        "coco", [image("a.jpg", "Cell", "Dust"), image("b.jpg", "Cell", "Dust"), image("c.jpg", "Cell")]
+    )
+    cell, dust = build_shape_preview(scan, [], SEGMENTATION).groups
+    assert (cell.images, dust.images) == (3, 2)
+    assert (cell.drawn, dust.drawn) == (1, 2)  # a and b are drawn for Dust, the rarer one
+
+
 def test_a_value_the_names_file_does_not_have_is_unknown(stack, pid, pictures):
     write_masks(pictures)
     (pictures / "classes.txt").write_text("background\nCell\n", encoding="utf-8")

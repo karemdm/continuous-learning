@@ -19,6 +19,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
     suggest_class,
 )
 from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
+from continuous_learning.data.importing.detection.box_plan import drawn_per_name
 from continuous_learning.data.importing.detection.box_scan import COCO, YOLO
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
@@ -66,6 +67,8 @@ class ShapeGroup:
         suggestion: the proposed mapping.
         known: False when the source declares class names and this one is not among them (a value or a class
             number with no name).
+        drawn: images the draw of what teaches counts for this name: the ones where it is the rarest name
+            (each image is in one group, as in the apply), so the groups add up to the images with shapes.
     """
 
     name: str
@@ -75,6 +78,7 @@ class ShapeGroup:
     example: str
     suggestion: Suggestion
     known: bool = True
+    drawn: int = 0
 
 
 @dataclass(frozen=True)
@@ -88,7 +92,7 @@ class ShapePreview:
         with_shapes: of those, the ones with at least one shape.
         without_shapes: the ones with none.
         complete: the ones that would be marked complete when the files list every object.
-        shapes: shapes in all groups.
+        shapes: objects in all groups, as the apply stores them: each part of a value of a mask file is one.
         polygons: of those, the polygons of one ring (a polygon in several parts counts as a mask).
         masks: the others: run-lengths, CVAT masks, regions of mask files and polygons in several parts.
         refused: shapes that cannot be used, by reason.
@@ -320,6 +324,25 @@ def _instance(
     return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces]
 
 
+def _objects_of(shape: RawShape, size: tuple[int, int], files: dict[Path, np.ndarray]) -> int:
+    """Count the objects the apply makes of one shape: one per part of a value of a mask file, else one.
+
+    Args:
+        shape: the shape (not a crowd region).
+        size: ``(width, height)`` of its image.
+        files: the mask files of the image already read (filled here).
+
+    Returns:
+        The number of objects; 1 when the mask file cannot be read (the apply refuses it, as it says).
+    """
+    if shape.kind != VALUES:
+        return 1
+    try:
+        return len(parts(shape_mask(shape, size[0], size[1], files)))
+    except (ValueError, OSError, SyntaxError):
+        return 1
+
+
 def build_objects(
     shapes: Sequence[tuple[str, RawShape]], annotation_type: str, width: int, height: int
 ) -> Objects:
@@ -387,6 +410,7 @@ def build_shape_preview(
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
     with_shapes = complete = polygons = 0
+    keys_by_image: list[set[str]] = []
     for entry in scan.images:
         refused.update(entry.refused)
         usable = [shape for shape in entry.shapes if not shape.crowd]
@@ -395,15 +419,19 @@ def build_shape_preview(
         with_shapes += 1 if usable else 0
         complete += 1 if all_listed and _lists_all(entry.refused, bool(usable), bool(entry.shapes)) else 0
         seen: set[str] = set()
+        files: dict[Path, np.ndarray] = {}
         for shape in usable:
             key = normalize_name(shape.name)
             if key not in names:
                 names[key] = [shape.name, 0, 0]
                 first[key] = entry.candidate.name
-            names[key][1] = int(names[key][1]) + 1
+            names[key][1] = int(names[key][1]) + _objects_of(shape, entry.size, files)
             if key not in seen:
                 seen.add(key)
                 names[key][2] = int(names[key][2]) + 1
+        if seen:
+            keys_by_image.append(seen)
+    drawn = drawn_per_name(keys_by_image)
     declared = {normalize_name(name) for name in scan.names}
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
@@ -411,7 +439,9 @@ def build_shape_preview(
         label = strip_prefix(str(name), prefix) if use_prefix else str(name)
         suggestion = suggest_class(classes, str(name), label)
         known = not declared or key in declared
-        groups.append(ShapeGroup(str(name), label, int(count), int(images), first[key], suggestion, known))
+        groups.append(
+            ShapeGroup(str(name), label, int(count), int(images), first[key], suggestion, known, drawn[key])
+        )
     total = sum(group.shapes for group in groups)
     return ShapePreview(
         format=scan.format,
