@@ -66,7 +66,7 @@ export function createMenu({ label, items, text, iconName = "more", variant = "s
   const list = el("ul", { class: "menu-list", role: "menu", "aria-label": label, hidden: true });
   const wrapper = el("div", { class: "menu" }, button, list);
 
-  const inFrame = () => wrapper.closest(".table-scroll") !== null;
+  const inFrame = () => wrapper.closest(".table-frame, .table-scroll") !== null;
   const onOutside = (event) => {
     if (!wrapper.contains(event.target)) {
       close(false);
