@@ -2561,6 +2561,21 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
         assert "{python}" not in text and "{missing}" in text
 
 
+def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working():
+    """Issue #1189: the dialog shows a status while the job runs, and the message names the folder."""
+    code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
+    assert (
+        'role: "status"' in code
+        and "ui.models.export.checking" in code
+        and "ui.models.export.working" in code
+    )
+    assert "ended.result?.folder" in code and "ui.models.export.checked" in code
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert "{folder}" in texts["ui.models.export.done"] and "model.onnx" in texts["ui.models.export.done"]
+        assert "{model}" in texts["ui.models.export.working"]
+
+
 @needs_node
 def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
     expression = (

@@ -172,7 +172,8 @@ export function openModelExport(ctx, number) {
   const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }));
+  const status = el("p", { class: "muted", id: "model-export-status", role: "status", "aria-live": "polite" });
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }), status);
 
   /**
    * Ask the server to export; a refusal is written under the field and the dialog stays open.
@@ -188,12 +189,14 @@ export function openModelExport(ctx, number) {
       folder.focus();
       return false;
     }
+    status.textContent = t("ui.models.export.checking");
+    folder.disabled = true;
+    let job;
     try {
-      const job = await api(`${ctx.base}/models/${number}/export`, { method: "POST", body: { folder: typed, confirmed: warning.confirmed(typed) }, quiet: true });
-      writeSetting(FOLDER_KEY, typed);
-      window.setTimeout(() => finishExport(ctx, job, number), 0);
-      return undefined;
+      job = await api(`${ctx.base}/models/${number}/export`, { method: "POST", body: { folder: typed, confirmed: warning.confirmed(typed) }, quiet: true });
     } catch (failure) {
+      folder.disabled = false;
+      status.textContent = "";
       if (!(failure instanceof ApiError)) {
         throw failure;
       }
@@ -203,6 +206,21 @@ export function openModelExport(ctx, number) {
       folder.focus();
       return false;
     }
+    writeSetting(FOLDER_KEY, typed);
+    status.textContent = t("ui.models.export.working", { model: number });
+    const ended = await finishExport(ctx, job, number);
+    if (ended === null) {
+      return undefined;
+    }
+    if (ended.state === "done") {
+      status.textContent = exportedText(number, ended);
+      status.closest("dialog")?.querySelector(".dialog-foot .btn-primary")?.remove();
+    } else {
+      folder.disabled = false;
+      status.textContent = "";
+      error.textContent = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.cancelled");
+    }
+    return false;
   }
 
   folder.addEventListener("keydown", (event) => {
@@ -215,20 +233,33 @@ export function openModelExport(ctx, number) {
 }
 
 /**
- * Follow an export job and tell where the files went.
+ * Say where the files of a finished export are.
+ * @param {number} number - the version.
+ * @param {Object} ended - the finished job.
+ * @returns {string} the sentence: the folder, the two files, and whether the written file was checked.
+ */
+function exportedText(number, ended) {
+  const folder = ended.result?.folder ?? ended.params?.folder ?? "";
+  const text = t("ui.models.export.done", { model: number, folder });
+  return ended.result?.check === "passed" ? `${text} ${t("ui.models.export.checked")}` : text;
+}
+
+/**
+ * Follow an export job and tell where the files went (a message that stays until it is closed).
  * @param {Object} ctx - what the page knows (`signal`).
  * @param {Object} job - the queued job.
  * @param {number} number - the version.
- * @returns {Promise<void>} resolves when the export ended.
+ * @returns {Promise<Object|null>} the finished job, or null when the page was left.
  */
 async function finishExport(ctx, job, number) {
   const ended = await followJob(job, ctx.signal);
   if (ended === null) {
-    return;
+    return null;
   }
   if (ended.state === "done") {
-    showToast(t("ui.models.export.done", { model: number, folder: ended.params?.folder ?? "" }), { kind: "ok" });
+    showToast(exportedText(number, ended), { kind: "ok" });
   } else if (ended.state === "failed") {
     showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
   }
+  return ended;
 }
