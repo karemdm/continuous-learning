@@ -173,8 +173,10 @@ async function pickNewColor(s) {
   if (color !== null) {
     s.pendingColor = color;
     paintColorButton(s);
+    if (s.nameInput.value.trim() === "") {
+      s.nameInput.focus();  // the next thing to do; with a name typed, or when cancelled, focus stays on the colour button
+    }
   }
-  s.nameInput.focus();
 }
 
 /**

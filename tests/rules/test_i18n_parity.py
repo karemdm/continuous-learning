@@ -132,6 +132,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.class.default_defect",  # read by the server for the first defect class of a new anomaly type
         "ui.models.picker.way_",  # ui.models.picker.way_<all, memory or finetune>
         "ui.theme.",
+        "ui.color.name.",  # ui.color.name.<1 to 12>: the name of each palette colour (color-dialog.js)
         "ui.models.boxrun.step.",
         "ui.models.boxrun.state.",
         "ui.models.licence.",
