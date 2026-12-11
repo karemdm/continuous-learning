@@ -16,6 +16,9 @@ from continuous_learning.ml.versions.models import (
     read_card,
     read_support,
     reserve_number,
+    retire_number,
+    retired_highest,
+    retired_types,
     version_card,
     version_dir,
     write_card,
@@ -121,3 +124,16 @@ def test_at_start_only_the_unfinished_versions_of_jobs_that_do_not_resume_go(tmp
     write_card(tmp_path, 6, {"type": "classification"})
     assert drop_unfinished(tmp_path, {"j0001"}) == [2, 3]
     assert numbers(tmp_path) == [1, 4, 5, 6] and next_number(tmp_path) == 7
+
+
+def test_a_deleted_number_is_kept_per_annotation_type_too(tmp_path):
+    assert retired_types(tmp_path) == {}
+    reserve_number(tmp_path)
+    retire_number(tmp_path, 3)  # an older caller names no type
+    assert retired_types(tmp_path) == {} and retired_highest(tmp_path) == 3
+    retire_number(tmp_path, 2, "classification")
+    retire_number(tmp_path, 5, "detection")
+    retire_number(tmp_path, 1, "classification")  # a smaller number never lowers the highest of the type
+    assert retired_types(tmp_path) == {"classification": 2, "detection": 5} and retired_highest(tmp_path) == 5
+    (models_dir(tmp_path) / "retired.json").write_text('{"format_version": 1, "types": [1]}')
+    assert retired_types(tmp_path) == {}

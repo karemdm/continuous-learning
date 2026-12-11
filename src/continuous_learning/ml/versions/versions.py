@@ -44,6 +44,7 @@ from continuous_learning.ml.versions.models import (
     models_dir,
     numbers,
     read_card,
+    retired_types,
     version_dir,
 )
 
@@ -131,14 +132,17 @@ def writes_suggestions(project_dir: Path, annotation_type: str, number: int) -> 
 def suggesting_version(project_dir: Path, annotation_type: str) -> int | None:
     """Give the version the suggestions of a type come from: the current one, else the newest (the live loop).
 
-    A version made after a pinned current one changes nothing here: its suggestions are not written.
+    A version made after a pinned current one changes nothing here: its suggestions are not written. In the
+    live loop, deleting the newest version removes its suggestions (``ml/core/delete.py``), so while no
+    newer version was made the suggestions come from none.
 
     Args:
         project_dir: the project folder.
         annotation_type: the annotation type.
 
     Returns:
-        The number, or None while the type has no version.
+        The number, or None while the type has no version (or, in the live loop, while its newest version is
+        older than one that was deleted).
 
     Raises:
         DamagedFile: if the file of the current versions cannot be read.
@@ -154,7 +158,7 @@ def suggesting_version(project_dir: Path, annotation_type: str) -> int | None:
         except DamagedFile:
             continue
         if card.get("type") == annotation_type:
-            return number
+            return number if number > retired_types(project_dir).get(annotation_type, 0) else None
     return None
 
 
