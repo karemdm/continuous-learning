@@ -61,7 +61,8 @@ def clean_ring(points: object, index: int, width: int, height: int) -> Ring:
 
     Raises:
         ShapeInvalid: if it is not a list of pairs of finite numbers, or has over ``POINTS_MAX`` vertices.
-        ShapeDegenerate: if fewer than three vertices are left, or the ring has less than one pixel of area.
+        ShapeDegenerate: if fewer than three vertices are left, or the ring has less than one pixel of area
+            and fills no pixel (``has_area``).
     """
     if not isinstance(points, Sequence) or isinstance(points, str) or len(points) > POINTS_MAX:
         raise ShapeInvalid(index)
@@ -79,9 +80,32 @@ def clean_ring(points: object, index: int, width: int, height: int) -> Ring:
             ring.append(point)
     if len(ring) > 1 and ring[0] == ring[-1]:
         ring.pop()
-    if len(ring) < 3 or abs(ring_area([(x * width, y * height) for x, y in ring])) < 1.0:
+    if len(ring) < 3 or not has_area([(x * width, y * height) for x, y in ring]):
         raise ShapeDegenerate(index)
     return tuple(ring)
+
+
+def has_area(ring: Sequence[Point]) -> bool:
+    """Tell whether a ring covers something: one pixel of area, or a pixel it fills.
+
+    The signed area is not enough alone: the lobes of a ring that crosses itself (a "bow tie") turn opposite
+    ways and cancel, though the even-odd rule of ``rasterize`` fills them. So a ring of less than one pixel
+    of signed area is filled, in its bounding box only, and kept when it fills a pixel.
+
+    Args:
+        ring: the vertices in pixel units.
+
+    Returns:
+        True when the absolute signed area is at least one pixel or the ring fills at least one pixel.
+    """
+    if abs(ring_area(ring)) >= 1.0:
+        return True
+    xs = [point[0] for point in ring]
+    ys = [point[1] for point in ring]
+    left, top = math.floor(min(xs)), math.floor(min(ys))
+    width, height = math.ceil(max(xs)) - left, math.ceil(max(ys)) - top
+    shifted = [(x - left, y - top) for x, y in ring]
+    return bool(rasterize([shifted], width, height).any())
 
 
 def ring_area(ring: Sequence[Point]) -> float:

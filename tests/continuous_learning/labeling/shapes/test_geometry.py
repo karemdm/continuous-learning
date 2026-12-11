@@ -125,6 +125,23 @@ def test_clean_ring_clamps_rounds_and_checks():
         clean_ring([[0.1, 0.1], [0.2, 0.2], [0.3, 0.3]], 0, WIDTH, HEIGHT)
 
 
+def test_clean_ring_keeps_a_ring_that_crosses_itself():
+    """Issue #1163: the two lobes of a bow tie cancel in the signed area, but the even-odd rule fills them."""
+    width, height = 256, 192
+    bow_tie = [
+        [20 / width, 20 / height],
+        [60 / width, 20 / height],
+        [20 / width, 60 / height],
+        [60 / width, 60 / height],
+    ]
+    ring = clean_ring(bow_tie, 0, width, height)
+    filled = rasterize([[(x * width, y * height) for x, y in ring]], width, height)
+    assert 700 < int(filled.sum()) < 900  # two triangles of 400 pixels each
+    sliver = [[0.1, 0.1], [0.1 + 0.2 / width, 0.1], [0.1 + 0.1 / width, 0.1 + 0.2 / height]]
+    with pytest.raises(ShapeDegenerate):
+        clean_ring(sliver, 0, width, height)  # no pixel of area and no pixel centre inside
+
+
 def test_clean_ring_refuses_too_many_points(monkeypatch):
     monkeypatch.setattr(shapes_module, "POINTS_MAX", 3)
     with pytest.raises(ShapeInvalid):
