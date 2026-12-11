@@ -9,6 +9,7 @@ import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, loadTypes, offersMasks } from "../../shell/types.js";
 import { openBoxesImport, openShapesImport } from "../boxes/boxes-dialog.js";
+import { mayHoldMasks } from "../dropped-files.js";
 import { folderDialog } from "../folder-dialog.js";
 import { createImportReport } from "../import-report.js";
 import { trackJob, uploadFiles } from "../import-session.js";
@@ -158,7 +159,7 @@ export function startUpload(s, files, skipped = 0) {
     projectId: s.project.id,
     tasks: s.tasks,
     count: files.length,
-    masks: offersMasks(s.project),
+    masks: offersMasks(s.project) && mayHoldMasks(files),  // only a project with masks, and only when a file may be one
     onStart: (answers) => sendFiles(s, files, skipped, answers),
   });
 }
