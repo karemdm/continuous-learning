@@ -5,6 +5,7 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.core.groups import (
     GROUPS_FILE,
+    Groups,
     kept_apart,
     load_groups,
     near_duplicate_groups,
@@ -93,3 +94,10 @@ def test_kept_apart_leaves_out_only_the_images_kept_to_measure_and_counts_them()
     # r1 is left out; the example, the image a person labelled and the unlabelled ones stay for other uses
     assert left_out == 1 and list(kept) == ["e1", "r2", "seen", "free", "u1"]
     assert kept_apart(entries, [], by_image) == (entries, 0)
+
+
+def test_without_leaves_the_excluded_images_out_of_every_group_count():
+    groups = Groups("fp1", 0.95, "now", {"a": "a", "b": "a", "c": "c"})
+    assert groups.without([]) is groups
+    left = groups.without({"b"})
+    assert left.by_image == {"a": "a", "c": "c"} and left.summary()["in_groups"] == 0

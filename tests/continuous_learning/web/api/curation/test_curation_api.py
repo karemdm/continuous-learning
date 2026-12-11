@@ -101,3 +101,32 @@ def test_the_label_check_reports_a_mislabel_from_the_stored_embeddings(client, p
     url = f"/api/projects/{pid}/curation/label-check"
     assert client.get(url).json()["reason"] == "not_enough"
     assert client.get(f"/api/projects/{pid}/curation/label-check?type=nope").status_code == 404
+
+
+def test_picks_are_diverse_skip_labelled_images_and_follow_the_task_scope(client, pid, ids):
+    vectors = np.array([[1, 0, 0], [1, 0.01, 0], [0, 1, 0], [0, 0, 1], [0.7, 0.7, 0]], dtype=np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    folder = client.app.state.images.projects.path_of(pid)
+    url = f"/api/projects/{pid}/curation/picks"
+    assert client.get(url).json()["reason"] == "not_embedded"
+    EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)
+    save_groups(folder, "fp1", 0.95, near_duplicate_groups(ids, vectors, 0.95))
+    label(client, pid, ids[0])
+    data = client.get(url, params={"count": 3}).json()
+    assert data["ready"] and data["taught"] == 1 and len(data["picks"]) == 3
+    assert ids[0] not in {pick["id"] for pick in data["picks"]}
+    assert {pick["id"] for pick in data["picks"]} <= set(ids[1:])
+    assert client.get(url, params={"count": 0}).status_code == 422
+    assert client.get(url, params={"task": 99}).status_code == 404
+
+
+def test_an_excluded_image_counts_in_no_group(client, pid, ids):
+    vectors = np.eye(5, dtype=np.float32)
+    vectors[1] = vectors[0]
+    folder = client.app.state.images.projects.path_of(pid)
+    save_groups(folder, "fp1", 0.95, near_duplicate_groups(ids, vectors, 0.95))
+    before = client.get(f"/api/projects/{pid}/ml/groups").json()
+    assert before["summary"]["in_groups"] == 2
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[1]]})
+    after = client.get(f"/api/projects/{pid}/ml/groups").json()
+    assert after["summary"]["in_groups"] == 0 and ids[1] not in after["by_image"]

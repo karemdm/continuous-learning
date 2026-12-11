@@ -1,0 +1,1 @@
+- Curation can pick diverse images to label next from the stored embeddings (farthest from the taught images and from each other, one per near-duplicate group first), before any model exists, and excluded images now count in no group (fourth step of #1307, no screen yet).

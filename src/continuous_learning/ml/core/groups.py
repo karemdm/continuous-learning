@@ -28,7 +28,7 @@ A group id is the smallest image id of the group, so it does not depend on the o
 the same when the same images are grouped again.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,6 +61,20 @@ class Groups:
     threshold: float
     at: str
     by_image: dict[str, str]
+
+    def without(self, hidden: Collection[str]) -> "Groups":
+        """Leave out some images (the excluded ones), so they count in no group.
+
+        Args:
+            hidden: the image ids to leave out.
+
+        Returns:
+            The groups of the other images; a group id stays the smallest id of its original group.
+        """
+        if not hidden:
+            return self
+        left = {key: group for key, group in self.by_image.items() if key not in hidden}
+        return Groups(self.extractor_fp, self.threshold, self.at, left)
 
     def summary(self) -> dict[str, int | float | str]:
         """Count the groups.
