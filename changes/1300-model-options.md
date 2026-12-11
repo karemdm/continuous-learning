@@ -1,0 +1,1 @@
+- Model options: "Images with no right side up (textures, parts, top views)" replaces "Images have no orientation", the averaged copies list says "4: the 4 rotations" and "8: rotations and mirror images" (manifest key `x-enum-labels`), and "Keep images to measure" accepts a typed share from 5 to 90%.

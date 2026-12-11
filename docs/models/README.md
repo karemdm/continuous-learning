@@ -310,6 +310,7 @@ dependency):
 | `x-advanced` | Shown under "Advanced", collapsed |
 | `x-fingerprint` | `extractor` when the value changes embeddings (enters `extractor_fp`); otherwise it enters `config_fp` |
 | `x-tuned` | The value is chosen by cross-validation on the support when left at `auto`; never on the check set |
+| `x-enum-labels` | The text of each `enum` value, `{"<value>": {"pt": ..., "en": ...}}` keyed by the value written as text; one per value. The form shows it in the list, the value alone when there is none |
 
 Every parameter needs a `default` the schema allows; any other keyword is refused. Resolved parameters
 (`families.resolve_params`: the values given, checked against the schema, plus the defaults of the device kind)

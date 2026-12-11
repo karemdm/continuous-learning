@@ -17,7 +17,8 @@ Status of a family, from the device probe (``ml/envs/devices.py``):
 Parameters follow a small subset of JSON Schema (``integer``, ``number``, ``boolean``, ``string`` with
 ``enum``, ``minimum``, ``maximum``, ``default``) plus ``x-label`` and ``x-help`` (texts in pt and en, carried
 by the manifest so a family brings its own texts), ``x-default-by-device``, ``x-advanced``, ``x-fingerprint``
-(``extractor`` or ``config``) and ``x-tuned``.
+(``extractor`` or ``config``), ``x-tuned`` and ``x-enum-labels`` (the text of each ``enum`` value, keyed by
+the value written as text).
 """
 
 import json
@@ -98,6 +99,7 @@ PARAM_KEYS = frozenset(
         "x-advanced",
         "x-fingerprint",
         "x-tuned",
+        "x-enum-labels",
     }
 )
 FINGERPRINTS = frozenset({"extractor", "config"})
@@ -291,6 +293,23 @@ def value_fits(spec: dict[str, Any], value: Any) -> bool:
     return not ("maximum" in spec and value > spec["maximum"])
 
 
+def _enum_labels(spec: dict[str, Any], where: str) -> None:
+    """Check the texts of the ``enum`` values: one per value, keyed by the value written as text.
+
+    Args:
+        spec: the schema of the parameter.
+        where: the field, for the error.
+
+    Raises:
+        ManifestError: if there is no ``enum``, a key is not one of its values, or a text misses a language.
+    """
+    labels = spec["x-enum-labels"]
+    if "enum" not in spec or not isinstance(labels, dict) or set(labels) != {str(v) for v in spec["enum"]}:
+        raise ManifestError(where, "needs one text for each enum value, keyed by the value")
+    for key, value in labels.items():
+        _texts(value, f"{where}.{key}")
+
+
 def validate_param(name: str, spec: Any) -> None:
     """Check the schema of one parameter against the allowed subset.
 
@@ -325,6 +344,8 @@ def validate_param(name: str, spec: Any) -> None:
     _texts(spec.get("x-label"), f"{where}.x-label")
     if "x-help" in spec:
         _texts(spec["x-help"], f"{where}.x-help")
+    if "x-enum-labels" in spec:
+        _enum_labels(spec, f"{where}.x-enum-labels")
     if spec.get("x-fingerprint", "config") not in FINGERPRINTS:
         raise ManifestError(f"{where}.x-fingerprint", f"must be one of {sorted(FINGERPRINTS)}")
     for flag in ("x-advanced", "x-tuned"):

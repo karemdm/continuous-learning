@@ -827,13 +827,14 @@ def test_the_preview_of_a_share_says_what_each_class_would_keep_and_the_floor(cl
     assert (body["kept"]["c001"], body["kept"]["c002"], body["floor"]) == (1, 1, 10)
     summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
     assert summary["reference"]["total"] == 1  # the preview kept nothing
-    for percent in (0, 95):
+    for percent in (0, 4, 95):
         bad = client.get(f"{reserve_url(pid)}/preview", params={"percent": percent})
         assert bad.status_code == 422
 
 
 def test_reserving_needs_the_images_or_a_share_and_a_valid_one(client, pid, ids):
-    for body in ({}, {"image_ids": [ids[0]], "percent": 20}, {"percent": 0}, {"percent": 95}, {"other": 1}):
+    shares = ({"percent": 0}, {"percent": 4}, {"percent": 95})
+    for body in ({}, {"image_ids": [ids[0]], "percent": 20}, *shares, {"other": 1}):
         bad = client.post(reserve_url(pid), json=body)
         assert bad.status_code == 422 and bad.json()["code"] == "invalid_request", body
     gone = client.post(f"/api/projects/{pid}/types/anomaly/labels/reserve", json={"percent": 20})

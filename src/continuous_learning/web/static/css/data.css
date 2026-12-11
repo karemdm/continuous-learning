@@ -42,6 +42,8 @@
   color: var(--text);
 }
 .notice-inline::before { content: "\26A0\FE0E  "; color: var(--warn); font-weight: var(--weight-medium); }
+/* The typed share of "Keep images to measure", under the list of shares. */
+.reserve-other:not([hidden]) { display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
 #data-progress:not(:empty), #data-report:not(:empty), #data-export:not(:empty) { margin-block-end: var(--space-3); }
 .data-tabs { margin-block-end: var(--space-3); }
 .tab .count { margin-inline-start: var(--space-1); }

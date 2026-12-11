@@ -257,6 +257,33 @@ def test_enum_parameters():
         resolve_params(family, {"dim": 12}, "cpu")
 
 
+def test_enum_labels_need_one_text_per_value_in_every_language():
+    label = {"pt": "a", "en": "b"}
+    spec = {"type": "integer", "enum": [4, 8], "default": 4, "x-label": label}
+    texts = {"4": label, "8": {"pt": "c", "en": "d"}}
+    family = validate_manifest(changed(params__properties__dim={**spec, "x-enum-labels": texts}), FAKE)
+    assert family.params["properties"]["dim"]["x-enum-labels"]["8"] == {"pt": "c", "en": "d"}
+    wrong = (
+        {**spec, "x-enum-labels": {"4": label}},
+        {**spec, "x-enum-labels": {**texts, "16": label}},
+        {**spec, "x-enum-labels": {"4": label, "8": {"pt": "c"}}},
+        {"type": "integer", "default": 4, "x-label": label, "x-enum-labels": texts},
+    )
+    for bad in wrong:
+        with pytest.raises(ManifestError, match="x-enum-labels"):
+            validate_manifest(changed(params__properties__dim=bad), FAKE)
+
+
+def test_the_options_of_images_with_no_right_side_up_say_what_they_do():
+    folder = Path(continuous_learning.__file__).parent / "ml" / "families"
+    for manifest in sorted(folder.glob("cls-memory-*/manifest.json")):
+        props = json.loads(manifest.read_text(encoding="utf-8"))["params"]["properties"]
+        assert props["no_orientation"]["x-label"]["en"].startswith("Images with no right side up"), manifest
+        assert "embedding" in props["no_orientation"]["x-help"]["pt"], manifest
+        labels = props["symmetries"]["x-enum-labels"]
+        assert labels["4"]["en"] == "4: the 4 rotations" and "mirror" in labels["8"]["en"], manifest
+
+
 def test_availability_statuses():
     family = load_manifest(FAKE)
     found = availability(family, probe(GPU, CPU))

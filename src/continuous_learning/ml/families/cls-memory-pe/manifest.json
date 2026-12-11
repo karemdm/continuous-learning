@@ -55,7 +55,7 @@
       },
       "no_orientation": {
         "type": "boolean", "default": false,
-        "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
+        "x-label": {"pt": "Imagens sem lado certo (texturas, peças, vista de cima)", "en": "Images with no right side up (textures, parts, top views)"},
         "x-help": {
           "pt": "Para texturas, peças e imagens sem \"em cima\": a lista de números de cada imagem (o embedding) é a média da imagem girada. Não serve para cenas naturais.",
           "en": "For textures, parts and pictures with no \"up\": the numbers of each image (its embedding) are averaged over the image turned around. Not for natural scenes."
@@ -63,10 +63,14 @@
       },
       "symmetries": {
         "type": "integer", "enum": [4, 8], "default": 4,
-        "x-label": {"pt": "Simetrias médias", "en": "Symmetries averaged"},
+        "x-label": {"pt": "Cópias giradas na média", "en": "Turned copies averaged"},
+        "x-enum-labels": {
+          "4": {"pt": "4: as 4 rotações", "en": "4: the 4 rotations"},
+          "8": {"pt": "8: rotações e imagens espelhadas", "en": "8: rotations and mirror images"}
+        },
         "x-help": {
-          "pt": "4: rotações de 0, 90, 180 e 270 graus. 8: também as imagens espelhadas. Vale só com \"Imagens sem orientação\".",
-          "en": "4: rotations by 0, 90, 180 and 270 degrees. 8: also the mirror images. Only used with \"Images have no orientation\"."
+          "pt": "4: rotações de 0, 90, 180 e 270 graus. 8: também as imagens espelhadas. Vale só com \"Imagens sem lado certo (texturas, peças, vista de cima)\".",
+          "en": "4: rotations by 0, 90, 180 and 270 degrees. 8: also the mirror images. Only used with \"Images with no right side up (textures, parts, top views)\"."
         },
         "x-advanced": true
       }

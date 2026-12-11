@@ -1385,7 +1385,7 @@ reference boxes and the "all objects are drawn" mark become the person's boxes (
 and the confirmation toast counts the images and the boxes. The other way round is also one explicit action,
 for the person who labels by hand and has no dataset to import: **Keep to measure**. The line above the grid
 (shown whenever the project has labelled images) offers "Keep some to measure...", a dialog with a share of the
-labelled images (10 to 50%, 20% by default) drawn at random inside each class, so every class is measured and at
+labelled images (10 to 50%, 20% by default, or "Other..." with a typed whole number from 5 to 90%, said wrong under the field otherwise) drawn at random inside each class, so every class is measured and at
 least one image of each class keeps teaching. While the share is chosen the dialog says what it would keep, from
 the same draw (`GET .../labels/reserve/preview?percent=`): "This keeps 9 images to measure, per class: circle 3,
 square 3, triangle 3." For a classification type, when a class would have fewer images kept to measure than its

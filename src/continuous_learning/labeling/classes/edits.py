@@ -241,7 +241,7 @@ class ClassEdits(LabelStore):
 
         Args:
             project_id: the project id.
-            percent: the share of each class to keep, from 1 to 90.
+            percent: the share of each class to keep, from 5 to 90.
             annotation_type: the annotation type; its label must be the class of the whole image or boxes.
 
         Returns:
@@ -263,7 +263,7 @@ class ClassEdits(LabelStore):
 
         Args:
             project_id: the project id.
-            percent: the share of each class, from 1 to 90.
+            percent: the share of each class, from 5 to 90.
             annotation_type: the annotation type; its label must be the class of the whole image or boxes.
 
         Returns:

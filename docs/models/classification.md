@@ -74,7 +74,7 @@ the comparison is noise and loses accuracy against plain ridge. `lambda` is chos
 has two examples and is 1 below that. The leave-one-out accuracy of every head is still kept in the card.
 Nothing is random: the same examples give the same head and the same answers.
 
-**Images without orientation.** The option "Images have no orientation" (per type, off by default; learn body
+**Images with no right side up.** The option "Images with no right side up" (per type, off by default; learn body
 `no_orientation`, and `symmetries` 4 or 8) is for textures, parts and microscopy, not for natural scenes. The
 embedding of every image, examples and queries alike, is the normalised mean of the embeddings of its 4 rotations
 (0, 90, 180, 270 degrees) or of its 8 symmetries (also the mirror images). The size of the embedding does not
@@ -173,7 +173,7 @@ per class and 10 rejections), so they were measured and not adopted: only the ma
 The same learning from examples as `cls-memory-dinov2`, with the component `dinov3` as the backbone: the DINOv3
 ViT-S/16 (patch 16, CLS token after the last norm, 224 x 224 by default, 448 or 672 on request). Everything after
 the embedding is shared with the other memory families (the job `learn_and_suggest`, the automatic head, the
-levels, the option "Images have no orientation", the measure and the card), and the embeddings live in their own
+levels, the option "Images with no right side up", the measure and the card), and the embeddings live in their own
 cache, so they never mix with those of another backbone.
 
 - **Weights and licence.** The app uses the copy published by timm on the Hugging Face hub, which downloads
@@ -193,7 +193,7 @@ cache, so they never mix with those of another backbone.
 The same learning from examples as `cls-memory-dinov2`, with the component `bioclip` as the backbone: the image tower of
 BioCLIP (ViT-B/16) or BioCLIP 2 (ViT-L/14), CLIP networks trained on TreeOfLife photos of living things. The text tower is
 not used. Everything after the embedding is shared: the job `learn_and_suggest`, the examples, the automatic head, the
-levels, the option "Images have no orientation", the measure on the reference labels and the card.
+levels, the option "Images with no right side up", the measure on the reference labels and the card.
 
 - **Only for biological images.** Species, insects, plants, animals (camera traps included), where generic backbones
   confuse close classes. On other kinds of image it has no advantage, so the family is experimental and is never the
@@ -215,7 +215,7 @@ The same learning from examples as `cls-memory-dinov2`, with the component `tips
 TIPS (S/14) or TIPSv2 (B/14, L/14), Google DeepMind, pretrained on images and text with masked image modelling and
 synthetic captions, so its frozen features serve global and dense tasks. Only the image tower is used. Everything after
 the embedding is shared: the job `learn_and_suggest`, the examples, the automatic head, the levels, the option
-"Images have no orientation", the measure on the reference labels and the card.
+"Images with no right side up", the measure on the reference labels and the card.
 
 - **Choosing it.** Models > Train, family step: "TIPS memory", with three sizes: TIPS S/14 (22 M parameters, the
   default on CPU), TIPSv2 B/14 (86 M) and TIPSv2 L/14 (303 M, the default on CUDA, slow on CPU). The first learning asks
@@ -236,7 +236,7 @@ the embedding is shared: the job `learn_and_suggest`, the examples, the automati
 The same learning from examples as `cls-memory-dinov2`, with the component `pe` as the backbone: the image tower of
 the Perception Encoder Core (PE-Core, Meta), a CLIP-style network trained on images and text, pooled by its attention
 head. Only the image tower is used. Everything after the embedding is shared: the job `learn_and_suggest`, the
-examples, the automatic head, the levels, the option "Images have no orientation", the measure on the reference
+examples, the automatic head, the levels, the option "Images with no right side up", the measure on the reference
 labels and the card. The embeddings live in their own cache (the component is part of the extractor fingerprint).
 
 - **Choosing it.** Models > Train, family step: "Perception Encoder memory", with four sizes: ViT-T/16 (6 M
@@ -257,7 +257,7 @@ labels and the card. The embeddings live in their own cache (the component is pa
 The same learning from examples as `cls-memory-dinov2`, with the component `siglip2` as the backbone: the SigLIP 2
 ViT-B/16 image tower, pooled by its attention head (see the backbone table above). Everything after the embedding
 is shared: the job `learn_and_suggest`, the examples, the automatic head (prototype, ridge or k-NN), the levels
-(*Likely*, *Uncertain*, *Don't know*) and their calibration, the option "Images have no orientation", the measure
+(*Likely*, *Uncertain*, *Don't know*) and their calibration, the option "Images with no right side up", the measure
 on the reference labels and the card. Only the embeddings differ, and they live in their own cache (the component
 is part of the extractor fingerprint), so learning with one family never reuses or replaces the vectors of the
 other.
@@ -300,7 +300,7 @@ there to be measured on datasets of natural scenes and objects, where its image-
 The same learning from examples as `cls-memory-dinov2`, on a convolutional network trained to classify ImageNet,
 through timm: ConvNeXt-T (component `convnext`) or EfficientNet-B0 (component `efficientnet`). Everything after
 the embedding is shared with the other memory families (the job `learn_and_suggest`, the automatic head, the
-levels and their calibration, "Images have no orientation", the measure and the card), and each network keeps
+levels and their calibration, "Images with no right side up", the measure and the card), and each network keeps
 its own cache.
 
 | Variant | Network | Weights | Licence | Default on |

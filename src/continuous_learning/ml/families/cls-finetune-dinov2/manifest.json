@@ -79,12 +79,12 @@
       "augmentation": {
         "type": "string", "enum": ["none", "light", "strong"], "default": "light",
         "x-label": {"pt": "Aumento de dados", "en": "Augmentation"},
-        "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem orientação, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images without orientation, also rotations by 90 degrees."},
+        "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem lado certo, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images with no right side up, also rotations by 90 degrees."},
         "x-advanced": true
       },
       "rotations": {
         "type": "boolean", "default": false,
-        "x-label": {"pt": "Imagens sem orientação", "en": "Images without orientation"},
+        "x-label": {"pt": "Imagens sem lado certo (texturas, peças, vista de cima)", "en": "Images with no right side up (textures, parts, top views)"},
         "x-help": {"pt": "Também gira em 90 graus e espelha as imagens de treino (texturas, peças, células).", "en": "Also rotates the training images by 90 degrees and mirrors them (textures, parts, cells)."}
       },
       "balanced_sampling": {
