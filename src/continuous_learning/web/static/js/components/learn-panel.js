@@ -20,6 +20,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { openTrain, trainKey } from "./learn-train.js";
+import { modelNote, panelOptions } from "./train-choice.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent, formatSize } from "../shell/format.js";
@@ -219,7 +220,7 @@ function againText(newest, fresh, current) {
  * @param {Function} [options.onState] - called with `{models, state}` whenever it is read (the screen shows the
  *   level filters from the first model on).
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
- *   head...) when the person chose them in Models; Label and Data send none.
+ *   head...) chosen in Models; Label and Data give none and send the family and size kept from Train (`train-choice.js`).
  * @param {Function} [options.getBlock] - gives the reason the choice made on the screen cannot learn (for example no
  *   usable family in Models), or "" when it can; a reason disables the button and is written beside it.
  * @param {boolean} [options.primary] - draw the button as the primary action (Models > Train, where it is the only one).
@@ -239,7 +240,7 @@ function againText(newest, fresh, current) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = () => ({}), getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
   const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain });
   buildElements(s, primary, autoLearn);
   paint(s);
@@ -354,9 +355,9 @@ function paintButton(s, state, newest) {
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
   // what the type still misses, in its own words (the anomaly type: Normal images to learn, or to suggest)
   const missingKey = state && !toTrain ? REASON_KEYS[state.reason] : undefined;
-  const missing = missingKey ? t(missingKey, { n: state.needed }) : "";
+  const missing = missingKey ? t(missingKey, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
-  button.title = why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help"));
+  button.title = [why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help")), modelNote(s)].filter(Boolean).join(" ");
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
@@ -498,7 +499,7 @@ async function refresh(s) {
       s.families = answer.families;
       s.learnable = learnsKind(answer.families, type);
     }
-    s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, s.getOptions())}`, { quiet: true }) : { models: [], state: null };
+    s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, panelOptions(s))}`, { quiet: true }) : { models: [], state: null };
     if (type === "anomaly" && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
     }
@@ -630,13 +631,13 @@ async function start(s, consent) {
   paint(s);
   let ended = null;
   try {
-    const job = await api(`${s.base}/learn`, { method: "POST", body: { ...s.getOptions(), consent }, quiet: true });
+    const job = await api(`${s.base}/learn`, { method: "POST", body: { ...panelOptions(s), consent }, quiet: true });
     ended = await follow(s, job);
   } catch (error) {
     s.running = null;
     if (error instanceof ApiError && error.code === "weights_consent_required") {
       paint(s);
-      const chosen = s.getOptions();
+      const chosen = panelOptions(s);
       if (await askConsent(error.params, "ui.learn.consent.accept", variantLabel(s.families, chosen.family, chosen.variant))) {
         await start(s, true);
       }
