@@ -196,6 +196,22 @@ class ReserveSet(Strict):
     percent: int | None = Field(default=None, ge=SHARE_MIN, le=SHARE_MAX)
 
 
+class ReservePreviewOut(BaseModel):
+    """What keeping a share to measure would do, before anything is kept.
+
+    ``per_class``: the images the share would keep of each class (only the classes that give some);
+    ``kept``: the images each class of the type would then have kept to measure (those kept already and the
+    new ones); ``floor``: the images kept to measure a class needs for its measure to be shown (null for a
+    type whose measure counts something else, such as boxes or the Normal and defect sides).
+    """
+
+    percent: int
+    images: int
+    per_class: dict[str, int]
+    kept: dict[str, int]
+    floor: int | None
+
+
 class ReferenceOut(BaseModel):
     """The reference labels of a project: the evaluation set, what left it and how a person agrees with it."""
 

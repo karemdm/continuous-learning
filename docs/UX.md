@@ -1337,8 +1337,12 @@ and the confirmation toast counts the images and the boxes. The other way round 
 for the person who labels by hand and has no dataset to import: **Keep to measure**. The line above the grid
 (shown whenever the project has labelled images) offers "Keep some to measure...", a dialog with a share of the
 labelled images (10 to 50%, 20% by default) drawn at random inside each class, so every class is measured and at
-least one image of each class keeps teaching; the selection bar offers "Keep N images to measure" for the images
-selected. The label of each image moves into its reference label and a toast offers Undo (it uses the
+least one image of each class keeps teaching. While the share is chosen the dialog says what it would keep, from
+the same draw (`GET .../labels/reserve/preview?percent=`): "This keeps 9 images to measure, per class: circle 3,
+square 3, triangle 3." For a classification type, when a class would have fewer images kept to measure than its
+measure needs (10), a warning names those classes and says the versions would show "Not enough data" instead of a
+measure, before anything is kept; when every class reaches it, one quiet line says so. The selection bar offers "Keep
+N images to measure" for the images selected. The label of each image moves into its reference label and a toast offers Undo (it uses the
 promotion above). The links "Keep some" of Train, Runs, Versions, Compare and Evaluate open this dialog on the Data
 page (`#/p/<id>/data?reserve=1`). Nothing else turns an example into a reference.
 

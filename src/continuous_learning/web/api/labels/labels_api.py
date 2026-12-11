@@ -25,7 +25,10 @@ from fastapi import APIRouter, Query
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
+from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
+from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.ml.versions.versions import suggesting_version
+from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import (
     BoxesSet,
@@ -35,6 +38,7 @@ from continuous_learning.web.api.labels.labels_schemas import (
     LabelSet,
     PromoteOut,
     PromoteSet,
+    ReservePreviewOut,
     ReserveSet,
     SummaryOut,
 )
@@ -178,6 +182,41 @@ def type_reserve_labels(
     else:
         report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+
+
+@router.get(TYPE_PATH + "/labels/reserve/preview")
+def type_reserve_preview(
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    percent: Annotated[int, Query(ge=SHARE_MIN, le=SHARE_MAX)],
+) -> ReservePreviewOut:
+    """Tell what keeping ``percent`` of each class to measure would do, without keeping anything.
+
+    The draw is the one ``POST .../labels/reserve`` makes with the same share, so the numbers are the ones
+    the person gets. The dialog shows them while the share is chosen, with a warning when a class would stay
+    below the floor of its measure.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        labels: the label store.
+        percent: the share of each class.
+
+    Returns:
+        The images kept per class, the images each class would then have kept to measure and the floor of a
+        class (only for a classification type).
+    """
+    drawn = labels.reserve_share_preview(project_id, percent, annotation_type=annotation_type)
+    already = labels.summary(project_id, annotation_type=annotation_type).reference.per_class
+    kept = {class_id: count + drawn.get(class_id, 0) for class_id, count in already.items()}
+    return ReservePreviewOut(
+        percent=percent,
+        images=sum(drawn.values()),
+        per_class=drawn,
+        kept=kept,
+        floor=FLOOR_PER_CLASS if annotation_type == CLASSIFICATION else None,
+    )
 
 
 @router.get(TYPE_PATH + "/labels/{image_id}")

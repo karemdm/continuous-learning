@@ -484,3 +484,13 @@ def test_reserving_a_share_draws_inside_each_class_and_leaves_examples(labels, p
     assert summary.per_class == {"c001": 2, "c002": 1}  # the rest keeps teaching
     assert len(labels.reserve_share(pid, 50).updated) == 1  # only the labelled left are drawn: c001 has two
     assert labels.reserve_share(pid, 50).updated == ()  # one example of each class always stays
+
+
+def test_the_preview_of_a_share_counts_what_the_share_keeps_and_keeps_nothing(labels, pid, ids):
+    # issue #1148: the dialog says how many images each class gives before anything is kept
+    for position, image_id in enumerate(ids):
+        labels.set_class(pid, image_id, "c001" if position < 4 else "c002", 0)
+    assert labels.reserve_share_preview(pid, 50) == {"c001": 2, "c002": 1}
+    assert labels.summary(pid).reference.total == 0  # nothing was kept
+    report = labels.reserve_share(pid, 50)
+    assert len(report.updated) == 3  # the same draw

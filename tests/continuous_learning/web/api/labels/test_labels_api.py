@@ -814,6 +814,23 @@ def test_reserving_a_share_draws_from_the_labelled_images(client, pid, ids):
     assert len(answer["updated"]) == 2 and answer["failed"] == []
 
 
+def test_the_preview_of_a_share_says_what_each_class_would_keep_and_the_floor(client, pid, ids):
+    # issue #1148: the person learned that 8 images were too few to measure only after learning
+    for number, image_id in enumerate(ids):
+        put(client, pid, image_id, "c001" if number < 2 else "c002", 0)
+    client.post(reserve_url(pid), json={"image_ids": [ids[2]]})  # c002 already keeps one
+    preview = client.get(f"{reserve_url(pid)}/preview", params={"percent": 50})
+    assert preview.status_code == 200
+    body = preview.json()
+    assert (body["percent"], body["images"], body["per_class"]) == (50, 1, {"c001": 1})
+    assert (body["kept"]["c001"], body["kept"]["c002"], body["floor"]) == (1, 1, 10)
+    summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
+    assert summary["reference"]["total"] == 1  # the preview kept nothing
+    for percent in (0, 95):
+        bad = client.get(f"{reserve_url(pid)}/preview", params={"percent": percent})
+        assert bad.status_code == 422
+
+
 def test_reserving_needs_the_images_or_a_share_and_a_valid_one(client, pid, ids):
     for body in ({}, {"image_ids": [ids[0]], "percent": 20}, {"percent": 0}, {"percent": 95}, {"other": 1}):
         bad = client.post(reserve_url(pid), json=body)
