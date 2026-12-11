@@ -190,7 +190,7 @@ this table says what exists now. A rejection is listed only when its reason is w
 | ProbCover | Active learning, cold start | Not used | k-means centroids beat it in round 1 and it is "sensitive to radius": section 6 |
 | TDA, DPE, BoostAdapter | Test-time adaptation | Not used | "needs class names as text, only does CLIP classification", limited gain and worse calibration: section 5 |
 | Dinomaly2 | Anomaly, successor of Dinomaly | Watched | Preview code (Apache-2.0), no released weights: [anomaly.md](models/anomaly.md#networks-not-included) |
-| DEIMv2 | Fine-tuned detection | Evaluated | Light tiers (Atto to N, 0.5 to 3.6 M parameters) reach below D-FINE Nano at the same AP class; the DEIMv2 License (research only) is recorded and is not a reason: [detection.md](models/detection.md#networks-not-included) |
+| DEIMv2 S to X | Fine-tuned detection | Not included | DINOv3-based backbones: heavier and the range of D-FINE and RF-DETR; Atto to N are implemented: [detection.md](models/detection.md#networks-not-included) |
 | RT-DETRv4 | Fine-tuned detection | Not included | Duplicates RF-DETR and D-FINE: [detection.md](models/detection.md#networks-not-included) |
 | Future tasks (pose, oriented boxes, panoptic, counting, OCR, depth, retrieval) | New annotation types | Not included | Need a new annotation kind each; candidates and licences in [models/README.md](models/README.md#6-possible-future-tasks) |
 | Segmentation candidates (Mask2Former, OneFormer, MaskDINO, PerSAM, VRP-SAM, FSSDINO, RMBG and others) | Regions and objects | Not included | One reason per network (licence, gated weights, no code, duplicate): [segmentation.md](models/segmentation.md#networks-not-included) |
