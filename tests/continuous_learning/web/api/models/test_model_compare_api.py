@@ -72,7 +72,7 @@ def test_train_follow_make_current_predict_compare_and_export(
     card = client.get(f"{base}/models/2").json()
     assert card["variant"] == "other" and card["params"]["seed"] == 1 and len(card["history"]) == 3
     assert client.get(f"{base}/models/current").json() == {"current": None, "job": None}
-    assert client.post(f"{base}/predict", json={}).json()["code"] == "model_not_current"
+    assert client.post(f"{base}/predict", json={}).json()["code"] == "no_current_version"
     made = client.post(f"{base}/models/1/current").json()
     assert made["current"] == 1 and poll(client, made["job"]["id"])["result"]["suggested"] == 24
     assert client.get(f"{base}/models/current").json()["current"] == 1

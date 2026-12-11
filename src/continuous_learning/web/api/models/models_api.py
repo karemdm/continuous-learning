@@ -396,8 +396,9 @@ def predict(
         devices: the device probe.
 
     Returns:
-        202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` or
-        ``model_not_predictable`` (a version of the memory family: learn again instead).
+        202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` (another
+        version is current), ``no_current_version`` (none is) or ``model_not_predictable`` (a version of the
+        memory family: learn again instead).
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(

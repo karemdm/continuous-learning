@@ -181,7 +181,7 @@ function paint(s) {
   s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
   s.table.replaceChildren(versionTable(s, cards, current));
   const card = cards.find((item) => item.number === s.opened);
-  s.detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null }));
+  s.detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting }));
 }
 
 /**

@@ -125,6 +125,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "model_not_found": HTTPStatus.NOT_FOUND,
     "run_not_found": HTTPStatus.NOT_FOUND,
     "model_not_current": HTTPStatus.CONFLICT,
+    "no_current_version": HTTPStatus.CONFLICT,
     "model_is_current": HTTPStatus.CONFLICT,
     "model_in_use": HTTPStatus.CONFLICT,
     "model_not_predictable": HTTPStatus.CONFLICT,
