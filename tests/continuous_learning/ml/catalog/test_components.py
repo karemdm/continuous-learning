@@ -229,6 +229,21 @@ def test_the_in_tree_owlv2_is_a_padded_detector_of_two_apache_ensemble_variants(
     assert component.default_variant("cpu").id == "base" and component.default_variant("cuda").id == "base"
 
 
+def test_the_in_tree_deimv2_is_a_research_only_detector_of_four_light_coco_variants():
+    component = Components().get("deimv2")
+    assert component.kind == "detector" and component.extra == "deimv2"
+    assert [variant.id for variant in component.variants] == ["atto", "femto", "pico", "n"]
+    sizes = {variant.id: component.variant_config(variant)["resolution"] for variant in component.variants}
+    assert sizes == {"atto": 320, "femto": 416, "pico": 640, "n": 640}
+    for variant in component.variants:
+        assert variant.weights.repo.startswith("Intellindust/DEIMv2_HGNetv2_")
+        assert variant.weights.file == "model.safetensors" and len(variant.weights.revision) == 40
+        assert component.variant_config(variant)["HGNetv2"]["use_lab"] is True
+    assert "HybridEncoder" in component.variant_config(component.variant("n"))
+    assert "LiteEncoder" in component.variant_config(component.variant("atto"))
+    assert component.default_variant("cpu").id == "n"
+
+
 def test_the_in_tree_dfine_is_a_detector_of_five_apache_coco_variants_at_640():
     component = Components().get("dfine")
     assert component.kind == "detector" and component.extra == "dfine"
@@ -310,6 +325,7 @@ def test_the_catalogue_finds_by_id_variant_or_alias(fake_components):
     assert catalogue.requires() == [
         "mobile_sam",
         "open_clip",
+        "safetensors",
         "sam2",
         "scipy",
         "segment_anything_hq",

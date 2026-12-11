@@ -1437,6 +1437,7 @@
   "ui.components.name.samhq": "Segmentação de bordas finas (SAM-HQ)",
   "ui.components.name.onnx": "Exportação para ONNX",
   "ui.components.name.dfine": "D-FINE",
+  "ui.components.name.deimv2": "DEIMv2",
   "ui.components.name.owl": "Detecção por exemplo (OWLv2)",
   "ui.components.name.seggpt": "Regiões em contexto (SegGPT)",
   "ui.components.name.rfdetr": "RF-DETR",

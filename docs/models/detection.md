@@ -158,6 +158,7 @@ back; rejecting it keeps the label, and the same version never flags that image 
 | `det-matching-owlv2` | OWLv2 image-conditioned queries (no text): one box and class embedding per patch, the 300 of highest objectness scored against the exemplars with the matching of `det-matching-ntt` ([card](../../src/continuous_learning/ml/families/det-matching-owlv2/README.md)) | Apache-2.0 code and weights, not gated [Fact] | B/16 and L/14: the ensemble weights of `google/owlv2-*-ensemble`, pinned [Fact] | batch / good | 960 px (B/16), 1008 px (L/14), padded to a square | no: a version is its references | experimental (for abstract classes) until compared with `det-matching-ntt` on the same reference images | available (experimental) |
 | `det-finetune-rfdetr` | RF-DETR (`RfDetrForObjectDetection` of `transformers`), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-rfdetr/README.md)) | Apache-2.0 for Nano to Large; XL/2XL under PML 1.0 not offered [Fact] | Nano, Small, Medium, Base, Large: the COCO weights of `Roboflow/rf-detr-*`, pinned [Fact] | slow / good | 384 (Nano), 512, 576, 560 (Base), 704 px (Large); `resolution` rounds to the patch size times the windows | yes: scores and boxes of every query | experimental until compared with `det-matching-ntt` on the same reference boxes | available (experimental) |
 | `det-finetune-dfine` | D-FINE (`DFineForObjectDetection` of `transformers`), the second DETR family (HGNetV2 backbone, no YOLO code), new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-dfine/README.md)) | Apache-2.0 code and weights [Fact]; chosen over RT-DETR for the finer boxes at the same sizes | Nano, Small, Medium, Large, X-Large: the COCO weights of `ustc-community/dfine-*-coco`, pinned (the Objects365 ones are not offered) [Fact] | slow / good | 640 px; `resolution` rounds to 32 | yes: scores and boxes of every query | experimental until compared with `det-finetune-rfdetr` on the same reference images | available (experimental) |
+| `det-finetune-deimv2` | DEIMv2 (the model code of the authors, vendored; HGNetv2 backbone, light encoder, D-FINE-style decoder), the third DETR family and the one with sizes a CPU can fine-tune, new class heads, the whole network fine-tuned on every box ([card](../../src/continuous_learning/ml/families/det-finetune-deimv2/README.md)) | DEIMv2 License: research and other non-commercial use, code and weights; recorded as `research_only` [Fact] | Atto (0.5 M parameters, 23.8 COCO AP, 320 px), Femto (1.0 M, 31.0, 416 px), Pico (1.5 M, 38.5), N (3.6 M, 43.0): the COCO weights of `Intellindust/DEIMv2_HGNetv2_*_COCO`, pinned, not gated [Fact, README] | slow / good | 320, 416 or 640 px by variant; `resolution` rounds to 32 | yes: scores and boxes of every query | experimental until compared with `det-finetune-dfine` on the same reference images | available (experimental) |
 
 `det-matching-ntt` learns without training. SAM 2.1 cuts every image into regions (automatic masks from a grid
 of `points_per_side` points) and DINOv2 describes each region by the mean of its patch tokens under the mask. Each
@@ -198,7 +199,7 @@ winners) needs its licence read first [Verify].
 
 ## Networks not included
 
-**Coverage.** The app uses four detection networks: RF-DETR and D-FINE (fine-tuned), OWLv2 (image-conditioned) and SAM 2.1 with DINOv2 (matching by example), plus regions derived from segmentation or anomaly maps with no new network. Left out: YOLO families (AGPL or GPL), cloud-only detectors, text-prompt detectors, real-time DETR variants that duplicate the two kept, and few-shot detectors with no maintained code or clear weight licence.
+**Coverage.** The app uses five detection networks: RF-DETR, D-FINE and DEIMv2 (fine-tuned), OWLv2 (image-conditioned) and SAM 2.1 with DINOv2 (matching by example), plus regions derived from segmentation or anomaly maps with no new network. Left out: YOLO families (AGPL or GPL), cloud-only detectors, text-prompt detectors, real-time DETR variants that duplicate the three kept, and few-shot detectors with no maintained code or clear weight licence.
 
 Networks checked in the detection search and left out. `[Fact]` was read at the source or in the Hugging Face API
 (`gated`, licence tag); `[Verify]` needs a check before anything is built; `[Estimate]` is a judgement.
@@ -290,7 +291,8 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 | `score_threshold`, `nms_iou` | rfdetr | 0.3, 0.7 (fixed: no tuning on the support) |
 | variant, `top_k_exemplars` | owlv2 | B/16 on every device; 5 |
 | `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | dfine | Medium on GPU, Nano on CPU; 640; 50 (20 on CPU); 2e-4 (backbone at a tenth); 4 (2 on CPU); off; 10 |
-| `score_threshold`, `nms_iou` | dfine | 0.3, 0.7 (fixed: no tuning on the support) |
+| `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | deimv2 | N; the size of the variant (320, 416, 640); 50 (20 on CPU); 2e-4 (backbone at a tenth); 4 (2 on CPU); off; 10 |
+| `score_threshold`, `nms_iou` | dfine, deimv2 | 0.3, 0.7 (fixed: no tuning on the support) |
 
 ## Recommended family
 

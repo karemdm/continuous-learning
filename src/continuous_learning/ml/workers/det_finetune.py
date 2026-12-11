@@ -1,11 +1,12 @@
-"""The worker of the DETR fine-tuning families (``det-finetune-rfdetr``, ``det-finetune-dfine``).
+"""The worker of the DETR fine-tuning families (``det-finetune-rfdetr``, ``-dfine`` and ``-deimv2``).
 
 A pretrained detector is fine-tuned on the boxes of a project.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec holds ``component.detector`` (the
 architecture of the variant, its input size, preprocessing and the cached weights file the server downloaded
 with the person's consent; the worker never downloads anything). The network is ``_rfdetr.RfDetrEngine`` or,
-for the ``dfine`` component, ``_dfine.DFineEngine`` (``_det_engine.ENGINES``);
+for the ``dfine`` component, ``_dfine.DFineEngine``, for ``deimv2``, ``_deimv2.DeimEngine``
+(``_det_engine.ENGINES``);
 ``spec["test"]["fake"]`` (tests only) swaps it for ``_det_engine.FakeEngine``, a tiny NumPy detector with
 the same contract, so the loop, the files and the protocol are tested without PyTorch. The box measures
 (centre boxes, mAP50) are in ``_det_metrics``.

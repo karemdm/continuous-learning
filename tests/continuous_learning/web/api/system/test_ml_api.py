@@ -68,6 +68,7 @@ def test_families_lists_the_fake_family_with_its_schema(client):
     detection = client.get("/api/families?functionality=detection").json()["families"]
     assert [item["id"] for item in detection] == [
         "det-derived-regions",
+        "det-finetune-deimv2",
         "det-finetune-dfine",
         "det-finetune-rfdetr",
         "det-matching-ntt",
