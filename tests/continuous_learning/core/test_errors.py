@@ -48,7 +48,7 @@ def test_app_error_carries_code_and_params():
     error = AppError("invalid_port", {"value": "x"})
     assert error.code == "invalid_port"
     assert error.params == {"value": "x"}
-    assert '"x"' in str(error)
+    assert "“x”" in str(error)
     assert "porta" in error.translate("pt")
 
 

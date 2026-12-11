@@ -1,0 +1,1 @@
+- Every quoted name or button label in the texts now uses the same curly quotation marks in Portuguese and English (no more straight quotes or guillemets), and every ellipsis is the single "…" character.
