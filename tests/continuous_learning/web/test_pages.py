@@ -4807,6 +4807,24 @@ def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_n
         assert "measure" in texts["ui.models.run.split_why"] or "medir" in texts["ui.models.run.split_why"]
 
 
+def test_detection_training_says_that_only_complete_images_teach_and_label_says_what_complete_does():
+    """Issue #1200: a person who drew a box is never told there are none; Complete is explained."""
+    panel = read_static("js", "components", "train-panel.js")
+    assert (
+        "words.none_open && s.ctx.inProgress > 0" in panel and panel.count("noExamples(s, words)") == 3
+    )  # the function and its two uses
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for key in ("ui.models.train.no_boxes_complete", "ui.models.train.no_objects_complete"):
+            assert texts[key] and texts[key] != texts[key.replace("_complete", "")]
+        assert "{shown}" in texts["ui.models.train.in_progress.other"]
+        assert (
+            "Complete" in texts["ui.models.train.in_progress.other"]
+            or "completa" in texts["ui.models.train.in_progress.other"]
+        )
+        assert texts["ui.boxes.footer.not_complete"] != texts["ui.boxes.footer.not_complete"].split(":")[0]
+
+
 def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the_run():
     """Issue #1190: `resumed` of the job is a sentence in the Activity row and in the card of the run."""
     activity = read_static("js", "shell", "activity.js")

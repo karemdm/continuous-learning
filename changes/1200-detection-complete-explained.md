@@ -1,0 +1,1 @@
+- Detection training no longer says there are no boxes when the images are only In progress: it says that boxes teach the model once their image is marked Complete, and Label says in the Shapes footer and in the tooltip of Mark complete what the mark does (#1200).
