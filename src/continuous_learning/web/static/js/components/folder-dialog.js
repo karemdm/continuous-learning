@@ -1,8 +1,9 @@
 /**
  * The "Import a folder" dialog: one field with the path of a folder on the computer where the app runs.
  *
- * The browser cannot read a folder path by itself, so the person types or pastes it and the server reads the
- * folder from its own disk (nothing is uploaded). A path the server refuses (`folder_not_found`,
+ * The browser cannot read a folder path by itself, so the person types or pastes it, or picks it with the Browse
+ * button (the in-app picker of `path-picker.js`), and the server reads the folder from its own disk (nothing is
+ * uploaded). A path the server refuses (`folder_not_found`,
  * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed.
  * A checkbox, on by default and remembered, asks the server to keep segmentation masks next to their photos
  * with the photos instead of importing them as images. The new images make a task: the name (a suggestion is
@@ -16,6 +17,7 @@ import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_folder";
@@ -41,6 +43,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
     value: readSetting(STORAGE_KEY, ""),
     "aria-describedby": "folder-help folder-error",
   });
+  const picker = createPathPicker({ input, id: "folder-picker" });
   const error = el("p", { class: "field-error", id: "folder-error", role: "alert" });
   const masks = el("input", { type: "checkbox", id: "folder-masks", "aria-describedby": "folder-masks-help" });
   masks.checked = readSetting(MASKS_KEY, "on") !== "off";
@@ -48,7 +51,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), input, error),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error),
     el("p", { class: "muted", id: "folder-help", text: t("ui.data.folder.help") }),
     ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,
