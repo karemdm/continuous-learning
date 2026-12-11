@@ -153,6 +153,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.activity.kind.",
         "ui.activity.phase.",  # ui.activity.phase.<phase of a queue job> (shell/activity.js)
         "ui.soon.",
+        "ui.help.screen.",  # ui.help.screen.<screen>.what|do and ui.help.loop.<step> (shell/help-dialog.js)
+        "ui.help.loop.",
         "ui.boxes.done.",
         "ui.boxes.complete.pending.",  # ui.boxes.complete.pending.<shown or hidden>
         "ui.boxes.source.",

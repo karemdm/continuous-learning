@@ -1,7 +1,7 @@
 /**
- * The top bar (48 px): the breadcrumb, the annotation type switcher, the activity button, the help button and the
- * menu of the application (theme, language, settings). Theme and language are not buttons of their own: they are
- * two groups of the menu.
+ * The top bar (48 px): the breadcrumb, the annotation type switcher, the activity button, the help button (what the
+ * screen is for and what to do there, see `help-dialog.js`) and the menu of the application (theme, language,
+ * settings). Theme and language are not buttons of their own: they are two groups of the menu.
  * @module shell/topbar
  */
 
@@ -10,6 +10,7 @@ import { createTypeSwitcher, needsSwitcher } from "../components/type-switcher.j
 import { el } from "./dom.js";
 import { currentLanguage, setLanguage, t } from "./i18n.js";
 import { projectHref } from "./routes.js";
+import { showHelp } from "./help-dialog.js";
 import { showShortcuts } from "./shortcuts-dialog.js";
 import { THEMES, applyTheme, currentTheme } from "./theme.js";
 import { showToast } from "./toast.js";
@@ -135,6 +136,6 @@ export function initTopbar() {
     showShortcuts();
   });
   document.querySelector("#app-menu-panel a").addEventListener("click", () => menu.close(false));
-  document.getElementById("help-button").addEventListener("click", showShortcuts);
+  document.getElementById("help-button").addEventListener("click", showHelp);
   syncMenu();
 }
