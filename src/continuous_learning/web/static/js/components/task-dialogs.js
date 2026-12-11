@@ -25,7 +25,8 @@ const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one 
  * @param {string} options.projectId - the project.
  * @param {Array<{name: string}>} options.tasks - its tasks.
  * @param {number} options.count - how many files will be sent.
- * @param {boolean} [options.masks=true] - offer the segmentation masks option (a project of boxes has none).
+ * @param {boolean} [options.masks=true] - offer to keep mask images with their photos (only for a project with a type
+ *   that uses masks, and only when one of the files may be a mask).
  * @param {Function} options.onStart - called with `{task_name, job_size, detect_masks}` after the dialog closed.
  */
 export function addFilesDialog({ projectId, tasks, count, onStart, masks: offerMasks = true }) {

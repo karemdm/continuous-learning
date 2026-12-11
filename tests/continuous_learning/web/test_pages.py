@@ -4349,6 +4349,28 @@ def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
     assert "folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project))" in library
 
 
+def test_files_with_no_possible_mask_are_not_asked_about_masks_and_the_option_speaks_plainly():
+    """Issue #1203: five photos dropped on a project with Segmentation got a long, technical mask option."""
+    library = read_data_page()
+    assert "masks: offersMasks(s.project) && mayHoldMasks(files)," in library
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert "segmenta" not in words["ui.data.folder.masks"].lower()
+        help_text = words["ui.data.folder.masks_help"]
+        assert len(help_text) < 160 and "_mask" not in help_text and "PNG" not in help_text, language
+
+
+@needs_node
+def test_only_a_file_that_shares_its_name_with_another_may_be_a_mask():
+    def holds(*names):
+        files = ", ".join(json.dumps({"name": name}) for name in names)
+        return node_json(("components", "dropped-files.js"), "mayHoldMasks", f"mayHoldMasks([{files}])")
+
+    assert not holds("a.jpg", "b.png", "c.tif")  # photos only
+    assert holds("a.jpg", "a.png") and holds("Part0.jpg", "Part0_label.bmp") and holds("x.JPG", "x_MASK.PNG")
+    assert not holds("a_mask.jpg", "a.jpg")  # a JPEG is never a mask
+
+
 def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports_or_exports():
     """Classification alone has no mask option in the labeled import or the class folders export (#885)."""
     labeled = read_labeled_dialog()

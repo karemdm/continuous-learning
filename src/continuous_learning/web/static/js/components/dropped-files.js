@@ -10,6 +10,10 @@
 /** Extensions the server imports (the same list as `images.EXTENSIONS`), for the file chooser and folders. */
 export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"];
 
+/** Extensions a mask can have and endings of a mask's name (the lists of `data.media.masks`). */
+const MASK_EXTENSIONS = [".png", ".tif", ".tiff", ".bmp"];
+const MASK_SUFFIXES = ["_mask", "-mask", "_gt", "-gt", "_label", "-label", "_segmentation", "-segmentation"];
+
 /** The relative path of the files read from dropped folders (a `File` has no way to carry it). */
 const PATHS = new WeakMap();
 
@@ -21,6 +25,33 @@ const PATHS = new WeakMap();
  */
 export function pathOf(file) {
   return PATHS.get(file) ?? (file.webkitRelativePath || file.name);
+}
+
+/**
+ * Tell whether some of the files could be the mask of another one, so the upload asks whether to keep masks with
+ * their photos. Every rule of the server (`data.media.masks.find_pairs`) pairs a PNG, TIFF or BMP with a file of the
+ * same base name, as it is or without a `_mask`-like ending; this test ignores the folders, so it says yes to every
+ * case the server could pair (and to a few it will not).
+ * @param {File[]} files - the files.
+ * @returns {boolean} true when a file with a mask extension shares its base name with another file.
+ */
+export function mayHoldMasks(files) {
+  const parts = files.map((file) => {
+    const name = pathOf(file).split("/").pop().toLowerCase();
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  });
+  const stems = new Map();
+  for (const [stem] of parts) {
+    stems.set(stem, (stems.get(stem) ?? 0) + 1);
+  }
+  return parts.some(([stem, extension]) => {
+    if (!MASK_EXTENSIONS.includes(extension)) {
+      return false;
+    }
+    const ending = MASK_SUFFIXES.find((item) => stem.endsWith(item) && stem.length > item.length);
+    return stems.get(stem) > 1 || (ending !== undefined && stems.has(stem.slice(0, -ending.length)));
+  });
 }
 
 /**
