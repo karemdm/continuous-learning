@@ -3139,8 +3139,8 @@ def test_models_and_evaluate_check_the_families_before_they_call_the_models_rout
 
 def test_compare_does_not_send_the_same_pair_twice_in_a_row():
     panel = read_static("js", "components", "compare-panel.js")
-    assert "if (key === asked)" in panel
-    assert panel.index("asked = key;") < panel.index("/models/compare?a=")
+    assert "if (key === s.asked)" in panel
+    assert panel.index("s.asked = key;") < panel.index("/models/compare?a=")
 
 
 def test_compare_draws_segmentation_versions_by_mask_map50_and_miou_in_both_languages():
@@ -3778,7 +3778,7 @@ def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_pro
 def test_the_split_line_of_an_import_counts_the_images_the_apply_draws_and_agrees_in_number():
     """Boxes and shapes split from the sets of classes, as the apply does; 1 image is singular (#882)."""
     mapping = read_static("js", "components", "labeled-mapping.js")
-    assert "classSets: (sets) => classSets(groups, choices, classes, sets)," in mapping
+    assert "classSets: (sets) => classSets(s.groups, s.choices, s.classes, sets)," in mapping
     preview = read_static("js", "components", "boxes", "boxes-dialog-preview.js")
     assert "s.purpose.paint(split.totals, Infinity, null, split.sets);" in preview
     purpose = read_static("js", "components", "labeled-purpose.js")
@@ -4634,7 +4634,7 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
         assert "offerMasks" in read_static("js", "components", name)
     assert "SHAPE_TYPES.has(id)" in read_static("js", "shell", "types.js")
     compare = read_static("js", "components", "compare-panel.js")
-    assert "function keepApart()" in compare and "option.disabled" in compare
+    assert "function keepApart(s)" in compare and "option.disabled" in compare
 
 
 def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
@@ -6067,7 +6067,9 @@ def test_cancelling_a_job_says_so_at_once_and_keeps_the_button_off_until_it_ends
         and 'text.textContent = t("ui.example.progress.cancelling")' in dialog
     )
     assert "new Promise((done) => { ended = () => done(false); })" in dialog  # the button stays disabled
-    assert "workingStrip(job, cancel, true)" in read_static("js", "components", "compare-panel.js")
+    assert "workingStrip(run.job, () => cancelCompare(s, run), true)" in read_static(
+        "js", "components", "compare-panel.js"
+    )
     assert "ui.evaluate.box.measure_cancelling" in read_static("js", "components", "measure-again.js")
     for lang in ("pt", "en"):
         for key in ("ui.example.progress", "ui.models.compare", "ui.evaluate.box.measure"):
