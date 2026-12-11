@@ -1,0 +1,1 @@
+- The learning-curve chart of one version is named "Learning curve of 1 version." (pt "Curva de aprendizado de 1 versão."), and the project tiles and the labelling progress sentence also use the singular for one image.

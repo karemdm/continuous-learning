@@ -25,7 +25,7 @@ export function progressFraction(labeled, total) {
  * @returns {string} for example "59 of 128 labeled (46%)".
  */
 export function progressSentence(labeled, total) {
-  return t("ui.label.progress.text", { labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
+  return t("ui.label.progress.text", { count: total, labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
 }
 
 /**
