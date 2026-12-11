@@ -452,7 +452,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   changes with the content (`labeling/shapes/mask_files.py`); after each write the files no block of the image points
   to are removed, and discarding the image removes its folder. A mask object sent with its id and no pixels
   keeps its file. Errors: `shape_invalid` (wrong fields for the kind, an id sent twice), `shape_degenerate`
-  (fewer than three vertices left after clamping to the image, under one pixel of area, or a mask with no pixel), `mask_invalid` (a PNG or run-length that does not
+  (fewer than three vertices left after clamping to the image, under one pixel of area and filling no pixel, so a ring that crosses itself is kept when the even-odd rule fills it, or a mask with no pixel), `mask_invalid` (a PNG or run-length that does not
   decode to the image size), 413 `mask_too_large`, `absent_has_shapes`. Provenance, `complete` and `absent`
   follow the boxes. `POST .../shapes/{oid}/convert` turns a polygon into a mask or a mask into polygons with a
   tolerance in pixels (one polygon per part, the largest keeps the id); the regions of a class are

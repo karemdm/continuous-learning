@@ -37,7 +37,7 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import rle_encode
-from continuous_learning.labeling.shapes.shapes import MASK
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -209,6 +209,13 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
     )
     assert made.refused == [SHAPE_EMPTY, SHAPE_INVALID, SHAPE_CROWD, SHAPE_EMPTY]
     assert [item.kind for item in made.shapes] == [MASK]
+
+
+def test_a_polygon_that_crosses_itself_is_kept(tmp_path):
+    """Issue #1163: a bow tie has no signed area, but it fills two triangles: it is not refused as empty."""
+    bow_tie = RawShape("x", RINGS, (((0.1, 0.1), (0.6, 0.1), (0.1, 0.9), (0.6, 0.9)),))
+    made = build_objects([("c", bow_tie)], SEGMENTATION, WIDTH, HEIGHT)
+    assert made.refused == [] and [item.kind for item in made.shapes] == [POLYGON]
 
 
 def test_bad_requests_are_refused_before_the_job(stack, pid, pictures):
