@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from _common import ONNX_OPSET
 
 STRIDE = 32  # the input side of a U-Net is a multiple of this
-ONNX_OPSET = 17
 ENCODER_FACTOR = 0.2
 WEIGHT_DECAY = 1e-4
 WEIGHTS_FILE = "model.safetensors"

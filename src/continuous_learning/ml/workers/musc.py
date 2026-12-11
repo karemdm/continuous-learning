@@ -28,14 +28,12 @@ from typing import Any
 import _musc
 import numpy as np
 import torch
+from _common import BANK_FILE, FIT_PHASE, PREDICT_PHASE
 from anomalydino import Family as PatchKnnFamily
 
 DEFAULT_RESOLUTION = 224
 DEFAULT_SHARE = 0.1
 LAYERS = (5, 7, 9, 11)  # the blocks (from 0) whose tokens are compared
-BANK_FILE = "bank.npz"
-FIT_PHASE = "bank"
-PREDICT_PHASE = "score"
 SELF_CHECK_SIZE = 56
 
 

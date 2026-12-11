@@ -50,3 +50,12 @@ def test_an_image_with_no_mask_is_an_empty_file(tmp_path):
     path = tmp_path / "empty.npz"
     instances.write_instances(path, (8, 6), [])
     assert read_instances(path, ["c001"], (8, 6)) == []
+
+
+def test_mask_iou_gives_every_pair_and_zero_for_two_empty_masks():
+    one = np.zeros((2, 2, 2), bool)
+    one[0, 0] = True
+    two = np.zeros((1, 2, 2), bool)
+    two[0] = True
+    found = instances.mask_iou(one, two)
+    assert found.shape == (2, 1) and found.tolist() == [[0.5], [0.0]]

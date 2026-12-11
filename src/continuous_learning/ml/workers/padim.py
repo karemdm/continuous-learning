@@ -31,18 +31,13 @@ import _gaussian
 import numpy as np
 import timm
 import torch
+from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
 from anomalydino import Family as PatchKnnFamily
 
 DEFAULT_RESOLUTION = 256
 DEFAULT_FEATURES = 100
 OUT_INDICES = (1, 2, 3)  # layers 1, 2 and 3 of the ResNet: strides 4, 8 and 16
 STRIDE = 8  # the patch grid is the input over 8
-FIT_PHASE = "bank"
-LOO_PHASE = "normal_scores"
-PREDICT_PHASE = "score"
-BANK_FILE = "bank.npz"
-VECTORS_FILE = "vectors.npy"
-NORMAL_VECTORS_FILE = "normal_vectors.npy"
 SELF_CHECK_SIZE = 64  # an 8 x 8 grid of patches
 SELF_CHECK_FEATURES = 16
 

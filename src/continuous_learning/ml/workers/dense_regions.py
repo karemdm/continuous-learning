@@ -49,6 +49,7 @@ import _mask_view
 import numpy as np
 import timm
 import torch
+from _common import ONNX_OPSET, ONNX_TOLERANCE
 from PIL import Image, UnidentifiedImageError
 
 DEFAULT_RESOLUTION = 448
@@ -64,8 +65,6 @@ PATCH_NAME = re.compile(r"patch(\d+)")
 SELF_CHECK_CLASSES = ["a"]
 EXPORT_FILE = "model.onnx"
 EXPORT_BATCH = 2  # random images of the check of the exported file
-ONNX_OPSET = 17
-ONNX_TOLERANCE = 1e-3
 
 
 class RegionHead(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed

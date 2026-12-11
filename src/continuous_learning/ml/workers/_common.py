@@ -20,6 +20,21 @@ import numpy as np
 
 PART = ".part"  # the suffix of a file being written; it gets its name when it is whole
 
+# The files and phases of the anomaly workers (``ano-*``): the server reads the same names in
+# ``ml/anomaly/scores.py`` (a worker cannot import it, so ``tests/.../test__common.py`` keeps them equal).
+FIT_PHASE = "bank"
+LOO_PHASE = "normal_scores"
+PREDICT_PHASE = "score"
+BANK_FILE = "bank.npz"
+VECTORS_FILE = "vectors.npy"  # ``predict``: the global embedding of each image, in the order of ``ids.json``
+NORMAL_VECTORS_FILE = (
+    "normal_vectors.npy"  # ``fit``: the same for the Normal images, in the order of the bank ids
+)
+
+# The ONNX export of the workers that train or wrap a network.
+ONNX_OPSET = 17
+ONNX_TOLERANCE = 1e-3  # the largest difference between the network and the exported file that still passes
+
 
 def read_lines(path: Path) -> list[dict[str, Any]]:
     """Read a JSON lines file.
