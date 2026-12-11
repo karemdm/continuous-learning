@@ -298,7 +298,7 @@ class DEIMTransformer(nn.Module):
         # Transformer module
         self.up = nn.Parameter(torch.tensor([0.5]), requires_grad=False)
         self.reg_scale = nn.Parameter(torch.tensor([reg_scale]), requires_grad=False)
-        decoder_layer = TransformerDecoderLayer(
+        self.decoder = self._build_decoder(
             hidden_dim,
             nhead,
             dim_feedforward,
@@ -306,33 +306,12 @@ class DEIMTransformer(nn.Module):
             activation,
             num_levels,
             num_points,
-            cross_attn_method=cross_attn_method,
-            use_gateway=use_gateway,
-        )
-        decoder_layer_wide = TransformerDecoderLayer(
-            hidden_dim,
-            nhead,
-            dim_feedforward,
-            dropout,
-            activation,
-            num_levels,
-            num_points,
-            cross_attn_method=cross_attn_method,
-            layer_scale=layer_scale,
-            use_gateway=use_gateway,
-        )
-        self.decoder = TransformerDecoder(
-            hidden_dim,
-            decoder_layer,
-            decoder_layer_wide,
-            num_layers,
-            nhead,
-            reg_max,
-            self.reg_scale,
-            self.up,
-            eval_idx,
+            cross_attn_method,
+            use_gateway,
             layer_scale,
-            act=activation,
+            num_layers,
+            reg_max,
+            eval_idx,
         )
         # denoising
         self.num_denoising = num_denoising
@@ -360,6 +339,79 @@ class DEIMTransformer(nn.Module):
         self.integral = Integral(self.reg_max)
 
         self.eval_idx = eval_idx if eval_idx >= 0 else num_layers + eval_idx
+        self._build_decoder_heads(
+            hidden_dim, num_classes, num_layers, scaled_dim, mlp_act, share_score_head, share_bbox_head
+        )
+
+        # init encoder output anchors and valid_mask
+        if self.eval_spatial_size:
+            anchors, valid_mask = self._generate_anchors()
+            self.register_buffer("anchors", anchors)
+            self.register_buffer("valid_mask", valid_mask)
+        # init encoder output anchors and valid_mask
+        if self.eval_spatial_size:
+            self.anchors, self.valid_mask = self._generate_anchors()
+
+        self._reset_parameters(feat_channels)
+
+    def _build_decoder(
+        self,
+        hidden_dim,
+        nhead,
+        dim_feedforward,
+        dropout,
+        activation,
+        num_levels,
+        num_points,
+        cross_attn_method,
+        use_gateway,
+        layer_scale,
+        num_layers,
+        reg_max,
+        eval_idx,
+    ):
+        """The decoder layers (one wide for the last ones) and the decoder around them."""
+        decoder_layer = TransformerDecoderLayer(
+            hidden_dim,
+            nhead,
+            dim_feedforward,
+            dropout,
+            activation,
+            num_levels,
+            num_points,
+            cross_attn_method=cross_attn_method,
+            use_gateway=use_gateway,
+        )
+        decoder_layer_wide = TransformerDecoderLayer(
+            hidden_dim,
+            nhead,
+            dim_feedforward,
+            dropout,
+            activation,
+            num_levels,
+            num_points,
+            cross_attn_method=cross_attn_method,
+            layer_scale=layer_scale,
+            use_gateway=use_gateway,
+        )
+        return TransformerDecoder(
+            hidden_dim,
+            decoder_layer,
+            decoder_layer_wide,
+            num_layers,
+            nhead,
+            reg_max,
+            self.reg_scale,
+            self.up,
+            eval_idx,
+            layer_scale,
+            act=activation,
+        )
+
+    def _build_decoder_heads(
+        self, hidden_dim, num_classes, num_layers, scaled_dim, mlp_act, share_score_head, share_bbox_head
+    ):
+        """The score and box heads of each decoder layer."""
         dec_score_head = nn.Linear(hidden_dim, num_classes)
         self.dec_score_head = nn.ModuleList(
             [
@@ -381,17 +433,6 @@ class DEIMTransformer(nn.Module):
                 for _ in range(num_layers - self.eval_idx - 1)
             ]
         )
-
-        # init encoder output anchors and valid_mask
-        if self.eval_spatial_size:
-            anchors, valid_mask = self._generate_anchors()
-            self.register_buffer("anchors", anchors)
-            self.register_buffer("valid_mask", valid_mask)
-        # init encoder output anchors and valid_mask
-        if self.eval_spatial_size:
-            self.anchors, self.valid_mask = self._generate_anchors()
-
-        self._reset_parameters(feat_channels)
 
     def convert_to_deploy(self):
         self.dec_score_head = nn.ModuleList(
