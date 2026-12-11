@@ -505,7 +505,7 @@ class AutoLearn:
                 base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
             ), None
         root = self.images.projects.workspace.root
-        missing = len(EmbeddingStore(root, extractor.fingerprint).missing(self.images.load(project_id)))
+        missing = len(EmbeddingStore(root, extractor.fingerprint).missing(self.images.active(project_id)))
         if missing:
             return replace(base, state=NOT_EMBEDDED, missing=missing), None
         if not is_cached(root, extractor.component, extractor.variant):

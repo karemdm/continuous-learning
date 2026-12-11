@@ -50,6 +50,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "segtrain": ("torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"),
     "owl": ("torch>=2.2", "transformers>=5.9,<6"),
     "seggpt": ("torch>=2.2", "transformers>=5.9,<6", "safetensors>=0.4"),
+    "umap": ("umap-learn>=0.5",),
     "openclip": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0", "open_clip_torch>=2.24", "safetensors>=0.4"),
 }
 

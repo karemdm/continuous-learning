@@ -1,0 +1,153 @@
+"""The stored similarity map: ``<project>/curation/map-<extractor_fp>.npz``, and the points it is made of.
+
+The file holds the ids, the 2D coordinates (box -1 to 1), the cluster of each point, how the layout was made
+(``umap`` or ``pca``) and a ``key``: a hash of the extractor and of the set of embedded images. When an image
+is embedded or removed, or the extractor changes, the key no longer matches and the map is out of date; the
+scope of the map (all images, or one task) is a filter over the same coordinates, never another projection.
+"""
+
+import hashlib
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from continuous_learning.data.media.images import Images
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+
+MIN_POINTS = 20
+CURATION_FOLDER = "curation"
+
+
+@dataclass(frozen=True)
+class StoredMap:
+    """A map on disk.
+
+    Attributes:
+        key: the hash of the extractor and of the embedded images it was made for.
+        ids: the image ids.
+        xy: float32 ``(n, 2)``.
+        cluster: the cluster of each image.
+        method: ``umap`` or ``pca``.
+    """
+
+    key: str
+    ids: list[str]
+    xy: np.ndarray
+    cluster: np.ndarray
+    method: str
+
+
+@dataclass(frozen=True)
+class Points:
+    """The embedded images of a project, the ones the map is made of.
+
+    Attributes:
+        extractor_fp: the extractor of the embeddings.
+        ids: the image ids (active images that have a vector).
+        vectors: float32 ``(n, dim)``.
+        key: the hash of the extractor and of the ids.
+    """
+
+    extractor_fp: str
+    ids: list[str]
+    vectors: np.ndarray
+    key: str
+
+
+def map_key(extractor_fp: str, ids: Sequence[str]) -> str:
+    """Hash the extractor and the set of images a map is made for.
+
+    Args:
+        extractor_fp: the extractor.
+        ids: the image ids (their order does not matter).
+
+    Returns:
+        A hex digest.
+    """
+    digest = hashlib.sha256(extractor_fp.encode("utf-8"))
+    for image_id in sorted(ids):
+        digest.update(b"|" + image_id.encode("ascii", "replace"))
+    return digest.hexdigest()[:24]
+
+
+def embedded_points(images: Images, project_id: str) -> Points | None:
+    """Read the embeddings of the active images of a project (the extractor of its groups).
+
+    Args:
+        images: the image store.
+        project_id: the project.
+
+    Returns:
+        The points, or None before the first embed.
+    """
+    groups = load_groups(images.projects.path_of(project_id))
+    if groups is None:
+        return None
+    store = EmbeddingStore(images.projects.workspace.root, groups.extractor_fp)
+    ids, vectors = store.load(list(images.active(project_id)))
+    return Points(groups.extractor_fp, ids, vectors, map_key(groups.extractor_fp, ids))
+
+
+def map_path(project_dir: Path, extractor_fp: str) -> Path:
+    """Give the file of the map of an extractor.
+
+    Args:
+        project_dir: the project folder.
+        extractor_fp: the extractor.
+
+    Returns:
+        ``<project>/curation/map-<extractor_fp>.npz``.
+    """
+    return project_dir / CURATION_FOLDER / f"map-{extractor_fp}.npz"
+
+
+def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap) -> None:
+    """Write a map (atomically).
+
+    Args:
+        project_dir: the project folder.
+        extractor_fp: the extractor.
+        stored: the map.
+    """
+    path = map_path(project_dir, extractor_fp)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    with part.open("wb") as handle:
+        np.savez(
+            handle,
+            key=np.array(stored.key),
+            ids=np.array(stored.ids),
+            xy=stored.xy.astype(np.float32),
+            cluster=stored.cluster.astype(np.int64),
+            method=np.array(stored.method),
+        )
+    part.replace(path)
+
+
+def read_map(project_dir: Path, extractor_fp: str) -> StoredMap | None:
+    """Read the map of an extractor.
+
+    Args:
+        project_dir: the project folder.
+        extractor_fp: the extractor.
+
+    Returns:
+        The map, or None when there is none or the file cannot be read.
+    """
+    path = map_path(project_dir, extractor_fp)
+    if not path.is_file():
+        return None
+    try:
+        with np.load(path, allow_pickle=False) as data:
+            return StoredMap(
+                str(data["key"]),
+                [str(item) for item in data["ids"]],
+                np.asarray(data["xy"], dtype=np.float32),
+                np.asarray(data["cluster"], dtype=np.int64),
+                str(data["method"]),
+            )
+    except (OSError, ValueError, KeyError):
+        return None

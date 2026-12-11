@@ -641,7 +641,7 @@ def submit_learn(
     twin = scheduler.find_active(LEARN, project_id, params)
     if twin is not None:  # the same learning is already waiting or running: follow it, do not queue it twice
         return twin
-    if not store.missing(images.load(project_id)):
+    if not store.missing(images.active(project_id)):
         return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
     chained = {"learn_type": annotation_type, "learn_head": head}
     twin = scheduler.find_active(

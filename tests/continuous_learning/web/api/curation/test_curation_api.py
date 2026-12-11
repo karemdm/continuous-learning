@@ -148,3 +148,34 @@ def test_the_health_job_measures_the_images_and_the_filters_follow_the_threshold
     assert [item["id"] for item in client.get(url).json()["findings"]["missing"]] == [ids[0]]
     assert client.get(url, params={"dark": 2}).status_code == 422
     assert client.post("/api/projects/p9/curation/health").status_code == 404
+
+
+def test_the_map_job_stores_a_layout_and_the_scope_filters_it(client, pid, tmp_path, make_image):
+    folder = tmp_path / "many"
+    for number in range(22):
+        make_image(folder / f"{number}.jpg", seed=number, size=(40, 30))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    ids = [
+        item["id"]
+        for item in client.get(f"/api/projects/{pid}/images", params={"limit": 100}).json()["items"]
+    ]
+    url = f"/api/projects/{pid}/curation/map"
+    assert client.get(url).json()["reason"] == "not_embedded"
+    vectors = np.random.default_rng(0).normal(size=(len(ids), 8)).astype(np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)
+    save_groups(client.app.state.images.projects.path_of(pid), "fp1", 0.95, {item: item for item in ids})
+    instant = client.get(url).json()
+    assert instant["ready"] and instant["method"] == "pca" and instant["fresh"] is False
+    job = client.post(url)
+    assert job.status_code == 202 and job.json()["kind"] == "curation_map"
+    done = client.app.state.scheduler.wait(job.json()["id"], WAIT)
+    assert done.state == "done" and done.result["status"] == "done"
+    stored = client.get(url).json()
+    assert (
+        stored["fresh"] is True and stored["method"] == done.result["method"] and stored["count"] == len(ids)
+    )
+    assert client.get(url, params={"task": 99}).status_code == 404
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[0]]})
+    assert ids[0] not in client.get(url).json()["ids"]
