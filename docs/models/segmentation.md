@@ -221,8 +221,8 @@ grouped into 8 centres, and every set of 4 to 6 centres is one prompt of SAM 2.1
 earth mover's distance between the patches of the shots and the patches under it, and the `merge` best masks above
 `merge_threshold` times the best are joined into the region of the class. The centres and prompts are drawn from a
 generator seeded by the seed, the class and the image, so a run gives the same regions again. The code of the
-method is for academic use (2-clause BSD; commercial use needs the authors), so the family is research only and its
-versions carry that mark. It is an own port on the SAM 2.1 and DINOv2 ViT-B/14 components, with an approximate
+method is for academic use (2-clause BSD; commercial use needs the authors), so the family is research only and the
+model picker marks it so. It is an own port on the SAM 2.1 and DINOv2 ViT-B/14 components, with an approximate
 (Sinkhorn) distance, so its results are not those of the paper. It needs a GPU, as `sem-matching-gfsam`. Method
 and limits: the [card](../../src/continuous_learning/ml/families/sem-matching-matcher/README.md).
 
