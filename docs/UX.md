@@ -504,7 +504,8 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
-  segmented bar; the counts per class are in the class list) and the keyboard help.
+  segmented bar, filled to the labeled share and split by class inside it, with a plain segment for labeled images
+  no class covers, such as No object; the counts per class are in the class list) and the keyboard help.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
   with the reason beside it until two classes have two examples; the state is read when the page opens, so the button
   is right at once. A click asks, the first time, whether the weights

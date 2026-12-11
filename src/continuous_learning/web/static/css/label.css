@@ -27,8 +27,13 @@
   border-radius: 2px;
   background: var(--surface-3);
 }
-/* the one place class colours fill a bar: 4 px segments with a 1 px gap, one per class */
-.progress-seg { flex: 1 1 0; min-inline-size: 4px; background: var(--c); border-inline-end: 1px solid var(--surface); }
+/* the filled part is as wide as the labelled share (at least 4 px once one image is labelled); inside it the one
+   place class colours fill a bar: segments with a 1 px gap, one per class (plain brand for the labelled images no class covers) */
+.progress-fill { display: flex; flex: none; min-inline-size: 4px; overflow: hidden; }
+.progress-fill[data-empty="true"] { min-inline-size: 0; }
+.progress-seg { flex: 1 1 0; min-inline-size: 0; background: var(--c); border-inline-end: 1px solid var(--surface); }
+.progress-seg:last-child { border-inline-end: 0; }
+.progress-plain { --c: var(--brand); }
 .progress-rest { flex: 1 1 0; }
 .progress-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-base); }
 .progress-class { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }

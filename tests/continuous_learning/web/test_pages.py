@@ -4880,6 +4880,18 @@ def test_a_corner_dragged_past_the_opposite_edge_flips_the_box_and_keeps_the_min
     assert [round(value, 6) for value in grown] == [0.2, 0.2, 0.2, 0.3]
 
 
+def test_the_header_progress_bar_fills_to_the_labeled_share_in_every_type():
+    """The bar beside "9 of 15 labeled (60%)" stayed empty when no class was counted (No object, #1297)."""
+    progress = read_static("js", "components", "label-progress.js")
+    assert "const share = total > 0 ? Math.min(100, (100 * labeled) / total) : 0;" in progress
+    assert '{ class: "progress-fill", style: `inline-size: ${share}%`' in progress
+    assert "const plain = Math.max(0, labeled - counted);" in progress
+    assert 'class: "progress-seg progress-plain"' in progress
+    css = read_label_css()
+    assert ".progress-fill { display: flex; flex: none; min-inline-size: 4px; overflow: hidden; }" in css
+    assert ".progress-plain { --c: var(--brand); }" in css  # a token: right in the light and the dark theme
+
+
 def test_the_counters_follow_an_edit_and_say_what_they_count():
     # issue #630: the tabs and the class counters lagged a second behind the edit
     screen = read_box_screen()
