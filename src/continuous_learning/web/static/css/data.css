@@ -518,3 +518,15 @@
 .trash-item label { display: grid; gap: var(--space-1); cursor: pointer; }
 .trash-item img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
 .trash-name { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Browse button and folder picker of the import dialogs ---------- */
+
+.input-row { display: flex; gap: var(--space-2); align-items: stretch; }
+.input-row .input { flex: 1; min-inline-size: 0; }
+.picker-panel { display: grid; gap: var(--space-2); margin-block-start: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.picker-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.picker-where { margin: 0; font-size: var(--text-base); color: var(--text-2); overflow-wrap: anywhere; }
+.picker-entries { list-style: none; margin: 0; padding: 0; max-block-size: min(16rem, 40dvh); overflow-y: auto; }
+.picker-entry { display: flex; gap: var(--space-2); align-items: center; inline-size: 100%; min-block-size: 2.75rem; padding-inline: var(--space-2); border: 0; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.picker-entry:hover { background: var(--surface-2); }
+.picker-entry .icon { flex: none; color: var(--text-2); inline-size: var(--icon-sm); block-size: var(--icon-sm); }

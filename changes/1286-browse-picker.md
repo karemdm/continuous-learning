@@ -1,0 +1,1 @@
+- Every path field of the import dialogs has a Browse button that opens an in-app picker of folders and CSV, JSON or XML files, served by a read-only listing of one folder at a time; typing a path still works.

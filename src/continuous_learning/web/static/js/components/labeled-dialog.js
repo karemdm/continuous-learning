@@ -21,6 +21,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { offersMasks } from "../shell/types.js";
+import { createPathPicker } from "./path-picker.js";
 import { openPreview, requestPreview } from "./labeled-preview.js";
 
 const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };
@@ -56,6 +57,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     return { kind, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: t(KIND_TEXT[kind]) })) };
   });
   const path = el("input", { class: "input", id: "labeled-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "labeled-help labeled-error" });
+  const picker = createPathPicker({ input: path, id: "labeled-picker", mode: state.kind });
   const label = el("label", { class: "field-label", for: "labeled-path" });
   const help = el("p", { class: "muted", id: "labeled-help" });
   const error = el("p", { class: "field-error", id: "labeled-error", role: "alert" });
@@ -71,6 +73,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     label.textContent = t(PATH_TEXT[state.kind]);
     path.setAttribute("placeholder", t(PLACEHOLDER_TEXT[state.kind]));
     path.value = readSetting(PATH_KEYS[state.kind], "") ?? "";
+    picker.setMode(state.kind);
     help.textContent = t(SOURCE_HELP[state.kind]);
     masksRow.hidden = state.kind !== "folder" || !offersMasks(project);
   }
@@ -88,7 +91,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     { class: "form" },
     el("p", { text: t("ui.labeled.intro") }),
     el("div", { class: "field", role: "radiogroup", "aria-label": t("ui.labeled.kind.label") }, ...kinds.map((item) => item.label)),
-    el("div", { class: "field" }, label, path, error),
+    el("div", { class: "field" }, label, picker.row, picker.panel, error),
     help,
     masksRow,
     status,

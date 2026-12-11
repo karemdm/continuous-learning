@@ -10,7 +10,11 @@ import { createFolderWarning } from "../../shell/folder-warning.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { FOLDER_FORMATS, KINDS, requestPreview, textKey } from "./boxes-dialog-parts.js";
+import { createPathPicker } from "../path-picker.js";
 import { openPreview } from "./boxes-dialog-preview.js";
+
+/** What the Browse button picks for each format: a folder, or a file with the extension of the format. */
+const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder" };
 
 /**
  * Make the state of the first dialog: what it was given, the settings it shows and the widgets of the form.
@@ -32,13 +36,17 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     return { format, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: text(`format.${format}`) })) };
   });
   const images = el("input", { class: "input", id: "boxes-images", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-images-help" });
+  const imagesPicker = createPathPicker({ input: images, id: "boxes-images-picker" });
   const imagesField = el(
     "div",
     { class: "field" },
     el("label", { class: "field-label", for: "boxes-images", text: text("images_folder") }),
-    images,
+    imagesPicker.row,
+    imagesPicker.panel,
     el("p", { class: "muted", id: "boxes-images-help", text: text("images_folder_help") }),
   );
+  const path = el("input", { class: "input", id: "boxes-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-help boxes-error" });
+  const picker = createPathPicker({ input: path, id: "boxes-picker" });
   return {
     kind,
     project,
@@ -50,7 +58,8 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     imagesKey: `${kind}_images_folder`,
     warning: createFolderWarning(),
     formats,
-    path: el("input", { class: "input", id: "boxes-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-help boxes-error" }),
+    path,
+    picker,
     label: el("label", { class: "field-label", for: "boxes-path" }),
     help: el("p", { class: "muted", id: "boxes-help" }),
     error: el("p", { class: "field-error", id: "boxes-error", role: "alert" }),
@@ -102,7 +111,7 @@ export function openSource(kind, project, onStarted, previous, tasks) {
     { class: "form" },
     el("p", { text: s.text("intro") }),
     el("div", { class: "field", role: "radiogroup", "aria-label": t("ui.boximport.format.label") }, ...s.formats.map((item) => item.label)),
-    el("div", { class: "field" }, s.label, s.path, s.error),
+    el("div", { class: "field" }, s.label, s.picker.row, s.picker.panel, s.error),
     s.help,
     s.imagesField,
     s.status,
@@ -124,6 +133,7 @@ function paintFormat(s) {
   s.path.setAttribute("placeholder", s.text(`placeholder.${s.state.format}`));
   s.path.value = readSetting(`${s.kind}_${s.state.format}`, "") ?? "";
   s.help.textContent = s.text(`source_help.${s.state.format}`);
+  s.picker.setMode(PICK_MODE[s.state.format]);
   s.imagesField.hidden = FOLDER_FORMATS.has(s.state.format);
   s.error.textContent = "";  // the message was about the path of the other format
   s.path.removeAttribute("aria-invalid");
