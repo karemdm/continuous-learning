@@ -91,6 +91,39 @@ export function intervalHow(measure) {
 }
 
 /**
+ * Choose the next step Evaluate suggests for the version shown, by a fixed rule (never automatic): a version that
+ * could not be measured asks for more images kept to measure; a version that is not the current one asks whether to
+ * make it current; with one measured version only, more examples and another version show whether they help; with
+ * several, Compare tells two of them apart.
+ * @param {{status: string, shown: number, current: number|null, measured: number}} state - the measure status of the
+ *   version shown, its number, the current version and how many versions have a measure.
+ * @returns {"reserve"|"current"|"label"|"compare"} the step.
+ */
+export function evaluateNext({ status, shown, current, measured }) {
+  if (status === "not_enough_data" || status === "none") {
+    return "reserve";
+  }
+  if (shown !== current) {
+    return "current";
+  }
+  return measured < 2 ? "label" : "compare";
+}
+
+/**
+ * Give the numbers of the sentence about the Likely answers: how many, their share of the images kept to measure, how
+ * many of them are right (a count, with its share rounded down, so 199 of 200 is 99%, never 100%) and how many are
+ * Don't know.
+ * @param {{n: number, share: number, accuracy: number|null}} likely - the `likely` of a measure (`accuracy` is the
+ *   share of the Likely answers that are right).
+ * @param {number} dont - the Don't know answers.
+ * @returns {{n: string, share: string, right: string, accuracy: string, dont: string}} the texts.
+ */
+export function likelyParams(likely, dont) {
+  const known = likely.accuracy !== null && likely.accuracy !== undefined;
+  return { n: formatNumber(likely.n), share: formatPercent(likely.share), right: known ? formatNumber(Math.round(likely.accuracy * likely.n)) : "–", accuracy: known ? formatPercent(Math.floor(likely.accuracy * 100 + 1e-9) / 100) : "–", dont: formatNumber(dont) };
+}
+
+/**
  * Draw the measure of a version.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
@@ -120,6 +153,6 @@ export function drawMeasure(card, classes, view, redraw) {
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
-  const levels = likely && likely.n === 0 ? el("p", { class: "muted", text: t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : likely ? el("p", { class: "muted", text: t("ui.evaluate.measure.likely", { n: formatNumber(likely.n), share: formatPercent(likely.share), accuracy: likely.accuracy === null ? "–" : formatDecimal(likely.accuracy), dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : null;
+  const levels = likely && likely.n === 0 ? el("p", { class: "muted", text: t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : likely ? el("p", { class: "muted", text: t("ui.evaluate.measure.likely", likelyParams(likely, measure.dont_know?.n ?? 0)) }) : null;
   return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), levels, intervalHow(measure), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
 }

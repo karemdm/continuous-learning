@@ -1242,7 +1242,11 @@ per model family, named in a legend (its colour and marker come from the chart t
 so a fine-tuned version and a memory version are never joined; versions that learned from the same number of examples
 sit side by side; the drawing takes the full width of its container; a table with the same numbers has the family
 column. A note says that all
-versions share the images kept to measure, so overlapping bands do not tell two of them apart (Compare does).
+versions share the images kept to measure, so overlapping bands do not tell two of them apart (Compare does). With one number of examples only (one version, or versions that learned from as many) the axis runs from 0 to twice that number, with round ticks.
+The share of Likely answers that are right is a count with its share rounded down ("58 of them (100%) are right"). The page
+ends with one **Next step**, by a fixed rule: a version without numbers asks for more images kept to measure (Open Data);
+a version that is not the current one asks whether to make it current (Open Versions); with one measured version, label
+more and learn again (Open Label); with several, compare two of them (Open Versions).
 
 **Evaluate for a type of boxes** paints from the card of the version. **Measure**: a chip with the source and n
 ("Reference: 1,214 images. Measured on 300, a frozen sample, with 3,880 boxes"), a chip that says how much of the
