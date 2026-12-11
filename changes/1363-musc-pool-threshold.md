@@ -1,0 +1,1 @@
+- MuSc: the threshold now comes from the Normal images scored in the same pool as the images to suggest, so the scores of a larger pool are no longer all below it (every image used to get a defect share of 0).
