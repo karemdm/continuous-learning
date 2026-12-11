@@ -1,0 +1,1 @@
+- A labelled import no longer leaves new classes with no image: a class that no image got (every file of it kept another class or was listed twice) is not kept, and the report names it and says why (#1158).

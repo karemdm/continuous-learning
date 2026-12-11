@@ -410,6 +410,18 @@ def test_a_choice_for_a_name_that_was_not_found_creates_no_class(stack, pid, tmp
     assert ended.result is not None and ended.result["labels"]["classes_created"] == ["a"]
 
 
+def test_a_new_class_that_no_image_gets_is_not_kept_and_the_report_says_so(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "ds", {"a": 2})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    run(stack, pid, found.scan, [ClassChoice("a", NEW)])
+    again = Scan(found.scan.candidates, ["ghost", "ghost"], 0, [])
+    ended = run(stack, pid, again, [ClassChoice("ghost", NEW)])  # both files keep the class they have
+    assert ended.result is not None
+    stats = ended.result["labels"]
+    assert class_names(stack, pid) == ["a"]
+    assert stats["classes_created"] == [] and stats["classes_empty"] == ["ghost"] and stats["kept"] == 2
+
+
 def test_the_name_of_a_choice_is_still_checked_when_it_was_not_found(stack, pid):
     _, _, _, classes, _ = stack
     with pytest.raises(NameEmpty):

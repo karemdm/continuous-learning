@@ -40,14 +40,16 @@ annotation type whose label is the class of the whole image takes an import with
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
 ``same``, ``in_import``, ``unlabeled``, ``to_label`` (images that get a class from the dataset) and
 ``pending`` (how many of them a cancel left without it; importing the same dataset again finishes
-them), ``classes_created``, ``skipped`` (files with no class or in an ignored name), ``conflicts`` (up to
-200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``, ``missing_omitted`` and
-``missing_count`` (CSV rows whose file was not found), and the split:
+them), ``classes_created``, ``classes_empty`` (new classes not kept because no image got them: every file
+of the class kept another class or was listed twice), ``skipped`` (files with no class or in an ignored
+name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``,
+``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found), and the split:
 ``purpose``, ``per_class``, ``seed``, ``taught`` (images that teach) and ``reference`` (kept to measure).
 """
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors_labels import InvalidRequest
@@ -153,7 +155,7 @@ def _label_all(
     plan: LabeledPlan,
     resolved: dict[int, str],
     context: JobContext,
-) -> tuple[Counter[str], list[JsonObject], bool]:
+) -> tuple[Counter[str], list[JsonObject], bool, set[str]]:
     """Set the class of every image the import resolved: the ones that teach as labels, the rest as reference.
 
     Args:
@@ -168,8 +170,8 @@ def _label_all(
         The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` for the images that teach;
         ``in_import`` and ``unlabeled``, the images imported with no label; ``taught`` and ``reference``,
         the split; ``to_label`` and ``pending``, the images that get a class and the ones a cancel left
-        without it), the conflicts (all of them) and True when the job was cancelled before every image was
-        labelled.
+        without it), the conflicts (all of them), True when the job was cancelled before every image was
+        labelled and the ids of the classes that got an image.
     """
     tally: Counter[str] = Counter()
     chosen, conflicts = _first_classes(images, plan, project_id, resolved, tally)
@@ -184,29 +186,60 @@ def _label_all(
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     names = {item.id: item.name for item in classes}
     records = images.load(project_id)
+    used: set[str] = set()
     for done, (image_id, item) in enumerate(chosen.items()):
         if context.cancelled():
             tally["pending"] = len(chosen) - done
-            return tally, conflicts, True
+            return tally, conflicts, True, used
         context.progress(done, len(chosen), "labels")
         if image_id not in taught:
             tally["reference"] += 1
             labels.import_reference(
                 project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type
             )
+            used.add(item.class_id)
             continue
         tally["taught"] += 1
         result = labels.import_class(
             project_id, image_id, item.class_id, plan.replace_existing, annotation_type=plan.annotation_type
         )
         tally[result.outcome] += 1
+        if result.outcome != KEPT:
+            used.add(item.class_id)
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
             record = records.get(image_id)
             label = record.name if record is not None else image_id
             before, after = names.get(result.previous, ""), names.get(item.class_id, "")
             conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
     context.progress(len(chosen), len(chosen), "labels")
-    return tally, conflicts, False
+    return tally, conflicts, False, used
+
+
+def _drop_empty_classes(images: Images, project_id: str, plan: LabeledPlan, used: set[str]) -> list[str]:
+    """Remove the classes this import created that no image got (every file kept another class).
+
+    Args:
+        images: the image store (for the projects).
+        project_id: the project id.
+        plan: the plan.
+        used: the ids of the classes that got an image.
+
+    Returns:
+        The names of the classes removed.
+    """
+    empty = {
+        class_id: name
+        for name, class_id in zip(plan.created, plan.created_ids, strict=False)
+        if class_id not in used
+    }
+    if empty:
+        images.projects.update(
+            project_id,
+            lambda project: replace(
+                project, classes=tuple(item for item in project.classes if item.id not in empty)
+            ),
+        )
+    return list(empty.values())
 
 
 def run_import_labeled(
@@ -247,8 +280,9 @@ def run_import_labeled(
         plan.detect_masks,
         partial(place_in_task, project_id, target),
     )
-    tally, conflicts, stopped = _label_all(images, labels, project_id, plan, report.resolved, context)
+    tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
     report.cancelled = report.cancelled or stopped
+    empty = [] if report.cancelled else _drop_empty_classes(images, project_id, plan, used)
     result = report_result(report)
     result["labels"] = {
         "set": tally[SET],
@@ -264,7 +298,8 @@ def run_import_labeled(
         "seed": plan.seed,
         "taught": tally["taught"],
         "reference": tally["reference"],
-        "classes_created": list(plan.created),
+        "classes_created": [name for name in plan.created if name not in empty],
+        "classes_empty": empty,
         "skipped": plan.skipped,
         "replace": plan.replace_existing,
         "conflicts": conflicts[:CONFLICTS_KEPT],
