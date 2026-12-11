@@ -9,7 +9,7 @@
     "en": "Fine-tuning (RF-DETR segmentation)"
   },
   "summary": {
-    "pt": "Treina a cabeça de segmentação do RF-DETR, pré-treinada, com todas as suas masks: cada objeto vira uma mask com classe e score. Experimental; para cerca de 30 masks por classe ou mais. O treino é longo sem GPU.",
+    "pt": "Treina o head de segmentação do RF-DETR, pré-treinada, com todas as suas masks: cada objeto vira uma mask com classe e score. Experimental; para cerca de 30 masks por classe ou mais. O treino é longo sem GPU.",
     "en": "Trains the pretrained segmentation head of RF-DETR on all your masks: each object becomes a mask with a class and a score. Experimental; for about 30 masks per class or more. The training is long without a GPU."
   },
   "extra": "rfdetr",

@@ -4,9 +4,9 @@
   "family_version": 1,
   "functionality": "segmentation",
   "approach": "memory",
-  "name": {"pt": "Regiões por exemplo (DINOv2 + cabeça densa)", "en": "Regions by example (DINOv2 + dense head)"},
+  "name": {"pt": "Regiões por exemplo (DINOv2 + head denso)", "en": "Regions by example (DINOv2 + dense head)"},
   "summary": {
-    "pt": "Dá uma classe a cada pedaço da imagem, a partir das suas máscaras: o DINOv2 descreve cada pedaço e uma cabeça pequena aprende as classes, sem treinar a rede. Cada máscara nova entra nos exemplos e a cabeça é ajustada de novo. Bom para regiões sem forma fixa (manchas, corrosão, opacidades).",
+    "pt": "Dá uma classe a cada pedaço da imagem, a partir das suas máscaras: o DINOv2 descreve cada pedaço e um head pequeno aprende as classes, sem treinar a rede. Cada máscara nova entra nos exemplos e o head é ajustado de novo. Bom para regiões sem forma fixa (manchas, corrosão, opacidades).",
     "en": "Gives each piece of the image a class, from your masks: DINOv2 describes every piece and a small head learns the classes; the network is not trained. Every new mask joins the examples and the head is fitted again. Good for regions without a fixed shape (stains, corrosion, opacities)."
   },
   "extra": "ml",
@@ -51,7 +51,7 @@
       },
       "head": {
         "type": "string", "enum": ["logistic", "mlp"], "default": "logistic",
-        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-label": {"pt": "Head", "en": "Head"},
         "x-help": {
           "pt": "logistic: uma regressão logística por pedaço, rápida e estável com poucos exemplos. mlp: uma camada escondida, para classes que uma reta não separa; pede mais máscaras.",
           "en": "logistic: one logistic regression per piece, fast and steady with few examples. mlp: one hidden layer, for classes a straight line does not separate; needs more masks."
@@ -78,7 +78,7 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Guardar os pedaços", "en": "Keep the pieces"},
         "x-help": {
-          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar a cabeça. Ocupa disco, até um teto; as mais antigas saem primeiro.",
+          "pt": "Guarda a descrição dos pedaços de cada imagem, para o próximo aprendizado só ajustar o head. Ocupa disco, até um teto; as mais antigas saem primeiro.",
           "en": "Keeps the description of the pieces of every image, so the next learning only fits the head again. Takes disk space, up to a ceiling; the oldest go first."
         },
         "x-advanced": true

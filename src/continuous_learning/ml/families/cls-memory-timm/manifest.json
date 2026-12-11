@@ -42,7 +42,7 @@
     "properties": {
       "head": {
         "type": "string", "enum": ["auto", "prototype", "ridge", "knn"], "default": "auto",
-        "x-label": {"pt": "Cabeça", "en": "Head"},
+        "x-label": {"pt": "Head", "en": "Head"},
         "x-help": {
           "pt": "Protótipo compara com a média dos exemplos de cada classe; ridge traça uma fronteira simples entre as classes; k-NN olha os exemplos mais parecidos. Automática: usa ridge; com 10 exemplos ou mais em todas as classes, testa os três respondendo cada exemplo com os outros e fica com o melhor.",
           "en": "Prototype compares with the mean of the examples of each class; ridge draws a simple boundary between the classes; k-NN looks at the most similar examples. Automatic: uses ridge; with 10 or more examples in every class it tests the three by answering each example with the others and keeps the best."

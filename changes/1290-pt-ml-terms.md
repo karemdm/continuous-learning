@@ -1,0 +1,1 @@
+- In pt, the Models screens keep head, epoch and the family group names (Efficient CNNs, Distilled, CLIP-like) in English.
