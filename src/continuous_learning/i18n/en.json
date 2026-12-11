@@ -1456,6 +1456,7 @@
   "ui.models.train.run_empty": "Start a training to follow its charts here.",
   "ui.models.train.all_runs": "See all runs",
   "ui.models.train.queued": "Waiting for its turn…",
+  "ui.models.train.working": "Training: epoch {done} of {total} at most. The curves are below.",
   "ui.models.train.cancelled": "Training cancelled. The epochs that finished are kept.",
   "ui.models.train.done": "Version m{model} was made. The suggestions on the images come from it.",
   "ui.models.train.done_pinned": "Version m{model} was made. The suggestions stay those of m{current} until you make m{model} current in Versions.",

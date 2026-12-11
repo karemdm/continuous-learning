@@ -1,0 +1,1 @@
+- Training a fine-tuned family shows its progress and a Cancel button next to the Train button, and after a cancel the Train screen says that no version was made and the labels did not change (#1197).

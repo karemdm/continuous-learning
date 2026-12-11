@@ -4768,6 +4768,19 @@ def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the
         assert texts["ui.activity.restarted"] and texts["ui.models.run.restarted"]
 
 
+def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():
+    """Issue #1197: fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
+    panel = read_static("js", "components", "train-panel.js")
+    assert (
+        'el("div", { class: "side-actions" }, s.working, s.start' in panel
+        and "paintWorking(s, found);" in panel
+    )
+    assert 'found.state === "cancelled" ? t("ui.models.runs.cancelled_note")' in panel
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{done}" in texts["ui.models.train.working"] and "{total}" in texts["ui.models.train.working"]
+
+
 def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
     # issue #1112: the hints outside `ui.boxes.*` that said "box" for a segmentation type
     words = read_static("js", "components", "shape-words.js")

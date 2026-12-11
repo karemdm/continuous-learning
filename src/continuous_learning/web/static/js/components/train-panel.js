@@ -28,7 +28,7 @@ import { askConsent, createLearnPanel } from "./learn-panel.js";
 import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
-import { drawRunDetail } from "./run-detail.js";
+import { drawRunDetail } from "./run-detail.js";
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 const MAX_CHIPS = 12;  // more classes than this: the first 12 and "+N" with the rest in a popover
@@ -191,6 +191,9 @@ function buildElements(s) {
   s.consent = el("p", { class: "muted side-note" });
   s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
   s.error = el("p", { class: "field-error", role: "alert" });
+  s.workingText = el("p", { class: "muted", role: "status" });
+  s.workingCancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => s.workingJob && cancel(s, s.workingJob) });
+  s.working = el("div", { class: "train-working", hidden: true }, s.workingText, s.workingCancel);
   s.problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
@@ -200,7 +203,7 @@ function buildElements(s) {
   s.deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
   const device = el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), s.deviceBar, s.deviceWhy, s.deviceHelp, s.pace);
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.element = el("div", { class: "train" }, el("div", { class: "train-layout" }, s.picker.element, side), s.run);
 }
@@ -393,12 +396,35 @@ function emptyRun(s) {
 }
 
 /**
+ * Say, next to the Train button, that a training goes on, how far it is and offer Cancel there (the card with the
+ * curves is further down the page).
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} found - the run on show.
+ */
+function paintWorking(s, found) {
+  const running = found !== null && found.state === "running";
+  s.working.hidden = !(running || (s.queued && found === null));
+  s.workingJob = running ? found.job : null;
+  s.workingCancel.hidden = !running;
+  if (!running) {
+    s.workingText.textContent = t("ui.models.train.queued");
+    return;
+  }
+  const history = found.history ?? [];
+  const total = Number(found.epochs ?? found.params?.epochs ?? 0);
+  s.workingText.textContent = history.length === 0 ? t("ui.models.run.preparing") : t("ui.models.train.working", { done: history.length, total: total > 0 ? total : history.length });
+  s.workingCancel.disabled = s.stopping;
+  s.workingCancel.textContent = t(s.stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
+}
+
+/**
  * Draw the card of the run that goes on (or the sentence that says there is none).
  * @param {Object} s - the state of the panel.
  */
 function paintRun(s) {
   const { ctx, run } = s;
   const found = shownRun(s);
+  paintWorking(s, found);
   if (!fine(s) && found === null) {
     run.replaceChildren();
     return;
@@ -407,7 +433,8 @@ function paintRun(s) {
   if (found) {
     const family = ctx.families.find((item) => item.id === found.family);
     const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
-    run.replaceChildren(title, drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: () => cancel(s, found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
+    const reason = found.state === "cancelled" ? t("ui.models.runs.cancelled_note") : "";  // the same sentence as the Runs list
+    run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: () => cancel(s, found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
   } else if (s.queued) {
     run.replaceChildren(title, el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
   } else {
