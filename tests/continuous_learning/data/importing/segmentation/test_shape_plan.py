@@ -150,8 +150,8 @@ def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stac
     assert (preview.shapes, preview.masks) == (3, 3)
 
 
-def test_the_preview_counts_each_image_once_for_the_draw_of_what_teaches(tmp_path):
-    """Issue #1162: each image is drawn for its rarest name, as in the apply; groups add up to the images."""
+def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what_teaches(tmp_path):
+    """Issues #1162 and #1166: the preview gives the images of each set of names, which the draw uses."""
     square = ((0.1, 0.1), (0.4, 0.1), (0.4, 0.4))
 
     def image(name, *classes):
@@ -161,9 +161,10 @@ def test_the_preview_counts_each_image_once_for_the_draw_of_what_teaches(tmp_pat
     scan = ShapeScan(
         "coco", [image("a.jpg", "Cell", "Dust"), image("b.jpg", "Cell", "Dust"), image("c.jpg", "Cell")]
     )
-    cell, dust = build_shape_preview(scan, [], SEGMENTATION).groups
+    preview = build_shape_preview(scan, [], SEGMENTATION)
+    cell, dust = preview.groups
     assert (cell.images, dust.images) == (3, 2)
-    assert (cell.drawn, dust.drawn) == (1, 2)  # a and b are drawn for Dust, the rarer one
+    assert [(item.names, item.images) for item in preview.sets] == [(("Cell", "Dust"), 2), (("Cell",), 1)]
 
 
 def test_a_value_the_names_file_does_not_have_is_unknown(stack, pid, pictures):

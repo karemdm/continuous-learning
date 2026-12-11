@@ -5,9 +5,13 @@ from continuous_learning.data.importing.reference_split import (
     TEACH_ALL,
     TEACH_SOME,
     Labelled,
+    Tagged,
     choose_taught,
+    choose_taught_sets,
     default_seed,
     group_of,
+    name_sets,
+    plan_sets,
 )
 
 
@@ -25,6 +29,61 @@ def test_teaching_from_a_few_takes_the_same_number_of_each_class_or_all_of_a_sma
     taught = choose_taught(found, TEACH_SOME, 10, 7)
     per_class = {c: sum(1 for i in taught if i.startswith(c)) for c in ("c1", "c2", "c3")}
     assert per_class == {"c1": 10, "c2": 4, "c3": 10}
+
+
+SHAPES = {  # images by the set of classes they show, as in the QA folder of #1166 (circle is the most common)
+    frozenset({"circle", "square"}): 4,
+    frozenset({"circle", "triangle"}): 5,
+    frozenset({"square", "triangle"}): 3,
+    frozenset({"circle", "square", "triangle"}): 9,
+    frozenset({"circle"}): 1,
+    frozenset({"triangle"}): 1,
+}
+
+
+def tagged(sets, group="g"):
+    return [
+        Tagged(f"{'+'.join(sorted(members))}-{n}", frozenset(members), group)
+        for members, count in sets.items()
+        for n in range(count)
+    ]
+
+
+@pytest.mark.parametrize("per_class", [1, 3, 5, 10, 20])
+def test_when_an_image_shows_several_classes_every_class_gets_its_examples(per_class):
+    """Issue #1166: with the rarest class drawn alone, circle (the most common) could get fewer than N."""
+    taught = choose_taught_sets(tagged(SHAPES), TEACH_SOME, per_class, 2069242429, {})
+    for name in ("circle", "square", "triangle"):
+        available = sum(count for members, count in SHAPES.items() if name in members)
+        got = sum(1 for image in taught if name in image.split("-")[0].split("+"))
+        assert got >= min(per_class, available), (name, got)
+    plan = plan_sets(SHAPES, per_class, {})
+    assert len(taught) == sum(plan.values())  # the preview counts the same as the draw
+
+
+def test_images_that_bring_examples_to_classes_still_short_come_first():
+    plan = plan_sets(SHAPES, 3, {})
+    assert plan == {frozenset({"circle", "square", "triangle"}): 3}  # three images give each class its 3
+    alone = plan_sets({frozenset({"a"}): 5, frozenset({"a", "b"}): 5, frozenset({"b"}): 5}, 2, {})
+    assert alone == {frozenset({"a", "b"}): 2}
+    sets = {frozenset({"a"}): 1, frozenset({"a", "b"}): 2, frozenset({"b", "c"}): 9, frozenset({"c"}): 9}
+    full = plan_sets(sets, 2, {})
+    assert full == {frozenset({"a", "b"}): 2, frozenset({"c"}): 2}  # c avoids b, which already has its 2
+    nothing = plan_sets({frozenset(): 7, frozenset({"a"}): 1}, 3, {})
+    assert nothing == {frozenset(): 3, frozenset({"a"}): 1}  # the images with no object are drawn apart
+
+
+def test_the_draw_of_sets_is_reproducible_and_spread_over_groups():
+    found = tagged(SHAPES, "x")[:12] + tagged(SHAPES, "y")[12:]
+    first = choose_taught_sets(found, TEACH_SOME, 5, 11, {})
+    assert first == choose_taught_sets(list(reversed(found)), TEACH_SOME, 5, 11, {})
+    assert choose_taught_sets(found, TEACH_ALL, 5, 11, {}) == {item.image_id for item in found}
+    assert choose_taught_sets(found, MEASURE_ALL, 5, 11, {}) == set()
+
+
+def test_the_sets_of_a_preview_follow_the_order_of_the_names():
+    sets = name_sets([["b", "a"], ["a"], ["a", "b", "a"]], ["a", "b"])
+    assert [(item.names, item.images) for item in sets] == [(("a", "b"), 2), (("a",), 1)]
 
 
 def test_the_other_two_purposes_teach_with_everything_or_nothing():

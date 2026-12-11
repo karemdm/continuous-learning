@@ -82,6 +82,21 @@ export function summarize(groups, choices, classes, unit = "images") {
 }
 
 /**
+ * Give the class a name goes to.
+ * @param {{action: string, classId: string|null, newName: string}|undefined} choice - the choice of the name.
+ * @param {Map<string, string>} byId - the names of the classes the project has now, by id.
+ * @returns {{key: string, name: string}|null} the key of the class (names mapped to the same class, or to new classes
+ *   with the same name, share it) and its name; null when the name gets no class.
+ */
+function targetOf(choice, byId) {
+  if (!choice || (choice.action !== "existing" && choice.action !== "new")) {
+    return null;
+  }
+  const name = choice.action === "existing" ? (byId.get(choice.classId) ?? "?") : choice.newName.trim();
+  return { key: choice.action === "existing" ? `id:${choice.classId}` : `new:${name.toLowerCase()}`, name };
+}
+
+/**
  * Count the images that will get each class.
  * @param {Array<{name: string, images: number}>} groups - the names found.
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
@@ -93,17 +108,53 @@ function classTotals(groups, choices, classes) {
   const byId = new Map(classes.map((item) => [item.id, item.name]));
   const found = new Map();
   for (const group of groups) {
-    const choice = choices.get(group.name);
-    if (!choice || (choice.action !== "existing" && choice.action !== "new")) {
-      continue;
+    const target = targetOf(choices.get(group.name), byId);
+    if (target) {
+      const item = found.get(target.key) ?? { ...target, images: 0 };
+      item.images += group.images;
+      found.set(target.key, item);
     }
-    const name = choice.action === "existing" ? (byId.get(choice.classId) ?? "?") : choice.newName.trim();
-    const key = choice.action === "existing" ? `id:${choice.classId}` : `new:${name.toLowerCase()}`;
-    const item = found.get(key) ?? { key, name, images: 0 };
-    item.images += group.drawn ?? group.images;  // boxes and shapes: the images the draw counts for the name (as the apply)
-    found.set(key, item);
   }
   return [...found.values()];
+}
+
+/**
+ * Count, for an import where an image can show several classes, the images of each set of classes.
+ * @param {Array<{name: string}>} groups - the names found.
+ * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
+ * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
+ * @param {Array<{names: string[], images: number}>} sets - the sets of names of the preview and their images.
+ * @returns {{totals: Array<{key: string, name: string, images: number}>, sets: Array<{keys: string[], images: number}>}}
+ *   the images that show each class (an image once per class) and the images of each set of classes, as the apply
+ *   counts them (the set with no class holds the images of No object); an image whose every name is ignored is left
+ *   out (it gets no label).
+ */
+function classSets(groups, choices, classes, sets) {
+  const byId = new Map(classes.map((item) => [item.id, item.name]));
+  const targets = new Map(groups.map((group) => [group.name, targetOf(choices.get(group.name), byId)]));
+  const found = new Map();
+  const merged = new Map();
+  for (const item of sets) {
+    const keys = [];
+    for (const name of item.names) {
+      const target = targets.get(name);
+      if (target && !keys.includes(target.key)) {
+        keys.push(target.key);
+        const total = found.get(target.key) ?? { ...target, images: 0 };
+        total.images += item.images;
+        found.set(target.key, total);
+      }
+    }
+    if (keys.length > 0 || item.names.length === 0) {  // no name at all: the images of No object, drawn apart
+      const id = [...keys].sort().join("\n");
+      const entry = merged.get(id) ?? { keys, images: 0 };
+      entry.images += item.images;
+      merged.set(id, entry);
+    }
+  }
+  const order = groups.map((group) => targets.get(group.name)?.key);
+  const totals = [...found.values()].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return { totals, sets: [...merged.values()] };
 }
 
 /**
@@ -153,8 +204,8 @@ function describe(choice, byId) {
  *   name instead of the masks, no "no label" choice, and `summary()` counts boxes.
  * @param {string} [options.unit="boxes"] - with `boxes`, what the column counts: `boxes`, or `shapes` for an import
  *   with polygons and masks (a name the names file does not have is then marked unknown).
- * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`, `groups()` and
- *   `refresh()`.
+ * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`,
+ *   `classSets(sets)`, `groups()` and `refresh()`.
  */
 export function createMappingTable({ classes, onChange, boxes = false, unit = "boxes" }) {
   const actions = boxes ? BOX_ACTIONS : ACTIONS;
@@ -382,6 +433,7 @@ export function createMappingTable({ classes, onChange, boxes = false, unit = "b
     groups: () => groups,
     summary: () => summarize(groups, choices, classes, boxes ? counted : "images"),
     classTotals: () => classTotals(groups, choices, classes),
+    classSets: (sets) => classSets(groups, choices, classes, sets),
     /**
      * Write the texts again (after a language change).
      */

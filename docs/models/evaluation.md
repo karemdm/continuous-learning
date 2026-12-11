@@ -91,7 +91,8 @@ the first import of a dataset spreads over folders; an image already embedded in
 project whose images were embedded) is drawn by its near-duplicate group. Images without a class name are imported unlabelled. The choice
 concerns the classes of the classification type; masks found next to the images are kept as masks as before. The
 imports with boxes and with polygons and masks (COCO, YOLO or YOLO-seg, CVAT XML, mask PNG) ask the same question; an
-image is drawn by the rarest class it has in the import.
+image there teaches for every class it shows, the rarest classes are served first and each class gets its number of
+examples when the import has them, so the most common class is never left short.
 
 ### 2.2 Learning curve
 

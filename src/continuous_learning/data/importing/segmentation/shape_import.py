@@ -3,8 +3,9 @@
 The readers (``shape_coco.py``, ``shape_yolo.py``, ``shape_cvat.py``, ``shape_masks.py``) turn a source into
 a ``ShapeScan``; the rest follows the import with boxes (``box_import.py``): the same preview of names with
 the proposed classes, the same choices (an existing class, a new class or ignore), the same choice of what
-the labels are for (``teach_some``, ``measure_all``, ``teach_all``, drawn by the rarest class of each image)
-and the same ``import_images`` job, with progress and cancel.
+the labels are for (``teach_some``, ``measure_all``, ``teach_all``, drawn so that every class gets its
+examples: ``reference_split.choose_taught_sets``) and the same ``import_images`` job, with progress and
+cancel.
 
 **What is stored.** Each object is kept: a polygon of one ring stays a polygon (its vertices
 relative to the image, clamped to it); a polygon in several parts, a run-length and the regions of a mask file
@@ -26,7 +27,6 @@ The result of the job is the one of ``import_images`` plus ``labels``: the count
 with ``objects`` and ``reference_objects`` for the shapes written and ``shapes: true``.
 """
 
-from collections import Counter
 from collections.abc import Sequence
 from functools import partial
 
@@ -57,8 +57,8 @@ from continuous_learning.data.importing.reference_split import (
     MEASURE_ALL,
     PURPOSES,
     TEACH_ALL,
-    Labelled,
-    choose_taught,
+    Tagged,
+    choose_taught_sets,
     default_seed,
     group_of,
 )
@@ -87,7 +87,7 @@ from continuous_learning.projects.tasks import ImportTarget
 def _items(
     images: Images, plan: ShapePlan, project_id: str, resolved: dict[int, str], tally: ShapeTally
 ) -> list[ShapeItem]:
-    """Keep the images that were imported and can get a label, and give each the class it is drawn for.
+    """Keep the images that were imported and can get a label.
 
     The first listing of an image wins when the same bytes were listed twice.
 
@@ -117,15 +117,7 @@ def _items(
             tally.outcomes["in_import"] += 1
             continue
         chosen[image_id] = ShapeItem(image_id, planned, group_of(image_id, planned.candidate.group, by_image))
-    items = list(chosen.values())
-    count: Counter[str] = Counter()
-    for item in items:
-        count.update({class_id for class_id, _ in item.planned.shapes})
-    for item in items:
-        if item.planned.shapes:
-            present = {class_id for class_id, _ in item.planned.shapes}
-            item.stratum = min(present, key=lambda name: (count[name], name))
-    return items
+    return list(chosen.values())
 
 
 def _label_one(
@@ -200,11 +192,16 @@ def _label_all(
     """
     tally = ShapeTally()
     items = _items(images, plan, project_id, resolved, tally)
-    taught = choose_taught(
-        [Labelled(item.image_id, item.stratum, item.group) for item in items],
+    names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
+    taught = choose_taught_sets(
+        [
+            Tagged(item.image_id, frozenset(class_id for class_id, _ in item.planned.shapes), item.group)
+            for item in items
+        ],
         plan.purpose,
         plan.per_class,
         plan.seed,
+        names,
     )
     records = images.load(project_id)
     for done, item in enumerate(items):

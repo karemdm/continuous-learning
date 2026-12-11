@@ -19,11 +19,12 @@ from continuous_learning.data.importing.classification.labeled_names import (
     suggest_class,
 )
 from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
-from continuous_learning.data.importing.detection.box_plan import drawn_per_name
 from continuous_learning.data.importing.detection.box_scan import COCO, YOLO
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,
+    NameSet,
+    name_sets,
 )
 from continuous_learning.data.importing.segmentation.mask_import import parts
 from continuous_learning.data.importing.segmentation.shape_coco import scan_coco_shapes
@@ -51,9 +52,6 @@ from continuous_learning.projects.project_models import ProjectClass
 REFUSED_KEPT = 200  # refused shapes listed in the result; the counts cover all
 
 
-NO_SHAPE = ""  # the class of the draw for an image with no shape
-
-
 @dataclass(frozen=True)
 class ShapeGroup:
     """One class name found, with what it holds.
@@ -67,8 +65,6 @@ class ShapeGroup:
         suggestion: the proposed mapping.
         known: False when the source declares class names and this one is not among them (a value or a class
             number with no name).
-        drawn: images the draw of what teaches counts for this name: the ones where it is the rarest name
-            (each image is in one group, as in the apply), so the groups add up to the images with shapes.
     """
 
     name: str
@@ -78,7 +74,6 @@ class ShapeGroup:
     example: str
     suggestion: Suggestion
     known: bool = True
-    drawn: int = 0
 
 
 @dataclass(frozen=True)
@@ -106,6 +101,8 @@ class ShapePreview:
         ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
         ambiguous_count: how many.
         orphans: label files with no image (YOLO-seg) or masks that matched several images (mask folder).
+        sets: the images by the set of names they show (the empty set: the images of No object), for the count
+            of what teaches (``reference_split.plan_sets``, which the apply uses).
     """
 
     format: str
@@ -128,6 +125,7 @@ class ShapePreview:
     ambiguous: list[str] = field(default_factory=list)
     ambiguous_count: int = 0
     orphans: int = 0
+    sets: list[NameSet] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -201,13 +199,11 @@ class ShapeItem:
         image_id: the image id.
         planned: the image as planned.
         group: the group the draw spreads over.
-        stratum: the class the draw counts it for.
     """
 
     image_id: str
     planned: PlannedShapes
     group: str
-    stratum: str = NO_SHAPE
 
 
 @dataclass
@@ -409,8 +405,8 @@ def build_shape_preview(
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
-    with_shapes = complete = polygons = 0
-    keys_by_image: list[set[str]] = []
+    with_shapes = complete = polygons = empty = 0
+    keys_by_image: list[list[str]] = []
     for entry in scan.images:
         refused.update(entry.refused)
         usable = [shape for shape in entry.shapes if not shape.crowd]
@@ -418,6 +414,8 @@ def build_shape_preview(
         polygons += sum(1 for shape in usable if is_polygon(shape))
         with_shapes += 1 if usable else 0
         complete += 1 if all_listed and _lists_all(entry.refused, bool(usable), bool(entry.shapes)) else 0
+        no_object = not usable and _lists_all(entry.refused, False, bool(entry.shapes))
+        empty += 1 if all_listed and no_object else 0
         seen: set[str] = set()
         files: dict[Path, np.ndarray] = {}
         for shape in usable:
@@ -430,8 +428,7 @@ def build_shape_preview(
                 seen.add(key)
                 names[key][2] = int(names[key][2]) + 1
         if seen:
-            keys_by_image.append(seen)
-    drawn = drawn_per_name(keys_by_image)
+            keys_by_image.append([str(names[key][0]) for key in seen])
     declared = {normalize_name(name) for name in scan.names}
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
@@ -439,9 +436,7 @@ def build_shape_preview(
         label = strip_prefix(str(name), prefix) if use_prefix else str(name)
         suggestion = suggest_class(classes, str(name), label)
         known = not declared or key in declared
-        groups.append(
-            ShapeGroup(str(name), label, int(count), int(images), first[key], suggestion, known, drawn[key])
-        )
+        groups.append(ShapeGroup(str(name), label, int(count), int(images), first[key], suggestion, known))
     total = sum(group.shapes for group in groups)
     return ShapePreview(
         format=scan.format,
@@ -464,6 +459,7 @@ def build_shape_preview(
         ambiguous=scan.ambiguous[:MISSING_KEPT],
         ambiguous_count=len(scan.ambiguous),
         orphans=scan.orphans,
+        sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
     )
 
 

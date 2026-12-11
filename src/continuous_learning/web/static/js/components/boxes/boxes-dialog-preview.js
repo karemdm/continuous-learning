@@ -159,7 +159,8 @@ function paintSummary(s) {
   const sum = s.table.summary();
   s.summary.textContent = s.text("summary", { labelled: formatNumber(sum.labelled), ignored: formatNumber(sum.ignored) });
   s.purpose.hide(sum.labelled === 0);
-  s.purpose.paint(s.table.classTotals(), s.kind === "shapes" ? s.current.with_shapes : s.current.with_boxes);
+  const split = s.table.classSets(s.current.sets ?? []);  // an image teaches for every class it shows, as the apply
+  s.purpose.paint(split.totals, Infinity, null, split.sets);
   s.summary.textContent += newClassesText(sum.created);
 }
 

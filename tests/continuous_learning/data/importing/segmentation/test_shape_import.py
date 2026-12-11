@@ -10,10 +10,12 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification.labeled_names import IGNORE, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.reference_split import plan_sets
 from continuous_learning.data.importing.segmentation.shape_import import (
     submit_import_shapes,
 )
 from continuous_learning.data.importing.segmentation.shape_plan import (
+    build_shape_preview,
     scan_shapes,
 )
 from continuous_learning.data.media.images import Images
@@ -225,6 +227,44 @@ def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing
     assert again.result["labels"]["set"] == 2
     third = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_all")
     assert third.result["labels"]["same"] == 2  # idempotent
+
+
+def test_teach_some_gives_every_class_its_examples_and_the_count_of_the_preview(
+    tmp_path, make_image, stack, pid
+):
+    """Issue #1166: A is in the most images, always with a rarer class, so it was never the one drawn."""
+    root = tmp_path / "many"
+    kinds = [("A", "B")] * 4 + [("A", "C")] * 4 + [("B",)] * 3 + [("C",)] * 3
+    places = {"A": (2, 2, 18, 18), "B": (22, 2, 38, 18), "C": (42, 2, 58, 18)}
+    images, annotations = [], []
+    for number, names in enumerate(kinds, start=1):
+        make_image(root / "images" / f"i{number:02d}.jpg", seed=number, size=(WIDTH, HEIGHT))
+        images.append({"id": number, "file_name": f"i{number:02d}.jpg"})
+        for name in names:
+            annotations.append(
+                {
+                    "id": len(annotations) + 1,
+                    "image_id": number,
+                    "category_id": "ABC".index(name) + 1,
+                    "segmentation": [corners(*places[name])],
+                }
+            )
+    categories = [{"id": index + 1, "name": name} for index, name in enumerate("ABC")]
+    source = root / "ann.json"
+    source.write_text(json.dumps({"images": images, "annotations": annotations, "categories": categories}))
+    preview = build_shape_preview(scan_shapes(source, "coco"), [], SEGMENTATION)
+    sets = {frozenset(item.names): item.images for item in preview.sets}
+    choices = [ClassChoice(name, NEW) for name in "ABC"]
+    done = run(stack, pid, "coco", source, SEGMENTATION, "teach_some", choices, per_class=3)
+    assert done.result["labels"]["taught"] == sum(plan_sets(sets, 3, {}).values())
+    projects, _, labels, _, _ = stack
+    names = {item.id: item.name for item in projects.get(pid).classes_of(SEGMENTATION)}
+    taught = {name: 0 for name in "ABC"}
+    for image_id in ids_by_name(stack, pid).values():
+        label = labels.get(pid, image_id, annotation_type=SEGMENTATION)
+        for name in {names[item["class"]] for item in label.objects}:
+            taught[name] += 1
+    assert all(count >= 3 for count in taught.values()), taught
 
 
 def test_an_ignored_name_and_a_label_kept_are_reported(stack, pid, pictures):
