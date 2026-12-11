@@ -189,6 +189,7 @@
   /* control heights (28 / 32 / 36 with a mouse; 36 / 40 / 44 on touch and phones) and the minimum hit area */
   --control-sm: 28px;  --control-md: 32px;  --control-lg: 36px;  --hit-min: 24px;
   --touch: var(--control-md);
+  --control-row: var(--control-md);  /* every control of one toolbar row: tabs, chips, selects, buttons */
   --area-fade: 0.24s ease;
 }
 
@@ -197,8 +198,8 @@
 :root[data-theme="dark"]  { color-scheme: dark; }
 
 /* fingers: 40 px controls with a 44 px hit area (also on every phone-sized window) */
-@media (pointer: coarse) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --snap-radius: 16px; } }
-@media (max-width: 767px) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --snap-radius: 16px; } }
+@media (pointer: coarse) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --control-row: var(--hit-min); --snap-radius: 16px; } }
+@media (max-width: 767px) { :root { --control-sm: 36px; --control-md: 40px; --control-lg: 44px; --hit-min: 44px; --control-row: var(--hit-min); --snap-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { :root { --area-fade: 0s; } }
 
 [data-area="projects"], [data-area="overview"] { --area: var(--area-overview); }

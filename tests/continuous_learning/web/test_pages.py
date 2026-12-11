@@ -330,6 +330,46 @@ def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
     assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
 
 
+def test_every_control_of_a_grid_toolbar_row_shares_one_height_token():
+    """Segments, chips, selects and buttons of one toolbar row had four heights (#1287)."""
+    tokens = read_static("css", "tokens.css")
+    assert "--control-row: var(--control-md);" in tokens
+    assert tokens.count("--control-row: var(--hit-min);") == 2  # touch and under 768 px
+    learn = read_static("css", "label-learn.css")
+    for rule in (
+        ".segmented > .review-segment { min-block-size: calc(var(--control-row) - 2px); }",
+        ".segmented.review-segments { min-block-size: var(--control-row); }",
+        ".review-row .btn-sm { min-block-size: var(--control-row); }",
+        ".review-statuses .chip-status { min-block-size: var(--control-row); }",
+        ".review-levels .chip-level { min-block-size: var(--control-row); }",
+        ".review-order-select { min-block-size: var(--control-row);",
+    ):
+        assert rule in learn, rule
+    assert "min-block-size: 44px" not in learn[learn.index("@media (pointer: coarse) {") :].split("}\n}")[0]
+    data = read_static("css", "data.css")
+    for rule in (
+        ".library-bar .segmented { min-block-size: var(--control-row); }",
+        ".library-bar .segmented > button { min-block-size: calc(var(--control-row) - 2px);",
+        ".library-bar .btn-sm { min-block-size: var(--control-row); }",
+        ".library-bar .scope-field .input { min-block-size: var(--control-row);",
+        ".library-bar .image-search .input { inline-size: 100%; min-block-size: var(--control-row);",
+    ):
+        assert rule in data, rule
+    # the Classes page form shares the class name: its margins moved the "+ Class" button off the row centre
+    assert ".class-filter .class-add { flex: none; margin: 0; }" in read_static("css", "label-panel.css")
+
+
+def test_the_chosen_grid_segment_keeps_the_weight_of_the_others():
+    """A bold chosen segment changed its width when the choice moved (#1287)."""
+    learn = read_static("css", "label-learn.css")
+    chosen = learn[learn.index('.segmented > .review-segment[aria-checked="true"] {') :].split("}")[0]
+    assert "font-weight: var(--weight-medium);" in chosen
+    assert "box-shadow: inset 0 0 0 1px var(--brand);" in chosen
+    size = read_static("css", "data.css")
+    pressed = size[size.index('.size-control > button[aria-pressed="true"] {') :].split("}")[0]
+    assert "font-weight: var(--weight-medium);" in pressed
+
+
 def test_the_import_and_export_menus_of_data_open_from_the_left_edge_of_their_button():
     """A wide menu right-aligned to its button slid under the sidebar (#884)."""
     css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")

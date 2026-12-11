@@ -1,0 +1,1 @@
+- Every control of a toolbar row of the image grid (segments, filter chips, selects, search box, small buttons) has one height and one vertical centre, and the chosen segment no longer changes width.

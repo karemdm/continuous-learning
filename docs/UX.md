@@ -1495,7 +1495,10 @@ progress bar. Cards and panels are a 1 px border with no shadow; only what float
 step up (`--float-bg`).
 
 **Control heights.** `--control-sm` 28, `--control-md` 32 and `--control-lg` 36 px with a mouse; 36, 40 and 44 px on a
-coarse pointer or under 768 px, where `--hit-min` is 44 px and a button or chip gets a 44 px hit area (an invisible
+coarse pointer or under 768 px. `--control-row` is the one height of a toolbar row of the image grid (the Data page and
+the Label screen): the segments in their frame, the filter chips, the selects, the search box and the small buttons
+are 32 px with a mouse and 44 px on touch or under 768 px, on one vertical centre.
+There `--hit-min` is 44 px and a button or chip gets a 44 px hit area (an invisible
 `::after` centred on it, whatever its drawn size: a link button, a 36 px header button) even when it is drawn at 40;
 a plain link (`<a>` in a sentence, a project name in the table) gets the same with `.hit`, and links stacked in a card
 keep a 44 px row each so the areas do not overlap.
@@ -1521,7 +1524,9 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
   in the dark theme), 14 px text; a select has its own chevron and an invalid field has a red border, a warning
   sign and the message under it (`.field-error`); the label is above it, 13 px and weight 500.
 - **Segmented control** (`.segmented`): a few buttons in one frame separated by rules; the pressed one (`aria-pressed`)
-  is grey, heavier and has a check mark. Used by the All, Unlabeled and Labeled filter of the grid and the queue.
+  is grey, heavier and has a check mark. Used by the All, Unlabeled and Labeled filter of the grid and the queue. The
+  To label, Review and Labeled segments of the grid and the S, M, L size mark the chosen one by colour and border only,
+  at the weight of the others, so no segment changes width when the choice changes.
 - **Tabs** (`.tabs`, `.tab`): underline tabs, 36 px, muted; the selected one is darker, heavier and has a 2 px blue
   underline (`aria-selected`, arrow keys, Home and End).
 - **Table** (`.table` in a `.table-frame`): 13 px, a grey sticky header of 12 px text, 1 px rules between rows, no zebra,
