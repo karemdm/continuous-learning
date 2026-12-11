@@ -125,7 +125,7 @@ def test_serve_message_follows_the_language_setting(served, tmp_path, monkeypatc
     monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "pt")
     with Workspace.open(tmp_path / "ws"):
         assert main(["serve"]) == 1
-    assert "já está aberto" in capsys.readouterr().err
+    assert "já está aberta" in capsys.readouterr().err
 
 
 def test_serve_releases_the_workspace_before_starting_the_server(served, tmp_path):

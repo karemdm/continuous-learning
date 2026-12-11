@@ -22,6 +22,9 @@ both versions answered count. The counts of the Label segments never change when
 is ticked. Learn again on its own starts as soon as the new examples reach its number, also when the person turns
 it on with the number already reached.
 
+Word choices, one per concept (pt / en), kept by the texts and listed here so the next text uses the same one:
+*delete* is "apagar" / Delete (never "excluir"); training is "treinamento" (the action is "Treinar"), never "treino"; a result the app saves is a *version* ("versão") named m1, m2 (the article is feminine in pt, "a m2"), and *model* ("modelo") is only the learner in general, so no text says "modelo m2" or "v2"; the model's answers are *suggestions* ("sugestões", Activity phase "Sugerindo para as imagens"), not predictions; images that left the measure "left the measure" (never "the evaluation"); the Export dialogs say "Os originais no app não mudam" / "The originals in the app are not changed"; learning from examples is "aprende pelos exemplos"; boxes are "caixas" (not "bounding boxes"); the folder where the app keeps its data is "pasta de dados" in pt (the English UI says workspace); and the link to the Learn button is named like the button, "Aprender e sugerir" / "Learn and suggest". Keep the terms other texts already set: *checking examples* ("exemplos de conferência"), "One folder per class" and "Keep mask images with their photos".
+
 1. **A button says what happens**: verb + object + consequence ("Fix uncertain suggestions (12)", not "Annotate").
    No one-word label when the action has an object.
 2. **Every result says where to look**: each count is a link that opens the grid already filtered

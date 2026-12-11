@@ -1,0 +1,44 @@
+"""One word per concept in pt and en (docs/UX.md, Words): words the texts stopped using stay out (#1183)."""
+
+import json
+import re
+from pathlib import Path
+
+I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
+
+# the old word, with the one that replaced it in the message
+NOT_IN_PT = {
+    r"\bexclu\w*": "apagar",
+    r"\btreinos?\b": "treinamento",
+    r"\b[Mm]odelo m\{": "versão m{n}",
+    r"\bv\{version\}": "m{version}",
+    r"\bpredi[çc]\w*|\bPrevendo\b": "sugestão",
+    r"\bworkspace\b": "pasta de dados",
+    r"\bbounding box": "caixas",
+    r"aprende (com|por) exemplos": "aprende pelos exemplos",
+    r"\bAs originais\b|\bOs originais no app não são": "Os originais no app não mudam",
+}
+NOT_IN_EN = {
+    r"\b[Mm]odel m\{": "version m{n}",
+    r"\bv\{version\}": "m{version}",
+    r"\b(left|leave) the evaluation": "left the measure",
+    r"\bprediction is running|\bPredicting the images": "suggestions",
+}
+
+
+def load(lang: str) -> dict[str, str]:
+    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
+
+
+def test_the_texts_do_not_use_the_second_name_of_a_concept():
+    for lang, banned in (("pt", NOT_IN_PT), ("en", NOT_IN_EN)):
+        for key, text in load(lang).items():
+            for pattern, instead in banned.items():
+                assert not re.search(pattern, text), f"{lang} {key} says {pattern!r}; write {instead}: {text}"
+
+
+def test_the_two_export_dialogs_make_the_same_promise_about_the_originals():
+    pt = load("pt")
+    keys = [key for key in pt if key.startswith("ui.export.intro")]
+    assert len(keys) >= 6
+    assert all("Os originais no app não mudam" in pt[key] for key in keys)
