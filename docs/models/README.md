@@ -4,7 +4,7 @@ How Continuous Learning organises its models: what each **functionality** does, 
 which **families** of networks implement each approach, and the contract every family follows so new ones can be
 added without touching the core. Per-functionality details:
 [classification](classification.md), [detection](detection.md), [segmentation](segmentation.md),
-[anomaly](anomaly.md), [interactive](interactive.md). How every model is measured: [evaluation](evaluation.md).
+[anomaly](anomaly.md), [interactive](interactive.md). How every model is measured: [evaluation](evaluation.md). Image tasks not covered yet: [Possible future tasks](#6-possible-future-tasks).
 
 ## 1. Taxonomy
 
@@ -580,3 +580,20 @@ batch used next to the one asked, and a training that resumes with a batch it ha
 
 Optional accelerators (ONNX Runtime, OpenVINO) run exported models; they are a property of the export, not of the
 family.
+
+## 6. Possible future tasks
+
+Image tasks the app does not cover yet. None of them is an annotation type of a project today. Each row says what the
+app would need and which networks are candidates, with the licence read in the official repository or model card
+(a licence that was not read is marked [Verify]). "Research only" means the licence bars commercial use, which the
+app accepts but records in the card.
+
+| Task | What the app would need | Candidate networks and licences |
+|---|---|---|
+| Pose and keypoints | A new annotation kind (named points with a skeleton and a visibility flag), an editor on Label, keypoint import and export (COCO keypoints), a measure (OKS-based AP), a detector for the person or object box, and a family contract for point outputs | RTMPose and RTMO in MMPose: Apache-2.0 code [Fact]; weights terms not stated on the repository page [Verify]. ViTPose (S to H): Apache-2.0 code, weights on OneDrive with no separate licence stated [Fact]; the repository has no commit since 2023 on its page [Fact]. Sapiens (0.3 B to 2 B): CC BY-NC 4.0, research only [Fact]. Ultralytics YOLO-pose is AGPL-3.0 and stays out |
+| Oriented (rotated) boxes | A box kind with an angle (`bbox` is axis-aligned today), editing handles that rotate, angle-aware overlap (rotated IoU) in the measure, and export to the DOTA and YOLO-OBB text formats | MMRotate (Oriented R-CNN, RoI Transformer, ReDet, S2A-Net): Apache-2.0, last release 0.3.4 in 2023, a heavy mmcv stack [Fact]. RF-DETR and D-FINE have no oriented variant in their repositories [Fact]. Ultralytics YOLO-OBB is AGPL-3.0 and stays out. The usable path is an axis-aligned detector plus a rotated rectangle fitted to the SAM mask of each box (`ins-derived-boxsam`), with no new network |
+| Panoptic segmentation | One output that joins regions (`sem-*`) and objects (`ins-*`) in one mask with an instance id per thing, a panoptic measure (PQ), and a merge rule between the two outputs; the data model already stores both masks and polygons | EoMT (DINOv2 or DINOv3 ViT): MIT code, panoptic, instance and semantic output on one backbone [Fact, repository page]; weight licences [Verify]. Mask2Former and OneFormer: MIT code [Verify]; both older and slower than EoMT. A cheaper first step is a combination of an existing region family and an instance family on the same image |
+| Counting | A count per image as a label or as a measure of the detections, a counting measure (MAE and RMSE against reference counts), and exemplar boxes as the prompt; for dense scenes a point annotation | CountGD: MIT code, a 1.2 GB checkpoint on Google Drive, built on Grounding DINO with custom compiled operators, exemplar and text prompts [Fact, README]. CounTR: MIT code, fine-tuned checkpoints on Google Drive [Fact]. For ordinary scenes, counting the boxes of `det-matching-ntt`, `det-finetune-rfdetr` or `det-finetune-dfine` needs no new network |
+| OCR | A text annotation kind (a box or polygon with a string), a reading-order and language setting, a measure (character error rate, word accuracy) and an editor for the string | PaddleOCR (PP-OCR detection and recognition, about 2 M parameters for the multilingual recogniser): Apache-2.0, runs on CPU [Fact]. docTR (DBNet, LinkNet, CRNN, PARSeq): Apache-2.0, PyTorch [Fact]. EasyOCR and Tesseract are Apache-2.0 [Verify]; TrOCR is MIT [Verify] |
+| Depth estimation | A dense float output with no classes (a depth map per image), a viewer with a colour scale, a measure (AbsRel, delta1 against reference depth), and an annotation of relative or metric depth | Depth Anything V2: code Apache-2.0; Small (24.8 M) Apache-2.0, Base, Large and Giant CC BY-NC 4.0 [Fact]. Depth Anything 3: code Apache-2.0; Small, Base, Metric-Large and Mono-Large Apache-2.0, Large and Giant CC BY-NC 4.0 [Fact]. Depth Pro: a custom Apple licence that does not name weights, read before use [Fact, Verify] |
+| Similar-image search (retrieval) | An index of the embeddings the app already stores, a query by an image or by a selected region, a result page that opens the images, and a measure (recall at k against reference groups, as for near-duplicates); no new annotation type | No new network: the embeddings of `cls-memory-dinov2`, `cls-memory-dinov3`, `cls-memory-siglip2` and `cls-memory-pe` are the index. faiss: MIT [Fact]; exact search in NumPy is enough for the sizes the app handles, so an index library is optional |

@@ -468,23 +468,27 @@ distance to the support in the same embedding space.
 
 ### Networks not included
 
+**Coverage.** The app uses eight backbones for classification: DINOv2, DINOv3, SigLIP 2, Perception Encoder, BioCLIP 2, TIPS, ConvNeXt and EfficientNet, in memory and fine-tuned heads. Candidates left out are gated pathology models, domain models, backbones that duplicate one of these, or head methods that are not networks.
+
 A network is left out when its weights need an account, form or payment, or when it duplicates a family above or only
 varies one without adding a function; research-only licences alone are not a reason.
 
 | Network | Source | Reason |
 |---|---|---|
 | UNI, UNI2-h, Virchow2, H-optimus-0 and -1, Hibou (B, L), Prov-GigaPath | [MahmoodLab/UNI](https://huggingface.co/MahmoodLab/UNI), [paige-ai/Virchow2](https://huggingface.co/paige-ai/Virchow2), [bioptimus/H-optimus-0](https://huggingface.co/bioptimus/H-optimus-0), [histai/hibou-L](https://huggingface.co/histai/hibou-L), [prov-gigapath](https://huggingface.co/prov-gigapath/prov-gigapath) | Pathology foundation models, all gated on Hugging Face: they need an account and an access form (`gated: auto`; H-optimus-1 `manual`) [Fact]. No timm copy was found [Fact] |
-| `facebook/dinov3-*` official repos | [facebook/dinov3-vitb16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m) | Manual gate (`gated: manual`) [Fact]; the app uses the ungated timm copies instead (`gated: false`, licence `dinov3-license`, custom), see #427 [Fact] |
+| `facebook/dinov3-*` official repos | [facebook/dinov3-vitb16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m) | Manual gate (`gated: manual`) [Fact]; the app uses the ungated timm copies instead (`gated: false`, licence `dinov3-license`, custom), see  [Fact] |
 | Franca | [valeoai/Franca](https://github.com/valeoai/Franca) (Apache-2.0 [Fact]) | DINOv2-class ViT trained on open data; same role as `cls-memory-dinov2` and `cls-memory-dinov3`, no gain shown on few-shot classification [Verify] |
 | Web-SSL DINO | [facebook/webssl-dino300m-full2b-224](https://huggingface.co/facebook/webssl-dino300m-full2b-224) (ungated, cc-by-nc-4.0 [Fact]) | Same self-supervised memory role as DINOv2 and DINOv3; the gain reported is on language-model tasks, not on classification [Verify] |
 | I-JEPA | [facebook/ijepa_vith14_1k](https://huggingface.co/facebook/ijepa_vith14_1k) (ungated, cc-by-nc-4.0 [Fact]) | Features are weaker than DINOv2 for k-NN and linear probes, which is what a memory family uses [Verify] |
 | ConvNeXt V2 | [facebook/convnextv2-base-22k-224](https://huggingface.co/facebook/convnextv2-base-22k-224) (ungated, apache-2.0 [Fact]) | Same convolutional role as `cls-memory-timm` (ConvNeXt, EfficientNet); little gain expected [Verify] |
 | MAE | [facebook/vit-mae-base](https://huggingface.co/facebook/vit-mae-base) (ungated, apache-2.0 [Fact]) | Features need fine-tuning to be useful and are poor for a memory head; `cls-finetune-timm` covers fine-tuning [Verify] |
-| MetaCLIP | [facebook/metaclip-b16-fullcc2.5b](https://huggingface.co/facebook/metaclip-b16-fullcc2.5b) (ungated, cc-by-nc-4.0 [Fact]) | CLIP family; same image-tower role as `cls-memory-siglip2` and `cls-memory-mobileclip2` (#436) [Verify] |
+| MetaCLIP | [facebook/metaclip-b16-fullcc2.5b](https://huggingface.co/facebook/metaclip-b16-fullcc2.5b) (ungated, cc-by-nc-4.0 [Fact]) | CLIP family; same image-tower role as `cls-memory-siglip2` [Verify]; cc-by-nc-4.0 is allowed here, so the reason is the overlap |
 | EVA-02 CLIP | [timm/eva02_base_patch16_clip_224.merged2b](https://huggingface.co/timm/eva02_base_patch16_clip_224.merged2b) (ungated, MIT [Fact]) | CLIP family; overlaps `cls-memory-siglip2` at a larger size [Verify] |
-| MobileNetV4, EfficientViT, RepViT | timm | Variants of `cls-memory-timm` (#426), not separate families; they join as variants there [Estimate] |
-| FastViT | timm | Covered by MobileCLIP2 (#436), whose image tower is FastViT-based [Estimate] |
+| MobileNetV4, EfficientViT, RepViT | timm | Variants of `cls-memory-timm`, not separate families; they join as variants there [Estimate] |
+| FastViT | timm | The image tower of MobileCLIP2, which overlaps the general backbones above [Estimate] |
 | RanPAC, Tip-Adapter, SimpleShot | papers and code | Head methods on top of an embedding, not networks [Fact] |
+| MobileCLIP2, AIMv2, C-RADIO | [apple/ml-mobileclip](https://github.com/apple/ml-mobileclip), [apple/ml-aim](https://github.com/apple/ml-aim), [NVlabs/RADIO](https://github.com/NVlabs/RADIO) | General backbones that duplicate DINOv2, DINOv3, SigLIP 2 and Perception Encoder, which are already offered; MobileCLIP2 and AIMv2 carry research-only terms. Not integrated; the licences are not recorded here |
+| RAD-DINO, Phikon-v2 | [microsoft/rad-dino](https://huggingface.co/microsoft/rad-dino), [owkin/phikon-v2](https://huggingface.co/owkin/phikon-v2) | Domain models (chest X-ray, histology) with non-commercial or research terms; the app targets general visual concepts, like the pathology models above |
 
 ## Parameters
 

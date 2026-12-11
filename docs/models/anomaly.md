@@ -102,6 +102,8 @@ higher resolution, at a much higher cost.
 
 ## Networks not included
 
+**Coverage.** The app uses seven methods: PatchCore, PaDiM, EfficientAD, AnomalyDINO, WinCLIP, Dinomaly and MuSc, covering memory banks, reconstruction, zero-shot CLIP and unlabelled scoring. Every other strong candidate is either a variant of one of those roles (normalizing flows, distillation, synthetic-defect and CLIP adapters), has no released weights or licence, or needs CUDA-only kernels. One is watched: Dinomaly2, the successor of Dinomaly, whose public code is still a preview.
+
 Checked and left out (licence and weights read at the source, 2026-12-01). A candidate is out when its weights need an
 account, form or payment, when it duplicates a family above, when it gains little over one, or when its licence is
 unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in the table above. DINOv3 weights are not a reason to leave a method out: the timm copies download without an account (the licence is custom and is recorded).
@@ -111,14 +113,16 @@ unclear. `PatchCore`, `PaDiM`, `EfficientAD` and `AnomalyDINO` are already in th
 | FastFlow, CFlow, UFlow | [Anomalib](https://github.com/open-edge-platform/anomalib) (Apache-2.0 [Fact]) | Normalizing flows: same function as PatchCore and EfficientAD with no measured gain on our data [Verify] |
 | RD4AD | [hq-deng/RD4AD](https://github.com/hq-deng/RD4AD) (MIT [Fact]) | Reverse distillation, in Anomalib; superseded by `ano-dinomaly` in multi-class benchmarks [Verify]; last push 2023 [Fact] |
 | UniAD | [zhiyuanyou/UniAD](https://github.com/zhiyuanyou/UniAD) (Apache-2.0 [Fact]) | Duplicate of `ano-dinomaly` (unified multi-class); last push 2022 [Fact]; lower scores than Dinomaly [Verify] |
-| SimpleNet | [DonaldRR/SimpleNet](https://github.com/DonaldRR/SimpleNet) (MIT [Fact]) | Duplicate of `ano-supersimplenet`, its successor [Fact: Anomalib README]; last push 2024 [Fact] |
-| DRAEM | [VitjanZ/DRAEM](https://github.com/VitjanZ/DRAEM) (MIT [Fact]) | Needs the DTD texture set and image-level synthetic training; `ano-glass` covers synthesis; last push 2023 [Fact] |
-| UniNet | [pangdatangtt/UniNet](https://github.com/pangdatangtt/UniNet) (MIT [Fact]) | README lists no downloadable checkpoints, only `--load_ckpts` after training [Fact]; would be trained per project and plays the roles of `ano-dinomaly` and `ano-supersimplenet` [Estimate] |
+| SimpleNet | [DonaldRR/SimpleNet](https://github.com/DonaldRR/SimpleNet) (MIT [Fact]) | Same feature-space role as `ano-patchcore` and `ano-efficientad`; its successor SuperSimpleNet is in the group row below [Fact: Anomalib README]; last push 2024 [Fact] |
+| DRAEM | [VitjanZ/DRAEM](https://github.com/VitjanZ/DRAEM) (MIT [Fact]) | Needs the DTD texture set and image-level synthetic training; synthesis-based methods such as GLASS are in the group row below; last push 2023 [Fact] |
+| UniNet | [pangdatangtt/UniNet](https://github.com/pangdatangtt/UniNet) (MIT [Fact]) | README lists no downloadable checkpoints, only `--load_ckpts` after training [Fact]; would be trained per project and plays the role of `ano-dinomaly` [Estimate] |
 | GeneralAD | [LucStrater/GeneralAD](https://github.com/LucStrater/GeneralAD) (MIT [Fact]) | No pretrained weights listed in the README [Fact]; trains on its own on semantic and near-distribution benchmarks as much as industrial ones [Fact]; last push 2024-12 [Fact] |
 | AnomalyGFM | [mala-lab/AnomalyGFM](https://github.com/mala-lab/AnomalyGFM) | Graph anomaly detection (nodes of graph datasets), not images [Fact, README]; GitHub shows no licence file either [Fact]; out of scope for this app |
 | InCTRL | [mala-lab/InCTRL](https://github.com/mala-lab/InCTRL) (Apache-2.0 [Fact]) | Few-shot generalist on OpenCLIP, pretrained weights on Google Drive [Fact: README]; same few-shot role as `ano-winclip` and `ano-anomalydino`, no gain shown over them [Estimate] |
-| APRIL-GAN | [ByChelsea/VAND-APRIL-GAN](https://github.com/ByChelsea/VAND-APRIL-GAN) (MIT [Fact]) | Zero-shot CLIP method of the same class as `ano-winclip` and `ano-anomalyclip`; 2023 challenge entry, last push 2025-08 [Fact]; no gain over `ano-anomalyclip` expected [Estimate] |
+| APRIL-GAN | [ByChelsea/VAND-APRIL-GAN](https://github.com/ByChelsea/VAND-APRIL-GAN) (MIT [Fact]) | Zero-shot CLIP method of the same class as `ano-winclip`; 2023 challenge entry, last push 2025-08 [Fact]; no gain over `ano-winclip` expected [Estimate] |
 | MambaAD | [lewandofskee/MambaAD](https://github.com/lewandofskee/MambaAD) | The repository exists [Fact]. GitHub shows no licence file (the weights on Hugging Face are Apache-2.0, ungated, one file per benchmark) [Fact]; it needs `mamba_ssm`, `triton` and `causal_conv1d` CUDA kernels [Fact, README]; same multi-class reconstruction role as `ano-dinomaly`, with MVTec AD image AUROC 98.6 against 99.6 [Fact, both READMEs] |
+| Dinomaly2 | [guojiajeremy/Dinomaly2](https://github.com/guojiajeremy/Dinomaly2) (Apache-2.0 [Fact, README]) | Successor of `ano-dinomaly`; the paper reports 99.9 image AUROC on MVTec AD in the unified setting [Fact, arXiv 2510.17611]. The repository is a preview whose README warns of bugs and configs that differ from the paper, and lists no checkpoints [Fact]. Watched: it replaces `ano-dinomaly` once a stable release exists |
+| SuperSimpleNet, GLASS, AnomalyCLIP, AdaCLIP, AnomalyVFM, SuperADD, FoundAD, INP-Former | arXiv papers and their repositories | Each overlaps a family above: feature-space methods (PatchCore, PaDiM, EfficientAD), reconstruction (Dinomaly), zero- and few-shot CLIP (WinCLIP) or DINOv2 patch matching (AnomalyDINO, MuSc). Not integrated; their licences are not recorded here |
 
 ## Evaluation
 

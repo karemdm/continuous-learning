@@ -1,0 +1,1 @@
+- The model docs now list, per task, the networks the app uses and the ones it leaves out with their reasons, and docs/models/README.md has a section on possible future tasks (pose, oriented boxes, panoptic, counting, OCR, depth, similar-image search).
