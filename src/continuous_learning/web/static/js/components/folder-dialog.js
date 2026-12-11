@@ -17,6 +17,7 @@ import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createFolderHint } from "./folder-hint.js";
 import { createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
@@ -24,13 +25,26 @@ const STORAGE_KEY = "import_folder";
 const MASKS_KEY = "import_folder_masks";
 
 /**
+ * Close the dialog and, after it has closed, open another.
+
+ * @param {Function} close - closes this dialog.
+ * @param {Function} open - opens the next one.
+ */
+function closeThenOpen(close, open) {
+  close();
+  window.setTimeout(open, 0);
+}
+
+/**
  * Open the dialog.
  * @param {string} projectId - the project that receives the images.
  * @param {Array<{name: string}>} tasks - the tasks of the project (for the suggested name and the name check).
  * @param {Function} onStarted - called with the queued job (as the API gave it) after the dialog closed.
  * @param {boolean} [offerMasks=true] - offer the segmentation masks option (a project of boxes has none).
+ * @param {Function|null} [openLabeled=null] - opens the labeled import; the dialog hints at it when the folder has
+ *   one subfolder per class.
  */
-export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
+export function folderDialog(projectId, tasks, onStarted, offerMasks = true, openLabeled = null) {
   const fields = createTaskFields({ projectId, tasks, idPrefix: "folder-task" });
   const input = el("input", {
     class: "input",
@@ -44,6 +58,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
     "aria-describedby": "folder-help folder-error",
   });
   const picker = createPathPicker({ input, id: "folder-picker" });
+  const hint = openLabeled === null ? null : createFolderHint({ input, onLabeled: () => closeThenOpen(() => dialog.close(), openLabeled) });
   const error = el("p", { class: "field-error", id: "folder-error", role: "alert" });
   const masks = el("input", { type: "checkbox", id: "folder-masks", "aria-describedby": "folder-masks-help" });
   masks.checked = readSetting(MASKS_KEY, "on") !== "off";
@@ -51,7 +66,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true) {
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error, hint?.element),
     el("p", { class: "muted", id: "folder-help", text: t("ui.data.folder.help") }),
     ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,
