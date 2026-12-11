@@ -3903,6 +3903,19 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
         assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
 
 
+def test_the_open_phone_drawer_is_modal_and_ignores_motion_when_asked():
+    """The page and bottom bar are inert behind the drawer; the menu button says it is open (#1210, #1211)."""
+    sidebar = read_static("js", "shell", "sidebar.js")
+    assert "const behind = phone && drawer;" in sidebar and "part.inert = behind;" in sidebar
+    assert '.querySelector(".content")' in sidebar and 'getElementById("bottombar")' in sidebar
+    assert '"aria-expanded", String(behind)' in sidebar
+    assert 'id="open-drawer" aria-controls="sidebar" aria-expanded="false"' in (
+        STATIC_DIR.parent / "templates" / "base.html"
+    ).read_text(encoding="utf-8")
+    css = read_static("css", "shell.css")
+    assert "@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }" in css
+
+
 def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_title_like_the_others():
     sidebar = read_static("js", "shell", "sidebar.js")
     assert "return !matches(WIDE);" in sidebar and 'section === "label"' not in sidebar

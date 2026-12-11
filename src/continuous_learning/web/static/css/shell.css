@@ -213,6 +213,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   }
   [dir="rtl"] .sidebar { transform: translateX(102%); }
   .shell[data-drawer="open"] .sidebar { transform: none; visibility: visible; }
+  @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }  /* the drawer appears without sliding (#1211) */
   .nav-toggle { display: none; }
   .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   .topbar-menu { display: inline-flex; }

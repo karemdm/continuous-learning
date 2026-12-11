@@ -1,0 +1,1 @@
+- The phone menu drawer now keeps the keyboard inside it while it is open (the page and the bottom bar cannot take focus behind it), the menu button reports `aria-expanded`, a click on the scrim returns focus to the menu button, and the drawer no longer slides when the system asks for reduced motion.
