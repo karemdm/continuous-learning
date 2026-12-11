@@ -23,7 +23,9 @@ import { typePath } from "../shell/types.js";
  */
 
 /**
- * Create the reader of suggestions of a project type. It keeps what it read until `forget` or `clear`.
+ * Create the reader of suggestions of a project type. It keeps each suggestion it read until `forget` or `clear`;
+ * an answer without one is not kept, so an image seen in "To label" shows the suggestion a learning (or an undo in
+ * another tab) gave it later, when it opens again in "Suggestions to review".
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
  * @param {string} options.type - the annotation type.
@@ -41,10 +43,18 @@ export function createSuggestions({ projectId, type }) {
       if (!known.has(key)) {
         known.set(
           key,
-          api(`${base}/suggestions/${imageId}${includeReference ? "?include_reference=true" : ""}`, { quiet: true }).catch(() => {
-            known.delete(key);
-            return null;
-          }),
+          api(`${base}/suggestions/${imageId}${includeReference ? "?include_reference=true" : ""}`, { quiet: true }).then(
+            (found) => {
+              if (!found.has_suggestion) {
+                known.delete(key);  // none now is not none later: a learning or an undo can give it one
+              }
+              return found;
+            },
+            () => {
+              known.delete(key);
+              return null;
+            },
+          ),
         );
       }
       return known.get(key);

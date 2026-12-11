@@ -1,0 +1,1 @@
+- Label shows the suggestion of an image listed in Suggestions to review even when the same image was opened before it had one.
