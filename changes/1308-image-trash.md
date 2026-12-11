@@ -1,0 +1,1 @@
+- Deleting images in Data offers Move to trash (the default, recoverable from a Trash view with labels and suggestions kept) or Delete for good; the trash can be restored, partly deleted or emptied, and every change is refused while a job uses the project (#1308).

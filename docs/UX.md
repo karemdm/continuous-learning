@@ -234,6 +234,8 @@ in words ("a training is running", never a job id) and the button off, before an
 is deleted; the same holds for a task or a job. The button of a delete is disabled while it runs, so a double
 click sends once; **Close**, the X, Esc and a click outside leave everything as it was.
 
+**Deleting images has two choices.** Deleting the selected images (one or many) opens a dialog with **Move to trash** (the default: the images leave the project but keep their labels and suggestions, and can be restored) and **Delete for good** (the labels go and, when no other project lists the images, the files, thumbnails and embeddings; it cannot be undone); the main button names the choice. **Trash** in the header of Data opens the images moved to the trash with a thumbnail each: tick some and **Restore selected** (they come back in a new task, with their labels) or **Delete selected for good**, or **Empty trash**. Every one of these is refused, with the reason in words, while a job uses the project. A project with images in its trash that is deleted for good loses them too. The images API gives each image an `image_state` (`active`, `trashed` in the Trash list; `excluded` is reserved for the curation exclusions, which share this field).
+
 **Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class
 and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 12 palette colours,
 radio buttons, arrow keys; **More colours** opens a continuous picker, see below, or type any `#rrggbb`; "automatic" takes the next palette colour), the name (click it to rename

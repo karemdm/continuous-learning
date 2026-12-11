@@ -34,10 +34,11 @@ from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web import errors, pages
-from continuous_learning.web.api.images import images_api, images_import_api
+from continuous_learning.web.api.images import images_api, images_import_api, images_trash_api
 from continuous_learning.web.api.imports import (
     boxes_import_api,
     examples_api,
@@ -149,6 +150,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         tasks = Tasks(projects, images)
         images.add_removal_listener(tasks.discard)
         app.state.tasks = tasks
+        app.state.image_trash = ImageTrash(images, tasks)
         app.state.labels = labels
         app.state.classes = Classes(projects, labels.count_class)
         app.state.types = AnnotationTypes(projects, labels)
@@ -216,6 +218,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(types_api.router)
     app.include_router(images_api.router)
     app.include_router(images_import_api.router)
+    app.include_router(images_trash_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)

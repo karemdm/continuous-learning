@@ -20,6 +20,7 @@ from continuous_learning.data.media.image_records import (
     RemovalListener,
     _Run,
 )
+from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
 from continuous_learning.data.media.thumbnails import read_image, thumb_name
 from continuous_learning.projects.project_models import TRASH_FOLDER
 from continuous_learning.projects.projects import Projects
@@ -174,6 +175,24 @@ class ImageStore:
                 continue
             if record is not None:
                 return record
+        return self._find_trashed(image_id)
+
+    def _find_trashed(self, image_id: str) -> ImageRecord | None:
+        """Find an image that a project holds in its trash (its files stay served for the Trash view).
+
+        Args:
+            image_id: the image id (already checked).
+
+        Returns:
+            The record, or None.
+        """
+        for folder in sorted(self.projects.folder.iterdir()):
+            try:
+                entry = read_trash(folder).get(image_id) if folder.is_dir() else None
+            except AppError:
+                continue
+            if entry is not None:
+                return entry.record
         return None
 
     def original_of(self, image_id: str) -> tuple[ImageRecord, Path]:
@@ -217,7 +236,9 @@ class ImageStore:
             read_image(original, thumb)
         return thumb
 
-    def remove(self, project_id: str, image_ids: Iterable[str], *, free: bool = False) -> list[str]:
+    def remove(
+        self, project_id: str, image_ids: Iterable[str], *, free: bool = False, notify: bool = True
+    ) -> list[str]:
         """Remove images from a project.
 
         The index of the project changes and the listeners (the label store) are told, so the labels of the
@@ -230,6 +251,8 @@ class ImageStore:
             project_id: the project id.
             image_ids: the ids to remove; ids the project does not have are ignored.
             free: also delete the files of the removed images that nothing else uses.
+            notify: tell the removal listeners (the labels and the tasks forget the images); the trash passes
+                False to keep the labels, and takes the images out of their tasks itself.
 
         Returns:
             The ids that were removed, in index order.
@@ -251,11 +274,48 @@ class ImageStore:
                 del records[key]
             if removed:
                 self._write(project_id, records)
-                for listener in self._removal_listeners:
-                    listener(project_id, removed)
+                if notify:
+                    self.notify_removed(project_id, removed)
                 if free:
                     self._free(gone)
             return removed
+
+    def notify_removed(self, project_id: str, image_ids: Sequence[str]) -> None:
+        """Tell the removal listeners that images are gone for good (their labels are discarded).
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids.
+        """
+        for listener in self._removal_listeners:
+            listener(project_id, list(image_ids))
+
+    def restore(self, project_id: str, records: Sequence[ImageRecord]) -> list[str]:
+        """Put images back in the index of a project (the ones it lists already are skipped).
+
+        Args:
+            project_id: the project id.
+            records: the images, as the project listed them.
+
+        Returns:
+            The ids that were added.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        project = self.projects.get(project_id)
+        with self.projects.lock(project_id):
+            reason = self.projects.busy_reason(project_id)
+            if reason is not None:
+                raise ProjectBusy(project.name, reason, project_id)
+            current = dict(self.load(project_id))
+            added = [item.id for item in records if item.id not in current]
+            for item in records:
+                current.setdefault(item.id, item)
+            if added:
+                self._write(project_id, current)
+            return added
 
     def _used_elsewhere(self) -> tuple[set[str], set[str]] | None:
         """Collect the image ids and the mask ids that the projects list, in the workspace and in the trash.
@@ -265,7 +325,9 @@ class ImageStore:
         """
         root = self.projects.workspace.root
         indexes = [folder / IMAGES_FILE for folder in sorted(self.projects.folder.glob("*"))]
+        indexes += [folder / TRASH_FILE for folder in sorted(self.projects.folder.glob("*"))]
         indexes += sorted((root / TRASH_FOLDER).glob(f"*/{IMAGES_FILE}"))
+        indexes += sorted((root / TRASH_FOLDER).glob(f"*/{TRASH_FILE}"))
         used: set[str] = set()
         masks: set[str] = set()
         for path in indexes:

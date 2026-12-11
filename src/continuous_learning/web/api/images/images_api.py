@@ -216,18 +216,22 @@ def list_images(
 
 
 @router.delete("/projects/{project_id}/images")
-def remove_images(project_id: str, body: ImageIds, images: ImagesDep) -> RemovedOut:
-    """Remove images from a project (the index only; the stored file stays).
+def remove_images(project_id: str, body: ImageIds, images: ImagesDep, purge: bool = False) -> RemovedOut:
+    """Remove images from a project for good: their labels go; the stored file stays unless ``purge``.
+
+    The Trash (``images_trash_api.py``) is the way to remove images that can be restored.
 
     Args:
         project_id: the project id.
         body: the ids; unknown ids are ignored.
         images: the image store.
+        purge: also delete the original, the masks, the thumbnail and the embeddings that no other project
+            lists.
 
     Returns:
         The ids that were removed.
     """
-    return RemovedOut(removed=images.remove(project_id, body.ids))
+    return RemovedOut(removed=images.remove(project_id, body.ids, free=purge))
 
 
 @router.get("/images/{image_id}/thumb")

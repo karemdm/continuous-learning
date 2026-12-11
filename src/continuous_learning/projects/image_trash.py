@@ -1,0 +1,143 @@
+"""The trash of the images of a project: soft delete, restore and empty.
+
+Moving images to the trash takes them out of the project (the grid, the counts, the tasks, the model) but
+keeps their labels, their suggestions and their files. ``restore`` brings them back as they were; a restored
+image goes into a new task, like any image no task lists. ``empty`` deletes them for good: the labels go, and
+so do the original, the masks, the thumbnail and the embeddings that no other project lists. All three refuse
+while a job uses the project (``ProjectBusy``). The file is ``<project>/image_trash.json``
+(``data/media/image_trash_file.py``).
+
+The trash is one of the three states of an image (``IMAGE_ACTIVE``, ``IMAGE_EXCLUDED``, ``IMAGE_TRASHED`` in
+``image_records.py``). Moving to the trash does not tell the removal listeners, so a state that lives apart
+from the index (the curation exclusions) is kept; ``empty`` and the removal for good do tell them.
+"""
+
+from collections.abc import Iterable
+
+from continuous_learning.core.errors_projects import ProjectBusy
+from continuous_learning.core.storage import utc_now
+from continuous_learning.data.media.image_trash_file import Trashed, read_trash, write_trash
+from continuous_learning.data.media.images import Images
+from continuous_learning.projects.tasks import Tasks
+
+
+class ImageTrash:
+    """Moves the images of a project to its trash and back, or deletes them for good."""
+
+    def __init__(self, images: Images, tasks: Tasks) -> None:
+        self.images = images
+        self.tasks = tasks
+
+    def entries(self, project_id: str) -> list[Trashed]:
+        """List the images in the trash of a project.
+
+        Args:
+            project_id: the project id.
+
+        Returns:
+            The entries, the most recently deleted first.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            DamagedFile: if the trash file cannot be read.
+        """
+        self.images.projects.get(project_id)
+        found = read_trash(self.images.projects.path_of(project_id))
+        return sorted(found.values(), key=lambda item: item.deleted, reverse=True)
+
+    def move(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
+        """Move images to the trash; their labels and suggestions stay.
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids; ids the project does not list are ignored.
+
+        Returns:
+            The ids that were moved.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        wanted = set(image_ids)
+        folder = self.images.projects.path_of(project_id)
+        with self.images.projects.lock(project_id):
+            self._ensure_idle(project_id)
+            records = self.images.load(project_id)
+            stamp = utc_now()
+            trash = read_trash(folder)
+            for key in (key for key in records if key in wanted):
+                trash[key] = Trashed(records[key], stamp)
+            write_trash(folder, trash)  # first: a crash after it only leaves the image in both lists
+            moved = self.images.remove(project_id, wanted, notify=False)
+            self.tasks.discard(project_id, moved)
+            return moved
+
+    def restore(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
+        """Bring images back from the trash into the project.
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids; ids not in the trash are ignored.
+
+        Returns:
+            The ids that are back in the project.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        wanted = set(image_ids)
+        self.images.projects.get(project_id)
+        folder = self.images.projects.path_of(project_id)
+        with self.images.projects.lock(project_id):
+            self._ensure_idle(project_id)
+            trash = read_trash(folder)
+            chosen = [item for key, item in trash.items() if key in wanted]
+            added = self.images.restore(project_id, [item.record for item in chosen])
+            write_trash(folder, {key: item for key, item in trash.items() if key not in wanted})
+            return added
+
+    def empty(self, project_id: str, image_ids: Iterable[str] | None = None) -> list[str]:
+        """Delete trashed images for good.
+
+        Their labels go, and so do the original, the masks, the thumbnail and the embeddings that no other
+        project lists.
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids to delete; None empties the whole trash.
+
+        Returns:
+            The ids that were deleted.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        self.images.projects.get(project_id)
+        folder = self.images.projects.path_of(project_id)
+        with self.images.projects.lock(project_id):
+            self._ensure_idle(project_id)
+            trash = read_trash(folder)
+            wanted = set(trash) if image_ids is None else set(image_ids)
+            gone = [item for key, item in trash.items() if key in wanted]
+            write_trash(folder, {key: item for key, item in trash.items() if key not in wanted})
+            ids = [item.record.id for item in gone]
+            self.images.notify_removed(project_id, ids)
+            self.images.free_unlisted([item.record for item in gone])
+            return ids
+
+    def _ensure_idle(self, project_id: str) -> None:
+        """Refuse while a job uses the project.
+
+        Args:
+            project_id: the project id.
+
+        Raises:
+            ProjectBusy: if a job (an import included) is using the project.
+        """
+        project = self.images.projects.get(project_id)
+        reason = self.images.projects.busy_reason(project_id)
+        if reason is not None:
+            raise ProjectBusy(project.name, reason, project_id)

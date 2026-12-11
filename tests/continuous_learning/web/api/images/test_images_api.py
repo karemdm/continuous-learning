@@ -109,6 +109,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
     assert set(item) == {
         "id",
         "name",
+        "image_state",
         "aliases",
         "width",
         "height",
