@@ -16,9 +16,9 @@ and follows the import with classes (``labeled_import.py``):
 
 **What the labels are for** is the same choice as for classes: ``teach_some`` (``per_class`` images per class
 teach, the rest is kept as hidden reference), ``measure_all`` (all kept to measure) or ``teach_all``. The draw
-is ``reference_split.choose_taught`` with one class per image, the rarest of the ones it has in this import
-(so the rare classes get their examples); an image with no box is drawn apart. It is reproducible from the
-seed.
+is ``reference_split.choose_taught_sets``: an image counts for every class it has boxes of, the classes are
+served from the rarest, and each gets ``per_class`` images when the import has them; an image with no box is
+drawn apart. It is reproducible from the seed, and the preview counts it the same way (``BoxPreview.sets``).
 
 **Geometry.** Each box is checked with the size the project stored for the image (``boxes.clean_import``): it
 is clamped to the image, and one with no area (a side of zero or under one pixel) or entirely outside is
@@ -66,7 +66,6 @@ from continuous_learning.data.importing.detection.box_plan import (
     BoxPlan,
     BoxTally,
     build_box_plan,
-    rarest,
 )
 from continuous_learning.data.importing.detection.box_scan import (
     UNLISTED_IMAGE,
@@ -84,8 +83,8 @@ from continuous_learning.data.importing.reference_split import (
     MEASURE_ALL,
     PURPOSES,
     TEACH_ALL,
-    Labelled,
-    choose_taught,
+    Tagged,
+    choose_taught_sets,
     default_seed,
     group_of,
 )
@@ -166,9 +165,7 @@ def _items(
         group = group_of(image_id, planned.candidate.group, by_image)
         chosen[image_id] = BoxItem(image_id, kept, planned.complete, group)
         first_name[image_id] = planned.candidate.name
-    items = list(chosen.values())
-    rarest(items)
-    return items
+    return list(chosen.values())
 
 
 def _conflict(name: str, before: int, after: int, kept: bool) -> JsonObject:
@@ -209,11 +206,13 @@ def _label_all(
     """
     tally = BoxTally()
     items = _items(images, plan, project_id, resolved, tally)
-    taught = choose_taught(
-        [Labelled(item.image_id, item.stratum, item.group) for item in items],
+    names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
+    taught = choose_taught_sets(
+        [Tagged(item.image_id, frozenset(box.class_id for box in item.boxes), item.group) for item in items],
         plan.purpose,
         plan.per_class,
         plan.seed,
+        names,
     )
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     records = images.load(project_id)

@@ -31,6 +31,8 @@ from continuous_learning.data.importing.detection.box_yolo import scan_yolo
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,
+    NameSet,
+    name_sets,
 )
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.image_records import Candidate
@@ -49,9 +51,6 @@ BOX_DEGENERATE = "box_degenerate"  # the reason code of a box with no area
 BOX_OUTSIDE = "box_outside"  # the reason code of a box with nothing inside the image
 
 
-NO_BOX = ""  # the class of the draw for an image with no box
-
-
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
 
 
@@ -66,8 +65,6 @@ class BoxGroup:
         images: images that have at least one.
         example: the file name of the first such image, to recognise the group.
         suggestion: the proposed mapping.
-        drawn: images the draw of what teaches counts for this name: the ones where it is the rarest name
-            (each image is in one group, as in the apply), so the groups add up to the images with boxes.
     """
 
     name: str
@@ -76,7 +73,6 @@ class BoxGroup:
     images: int
     example: str
     suggestion: Suggestion
-    drawn: int = 0
 
 
 @dataclass(frozen=True)
@@ -112,6 +108,8 @@ class BoxPreview:
         unreadable_count: how many.
         unlisted_boxes: COCO annotations of an image the file does not list; they are in ``refused`` too, as
             ``box_image_unlisted``.
+        sets: the images by the set of names they show (the empty set: the images of No object), for the count
+            of what teaches (``reference_split.plan_sets``, which the apply uses).
     """
 
     format: str
@@ -137,6 +135,7 @@ class BoxPreview:
     unreadable: list[str] = field(default_factory=list)
     unreadable_count: int = 0
     unlisted_boxes: int = 0
+    sets: list[NameSet] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -200,14 +199,12 @@ class BoxItem:
         boxes: the boxes kept, clamped.
         complete: the mark to set.
         group: the group the draw spreads over.
-        stratum: the class the draw counts it for.
     """
 
     image_id: str
     boxes: list[BoxInput]
     complete: bool
     group: str
-    stratum: str = NO_BOX
 
 
 @dataclass
@@ -383,24 +380,6 @@ def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
     return not entry.refused and (has_kept or not entry.boxes)
 
 
-def drawn_per_name(keys_by_image: Sequence[set[str]]) -> Counter[str]:
-    """Count, per name, the images the draw of what teaches counts for it: where it is the rarest name.
-
-    This is the rule of the apply (``rarest``), so the preview can say how many images teach and how many
-    are kept to measure as the apply will.
-
-    Args:
-        keys_by_image: the names (normalised) of the usable boxes of each image with boxes.
-
-    Returns:
-        The images per name; the counts add up to the number of images.
-    """
-    count: Counter[str] = Counter()
-    for keys in keys_by_image:
-        count.update(keys)
-    return Counter(min(keys, key=lambda name: (count[name], name)) for keys in keys_by_image)
-
-
 def build_box_preview(
     scan: BoxScan, classes: Sequence[ProjectClass], use_prefix: bool = False, all_listed: bool = True
 ) -> BoxPreview:
@@ -421,8 +400,8 @@ def build_box_preview(
     refused: Counter[str] = Counter()
     if scan.unlisted_boxes:
         refused[UNLISTED_IMAGE] = scan.unlisted_boxes
-    with_boxes = complete = clipped = 0
-    keys_by_image: list[set[str]] = []
+    with_boxes = complete = clipped = empty = 0
+    keys_by_image: list[list[str]] = []
     for entry in scan.images:
         refused.update(entry.refused)
         usable = [box for box in entry.boxes if not is_outside(box.bbox) and not has_no_area(box.bbox)]
@@ -433,6 +412,7 @@ def build_box_preview(
         clipped += sum(1 for box in usable if is_clipped(box.bbox))
         with_boxes += 1 if usable else 0
         complete += 1 if all_listed and _lists_all(entry, bool(usable)) else 0
+        empty += 1 if all_listed and not usable and _lists_all(entry, False) else 0
         seen: set[str] = set()
         for box in usable:
             key = normalize_name(box.name)
@@ -444,8 +424,7 @@ def build_box_preview(
                 seen.add(key)
                 names[key][2] = int(names[key][2]) + 1
         if seen:
-            keys_by_image.append(seen)
-    drawn = drawn_per_name(keys_by_image)
+            keys_by_image.append([str(names[key][0]) for key in seen])
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
     for key, (name, boxes, images) in names.items():
@@ -458,7 +437,6 @@ def build_box_preview(
                 int(images),
                 first[key],
                 suggest_class(classes, str(name), label),
-                drawn[key],
             )
         )
     return BoxPreview(
@@ -485,6 +463,7 @@ def build_box_preview(
         unreadable=scan.unreadable[:MISSING_KEPT],
         unreadable_count=len(scan.unreadable),
         unlisted_boxes=scan.unlisted_boxes,
+        sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
     )
 
 
@@ -540,17 +519,3 @@ def build_box_plan(
         all_listed=all_listed,
         unlisted_boxes=scan.unlisted_boxes,
     )
-
-
-def rarest(items: Sequence[BoxItem]) -> None:
-    """Give each image the class it is drawn for: the rarest of the ones it has in this import.
-
-    Args:
-        items: the images with boxes (the ones with none keep ``NO_BOX``); changed in place.
-    """
-    count: Counter[str] = Counter()
-    for item in items:
-        count.update({box.class_id for box in item.boxes})
-    for item in items:
-        if item.boxes:
-            item.stratum = min({box.class_id for box in item.boxes}, key=lambda name: (count[name], name))

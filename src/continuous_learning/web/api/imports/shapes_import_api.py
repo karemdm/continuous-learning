@@ -33,7 +33,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
-from continuous_learning.web.api.imports.boxes_import_api import BoxTarget
+from continuous_learning.web.api.imports.boxes_import_api import BoxTarget, NameSetOut, sets_out
 from continuous_learning.web.api.imports.labeled_import_api import (
     CHOICES_MAX,
     ChoiceIn,
@@ -47,11 +47,7 @@ router = APIRouter(prefix="/api")
 
 
 class ShapeGroupOut(BaseModel):
-    """A class name found with its shapes and images, the proposed mapping and whether the source names it.
-
-    ``drawn`` counts the images the draw of what teaches counts for the name (where it is the rarest one, as
-    the apply draws them), so the groups add up to the images with shapes.
-    """
+    """A class name found with its shapes and images, the proposed mapping and whether the source names it."""
 
     name: str
     label: str
@@ -60,7 +56,6 @@ class ShapeGroupOut(BaseModel):
     example: str
     suggestion: SuggestionOut
     known: bool
-    drawn: int = 0
 
 
 class ShapePreviewOut(BaseModel):
@@ -86,6 +81,7 @@ class ShapePreviewOut(BaseModel):
     ambiguous: list[str]
     ambiguous_count: int
     orphans: int
+    sets: list[NameSetOut]
 
 
 class ShapeTarget(BoxTarget):
@@ -122,7 +118,6 @@ def shape_group_out(group: ShapeGroup) -> ShapeGroupOut:
             action=suggestion.action, class_id=suggestion.class_id, name=suggestion.name
         ),
         known=group.known,
-        drawn=group.drawn,
     )
 
 
@@ -135,8 +130,13 @@ def shape_preview_out(preview: ShapePreview) -> ShapePreviewOut:
     Returns:
         The response model.
     """
-    fields = {name: getattr(preview, name) for name in ShapePreviewOut.model_fields if name != "groups"}
-    return ShapePreviewOut(groups=[shape_group_out(group) for group in preview.groups], **fields)
+    fields = {
+        name: getattr(preview, name)
+        for name in ShapePreviewOut.model_fields
+        if name not in ("groups", "sets")
+    }
+    groups = [shape_group_out(group) for group in preview.groups]
+    return ShapePreviewOut(groups=groups, sets=sets_out(preview.sets), **fields)
 
 
 @router.post("/projects/{project_id}/labeled-import/shapes/preview")

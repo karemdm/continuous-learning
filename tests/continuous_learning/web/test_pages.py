@@ -1,6 +1,7 @@
 import itertools
 import json
 import posixpath
+import random
 import re
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import subprocess
 import pytest
 
 from continuous_learning.core.errors import texts
+from continuous_learning.data.importing.reference_split import plan_sets
 from continuous_learning.data.media import masks
 from continuous_learning.data.media.image_records import EXTENSIONS
 from continuous_learning.labeling.boxes.status import STATUSES, box_status
@@ -3695,15 +3697,50 @@ def test_the_shapes_import_counts_in_the_singular_answers_on_enter_and_shows_pro
 
 
 def test_the_split_line_of_an_import_counts_the_images_the_apply_draws_and_agrees_in_number():
-    """The classes of the preview add up the images drawn per name, and 1 image keeps the singular (#882)."""
+    """Boxes and shapes split from the sets of classes, as the apply does; 1 image is singular (#882)."""
     mapping = read_static("js", "components", "labeled-mapping.js")
-    assert "item.images += group.drawn ?? group.images;" in mapping
+    assert "classSets: (sets) => classSets(groups, choices, classes, sets)," in mapping
+    preview = read_static("js", "components", "boxes", "boxes-dialog-preview.js")
+    assert "s.purpose.paint(split.totals, Infinity, null, split.sets);" in preview
     purpose = read_static("js", "components", "labeled-purpose.js")
     assert 't("ui.labeled.purpose.keep_count", { count: split.reference })' in purpose
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.labeled.purpose.keep_count.one"] != words["ui.labeled.purpose.keep_count.other"]
         assert words["ui.labeled.purpose.teach_count.one"] != words["ui.labeled.purpose.teach_count.other"]
+
+
+@needs_node
+def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the_apply():
+    """Issue #1166: planSets of the preview gives every class its examples with the counts of plan_sets."""
+    rng = random.Random(1166)
+    for _ in range(20):
+        keys = [f"k{index}" for index in range(rng.randint(1, 5))]
+        sets: dict[frozenset[str], int] = {}
+        for _ in range(rng.randint(1, 8)):
+            members = frozenset(rng.sample(keys, rng.randint(1, len(keys))))
+            sets[members] = sets.get(members, 0) + rng.randint(1, 9)
+        per_class = rng.choice([1, 3, 5, 10])
+        names = {key: key.upper() for key in keys}
+        ordered = list(sets.items())
+        body = json.dumps([{"keys": sorted(members), "images": count} for members, count in ordered])
+        totals = json.dumps(
+            [
+                {"key": key, "name": names[key], "images": sum(n for m, n in ordered if key in m)}
+                for key in keys
+            ]
+        )
+        split = node_json(
+            ("components", "labeled-purpose.js"),
+            "splitCounts",
+            f"splitCounts({totals}, 'teach_some', {per_class}, Infinity, null, {body})",
+        )
+        plan = plan_sets(sets, per_class, names)
+        assert split["taught"] == sum(plan.values())
+        for row in split["rows"]:
+            expected = sum(count for members, count in plan.items() if row["key"] in members)
+            available = sum(count for members, count in ordered if row["key"] in members)
+            assert row["taught"] == expected and expected >= min(per_class, available)
 
 
 def test_the_polygon_option_of_a_yolo_import_shows_only_when_the_folder_has_polygons():

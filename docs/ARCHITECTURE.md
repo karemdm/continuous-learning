@@ -725,8 +725,11 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class`, `seed`, `task_name`, `job_size`. The
   boxes that teach are `human` with `via: import` (`Labels.import_boxes`); the others are kept in the hidden `reference`
   block (`Labels.import_box_reference`, 3.2), so Label never shows them and the training view never reads them. The draw
-  gives each image the rarest class it has in the import (so rare classes get their examples) and an image with no box is
-  drawn apart; it is the same reproducible draw as for classes. The job result is the usual `counts` plus `labels`
+  (`reference_split.choose_taught_sets`, also for polygons and masks) counts an image for every class it shows: the
+  classes are served from the rarest, each gets `per_class` images when the import has them, and images whose other
+  classes still need examples come first; an image with no box is drawn apart. Which kinds of image (sets of classes)
+  teach depends only on their counts, so the preview sends them (`sets`) and the dialog counts the split as the apply
+  does; inside a kind it is the same reproducible draw as for classes. The job result is the usual `counts` plus `labels`
   (`set`, `replaced`, `kept`, `same`, `unlabeled`, `in_import`, `taught`, `reference`, `boxes`, `reference_boxes`,
   `complete`, `refused`, `refused_items`, `merged` (a picture listed under two names: the boxes of both are joined), `skipped`, `classes_created`, `conflicts` with box counts, `missing`,
   `unlisted`, `purpose`, `per_class`, `seed`, `format`).

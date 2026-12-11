@@ -8,7 +8,10 @@
  *
  * Under "teach from a few" a table says, for each class, how many images will teach and how many will be kept to
  * measure, live as the choice and N change; the other two cards have nothing to split. The numbers come from the names found and their mapping, so they are what the
- * server will draw (the server draws the exact images; the counts per class do not depend on which).
+ * server will draw (the server draws the exact images; the counts per class do not depend on which). Where an image can
+ * show several classes (boxes, polygons and masks) the counts come from the sets of classes of the images (`planSets`,
+ * the rule of the apply, `reference_split.plan_sets`): an image teaches for every class it shows, so a row counts the
+ * images of its class and the rows can add up to more than the images.
  * @module components/labeled-purpose
  */
 
@@ -34,6 +37,87 @@ const HELP = {
 };
 
 /**
+ * Compare two lists of numbers, the first difference deciding and a shorter list coming first (as Python compares).
+ * @param {number[]} a - a list.
+ * @param {number[]} b - another list.
+ * @returns {number} negative when `a` comes first, positive when `b` does, 0 when they are equal.
+ */
+function compareLists(a, b) {
+  for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
+    if (a[index] !== b[index]) {
+      return a[index] - b[index];
+    }
+  }
+  return a.length - b.length;
+}
+
+/**
+ * Compare two texts by their characters, as Python compares strings.
+ * @param {string} a - a text.
+ * @param {string} b - another text.
+ * @returns {number} -1, 0 or 1.
+ */
+function compareTexts(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Count how many images of each set of classes teach, so every class gets `perClass` when it can: the rule of the apply
+ * (`reference_split.plan_sets`, kept the same). The classes are served from the one with the fewest images (then by
+ * name, ignoring case); while a class has fewer than `perClass` examples, images that show it are taken from the set
+ * where the fewest other classes already have their number, then the most still need one, then the set of the
+ * classes served first; as many at once as keep that rank. The set with no class (images of No object) gives `perClass`.
+ * @param {Array<{keys: string[], images: number}>} sets - the images that show exactly each set of classes.
+ * @param {number} perClass - the examples each class should get.
+ * @param {Map<string, string>} names - the name of each class key.
+ * @returns {{taken: number[], have: Map<string, number>}} the images of each set that teach (in the order of `sets`)
+ *   and the examples of each class.
+ */
+export function planSets(sets, perClass, names) {
+  const total = new Map();
+  for (const item of sets) {
+    for (const key of item.keys) {
+      total.set(key, (total.get(key) ?? 0) + item.images);
+    }
+  }
+  const nameOf = (key) => (names.get(key) ?? key).toLowerCase();
+  const order = [...total.keys()].sort((a, b) => total.get(a) - total.get(b) || compareTexts(nameOf(a), nameOf(b)) || compareTexts(a, b));
+  const place = new Map(order.map((key, index) => [key, index]));
+  const left = sets.map((item) => item.images);
+  const taken = sets.map((item) => (item.keys.length === 0 ? Math.min(perClass, item.images) : 0));  // No object: drawn apart
+  const have = new Map(order.map((key) => [key, 0]));
+  for (const current of order) {
+    while (have.get(current) < perClass) {
+      let best = -1;
+      let bestCost = null;
+      sets.forEach((item, index) => {
+        if (left[index] <= 0 || !item.keys.includes(current)) {
+          return;
+        }
+        const others = item.keys.filter((key) => key !== current);
+        const full = others.filter((key) => have.get(key) >= perClass).length;
+        const cost = [full, full - others.length, ...item.keys.map((key) => place.get(key)).sort((a, b) => a - b)];
+        if (best < 0 || compareLists(cost, bestCost) < 0) {
+          best = index;
+          bestCost = cost;
+        }
+      });
+      if (best < 0) {
+        break;
+      }
+      const wanting = sets[best].keys.filter((key) => have.get(key) < perClass).map((key) => perClass - have.get(key));
+      const step = Math.min(left[best], ...wanting);
+      left[best] -= step;
+      taken[best] += step;
+      for (const key of sets[best].keys) {
+        have.set(key, have.get(key) + step);
+      }
+    }
+  }
+  return { taken, have };
+}
+
+/**
  * Split the images of each class between teaching and measuring.
  * @param {Array<{key: string, name: string, images: number}>} totals - the labelled images of each class.
  * @param {string} purpose - `teach_some`, `measure_all` or `teach_all`.
@@ -43,10 +127,28 @@ const HELP = {
  * @param {Set<string>|null} [teachKeys] - with `teach_some`, the keys of the only classes whose images can teach (the
  *   Normal class of an anomaly project: the model learns from Normal images only); the others keep all their images
  *   to measure. Null lets every class teach.
+ * @param {Array<{keys: string[], images: number}>|null} [sets] - where an image can show several classes: the images
+ *   of each set of classes (`totals` then counts the images that show each class); the split is `planSets`, and
+ *   `limit` is not needed. Null for an import with one class per image.
  * @returns {{rows: Array<{key: string, name: string, taught: number, reference: number}>, taught: number, reference: number}}
  *   the counts per class and in all; a class with fewer images than `perClass` teaches with all of them.
  */
-export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKeys = null) {
+export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKeys = null, sets = null) {
+  if (sets !== null) {
+    const all = sets.reduce((sum, item) => sum + item.images, 0);
+    if (purpose !== "teach_some") {
+      const every = purpose === "teach_all";
+      const rows = totals.map((item) => ({ key: item.key, name: item.name, taught: every ? item.images : 0, reference: every ? 0 : item.images }));
+      return { rows, taught: every ? all : 0, reference: every ? 0 : all };
+    }
+    const plan = planSets(sets, perClass, new Map(totals.map((item) => [item.key, item.name])));
+    const rows = totals.map((item) => {
+      const taught = plan.have.get(item.key) ?? 0;
+      return { key: item.key, name: item.name, taught, reference: item.images - taught };
+    });
+    const taught = plan.taken.reduce((sum, count) => sum + count, 0);
+    return { rows, taught, reference: all - taught };
+  }
   const rows = totals.map((item) => {
     const only = purpose === "teach_some" && teachKeys !== null && !teachKeys.has(item.key);
     const taught = purpose === "teach_all" ? item.images : purpose === "measure_all" || only ? 0 : Math.min(perClass, item.images);
@@ -63,9 +165,10 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
  * @param {Function} options.onChange - called after the person changes the purpose or the number per class.
  * @param {boolean} [options.anomaly=false] - the project is of the anomaly type: only Normal images teach, so the number
  *   is of Normal images and the texts say that every Defect image is kept to measure.
- * @returns {Object} the chooser: `element`, `values()` (`{purpose, per_class}` for the request), `paint(totals, limit, teachKeys)`
- *   (show the counts of the classes of the import; `limit` caps the totals to the images labelled, `teachKeys` are the
- *   classes that can teach), `hide(hidden)` and `refresh()` (texts again).
+ * @returns {Object} the chooser: `element`, `values()` (`{purpose, per_class}` for the request), `paint(totals, limit,
+ *   teachKeys, sets)` (show the counts of the classes of the import; `limit` caps the totals to the images labelled,
+ *   `teachKeys` are the classes that can teach, `sets` the images of each set of classes where an image can show
+ *   several), `hide(hidden)` and `refresh()` (texts again).
  */
 export function createPurposeChooser({ onChange, anomaly = false }) {
   let purpose = PURPOSES[0];
@@ -73,6 +176,7 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
   let totals = [];
   let limit = Infinity;
   let teachKeys = null;
+  let sets = null;
   const legend = el("legend", { class: "field-label" });
   const cards = PURPOSES.map((value) => {
     const input = el("input", { type: "radio", name: "labeled-purpose", id: `labeled-purpose-${value}`, value });
@@ -115,7 +219,7 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
     numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");
     numberField.hidden = purpose !== "teach_some";
     note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
-    const split = splitCounts(totals, purpose, perClass, limit, teachKeys);
+    const split = splitCounts(totals, purpose, perClass, limit, teachKeys, sets);
     total.textContent = t("ui.labeled.purpose.total", {
       taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
       reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),
@@ -148,11 +252,14 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
      * @param {Array<{key: string, name: string, images: number}>} next - the labelled images of each class.
      * @param {number} [cap] - the images the import labels, to cap the totals (an image with boxes of two classes is one).
      * @param {Set<string>|null} [only] - the keys of the only classes whose images can teach (null: every class).
+     * @param {Array<{keys: string[], images: number}>|null} [shown] - where an image can show several classes, the
+     *   images of each set of classes (`splitCounts`).
      */
-    paint(next, cap = Infinity, only = null) {
+    paint(next, cap = Infinity, only = null, shown = null) {
       totals = next;
       limit = cap;
       teachKeys = only;
+      sets = shown;
       paint();
     },
     /**

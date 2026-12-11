@@ -20,6 +20,7 @@ from continuous_learning.data.importing.detection.box_plan import (
     scan_boxes,
 )
 from continuous_learning.data.importing.detection.box_scan import BoxScan, ImageBoxes, RawBox
+from continuous_learning.data.importing.reference_split import plan_sets
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
@@ -112,12 +113,18 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
     assert preview.names == ["Crack", "Free"] and preview.names_file is not None
 
 
-def test_the_preview_counts_each_image_once_for_the_draw_of_what_teaches(stack, pid, yolo):
-    """Crack is in 4 images and Free in 3, but each image is drawn for its rarest name (#882)."""
+def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what_teaches(stack, pid, yolo):
+    """The draw counts an image for every name it shows (#1166): the preview gives each set with images."""
     preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
     crack, free = preview.groups
     assert (crack.images, free.images) == (4, 3)
-    assert (crack.drawn, free.drawn) == (2, 3) and crack.drawn + free.drawn == preview.with_boxes
+    assert [(item.names, item.images) for item in preview.sets] == [
+        (("Crack", "Free"), 2),
+        (("Crack",), 2),
+        (("Free",), 1),
+        ((), 1),  # b, No object, drawn apart
+    ]
+    assert sum(item.images for item in preview.sets) == preview.with_boxes + 1
 
 
 def test_the_preview_counts_the_boxes_that_would_be_cut_to_the_image(stack, pid):
@@ -267,6 +274,23 @@ def test_teaching_from_a_few_keeps_the_rest_as_hidden_reference(stack, pid, yolo
     )
     assert again.result["labels"]["same"] == report["taught"]  # importing again keeps the choice
     assert again.result["labels"]["taught"] == report["taught"]
+
+
+def test_teaching_from_a_few_counts_an_image_for_every_class_it_shows(stack, pid, yolo):
+    """Issue #1166: one image with Crack and Free gives each class its 1 example, as the preview counts."""
+    scan = scan_boxes(yolo, "yolo")
+    preview = build_box_preview(scan, stack[0].get(pid).classes_of(DETECTION))
+    planned = plan_sets({frozenset(item.names): item.images for item in preview.sets}, 1, {})
+    assert planned == {frozenset({"Crack", "Free"}): 1, frozenset(): 1}  # b, with no box, is drawn apart
+    report = run(stack, pid, scan, new_choices(), purpose="teach_some", per_class=1).result["labels"]
+    assert report["taught"] == sum(planned.values()) == 2
+    labels = stack[2]
+    names = {item.id: item.name for item in stack[0].get(pid).classes_of(DETECTION)}
+    shown = [
+        {names[box["class"]] for box in labels.get(pid, image_id, annotation_type=DETECTION).objects}
+        for image_id in labels.labeled_ids(pid, DETECTION)
+    ]
+    assert sorted(sorted(item) for item in shown) == [[], ["Crack", "Free"]]
 
 
 def test_measuring_all_writes_no_label(stack, pid, yolo):

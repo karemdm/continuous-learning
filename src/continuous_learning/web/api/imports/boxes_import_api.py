@@ -7,6 +7,7 @@ the import with classes (``labeled_import_api``): a name maps to a class, a new 
 labels are either examples, kept to measure or both (``purpose``).
 """
 
+from collections.abc import Sequence
 from typing import Literal
 
 from fastapi import APIRouter, status
@@ -23,6 +24,7 @@ from continuous_learning.data.importing.detection.box_plan import (
     detect_format,
     scan_boxes,
 )
+from continuous_learning.data.importing.reference_split import NameSet
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.projects.project_models import DETECTION, require_type
@@ -56,7 +58,29 @@ class BoxGroupOut(BaseModel):
     images: int
     example: str
     suggestion: SuggestionOut
-    drawn: int = 0
+
+
+class NameSetOut(BaseModel):
+    """A kind of image of a preview: the names it shows and how many images show exactly those.
+
+    The client counts from these, with the choices of the person, how many images teach and how many are kept
+    to measure, by the rule of the apply (``reference_split.plan_sets``).
+    """
+
+    names: list[str]
+    images: int
+
+
+def sets_out(sets: Sequence[NameSet]) -> list[NameSetOut]:
+    """Turn the sets of names of a preview into their JSON shape.
+
+    Args:
+        sets: the sets.
+
+    Returns:
+        The response models.
+    """
+    return [NameSetOut(names=list(item.names), images=item.images) for item in sets]
 
 
 class BoxPreviewOut(BaseModel):
@@ -84,6 +108,7 @@ class BoxPreviewOut(BaseModel):
     polygons: int = 0
     unreadable: list[str] = Field(default_factory=list)
     unreadable_count: int = 0
+    sets: list[NameSetOut] = Field(default_factory=list)
 
 
 class BoxTarget(Strict):
@@ -124,7 +149,6 @@ def group_out(group: BoxGroup) -> BoxGroupOut:
         boxes=group.boxes,
         images=group.images,
         example=group.example,
-        drawn=group.drawn,
         suggestion=SuggestionOut(
             action=suggestion.action, class_id=suggestion.class_id, name=suggestion.name
         ),
@@ -163,6 +187,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         polygons=preview.polygons,
         unreadable=preview.unreadable,
         unreadable_count=preview.unreadable_count,
+        sets=sets_out(preview.sets),
     )
 
 

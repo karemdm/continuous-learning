@@ -6,6 +6,14 @@ The draw is:
 
 - **Random, stratified by class**: each class gives the same number of examples (or all its images when it has
   fewer).
+- **Every class reaches the number when an image has several classes** (boxes, polygons and masks,
+  ``choose_taught_sets``): the classes are served from the rarest to the most common, and each one gets
+  images that show it until it has ``per_class`` of them, counting the ones that already teach for another
+  class. Among the images that show it, the ones whose other classes still need examples come first, and the
+  ones that would add to a class that already has its number come last (``plan_sets``). The choice between
+  kinds of image (sets of classes) depends only on how many images of each kind there are, so the preview,
+  which knows those counts, says what the import does; which images of a kind teach is the draw below. An
+  image with no object is drawn apart: ``per_class`` of them teach.
 - **Spread over groups**: inside a class the draw takes one image of each group in turn, so examples do not
   all come from one group. The group of an image is its **near-duplicate group by embedding** when the
   project has one for it (``ml/core/groups.py``, written by the embed job), else its import folder
@@ -17,8 +25,8 @@ The draw is:
 """
 
 import hashlib
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 TEACH_SOME = "teach_some"  # N per class teach, the rest is kept to measure (the default)
@@ -139,4 +147,147 @@ def choose_taught(items: Iterable[Labelled], purpose: str, per_class: int, seed:
     taught: set[str] = set()
     for members in by_class.values():
         taught.update(_draw(members, per_class, seed))
+    return taught
+
+
+@dataclass(frozen=True)
+class Tagged:
+    """An image of an import where an image can show several classes (boxes, polygons and masks).
+
+    Attributes:
+        image_id: the image id.
+        classes: the classes it shows (empty for an image with no object).
+        group: the group of the image (``group_of``).
+    """
+
+    image_id: str
+    classes: frozenset[str]
+    group: str
+
+
+@dataclass(frozen=True)
+class NameSet:
+    """A kind of image of a preview: the names it shows and how many images show exactly those.
+
+    Attributes:
+        names: the names, in the order they were first found.
+        images: the images that show exactly these names.
+    """
+
+    names: tuple[str, ...]
+    images: int
+
+
+def name_sets(found: Sequence[Sequence[str]], order: Sequence[str], empty: int = 0) -> list[NameSet]:
+    """Count the images of each set of names, for the preview of what teaches (``plan_sets`` on the client).
+
+    Args:
+        found: the names of each image with at least one (an image may repeat a name).
+        order: every name, in the order it was first found.
+        empty: the images with no object that are marked complete (No object): they are drawn apart.
+
+    Returns:
+        One item per set of names, in the order the sets were first met, then the empty set when ``empty``.
+    """
+    place = {name: index for index, name in enumerate(order)}
+    count: Counter[tuple[str, ...]] = Counter()
+    for names in found:
+        count[tuple(sorted(set(names), key=lambda name: place[name]))] += 1
+    sets = [NameSet(names, images) for names, images in count.items() if names]
+    return [*sets, NameSet((), empty)] if empty else sets
+
+
+def _cost(
+    members: frozenset[str], current: str, have: Counter[str], per_class: int, place: Mapping[str, int]
+) -> tuple[int, int, list[int]]:
+    """Rank a set of classes for the next example of a class: lower comes first.
+
+    Args:
+        members: the classes of the set.
+        current: the class that needs an example.
+        have: the examples each class has so far.
+        per_class: the examples each class should get.
+        place: the place of each class in the order the classes are served.
+
+    Returns:
+        The classes of the set that already have their number, minus the ones that still need examples, then
+        the places of its classes (so a tie never depends on the order of the files).
+    """
+    others = [name for name in members if name != current]
+    full = sum(1 for name in others if have[name] >= per_class)
+    return full, full - len(others), sorted(place[name] for name in members)
+
+
+def plan_sets(
+    sets: Mapping[frozenset[str], int], per_class: int, names: Mapping[str, str]
+) -> dict[frozenset[str], int]:
+    """Count how many images of each set of classes teach, so every class gets ``per_class`` when it can.
+
+    The classes are served from the one with the fewest images (then by name, ignoring case). While a class
+    has fewer than ``per_class`` examples, images that show it are taken from the set that ranks first
+    (``_cost``), as many at once as keep that rank: until the set runs out, the class has its number or
+    another class of the set reaches it. The empty set (images with no object) gives ``per_class``.
+
+    Args:
+        sets: how many images show exactly each set of classes.
+        per_class: the examples each class should get.
+        names: the name of each class (the tie between classes of as many images); a missing one is its id.
+
+    Returns:
+        How many images of each set teach (sets with none are left out).
+    """
+    taken: Counter[frozenset[str]] = Counter()
+    if sets.get(frozenset(), 0) > 0:
+        taken[frozenset()] = min(per_class, sets[frozenset()])
+    total: Counter[str] = Counter()
+    for members, count in sets.items():
+        for name in members:
+            total[name] += count
+    order = sorted(total, key=lambda name: (total[name], names.get(name, name).lower(), name))
+    place = {name: index for index, name in enumerate(order)}
+    left = {members: count for members, count in sets.items() if members and count > 0}
+    have: Counter[str] = Counter()
+    for current in order:
+        while have[current] < per_class:
+            options = [members for members, count in left.items() if count > 0 and current in members]
+            if not options:
+                break
+            best = min(options, key=lambda members: _cost(members, current, have, per_class, place))
+            wanting = [per_class - have[name] for name in best if have[name] < per_class]
+            step = min(left[best], *wanting)
+            left[best] -= step
+            taken[best] += step
+            for name in best:
+                have[name] += step
+    return {members: count for members, count in taken.items() if count}
+
+
+def choose_taught_sets(
+    items: Iterable[Tagged], purpose: str, per_class: int, seed: int, names: Mapping[str, str]
+) -> set[str]:
+    """Decide which images of an import teach when an image can show several classes.
+
+    Args:
+        items: the images (each image once) with the classes they show.
+        purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
+        per_class: images per class that teach, for ``teach_some``.
+        seed: the seed of the draw.
+        names: the name of each class (``plan_sets``).
+
+    Returns:
+        The ids that teach: all of them for ``teach_all``, none for ``measure_all``, else the count of each
+        set of classes ``plan_sets`` gives, drawn among its images as ``choose_taught`` draws a class.
+    """
+    everyone = list(items)
+    if purpose == TEACH_ALL:
+        return {item.image_id for item in everyone}
+    if purpose == MEASURE_ALL:
+        return set()
+    by_set: dict[frozenset[str], list[Labelled]] = defaultdict(list)
+    for item in everyone:
+        by_set[item.classes].append(Labelled(item.image_id, "", item.group))
+    plan = plan_sets({members: len(images) for members, images in by_set.items()}, per_class, names)
+    taught: set[str] = set()
+    for members, count in plan.items():
+        taught.update(_draw(by_set[members], count, seed))
     return taught

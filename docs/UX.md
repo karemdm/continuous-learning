@@ -1314,6 +1314,10 @@ table of names, "What are these labels for?", with three radio cards that say th
   labels later as a check.
 - In an anomaly project the model learns from Normal images only, so the number is "Normal images that teach", the
   first card says that every Defect image stays hidden and measures, and the table gives Defect no images to teach.
+- In an import with boxes or with polygons and masks an image often shows several classes: it teaches for every class
+  it shows, so a row of the table counts the images of its class and the rows can add up to more than the sentence.
+  Each class gets its number of examples when the import has them (the rarest classes are served first, and images
+  that also bring examples to classes still short come first); the sentence and the table are what the import does.
 - The images that teach are drawn at random, balanced by class and spread over the import folders; the draw is
   reproducible (a seed per project) and does not depend on the order of the files, so importing the same dataset
   again keeps the choice. The report of the import says how many images teach and how many were kept to measure.
