@@ -22,7 +22,6 @@ from continuous_learning.ml.catalog.families import (
     runnable_kinds,
 )
 from continuous_learning.ml.catalog.self_check import run_dir
-from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
@@ -31,7 +30,12 @@ from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     clean_boxes,
 )
-from continuous_learning.ml.detection.choice import DetectChoice, component_specs, is_detector
+from continuous_learning.ml.detection.choice import (
+    DetectChoice,
+    component_specs,
+    is_detector,
+    require_consent_to_run,
+)
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.detection.inputs import (
@@ -95,7 +99,7 @@ def run_predict(
         "predict": items_of(images, project_id, targets),
     }
     root = images.projects.workspace.root
-    component = component_specs(root, choice, False, context)
+    component = component_specs(root, choice, False, context, True)
     inputs.update(cache_inputs(root, choice))
     inputs.update(source_inputs(root, choice, context))
     spec = worker_spec(
@@ -197,7 +201,7 @@ def submit_predict(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
     )
     parts = variant_parts(components or Components(), variant) if family.components else ()
-    require_consent_all(scheduler.workspace.root, parts, False)
+    require_consent_to_run(scheduler.workspace.root, family, parts)
     choice = attach_source(
         images,
         families,

@@ -131,23 +131,23 @@ def test_an_anomaly_version_says_the_type_has_no_export_instead_of_asking_to_lea
     assert "ONNX" in raised.value.translate("en") and "learn again" not in raised.value.translate("en")
 
 
-def test_a_detector_that_exports_is_queued_once_its_weights_are_cached(train_kit, tmp_path):
+def test_a_detector_that_exports_is_queued_without_its_pretrained_weights(train_kit, tmp_path, monkeypatch):
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     card = {"type": "classification", "approach": "finetune", "family": "det-finetune-rfdetr", "params": {}}
     write_card(project_dir, 1, {**card, "variant": "nano", "artefact": {"files": ["weights/model.json"]}})
-    devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
-    with pytest.raises(WeightsConsentRequired):  # the architecture comes with the component
-        me.submit_model_export(
-            train_kit.scheduler,
-            train_kit.images,
-            train_kit.families,
-            Components(),
-            devices,
-            train_kit.pid,
-            "classification",
-            1,
-            str(tmp_path / "d"),
-        )
+    monkeypatch.setattr(me, "run_detector_export", lambda *_: {"cancelled": True})
+    job = me.submit_model_export(  # the weights cache is empty: a fine-tuned version has its own
+        train_kit.scheduler,
+        train_kit.images,
+        train_kit.families,
+        Components(),
+        ProbeWith(train_kit.devices, {"onnx": "1.17"}),
+        train_kit.pid,
+        "classification",
+        1,
+        str(tmp_path / "d"),
+    )
+    assert job.kind == me.EXPORT
 
 
 def detector_card():
@@ -388,9 +388,6 @@ def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     write_card(project_dir, 1, unet_card())
     devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
-    with pytest.raises(WeightsConsentRequired):  # the encoder of the variant, as a prediction asks for it
-        export_regions(train_kit, tmp_path / "unet", devices)
-    monkeypatch.setattr(me, "require_consent_all", lambda *_: None)
     monkeypatch.setattr(me, "component_specs", lambda *_: {"dino": RESNET})
     monkeypatch.setattr(me, "finish_export", finish_spy)
     seen_exports.clear()

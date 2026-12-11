@@ -17,7 +17,6 @@ from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.train_run import TrainRun
 from continuous_learning.ml.detection.box_data import (
     BoxSupport,
@@ -28,6 +27,7 @@ from continuous_learning.ml.detection.box_levels import (
 from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
 from continuous_learning.ml.detection.choice import (
     DetectChoice,
+    require_consent_to_run,
 )
 from continuous_learning.ml.embeddings.heads import UNCERTAIN
 from continuous_learning.ml.learning.state import OBJECTS_UNIT, LearnState
@@ -248,7 +248,7 @@ def version_choice(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
     )
     parts = variant_parts(components or Components(), variant) if family.components else ()
-    require_consent_all(root, parts, False)
+    require_consent_to_run(root, family, parts)
     return DetectChoice(family, variant, device, dict(card["params"]), parts)
 
 

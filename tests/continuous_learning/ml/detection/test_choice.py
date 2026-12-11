@@ -4,6 +4,9 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
+from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.detection import choice as detect_choice
@@ -112,6 +115,24 @@ def test_a_deimv2_worker_gets_its_component_id_and_the_size_of_its_variant(tmp_p
     spec = detect.component_specs(tmp_path, choice, False, context)[detect_choice.DETECTOR_ROLE]
     assert (spec["id"], spec["size"], spec["std"]) == ("deimv2", 320, [1.0, 1.0, 1.0])
     assert spec["config"]["HGNetv2"]["name"] == "Atto" and "resolution" not in spec["config"]
+
+
+def test_a_finetuned_version_runs_without_its_pretrained_weights(tmp_path, monkeypatch):
+    family = Families().get("det-finetune-dfine")
+    variant = next(item for item in family.variants if item["id"] == "nano")
+    choice = detect.DetectChoice(family, variant, "cpu", {}, variant_parts(Components(), variant))
+    asked = []
+    monkeypatch.setattr(detect_choice, "ensure_weights", lambda *args: asked.append(args))
+    context = type("Context", (), {"progress": None, "cancelled": None})()
+    spec = detect_choice.component_specs(tmp_path, choice, False, context, True)[detect_choice.DETECTOR_ROLE]
+    assert spec["weights"] is None and spec["id"] == "dfine" and spec["config"] and asked == []
+    detect_choice.require_consent_to_run(
+        tmp_path, family, choice.parts
+    )  # nothing downloaded, no consent asked
+    assert detect_choice.uses_own_weights(family)
+    assert not detect_choice.uses_own_weights(Families().get("det-matching-ntt"))
+    with pytest.raises(WeightsConsentRequired):
+        detect_choice.require_consent_to_run(tmp_path, Families().get("det-matching-ntt"), choice.parts)
 
 
 def test_a_dfine_worker_gets_its_component_id_and_640_px(tmp_path, monkeypatch):

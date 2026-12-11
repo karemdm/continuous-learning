@@ -17,6 +17,7 @@ from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
+from continuous_learning.ml.detection import choice as detect_choice
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import measure as segment_measure
@@ -215,7 +216,7 @@ def dense_card(**changes):
 
 
 def test_the_choice_of_a_version_names_the_backbone_of_its_variant(tmp_path, monkeypatch):
-    monkeypatch.setattr(segment_state, "require_consent_all", lambda root, parts, consent: None)
+    monkeypatch.setattr(detect_choice, "require_consent_all", lambda root, parts, consent: None)
     family = Families().get("sem-memory-dense")
     choice = segment_state.version_choice(tmp_path, family, dense_card(), "cpu")
     assert [(component.id, variant.id) for component, variant in choice.parts] == [("dinov2", "vitb14")]
@@ -229,6 +230,15 @@ def test_the_choice_of_a_version_never_downloads_the_weights_it_lost(tmp_path):
     family = Families().get("sem-memory-dense")
     with pytest.raises(WeightsConsentRequired):
         segment_state.version_choice(tmp_path, family, dense_card(), "cpu")
+
+
+def test_the_choice_of_a_fine_tuned_version_needs_no_downloaded_weights(tmp_path):
+    family = Families().get("sem-finetune-unet")
+    card = dense_card(family="sem-finetune-unet", variant="resnet34")
+    choice = segment_state.version_choice(
+        tmp_path, family, card, "cpu"
+    )  # the cache is empty: nothing is asked
+    assert [(component.id, variant.id) for component, variant in choice.parts] == [("resnet", "r34")]
 
 
 def baseline_reading(kit: SegmentKit, folder: Path) -> segment_measure.Reading:

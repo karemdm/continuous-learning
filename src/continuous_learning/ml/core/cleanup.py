@@ -113,11 +113,12 @@ def family_networks(card: JsonObject, families: Families) -> set[str]:
 def keeps_own_weights(card: JsonObject) -> bool:
     """Tell whether a version predicts with the weights it trained, not with a downloaded pretrained network.
 
-    A fine-tuned classification version (``approach`` ``finetune`` with a ``component`` in its card) keeps its
-    trained weights in its own folder, so it does not pin the pretrained file it started from: only a new
-    training needs it, and it is downloaded again with consent. Every other version keeps it: a memory or
-    matching version predicts with the backbone, an anomaly version scores with it, and the predict of a
-    fine-tuned detection or segmentation version still checks that the weights of its component are there.
+    A fine-tuned version (``approach`` ``finetune``: classification, detection or segmentation) keeps its
+    trained weights in its own folder, so it does not pin the pretrained file it started from: its predict,
+    measure and export build the network from the architecture of the component and load those weights, and
+    only a new training needs the pretrained file, which is downloaded again with consent. Every other
+    version keeps it: a memory or matching version predicts with the backbone, an anomaly version scores
+    with it.
 
     Args:
         card: the version card.
@@ -125,7 +126,7 @@ def keeps_own_weights(card: JsonObject) -> bool:
     Returns:
         True when the card does not need a downloaded weights file to predict.
     """
-    return card.get("approach") == FINETUNE and isinstance(card.get("component"), dict)
+    return card.get("approach") == FINETUNE
 
 
 def networks_in_use(images: Images, families: Families, skip: str | None = None) -> set[str]:
