@@ -1,0 +1,1 @@
+- Label: the progress bar of the header fills to the labeled share in every annotation type, including images marked as having no object.

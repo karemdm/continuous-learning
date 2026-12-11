@@ -16,6 +16,28 @@ import { progressSentence } from "../shell/progress.js";
 const LEGEND_MAX = 8;
 
 /**
+ * Build the filled part of the bar: as wide as the labelled share of the images, split by class. The class counts
+ * can add up to more or less than the labelled images (an image with two classes, an image with no object), so they
+ * only share the filled part; the labelled images no class covers get a plain segment.
+ * @param {Array<{id: string, name: string, color: string}>} used - the classes with at least one label.
+ * @param {Object<string, number>} perClass - the count of each class.
+ * @param {number} labeled - how many images are labelled.
+ * @param {number} total - how many images there are.
+ * @returns {HTMLElement} the filled part.
+ */
+function fill(used, perClass, labeled, total) {
+  const share = total > 0 ? Math.min(100, (100 * labeled) / total) : 0;
+  const counted = used.reduce((sum, item) => sum + perClass[item.id], 0);
+  const plain = Math.max(0, labeled - counted);
+  return el(
+    "span",
+    { class: "progress-fill", style: `inline-size: ${share}%`, "data-empty": String(labeled === 0) },
+    ...used.map((item) => el("span", { class: "progress-seg", style: `--c: ${item.color}; flex-grow: ${perClass[item.id]}`, title: `${item.name}: ${formatNumber(perClass[item.id])}` })),
+    plain > 0 ? el("span", { class: "progress-seg progress-plain", style: `flex-grow: ${plain}` }) : null,
+  );
+}
+
+/**
  * Create the progress block.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
@@ -46,10 +68,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     bar.setAttribute("aria-valuenow", String(labeled));
     bar.setAttribute("aria-valuetext", sentence);
     const used = classes.filter((item) => (perClass[item.id] ?? 0) > 0);
-    bar.replaceChildren(
-      ...used.map((item) => el("span", { class: "progress-seg", style: `--c: ${item.color}; flex-grow: ${perClass[item.id]}`, title: `${item.name}: ${formatNumber(perClass[item.id])}` })),
-      el("span", { class: "progress-rest", style: `flex-grow: ${Math.max(0, summary.unlabeled)}`, title: t("ui.label.progress.unlabeled", { count: summary.unlabeled }) }),
-    );
+    bar.replaceChildren(fill(used, perClass, labeled, total), el("span", { class: "progress-rest", title: t("ui.label.progress.unlabeled", { count: summary.unlabeled }) }));
     const top = [...used].sort((a, b) => perClass[b.id] - perClass[a.id]).slice(0, LEGEND_MAX);
     legend.replaceChildren(
       ...[...top.map((item) =>
