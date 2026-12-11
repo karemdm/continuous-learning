@@ -280,14 +280,15 @@
   font-weight: var(--weight-medium);
   line-height: 1.25rem;
 }
+.thumb { --thumb-check-size: 20px; }
 .thumb-check {
   position: absolute;
   inset-block-start: 6px;
   inset-inline-start: 6px;
   display: grid;
   place-items: center;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--thumb-check-size);
+  block-size: var(--thumb-check-size);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-xs);
   background: var(--surface);
@@ -298,7 +299,8 @@
 .thumb:hover .thumb-check, .thumb:focus-visible .thumb-check { opacity: 1; }
 .thumb[aria-selected="true"] .thumb-check { opacity: 1; border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
 @media (pointer: coarse) {
-  .thumb-check { opacity: 1; inline-size: 24px; block-size: 24px; }
+  .thumb { --thumb-check-size: 24px; }
+  .thumb-check { opacity: 1; }
 }
 .thumb-name {
   position: absolute;
@@ -314,6 +316,8 @@
   transform: translateY(100%);
 }
 .thumb:hover .thumb-name, .thumb:focus-visible .thumb-name { transform: none; }
+/* a tile with a chip at the bottom shows the name at the top, where the selection check sits: the name starts after it */
+.thumb:has(.thumb-check):is(.has-suggestion, .is-reference, .is-labeled, .has-marks) .thumb-name { padding-inline-start: calc(6px + var(--thumb-check-size) + var(--space-1_5)); }
 .thumb-broken { display: none; position: absolute; inset: 0; place-items: center; color: var(--muted); }
 .thumb.is-broken .thumb-broken { display: grid; }
 .thumb.is-broken .thumb-img { visibility: hidden; }
