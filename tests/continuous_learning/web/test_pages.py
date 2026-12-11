@@ -4753,6 +4753,21 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
     assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
 
 
+def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the_run():
+    """Issue #1190: `resumed` of the job is a sentence in the Activity row and in the card of the run."""
+    activity = read_static("js", "shell", "activity.js")
+    assert (
+        'job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") })'
+        in activity
+    )
+    detail = read_static("js", "components", "run-detail.js")
+    assert 'text: t("ui.models.run.restarted")' in detail and detail.count("...restartedNote(run)") == 2
+    assert "...restartedNote(run)" in read_static("js", "components", "run-list.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.activity.restarted"] and texts["ui.models.run.restarted"]
+
+
 def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
     # issue #1112: the hints outside `ui.boxes.*` that said "box" for a segmentation type
     words = read_static("js", "components", "shape-words.js")

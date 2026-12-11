@@ -17,7 +17,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isBoxMeasure, measureStatus } from "../shell/measure.js";
 import { drawCurves, metricOf } from "./run-chart.js";
-import { boxSteps, isBoxRun, paramRows, stateBadge, tile, warningNotes } from "./run-detail.js";
+import { boxSteps, isBoxRun, paramRows, restartedNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./train-panel.js";
 
 /** How many runs a page reads. */
@@ -334,7 +334,7 @@ export function createRunList(ctx) {
     const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), view) : null;
     const params = paramRows(run, family);
     const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-    return el("section", { class: "run-card", "aria-label": runName(run) }, head, meta, reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, ...warningNotes(run.warned), chart, perClass, facts, used);
+    return el("section", { class: "run-card", "aria-label": runName(run) }, head, meta, ...restartedNote(run), reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, ...warningNotes(run.warned), chart, perClass, facts, used);
   }
 
   /**

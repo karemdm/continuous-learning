@@ -790,7 +790,7 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_and_keeps_i
     )
     holder["scheduler"] = scheduler
     job = scheduler.get("j0001")
-    assert (job.state, job.resumed, job.started, job.done) == ("queued", 1, None, 4)
+    assert (job.state, job.resumed, job.started, job.done) == ("queued", 1, None, 0)  # no stale progress
     stored = queue_file(workspace)["jobs"][0]
     assert (stored["state"], stored["resumed"], stored["resume"]) == ("queued", 1, resume)
     scheduler.start()

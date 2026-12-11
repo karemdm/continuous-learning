@@ -257,6 +257,9 @@ def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tm
     job = page["runs"][0]["job"]
     one = client.get(f"{base}/runs/{job}").json()
     assert one["seq"] == 3 and "history" in one and one["model_exists"] is True
+    assert [run["resumed"] for run in page["runs"]] == [0, 0]
+    client.app.state.scheduler._entry(job).job.resumed = 1  # the app restarted while it ran (issue #1190)
+    assert client.get(f"{base}/runs", params={"limit": 2}).json()["runs"][0]["resumed"] == 1
     assert client.get(f"{base}/runs/j9999").status_code == 404
     card = client.get(f"{base}/models/{one['model']}").json()
     assert card["run"] == {"job": job, "seq": 3}
