@@ -1,5 +1,7 @@
 """Tests of the findings route of Curation."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -179,3 +181,14 @@ def test_the_map_job_stores_a_layout_and_the_scope_filters_it(client, pid, tmp_p
     assert client.get(url, params={"task": 99}).status_code == 404
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[0]]})
     assert ids[0] not in client.get(url).json()["ids"]
+
+
+def test_the_map_says_when_umap_is_not_installed(client, pid, ids):
+    assert client.get(f"/api/projects/{pid}/curation/map").json()["umap"]["installed"] in (True, False)
+    client.app.state.devices = SimpleNamespace(
+        get=lambda refresh=False: SimpleNamespace(modules={"umap": "0.5"})
+    )
+    assert client.get(f"/api/projects/{pid}/curation/map").json()["umap"] == {
+        "installed": True,
+        "installable": False,
+    }

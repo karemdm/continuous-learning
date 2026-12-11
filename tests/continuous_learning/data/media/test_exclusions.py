@@ -3,7 +3,12 @@ import json
 import pytest
 
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.exclusions import EXCLUSIONS_FILE, Exclusions
+from continuous_learning.data.media.exclusions import (
+    EXCLUSIONS_FILE,
+    Exclusions,
+    excluded_in,
+    exclusion_fingerprint,
+)
 from continuous_learning.projects.projects import Projects
 
 
@@ -44,3 +49,12 @@ def test_a_damaged_file_hides_nothing(world):
     projects, exclusions, project = world
     (projects.path_of(project) / EXCLUSIONS_FILE).write_text("not json")
     assert exclusions.excluded_ids(project) == frozenset()
+
+
+def test_the_fingerprint_of_no_exclusion_is_empty_and_of_a_set_ignores_the_order(world):
+    projects, exclusions, project = world
+    assert exclusion_fingerprint([]) == "" and excluded_in(projects.path_of(project)) == frozenset()
+    exclusions.exclude(project, ["b", "a"])
+    assert excluded_in(projects.path_of(project)) == {"a", "b"}
+    assert exclusion_fingerprint(["b", "a"]) == exclusion_fingerprint(["a", "b", "a"]) != ""
+    assert exclusion_fingerprint(["a"]) != exclusion_fingerprint(["a", "b"])

@@ -20,7 +20,7 @@ from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog import install
-from continuous_learning.ml.catalog.extras import extra_requirements
+from continuous_learning.ml.catalog.extras import STANDALONE_EXTRAS, extra_requirements
 from continuous_learning.ml.catalog.families import Families, availability
 from continuous_learning.ml.catalog.install import (
     INSTALL,
@@ -450,3 +450,21 @@ def test_a_python_that_cannot_receive_packages_is_refused_and_nothing_runs(queue
         submit_install(queue, Probes(), matching, True)
     assert caught.value.code == "ml_env_external" and caught.value.params == {}
     assert pip.commands == [] and queue.list() == []
+
+
+def test_a_standalone_extra_installs_with_the_same_job_and_no_family(queue, pip):
+    umap = STANDALONE_EXTRAS["umap"]
+    devices = Probes(before={"umap": None}, after={"umap": "0.5"})
+    with pytest.raises(InstallConsentRequired):
+        submit_install(queue, devices, umap, False)
+    job = submit_install(queue, devices, umap, True)
+    assert (job.kind, job.lane, job.params) == (INSTALL, "cpu", {"extra": "umap"})
+    done = queue.wait(job.id, WAIT)
+    assert done.state == "done" and done.result["installed"] is True and devices.refreshed == 1
+    assert "umap-learn>=0.5" in pip.commands[0]
+
+
+def test_a_standalone_extra_that_stays_missing_is_a_failed_install(queue, pip):
+    devices = Probes(before={"umap": None}, after={"umap": None})
+    done = queue.wait(submit_install(queue, devices, STANDALONE_EXTRAS["umap"], True).id, WAIT)
+    assert (done.state, done.error_code) == ("failed", "extra_install_failed")

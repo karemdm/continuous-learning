@@ -11,6 +11,7 @@ extras that stay, of the core and of the application itself, which are never rem
 
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 APP_PACKAGE = "continuous-learning"
 CORE_REQUIREMENTS: tuple[str, ...] = (
@@ -54,6 +55,35 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "umap": ("umap-learn>=0.5",),
     "openclip": ("torch>=2.2", "torchvision>=0.17", "timm>=1.0", "open_clip_torch>=2.24", "safetensors>=0.4"),
 }
+
+
+@dataclass(frozen=True)
+class StandaloneExtra:
+    """An extra no family names: a feature of its own that the interface installs on request.
+
+    Attributes:
+        extra: the extra (``umap``).
+        requires: the import names that tell it is installed in the ML Python.
+        licence: the licence block shown before installing (``code``).
+    """
+
+    extra: str
+    requires: tuple[str, ...]
+    licence: dict[str, str]
+
+
+STANDALONE_EXTRAS: dict[str, StandaloneExtra] = {
+    "umap": StandaloneExtra("umap", ("umap",), {"code": "BSD-3-Clause"}),
+}
+
+
+def standalone_modules() -> list[str]:
+    """List the import names the device probe looks for to tell whether a standalone extra is installed.
+
+    Returns:
+        The names.
+    """
+    return [name for item in STANDALONE_EXTRAS.values() for name in item.requires]
 
 
 def extra_requirements(extra: str) -> list[str]:

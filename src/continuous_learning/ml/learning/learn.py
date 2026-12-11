@@ -35,7 +35,7 @@ previous ones.
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from functools import partial
 from typing import Any
 
@@ -46,6 +46,7 @@ from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_counts
@@ -106,17 +107,24 @@ MEASURING = "measuring"
 WRITING = "writing"
 
 
-def support_fingerprint(extractor_fp: str, support: dict[str, str]) -> str:
-    """Fingerprint a support: the same examples, classes and extractor always give the same text.
+def support_fingerprint(extractor_fp: str, support: dict[str, str], excluded: Iterable[str] = ()) -> str:
+    """Fingerprint a support: the same examples, classes, extractor and excluded images give the same text.
+
+    The excluded images are part of it, so a version records what it learned from: excluding or restoring an
+    image makes the next learning another support. With no excluded image the text is the one it always was.
 
     Args:
         extractor_fp: the extractor fingerprint.
         support: image id to class id.
+        excluded: the ids of the excluded images when it learned.
 
     Returns:
         The first 16 hex digits of a SHA-256.
     """
-    text = json.dumps([extractor_fp, sorted(support.items())], separators=(",", ":"))
+    parts: list[object] = [extractor_fp, sorted(support.items())]
+    if excluded:
+        parts.append(sorted(set(excluded)))
+    text = json.dumps(parts, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -482,7 +490,9 @@ def write_version(run: LearnRun) -> JsonObject:
     project_dir, number = run.project_dir, run.number
     run.head_file = write_head(project_dir, number, head_arrays(run.model))
     run.support_fp = support_fingerprint(
-        run.extractor.fingerprint, dict(zip(run.support_ids, run.support_classes, strict=True))
+        run.extractor.fingerprint,
+        dict(zip(run.support_ids, run.support_classes, strict=True)),
+        excluded_in(project_dir),
     )
     card = learn_card(run)
     write_card(project_dir, number, card, run.support_ids)

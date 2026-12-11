@@ -1,9 +1,13 @@
 import json
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.data.media.exclusions import Exclusions
+from continuous_learning.ml.curation.roles import record_role_change
 from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
     card_path,
@@ -23,6 +27,7 @@ from continuous_learning.ml.versions.models import (
     version_card,
     version_dir,
     write_card,
+    write_measure,
 )
 
 
@@ -150,3 +155,30 @@ def test_a_version_exists_when_its_card_of_that_type_can_be_read(tmp_path):
     assert not has_version(tmp_path, "classification", 3) and not has_version(
         tmp_path, "classification", None
     )
+
+
+def test_a_measure_is_flagged_when_the_excluded_images_or_the_roles_changed_since(tmp_path):
+    exclusions = Exclusions(SimpleNamespace(lock=lambda _pid: nullcontext(), path_of=lambda _pid: tmp_path))
+    write_card(tmp_path, 1, {"type": "classification", "created": "2026-01-01T00:00:00+00:00"})
+    assert "measure_not_comparable" not in read_card(tmp_path, 1) and "exclusions" not in read_card(
+        tmp_path, 1
+    )
+    exclusions.exclude("p1", ["a"])
+    assert read_card(tmp_path, 1)["measure_not_comparable"] == ["exclusions"]
+    write_card(tmp_path, 2, {"type": "classification", "created": "2026-01-01T00:00:00+00:00"})
+    made_with = read_card(tmp_path, 2)
+    assert made_with["exclusions"]["n"] == 1 and "measure_not_comparable" not in made_with
+    exclusions.restore("p1", ["a"])
+    assert read_card(tmp_path, 1).get("measure_not_comparable") is None  # back to the set it was made with
+    assert read_card(tmp_path, 2)["measure_not_comparable"] == ["exclusions"]
+    record_role_change(tmp_path)
+    assert read_card(tmp_path, 1)["measure_not_comparable"] == ["roles"]
+
+
+def test_measuring_again_takes_the_set_of_that_moment_as_its_basis(tmp_path):
+    exclusions = Exclusions(SimpleNamespace(lock=lambda _pid: nullcontext(), path_of=lambda _pid: tmp_path))
+    write_card(tmp_path, 1, {"type": "classification", "created": "2026-01-01T00:00:00+00:00"})
+    exclusions.exclude("p1", ["a"])
+    assert read_card(tmp_path, 1)["measure_not_comparable"] == ["exclusions"]
+    write_measure(tmp_path, 1, {"summary": 1}, "2026-02-02T00:00:00+00:00")
+    assert "measure_not_comparable" not in read_card(tmp_path, 1)

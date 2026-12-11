@@ -26,6 +26,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
+from continuous_learning.ml.curation.roles import record_role_change
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
@@ -156,6 +157,8 @@ def type_promote_references(
         The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
     """
     report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
+    if report.updated:
+        record_role_change(labels.projects.path_of(project_id))  # the measure of older versions is flagged
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 
@@ -187,6 +190,8 @@ def type_reserve_labels(
         report = labels.reserve_share(project_id, body.percent, annotation_type=annotation_type)
     else:
         report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
+    if report.updated:
+        record_role_change(labels.projects.path_of(project_id))  # the measure of older versions is flagged
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 

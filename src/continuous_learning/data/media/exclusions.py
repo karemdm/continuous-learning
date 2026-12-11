@@ -14,6 +14,8 @@ the ``rev`` of any label file. An excluded image moved to the trash keeps its en
 removes the entry (``discard``, a removal listener).
 """
 
+import hashlib
+import json
 import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -52,6 +54,34 @@ class Exclusion:
             The object.
         """
         return {"reason": self.reason, "by": self.by, "when": self.when, "role_before": self.role_before}
+
+
+def excluded_in(project_dir: Path) -> frozenset[str]:
+    """Read the excluded ids of a project from its folder (for what only has the folder).
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The ids; empty when there is no file or it cannot be read.
+    """
+    path = project_dir / EXCLUSIONS_FILE
+    return frozenset(Exclusions._read(path)) if path.is_file() else frozenset()
+
+
+def exclusion_fingerprint(excluded: Iterable[str]) -> str:
+    """Fingerprint a set of excluded images: empty for none, so a project without exclusions stays as it was.
+
+    Args:
+        excluded: the excluded ids.
+
+    Returns:
+        The first 16 hex digits of the SHA-256 of the sorted ids, or an empty text for no ids.
+    """
+    ids = sorted(set(excluded))
+    if not ids:
+        return ""
+    return hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
 
 
 class Exclusions:
