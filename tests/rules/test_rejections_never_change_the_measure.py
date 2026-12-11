@@ -91,7 +91,8 @@ def test_the_card_and_the_label_list_count_the_same_levels_after_rejections(setu
     _, page = labels.list_images(pid, "all", 0, 1000)
     shown = {"likely": 0, "uncertain": 0, "dont_know": 0}
     for _, entry in page:
-        if entry is not None and entry.class_id is None and entry.level in shown:
+        # the card counts only what a person can review: images kept to measure are left out (#1149)
+        if entry is not None and entry.class_id is None and entry.reference is None and entry.level in shown:
             shown[entry.level] += 1
     assert {level: card["suggested"][level] for level in shown} == shown
     assert result["levels"] == shown
