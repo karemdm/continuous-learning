@@ -1,13 +1,31 @@
 from types import SimpleNamespace
 
-from continuous_learning.ml.core.delete import USING_KINDS, busy_reason, folder_bytes
+import pytest
+
+from continuous_learning.core.errors_ml import ModelIsCurrent
+from continuous_learning.core.storage import write_json
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.delete import (
+    USING_KINDS,
+    busy_reason,
+    delete_version,
+    folder_bytes,
+    version_impact,
+)
 from continuous_learning.ml.versions.models import (
     next_number,
     numbers,
     reserve_number,
     retire_number,
     retired_highest,
+    write_card,
 )
+from continuous_learning.ml.versions.versions import suggesting_version, write_current
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
 
 
 def job(kind, state, model, annotation_type="classification"):
@@ -53,3 +71,54 @@ def test_the_size_of_a_folder_adds_up_its_files_and_a_missing_folder_is_empty(tm
     (tmp_path / "a" / "one").write_bytes(b"123")
     (tmp_path / "a" / "b" / "two").write_bytes(b"45")
     assert folder_bytes(tmp_path / "a") == 5 and folder_bytes(tmp_path / "none") == 0
+
+
+@pytest.fixture
+def store(tmp_path):
+    """Labels of a classification project with two classes, four images and the versions m1 and m2."""
+    with Workspace.open(tmp_path / "ws") as opened:
+        projects = Projects(opened)
+        pid = projects.create("P").id
+        for name in ("A", "B"):
+            Classes(projects).add(pid, name)
+        ids = [f"{n:016x}" for n in range(1, 5)]
+        records = {
+            key: ImageRecord(key, f"{key}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g") for key in ids
+        }
+        data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+        write_json(projects.path_of(pid) / "images.json", data)
+        for number in (1, 2):
+            write_card(projects.path_of(pid), number, {"type": "classification"})
+        yield Labels(projects, Images(projects)), pid, ids
+
+
+def guess(class_id, model):
+    return {"class": class_id, "score": 0.9, "level": "likely", "model": model, "run": f"j{model}"}
+
+
+def test_deleting_the_suggesting_version_removes_its_suggestions_and_never_a_label(store):
+    labels, pid, ids = store
+    labels.set_class(pid, ids[3], "c001", 0)
+    labels.suggest_many(
+        pid, [(ids[0], guess("c001", 1)), (ids[1], guess("c002", 2)), (ids[2], guess("c001", 2))]
+    )
+    queue = scheduler()
+    assert version_impact(queue, labels, pid, "classification", 2)["suggestions"] == 2
+    assert version_impact(queue, labels, pid, "classification", 1)["suggestions"] == 1
+    assert delete_version(queue, labels, pid, "classification", 2)["suggestions"] == 2
+    assert [labels.get(pid, image).suggestions for image in ids[1:3]] == [(), ()]
+    assert labels.get(pid, ids[0]).suggestions[0]["model"] == 1  # another version keeps its suggestion
+    assert labels.get(pid, ids[3]).class_label.class_id == "c001"
+    assert suggesting_version(labels.projects.path_of(pid), "classification") is None
+
+
+def test_deleting_a_version_whose_suggestions_were_replaced_changes_nothing_on_the_images(store):
+    labels, pid, ids = store
+    labels.suggest_many(pid, [(ids[0], guess("c001", 2))])
+    write_current(labels.projects.path_of(pid), "classification", 2)
+    with pytest.raises(ModelIsCurrent):
+        delete_version(scheduler(), labels, pid, "classification", 2)
+    before = labels.path_of(pid, ids[0]).read_bytes()
+    assert delete_version(scheduler(), labels, pid, "classification", 1)["suggestions"] == 0
+    assert labels.path_of(pid, ids[0]).read_bytes() == before
+    assert suggesting_version(labels.projects.path_of(pid), "classification") == 2

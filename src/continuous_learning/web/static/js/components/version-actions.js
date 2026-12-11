@@ -89,7 +89,8 @@ export async function makeCurrent(ctx, number) {
 }
 
 /**
- * Open the confirmation to delete a version. It reads what goes first, so the numbers are the real ones; the current
+ * Open the confirmation to delete a version. It reads what goes first, so the numbers are the real ones (with the
+ * images that lose a pending suggestion of it: deleting removes them, never a label); the current
  * version and one that a job of the queue is using are refused up front, with the reason in words, and the button
  * stays disabled.
  * @param {Object} ctx - what the page knows (`base`, `reload`).
@@ -105,7 +106,12 @@ export async function deleteVersionDialog(ctx, number) {
     await ctx.reload();  // the version is gone already: the lists read the versions again
     return;
   }
-  const facts = [t("ui.models.delete.examples", { count: impact.examples, n: formatNumber(impact.examples) }), t("ui.models.delete.answers", { count: impact.answers, n: formatNumber(impact.answers) })];
+  const suggestions = impact.suggestions ?? 0;
+  const facts = [
+    t("ui.models.delete.examples", { count: impact.examples, n: formatNumber(impact.examples) }),
+    t("ui.models.delete.answers", { count: impact.answers, n: formatNumber(impact.answers) }),
+    suggestions > 0 ? t("ui.models.delete.suggestions", { count: suggestions, n: formatNumber(suggestions) }) : t("ui.models.delete.no_suggestions"),
+  ];
   const refusal = impact.current ? t("error.model_is_current", { model: number }) : busyText(impact);
   const error = el("p", { class: "field-error", role: "alert", text: refusal });
   const body = el("div", { class: "form" }, el("p", { text: t("ui.models.delete.body", { model: number }) }), el("ul", { class: "impact-list" }, ...facts.map((text) => el("li", { text }))), el("p", { class: "muted", text: t("ui.models.delete.stays", { model: number }) }), error);

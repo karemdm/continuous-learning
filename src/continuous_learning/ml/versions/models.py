@@ -8,8 +8,8 @@ On disk, inside the project folder::
     made by "Measure again" models/m<N>/support.json      the ids of the images it learned from
     (``{"format_version", "ids"}``) models/m<N>/head.npz          the head of a memory version, to export it
     (``heads.head_arrays``) models/m<N>/weights/          the fine-tuned weights (family
-    ``cls-finetune-timm``) models/retired.json           {"format_version": 1, "highest": 3}: the largest
-number a deleted one had
+    ``cls-finetune-timm``) models/retired.json           {"format_version": 1, "highest": 3, "types":
+{"classification": 3}}: the largest number a deleted one had, overall and per annotation type
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
 so two jobs on different lanes never get the same number. Until its card is written the folder holds
@@ -108,17 +108,43 @@ def retired_highest(project_dir: Path) -> int:
         return 0
 
 
-def retire_number(project_dir: Path, number: int) -> None:
+def retired_types(project_dir: Path) -> dict[str, int]:
+    """Give, per annotation type, the largest number a deleted version of that type had.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        Annotation type to number; empty when no version was deleted since the types were kept (or the file
+        cannot be read).
+    """
+    path = models_dir(project_dir) / RETIRED_FILE
+    if not path.is_file():
+        return {}
+    try:
+        types = read_json(path, FORMAT_VERSION).get("types", {})
+        return {str(key): int(value) for key, value in types.items()}
+    except (AppError, AttributeError, TypeError, ValueError):
+        return {}
+
+
+def retire_number(project_dir: Path, number: int, annotation_type: str | None = None) -> None:
     """Remember that a version was deleted, so its number is never given again.
 
     Args:
         project_dir: the project folder.
         number: the number of the version about to be deleted.
+        annotation_type: its annotation type; when given, the largest deleted number of the type is kept too
+            (``versions.suggesting_version`` reads it).
     """
-    write_json(
-        models_dir(project_dir) / RETIRED_FILE,
-        {"format_version": FORMAT_VERSION, "highest": max(number, retired_highest(project_dir))},
-    )
+    types = retired_types(project_dir)
+    if annotation_type is not None:
+        types[annotation_type] = max(number, types.get(annotation_type, 0))
+    highest = max(number, retired_highest(project_dir))
+    data: JsonObject = {"format_version": FORMAT_VERSION, "highest": highest}
+    if types:
+        data["types"] = types
+    write_json(models_dir(project_dir) / RETIRED_FILE, data)
 
 
 def next_number(project_dir: Path) -> int:

@@ -1,9 +1,10 @@
 import json
+import shutil
 
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.ml.versions.models import reserve_number, write_card
+from continuous_learning.ml.versions.models import reserve_number, retire_number, write_card
 from continuous_learning.ml.versions.versions import (
     RunLog,
     best_of,
@@ -98,6 +99,22 @@ def test_the_suggestions_come_from_the_current_version_else_the_newest(tmp_path)
     assert suggesting_version(tmp_path, "detection") == 2
     write_current(tmp_path, "classification", 1)  # pinned: a newer version does not change the suggestions
     write_card(tmp_path, 6, {"type": "classification"})
+    assert suggesting_version(tmp_path, "classification") == 1
+
+
+def test_after_the_newest_version_is_deleted_the_live_loop_suggests_from_none(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"})
+    write_card(tmp_path, 2, {"type": "classification"})
+    write_card(tmp_path, 3, {"type": "detection"})
+    retire_number(tmp_path, 1, "classification")  # an older one: the newest still suggests
+    assert suggesting_version(tmp_path, "classification") == 2
+    retire_number(tmp_path, 2, "classification")
+    shutil.rmtree(tmp_path / "models" / "m2")
+    assert suggesting_version(tmp_path, "classification") is None
+    assert suggesting_version(tmp_path, "detection") == 3  # another type is not touched
+    write_card(tmp_path, 4, {"type": "classification"})  # a new learning suggests again
+    assert suggesting_version(tmp_path, "classification") == 4
+    write_current(tmp_path, "classification", 1)
     assert suggesting_version(tmp_path, "classification") == 1
 
 

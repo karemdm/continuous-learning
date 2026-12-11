@@ -84,6 +84,32 @@ def test_a_version_that_a_job_uses_is_refused_with_the_reason(
     assert client.delete(f"{base}/models/2").status_code == 200
 
 
+def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels(
+    client, tmp_path, fake_families, fake_components, colour_image
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    base = f"/api/projects/{pid}{TYPE}"
+    train(client, pid, params={"epochs": 1})
+    train(client, pid, params={"epochs": 1})
+    state = client.app.state
+    alone = [
+        key
+        for key, item in state.images.load(pid).items()
+        if int(item.name.split(".")[0].split("-")[1]) >= 16
+    ]
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 2, "run": "j2"}
+    state.labels.suggest_many(pid, [(image_id, guess) for image_id in alone])
+    before = client.get(f"{base}/labels/summary").json()
+    assert before["suggestions"]["to_review"] == 4 and before["suggestions"]["model"] == 2
+    assert client.get(f"{base}/models/2/impact").json()["suggestions"] == 4
+    assert client.get(f"{base}/models/1/impact").json()["suggestions"] == 0  # replaced by m2
+    answer = client.delete(f"{base}/models/2").json()
+    assert answer["deleted"] == 2 and answer["suggestions"] == 4
+    after = client.get(f"{base}/labels/summary").json()
+    assert after["suggestions"]["to_review"] == 0 and after["suggestions"]["model"] is None
+    assert after["per_class"] == before["per_class"] and after["labeled"] == before["labeled"]
+
+
 BOXES = "/types/detection"
 
 

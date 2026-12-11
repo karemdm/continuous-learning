@@ -299,7 +299,7 @@ def get_model(project_id: str, annotation_type: str, number: int, images: Images
 
 @router.get(TYPE_PATH + "/models/{number}/impact")
 def model_impact(
-    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, images: ImagesDep
+    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, labels: LabelsDep
 ) -> dict[str, Any]:
     """Say what deleting a version takes, and whether it can be deleted now.
 
@@ -308,34 +308,35 @@ def model_impact(
         annotation_type: the annotation type.
         number: the version.
         scheduler: the job queue.
-        images: the image store.
+        labels: the label store.
 
     Returns:
-        The examples it learned from, the answers it kept, the bytes of its weights and of its folder, whether
-        it is the current version and ``busy`` (the kinds of the jobs that use it, or None); 404
-        ``model_not_found``.
+        The examples it learned from, the answers it kept, the images that lose a pending suggestion of it,
+        the bytes of its weights and of its folder, whether it is the current version and ``busy`` (the kinds
+        of the jobs that use it, or None); 404 ``model_not_found``.
     """
-    return version_impact(scheduler, images, project_id, annotation_type, number)
+    return version_impact(scheduler, labels, project_id, annotation_type, number)
 
 
 @router.delete(TYPE_PATH + "/models/{number}")
 def remove_model(
-    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, images: ImagesDep
+    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, labels: LabelsDep
 ) -> dict[str, Any]:
-    """Delete a version: its card, answers and weights. Labels and suggestions stay; its number is not reused.
+    """Delete a version: its card, answers, weights and pending suggestions; labels stay, the number retires.
 
     Args:
         project_id: the project.
         annotation_type: the annotation type.
         number: the version.
         scheduler: the job queue.
-        images: the image store.
+        labels: the label store.
 
     Returns:
-        The number deleted and the bytes freed; 404 ``model_not_found``; 409 ``model_is_current`` (make
-        another one current first) or ``model_in_use`` (a job uses it; ``params.reason`` says which).
+        The number deleted, the bytes freed and the images that lost a suggestion of it; 404
+        ``model_not_found``; 409 ``model_is_current`` (make another one current first) or ``model_in_use``
+        (a job uses it; ``params.reason`` says which).
     """
-    return delete_version(scheduler, images, project_id, annotation_type, number)
+    return delete_version(scheduler, labels, project_id, annotation_type, number)
 
 
 @router.post(TYPE_PATH + "/models/{number}/current")

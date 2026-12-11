@@ -1,0 +1,97 @@
+"""Tests of labeling.classes.drop."""
+
+from functools import partial
+
+import numpy as np
+import pytest
+
+from continuous_learning.core.errors_projects import TypeNotFound
+from continuous_learning.core.storage import write_json
+from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.labeling.classes.drop import is_gone, is_model
+from continuous_learning.labeling.shapes.mask_review import MaskGuess
+from continuous_learning.projects.project_models import DETECTION, SEGMENTATION
+
+
+def guess(class_id, model):
+    return {"class": class_id, "score": 0.9, "level": "likely", "model": model, "run": f"j{model}"}
+
+
+def typed_project(projects, classes, annotation_type):
+    """A project with one annotation type of objects, two classes and three images of 40 x 30 px."""
+    project = projects.create("Objects", types=[annotation_type])
+    classes.add(project.id, "Cell", annotation_type=annotation_type)
+    classes.add(project.id, "Dust", annotation_type=annotation_type)
+    records = {
+        f"{n:016x}": ImageRecord(f"{n:016x}", f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
+        for n in range(1, 4)
+    }
+    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
+    write_json(projects.path_of(project.id) / "images.json", data)
+    return project.id, list(records)
+
+
+def test_the_model_tests_name_one_version_or_the_versions_that_are_gone():
+    assert is_model(2, 2) and not is_model(2, 3) and not is_model(1, True) and not is_model(2, None)
+    existing = frozenset({1, 3})
+    assert [is_gone(existing, model) for model in (1, 2, 3, None, "m1")] == [False, True, False, True, True]
+
+
+def test_the_classes_suggested_by_a_version_go_and_the_labels_stay(labels, pid, ids):
+    labels.set_class(pid, ids[3], "c001", 0)
+    labels.suggest_many(
+        pid, [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2)), (ids[2], guess("c002", 3))]
+    )
+    of_two = partial(is_model, 2)
+    assert labels.suggested_by(pid, "classification", of_two) == [ids[0], ids[1]]
+    before = labels.get(pid, ids[0]).rev
+    assert labels.drop_suggestions(pid, "classification", of_two) == 2
+    assert labels.get(pid, ids[0]).suggestions == () and labels.get(pid, ids[0]).rev == before
+    assert labels.get(pid, ids[2]).suggestions[0]["model"] == 3  # another version keeps its suggestion
+    assert labels.get(pid, ids[3]).class_label.class_id == "c001"
+    review = labels.review_summary(pid)
+    assert (review.to_review, review.labeled) == (1, 1)
+    assert labels.suggested_by(pid, "classification", of_two) == []
+    assert labels.drop_suggestions(pid, "classification", of_two) == 0
+
+
+def test_the_suggestions_of_versions_that_are_gone_are_dropped(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c001", 1)), (ids[1], guess("c002", 4))])
+    gone = partial(is_gone, frozenset({4}))
+    assert labels.drop_suggestions(pid, "classification", gone) == 1
+    assert labels.get(pid, ids[0]).suggestions == () and labels.get(pid, ids[1]).suggestions != ()
+
+
+def test_suggested_boxes_go_and_the_boxes_of_a_person_stay(labels, projects, classes):
+    pid, ids = typed_project(projects, classes, DETECTION)
+    box = {"class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.8, "level": "likely"}
+    labels.suggest_boxes_many(
+        pid,
+        [
+            (ids[0], {"boxes": [box], "model": 2, "run": "j2"}),
+            (ids[1], {"boxes": [box], "model": 3, "run": "j3"}),
+        ],
+    )
+    assert labels.drop_suggestions(pid, DETECTION, partial(is_model, 2)) == 1
+    assert labels.get(pid, ids[0], annotation_type=DETECTION).suggestions == ()
+    assert len(labels.get(pid, ids[1], annotation_type=DETECTION).suggestions) == 1
+    with pytest.raises(TypeNotFound):
+        labels.drop_suggestions(pid, "classification", partial(is_model, 2))
+
+
+def test_suggested_masks_go_with_their_files(labels, projects, classes):
+    pid, ids = typed_project(projects, classes, SEGMENTATION)
+    pixels = np.zeros((30, 40), dtype=bool)
+    pixels[2:12, 3:20] = True
+    labels.suggest_masks_many(
+        pid,
+        [(ids[0], [MaskGuess("c001", pixels, 0.7, "likely")], 2, "j2")],
+        kind="mask",
+        annotation_type=SEGMENTATION,
+    )
+    folder = projects.path_of(pid) / "masks" / ids[0]
+    assert folder.is_dir()
+    assert labels.suggested_by(pid, SEGMENTATION, partial(is_model, 2)) == [ids[0]]
+    assert labels.drop_suggestions(pid, SEGMENTATION, partial(is_model, 2)) == 1
+    assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).suggestions == ()
+    assert not folder.exists()
