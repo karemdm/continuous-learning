@@ -298,35 +298,32 @@ class DEIMCriterion(nn.Module):
         assert loss in loss_map, f"do you really want to compute {loss} loss?"
         return loss_map[loss](outputs, targets, indices, num_boxes, **kwargs)
 
-    def forward(self, outputs, targets, epoch=0, **kwargs):
-        """This performs the loss computation.
-        Parameters:
-             outputs: dict of tensors, see the output specification of the model for the format
-             targets: list of dicts, such that len(targets) == batch_size.
-                      The expected keys in each dict depends on the losses applied, see each loss' doc
-        """
-        outputs_without_aux = {k: v for k, v in outputs.items() if "aux" not in k}
+    def _weighted(self, loss, outputs, targets, indices, num_boxes, suffix=""):
+        """One loss of one set of outputs, times its weight, with a suffix on every name."""
+        meta = self.get_loss_meta_info(loss, outputs, targets, indices)
+        l_dict = self.get_loss(loss, outputs, targets, indices, num_boxes, **meta)
+        return {k + suffix: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
 
-        # Retrieve the matching between the outputs of the last layer and the targets
+    def _match_all(self, outputs, targets, epoch):
+        """Match the last layer, every auxiliary layer and the encoder, and give the union set."""
+        outputs_without_aux = {k: v for k, v in outputs.items() if "aux" not in k}
         indices = self.matcher(outputs_without_aux, targets, epoch=epoch)["indices"]
         self._clear_cache()
-
-        # Get the matching union set across all decoder layers.
+        cached_indices, cached_indices_enc, indices_go, num_boxes_go = [], [], None, None
         if "aux_outputs" in outputs:
-            indices_aux_list, cached_indices, cached_indices_enc = [], [], []
+            indices_aux_list = []
             aux_outputs_list = outputs["aux_outputs"]
             if "pre_outputs" in outputs:
                 aux_outputs_list = outputs["aux_outputs"] + [outputs["pre_outputs"]]
-            for i, aux_outputs in enumerate(aux_outputs_list):
+            for aux_outputs in aux_outputs_list:
                 indices_aux = self.matcher(aux_outputs, targets, epoch=epoch)["indices"]
                 cached_indices.append(indices_aux)
                 indices_aux_list.append(indices_aux)
-            for i, aux_outputs in enumerate(outputs["enc_aux_outputs"]):
+            for aux_outputs in outputs["enc_aux_outputs"]:
                 indices_enc = self.matcher(aux_outputs, targets, epoch=epoch)["indices"]
                 cached_indices_enc.append(indices_enc)
                 indices_aux_list.append(indices_enc)
             indices_go = self._get_go_indices(indices, indices_aux_list)
-
             num_boxes_go = sum(len(x[0]) for x in indices_go)
             num_boxes_go = torch.as_tensor(
                 [num_boxes_go], dtype=torch.float, device=next(iter(outputs.values())).device
@@ -334,6 +331,18 @@ class DEIMCriterion(nn.Module):
             num_boxes_go = torch.clamp(num_boxes_go, min=1).item()
         else:
             assert "aux_outputs" in outputs, ""
+        return indices, cached_indices, cached_indices_enc, indices_go, num_boxes_go
+
+    def forward(self, outputs, targets, epoch=0, **kwargs):
+        """This performs the loss computation.
+        Parameters:
+             outputs: dict of tensors, see the output specification of the model for the format
+             targets: list of dicts, such that len(targets) == batch_size.
+                      The expected keys in each dict depends on the losses applied, see each loss' doc
+        """
+        indices, cached_indices, cached_indices_enc, indices_go, num_boxes_go = self._match_all(
+            outputs, targets, epoch
+        )
 
         # Compute the average number of target boxes accross all nodes, for normalization purposes
         num_boxes = sum(len(t["labels"]) for t in targets)
@@ -348,10 +357,7 @@ class DEIMCriterion(nn.Module):
             use_uni_set = self.use_uni_set and (loss in ["boxes", "local"])
             indices_in = indices_go if use_uni_set else indices
             num_boxes_in = num_boxes_go if use_uni_set else num_boxes
-            meta = self.get_loss_meta_info(loss, outputs, targets, indices_in)
-            l_dict = self.get_loss(loss, outputs, targets, indices_in, num_boxes_in, **meta)
-            l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-            losses.update(l_dict)
+            losses.update(self._weighted(loss, outputs, targets, indices_in, num_boxes_in))
 
         # In case of auxiliary losses, we repeat this process with the output of each intermediate layer.
         if "aux_outputs" in outputs:
@@ -362,12 +368,9 @@ class DEIMCriterion(nn.Module):
                     use_uni_set = self.use_uni_set and (loss in ["boxes", "local"])
                     indices_in = indices_go if use_uni_set else cached_indices[i]
                     num_boxes_in = num_boxes_go if use_uni_set else num_boxes
-                    meta = self.get_loss_meta_info(loss, aux_outputs, targets, indices_in)
-                    l_dict = self.get_loss(loss, aux_outputs, targets, indices_in, num_boxes_in, **meta)
-
-                    l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-                    l_dict = {k + f"_aux_{i}": v for k, v in l_dict.items()}
-                    losses.update(l_dict)
+                    losses.update(
+                        self._weighted(loss, aux_outputs, targets, indices_in, num_boxes_in, f"_aux_{i}")
+                    )
 
         # In case of auxiliary traditional head output at first decoder layer. just for dfine
         if "pre_outputs" in outputs:
@@ -376,69 +379,72 @@ class DEIMCriterion(nn.Module):
                 use_uni_set = self.use_uni_set and (loss in ["boxes", "local"])
                 indices_in = indices_go if use_uni_set else cached_indices[-1]
                 num_boxes_in = num_boxes_go if use_uni_set else num_boxes
-                meta = self.get_loss_meta_info(loss, aux_outputs, targets, indices_in)
-                l_dict = self.get_loss(loss, aux_outputs, targets, indices_in, num_boxes_in, **meta)
-
-                l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-                l_dict = {k + "_pre": v for k, v in l_dict.items()}
-                losses.update(l_dict)
+                losses.update(self._weighted(loss, aux_outputs, targets, indices_in, num_boxes_in, "_pre"))
 
         # In case of encoder auxiliary losses.
         if "enc_aux_outputs" in outputs:
-            assert "enc_meta" in outputs, ""
-            class_agnostic = outputs["enc_meta"]["class_agnostic"]
-            if class_agnostic:
-                orig_num_classes = self.num_classes
-                self.num_classes = 1
-                enc_targets = copy.deepcopy(targets)
-                for t in enc_targets:
-                    t["labels"] = torch.zeros_like(t["labels"])
-            else:
-                enc_targets = targets
-
-            for i, aux_outputs in enumerate(outputs["enc_aux_outputs"]):
-                for loss in self.losses:
-                    use_uni_set = self.use_uni_set and (loss == "boxes")
-                    indices_in = indices_go if use_uni_set else cached_indices_enc[i]
-                    num_boxes_in = num_boxes_go if use_uni_set else num_boxes
-                    meta = self.get_loss_meta_info(loss, aux_outputs, enc_targets, indices_in)
-                    l_dict = self.get_loss(loss, aux_outputs, enc_targets, indices_in, num_boxes_in, **meta)
-                    l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-                    l_dict = {k + f"_enc_{i}": v for k, v in l_dict.items()}
-                    losses.update(l_dict)
-
-            if class_agnostic:
-                self.num_classes = orig_num_classes
+            losses.update(
+                self._encoder_losses(
+                    outputs, targets, cached_indices_enc, indices_go, num_boxes_go, num_boxes
+                )
+            )
 
         # In case of cdn auxiliary losses.
         if "dn_outputs" in outputs:
-            assert "dn_meta" in outputs, ""
-            indices_dn = self.get_cdn_matched_indices(outputs["dn_meta"], targets)
-            dn_num_boxes = num_boxes * outputs["dn_meta"]["dn_num_group"]
-
-            for i, aux_outputs in enumerate(outputs["dn_outputs"]):
-                if "local" in self.losses:  # only work for local loss
-                    aux_outputs["is_dn"] = True
-                    aux_outputs["up"], aux_outputs["reg_scale"] = outputs["up"], outputs["reg_scale"]
-                for loss in self.losses:
-                    meta = self.get_loss_meta_info(loss, aux_outputs, targets, indices_dn)
-                    l_dict = self.get_loss(loss, aux_outputs, targets, indices_dn, dn_num_boxes, **meta)
-                    l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-                    l_dict = {k + f"_dn_{i}": v for k, v in l_dict.items()}
-                    losses.update(l_dict)
-
-            # In case of auxiliary traditional head output at first decoder layer, just for dfine
-            if "dn_pre_outputs" in outputs:
-                aux_outputs = outputs["dn_pre_outputs"]
-                for loss in self.losses:
-                    meta = self.get_loss_meta_info(loss, aux_outputs, targets, indices_dn)
-                    l_dict = self.get_loss(loss, aux_outputs, targets, indices_dn, dn_num_boxes, **meta)
-                    l_dict = {k: l_dict[k] * self.weight_dict[k] for k in l_dict if k in self.weight_dict}
-                    l_dict = {k + "_dn_pre": v for k, v in l_dict.items()}
-                    losses.update(l_dict)
+            losses.update(self._denoising_losses(outputs, targets, num_boxes))
 
         # For debugging Objects365 pre-train.
         losses = {k: torch.nan_to_num(v, nan=0.0) for k, v in losses.items()}
+        return losses
+
+    def _encoder_losses(self, outputs, targets, cached_indices_enc, indices_go, num_boxes_go, num_boxes):
+        """The losses of the auxiliary outputs of the encoder."""
+        assert "enc_meta" in outputs, ""
+        losses = {}
+        class_agnostic = outputs["enc_meta"]["class_agnostic"]
+        if class_agnostic:
+            orig_num_classes = self.num_classes
+            self.num_classes = 1
+            enc_targets = copy.deepcopy(targets)
+            for t in enc_targets:
+                t["labels"] = torch.zeros_like(t["labels"])
+        else:
+            enc_targets = targets
+
+        for i, aux_outputs in enumerate(outputs["enc_aux_outputs"]):
+            for loss in self.losses:
+                use_uni_set = self.use_uni_set and (loss == "boxes")
+                indices_in = indices_go if use_uni_set else cached_indices_enc[i]
+                num_boxes_in = num_boxes_go if use_uni_set else num_boxes
+                losses.update(
+                    self._weighted(loss, aux_outputs, enc_targets, indices_in, num_boxes_in, f"_enc_{i}")
+                )
+
+        if class_agnostic:
+            self.num_classes = orig_num_classes
+        return losses
+
+    def _denoising_losses(self, outputs, targets, num_boxes):
+        """The losses of the denoising queries (and of the first decoder layer of those)."""
+        assert "dn_meta" in outputs, ""
+        losses = {}
+        indices_dn = self.get_cdn_matched_indices(outputs["dn_meta"], targets)
+        dn_num_boxes = num_boxes * outputs["dn_meta"]["dn_num_group"]
+
+        for i, aux_outputs in enumerate(outputs["dn_outputs"]):
+            if "local" in self.losses:  # only work for local loss
+                aux_outputs["is_dn"] = True
+                aux_outputs["up"], aux_outputs["reg_scale"] = outputs["up"], outputs["reg_scale"]
+            for loss in self.losses:
+                losses.update(
+                    self._weighted(loss, aux_outputs, targets, indices_dn, dn_num_boxes, f"_dn_{i}")
+                )
+
+        # In case of auxiliary traditional head output at first decoder layer, just for dfine
+        if "dn_pre_outputs" in outputs:
+            aux_outputs = outputs["dn_pre_outputs"]
+            for loss in self.losses:
+                losses.update(self._weighted(loss, aux_outputs, targets, indices_dn, dn_num_boxes, "_dn_pre"))
         return losses
 
     def get_loss_meta_info(self, loss, outputs, targets, indices):
