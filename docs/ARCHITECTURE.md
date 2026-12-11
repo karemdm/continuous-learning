@@ -662,7 +662,7 @@ shared (`data/importing/labeled_import.py`).
   import has no reference, and one already taught by an earlier import with the same class is not made a
   reference by a later one.
   The job result is the usual `counts` plus `labels`: `set`, `replaced`, `kept`, `same`, `in_import`, `unlabeled`,
-  `to_label` (images that get a class) and `pending` (how many a cancel left without it), `purpose`, `per_class`, `seed`, `taught`, `reference`, `skipped`, `classes_created`, `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
+  `to_label` (images that get a class) and `pending` (how many a cancel left without it), `purpose`, `per_class`, `seed`, `taught`, `reference`, `skipped`, `classes_created`, `classes_empty` (a new class no image got is dropped at the end of the job, not kept empty; a cancelled job keeps its classes), `conflicts` (up to 200 of `{image, from, to, kept}`) and, for a CSV, `missing`. The
   progress is that of the import; a cancel keeps what was imported and labelled, and the report says how many images got their class and how many did not (importing the same dataset again finishes them).
 - **Export** (`data/export/dataset_export.py`, `POST /projects/{id}/export`, job `export_dataset`): `type` (default
   `classification`, or the first type of a project without it: its classes and labels are exported; the manifest and the job `params` name it), `scope` (`all`, `labeled`,

@@ -597,6 +597,8 @@
   "ui.labeled.report.missing_hint": "Estão no CSV, mas não no disco.",
   "ui.labeled.report.created.one": "Classe criada: {names}.",
   "ui.labeled.report.created.other": "Classes criadas: {names}.",
+  "ui.labeled.report.empty_classes.one": "Classe não criada: {names}. Nenhuma imagem ficou com ela, porque todos os arquivos dela mantiveram outra classe ou apareceram duas vezes.",
+  "ui.labeled.report.empty_classes.other": "Classes não criadas: {names}. Nenhuma imagem ficou com elas, porque todos os arquivos delas mantiveram outra classe ou apareceram duas vezes.",
   "ui.labeled.report.conflicts_open.one": "Conflito de classe ({count})",
   "ui.labeled.report.conflicts_open.other": "Conflitos de classe ({count})",
   "ui.labeled.report.conflicts_more.one": "…e mais {count} que não está na lista.",

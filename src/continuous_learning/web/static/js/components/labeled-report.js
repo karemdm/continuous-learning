@@ -179,6 +179,9 @@ export function labelDetails(labels) {
   if (labels.classes_created.length > 0) {
     nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.created", { count: labels.classes_created.length, names: labels.classes_created.join(", ") }) }));
   }
+  if (labels.classes_empty?.length > 0) {
+    nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.empty_classes", { count: labels.classes_empty.length, names: labels.classes_empty.join(", ") }) }));
+  }
   const boxes = Boolean(labels.format);
   const total = labels.conflicts.length + labels.conflicts_omitted;
   if (total > 0) {

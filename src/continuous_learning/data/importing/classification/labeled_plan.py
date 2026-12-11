@@ -141,11 +141,13 @@ class Resolved:
             is ignored.
         created: the names of the classes created.
         annotation_type: the annotation type the classes belong to.
+        created_ids: the ids of the classes created, in the order of ``created``.
     """
 
     by_name: dict[str, str | None]
     created: tuple[str, ...]
     annotation_type: str = CLASSIFICATION
+    created_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -161,6 +163,7 @@ class LabeledPlan:
         replace_existing: True to replace a different class an image already has.
         detect_masks: keep masks with their photos.
         created: names of the classes created for this import.
+        created_ids: the ids of those classes, in the same order (the import drops the ones no image got).
         annotation_type: the annotation type the classes and labels belong to.
         purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
         per_class: images per class that teach, for ``teach_some``.
@@ -179,6 +182,7 @@ class LabeledPlan:
     purpose: str = TEACH_ALL
     per_class: int = DEFAULT_PER_CLASS
     seed: int = 0
+    created_ids: tuple[str, ...] = ()
 
 
 @dataclass
@@ -335,10 +339,12 @@ def resolve_choices(
                 wanted.setdefault(name_key(clean), clean)
     known = {name_key(item.name): item.id for item in project.classes_of(annotation_type)}
     created: list[str] = []
+    created_ids: list[str] = []
     for folded, name in wanted.items():
         if folded not in known:
             known[folded] = classes.add(project_id, name, annotation_type=annotation_type).id
             created.append(name)
+            created_ids.append(known[folded])
     by_name: dict[str, str | None] = {}
     for choice in choices:
         if choice.action == NEW and found is not None and normalize_name(choice.name) not in found:
@@ -352,7 +358,7 @@ def resolve_choices(
             by_name[normalize_name(choice.name)] = NO_CLASS
         else:
             by_name[normalize_name(choice.name)] = None
-    return Resolved(by_name, tuple(created), annotation_type)
+    return Resolved(by_name, tuple(created), annotation_type, tuple(created_ids))
 
 
 def build_plan(
@@ -412,4 +418,5 @@ def build_plan(
         purpose,
         per_class,
         seed,
+        resolved.created_ids,
     )
