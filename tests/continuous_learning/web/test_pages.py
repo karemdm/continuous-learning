@@ -1251,6 +1251,35 @@ def test_the_shortcuts_dialog_is_written_again_when_the_language_changes():
     assert 'addEventListener("cl:language"' in dialog and "buildBody()" in dialog
 
 
+def test_the_help_button_opens_help_about_the_screen_and_not_only_the_shortcuts(client):
+    # issue #1145: "?" only listed the shortcuts, so a first-time user found no help
+    page = client.get("/").text
+    button = page[page.index('id="help-button"') : page.index("</button>", page.index('id="help-button"'))]
+    assert "ui.help.title" in button and "ui.hotkeys.title" not in button
+    topbar = read_static("js", "shell", "topbar.js")
+    assert 'getElementById("help-button").addEventListener("click", showHelp)' in topbar
+    help_dialog = read_static("js", "shell", "help-dialog.js")
+    assert "ui.help.screen.${screen}.what" in help_dialog and "ui.help.screen.${screen}.do" in help_dialog
+    assert "showShortcuts()" in help_dialog and 'addEventListener("cl:language"' in help_dialog
+    assert ".topbar-help { display: none; }" not in read_static("css", "shell.css")  # phones get help too
+    screens = ("projects", "app_settings", "overview", "data", "label", "models", "evaluate", "settings")
+    steps = ("data", "label", "learn", "review", "evaluate")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert all(texts[f"ui.help.screen.{screen}.{part}"] for screen in screens for part in ("what", "do"))
+        assert all(texts[f"ui.help.loop.{step}"] for step in steps)
+
+
+@needs_node
+def test_the_help_names_the_screen_of_each_address():
+    routes = (
+        '[{kind: "projects"}, {kind: "settings"}, {kind: "not-found"},'
+        ' {kind: "project", section: "label"}, {kind: "project", section: "settings"}]'
+    )
+    screens = node_json(("shell", "help-dialog.js"), "helpScreen", f"{routes}.map(helpScreen)")
+    assert screens == ["projects", "app_settings", "projects", "label", "settings"]
+
+
 @needs_node
 def test_the_side_panel_width_stays_between_240_and_520_pixels():
     expression = "[clampWidth(100), clampWidth(300.4), clampWidth(900), clampWidth(NaN), SIDE_WIDTH.default]"
@@ -4060,7 +4089,6 @@ def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project
 
 def test_the_type_switch_stays_on_phones_as_a_row_of_the_top_bar():
     css = read_static("css", "shell.css")
-    assert ".topbar-help { display: none; }" in css
     assert ".topbar-type { order: 10; flex: 1 0 100%; }" in css
     assert "min-block-size: 44px" in css[css.index(".topbar-type .type-switcher > button {") :]
 

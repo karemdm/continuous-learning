@@ -105,7 +105,7 @@ nothing else: the top bar is neutral and the page title and primary buttons are 
 
 **Top bar** (48 px, neutral, one line): the **breadcrumb** (Projects / the project / the section; every crumb but the last is
 a link; on a phone only the project name), the **annotation type switcher** (only when the project has two or more
-types; it replaces the old switchers of the pages), the **activity** button, the **help** button (the shortcuts) and
+types; it replaces the old switchers of the pages), the **activity** button, the **help** button ("?", also on phones) and
 the **menu** (theme System, Light or Dark; language Português or English; App settings; shortcuts). Theme and language
 are not buttons of their own. The activity button shows a spinner and a count while the queue has running or waiting
 work and lists them: one row per job with what it does and, when the job names it, the step it is in
@@ -117,6 +117,13 @@ page is visible.
 **Phones** (under 768 px): a **bottom bar** with Overview, Data, Label, Models and **More** (Evaluate, Settings, Projects
 and App settings); outside a project it shows Projects and App settings. Targets are 44 px and the page has no
 horizontal scroll at 375 px.
+
+**Help** (the "?" button): a dialog written for a person who opens the app for the first time. It names the screen on
+display, says in one sentence what it is for and in one what to do there; on a project page other than Overview it
+adds that the next step of the project is always at the top of Overview, with a link to it. Then the loop in five
+numbered lines, each with the area where it is done (Data, Label, Models, Label, Evaluate), and a line that the
+model gets better with every turn. **Keyboard shortcuts** at the foot opens the list of shortcuts once the help has
+closed. The texts are `ui.help.*`; the help names screens and buttons, never internals.
 
 **Shortcuts**: `g` then `o`, `d`, `l`, `m` or `e` go to Overview, Data, Label, Models or Evaluate of the open project;
 `?` lists the shortcuts. They never fire in a text field or dialog, are matched by the physical key and are switched off in

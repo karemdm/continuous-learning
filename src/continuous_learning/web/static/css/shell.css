@@ -214,7 +214,6 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .nav-toggle { display: none; }
   .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   .topbar-menu { display: inline-flex; }
-  .topbar-help { display: none; }
   /* the annotation type switcher is a full-width second row of the top bar, 44 px high */
   .topbar { flex-wrap: wrap; block-size: auto; min-block-size: 48px; row-gap: 0; }
   .breadcrumb { min-block-size: 47px; display: flex; align-items: center; }
