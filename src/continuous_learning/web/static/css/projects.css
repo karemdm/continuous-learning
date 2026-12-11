@@ -407,7 +407,6 @@ textarea.input { resize: vertical; }
 /* ---------- Overview: the card "Labels" (a person's labels and the model suggestions, never added together) ---------- */
 
 .labels-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
-.labels-card[hidden] { display: none; }
 .labels-list { display: grid; gap: var(--space-1_5); margin: 0 0 var(--space-2); }
 .labels-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 5rem auto; align-items: center; column-gap: var(--space-2); }
 .labels-row dd, .labels-sub dd { margin: 0; }
