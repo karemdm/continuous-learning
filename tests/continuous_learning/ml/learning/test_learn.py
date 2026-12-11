@@ -15,6 +15,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
+from continuous_learning.labeling.classes.review import review_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import Limits
@@ -136,7 +137,7 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
     result = done.result
     assert (result["model"], result["support"], result["suggested"]) == (1, 12, 96)
     assert result["head"] in HEADS and set(result["levels"]) == set(LEVELS)
-    assert sum(result["levels"].values()) == 96
+    assert sum(result["levels"].values()) == 0  # all 96 are kept to measure: none is a suggestion to review
     measure = result["measure"]
     assert measure["status"] == MEASURED and measure["n"] == 96
     assert measure["accuracy"]["value"] > 0.9 and measure["accuracy"]["low"] <= measure["accuracy"]["value"]
@@ -151,6 +152,22 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
     with np.load(folder / HEAD_FILE) as kept:  # the head the export fuses with the backbone
         assert kept["support"].shape == (12, DIM) and str(kept["head"]) == result["head"]
         assert list(kept["classes"]) == sorted(stack.class_ids)
+
+
+def test_the_card_counts_only_the_suggestions_a_person_can_review(stack):
+    # issue #1149: "Suggestions made" counted the images kept to measure, which Overview and Label never show
+    ids, _ = stack.populate(per_class=12, teach=4, references=4)
+    done = stack.learn()
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = list_cards(stack.images.projects.path_of(stack.pid))[0]
+    shown = 4 * len(stack.class_ids)  # the images nobody labelled and that are not kept to measure
+    assert card["suggested"]["n"] == shown
+    assert sum(card["suggested"][level] for level in LEVELS) == shown
+    assert sum(done.result["levels"].values()) == shown
+    _, page = stack.labels.list_images(stack.pid, "all", 0, 1000, annotation_type="classification")
+    counts = review_counts(entry for _, entry in page)  # what Overview and Label say
+    assert counts.to_review == shown and counts.held_back == shown
+    assert counts.likely + counts.uncertain + counts.dont_know == shown
 
 
 def test_suggestions_never_touch_a_label_and_a_guess_is_never_support(stack):

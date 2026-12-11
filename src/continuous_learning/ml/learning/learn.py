@@ -51,6 +51,7 @@ from continuous_learning.labeling.classes.review import TOP_KEPT, shown_level_co
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import (
     DEFAULT_COMPONENT,
@@ -453,9 +454,12 @@ def make_guesses(run: LearnRun) -> None:
         )
         for row, image_id in enumerate(run.ids)
     ]
-    # the levels a person will see: after the rejections and their cap (the same count as the Label list)
+    # the levels a person will see: after the rejections and their cap (the same count as the Label list), and
+    # without the images kept to measure, whose suggestions Label hides (as the cards of boxes and regions do)
+    shown = {image_id: guess for image_id, guess in run.guesses if not held_back(entries.get(image_id))}
+    run.shown = len(shown)
     run.levels = shown_level_counts(
-        dict(run.guesses),
+        shown,
         {image_id: entry.rejected for image_id, entry in entries.items() if entry is not None},
     )
 

@@ -1602,6 +1602,7 @@
   "ui.unknown.batch_line": "{name}: {unknown} de {images} imagens são Não sei ({share}), contra {others} nos outros batches.",
   "ui.unknown.batch_help": "Uma câmera, uma luz ou um tipo de objeto novo pode deixar um batch inteiro estranho para o modelo. Veja algumas dessas imagens antes de rotulá-las.",
   "ui.models.card.suggestions": "Sugestões feitas",
+  "ui.models.card.suggestions_help": "Feitas quando esta versão aprendeu, sem as imagens reservadas para medir. A Visão geral e o Rotular contam só as que ainda esperam uma resposta.",
   "ui.models.card.validation": "macro-F1 de validação",
   "ui.models.card.validation_note": "{n} imagens, melhor na epoch {epoch}",
   "ui.models.card.own_examples": "Nos próprios exemplos",

@@ -53,7 +53,9 @@ class LearnRun:
         measured: the measure.
         number: the number of the version.
         guesses: the suggestion of each image.
-        levels: how many suggestions are in each level, as a person will see them.
+        shown: how many suggestions a person can review (the images kept to measure are left out: Label hides
+            their suggestions).
+        levels: how many of those are in each level, as a person will see them.
         rejections: how many images have a suggestion that skips a rejected class.
         support_fp: the fingerprint of the examples.
         head_file: the file of the head of the version.
@@ -85,6 +87,7 @@ class LearnRun:
     measured: JsonObject = field(init=False)
     number: int = field(init=False)
     guesses: list[tuple[str, Any]] = field(init=False)
+    shown: int = field(init=False)
     levels: dict[str, int] = field(init=False)
     rejections: int = field(init=False)
     support_fp: str = field(init=False)
@@ -125,7 +128,7 @@ def learn_card(run: LearnRun) -> JsonObject:
         },
         "head": run.model.describe(),
         "support": {"n": len(run.support_ids), "per_class": per_class, "fingerprint": run.support_fp},
-        "suggested": {"n": len(run.ids), **{level: run.levels.get(level, 0) for level in LEVELS}},
+        "suggested": {"n": run.shown, **{level: run.levels.get(level, 0) for level in LEVELS}},
         "rejections": run.rejections,
         "measure": run.measured,
         "seconds": round(time.monotonic() - run.started, 2),
