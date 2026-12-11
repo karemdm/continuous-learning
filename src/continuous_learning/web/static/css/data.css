@@ -189,10 +189,12 @@
 /* ---------- library: filters, selection bar, grid ---------- */
 
 .library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-2); }
-.library-bar .segmented > button { min-block-size: var(--control-sm); padding-inline: 10px; }
+.library-bar .segmented > button { min-block-size: calc(var(--control-row) - 2px); padding-inline: 10px; }  /* row height inside the 1 px frame */
+.library-bar .segmented { min-block-size: var(--control-row); }
+.library-bar .btn-sm { min-block-size: var(--control-row); }
 /* the select says what it is by its first option ("All tasks"); the caption stays for screen readers */
 .library-bar .scope-field .field-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.library-bar .scope-field .input { min-block-size: var(--control-sm); font-size: var(--text-base); }
+.library-bar .scope-field .input { min-block-size: var(--control-row); font-size: var(--text-base); }
 .library-controls { display: flex; flex-direction: column; gap: var(--space-2); flex: 1 1 100%; min-inline-size: 0; }
 /* row 1: the segments at the left, "Review in Label" and the size at the right; row 2: the task and the filters; both start at the gutter */
 .data-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
@@ -203,7 +205,7 @@
 .filters-toggle { display: none; }
 .library-count { margin: 0 0 0 auto; font-size: var(--text-base); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .size-control > button[aria-pressed="true"]::before { content: none; }
-.size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); }
+.size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); font-weight: var(--weight-medium); }  /* no width change */
 
 .selection-bar {
   position: sticky;
@@ -477,7 +479,7 @@
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 
 #data-search { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: min(10rem, 100%); }
-.library-bar .image-search .input { inline-size: 100%; min-block-size: var(--control-sm); font-size: var(--text-base); }
+.library-bar .image-search .input { inline-size: 100%; min-block-size: var(--control-row); font-size: var(--text-base); }
 .scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .scope-field { flex-direction: row; align-items: center; gap: var(--space-2); }
 .scope-field .field-label { margin: 0; font-size: var(--text-base); color: var(--text-2); }
