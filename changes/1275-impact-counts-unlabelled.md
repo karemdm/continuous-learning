@@ -1,0 +1,1 @@
+- The delete dialog of a version counts only the unlabelled images that lose a pending suggestion.
