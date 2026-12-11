@@ -1,7 +1,7 @@
 /**
  * What an empty list of the review says and offers, shared by the Label queue and the Data grid: one sentence and the
  * one button that helps (spec 2.3), never a stale image or a bare "No images". The sentence depends on why the list is
- * empty: no model yet, a level with none, only images kept to measure left, everything reviewed, nothing labeled yet
+ * empty: no model yet, a level with none, only images kept to measure left (and none to label), everything reviewed, nothing labeled yet
  * or everything labeled.
  * @module components/review-empty
  */
@@ -48,7 +48,7 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
     if (level && (review?.to_review ?? 0) > 0) {
       return { text: t("ui.review.empty.level", { level: levelText(level) }), label: t("ui.review.empty.all_levels"), next: { level: null } };
     }
-    if (!includeHeld && (review?.held_back ?? 0) > 0) {
+    if (!includeHeld && (review?.held_back ?? 0) > 0 && (review?.to_label ?? 0) === 0) {  // images still to label come first: that is the next step
       return { text: t("ui.review.empty.held", { count: review.held_back }), label: t("ui.review.empty.include"), next: { includeReference: true } };
     }
     return { text: t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), ...toLabel };
