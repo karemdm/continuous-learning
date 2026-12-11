@@ -157,6 +157,18 @@ def test_the_shell_has_a_sidebar_a_top_bar_and_a_bottom_bar(client):
     assert "data-current-project" not in page
 
 
+def test_a_button_with_visible_words_is_named_with_them(client):
+    """WCAG 2.5.3: the project switcher and the task button are named from what they show (#1180)."""
+    sidebar = read_static("js", "shell", "sidebar.js")
+    assert 't("ui.nav.switch_project_named", { name: state.name })' in sidebar
+    assert "data-i18n-aria-label" not in client.get("/").text.split('id="project-switcher"')[1].split(">")[0]
+    summary = read_static("js", "components", "project-summary.js")
+    assert '"aria-label": t("ui.tasks.open_named", { name: task.name })' in summary
+    en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
+    assert en["ui.tasks.open_named"].startswith(en["ui.tasks.open"])
+    assert en["ui.nav.switch_project_named"].startswith("{name}")
+
+
 def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone(client):
     page = client.get("/").text
     for view in (
