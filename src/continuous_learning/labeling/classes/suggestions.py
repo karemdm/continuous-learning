@@ -119,7 +119,7 @@ class ClassSuggestions(LabelStore):
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         written = 0
         for image_id, guess in guesses:
             if image_id not in known:
@@ -178,7 +178,7 @@ class ClassSuggestions(LabelStore):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
@@ -218,7 +218,7 @@ class ClassSuggestions(LabelStore):
         """
         require_type(self.projects.get(project_id), annotation_type)
         status_filter(STATUSES, annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries

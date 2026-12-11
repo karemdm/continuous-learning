@@ -206,7 +206,7 @@ def models(
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
     project_types = images.projects.get(project_id).types
-    known = images.load(project_id)
+    known = images.active(project_id)
     made_by = run_of(list_runs(project_dir, annotation_type))
     stored = list_cards(project_dir, annotation_type)
     advice = None

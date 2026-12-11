@@ -68,7 +68,7 @@ def items_of(
     Returns:
         ``[{id, path}]`` or ``[{id, path, label}]``.
     """
-    records = images.load(project_id)
+    records = images.active(project_id)
     items: list[JsonObject] = []
     for image_id in ids:
         record = records.get(image_id)

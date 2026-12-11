@@ -88,7 +88,7 @@ class LabelStore:
             ``[(image_id, suggestions)]`` in import order; an image with none of the kinds is left out.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
