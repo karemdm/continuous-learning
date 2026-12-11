@@ -25,7 +25,6 @@ SIDE = 448  # the side of the image and of the prompt in pixels
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
 EMBEDDING = "semantic"  # the prompt is the class of a region, not one instance
-THUMB = 16  # the side of the grey thumbnail that tells two support images apart
 TINY: dict[str, Any] = {  # a network the size of a test: the same code path as the real one
     "hidden_size": 32,
     "num_hidden_layers": 6,
@@ -131,38 +130,3 @@ def region_probability(
     colour = lower * torch.tensor(STD).view(1, 3, 1, 1) + torch.tensor(MEAN).view(1, 3, 1, 1)
     probability: np.ndarray = colour.clamp(0.0, 1.0).mean(dim=1).mean(dim=0).numpy()
     return probability.astype(np.float32)
-
-
-def thumbnail(image: Image.Image) -> np.ndarray:
-    """Give a small grey picture that tells two images apart.
-
-    Args:
-        image: the picture.
-
-    Returns:
-        float32 ``(THUMB * THUMB,)`` with zero mean and unit length.
-    """
-    grey = np.asarray(image.convert("L").resize((THUMB, THUMB), Image.Resampling.BILINEAR), dtype=np.float32)
-    flat = grey.reshape(-1) - float(grey.mean())
-    norm = float(np.linalg.norm(flat))
-    return flat / norm if norm > 0 else flat
-
-
-def choose_shots(areas: list[float], looks: list[np.ndarray], shots: int) -> list[int]:
-    """Choose the support images that become the prompts of a class: a large region first, then the unlike.
-
-    Args:
-        areas: the share of each candidate image the class covers.
-        looks: the thumbnail of each candidate (``thumbnail``).
-        shots: how many to choose.
-
-    Returns:
-        The positions of the chosen candidates, the first being the one with the largest region (a tie goes
-        to the earlier one).
-    """
-    chosen = [int(np.argmax(areas))]
-    while len(chosen) < min(shots, len(areas)):
-        rest = [number for number in range(len(areas)) if number not in chosen]
-        likeness = [max(float(looks[number] @ looks[other]) for other in chosen) for number in rest]
-        chosen.append(rest[int(np.argmin(likeness))])
-    return chosen

@@ -105,7 +105,16 @@ def test_the_managed_environment_lists_the_extras_of_its_state(client):
     body = client.get("/api/envs").json()["ml"]
     assert (body["kind"], body["can_install"]) == ("managed", True)
     assert body["extras"] == [
-        {"id": "sam", "families": ["det-matching-ntt", "ins-derived-boxsam", "ins-matching-ntt", "int-sam21"]}
+        {
+            "id": "sam",
+            "families": [
+                "det-matching-ntt",
+                "ins-derived-boxsam",
+                "ins-matching-ntt",
+                "int-sam21",
+                "sem-matching-gfsam",
+            ],
+        }
     ]
     assert str(root) not in str(body)
 

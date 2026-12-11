@@ -189,6 +189,32 @@ class FakeAdapter:
         pairs = [self._logits(features, y / height * FAKE_LOW, x / width * FAKE_LOW) for x, y in coords]
         return np.stack([pair[0] for pair in pairs]), np.stack([pair[1] for pair in pairs])
 
+    def decode_prompts(
+        self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
+    ) -> np.ndarray:
+        """Decode a batch of prompts of positive points to one low resolution mask each.
+
+        Args:
+            features: the embedding.
+            hw: image height and width.
+            coords: ``(N, P, 2)`` pixels as ``(x, y)``, ``P`` points per prompt.
+
+        Returns:
+            Logits ``(N, 16, 16)``: the tightest mask around any point of the prompt.
+        """
+        height, width = hw
+        found = [
+            np.max(
+                [
+                    self._logits(features, y / height * FAKE_LOW, x / width * FAKE_LOW)[0][0]
+                    for x, y in points
+                ],
+                0,
+            )
+            for points in coords
+        ]
+        return np.asarray(found, dtype=np.float32).reshape(len(coords), FAKE_LOW, FAKE_LOW)
+
 
 class Sam2Adapter:
     """The reference SAM 2.1 (``sam2`` package) behind the same contract as ``FakeAdapter``.
@@ -322,6 +348,29 @@ class Sam2Adapter:
                 moved[:, None, :], labels[:, None], multimask_output=True, return_logits=True
             )
         return low.float().cpu().numpy(), scores.float().cpu().numpy()
+
+    def decode_prompts(
+        self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
+    ) -> np.ndarray:
+        """Decode a batch of prompts of positive points to one low resolution mask each (no multimask).
+
+        Args:
+            features: the embedding.
+            hw: image height and width.
+            coords: ``(N, P, 2)`` pixels as ``(x, y)``, ``P`` points per prompt.
+
+        Returns:
+            Logits ``(N, 256, 256)``.
+        """
+        self._set(features, hw)
+        torch = self.torch
+        with torch.inference_mode():
+            points = torch.as_tensor(coords, dtype=torch.float32, device=self.predictor.device)
+            moved = self.predictor._transforms.transform_coords(points, normalize=True, orig_hw=hw)
+            labels = torch.ones(moved.shape[:2], dtype=torch.int, device=moved.device)
+            _, _, low = self.predictor._predict(moved, labels, multimask_output=False, return_logits=True)
+        result: np.ndarray = low[:, 0].float().cpu().numpy()
+        return result
 
 
 def real_adapter(

@@ -206,6 +206,7 @@ def test_list_get_and_requires():
         "ins-matching-ntt",
         "sem-finetune-unet",
         "sem-matching-frost",
+        "sem-matching-gfsam",
         "sem-matching-insid3",
         "sem-matching-patchknn",
         "sem-matching-seggpt",

@@ -2,7 +2,7 @@
 
 Nothing is trained and no head is fitted: the support images with their masks are the prompt. ``fit`` chooses
 the prompts of every class (``shots`` support images with the class, a large region first, then the most
-unlike, ``_seggpt.choose_shots``), saves them in ``out/weights/prompts.npz``, scores each support image the
+unlike, ``_shots.choose_shots``), saves them in ``out/weights/prompts.npz``, scores each support image the
 levels can count (marked complete or with a class marked absent) into ``support.regions/`` with prompts that
 never hold that image, then predicts ``validation.regions/`` and ``regions/``. ``predict`` predicts
 ``regions/`` with the prompts of ``inputs.weights``. Every class costs one pass of the network per shot and
@@ -25,7 +25,6 @@ The probabilities are written on a grid of ``GRID`` x ``GRID`` cells, which the 
 """
 
 import time
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +32,7 @@ import _common
 import _embedding
 import _mask_view
 import _seggpt
+import _shots
 import numpy as np
 import torch
 from PIL import Image, UnidentifiedImageError
@@ -46,56 +46,30 @@ DEFAULT_SHOTS = 1
 FEATURE = "feature"
 SELF_CHECK_CLASSES = ["a"]
 THRESHOLD = 0.5
-MAX_CANDIDATES = 300  # support images a class chooses its prompts from (one more is kept, ``choose``)
+MAX_CANDIDATES = _shots.MAX_CANDIDATES  # support images a class chooses its prompts from
 
+Candidate = _shots.Candidate  # a support image that can be a prompt
+Candidates = dict[int, list[Any]]  # class position to its ``_shots.Candidate`` list
 Prompts = dict[int, list[tuple[np.ndarray, np.ndarray]]]
 
 
-@dataclass(frozen=True)
-class Candidate:
-    """A support image that can be a prompt of a class.
-
-    Attributes:
-        image_id: the support image.
-        image: uint8 ``(SIDE, SIDE, 3)``, squashed.
-        mask: bool ``(SIDE, SIDE)``, the pixels of the class, squashed.
-        look: its thumbnail (``_seggpt.thumbnail``).
-        area: the share of the squashed image the class covers.
-    """
-
-    image_id: str
-    image: np.ndarray
-    mask: np.ndarray
-    look: np.ndarray
-    area: float
-
-
-Candidates = dict[int, list[Candidate]]
-
-
-def choose(pool: list[Candidate], shots: int, without: str | None = None) -> list[Candidate]:
-    """Choose the prompts of one class from its candidates, one support image left out when asked.
-
-    The class chooses from its first ``MAX_CANDIDATES`` candidates; the pool keeps one more, so that leaving
-    one of those out gives the pool of a support without that image.
+def choose(pool: list[Any], shots: int, without: str | None = None) -> list[Any]:
+    """Choose the prompts of one class from its candidates (``_shots.choose``), one image left out when asked.
 
     Args:
         pool: the candidates of the class, in the order of the dataset view (``Family.candidates``).
-        shots: how many prompts the class gets (``_seggpt.choose_shots``).
+        shots: how many prompts the class gets.
         without: the support image that may not be a prompt, or None.
 
     Returns:
         The candidates chosen; none when no candidate is left.
     """
-    allowed = [item for item in pool if item.image_id != without][:MAX_CANDIDATES]
-    if not allowed:
-        return []
-    found = _seggpt.choose_shots([item.area for item in allowed], [item.look for item in allowed], shots)
-    return [allowed[at] for at in found]
+    chosen: list[Any] = _shots.choose(pool, shots, without, MAX_CANDIDATES)
+    return chosen
 
 
 def pick_prompts(found: Candidates, shots: int) -> Prompts:
-    """Choose the prompts of every class from its candidates.
+    """Choose the prompts of every class from its candidates (``_shots.pick_prompts``).
 
     Args:
         found: class position to its candidates.
@@ -104,20 +78,12 @@ def pick_prompts(found: Candidates, shots: int) -> Prompts:
     Returns:
         Class position to its ``[(image, mask)]`` prompts (a class without a candidate has none).
     """
-    prompts: Prompts = {}
-    for position, pool in found.items():
-        chosen = choose(pool, shots)
-        if chosen:
-            prompts[position] = [(item.image, item.mask) for item in chosen]
+    prompts: Prompts = _shots.pick_prompts(found, shots, MAX_CANDIDATES)
     return prompts
 
 
 def left_out_prompts(found: Candidates, shots: int, prompts: Prompts) -> dict[str, Prompts]:
     """Choose the prompts again without each support image whose leaving out changes them.
-
-    The greedy choice (a large region first, then the unlike) keeps its picks when a candidate it did not pick
-    is taken away, so a class chooses again only without an image it picked and, when it has more than
-    ``MAX_CANDIDATES`` candidates, without any image of its pool (leaving one out lets the next one in).
 
     Args:
         found: class position to its candidates.
@@ -125,24 +91,9 @@ def left_out_prompts(found: Candidates, shots: int, prompts: Prompts) -> dict[st
         prompts: the prompts of the whole support (``pick_prompts``).
 
     Returns:
-        Each support image whose prompts differ, to the prompts chosen without it (a class whose only
-        candidate it was has none); any other support image keeps ``prompts``.
+        Each support image whose prompts differ, to the prompts chosen without it.
     """
-    changed: dict[str, Prompts] = {}
-    for position, pool in found.items():
-        picks = [item.image_id for item in choose(pool, shots)]
-        full = len(pool) > MAX_CANDIDATES
-        for item in pool[:MAX_CANDIDATES]:
-            if not full and item.image_id not in picks:
-                continue
-            again = choose(pool, shots, item.image_id)
-            if [other.image_id for other in again] == picks:
-                continue
-            entry = changed.setdefault(item.image_id, dict(prompts))
-            if again:
-                entry[position] = [(other.image, other.mask) for other in again]
-            else:
-                entry.pop(position, None)
+    changed: dict[str, Prompts] = _shots.left_out_prompts(found, shots, prompts, MAX_CANDIDATES)
     return changed
 
 
@@ -220,7 +171,7 @@ class Family:
                 continue
             labels = _mask_view.class_map(line, self.classes, image.size)
             squashed = np.asarray(_seggpt.squash(image, Image.Resampling.BICUBIC), dtype=np.uint8)
-            look = _seggpt.thumbnail(image)
+            look = _shots.thumbnail(image)
             for position in range(len(self.classes)):
                 mask = labels == position + 1
                 pool = found.setdefault(position, [])
