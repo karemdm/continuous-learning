@@ -259,6 +259,8 @@ textarea.input { resize: vertical; }
 .color-preview { flex: none; inline-size: var(--touch); block-size: var(--touch); border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--c, transparent); }
 .color-preview.is-empty { background: repeating-linear-gradient(45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); }
 .color-more { margin-block: var(--space-3) 0; }
+/* a label on its own line above its field (an inline label sat against "More colours") */
+.color-dialog .field-label { display: block; }
 .color-picker { --handle: 20px; display: grid; gap: var(--space-4); margin-block: var(--space-3); padding-inline: calc(var(--handle) / 2); }
 .color-picker[hidden] { display: none; }
 .picker-area, .picker-hue { position: relative; touch-action: none; user-select: none; cursor: crosshair; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--control-border); }

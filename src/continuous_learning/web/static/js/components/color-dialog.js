@@ -80,8 +80,10 @@ function createState(current) {
   s.picker.element.id = "color-picker";
   s.picker.element.hidden = true;
   s.more = el("button", { type: "button", class: "btn btn-secondary color-more", "aria-expanded": "false", "aria-controls": "color-picker", text: t("ui.color.more"), onclick: () => toggleMore(s) });
-  for (const color of paletteColors()) {
-    const swatch = el("button", { type: "button", role: "radio", class: "swatch", style: `--c: ${color}`, "data-color": color, "aria-label": color, title: color, onclick: () => choose(s, color, true) }, icon("check"));
+  for (const [index, color] of paletteColors().entries()) {
+    // the name first (a colour-blind person cannot tell the swatches apart by sight), the code as extra detail
+    const name = `${t(`ui.color.name.${index + 1}`)} (${color})`;
+    const swatch = el("button", { type: "button", role: "radio", class: "swatch", style: `--c: ${color}`, "data-color": color, "aria-label": name, title: name, onclick: () => choose(s, color, true) }, icon("check"));
     s.swatches.push(swatch);
     s.group.append(swatch);
   }

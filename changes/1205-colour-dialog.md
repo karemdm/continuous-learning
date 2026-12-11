@@ -1,0 +1,1 @@
+- The class colour dialog is tidier and easier to use without sight: "Custom colour" now sits on its own line above its field, the 12 palette swatches are named ("Blue (#1f5fbf)") for screen readers and tooltips in Portuguese and English, and closing the new-class colour dialog without a choice leaves focus on the colour button.
