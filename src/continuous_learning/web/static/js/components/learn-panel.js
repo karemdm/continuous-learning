@@ -278,8 +278,8 @@ function buildElements(s, primary, autoLearn) {
   s.reason = el("span", { class: "learn-reason muted", id: `learn-reason-${s.projectId}` });
   s.button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => (s.toTrain ? openTrain(s) : start(s, false)) }, icon("sparkle"), el("span", { class: "learn-label" }));
   s.wrap = el("div", { class: "learn-host" }, s.button, s.reason);
-  s.title = el("p", { class: "learn-title" });
-  s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true });
+  s.title = el("p", { class: "learn-title", id: `learn-title-${s.projectId}` });
+  s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true, "aria-labelledby": s.title.id });
   s.numbers = el("span", { class: "learn-numbers" });
   s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("stop"), el("span"));
   s.line = el("p", { class: "learn-line" });

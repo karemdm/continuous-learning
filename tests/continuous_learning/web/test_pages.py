@@ -1371,6 +1371,16 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
     assert "adopt(s);" in panel and "await finish(s, ended);" in panel
 
 
+def test_every_progress_bar_is_named_by_the_line_that_says_what_it_shows():
+    """A `<progress>` needs a name (ARIA 1.2): each one points at its title or status line (#1212)."""
+    for name in ("learn-panel", "example-dialog", "export-card", "import-card"):
+        source = read_static("js", "components", f"{name}.js")
+        assert (
+            "aria-labelledby" in source[source.index('el("progress"') :][:200]
+            or 'bar.setAttribute("aria-labelledby"' in source
+        ), name
+
+
 def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
     panel = read_static("js", "components", "learn-panel.js")
     assert "refresh(s);\n  adopt(s);\n  return {" in panel
