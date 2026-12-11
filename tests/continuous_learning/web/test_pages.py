@@ -4155,6 +4155,15 @@ def test_the_failure_of_a_learning_can_be_closed():
     assert 'Object.assign(s, { failure: null, failureCode: "" });' in dismiss
 
 
+def test_the_name_of_a_run_opens_its_card():
+    """Clicking a run name selects it and brings its card into view with the focus on its title (#1296)."""
+    runs = read_static("js", "components", "run-list.js")
+    assert "text: runName(run), onclick: () => showCard(s, run.job) });" in runs
+    show = runs.split("function showCard(s, job) {")[1].split("\n}")[0]
+    assert "select(s, job);" in show and "title.focus({ preventScroll: true });" in show
+    assert 'title.scrollIntoView({ block: "start", behavior: "smooth" });' in show
+
+
 def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
     train = read_static("js", "components", "train-panel.js")
     assert "ui.models.train.done_pinned" in train and "ctx.info().current" in train

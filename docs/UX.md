@@ -1048,7 +1048,8 @@ chip for a version made before runs were kept), **Family and size**, **Examples*
 of boxes), **Reference measure** (value, 95% interval and n, or "Not enough data"; a muted dash with the tooltip "Not measured: no
 images are kept to measure" where it is missing, and the column is left out while no run has a measure),
 **State** (a badge with an icon and a word), **Version** (a link, or "m3 (deleted)"), **Started** (the date only for a
-rebuilt run) and **Origin** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). The card of the selected run says what it learned and measured:
+rebuilt run) and **Origin** (Manual, Rebuilt, or the name of the setting "Learn again on its own" for a run that started on its own; no chip next to the name). Clicking the name of a run selects it and brings its card into view, the focus on
+its title. The card of the selected run says what it learned and measured:
 the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't know 32"), the warnings its version kept,
 one muted line each ("A batch of 4 images was too large: the training went on with 2 images per batch."), the
 examples per class, the head and backbone of a learning from examples, the per-epoch chart only for a training with a
