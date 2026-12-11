@@ -1,0 +1,1 @@
+- The three levels of a suggestion are written one way everywhere: "Provável: 58 · Incerta: 0 · Não sei: 2" (en "Likely: 58 · Uncertain: 0 · Don't know: 2") on the run card, the version card and Evaluate, with the capital also in the accept-all dialogs and Activity.
