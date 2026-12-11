@@ -9,6 +9,7 @@ Images grid, so a selection looks like any list of images.
 
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
+from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
@@ -16,6 +17,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.map_report import build_map
+from continuous_learning.ml.curation.regions import RegionNotFound, read_regions
 from continuous_learning.projects.tasks import Tasks
 
 
@@ -28,6 +30,7 @@ def selected_ids(
     ids: Sequence[str] | None,
     cluster: int | None,
     task: int | None,
+    regions: Sequence[str] | None = None,
 ) -> list[str]:
     """Resolve a selection to the ids of active images, in import order.
 
@@ -40,19 +43,23 @@ def selected_ids(
         ids: the images picked, or None.
         cluster: a cluster of the similarity map, or None.
         task: only the images of this task, or None for all.
+        regions: the ids of saved regions (the union of what they hold), or None.
 
     Returns:
         The ids.
 
     Raises:
-        InvalidRequest: if both ``ids`` and ``cluster`` are given, or neither.
+        InvalidRequest: if not exactly one of ``ids``, ``cluster`` and ``regions`` is given.
+        RegionNotFound: if a region is not in the project.
         ProjectNotFound: if there is no such project.
         TaskNotFound: if ``task`` is not a task of the project.
     """
-    if (ids is None) == (cluster is None):
-        raise InvalidRequest("ids,cluster")
+    if sum(item is not None for item in (ids, cluster, regions)) != 1:
+        raise InvalidRequest("ids,cluster,regions")
     known = images.active(project_id)
-    if cluster is not None:
+    if regions is not None:
+        wanted = region_ids(images.projects.path_of(project_id), regions)
+    elif cluster is not None:
         found = build_map(images, labels, tasks, project_id, annotation_type, task)
         columns = zip(found.get("ids") or [], found.get("cluster") or [], strict=False)
         wanted = {item for item, number in columns if number == cluster}
@@ -60,6 +67,29 @@ def selected_ids(
         wanted = set(ids or [])
     scope = None if task is None else set(tasks.get(project_id, task).images)
     return [item for item in known if item in wanted and (scope is None or item in scope)]
+
+
+def region_ids(project_dir: Path, wanted: Sequence[str]) -> set[str]:
+    """Collect the images that some saved regions hold.
+
+    Args:
+        project_dir: the project folder.
+        wanted: the region ids.
+
+    Returns:
+        The union of their images (the caller keeps the ones the project still uses).
+
+    Raises:
+        RegionNotFound: if a region is not in the project.
+    """
+    _, saved = read_regions(project_dir)
+    by_id = {str(item["id"]): item for item in saved}
+    found: set[str] = set()
+    for region_id in wanted:
+        if region_id not in by_id:
+            raise RegionNotFound(region_id)
+        found.update(by_id[region_id]["ids"])
+    return found
 
 
 def role_of(entry: LabelEntry | None, measure: Collection[str], image_id: str) -> str:

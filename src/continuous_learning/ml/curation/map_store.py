@@ -91,6 +91,29 @@ def embedded_points(images: Images, project_id: str) -> Points | None:
     return Points(groups.extractor_fp, ids, vectors, map_key(groups.extractor_fp, ids))
 
 
+def current_layout(images: Images, project_id: str) -> str | None:
+    """Name the layout the map shows now, without reading any vector.
+
+    The name is the key of the embedded images plus how the layout is made (``umap`` when the stored map is
+    up to date, else ``pca``): it changes when images are embedded or removed, when the extractor changes and
+    when UMAP replaces the PCA layout. A region records it, so it can tell whether it was drawn on it.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+
+    Returns:
+        ``<key>:<method>``, or None before the first embed.
+    """
+    groups = load_groups(images.projects.path_of(project_id))
+    if groups is None:
+        return None
+    store = EmbeddingStore(images.projects.workspace.root, groups.extractor_fp)
+    key = map_key(groups.extractor_fp, sorted(store.ids() & set(images.active(project_id))))
+    stored = read_map(images.projects.path_of(project_id), groups.extractor_fp)
+    return f"{key}:{stored.method if stored is not None and stored.key == key else 'pca'}"
+
+
 def map_path(project_dir: Path, extractor_fp: str) -> Path:
     """Give the file of the map of an extractor.
 

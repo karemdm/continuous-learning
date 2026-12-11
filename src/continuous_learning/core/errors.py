@@ -336,6 +336,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "suggestion_changed",
         "nothing_to_undo",
         "model_not_found",
+        "region_not_found",
         "model_not_current",
         "no_current_version",
         "model_is_current",

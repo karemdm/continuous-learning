@@ -1,0 +1,1 @@
+- Curation can save named regions of the similarity map with the images they held, their outline, colour and scope; the saved images do not change when the layout does, a region knows whether it was drawn on the layout of now, deleting one can be undone, and the selection takes regions (backend of the regions of #1307; the screen follows).
