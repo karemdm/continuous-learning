@@ -8,8 +8,8 @@ its own. The worker (`workers/sam_matching_regions.py`) is shared with `sem-matc
 `workers/_matcher.py`.
 
 **Research only.** The code of the method is under the 2-clause BSD licence for academic use; the authors ask
-commercial users to contact them. The family is marked research only, and every version it makes carries that
-mark on its card.
+commercial users to contact them. The family is marked research only: the model picker shows it with its
+licence before a run starts.
 
 ## Method
 
@@ -62,5 +62,6 @@ No variant runs on the CPU: without a GPU the family is listed with "Requires a 
 - A coarse pre-annotation: SAM cuts objects, so an amorphous region that SAM does not see as one thing is cut in
   pieces or missed.
 - The score is a distance between sets of patches, not a calibrated probability.
-- With more shots the matching grows with the patches inside all their masks.
+- With more shots the matching grows with the patches inside all their masks, and the regions are not always
+  better: the one-to-one matching then also pairs more patches outside the object. One shot is the default.
 - No ONNX export.
