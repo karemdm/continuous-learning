@@ -668,7 +668,8 @@ def build_model(weights: Path | None, tiny: bool, device: str) -> Sine:
     model = Sine(encoder, shape)
     if not tiny and weights is not None:
         load_weights(model, weights)
-    return model.eval().to(device)
+    model.eval().to(device)
+    return model
 
 
 def load_weights(model: Sine, weights: Path) -> None:
