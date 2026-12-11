@@ -4792,6 +4792,21 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
     assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
 
 
+def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_not_the_measure():
+    """Issue #1198: one word for the examples set aside while it trains, never "validation"."""
+    detail = read_static("js", "components", "run-detail.js")
+    assert "...splitNote(run.split)" in detail and "ui.models.run.split_why" in detail
+    assert "splitNote(run.split)" in read_static("js", "components", "run-list.js")
+    assert "splitNote(card.split)" in read_static("js", "components", "version-card.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for key, text in texts.items():
+            if key.startswith(("ui.models.run.", "ui.models.chart.", "ui.models.card.")):
+                words = re.sub(r"\{[^}]*\}", "", text).lower()  # the name of a parameter is not a word
+                assert "validation" not in words and "validaç" not in words, key
+        assert "measure" in texts["ui.models.run.split_why"] or "medir" in texts["ui.models.run.split_why"]
+
+
 def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the_run():
     """Issue #1190: `resumed` of the job is a sentence in the Activity row and in the card of the run."""
     activity = read_static("js", "shell", "activity.js")

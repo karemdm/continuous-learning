@@ -1,0 +1,1 @@
+- A fine-tuning run says what its checking examples are ("105 teach the model, 135 are checking examples", with a line that they are not the images kept to measure), and the word "validation" is gone from the run, chart and version texts (#1198).

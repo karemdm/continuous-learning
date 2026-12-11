@@ -19,7 +19,7 @@ import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
 import { reserveLink } from "./reserve-link.js";
 import { drawCurves } from "./run-chart.js";
-import { paramRows, tile, warningNotes } from "./run-detail.js";
+import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 
 /**
  * Say how the suggestions of a version split by level, with the ones that are neither Likely nor Uncertain
@@ -280,7 +280,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), normalAboveLink(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), normalAboveLink(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, params);
 }
 
 /**
