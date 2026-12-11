@@ -246,7 +246,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
     justify-content: center;
     gap: 2px;
     min-block-size: 3.5rem;
-    padding: var(--space-1);
+    padding: var(--space-1) 2px;
     border-inline-start: 0;
     border-block-start: 2px solid transparent;
     border-radius: 0;
@@ -255,7 +255,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   }
   .bottombar .nav-item[aria-current="page"] { border-block-start-color: var(--area); }
   .bottombar .nav-item .icon { inline-size: 20px; block-size: 20px; }
-  .bottombar .nav-item span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottombar .nav-item span { max-inline-size: 100%; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }  /* a long label wraps to a second line, never cut with an ellipsis (320 px, text expansion) */
   .more-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline-end: 0; inline-size: 14rem; }
   .app-menu-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .activity-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }

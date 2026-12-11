@@ -60,7 +60,7 @@
 @media (max-width: 767px) {
   .label-auto { flex: 1 1 100%; }
   .label-head { row-gap: var(--space-1); }
-  .auto-bar-button { inline-size: 100%; justify-content: flex-start; min-block-size: 40px; }
+  .auto-bar-button { inline-size: 100%; justify-content: flex-start; min-block-size: 40px; white-space: normal; text-align: start; flex-wrap: wrap; row-gap: 0; }  /* the sentence wraps instead of running past a 320 px window */
   .auto-pop { position: fixed; inset-inline: 0; inset-block: auto calc(3.5rem + env(safe-area-inset-bottom, 0px)); inline-size: auto; max-block-size: 70dvh; overflow: auto; border-radius: var(--radius-md) var(--radius-md) 0 0; }
 }
 
