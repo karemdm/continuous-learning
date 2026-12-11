@@ -1,0 +1,1 @@
+- The language (EN | PT) and the theme (one button cycling System, Light and Dark) are direct controls in the top bar; under 768 px they stay in the menu.

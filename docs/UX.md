@@ -108,10 +108,12 @@ nothing else: the top bar is neutral and the page title and primary buttons are 
 
 **Top bar** (48 px, neutral, one line): the **breadcrumb** (Projects / the project / the section; every crumb but the last is
 a link; on a phone only the project name), the **annotation type switcher** (only when the project has two or more
-types; it replaces the old switchers of the pages), the **activity** button, the **help** button ("?", also on phones) and
-the **menu** (theme System, Light or Dark; language Português or English; App settings, with a gear, where the
-project's Settings have the sliders; shortcuts). Theme and language
-are not buttons of their own. The activity button (a pulse line, never a turning arrow, which reads as reload)
+types; it replaces the old switchers of the pages), the **activity** button, the **language** toggle (EN | PT, two
+segments, the one in use marked), the **theme** button (one button that cycles System, Light and Dark; its icon shows
+the theme in use and its tooltip names it and the next one), the **help** button ("?", also on phones) and
+the **menu** (App settings, with a gear, where the project's Settings have the sliders; shortcuts). Under 768 px the
+language toggle and the theme button leave the bar and the menu offers theme (System, Light, Dark) and language
+(Português, English) as choices again. The activity button (a pulse line, never a turning arrow, which reads as reload)
 beats and shows a count while the queue has running or waiting work and lists them: one row per job with what it does and, when the job names it, the step it is in
 ("Training the model · Predicting the images"), the project in its own column and the percentage of that step
 (none while the step has no size, as when the server measures or writes a version). The label may wrap; a job that

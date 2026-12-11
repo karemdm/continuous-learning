@@ -6338,3 +6338,15 @@ def test_empty_states_and_folder_dialog_point_to_the_labeled_import_and_the_refe
         "ui.evaluate.empty.ways",
     ):
         assert key in texts("en") and key in texts("pt"), key
+
+
+def test_language_and_theme_are_direct_controls_in_the_top_bar_and_stay_in_the_menu_on_narrow_screens():
+    # issue #1299
+    page = read_static("..", "templates", "base.html")
+    assert page.count("data-lang-pick=") == 1 and 'id="theme-button"' in page  # the loop draws EN and PT
+    assert page.count("menu-narrow") >= 5  # the menu groups are hidden when the bar has the controls
+    css = read_static("css", "shell.css")
+    assert "@media (min-width: 768px) { .menu-narrow { display: none; } }" in css
+    assert ".topbar-lang, .topbar-theme { display: none; }" in css
+    topbar = read_static("js", "shell", "topbar.js")
+    assert "THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]" in topbar and "ui.theme.tooltip" in topbar

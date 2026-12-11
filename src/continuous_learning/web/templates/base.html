@@ -109,6 +109,13 @@
               <ul class="activity-list" id="activity-list" aria-live="polite"></ul>
             </div>
           </div>
+          <div class="segmented topbar-lang" role="group" aria-label="{{ t['ui.language.label'] }}" data-i18n-aria-label="ui.language.label">
+            {%- for choice in ("en", "pt") %}
+            <button type="button" data-lang-pick="{{ choice }}" lang="{{ choice }}" aria-pressed="false"
+                    title="{{ t['ui.language.' ~ choice] }}">{{ choice | upper }}</button>
+            {%- endfor %}
+          </div>
+          <button type="button" class="btn btn-icon btn-ghost topbar-theme" id="theme-button"></button>
           <button type="button" class="btn btn-icon btn-ghost topbar-help" id="help-button"
                   aria-haspopup="dialog" aria-label="{{ t['ui.help.title'] }}" data-i18n-aria-label="ui.help.title"
                   title="{{ t['ui.help.title'] }}" data-i18n-title="ui.help.title">{{ icon("help") }}</button>
@@ -117,21 +124,21 @@
                     aria-controls="app-menu-panel" aria-label="{{ t['ui.menu.label'] }}" data-i18n-aria-label="ui.menu.label"
                     title="{{ t['ui.menu.label'] }}" data-i18n-title="ui.menu.label">{{ icon("more") }}</button>
             <div class="popover-panel app-menu-panel" id="app-menu-panel" role="menu" aria-labelledby="app-menu-button" hidden>
-              <p class="menu-group" id="menu-theme-label" data-i18n="ui.theme.label">{{ t["ui.theme.label"] }}</p>
-              <div role="group" aria-labelledby="menu-theme-label">
+              <p class="menu-group menu-narrow" id="menu-theme-label" data-i18n="ui.theme.label">{{ t["ui.theme.label"] }}</p>
+              <div class="menu-narrow" role="group" aria-labelledby="menu-theme-label">
                 {%- for choice in ("system", "light", "dark") %}
                 <button type="button" class="menu-item popover-item" role="menuitemradio" aria-checked="false"
                         data-theme-choice="{{ choice }}"><span class="menu-check">{{ icon("check") }}</span><span data-i18n="ui.theme.{{ choice }}">{{ t["ui.theme." ~ choice] }}</span></button>
                 {%- endfor %}
               </div>
-              <p class="menu-group" id="menu-lang-label" data-i18n="ui.language.label">{{ t["ui.language.label"] }}</p>
-              <div role="group" aria-labelledby="menu-lang-label">
+              <p class="menu-group menu-narrow" id="menu-lang-label" data-i18n="ui.language.label">{{ t["ui.language.label"] }}</p>
+              <div class="menu-narrow" role="group" aria-labelledby="menu-lang-label">
                 {%- for choice in ("pt", "en") %}
                 <button type="button" class="menu-item popover-item" role="menuitemradio" aria-checked="false"
                         data-lang-choice="{{ choice }}" lang="{{ choice }}"><span class="menu-check">{{ icon("check") }}</span><span>{{ t["ui.language." ~ choice] }}</span></button>
                 {%- endfor %}
               </div>
-              <hr class="menu-rule">
+              <hr class="menu-rule menu-narrow">
               <a class="menu-item popover-item" role="menuitem" href="#/settings">{{ icon("app_settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
               <button type="button" class="menu-item popover-item" role="menuitem" id="menu-shortcuts">{{ icon("keyboard") }}<span data-i18n="ui.hotkeys.title">{{ t["ui.hotkeys.title"] }}</span></button>
             </div>
