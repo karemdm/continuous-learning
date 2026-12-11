@@ -150,7 +150,7 @@
 .box-chip-digit { font-family: var(--mono); font-weight: var(--weight-strong); }
 .box-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .box-chip-source { display: inline-flex; }
-.box-chip-source .icon { inline-size: 12px; block-size: 12px; }
+.box-chip-source .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 
 /* the box being drawn: 2 px class colour with the halo, 10% fill, no chip */
 .box-draft {
@@ -558,5 +558,5 @@
   .sam-pill { inset-block-end: auto; inset-block-start: var(--space-2); }
 }
 .sam-spin { display: grid; }
-.sam-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+.sam-spin .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); animation: spin 1.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .sam-spin .icon { animation: none; } }

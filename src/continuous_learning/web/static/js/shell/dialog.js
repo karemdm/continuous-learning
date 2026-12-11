@@ -8,6 +8,7 @@
  */
 
 import { t } from "./i18n.js";
+import { icon } from "./icons.js";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -87,8 +88,9 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
   heading.className = "dialog-title";
   heading.id = titleId;
   heading.textContent = title;
-  const closeX = makeButton("×", "secondary");
+  const closeX = makeButton("", "secondary");
   closeX.classList.add("btn-icon");
+  closeX.append(icon("close"));
   closeX.setAttribute("aria-label", t("ui.close"));
   head.append(heading, closeX);
 

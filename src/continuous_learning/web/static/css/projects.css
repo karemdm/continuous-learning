@@ -188,7 +188,7 @@ textarea.input { resize: vertical; }
 .project-card:hover { border-color: var(--control-border); background: var(--surface-2); }
 .project-card-head { display: flex; align-items: center; gap: var(--space-2); }
 .project-icon { display: grid; place-items: center; flex: none; color: var(--muted); }
-.project-icon .icon { inline-size: 16px; block-size: 16px; }
+.project-icon .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .project-name { flex: 1; min-inline-size: 0; font-size: var(--text-md); line-height: 1.43; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .project-name a { color: var(--text); text-decoration: none; }
 .project-name a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
@@ -252,7 +252,7 @@ textarea.input { resize: vertical; }
   color: #fff;
   cursor: pointer;
 }
-.swatch .icon { inline-size: 1.4rem; block-size: 1.4rem; stroke-width: 3; opacity: 0; filter: drop-shadow(0 0 2px #000); }
+.swatch .icon { inline-size: var(--icon-lg); block-size: var(--icon-lg); stroke-width: 3; opacity: 0; filter: drop-shadow(0 0 2px #000); }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--text); }
 .swatch[aria-checked="true"] .icon { opacity: 1; }
 .color-custom { display: flex; align-items: center; gap: var(--space-3); }
@@ -358,7 +358,7 @@ textarea.input { resize: vertical; }
 .class-row:hover { background: var(--surface-2); }
 .class-row.is-dragging { opacity: 0.45; }
 .class-grip { display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; }
-.class-grip .icon { inline-size: 14px; block-size: 14px; }
+.class-grip .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .class-color { display: grid; place-items: center; min-inline-size: var(--control-sm); min-block-size: var(--control-sm); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
 .class-color:hover { background: var(--surface-3); }
 .class-name-wrap { min-inline-size: 0; }
@@ -379,7 +379,7 @@ textarea.input { resize: vertical; }
 }
 .class-name:hover { border-color: var(--control-border); }
 .class-lock { display: grid; place-items: center; color: var(--muted); }
-.class-lock .icon { inline-size: 14px; block-size: 14px; }
+.class-lock .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .class-name-fixed { display: inline-flex; align-items: center; cursor: default; }
 .class-name-fixed:hover { border-color: transparent; }
 .class-hint { display: block; padding: 0 var(--space-2); font-size: var(--text-sm); color: var(--muted); }
@@ -421,7 +421,7 @@ textarea.input { resize: vertical; }
 }
 .labels-levels { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .labels-level { display: inline-flex; align-items: center; gap: var(--space-1); }
-.labels-level .suggest-icon .icon { inline-size: 0.9rem; block-size: 0.9rem; }
+.labels-level .suggest-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .labels-level.is-likely .suggest-icon { color: var(--conf-likely); }
 .labels-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
 .labels-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }

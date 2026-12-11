@@ -11,7 +11,7 @@
 .models-tabs .tab { flex: none; white-space: nowrap; }
 .models-tabs .count { margin-inline-start: var(--space-1_5); }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.badge .icon { inline-size: 12px; block-size: 12px; }
+.badge .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 .models-section + .models-section { margin-block-start: var(--space-6); }
 .models-section > h2 { margin-block-end: var(--space-3); }
 .hide-narrow { display: table-cell; }
@@ -231,7 +231,7 @@
 .compare-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-4); margin-block: var(--space-2) var(--space-4); }
 .compare-swap { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 .compare-strip { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 72px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
-.compare-strip > .icon { flex: none; inline-size: 24px; block-size: 24px; }
+.compare-strip > .icon { flex: none; inline-size: var(--icon-xl); block-size: var(--icon-xl); }
 .compare-strip-ok { background: var(--ok-soft); }
 .compare-strip-ok > .icon { color: var(--ok); }
 .compare-strip-warn { background: var(--warn-soft); }
@@ -260,7 +260,7 @@
 .difference-point { fill: var(--brand); stroke: var(--surface); stroke-width: 1; }
 .compare-axis { display: flex; justify-content: space-between; inline-size: 7.5rem; font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .chip-note { display: inline-flex; align-items: center; gap: var(--space-1); background: var(--surface-2); color: var(--text-2); font-size: var(--text-sm); line-height: 16px; }
-.chip-note .icon { inline-size: 1rem; block-size: 1rem; }
+.chip-note .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .difference-tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .compare-table { inline-size: 100%; }
 .compare-table .table { font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -334,7 +334,7 @@
 .notice-note { margin-block: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px solid color-mix(in srgb, var(--info) 40%, transparent); border-radius: var(--radius-md); background: var(--info-soft); color: var(--text); }
 .run-title .menu { margin-inline-start: var(--space-2); }
 /* the three dots of the version menus must be seen: Delete version lives there */
-.run-title .menu .icon, .versions-table .menu .icon { inline-size: 20px; block-size: 20px; stroke-width: 3; }
+.run-title .menu .icon, .versions-table .menu .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .learn-failure .card-actions { margin: 0; }
 .learn-failure-details summary { cursor: pointer; color: var(--text-2); }
 
@@ -342,7 +342,7 @@
 
 .box-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; padding: 0; list-style: none; }
 .box-step { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--muted); }
-.box-step .icon { inline-size: 16px; block-size: 16px; }
+.box-step .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .box-step-done { color: var(--ok); }
 .box-step-done span { color: var(--text); }
 .box-step-current { color: var(--brand); font-weight: var(--weight-strong); }

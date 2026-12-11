@@ -6,6 +6,7 @@
  */
 
 import { t } from "./i18n.js";
+import { icon } from "./icons.js";
 
 const WITH_ACTION = "toast-has-action";
 
@@ -80,7 +81,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   close.type = "button";
   close.className = "btn btn-icon btn-tertiary";
   close.setAttribute("aria-label", t("ui.toast.dismiss"));
-  close.textContent = "×";
+  close.append(icon("close"));
   close.addEventListener("click", dismiss);
   toast.append(close);
 

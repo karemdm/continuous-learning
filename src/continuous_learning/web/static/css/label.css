@@ -160,12 +160,12 @@
 .queue-mark:empty { display: none; }
 /* the mark of the state of an image of boxes: the icon is never alone, the title and the aria text say the state */
 .status-icon { flex: none; display: inline-grid; }
-.status-icon .icon { inline-size: 0.9rem; block-size: 0.9rem; stroke-width: 2.5; }
+.status-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .status-icon.is-in_progress { color: var(--warn); }
 .status-icon.is-complete { color: var(--ok); }
 .status-icon.is-no_object { color: var(--text-2); }
 .queue-boxes { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
-.queue-boxes .icon { inline-size: 0.9rem; block-size: 0.9rem; }
+.queue-boxes .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .queue-sentinel { grid-column: 1 / -1; block-size: 1px; }
 .queue-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .queue-status { margin: 0; font-size: var(--text-base); }
@@ -178,7 +178,7 @@
 .label-save { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; font-weight: var(--weight-medium); color: var(--muted); }
 .label-save[data-state="saved"] { color: var(--ok); }
 .label-save[data-state="error"] { color: var(--danger); }
-.label-save .icon { inline-size: 1.1rem; block-size: 1.1rem; stroke-width: 3; }
+.label-save .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .label-save .btn { min-block-size: var(--control-md); }
 
 .label-current {
@@ -335,7 +335,7 @@
   cursor: pointer;
 }
 .tool-button:hover { background: var(--surface-2); color: var(--text); }
-.tool-button .icon { inline-size: 20px; block-size: 20px; color: currentColor; }
+.tool-button .icon { inline-size: var(--icon-lg); block-size: var(--icon-lg); color: currentColor; }
 .tool-button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); box-shadow: inset 2px 0 0 var(--brand); }
 .tool-button[aria-pressed="true"] .icon { color: var(--brand); }
 .tool-button.is-disabled { color: var(--muted); cursor: not-allowed; }

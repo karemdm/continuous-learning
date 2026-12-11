@@ -7,7 +7,7 @@
 
 .label-learn, .data-learn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .learn-host { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
-.learn-button .icon { inline-size: 1.1rem; block-size: 1.1rem; }
+.learn-button .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--text-base); }
 .learn-reason[hidden] { display: none; }
 .learn-card-host:empty { display: none; }
@@ -46,7 +46,7 @@
 .auto-title { font-weight: var(--weight-medium); }
 .auto-info-box { display: inline-flex; }
 .auto-info { display: inline-grid; place-items: center; inline-size: 16px; block-size: 16px; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; border-radius: 50%; }
-.auto-info .icon { inline-size: 16px; block-size: 16px; }
+.auto-info .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .auto-info:hover { color: var(--text); }
 .auto-info { position: relative; }
 .auto-info::after { content: ""; position: absolute; inset: calc((16px - var(--hit-min)) / 2); }
@@ -105,12 +105,12 @@
 .info-list .suggest-name { overflow: visible; text-overflow: clip; white-space: normal; }
 .suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: var(--weight-medium); }
 .suggest-icon { display: inline-grid; }
-.suggest-icon .icon { inline-size: 1rem; block-size: 1rem; stroke-width: 2.5; }
+.suggest-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .is-likely > .suggest-level .suggest-icon, .chip-level.is-likely .suggest-icon { color: var(--conf-likely); }
 .is-uncertain > .suggest-level .suggest-icon, .chip-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
 .is-dont_know > .suggest-level .suggest-icon, .chip-level.is-dont_know .suggest-icon { color: var(--conf-unknown); }
 .suggest-chip.is-mini { min-block-size: var(--chip-h-mini); padding: 0 var(--space-1_5); font-size: var(--text-sm); }
-.suggest-chip.is-mini .suggest-icon .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.suggest-chip.is-mini .suggest-icon .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 /* on a thumbnail the class name is what the reviewer checks, so it has the room: the name takes what is left, the level
    is its icon (the whole sentence is the tooltip and the accessible name) and its word only shows in a cell wide enough
    for both */
@@ -152,9 +152,9 @@
 }
 .person-chip.is-mini { min-block-size: var(--chip-h-mini); font-size: var(--text-sm); box-shadow: 0 0 0 1px #ffffff, 0 0 0 2px #000000; }
 .person-glyph { position: relative; flex: none; display: inline-grid; }
-.person-glyph > .icon { inline-size: var(--person-glyph-size); block-size: var(--person-glyph-size); stroke-width: 2.5; }
+.person-glyph > .icon { inline-size: var(--person-glyph-size); block-size: var(--person-glyph-size); }
 .person-mark { position: absolute; inset-inline-end: -4px; inset-block-end: -3px; display: grid; padding: 1px; border-radius: 50%; background: var(--c); }
-.person-mark .icon { inline-size: 7px; block-size: 7px; stroke-width: 4; }
+.person-mark .icon { inline-size: 7px; block-size: 7px; stroke-width: 4; }  /* a mark in a 9 px dot, not an icon of the scale */
 .person-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-chip.is-batch .person-glyph { opacity: 0.7; }
 .person-tag { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); }
@@ -198,12 +198,12 @@
 .review-source { display: flex; align-items: center; gap: var(--space-2); block-size: 32px; margin: 0; padding-inline: var(--space-2); overflow: hidden; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); }
 .review-source.is-newer { background: var(--info-soft); color: var(--text); }
 .review-source-icon { display: grid; flex: none; color: var(--info); }
-.review-source-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.review-source-icon .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; }
 .review-show { flex: none; gap: var(--space-1); min-block-size: 26px; border-color: var(--brand); background: transparent; color: var(--brand); }
 .review-show-key { font: inherit; font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
 .review-show-spin { display: grid; }
-.review-show-spin .icon { inline-size: 0.9rem; block-size: 0.9rem; animation: spin 1.4s linear infinite; }
+.review-show-spin .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); animation: spin 1.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .review-show-spin .icon { animation: none; }
 }
@@ -235,7 +235,7 @@
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
 }
-.queue-reason .icon { inline-size: 0.85rem; block-size: 0.85rem; }
+.queue-reason .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .queue-reason.is-unsure { color: var(--warn); }
 .queue-reason.is-looks_new { color: var(--muted); }
 .queue-reason.is-variety { color: var(--text-2); }
@@ -248,7 +248,7 @@
 
 /* an image kept to measure in the review: a band above the image, the suggestion only on request */
 .held-icon { display: grid; color: var(--warn); }
-.held-icon .icon { inline-size: 1rem; block-size: 1rem; }
+.held-icon .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .held-chip { flex: none; gap: var(--space-1); }
 .held-text { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
 .held-show { flex: none; margin-inline-start: auto; }
@@ -320,7 +320,7 @@
 
 /* the note under a suggestion that skips classes the person rejected, and the Rejected list of the Info tab */
 .suggest-note { display: flex; align-items: flex-start; gap: var(--space-1); flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.3; }
-.suggest-note .icon { flex: none; inline-size: 0.9rem; block-size: 0.9rem; margin-block-start: 0.1rem; }
+.suggest-note .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); margin-block-start: 0.1rem; }
 .info-rejected { display: grid; gap: var(--space-1); margin-block-start: var(--space-3); }
 .info-rejected-title { margin: 0; font-size: var(--text-base); }
 .info-rejected-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }

@@ -64,7 +64,7 @@
 .dropzone h2 { max-inline-size: var(--measure); font-size: var(--text-lg); }
 .dropzone p { margin: 0; color: var(--text-2); }
 .dropzone-icon { display: grid; place-items: center; color: var(--muted); }
-.dropzone-icon .icon { inline-size: 40px; block-size: 40px; stroke-width: 1.5; }
+.dropzone-icon .icon { inline-size: var(--icon-empty); block-size: var(--icon-empty); stroke-width: var(--icon-stroke-thin); }
 .dropzone-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
 
 /* the whole page is a drop target: this veil shows while files are dragged over it */
@@ -81,7 +81,7 @@
   text-align: center;
 }
 .drop-overlay-box { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6); color: var(--brand); font-size: var(--text-lg); font-weight: var(--weight-strong); }
-.drop-overlay-box .icon { inline-size: 40px; block-size: 40px; }
+.drop-overlay-box .icon { inline-size: var(--icon-empty); block-size: var(--icon-empty); stroke-width: var(--icon-stroke-thin); }
 .drop-overlay-box p { margin: 0; overflow-wrap: anywhere; }
 .drop-overlay-box .muted { font-size: var(--text-md); font-weight: var(--weight-regular); color: var(--text); }
 
@@ -294,7 +294,7 @@
   color: transparent;
   opacity: 0;
 }
-.thumb-check .icon { inline-size: 14px; block-size: 14px; stroke-width: 3; }
+.thumb-check .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .thumb:hover .thumb-check, .thumb:focus-visible .thumb-check { opacity: 1; }
 .thumb[aria-selected="true"] .thumb-check { opacity: 1; border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
 @media (pointer: coarse) {
@@ -458,7 +458,7 @@
   cursor: pointer;
 }
 .task-toggle:hover { background: var(--surface-3); }
-.task-toggle .icon { flex: none; inline-size: 16px; block-size: 16px; color: var(--text-2); }
+.task-toggle .icon { flex: none; inline-size: var(--icon-md); block-size: var(--icon-md); color: var(--text-2); }
 .task-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
 .task-name { overflow-wrap: anywhere; white-space: normal; }
 .task-cell .chip { margin-inline-start: var(--space-2); }
