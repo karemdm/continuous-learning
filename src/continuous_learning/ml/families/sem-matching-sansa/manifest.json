@@ -1,0 +1,138 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-sansa",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por exemplo (SANSA, SAM 2)",
+    "en": "Regions by example (SANSA, SAM 2)"
+  },
+  "summary": {
+    "pt": "O SAM 2 lê as suas imagens de exemplo com as masks como se fossem os quadros anteriores de um vídeo e segue a mesma região na imagem nova. Pequenos adaptadores já treinados (SANSA) fazem o SAM 2 seguir o tipo de região, não só o mesmo objeto. Não treina nada: as suas masks são o exemplo. Precisa de uma GPU.",
+    "en": "SAM 2 reads your example images with their masks as if they were the earlier frames of a video and follows the same region on the new image. Small adapters, already trained (SANSA), make SAM 2 follow the kind of region, not only the same object. Nothing is trained: your masks are the example. It needs a GPU."
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "sam2"
+  ],
+  "components": [
+    "sam2",
+    "sansa"
+  ],
+  "licence": {
+    "code": "MIT",
+    "weights": "MIT (adapters), Apache-2.0 (SAM 2)",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/ClaudiaCuttano/SANSA",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "no",
+    "cpu": "no"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "large-universal",
+      "label": "SAM 2 Hiera-L + SANSA universal",
+      "params_m": 250,
+      "component_variants": [
+        "sam2:large",
+        "sansa:universal"
+      ],
+      "default_for": [
+        "cuda"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "default": 1,
+        "x-label": {
+          "pt": "Exemplos por classe",
+          "en": "Examples per class"
+        },
+        "x-help": {
+          "pt": "Quantas imagens com a classe entram como exemplo na memória do SAM 2. O primeiro é o de maior região; os outros, os mais diferentes dele. A SANSA foi medida com 1 e com 5.",
+          "en": "How many images with the class go into the memory of SAM 2 as examples. The first is the one with the largest region; the others, the most unlike it. SANSA was measured with 1 and with 5."
+        }
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale o limiar que cada classe escolheu nos seus próprios exemplos.",
+          "en": "The least probability for a pixel to have a class. At 0.5 each class uses the threshold it chose on your own examples."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "other",
+  "worker": "../../workers/sansa_regions.py"
+}

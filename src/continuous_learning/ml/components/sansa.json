@@ -1,0 +1,74 @@
+{
+  "component_version": 1,
+  "id": "sansa",
+  "kind": "backbone",
+  "name": {
+    "pt": "SANSA",
+    "en": "SANSA"
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "sam2"
+  ],
+  "worker": "../workers/sansa_regions.py",
+  "licence": {
+    "code": "MIT",
+    "weights": "MIT",
+    "source": "https://github.com/ClaudiaCuttano/SANSA",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 640,
+    "sizes": [
+      640
+    ],
+    "multiple_of": 16,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "features",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "universal",
+      "alias": "sansa-universal",
+      "label": "Universal adapters (SAM 2 Hiera-L)",
+      "model": "universal",
+      "dim": 256,
+      "params_m": 26.3,
+      "default_for": [
+        "cpu",
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 1
+      },
+      "weights": {
+        "file": "sansa_universal.pth",
+        "direct": "https://github.com/ClaudiaCuttano/SANSA/releases/download/v1.0.0/sansa_universal.pth",
+        "sha256": "33d6c275720d0fe9969af788c8b0333fed437fabd42b13060cf61d4036856429",
+        "bytes": 105419602,
+        "licence": "MIT"
+      }
+    }
+  ]
+}

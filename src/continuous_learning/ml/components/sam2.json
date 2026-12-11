@@ -1,0 +1,75 @@
+{
+  "component_version": 1,
+  "id": "sam2",
+  "kind": "segmenter",
+  "name": {
+    "pt": "SAM 2",
+    "en": "SAM 2"
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "sam2"
+  ],
+  "worker": "../workers/sansa_regions.py",
+  "licence": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "source": "https://huggingface.co/facebook/sam2-hiera-large",
+    "verified": true
+  },
+  "preprocessing": {
+    "decode_mode": "rgb8_exif",
+    "resize": "squash",
+    "interpolation": "bilinear",
+    "size": 1024,
+    "sizes": [
+      1024
+    ],
+    "multiple_of": 16,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "output": {
+    "token": "features",
+    "normalise": "none",
+    "dtype": "float32"
+  },
+  "near_duplicates": false,
+  "variants": [
+    {
+      "id": "large",
+      "alias": "sam2-l",
+      "label": "Hiera-L",
+      "model": "configs/sam2/sam2_hiera_l.yaml",
+      "dim": 256,
+      "params_m": 224.4,
+      "default_for": [
+        "cpu",
+        "mps",
+        "cuda"
+      ],
+      "batch": {
+        "cpu": 1,
+        "mps": 1,
+        "cuda": 1
+      },
+      "weights": {
+        "file": "sam2_hiera_large.pt",
+        "repo": "facebook/sam2-hiera-large",
+        "revision": "e6a8e8809b8f1bfa2238b6d080f3d05cc76bd251",
+        "sha256": "7442e4e9b732a508f80e141e7c2913437a3610ee0c77381a66658c3a445df87b",
+        "bytes": 897952466,
+        "licence": "Apache-2.0"
+      }
+    }
+  ]
+}
