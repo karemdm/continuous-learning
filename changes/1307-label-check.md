@@ -1,0 +1,1 @@
+- Curation can list the labelled images whose class disagrees with a confident prediction from the stored embeddings (a vote of the nearest labelled images and a cross-validated head, never counting a near-duplicate as a neighbour); `GET /api/projects/{id}/curation/label-check` for classification and anomaly (third step of #1307, no screen yet).
