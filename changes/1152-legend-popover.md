@@ -1,0 +1,1 @@
+- Data: the Legend popover stays inside the window, and closes with Esc, a click elsewhere or when a dialog opens.

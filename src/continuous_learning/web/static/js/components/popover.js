@@ -14,9 +14,10 @@
  * @param {HTMLElement} options.button - opens and closes the panel.
  * @param {HTMLElement} options.panel - the floating panel (`hidden` while closed).
  * @param {Function} [options.onOpen] - called each time the panel opens, to fill it.
+ * @param {Function} [options.onClose] - called each time the panel closes.
  * @returns {{open: Function, close: Function, isOpen: Function}} the controls.
  */
-export function createPopover({ wrapper, button, panel, onOpen = () => {} }) {
+export function createPopover({ wrapper, button, panel, onOpen = () => {}, onClose }) {
   const items = () => [...panel.querySelectorAll(".popover-item:not([disabled])")];
 
   const onOutside = (event) => {
@@ -36,6 +37,7 @@ export function createPopover({ wrapper, button, panel, onOpen = () => {} }) {
     panel.hidden = true;
     button.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", onOutside);
+    onClose?.();
     if (refocus) {
       button.focus();
     }
