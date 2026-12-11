@@ -1,0 +1,1 @@
+- On a phone, a project with all four annotation types no longer scrolls sideways: the type switcher and the bottom bar fit the screen from 320 px.

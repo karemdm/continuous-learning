@@ -221,8 +221,8 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .topbar-actions { display: contents; }
   .topbar-type { order: 10; flex: 1 0 100%; }
   .topbar-type:empty { display: none; }
-  .topbar-type .type-switcher { flex-wrap: nowrap; gap: 0; padding-block-end: var(--space-2); }
-  .topbar-type .type-switcher > button { flex: 1 1 0; min-block-size: 44px; justify-content: center; border-radius: 0; }
+  .topbar-type .type-switcher { flex-wrap: wrap; gap: 0; padding-block-end: var(--space-2); }
+  .topbar-type .type-switcher > button { flex: 1 1 auto; min-block-size: 44px; padding-inline: var(--space-1); justify-content: center; border-radius: 0; line-height: 1.15; font-size: var(--text-sm); }  /* four long names share the row, sized by their text; at 320 px the row wraps instead of widening the page (#1196) */
   .topbar-type .type-switcher > button + button { margin-inline-start: -1px; }
   .topbar-type .type-switcher > button:first-child { border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); }
   .topbar-type .type-switcher > button:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
