@@ -14,6 +14,7 @@ import { SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { createUnknownPanel } from "./unknown-panel.js";
+import { createWeightsClear } from "./weights-clear.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
 
@@ -31,6 +32,7 @@ export function createVersionList(ctx) {
   s.table = el("div", { class: "table-frame versions-table" });
   s.detail = el("div", { class: "runs-detail" });
   s.compare = createComparePanel(ctx);
+  s.weights = createWeightsClear();
   s.unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
   s.actions = {
     makeCurrent: (number) => ask(s, number),
@@ -40,9 +42,10 @@ export function createVersionList(ctx) {
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => compareWith(s, number),
   };
-  const element = el("div", { class: "runs" }, s.empty, s.banner, s.table, s.detail, s.compare.element, ...(s.unknown ? [s.unknown.element] : []));
+  const element = el("div", { class: "runs" }, s.empty, s.banner, s.table, s.detail, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
   paint(s);
   readRounds(s);
+  s.weights.refresh();
   return { element, repaint: () => repaint(s), open: (number) => openVersion(s, number) };
 }
 
@@ -192,5 +195,6 @@ function repaint(s) {
   paint(s);
   s.compare.repaint();
   readRounds(s);
+  s.weights.refresh();
   s.unknown?.refresh();
 }
