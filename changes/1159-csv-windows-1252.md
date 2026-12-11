@@ -1,0 +1,1 @@
+- A CSV saved by Excel in Portuguese (Windows-1252, semicolons) is now read for a labelled import instead of being refused; a file that is not text gets its own message, apart from the one for an empty file (#1159).

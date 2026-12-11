@@ -47,6 +47,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "file_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "file_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "table_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "csv_not_text": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_file_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_file_unsafe": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_file_unsupported": HTTPStatus.UNPROCESSABLE_ENTITY,

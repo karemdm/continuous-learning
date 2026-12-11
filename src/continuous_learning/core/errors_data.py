@@ -70,6 +70,13 @@ class TableNotReadable(AppError):
         super().__init__("table_not_readable", {"path": path})
 
 
+class CsvNotText(AppError):
+    """The CSV is neither UTF-8 nor Windows-1252 text (it holds control characters or undefined bytes)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("csv_not_text", {"path": path})
+
+
 class BoxFileNotReadable(AppError):
     """A file of boxes (COCO JSON, CVAT XML, a YOLO label) is too large, is not text or has not the format."""
 

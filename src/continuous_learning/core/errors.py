@@ -302,6 +302,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "file_not_found",
         "file_not_readable",
         "table_not_readable",
+        "csv_not_text",
         "column_missing",
         "csv_too_few_columns",
         "export_folder_not_empty",

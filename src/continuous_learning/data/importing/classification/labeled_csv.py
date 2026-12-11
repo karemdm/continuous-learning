@@ -1,7 +1,9 @@
 """Reading a labelled dataset from a CSV: one column with the file and one with the class.
 
-The file is UTF-8 with or without a byte order mark (Excel adds one); anything else is refused with a message
-that says to use UTF-8, so a name is never silently garbled. The delimiter is found from the header (``,``
+The file is UTF-8 with or without a byte order mark (Excel adds one). A file that is not valid UTF-8 is read
+as Windows-1252 (what Excel on a Portuguese Windows writes for "CSV (separado por vírgulas)") unless the text
+then has control characters, which means it is not text; that is refused with its own message, so a binary
+file is never read as names. The delimiter is found from the header (``,``
 ``;`` or a tab: the one that splits it into the most columns) unless the person names it. The header names
 are shown and the person picks the file column and the class column; ``guess_columns`` proposes them from the
 usual names in English and Portuguese (``file``, ``path``, ``arquivo``, ``caminho``... and ``class_name``,
@@ -17,6 +19,7 @@ Segmentation masks are not looked for in a CSV: every listed file is an image.
 """
 
 import csv
+import io
 import os
 import re
 import unicodedata
@@ -25,6 +28,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import (
     ColumnMissing,
+    CsvNotText,
     FileNotFound,
     FileNotReadable,
     TableNotReadable,
@@ -34,6 +38,7 @@ from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.data.media.image_records import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
+FALLBACK_ENCODING = "cp1252"  # what Excel writes on a Portuguese Windows
 DELIMITERS: tuple[str, ...] = (",", ";", "\t")
 # Usual names of the column with the file and of the column with the class, as ``column_key`` writes them
 FILE_COLUMNS: tuple[str, ...] = (
@@ -137,6 +142,35 @@ def check_csv(path: str) -> Path:
     return file.resolve()
 
 
+def read_text(path: Path) -> io.StringIO:
+    """Read a CSV as text: UTF-8 (with or without a BOM), else Windows-1252.
+
+    Args:
+        path: the file, as returned by ``check_csv``.
+
+    Returns:
+        The text, ready for ``readline`` and ``csv.reader``.
+
+    Raises:
+        TableNotReadable: if the file cannot be opened.
+        CsvNotText: if the bytes are neither UTF-8 nor Windows-1252 text (a control character shows binary).
+    """
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise TableNotReadable(str(path)) from error
+    try:
+        text = data.decode(ENCODING)
+    except UnicodeDecodeError:
+        try:
+            text = data.decode(FALLBACK_ENCODING)
+        except UnicodeDecodeError as error:
+            raise CsvNotText(str(path)) from error
+    if any(char < " " and char not in "\t\r\n" for char in text):
+        raise CsvNotText(str(path))
+    return io.StringIO(text, newline="")
+
+
 def detect_delimiter(line: str) -> str:
     """Find the delimiter of a header line: the one that splits it into the most columns.
 
@@ -210,13 +244,10 @@ def read_header(path: Path, delimiter: str | None = None) -> Header:
         The delimiter and the column names.
 
     Raises:
-        TableNotReadable: if the file is empty, has no header or is not UTF-8 text.
+        TableNotReadable: if the file is empty or has no header.
+        CsvNotText: if the file is not text.
     """
-    try:
-        with path.open(encoding=ENCODING, newline="") as handle:
-            line = handle.readline()
-    except (UnicodeDecodeError, OSError) as error:
-        raise TableNotReadable(str(path)) from error
+    line = read_text(path).readline()
     if not line.strip():
         raise TableNotReadable(str(path))
     used = delimiter or detect_delimiter(line)
@@ -270,7 +301,8 @@ def scan_csv(
         The scan, with the header and the columns used.
 
     Raises:
-        TableNotReadable: if the file is empty, has no header or is not UTF-8 text.
+        TableNotReadable: if the file is empty or has no header.
+        CsvNotText: if the file is not text.
         ColumnMissing: if a column named is not in the header (the error lists the columns it has).
         TooFewColumns: if no usual names are found and the header has fewer than two columns.
     """
@@ -291,7 +323,7 @@ def scan_csv(
     missing: list[str] = []
     rows = 0
     try:
-        with path.open(encoding=ENCODING, newline="") as handle:
+        with read_text(path) as handle:
             reader = csv.reader(handle, delimiter=header.delimiter)
             next(reader, None)
             for row in reader:
@@ -308,6 +340,6 @@ def scan_csv(
                 candidates.append(Candidate(target, target.name, str(target.parent)))
                 name = row[class_at].strip() if class_at < len(row) else ""
                 keys.append(name or None)
-    except (UnicodeDecodeError, OSError, csv.Error) as error:
+    except csv.Error as error:
         raise TableNotReadable(str(path)) from error
     return CsvScan(Scan(candidates, keys, 0, missing), header, file_name, class_name, rows, found)
