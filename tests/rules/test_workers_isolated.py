@@ -24,6 +24,7 @@ ALLOWED_THIRD_PARTY = {
     "open_clip",
     "safetensors",
     "transformers",
+    "umap",
 }
 
 

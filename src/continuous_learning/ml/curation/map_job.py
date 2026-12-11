@@ -1,0 +1,139 @@
+"""The map job: lay the embedded images of a project out in 2D and cluster them, once per change.
+
+PCA to 50 dimensions (``projection.py``) feeds the clusters (``clusters.py``) and, in a worker of the ML
+Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). If UMAP is not installed there,
+or the worker fails, the PCA layout is stored instead and the map says ``pca``. The result is written to
+``<project>/curation/map-<extractor_fp>.npz`` (``map_store.py``). At least ``MIN_POINTS`` embedded images are
+needed. The job runs in the light lane and follows one already active.
+"""
+
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.images import Images
+from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.core.runner import run_worker
+from continuous_learning.ml.curation.clusters import cluster
+from continuous_learning.ml.curation.map_store import MIN_POINTS, StoredMap, embedded_points, write_map
+from continuous_learning.ml.curation.projection import layout_2d, pca
+from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.paths import WORKERS_DIR
+
+MAP_JOB = "curation_map"
+WORKER = WORKERS_DIR / "curation_umap.py"
+FAMILY = "curation-umap"
+N_NEIGHBORS = 15
+MIN_DIST = 0.1
+
+
+def scale_to_box(xy: np.ndarray) -> np.ndarray:
+    """Centre coordinates and scale them into the box -1 to 1.
+
+    Args:
+        xy: ``(n, 2)``.
+
+    Returns:
+        float32 ``(n, 2)``.
+    """
+    centred = np.asarray(xy, dtype=np.float64) - np.asarray(xy, dtype=np.float64).mean(axis=0)
+    scale = float(np.abs(centred).max()) if centred.size else 0.0
+    return np.asarray(centred / scale if scale > 0 else centred, dtype=np.float32)
+
+
+def umap_spec(job_id: str, folder: Path) -> JsonObject:
+    """Write down what the UMAP worker needs.
+
+    Args:
+        job_id: the job id.
+        folder: the run folder (it holds ``vectors.npy`` and receives ``coords.npy``).
+
+    Returns:
+        The spec.
+    """
+    return {
+        "protocol": PROTOCOL_VERSION,
+        "job": job_id,
+        "op": "project",
+        "family": FAMILY,
+        "family_version": 1,
+        "worker": str(WORKER),
+        "device": "cpu",
+        "threads": 0,
+        "seed": 0,
+        "params": {"n_neighbors": N_NEIGHBORS, "min_dist": MIN_DIST},
+        "inputs": {"vectors": str(folder / "vectors.npy"), "coords": str(folder / "coords.npy")},
+    }
+
+
+def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobContext) -> JsonObject:
+    """Make the map of a project.
+
+    Args:
+        images: the image store.
+        devices: the device probe (it gives the ML Python).
+        project_id: the project.
+        context: the job context.
+
+    Returns:
+        ``status`` (``done``, ``cancelled``, ``not_embedded`` or ``too_few``), and for a map ``method``
+        (``umap`` or ``pca``), ``fallback`` (why UMAP was not used, or None), ``count`` and ``clusters``.
+    """
+    points = embedded_points(images, project_id)
+    if points is None:
+        return {"status": "not_embedded"}
+    if len(points.ids) < MIN_POINTS:
+        return {"status": "too_few", "count": len(points.ids)}
+    reduced = pca(points.vectors)
+    clusters = cluster(reduced)
+    xy, method, fallback = layout_2d(reduced), "pca", None
+    folder = run_dir(images.projects.workspace.root, context.job_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    np.save(folder / "vectors.npy", reduced, allow_pickle=False)
+    try:
+        outcome = run_worker(devices.python, umap_spec(context.job_id, folder), folder, context)
+        if outcome.cancelled:
+            return {"status": "cancelled"}
+        xy, method = scale_to_box(np.load(folder / "coords.npy", allow_pickle=False)), "umap"
+    except (AppError, OSError, ValueError) as error:
+        fallback = getattr(error, "code", type(error).__name__)  # UMAP missing or failed: keep the PCA layout
+    write_map(
+        images.projects.path_of(project_id),
+        points.extractor_fp,
+        StoredMap(points.key, points.ids, xy, clusters, method),
+    )
+    return {
+        "status": "done",
+        "method": method,
+        "fallback": fallback,
+        "count": len(points.ids),
+        "clusters": int(clusters.max()) + 1,
+    }
+
+
+def submit_map(scheduler: Scheduler, images: Images, devices: DeviceProbe, project_id: str) -> Job:
+    """Queue the map job, or follow the one that is already waiting or running.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        devices: the device probe.
+        project_id: the project.
+
+    Returns:
+        The job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+    """
+    images.projects.get(project_id)
+    twin = scheduler.find_active(MAP_JOB, project_id, {})
+    if twin is not None:
+        return twin
+    run = partial(run_map, images, devices, project_id)
+    return scheduler.submit(MAP_JOB, run, project_id, {}, lane=LIGHT)

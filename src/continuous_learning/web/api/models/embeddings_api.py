@@ -175,7 +175,7 @@ def embeddings(
     extractor = choose_extractor(components.get(component), variant, resolved, size)
     root = images.projects.workspace.root
     store = EmbeddingStore(root, extractor.fingerprint)
-    ids = list(images.load(project_id))
+    ids = list(images.active(project_id))
     missing = len(store.missing(ids))
     weights = extractor.variant.weights
     found_groups = load_groups(images.projects.path_of(project_id))

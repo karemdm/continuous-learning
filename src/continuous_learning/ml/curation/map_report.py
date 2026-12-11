@@ -1,0 +1,163 @@
+"""The similarity map as the interface reads it: points, clusters and roles, in the scope asked.
+
+The coordinates and clusters come from the stored map when it is up to date (``map_store.py``). Otherwise the
+answer is the instant PCA layout of the same embeddings, with its clusters, and says so (``fresh`` false,
+``method`` ``pca``); the clusters of that layout are remembered in memory per set of images, so asking again
+costs nothing. The scope is a filter over the same coordinates: all images, or the images of one task. The
+class of an image kept to measure is never given (the measure stays blind).
+"""
+
+import threading
+from collections import OrderedDict
+from collections.abc import Sequence
+
+import numpy as np
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.curation.clusters import cluster
+from continuous_learning.ml.curation.duplicates import members_of
+from continuous_learning.ml.curation.map_store import MIN_POINTS, Points, embedded_points, read_map
+from continuous_learning.ml.curation.projection import layout_2d, pca
+from continuous_learning.projects.project_models import require_type
+from continuous_learning.projects.tasks import Tasks
+
+NOT_EMBEDDED = "not_embedded"
+TOO_FEW = "too_few"
+KEPT = 8  # layouts kept in memory
+
+_GUARD = threading.Lock()
+_LAYOUTS: "OrderedDict[str, tuple[np.ndarray, np.ndarray]]" = OrderedDict()
+
+
+def instant_layout(points: Points) -> tuple[np.ndarray, np.ndarray]:
+    """Lay the points out with PCA and cluster them, remembering the answer for the same images.
+
+    Args:
+        points: the embedded images.
+
+    Returns:
+        The 2D coordinates and the cluster of each point.
+    """
+    with _GUARD:
+        kept = _LAYOUTS.get(points.key)
+        if kept is not None:
+            _LAYOUTS.move_to_end(points.key)
+            return kept
+    reduced = pca(points.vectors)
+    made = (layout_2d(reduced), cluster(reduced))
+    with _GUARD:
+        _LAYOUTS[points.key] = made
+        while len(_LAYOUTS) > KEPT:
+            _LAYOUTS.popitem(last=False)
+    return made
+
+
+def cluster_summaries(
+    clusters: Sequence[int], labels: Sequence[str | None], names: dict[str, str]
+) -> list[JsonObject]:
+    """Describe each cluster by its size and its dominant class.
+
+    Args:
+        clusters: the cluster of each point.
+        labels: the class id of each point (None for no class known).
+        names: the class names by id.
+
+    Returns:
+        One entry per cluster: ``id``, ``size``, ``class`` (name of the dominant class, or None) and ``share``
+        (the part of the labelled images of the cluster that have it).
+    """
+    found: dict[int, list[str | None]] = {}
+    for number, label in zip(clusters, labels, strict=True):
+        found.setdefault(int(number), []).append(label)
+    out: list[JsonObject] = []
+    for number in sorted(found):
+        known = [item for item in found[number] if item is not None]
+        top = max(set(known), key=known.count) if known else None
+        out.append(
+            {
+                "id": number,
+                "size": len(found[number]),
+                "class": None if top is None else names.get(top, top),
+                "share": round(known.count(top) / len(known), 3) if top is not None else None,
+            }
+        )
+    return out
+
+
+def build_map(
+    images: Images,
+    labels: Labels,
+    tasks: Tasks,
+    project_id: str,
+    annotation_type: str,
+    task: int | None = None,
+) -> JsonObject:
+    """Give the points of the similarity map of a project in a scope.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        tasks: the task store.
+        project_id: the project.
+        annotation_type: the annotation type whose labels give the roles and classes.
+        task: only the images of this task, or None for all.
+
+    Returns:
+        ``ready``, ``reason`` (``not_embedded`` or ``too_few``), ``method`` (``umap`` or ``pca``), ``fresh``
+        (the map is made for the images embedded now), ``count`` and, in columns of equal length, ``ids``,
+        ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure`` or ``unlabeled``), ``label`` (class id of
+        a taught image), ``task`` and ``group`` (the duplicate group of an image that has copies); then
+        ``clusters`` (see ``cluster_summaries``).
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TaskNotFound: if ``task`` is not a task of the project.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    scope = None if task is None else set(tasks.get(project_id, task).images)
+    answer: JsonObject = {"ready": False, "reason": None, "method": None, "fresh": False, "count": 0}
+    points = embedded_points(images, project_id)
+    if points is None or len(points.ids) < MIN_POINTS:
+        answer["reason"] = NOT_EMBEDDED if points is None else TOO_FEW
+        return answer
+    stored = read_map(images.projects.path_of(project_id), points.extractor_fp)
+    fresh = stored is not None and stored.key == points.key
+    if stored is not None and fresh:
+        ids, xy, clusters, method = stored.ids, stored.xy, stored.cluster, stored.method
+    else:
+        xy, clusters = instant_layout(points)
+        ids, method = points.ids, "pca"
+    keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
+    measure = labels.reference_ids(project_id, annotation_type)
+    _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
+    taught = {item.id: entry.class_id for item, entry in page if entry and entry.class_id}
+    groups = load_groups(images.projects.path_of(project_id))
+    by_image = {} if groups is None else groups.by_image
+    copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}
+    member = tasks.membership(project_id)
+    chosen = [ids[row] for row in keep]
+    role = ["measure" if item in measure else "taught" if item in taught else "unlabeled" for item in chosen]
+    label = [taught.get(item) if item not in measure else None for item in chosen]
+    names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    picked = [int(clusters[row]) for row in keep]
+    answer.update(
+        ready=True,
+        method=method,
+        fresh=fresh,
+        count=len(chosen),
+        ids=chosen,
+        x=[round(float(xy[row, 0]), 4) for row in keep],
+        y=[round(float(xy[row, 1]), 4) for row in keep],
+        cluster=picked,
+        role=role,
+        label=label,
+        task=[member.get(item) for item in chosen],
+        group=[by_image[item] if item in copies else None for item in chosen],
+        clusters=cluster_summaries(picked, label, names),
+    )
+    return answer

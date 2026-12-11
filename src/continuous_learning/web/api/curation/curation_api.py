@@ -1,11 +1,13 @@
 """Routes of Curation: what the app finds about the images of a project (read only, but for the health job).
 
-``POST /api/projects/{id}/curation/health`` queues the health job (one decode per image, once) and ``GET``
-reads what it found (unreadable, missing or changed files, tiny, odd shape, flat, dark, bright and blurry
-images) at thresholds the caller moves. ``GET /api/projects/{id}/curation/picks`` picks diverse images to
-label next (farthest-first on the stored embeddings; it works with no model).
-``GET /api/projects/{id}/curation/label-check`` lists the labelled images whose class disagrees with a
-confident prediction from the embeddings (classification and anomaly).
+``POST /api/projects/{id}/curation/map`` queues the map job and ``GET`` gives the points of the similarity
+map (UMAP when installed, else PCA) in a scope: all images or one task. ``POST
+/api/projects/{id}/curation/health`` queues the health job (one decode per image, once) and ``GET`` reads what
+it found (unreadable, missing or changed files, tiny, odd shape, flat, dark, bright and blurry images) at
+thresholds the caller moves. ``GET /api/projects/{id}/curation/picks`` picks diverse images to label next
+(farthest-first on the stored embeddings; it works with no model). ``GET
+/api/projects/{id}/curation/label-check`` lists the labelled images whose class disagrees with a confident
+prediction from the embeddings (classification and anomaly).
 
 ``GET /api/projects/{id}/curation/findings`` gives the duplicate groups, the similar groups and the leaks (a
 duplicate group that holds an image taught and an image kept to measure). The embeddings are grouped by the
@@ -22,10 +24,12 @@ from continuous_learning.ml.curation.health import Thresholds
 from continuous_learning.ml.curation.health_job import submit_health
 from continuous_learning.ml.curation.health_report import build_health
 from continuous_learning.ml.curation.label_report import build_label_check
+from continuous_learning.ml.curation.map_job import submit_map
+from continuous_learning.ml.curation.map_report import build_map
 from continuous_learning.ml.curation.picks_report import build_picks
 from continuous_learning.ml.curation.report import build_report
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.deps import DevicesDep, ImagesDep, LabelsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import ACCEPTED
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -55,6 +59,50 @@ def curation_label_check(
     """
     project = images.projects.get(project_id)
     return build_label_check(images, labels, tasks, project_id, annotation_type or default_type(project))
+
+
+@router.post("/projects/{project_id}/curation/map", status_code=ACCEPTED)
+def start_map(project_id: str, images: ImagesDep, scheduler: SchedulerDep, devices: DevicesDep) -> JobOut:
+    """Queue the map job: PCA, clusters and UMAP (PCA alone when UMAP is not installed), once per change.
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        scheduler: the job queue.
+        devices: the device probe (it gives the ML Python).
+
+    Returns:
+        The job (202); poll ``/api/jobs/{id}``. 404 ``project_not_found``.
+    """
+    return job_out(submit_map(scheduler, images, devices, project_id))
+
+
+@router.get("/projects/{project_id}/curation/map")
+def curation_map(
+    project_id: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    annotation_type: Annotated[str | None, Query(alias="type")] = None,
+) -> JsonObject:
+    """Give the points of the similarity map in a scope (all images, or one task).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        labels: the label store.
+        tasks: the task store.
+        task: only the images of this task (all when not given).
+        annotation_type: the annotation type (the default type of the project when not given).
+
+    Returns:
+        ``ready``, ``reason``, ``method``, ``fresh``, ``count`` and the columns and ``clusters`` (see
+        ``ml/curation/map_report.py``); 404 ``project_not_found``, ``type_not_found`` or ``task_not_found``.
+    """
+    project = images.projects.get(project_id)
+    kind = annotation_type or default_type(project)
+    return build_map(images, labels, tasks, project_id, kind, task)
 
 
 @router.post("/projects/{project_id}/curation/health", status_code=ACCEPTED)

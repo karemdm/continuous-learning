@@ -23,7 +23,13 @@ from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.protocol import Message
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.curation.findings import read_findings
-from continuous_learning.ml.embeddings.embed import SegmentSink, build_spec, choose_extractor, submit_embed
+from continuous_learning.ml.embeddings.embed import (
+    SegmentSink,
+    build_spec,
+    choose_extractor,
+    project_inputs,
+    submit_embed,
+)
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.projects.projects import Projects
@@ -193,3 +199,12 @@ def test_the_sink_refuses_segments_outside_the_run_folder_or_damaged(tmp_path):
     with pytest.raises(WorkerProtocol):
         sink(Message("segment", "j", "t", {"path": "s.npy", "ids_path": "s.json", "count": 1}))
     assert sink.committed == 0
+
+
+def test_the_embed_job_leaves_excluded_images_out(stack, tmp_path, make_image):
+    images, project = stack[1], stack[4]
+    add_images(images, project, tmp_path / "src", make_image, 2)
+    first = next(iter(images.load(project)))
+    images.exclusions.exclude(project, [first])
+    assert first not in [item["id"] for item in project_inputs(images, project)]
+    assert len(project_inputs(images, project)) == 1
