@@ -48,6 +48,20 @@ export function curveSeries(points) {
 }
 
 /**
+ * Give a round step for the ticks of an axis: the smallest of 1, 2 or 5 times a power of ten that is at least the
+ * step asked for, and never below one example.
+ * @param {number} wanted - the step that would give the number of ticks wanted.
+ * @returns {number} the step, a whole number.
+ */
+export function roundStep(wanted) {
+  if (!(wanted > 1)) {
+    return 1;
+  }
+  const power = 10 ** Math.floor(Math.log10(wanted));
+  return [1, 2, 5, 10].map((factor) => factor * power).find((step) => step >= wanted - 1e-9);
+}
+
+/**
  * Work out where the points, the bands and the ticks of the curve go.
  * @param {Array<{number: number, family?: string, x: number, value: number, low: number, high: number}>} points - the
  *   versions, by examples per class.
@@ -61,10 +75,13 @@ export function curveLayout(points, box = BOX) {
   const series = curveSeries(points);
   const order = new Map(series.map((item) => [item.family, item.index]));
   const xs = points.map((point) => point.x);
-  // whole examples per class on the axis, with half a step of room on each side so no point sits on the edge (and
-  // at least two steps, so a single number of examples is not drawn on a line of zero width)
-  const low = Math.max(0, Math.floor(Math.min(...xs, Infinity) - 0.5));
-  const high = Math.max(low + 2, Math.ceil(Math.max(...xs, -Infinity) + 0.5));
+  // whole examples per class on the axis, with half a step of room on each side so no point sits on the edge. With
+  // one number of examples only (one version, or versions that learned from as many) the axis runs from 0 to twice
+  // that number, so the point sits in the middle at its true place and the ticks are round (0, 50, 100... for 120),
+  // not one example either side of it
+  const single = new Set(xs).size === 1;
+  const low = single ? 0 : Math.max(0, Math.floor(Math.min(...xs, Infinity) - 0.5));
+  const high = single ? Math.max(2, 2 * xs[0]) : Math.max(low + 2, Math.ceil(Math.max(...xs, -Infinity) + 0.5));
   const span = high - low;
   const width = box.width - box.left - box.right;
   const height = box.height - box.top - box.bottom;
@@ -87,8 +104,8 @@ export function curveLayout(points, box = BOX) {
     const lower = [...own].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
     return { ...item, points: own, line: own.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" "), band: own.length > 1 ? [...upper, ...lower].join(" ") : "" };
   });
-  // whole numbers of examples, about six of them along the axis
-  const step = Math.max(1, Math.ceil(span / X_TICKS));
+  // whole, round numbers of examples (1, 2 or 5 times a power of ten), about six of them along the axis
+  const step = roundStep(span / X_TICKS);
   const xTicks = [];
   for (let value = Math.ceil(low / step) * step; value <= high; value += step) {
     xTicks.push({ x: x(value), value });

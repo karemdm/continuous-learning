@@ -14,7 +14,7 @@ import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { drawMaskMeasure } from "../components/evaluate-masks.js";
 import { ANOMALY_CURVE, BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
-import { drawMeasure, drawReferenceSet } from "../components/evaluate-measure.js";
+import { drawMeasure, drawReferenceSet, evaluateNext } from "../components/evaluate-measure.js";
 import { reserveHref } from "../components/reserve-link.js";
 import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
 import { versionName } from "../components/version-card.js";
@@ -27,7 +27,7 @@ import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
 import { curvePoints, isUnscored, measureStatus } from "../shell/measure.js";
-import { projectHref } from "../shell/routes.js";
+import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
 /** The least reference images a class needs to be measured (the same floor as the server's). */
@@ -86,6 +86,34 @@ function drawNoVersions(project) {
 }
 
 /**
+ * Draw the next-step band at the end of Evaluate.
+ * @param {Object} project - the project.
+ * @param {Object} card - the version shown.
+ * @param {number|null} current - the current version.
+ * @param {Array<Object>} cards - every version.
+ * @returns {HTMLElement} the band.
+ */
+function drawNext(project, card, current, cards) {
+  const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
+  // a measure with images but nothing to score would not get better with more images kept to measure
+  const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
+  const step = evaluateNext({ status, shown: card.number, current, measured });
+  // the sentence, the address and the button of each step
+  const target = {
+    reserve: ["ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
+    current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
+    label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.evaluate.next.open_label"],
+    compare: ["ui.evaluate.next.compare", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
+  }[step];
+  return el(
+    "section",
+    { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.next.title") }), el("p", { text: t(target[0], { model: card.number }) })),
+    el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
+  );
+}
+
+/**
  * Mount the sections.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -120,12 +148,14 @@ function mountEvaluate(root, project, data, signal) {
   const errorsHost = el("div", { class: "errors-host" });
   const errorsButton = el("button", { type: "button", class: "btn btn-ghost btn-sm", hidden: true }, icon("eye"), el("span", { text: t("ui.evaluate.errors.see") }));
   const dataHref = reserveHref();
+  const nextHost = el("div", { class: "evaluate-next-host" });
 
   /**
    * Draw the measure of the version picked.
    */
   function paintMeasure() {
     const card = cards.find((item) => item.number === shown);
+    nextHost.replaceChildren(...(card ? [drawNext(project, card, data.current, cards)] : []));
     if (!card) {
       subtitle.textContent = "";
       measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
@@ -177,7 +207,7 @@ function mountEvaluate(root, project, data, signal) {
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), measure);
   const points = shapes ? [] : curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, ...(shapes ? [] : [curveSection]));
+  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, ...(shapes ? [] : [curveSection]), nextHost);
   paintMeasure();
 }
 

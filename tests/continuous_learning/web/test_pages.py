@@ -2698,6 +2698,45 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
 
 
 @needs_node
+def test_the_curve_of_one_version_runs_from_zero_with_round_ticks():
+    # issue #1154: one version at 120 examples per class had the ticks 119, 120 and 121
+    box = "{width: 560, height: 220, left: 40, right: 16, top: 12, bottom: 30}"
+    expression = (
+        f"[curveLayout([{{number: 1, x: 120, value: 1, low: 0.92, high: 1}}], {box}),"
+        " [0.3, 1, 1.83, 7, 20, 40, 41].map(roundStep)]"
+    )
+    layout, steps = node_json(("components", "learning-curve.js"), "curveLayout, roundStep", expression)
+    assert [tick["value"] for tick in layout["xTicks"]] == [0, 50, 100, 150, 200]
+    assert layout["points"][0]["px"] == 40 + (560 - 40 - 16) / 2  # 120 sits in the middle of 0 to 240
+    assert steps == [1, 1, 2, 10, 20, 50, 50]
+
+
+@needs_node
+def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_step():
+    # issue #1154: "1,00 delas estão certas" read a share as a count, and the page ended with no next step
+    expression = (
+        "[likelyParams({n: 58, share: 0.97, accuracy: 1}, 2),"
+        " likelyParams({n: 200, share: 0.5, accuracy: 0.995}, 0),"
+        " [['not_enough_data', 1, 1, 0], ['none', 1, 1, 0], ['measured', 2, 1, 2], ['measured', 1, null, 1],"
+        " ['unscored', 1, 1, 1], ['measured', 1, 1, 1], ['measured', 2, 2, 2]]"
+        ".map(([status, shown, current, measured]) => evaluateNext({status, shown, current, measured}))]"
+    )
+    perfect, almost, steps = node_json(
+        ("components", "evaluate-measure.js"), "evaluateNext, likelyParams", expression
+    )
+    assert perfect == {"n": "58", "share": "97%", "right": "58", "accuracy": "100%", "dont": "2"}
+    assert (almost["right"], almost["accuracy"]) == ("199", "99%")  # rounded down: never 100% with a mistake
+    assert steps == ["reserve", "reserve", "current", "current", "label", "label", "compare"]
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        likely = texts["ui.evaluate.measure.likely"]
+        assert "{right}" in likely and "{accuracy}" in likely
+        assert not texts["ui.evaluate.curve.axis"].startswith("x:")
+    evaluate = read_static("js", "pages", "evaluate.js")
+    assert "nextHost" in evaluate and "drawNext(project, card, data.current, cards)" in evaluate
+
+
+@needs_node
 def test_the_curve_of_two_close_versions_has_whole_examples_and_points_inside_the_plot():
     points = (
         "[{number: 1, family: 'dino', familyName: 'DINOv2', x: 10.8, value: 0.7, low: 0.6, high: 0.8},"  # noqa: E501 (JavaScript)
