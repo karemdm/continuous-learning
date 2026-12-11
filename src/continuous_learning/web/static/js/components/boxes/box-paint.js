@@ -37,7 +37,7 @@ export function paintButtons(s) {
   const count = s.editor.boxes().length;
   const moreButton = s.moreMenu.querySelector("button");
   moreButton.disabled = count === 0;
-  moreButton.title = s.say("ui.boxes.more");
+  moreButton.title = s.say(count === 0 ? "ui.boxes.more_empty" : "ui.boxes.more");  // says why it is off
   moreButton.setAttribute("aria-label", s.say("ui.boxes.more"));
   s.moreMenu.querySelector(".menu-list").setAttribute("aria-label", s.say("ui.boxes.more"));
   s.moreMenu.querySelector(".menu-item span").textContent = s.say("ui.boxes.delete_all", { count: formatNumber(count) });

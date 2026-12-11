@@ -671,7 +671,7 @@ def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
 
 def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
     css = read_label_css()
-    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* 768 to 1399")]
+    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* a bottom bar narrower")]
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
@@ -3607,6 +3607,23 @@ def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_languag
     assert not en["ui.label.undo.done"].startswith("Undone")
 
 
+def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
+    """The More actions button of the bottom bar is off with no box or shape: its tooltip says why (#1288)."""
+    box = read_box_screen()
+    assert "moreButton.disabled = count === 0;" in box
+    assert 'moreButton.title = s.say(count === 0 ? "ui.boxes.more_empty" : "ui.boxes.more");' in box
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert texts["ui.boxes.more_empty"].startswith(texts["ui.boxes.more"])
+        assert texts["ui.shapes.more_empty"].startswith(texts["ui.boxes.more"])
+    assert (
+        "box"
+        in json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))[
+            "ui.boxes.more_empty"
+        ]
+    )
+
+
 def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothing_to_undo():
     """After Ctrl+Enter the next image has an empty history: Ctrl+Z and Undo used to do nothing (#886)."""
     screen = read_box_screen()
@@ -3618,15 +3635,16 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
 
 def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
     css = read_label_css()
-    # 768 to 1399 px: the secondary buttons show their icon only, Mark complete keeps its text
-    assert "@media (min-width: 768px) and (max-width: 1399px) {" in css
+    # a bar under 900 px (narrow window, wide side column): icon-only buttons, Mark complete keeps its text
+    assert "@container (max-width: 899px) {" in css
     hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
     assert hidden_span in css
     # under 768 px the phone rule still hides the text of the secondary buttons (three widths covered)
     assert "@media (max-width: 767px) {" in css
     assert css.count(hidden_span) == 2
-    # one row from 768 px, and the short word on Mark complete when the bar is narrow
-    assert ".label-toolbar { flex-wrap: nowrap; }" in css
+    # one row while it fits, a wrap instead of a cut button, the short word on Mark complete in a narrow bar
+    assert ".label-toolbar { flex-wrap: nowrap; }" not in css
+    assert ".label-toolbar > .label-complete { margin-inline-start: auto; }" in css
     assert "@container (max-width: 760px)" in css and ".label-short" in css
     page = client.get("/").text
     # the icon-only buttons keep a title
