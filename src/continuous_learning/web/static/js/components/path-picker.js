@@ -166,6 +166,7 @@ function entryRow(s, entry) {
 function choose(s, path) {
   s.input.value = path;
   s.input.dispatchEvent(new Event("input", { bubbles: true }));
+  s.input.dispatchEvent(new Event("change", { bubbles: true }));
   close(s);
   s.input.focus();
 }

@@ -190,7 +190,7 @@ function followJob(s, job) {
 export function startImport(s, kind) {
   const { project, tasks } = s;
   if (kind === "folder") {
-    folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project));
+    folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project), () => startImport(s, "labeled"));
   } else if (kind === "labeled") {
     (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, (job) => followJob(s, job), null, tasks);
   } else {

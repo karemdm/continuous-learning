@@ -1,0 +1,1 @@
+- The Data empty state and the "Import a folder" dialog point to "Import a labelled dataset" when the folders look like one folder per class, and the Evaluate empty state explains that it needs images kept to measure and how to get them.

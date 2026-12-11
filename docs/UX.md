@@ -275,7 +275,7 @@ in the report), and **Import a folder**, a dialog with one path field. The dialo
 computer where the app runs and nothing is uploaded, and its help says how to copy a folder's full path (Copy as
 path in Windows Explorer, Option + right-click > Copy as Pathname on a Mac, the address bar of a Linux file manager;
 the field also has a **Browse** button, described below); a path the server refuses is written under the field and the
-dialog stays open. Under the field a checkbox, **Keep mask images with their photos** (on by default, remembered), keeps a PNG,
+dialog stays open. When the folder in the field has two or more subfolders, a hint under it says that, if each subfolder is a class, **Import a labelled dataset** reads the class of each image from its folder name (this import brings the images without labels) and offers a button that opens that dialog; the hint is shown after the path is typed or picked and never blocks the import. Under the field a checkbox, **Keep mask images with their photos** (on by default, remembered), keeps a PNG,
 TIFF or BMP that is the mask of a photo next to it (same name, `_mask`, `_gt`, `_label` or `_segmentation` ending, `masks` and `images`
 folders, or a `ground_truth` tree that repeats the folders of the images as in MVTec AD; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says it in one plain
 sentence (when in doubt the file is imported as an image). The checkbox (here, in the labeled import and in the class folders export) shows only when the project has a Segmentation or Anomaly type; a project of classes or boxes alone is not asked about masks. For files chosen or dropped, the dialog before the upload asks it only when one of the files may be a mask (a PNG, TIFF or BMP that shares its name, or its name without a `_mask`-like ending, with another file); photos alone get only the task fields. With no images the page is one large dashed drop zone with the three buttons (one **Add images** menu on phones); once there are images
@@ -441,7 +441,7 @@ label one after another." A name already in use or a size that is not a whole nu
 - **Search by file name** next to the selects: the grid shows the images whose file name contains the text, ignoring case,
   a moment after the typing stops (Enter applies it at once, Esc clears it). It composes with the task, job, segment and class
   filters and counts as one filter in "Filters (n)". When nothing matches, the empty state names the text and offers **Clear the search**.
-- **Import**: one menu in the header; the empty state has the three buttons from 900 px up and one **Add images** menu below that.
+- **Import**: one menu in the header; the empty state has the three buttons from 900 px up and one **Add images** menu below that. The empty state also says, in one line, that images already sorted into one folder per class belong in **Import a labelled dataset**, which reads each class from the folder name.
 - A big upload is sent in batches into one task (first batch opens it, the others add to it, the last closes it); a
   cancelled or failed upload closes the task it opened, with the images that arrived.
 
@@ -1275,7 +1275,7 @@ Three levels plus one state, each with icon, word and position:
 **Evaluate** (`#/p/<id>/evaluate`) has three sections, one under the other. **Kept to measure**: how many images kept to measure
 the models are measured on and how many per class, with a bar for each class and a note for the classes below the floor
 of 10; where the person labeled images kept to measure, how often the labels agree with the dataset's. With no reference
-image it says so and links to Data. **Measure**: the version shown (the current one, or the newest while none is current;
+image it says so ("No images kept to measure yet"), explains in one more line the two ways to get them (import a labelled dataset and keep part or all of it to measure; or, when images already have labels, **Keep some to measure**) and links to Data. **Measure**: the version shown (the current one, or the newest while none is current;
 a list picks any other) with macro-F1, accuracy and balanced accuracy, each with its interval and n, the share of
 answers that are Likely and how many of them are right, the recall of each class with its interval and n, and the
 confusion matrix (the reference class in the rows, the answer in the columns; **Images** or **Share of the row**). The

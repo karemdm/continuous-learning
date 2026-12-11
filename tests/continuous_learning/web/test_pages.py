@@ -4583,7 +4583,7 @@ def test_the_mask_option_follows_the_types_of_the_project_not_the_one_on_view():
     assert "ids.some((id) => SHAPE_TYPES.has(id) || id === ANOMALY)" in types
     library = read_data_page()
     assert "masks: offersMasks(s.project)" in library
-    assert "folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project))" in library
+    assert "folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project)," in library
 
 
 def test_files_with_no_possible_mask_are_not_asked_about_masks_and_the_option_speaks_plainly():
@@ -6291,3 +6291,22 @@ def test_the_overview_labels_title_sits_above_its_card_like_classes():
     assert 'class="section labels-card"' not in (STATIC_DIR.parent / "templates" / "index.html").read_text(
         encoding="utf-8"
     )
+
+
+def test_empty_states_and_folder_dialog_point_to_the_labeled_import_and_the_reference():
+    # issue #1295
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'data-i18n="ui.data.empty.labeled"' in page
+    hint = read_static("js", "components", "folder-hint.js")
+    assert "/api/browse?" in hint and "MIN_SUBFOLDERS = 2" in hint and "ui.data.folder.labeled_hint" in hint
+    dialog = read_static("js", "components", "folder-dialog.js")
+    assert "createFolderHint(" in dialog and "openLabeled" in dialog
+    assert 'startImport(s, "labeled")' in read_static("js", "components", "data", "data-import.js")
+    assert "ui.evaluate.empty.ways" in read_static("js", "pages", "evaluate.js")
+    for key in (
+        "ui.data.empty.labeled",
+        "ui.data.folder.labeled_hint",
+        "ui.data.folder.labeled_go",
+        "ui.evaluate.empty.ways",
+    ):
+        assert key in texts("en") and key in texts("pt"), key
