@@ -149,7 +149,7 @@
         "type": "number",
         "minimum": 1e-06,
         "maximum": 0.01,
-        "default": 0.0002,
+        "default": 0.0008,
         "x-label": {
           "pt": "Taxa de aprendizado",
           "en": "Learning rate"
