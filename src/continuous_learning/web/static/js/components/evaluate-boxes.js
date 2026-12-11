@@ -15,6 +15,7 @@ import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
 import { classChip } from "./class-chip.js";
 import { classOf } from "./evaluate-measure.js";
+import { similarNote } from "./version-card.js";
 
 /** The size of the interval bar of a tile. */
 const BAR = { width: 96, height: 8 };
@@ -230,5 +231,5 @@ export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = 
   const tiles = drawTiles(measure, classes, dataHref);
   const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
   const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors)), drawCurve(measure));
-  return el("div", { class: "eval-measure" }, drawSource(measure), changed, tiles, threshold, body);
+  return el("div", { class: "eval-measure" }, drawSource(measure), changed, similarNote(measure), tiles, threshold, body);
 }

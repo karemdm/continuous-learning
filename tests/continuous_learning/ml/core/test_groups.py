@@ -2,7 +2,15 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.ml.core.groups import GROUPS_FILE, load_groups, near_duplicate_groups, save_groups
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.ml.core.groups import (
+    GROUPS_FILE,
+    kept_apart,
+    load_groups,
+    near_duplicate_groups,
+    near_examples,
+    save_groups,
+)
 
 
 def rows(*angles):
@@ -61,3 +69,27 @@ def test_a_damaged_file_is_reported(tmp_path):
     (tmp_path / GROUPS_FILE).write_text('{"format_version": 1, "groups": []}', encoding="utf-8")
     with pytest.raises(DamagedFile):
         load_groups(tmp_path)
+
+
+def test_an_image_kept_to_measure_in_the_group_of_an_example_is_near_it():
+    by_image = {"e1": "e1", "r1": "e1", "r2": "r2", "e2": "e2", "r3": "e2", "r4": "e2"}
+    # r1 shares the group of e1 and r3, r4 that of e2; r2 is alone; r5 has no group (not embedded)
+    assert near_examples(["r1", "r2", "r3", "r4", "r5"], ["e1", "e2", "gone"], by_image) == {"r1", "r3", "r4"}
+    assert near_examples(["r1", "r3"], [], by_image) == set()
+    assert near_examples(["r1", "r3"], ["e1"], {}) == set()  # no groups yet: nothing is near
+
+
+def test_kept_apart_leaves_out_only_the_images_kept_to_measure_and_counts_them():
+    entries = {
+        "e1": LabelEntry("e1", 1, "a", "human"),
+        "r1": LabelEntry("r1", 0, None, None, reference="a"),
+        "r2": LabelEntry("r2", 0, None, None, reference="b"),
+        "seen": LabelEntry("seen", 1, "a", "human", reference="a", seen=True),
+        "free": None,
+        "u1": LabelEntry("u1", 0, None, None),
+    }
+    by_image = {"e1": "e1", "r1": "e1", "seen": "e1", "free": "e1", "u1": "e1", "r2": "r2"}
+    kept, left_out = kept_apart(entries, ["e1"], by_image)
+    # r1 is left out; the example, the image a person labelled and the unlabelled ones stay for other uses
+    assert left_out == 1 and list(kept) == ["e1", "r2", "seen", "free", "u1"]
+    assert kept_apart(entries, [], by_image) == (entries, 0)

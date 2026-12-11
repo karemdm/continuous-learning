@@ -69,7 +69,8 @@ from continuous_learning.ml.measure.measure import (
 IOU = 0.5
 DISCORDANT_FLOOR = 6  # reference boxes found by one version only, needed for a verdict that is not "no clear"
 APPROXIMATE_BELOW = 30  # fewer images or groups than this: the percentile bootstrap is optimistic
-METHOD = 1  # changes when the numbers of a comparison change (the cache key holds it)
+# changes when the numbers of a comparison change (the cache key holds it); 2: near-copies of examples out
+METHOD = 2
 
 Found = set[tuple[int, str, int]]
 

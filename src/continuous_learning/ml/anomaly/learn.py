@@ -88,7 +88,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
-from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.groups import kept_apart, load_groups
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.finetune_choice import worker_spec
 from continuous_learning.ml.detection.finetune_data import items_of, open_entries
@@ -441,10 +441,12 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
         [scores[image_id] for image_id in run.to_predict],
     )
     run.threshold = run.levels.threshold.value
-    run.measured_ids = kept_ids(entries, run.todo, scores)
+    kept, left_out = kept_apart(entries, run.support, run.near)  # nearly the same as an example: not measured
+    run.measured_ids = kept_ids(kept, run.todo, scores)
     folders = {i: run.records[i].group for i in run.measured_ids if i in run.records}
     parts = part_groups(run.measured_ids, folders, run.near, run.left_out == BY_PART)
-    run.measured = measure_kept(entries, run.measured_ids, scores, run.normal, parts, run.threshold)
+    run.measured = measure_kept(kept, run.measured_ids, scores, run.normal, parts, run.threshold)
+    run.measured["similar_to_example"] = left_out
 
 
 def make_guesses(run: AnomalyRun) -> None:

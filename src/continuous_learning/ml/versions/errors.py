@@ -18,7 +18,7 @@ from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint
 from continuous_learning.ml.detection.box_matching import ImageBoxes
 from continuous_learning.ml.measure.compare_boxes import saved_threshold
-from continuous_learning.ml.versions.models import version_card
+from continuous_learning.ml.versions.models import read_support, version_card
 from continuous_learning.ml.versions.versions import read_answers, record_reference_look
 
 
@@ -44,8 +44,9 @@ def read_view(
     if answers is None:
         raise ErrorsNotAvailable(number)
     found = load_groups(project_dir)
+    examples = read_support(project_dir, number) or []
     return detect_measure.reference_boxes(
-        labels, project_id, annotation_type, answers, {} if found is None else found.by_image
+        labels, project_id, annotation_type, answers, {} if found is None else found.by_image, examples
     )
 
 

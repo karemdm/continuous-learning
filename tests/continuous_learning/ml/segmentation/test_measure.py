@@ -3,6 +3,7 @@ import pytest
 from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION, WAIT, SegmentKit
 
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.segmentation.measure import (
     Reading,
@@ -53,6 +54,18 @@ def test_a_training_of_objects_measures_the_reference_and_keeps_the_worst_images
     assert read_matches(kit.project_dir, 1) is None
 
 
+def test_a_reference_image_nearly_the_same_as_an_example_is_left_out_of_the_measure(kit):
+    taught = kit.populate(teach=12, unlabelled=0)["taught"]
+    held = kit.add_reference(12)
+    save_groups(kit.project_dir, "fp", 0.95, {taught[0]: "g", held[0]: "g", held[1]: "g"})
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    measure = list_cards(kit.project_dir)[0]["measure"]
+    assert measure["n"] == {"images": 10, "instances": 20} and measure["similar_to_example"] == 2
+    views = read_views(kit.project_dir, 1)
+    assert views is not None and {item["image_id"] for item in views} == set(held[2:])
+
+
 def test_a_training_of_regions_measures_miou_and_keeps_the_predicted_maps(kit):
     kit.populate(teach=12, unlabelled=1)
     held = kit.add_reference(12)
@@ -90,7 +103,7 @@ def test_without_a_reference_the_measure_says_so_and_a_missing_answer_is_counted
         {},
         0.5,
     )
-    found = measure_reference(reading, "instance_masks", entries, {}, 0.25)
+    found = measure_reference(reading, "instance_masks", entries, {}, 0.25, [])
     assert (found.summary["status"], found.summary["without_answer"], found.images) == ("none", 2, [])
 
 

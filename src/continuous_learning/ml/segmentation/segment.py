@@ -343,6 +343,7 @@ def measure_version(run: SegmentRun) -> None:
         run.entries,
         run.groups,
         reading.score_threshold,
+        list(run.by_image),
     )
     run.baseline = measure_baseline(
         MeasureReading(
@@ -356,6 +357,7 @@ def measure_version(run: SegmentRun) -> None:
         run.trained_on,
         run.entries,
         run.groups,
+        list(run.by_image),
     )
 
 

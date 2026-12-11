@@ -23,9 +23,10 @@ from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Job, JobCont
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import GROUPS_FILE
+from continuous_learning.ml.core.groups import GROUPS_FILE, kept_apart
 from continuous_learning.ml.detection.box_matching import ImageBoxes, Reference
 from continuous_learning.ml.detection.finetune_data import open_entries
+from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
 from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_card, version_dir
@@ -212,15 +213,20 @@ def run_compare(
         context: progress (one step per class) and cancel.
 
     Returns:
-        The comparison (``compare_boxes``), or ``{"cancelled": true}`` when it was cancelled.
+        The comparison (``compare_boxes``) with ``similar_to_example``, the reference images left out of it
+        because their near-duplicate group holds an example of either version, or ``{"cancelled": true}`` when
+        it was cancelled.
     """
     project_dir = labels.projects.path_of(project_id)
     first, second = box_sides(project_dir, annotation_type, a, b)
-    entries = open_entries(labels, project_id, annotation_type)
+    entries, left_out = kept_apart(
+        open_entries(labels, project_id, annotation_type), examples_of(project_dir, (a, b)), groups
+    )
     references = reference_images(labels, project_id, annotation_type, entries, groups)
-    result = compare_boxes(first, second, references, bool(groups), context)
-    if result is None:
+    compared = compare_boxes(first, second, references, bool(groups), context)
+    if compared is None:
         return {"cancelled": True}
+    result = {**compared, "similar_to_example": left_out}
     write_cached(project_dir, a, b, key, result)
     return result
 

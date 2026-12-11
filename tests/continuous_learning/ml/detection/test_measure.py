@@ -17,12 +17,13 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
+from continuous_learning.ml.versions.models import list_cards, read_support, version_dir, write_card
 from continuous_learning.ml.versions.versions import read_answers
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -147,11 +148,12 @@ def test_measuring_again_a_large_reference_predicts_only_the_images_it_measures(
     assert learned.state == "done", (learned.error_code, learned.error_params)
     before = list_cards(kit.project_dir)[0]["measure"]
     entries = open_entries(kit.labels, kit.pid, "detection")
-    chosen = detect_measure.choose_reference(kit.labels, kit.pid, "detection", entries)
+    examples = read_support(kit.project_dir, 1) or []
+    chosen = detect_measure.choose_reference(kit.labels, kit.pid, "detection", entries, examples, {})
     backwards = dict(reversed(list(entries.items())))
-    assert set(detect_measure.choose_reference(kit.labels, kit.pid, "detection", backwards).ids) == set(
-        chosen.ids
-    )
+    assert set(
+        detect_measure.choose_reference(kit.labels, kit.pid, "detection", backwards, examples, {}).ids
+    ) == set(chosen.ids)
     asked.clear()
     monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
     job = detect_measure.submit_measure(
@@ -163,9 +165,34 @@ def test_measuring_again_a_large_reference_predicts_only_the_images_it_measures(
     assert done.result["measure"] == before  # the same images, the same numbers, the same record
     assert before["subset"] == {"total": 12, "used": 5, "cap": 5} and before["without_answer"] == 0
     shown, _ = detect_measure.reference_boxes(
-        kit.labels, kit.pid, "detection", read_answers(kit.project_dir, 1) or {}, {}
+        kit.labels, kit.pid, "detection", read_answers(kit.project_dir, 1) or {}, {}, examples
     )
     assert [image.image_id for image in shown] == chosen.ids  # the errors view shows the images measured
+
+
+def test_a_reference_image_nearly_the_same_as_an_example_is_never_measured_nor_shown(kit, monkeypatch):
+    found = kit.populate(teach=6, references=12, unlabelled=0)
+    near, alike = found["references"][:2], found["references"][2:4]
+    groups = {found["taught"][0]: "g1", near[0]: "g1", near[1]: "g1", alike[0]: "g2", alike[1]: "g2"}
+    save_groups(kit.project_dir, "fp", 0.95, groups)
+    learned = kit.scheduler.wait(kit.train().id, WAIT)
+    assert learned.state == "done", (learned.error_code, learned.error_params)
+    measure = list_cards(kit.project_dir)[0]["measure"]
+    assert measure["n"]["images"] == 10 and measure["similar_to_example"] == 2
+    assert measure["subset"]["total"] == 10 and measure["groups"] == 9  # the two alike are one group
+    asked.clear()
+    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
+    job = detect_measure.submit_measure(
+        kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
+    )
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert sorted(asked[0]) == sorted(found["references"][2:])  # the near-copies are not even predicted
+    assert done.result["measure"]["similar_to_example"] == 2 and done.result["measure"]["n"]["images"] == 10
+    shown, _ = detect_measure.reference_boxes(
+        kit.labels, kit.pid, "detection", read_answers(kit.project_dir, 1) or {}, groups, found["taught"]
+    )
+    assert {image.image_id for image in shown} == set(found["references"][2:])
 
 
 handed: list[object] = []  # the components given to the worker by ``spy_on_worker_spec``

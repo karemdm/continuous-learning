@@ -45,6 +45,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.detection.box_matching import ClassMatches
 from continuous_learning.ml.measure.boxes import (
     SMALL_CLASS,
@@ -53,7 +54,7 @@ from continuous_learning.ml.measure.boxes import (
     counts_at,
     resampled_ap,
 )
-from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, verdict_of
+from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, examples_of, verdict_of
 from continuous_learning.ml.measure.compare_boxes import (
     APPROXIMATE_BELOW,
     DISCORDANT_FLOOR,
@@ -89,7 +90,7 @@ from continuous_learning.ml.segmentation.measure import (
 from continuous_learning.ml.versions.models import version_card, version_dir
 
 IOU = 0.5
-METHOD = 1  # changes when the numbers of a comparison change
+METHOD = 2  # changes when the numbers of a comparison change; 2: near examples left out
 PRIMARY = {INSTANCES: "mask_map50", REGIONS: "miou"}
 
 __all__ = ["compare_segment", "compare_instances", "compare_regions"]
@@ -681,7 +682,8 @@ def compare_segment(
 
     Returns:
         The comparison of ``compare_instances`` (``primary`` is ``mask_map50``) or ``compare_regions``
-        (``primary`` is ``miou``).
+        (``primary`` is ``miou``), with ``similar_to_example``: the reference images left out of both because
+        their near-duplicate group holds an example of either version (``groups.kept_apart``).
 
     Raises:
         ModelNotFound: if a version does not exist.
@@ -694,13 +696,16 @@ def compare_segment(
     output = card_a.get("output")
     if output != card_b.get("output") or output not in PRIMARY:
         raise ModelsNotComparable(a, b, "different_output")
+    kept, left_out = kept_apart(entries, examples_of(project_dir, (a, b)), groups)
     if output == REGIONS:
         if not all((version_dir(project_dir, n) / MAPS_FOLDER).is_dir() for n in (a, b)):
             raise ModelsNotComparable(a, b, "answers_not_kept")
-        return compare_regions(
-            labels, records, project_id, annotation_type, card_a, card_b, entries, groups, groups_computed
+        regions = compare_regions(
+            labels, records, project_id, annotation_type, card_a, card_b, kept, groups, groups_computed
         )
+        return {**regions, "similar_to_example": left_out}
     kept_a, kept_b = read_matches(project_dir, a), read_matches(project_dir, b)
     if kept_a is None or kept_b is None:
         raise ModelsNotComparable(a, b, "answers_not_kept")
-    return compare_instances(card_a, card_b, kept_a, kept_b, entries, groups, groups_computed)
+    instances = compare_instances(card_a, card_b, kept_a, kept_b, kept, groups, groups_computed)
+    return {**instances, "similar_to_example": left_out}

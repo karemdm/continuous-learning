@@ -15,6 +15,9 @@ The predictions are read one image at a time from the prediction folder the work
 not depend on the number of images. A reference image the worker did not answer is counted in
 ``without_answer`` and left out of the numbers.
 
+A reference image in the near-duplicate group of an example of the version is never measured
+(``groups.kept_apart``); the measure counts it in ``similar_to_example``.
+
 A training predicts every image nobody labelled anyway, for its suggestions, so its measure picks the frozen
 subset of a large reference among the images that were answered. Measure again predicts only to measure, so it
 chooses the subset first (``choose_reference``, the same pick among the reference images the store has), asks
@@ -32,7 +35,7 @@ the reference mask it was matched to, which is what the comparison of two versio
 """
 
 import io
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,6 +48,7 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
+from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.boxes import REFERENCE, SUBSET_CAP, Subset, choose_subset
 from continuous_learning.ml.measure.masks import MaskIndex, MaskLabel, measure_instance_masks
 from continuous_learning.ml.measure.regions import (
@@ -268,21 +272,30 @@ def reference_index(
     return index
 
 
-def choose_reference(reading: Reading, entries: Mapping[str, LabelEntry | None]) -> Subset:
+def choose_reference(
+    reading: Reading,
+    entries: Mapping[str, LabelEntry | None],
+    examples: Collection[str],
+    groups: Mapping[str, str],
+) -> Subset:
     """Choose the reference images a version is measured on, before it predicts them.
 
-    The images are those still in the evaluation that the image store has; a large reference is cut to the
-    frozen, stratified subset of ``SUBSET_CAP`` images, which depends only on their ids and classes, so a job
-    that resumes chooses the same images. Only the label store is read; the prediction folder is not.
+    The images are those still in the evaluation that the image store has, but the ones nearly the same as an
+    example of the version (``groups.kept_apart``); a large reference is cut to the frozen, stratified subset
+    of ``SUBSET_CAP`` images, which depends only on their ids and classes, so a job that resumes chooses the
+    same images. Only the label store is read; the prediction folder is not.
 
     Args:
         reading: how to read the reference (the label store, the project, the type and the image records).
         entries: image id to label index entry.
+        examples: the images the version learned from.
+        groups: image id to near-duplicate group.
 
     Returns:
         The chosen images, how many reference images they were chosen from and the cap.
     """
-    wanted = [image_id for image_id in reference_images(entries) if image_id in reading.records]
+    kept, _ = kept_apart(entries, examples, groups)
+    wanted = [image_id for image_id in reference_images(kept) if image_id in reading.records]
     return choose_subset(reference_index(reading, wanted, entries, {}), SUBSET_CAP)
 
 
@@ -292,6 +305,7 @@ def measure_reference(
     entries: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
     score_threshold: float,
+    examples: Collection[str],
     subset: Subset | None = None,
 ) -> SegmentMeasure:
     """Measure the predictions of a version on the reference images that are still in the evaluation.
@@ -302,6 +316,8 @@ def measure_reference(
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
         score_threshold: the score of recall and precision of objects (regions have no score).
+        examples: the images the version learned from: a reference image in the near-duplicate group of one
+            is left out (``groups.kept_apart``) and counted in ``similar_to_example``.
         subset: the images ``choose_reference`` chose before they were predicted: only they are measured,
             without choosing again, and the measure records the number they were chosen from. None measures
             the subset of the reference images that have an answer.
@@ -313,7 +329,8 @@ def measure_reference(
         WorkerProtocol: if a prediction file breaks the format.
         ValueError: if the version has more than ``MAX_CLASSES`` classes and gives regions.
     """
-    chosen = reference_images(entries) if subset is None else subset.ids
+    measuring, left_out = kept_apart(entries, examples, groups)
+    chosen = reference_images(measuring) if subset is None else subset.ids
     wanted = [image_id for image_id in chosen if image_id in reading.records]
     ids = [image_id for image_id in wanted if (reading.folder / f"{image_id}.npz").is_file()]
     loader = Loader(reading, output)
@@ -331,7 +348,12 @@ def measure_reference(
             index, loader.regions, list(reading.classes), REFERENCE, cap, chosen_from=total
         )
         summary, views, kept = measured.summary, measured.images, None
-    summary = {**summary, "output": output, "without_answer": len(wanted) - len(ids)}
+    summary = {
+        **summary,
+        "output": output,
+        "without_answer": len(wanted) - len(ids),
+        "similar_to_example": left_out,
+    }
     return SegmentMeasure(summary, views, loader.maps, kept)
 
 

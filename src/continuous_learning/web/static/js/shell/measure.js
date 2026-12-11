@@ -173,6 +173,19 @@ export function classesBelowFloor(classes, floor) {
 }
 
 /**
+ * Say how many images kept to measure were left out of a measure (or a comparison) because each is nearly the same as
+ * an example the version learned from: they share its near-duplicate group, so measuring on them would grade the
+ * version on what it was shown (docs/models/evaluation.md 4).
+ * @param {{similar_to_example?: number}|null|undefined} measure - a measure of a card, or a comparison.
+ * @param {string} [key] - the text: the measure of one version, or `ui.models.compare.similar` for a comparison.
+ * @returns {string} the sentence, or "" when none was left out (or the measure was made before they were).
+ */
+export function similarText(measure, key = "ui.evaluate.similar") {
+  const count = measure?.similar_to_example ?? 0;
+  return count > 0 ? t(key, { count, shown: formatNumber(count) }) : "";
+}
+
+/**
  * Say in words how an anomaly version chose its threshold and what is missing for a Likely level (never a score).
  * @param {{threshold: number|null, normal_images: number, likely_abnormal: number|null, missing_images?: {defect: number|null}}|null|undefined} levels - the `levels` of the card.
  * @returns {string[]} the lines: the threshold (automatic from N Normal images, or why there is none) and, when no

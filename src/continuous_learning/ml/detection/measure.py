@@ -4,10 +4,14 @@ A training predicts every image nobody labelled anyway, for its suggestions, so 
 subset of a large reference among the images that were answered. Measure again predicts only to measure, so it
 chooses the subset first (``choose_reference``, the same pick as the errors view), asks the worker for those
 images alone and measures them as they are (``measure_reference`` with ``subset``).
+
+A reference image in the near-duplicate group of an example of the version is never measured
+(``groups.kept_apart``), neither in the measure nor in the errors view; the measure counts it in
+``similar_to_example``.
 """
 
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -32,7 +36,7 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
-from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.groups import kept_apart, load_groups
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import MEASURE
@@ -70,6 +74,7 @@ from continuous_learning.ml.measure.boxes import (
 )
 from continuous_learning.ml.measure.measure import SEED
 from continuous_learning.ml.versions.models import (
+    read_support,
     version_card,
     version_dir,
     write_measure,
@@ -120,11 +125,17 @@ def reference_truth(
 
 
 def choose_reference(
-    labels: Labels, project_id: str, annotation_type: str, entries: Mapping[str, LabelEntry | None]
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    entries: Mapping[str, LabelEntry | None],
+    examples: Collection[str],
+    groups: Mapping[str, str],
 ) -> Subset:
     """Choose the reference images a version is measured on, before it predicts them.
 
-    A large reference is cut to the frozen, stratified subset of ``SUBSET_CAP`` images, which depends only on
+    The images nearly the same as an example of the version are left out first (``groups.kept_apart``). A
+    large reference is cut to the frozen, stratified subset of ``SUBSET_CAP`` images, which depends only on
     their ids and classes: a job that resumes chooses the same images, and the errors view
     (``reference_boxes``) makes the same pick.
 
@@ -133,11 +144,14 @@ def choose_reference(
         project_id: the project.
         annotation_type: the annotation type of boxes.
         entries: image id to label index entry.
+        examples: the images the version learned from.
+        groups: image id to near-duplicate group.
 
     Returns:
         The chosen images, how many reference images they were chosen from and the cap.
     """
-    return choose_subset(reference_truth(labels, project_id, annotation_type, entries), SUBSET_CAP, SEED)
+    kept, _ = kept_apart(entries, examples, groups)
+    return choose_subset(reference_truth(labels, project_id, annotation_type, kept), SUBSET_CAP, SEED)
 
 
 def measure_reference(
@@ -148,6 +162,7 @@ def measure_reference(
     boxes: Mapping[str, Sequence[PredictedBox]],
     groups: Mapping[str, str],
     score_threshold: float,
+    examples: Collection[str],
     subset: Subset | None = None,
 ) -> JsonObject:
     """Measure the predicted boxes on the reference boxes of the images still in the evaluation.
@@ -160,15 +175,19 @@ def measure_reference(
         boxes: image id to its boxes after NMS, before the score threshold.
         groups: image id to near-duplicate group.
         score_threshold: the score of recall and precision.
+        examples: the images the version learned from: a reference image in the near-duplicate group of one
+            is left out (``groups.kept_apart``).
         subset: the images ``choose_reference`` chose before they were predicted: only they are measured,
             without choosing again, and the measure records the number they were chosen from. None measures
             the subset of the reference images that have an answer.
 
     Returns:
-        The summary of ``measure_boxes`` with ``without_answer``: reference images the worker did not answer.
+        The summary of ``measure_boxes`` with ``without_answer``: reference images the worker did not answer,
+        and ``similar_to_example``: reference images left out as nearly the same as an example.
     """
+    kept, left_out = kept_apart(entries, examples, groups)
     references = reference_truth(
-        labels, project_id, annotation_type, entries, None if subset is None else subset.ids
+        labels, project_id, annotation_type, kept, None if subset is None else subset.ids
     )
     evaluated = [
         replace(
@@ -181,7 +200,7 @@ def measure_reference(
     ]
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
     summary = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total).summary
-    return {**summary, "without_answer": len(references) - len(evaluated)}
+    return {**summary, "without_answer": len(references) - len(evaluated), "similar_to_example": left_out}
 
 
 def reference_boxes(
@@ -190,6 +209,7 @@ def reference_boxes(
     annotation_type: str,
     answers: Mapping[str, JsonObject],
     groups: Mapping[str, str],
+    examples: Collection[str],
 ) -> tuple[list[ImageBoxes], dict[str, list[str]]]:
     """Pair the reference boxes of the images still in the evaluation with the answers of a version.
 
@@ -199,6 +219,8 @@ def reference_boxes(
         annotation_type: the annotation type of boxes.
         answers: image id to the answer of the version (its boxes at or above the saved score, with level).
         groups: image id to near-duplicate group.
+        examples: the images the version learned from: the ones nearly the same are left out, as in the
+            measure.
 
     Returns:
         The frozen subset of the evaluation (the same images the measure used, when they are still there) and,
@@ -206,7 +228,8 @@ def reference_boxes(
     """
     evaluated: list[ImageBoxes] = []
     levels: dict[str, list[str]] = {}
-    for image_id, entry in open_entries(labels, project_id, annotation_type).items():
+    kept, _ = kept_apart(open_entries(labels, project_id, annotation_type), examples, groups)
+    for image_id, entry in kept.items():
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
         reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
@@ -303,7 +326,10 @@ def run_measure(
     classes = [str(name) for name in card["classes"]]
     weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
     entries = open_entries(labels, project_id, annotation_type)
-    subset = choose_reference(labels, project_id, annotation_type, entries)
+    found_groups = load_groups(project_dir)
+    groups = {} if found_groups is None else found_groups.by_image
+    examples = read_support(project_dir, number) or []
+    subset = choose_reference(labels, project_id, annotation_type, entries, examples, groups)
     targets = subset.ids
     inputs: JsonObject = {
         "classes": classes,
@@ -333,11 +359,9 @@ def run_measure(
     boxes = predicted(folder / "out", BOXES_FILE, classes, images, project_id, targets)
     shutil.rmtree(folder, ignore_errors=True)
     announce(context, MEASURE_PHASE)
-    found_groups = load_groups(project_dir)
-    groups = {} if found_groups is None else found_groups.by_image
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
     measured = measure_reference(
-        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold, subset
+        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold, examples, subset
     )
     likely = card.get("levels", {}).get("likely_from")
     fresh = answers_from(
