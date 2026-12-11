@@ -1,0 +1,1 @@
+- docs: CountGD (#455) and DE-ViT (#462) are listed under "Networks not included" in the detection models page, with why they were dropped.
