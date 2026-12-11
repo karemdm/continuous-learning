@@ -641,7 +641,9 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
-  the class and the level is shown ONCE, in the answer bar under the name, never again over the image.
+  the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
+  each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a
+  later learning (or an undo) gave it when it opens again in Suggestions to review.
   **Accept** (Enter, A) makes the label `confirmed`; **choosing another class** (a key, the picker or a click on
   the list) makes it `corrected`; **Reject** (X) labels nothing and remembers "not this class here". **Choosing
   the same class the suggestion names counts as Accept** (`confirmed`, the same in the client and in the API,
