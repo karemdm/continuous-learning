@@ -24,7 +24,7 @@ const LEGEND_MAX = 8;
  *   segmentation type).
  * @returns {Object} the block: `element`, `update(summary)`, `setClasses(classes)` and `refresh()`.
  */
-export function createLabelProgress({ classes: initial, legend: withLegend = true, words = t }) {
+export function createLabelProgress({ classes: initial, legend: withLegend = true, words = t, hint = "ui.label.progress.hint" }) {
   let classes = initial;
   let summary = { total_images: 0, labeled: 0, unlabeled: 0, per_class: {} };
   const text = el("p", { class: "progress-text", "aria-live": "polite" });
@@ -40,7 +40,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
     const done = total > 0 && labeled === total;
     element.setAttribute("aria-label", t("ui.label.progress.title"));
     const sentence = progressSentence(labeled, total);
-    text.title = words("ui.label.progress.hint");
+    text.title = words(hint);
     text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
     bar.setAttribute("aria-valuemax", String(total));
     bar.setAttribute("aria-valuenow", String(labeled));

@@ -4501,8 +4501,8 @@ def test_the_counters_follow_an_edit_and_say_what_they_count():
     recount = recount[: recount.index("\n}\n")]
     assert "s.picker.setCounts(s.summary.per_class)" in recount
     assert "s.reviewFilter.setCounts(s.counts, s.loadedModel)" in recount
-    assert 'title = words("ui.label.progress.hint")' in read_static("js", "components", "label-progress.js")
-    assert 'title: s.words("ui.picker.count_hint")' in read_static("js", "components", "class-picker.js")
+    assert "title = words(hint)" in read_static("js", "components", "label-progress.js")
+    assert "title: s.words(s.hint)" in read_static("js", "components", "class-picker.js")
 
 
 def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
@@ -4775,7 +4775,7 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
             if hint != "ui.labelerrors.hint" or language == "pt":  # the en hint has no box word to replace
                 assert "box" in texts[hint].lower() or "caixa" in texts[hint].lower(), hint
     for path, call in (
-        (("components", "label-progress.js"), 'words("ui.label.progress.hint")'),
+        (("components", "label-progress.js"), "words(hint)"),
         (
             ("components", "review-filter.js"),
             's.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image")',
@@ -4787,12 +4787,26 @@ def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
     assert "words: s.say" in read_static("js", "components", "boxes", "box-build.js")
     # the picker hands `words` on to its state, and the error layer words its hint and its summary
     picker = read_static("js", "components", "class-picker.js")
-    assert "words = t," in picker and "onCreate, words, describe" in picker
+    assert "words = t," in picker and "onCreate, words, hint, describe" in picker
     layer = read_static("js", "components", "box-error-layer.js")
     assert 'words("ui.labelerrors.hint"' in layer and "words(`ui.evaluate.errors.kind." in layer
     assert "onChange: () => undefined,\n    words: s.say," in read_static(
         "js", "components", "boxes", "box-build.js"
     )
+
+
+def test_the_hints_of_classification_and_anomaly_speak_of_classes_not_boxes():
+    """Issue #1217: the progress line and the class counts of a type without boxes say nothing of boxes."""
+    init = read_static("js", "components", "label", "label-init.js")
+    assert 'hint: "ui.label.progress.hint_image"' in init
+    build = read_static("js", "components", "boxes", "box-build.js")
+    assert 'hint: "ui.label.progress.hint"' in build and 'hint: "ui.picker.count_hint"' in build
+    assert 'hint = "ui.picker.count_hint_image"' in read_static("js", "components", "class-picker.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for key in ("ui.label.progress.hint_image", "ui.picker.count_hint_image"):
+            lowered = texts[key].lower()
+            assert not any(word in lowered for word in ("box", "caixa", "complet")), key
 
 
 def test_the_labeled_tab_of_an_image_type_does_not_speak_of_boxes():
