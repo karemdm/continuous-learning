@@ -1456,6 +1456,7 @@
   "ui.models.train.run_empty": "Inicie um treinamento para acompanhar os gráficos aqui.",
   "ui.models.train.all_runs": "Ver todas as execuções",
   "ui.models.train.queued": "Aguardando a vez…",
+  "ui.models.train.working": "Treinando: época {done} de no máximo {total}. As curvas estão abaixo.",
   "ui.models.train.cancelled": "Treinamento cancelado. As epochs concluídas foram mantidas.",
   "ui.models.train.done": "A versão m{model} foi gerada. As sugestões nas imagens vêm dela.",
   "ui.models.train.done_pinned": "A versão m{model} foi gerada. As sugestões continuam as do m{current} até você tornar a m{model} atual em Versões.",

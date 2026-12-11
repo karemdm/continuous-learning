@@ -81,6 +81,8 @@
 .side-note { font-size: var(--text-sm); }
 /* the footer of the Learn card: a 1 px rule, then the main action at the right with the reason it may be off under it (12/16) */
 .side-actions { display: grid; gap: var(--space-2); justify-items: end; align-content: center; min-block-size: 56px; padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); }
+.side-actions .train-working { display: grid; gap: var(--space-2); justify-items: end; text-align: end; }
+.side-actions .train-working p { margin: 0; font-size: var(--text-sm); }
 .side-actions .learn-host { justify-content: flex-end; text-align: end; }
 .side-actions .learn-reason { max-inline-size: 100%; color: var(--text-2); font-size: var(--text-sm); line-height: 1rem; }
 .side-actions .btn { max-inline-size: 100%; }
