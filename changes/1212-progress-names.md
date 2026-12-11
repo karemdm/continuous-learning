@@ -1,0 +1,1 @@
+- The progress bars of learning, the example download and the export now have an accessible name (the line that says what is running), so a screen reader reads "Reading the images, 69 %" instead of a bare number.

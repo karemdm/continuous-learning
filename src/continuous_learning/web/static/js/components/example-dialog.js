@@ -58,8 +58,8 @@ function followDownload(example, jobId) {
   return new Promise((resolve) => {
     const controller = new AbortController();
     const name = localizedText(example.name);
-    const text = el("p", { role: "status", text: t("ui.example.progress.queued") });
-    const bar = el("progress", { class: "import-bar", max: "100" });
+    const text = el("p", { role: "status", id: "example-progress-text", text: t("ui.example.progress.queued") });
+    const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "example-progress-text" });
     let finished = false;
     let cancelling = false;
     let ended = () => undefined;  // set below: resolves when the job has ended, so the Cancel button stays disabled

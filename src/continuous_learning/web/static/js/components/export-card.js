@@ -158,7 +158,7 @@ export function createExportCard({ onCancel, onDismiss }) {
    * @returns {HTMLElement[]} the content.
    */
   function paintRunning(current) {
-    const bar = el("progress", { class: "import-bar", max: "100" });
+    const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "export-card-title" });
     const line = el("span", { class: "import-line" });
     liveBar = bar;
     liveLine = line;
@@ -166,7 +166,7 @@ export function createExportCard({ onCancel, onDismiss }) {
     const title = cancelling ? t("ui.export.card.cancelling") : current.state === "queued" ? t("ui.export.card.queued") : t("ui.export.card.running");
     const cancel = el("button", { type: "button", class: "btn btn-secondary", disabled: cancelling, onclick: () => onCancel(current.id) }, icon("stop"), el("span", { text: cancelling ? t("ui.export.card.cancelling") : t("ui.export.card.cancel") }));
     return [
-      el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon("upload")), el("div", { class: "import-text" }, el("h2", { class: "import-title", text: title }), el("p", { class: "muted import-source", text: t("ui.export.card.to", { folder: current.params.folder ?? "" }) })), cancel),
+      el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon("upload")), el("div", { class: "import-text" }, el("h2", { class: "import-title", id: "export-card-title", text: title }), el("p", { class: "muted import-source", text: t("ui.export.card.to", { folder: current.params.folder ?? "" }) })), cancel),
       bar,
       el("div", { class: "import-numbers" }, line),
       el("p", { class: "muted import-note", text: t("ui.export.card.cancel_note") }),
