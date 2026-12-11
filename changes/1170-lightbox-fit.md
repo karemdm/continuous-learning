@@ -1,0 +1,1 @@
+- Data lightbox: a tall, wide or large image is scaled down to fit the stage, so Close and the arrows stay in view and the dialog does not scroll.
