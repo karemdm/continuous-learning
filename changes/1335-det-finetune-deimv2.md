@@ -1,0 +1,1 @@
+- New detection family det-finetune-deimv2: DEIMv2 Atto, Femto, Pico and N (0.5 to 3.6 M parameters) fine-tuned on all the boxes of a project, with the model code vendored under its research-only licence, ONNX export and the ONNX Runtime check.
