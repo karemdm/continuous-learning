@@ -1,0 +1,1 @@
+- Docs: the reasons for the networks left out no longer cite a research or non-commercial licence; DEIMv2, SegFormer, MobileCLIP2, AIMv2, C-RADIO, EdgeSAM and Sapiens are re-judged on cost, results and value, and an "LLM chat: not recommended" entry is added to the possible future tasks.
