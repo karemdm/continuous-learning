@@ -109,7 +109,7 @@ export function projectRow(project, actions) {
     { class: "project-row-summary" },
     `${project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
     el("br"),
-    `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })} · ${formatDate(project.updated)}`,
+    `${t("ui.projects.tile_meta", { count: project.images ?? 0, images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })} · ${formatDate(project.updated)}`,
   );
   return el(
     "tr",
@@ -154,7 +154,7 @@ export function projectCard(project, actions) {
     el(
       "p",
       { class: "muted project-dates" },
-      `${t("ui.projects.tile_meta", { images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })}`,
+      `${t("ui.projects.tile_meta", { count: project.images ?? 0, images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })}`,
       el("br"),
       t("ui.project.updated", { date: formatDate(project.updated) }),
     ),
