@@ -4,7 +4,7 @@
   "family_version": 1,
   "functionality": "classification",
   "approach": "finetune",
-  "name": {"pt": "Ajuste fino do DINOv2 ViT-B/14", "en": "DINOv2 ViT-B/14 fine-tuning"},
+  "name": {"pt": "Fine-tuning do DINOv2 ViT-B/14", "en": "DINOv2 ViT-B/14 fine-tuning"},
   "summary": {
     "pt": "Ajusta o DINOv2 ViT-B/14 com LoRA (a rede continua como está e aprende pequenas correções nas camadas de atenção) ou ajustando os últimos blocos, com uma camada final simples, em todos os seus exemplos. Para quando cada classe tem cerca de 50 exemplos e a memória parou de melhorar.",
     "en": "Fine-tunes DINOv2 ViT-B/14 with LoRA (the network stays as it is and learns small corrections in the attention layers) or by adjusting its last blocks, with a simple final layer, on all your examples. For when every class has about 50 examples and the memory stopped improving."

@@ -57,6 +57,16 @@ function headKind(card) {
 }
 
 /**
+ * Name, in plain words, the way a version learned (its head, fine-tuning, or the bank of Normal patches): the version
+ * cards and the run cards show the same words as the sentence of the result.
+ * @param {Object} card - a model card.
+ * @returns {string} for example "boundary between the classes (ridge)".
+ */
+export function headName(card) {
+  return t(NAMES[headKind(card)] ?? "ui.learn.head.prototype");
+}
+
+/**
  * Say which family the state of an anomaly type is asked for: the one chosen, since a family that works from
  * sentences needs no Normal image.
  * @param {string} type - the annotation type.
@@ -101,12 +111,13 @@ function measuredText(measure) {
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
  * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
- * @returns {string} for example "Model m3: learned from 60 examples (k-NN); measured on 1,284 reference images:
+ * @returns {string} for example "Model m3: learned from 60 examples (k-NN: the most similar examples); measured on
+ *   1,284 images kept to measure:
  *   accuracy 0.93 (0.92–0.95), macro-F1 0.91 (0.89–0.93)."
  */
 export function resultLine(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
-  const head = { model: card.number, examples: card.support.n, head: t(NAMES[headKind(card)] ?? "ui.learn.head.prototype") };
+  const head = { model: card.number, examples: card.support.n, head: headName(card) };
   const start = t("ui.learn.result.start", head);
   const similar = similarText(measure);
   const after = similar ? ` ${similar}` : "";
@@ -173,10 +184,10 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
 /**
  * Write what a version learned from, short (Models).
  * @param {Object} card - a model card (`number`, `support`, `head`).
- * @returns {string} for example "m2 learned from 8 examples (k-NN)."
+ * @returns {string} for example "m2 learned from 8 examples (k-NN: the most similar examples)."
  */
 export function learnedText(card) {
-  const head = t(NAMES[headKind(card)] ?? "ui.learn.head.prototype");
+  const head = headName(card);
   return t("ui.learn.summary.learned", { model: card.number, examples: card.support?.n ?? 0, head });
 }
 

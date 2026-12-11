@@ -6,6 +6,7 @@
  * @module components/version-card
  */
 
+import { headName } from "./learn-panel.js";
 import { el } from "../shell/dom.js";
 import { FINETUNE, localized } from "../shell/families.js";
 import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
@@ -275,7 +276,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   if (!finetuned && card.head?.head) {
-    rows.push([t("ui.models.card.head"), card.head.head]);
+    rows.push([t("ui.models.card.head"), headName(card)]);
   }
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;

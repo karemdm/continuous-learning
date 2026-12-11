@@ -5590,6 +5590,27 @@ def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
             assert words[f"ui.learn.head.{family.removeprefix('ano-')}"]
 
 
+def test_the_train_and_version_words_explain_themselves_to_a_newcomer():
+    # issue #1147: "ridge", "Proven", "M parameters" and "self-supervised backbones" were never explained
+    for name in ("version-card.js", "run-list.js"):
+        script = read_static("js", "components", name)
+        assert 'rows.push([t("ui.models.card.head"), headName(card)]);' in script, name
+        assert "card.head.head]" not in script, name
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        assert all(":" in words[f"ui.learn.head.{head}"] for head in ("prototype", "ridge", "knn"))
+        assert "(" in words["ui.models.picker.params_range"] and "(" in words["ui.models.picker.size_params"]
+        assert len(words["ui.models.maturity.experimental"].split()) > 1
+        assert "ackbone" not in words["ui.models.group.dino.when"]
+        assert "ackbone" not in words["ui.models.group.clip.when"]
+    families = STATIC_DIR.parents[1] / "ml" / "families"
+    for folder in ("cls-finetune-dinov2", "cls-finetune-timm"):
+        manifest = json.loads((families / folder / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["name"]["pt"].startswith("Fine-tuning")  # pt keeps fine-tuning in English
+
+
 def test_the_anomaly_legend_of_a_phone_sits_below_the_image():
     css = read_label_css()
     phone = css[css.index("@media (max-width: 767px) {  /* a phone: the legend sits below the image") :]
@@ -5825,8 +5846,10 @@ def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
     """Issue #806: a version without a head said "prototype"; it is the bank of Normal patches."""
     panel = read_static("js", "components", "learn-panel.js")
     text = panel[panel.index("export function learnedText(card) {") :]
-    assert "NAMES[headKind(card)]" in text[: text.index("\n}\n")]
-    assert "card.head?.head] ??" not in text[: text.index("\n}\n")]
+    assert "headName(card)" in text[: text.index("\n}\n")]
+    named = panel[panel.index("export function headName(card) {") :]
+    assert "NAMES[headKind(card)]" in named[: named.index("\n}\n")]
+    assert "card.head?.head] ??" not in panel
 
 
 def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_needs():
