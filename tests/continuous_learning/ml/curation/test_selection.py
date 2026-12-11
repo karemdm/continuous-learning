@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.ml.curation import selection
+from continuous_learning.ml.curation.regions import RegionNotFound, new_region
 from continuous_learning.ml.curation.selection import role_of, selected_ids, summarize
 
 
@@ -56,3 +57,20 @@ def test_the_summary_counts_roles_classes_and_tasks_and_a_reference_stays_blind(
     assert (summary["count"], summary["taught"], summary["measure"], summary["unlabeled"]) == (5, 2, 1, 2)
     assert summary["classes"] == 2 and summary["tasks"] == {"1": 2, "2": 2}
     assert role_of(entry("A"), {"a"}, "a") == "measure" and role_of(None, set(), "x") == "unlabeled"
+
+
+def test_regions_select_the_union_of_what_they_hold_and_refuse_an_unknown_one(tmp_path):
+    images = SimpleNamespace(
+        active=lambda _: dict.fromkeys(["a", "b", "c", "d"]),
+        projects=SimpleNamespace(path_of=lambda _: tmp_path),
+    )
+    new_region(tmp_path, None, None, None, None, None, ["a", "b", "gone"])
+    new_region(tmp_path, None, None, None, None, None, ["b", "d"])
+    both = selected_ids(
+        images, SimpleNamespace(), SimpleNamespace(), "p1", "classification", None, None, None, ["r1", "r2"]
+    )
+    assert both == ["a", "b", "d"]
+    with pytest.raises(RegionNotFound):
+        selected_ids(
+            images, SimpleNamespace(), SimpleNamespace(), "p1", "classification", None, None, None, ["r9"]
+        )

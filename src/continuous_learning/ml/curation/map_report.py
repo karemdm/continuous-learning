@@ -109,8 +109,9 @@ def build_map(
 
     Returns:
         ``ready``, ``reason`` (``not_embedded`` or ``too_few``), ``umap`` (``installed``, and ``installable``
-        by ``POST /api/ml/install-extra``), ``method`` (``umap`` or ``pca``), ``fresh``
-        (the map is made for the images embedded now), ``count`` and, in columns of equal length, ``ids``,
+        by ``POST /api/ml/install-extra``), ``method`` (``umap`` or ``pca``), ``layout`` (its name, kept by a
+        region), ``fresh`` (the map is made for the images embedded now), ``count`` and, in columns of equal
+        length, ``ids``,
         ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure`` or ``unlabeled``), ``label`` (class id of
         a taught image), ``task`` and ``group`` (the duplicate group of an image that has copies); then
         ``clusters`` (see ``cluster_summaries``).
@@ -142,6 +143,7 @@ def build_map(
     else:
         xy, clusters = instant_layout(points)
         ids, method = points.ids, "pca"
+    layout = f"{points.key}:{method}"
     keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
     measure = labels.reference_ids(project_id, annotation_type)
     _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
@@ -158,6 +160,7 @@ def build_map(
     answer.update(
         ready=True,
         method=method,
+        layout=layout,
         fresh=fresh,
         count=len(chosen),
         ids=chosen,

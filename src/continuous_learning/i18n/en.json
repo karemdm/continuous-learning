@@ -124,6 +124,7 @@
   "error.family_not_memory": "The family {family} does not learn from examples: choose a memory family.",
   "error.derived_source_missing": "Boxes derived from maps need a version of a region model or of an anomaly model whose classes share a name with the classes of the boxes.",
   "error.model_not_found": "There is no model {model} for this type.",
+  "error.region_not_found": "There is no region {region} in this project.",
   "error.model_not_current": "Version m{model} is not the current one (the current one is m{current}): make it current first.",
   "error.no_current_version": "No version is current yet: make a version current first.",
   "error.model_is_current": "Version m{model} is the current one: make another version current before deleting it.",

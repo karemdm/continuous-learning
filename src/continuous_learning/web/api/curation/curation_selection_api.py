@@ -1,8 +1,9 @@
 """Routes that act on a selection of Curation: read it, send it to review, switch its role.
 
-``POST /api/projects/{id}/curation/selection`` turns a list of ids or a cluster of the map into a page of
-images (the shape of the Images list) and what the selection holds. ``POST .../curation/review`` sends the
-images that wait for an answer to a suggestion to the review queue (``GET`` reads what is still pending,
+``POST /api/projects/{id}/curation/selection`` turns a list of ids, a cluster of the map or saved regions
+into a page of images (the shape of the Images list) and what the selection holds.
+``POST .../curation/review`` sends the images that wait for an answer to a suggestion to the review queue
+(``GET`` reads what is still pending,
 ``DELETE`` empties it). ``POST .../curation/role`` keeps images to measure or teaches with them; without
 ``confirm`` it only says what it would change, and with it the change is made and the measure of the versions
 made before is flagged ``measure_not_comparable``. Nothing here is automatic: every change is a person's
@@ -33,6 +34,7 @@ class SelectionIn(Strict):
 
     ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
     cluster: int | None = Field(default=None, ge=0)
+    regions: list[str] | None = Field(default=None, max_length=50)
     task: int | None = Field(default=None, ge=1)
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=120, ge=1, le=PAGE_MAX)
@@ -70,7 +72,7 @@ def read_selection(
 
     Args:
         project_id: the project id.
-        body: ``ids`` or ``cluster`` (not both), the ``task`` scope, and the page.
+        body: ``ids``, ``cluster`` or ``regions`` (exactly one), the ``task`` scope, and the page.
         images: the image store.
         labels: the label store.
         tasks: the task store.
@@ -78,10 +80,13 @@ def read_selection(
     Returns:
         A page of images in the shape of ``GET .../images`` (``total`` is the size of the selection), its
         ``summary`` (``count``, ``taught``, ``measure``, ``unlabeled``, ``classes``, ``tasks``) and every
-        ``ids`` in it; 422 ``invalid_request`` unless exactly one of ``ids`` and ``cluster`` is given.
+        ``ids`` in it; 422 ``invalid_request`` unless exactly one of ``ids``, ``cluster`` and ``regions`` is
+        given; 404 ``region_not_found``.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
-    ids = selected_ids(images, labels, tasks, project_id, kind, body.ids, body.cluster, body.task)
+    ids = selected_ids(
+        images, labels, tasks, project_id, kind, body.ids, body.cluster, body.task, body.regions
+    )
     _, everything = labels.list_images(project_id, "all", 0, max(1, len(ids)), annotation_type=kind, only=ids)
     measure = labels.reference_ids(project_id, kind)
     summary = summarize(

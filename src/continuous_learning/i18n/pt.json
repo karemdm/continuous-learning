@@ -124,6 +124,7 @@
   "error.family_not_memory": "A família {family} não aprende pelos exemplos: escolha uma família com memória.",
   "error.derived_source_missing": "Caixas derivadas de mapas precisam de uma versão de um modelo de regiões ou de anomalia com classes de mesmo nome que as classes das caixas.",
   "error.model_not_found": "Não existe o modelo {model} para este tipo.",
+  "error.region_not_found": "Não há a região {region} neste projeto.",
   "error.model_not_current": "A versão m{model} não é a atual (a atual é a m{current}): torne-a atual primeiro.",
   "error.no_current_version": "Nenhuma versão é a atual ainda: torne uma versão atual primeiro.",
   "error.model_is_current": "A versão m{model} é a atual: torne outra versão atual antes de apagá-la.",
