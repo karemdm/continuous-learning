@@ -1,0 +1,91 @@
+/* ---------- image tags: the chip on a tile, the editor (selection dialog and viewer) and the filter ---------- */
+
+/* the chip of a tile: the first tag and "+n", small and neutral in the top corner, so the grid stays clean */
+.thumb-tags {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-inline-size: 60%;
+  padding: 0 var(--space-1_5) 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  pointer-events: none;
+}
+.thumb-tags .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
+.thumb-tags-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb-tags-more { flex: none; font-variant-numeric: tabular-nums; }
+.grid.is-small .thumb-tags-name { display: none; }  /* small tiles keep the icon and the count */
+.thumb:has(.thumb-new) .thumb-tags { display: none; }  /* "New" holds that corner for a moment */
+
+/* the editor: the tags as neutral chips (rename by clicking the name, x to remove), then the box to add one */
+.tag-editor { display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+.tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1_5); margin: 0; padding: 0; list-style: none; }
+.tag-none { font-size: var(--text-sm); }
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.tag-name, .tag-off {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1_5);
+  min-block-size: 1.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tag-name { min-inline-size: 0; padding: 0 var(--space-1_5) 0 var(--space-2); }
+.tag-name .tag-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tag-off { padding: 0 var(--space-1_5); border-inline-start: 1px solid var(--border); color: var(--text-2); }
+.tag-off .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.tag-name:hover, .tag-off:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tag-name:focus-visible, .tag-off:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tag-chip.is-renaming { inline-size: 100%; padding: var(--space-1); }
+.tag-rename { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); inline-size: 100%; }
+.tag-rename .input { flex: 1; min-inline-size: 8rem; }
+.tag-add { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; }
+.tag-add-row { display: flex; gap: var(--space-1_5); }
+.tag-add-row .input { flex: 1; min-inline-size: 0; }
+.tag-editor .field-error:empty { display: none; }
+
+/* the panel of the viewer: under the picture, left of Close */
+.lightbox-foot { gap: var(--space-3); align-items: flex-end; }
+.lightbox-tags { flex: 1; min-inline-size: 0; max-block-size: 9rem; overflow-y: auto; }
+.lightbox-tags .tag-add { flex-direction: row; align-items: center; gap: var(--space-2); }
+.lightbox-tags .tag-add .field-label { flex: none; margin: 0; }
+.lightbox-tags .tag-add-row { flex: 1; max-inline-size: 22rem; }
+
+/* the filter: a chip button, then a panel with the tags, the mode and Clear */
+.tag-filter { flex: none; }
+.tag-filter-panel { inset-inline: 0 auto; inline-size: min(18rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-2); }
+.tag-filter-list { display: flex; flex-direction: column; max-block-size: 14rem; overflow-y: auto; }
+.tag-filter-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1_5); }
+.tag-filter-row .tag-text { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-filter-row .tag-count { font-size: var(--text-sm); }
+.tag-filter-mode { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-1_5) 0; border: 0; border-block-start: 1px solid var(--border); }
+.tag-filter-foot { display: flex; justify-content: flex-end; margin-block-start: var(--space-1); }
+.tag-filter-empty { margin: 0; padding: var(--space-1_5); font-size: var(--text-sm); }
+
+@media (max-width: 767px) {
+  .selection-tags-text { display: none; }  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
+  .lightbox-foot { flex-wrap: wrap; }
+  .lightbox-tags { flex-basis: 100%; }
+  .lightbox-tags .tag-add { flex-direction: column; align-items: stretch; }
+}

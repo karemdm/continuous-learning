@@ -6393,3 +6393,65 @@ def test_language_and_theme_are_direct_controls_in_the_top_bar_and_stay_in_the_m
     assert ".topbar-lang, .topbar-theme { display: none; }" in css
     topbar = read_static("js", "shell", "topbar.js")
     assert "THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]" in topbar and "ui.theme.tooltip" in topbar
+
+
+@needs_node
+def test_tag_query_sends_each_tag_and_the_mode_only_with_several():
+    expression = """[tagQuery(NO_TAGS), tagQuery({names: ["Night"], mode: "all"}),
+        tagQuery({names: ["Night", "blurry"], mode: "all"})]"""
+    assert node_json(("components", "tag-filter.js"), "tagQuery, NO_TAGS", expression) == [
+        {},
+        {"tag": ["Night"]},
+        {"tag": ["Night", "blurry"], "tag_mode": "all"},
+    ]
+
+
+@needs_node
+def test_a_tag_change_is_written_into_the_images_on_screen():
+    expression = """(() => {
+        const images = [{id: "a", tags: ["Night"]}, {id: "b"}, {id: "c", tags: ["dim", "night"]}];
+        const added = applyTagChange(images, {kind: "add", ids: ["a", "b"], name: "Blurry"}).map((i) => i.id);
+        const removed = applyTagChange(images, {kind: "remove", ids: ["a"], name: "NIGHT"}).map((i) => i.id);
+        const renamed = applyTagChange(images, {kind: "rename", name: "night", to: "Dim"}).map((i) => i.id);
+        return [added, removed, renamed, images.map((i) => i.tags), sameTag(" Bad  light ", "bad light")];
+    })()"""
+    assert node_json(("components", "image-tags.js"), "applyTagChange, sameTag", expression) == [
+        ["a", "b"],
+        ["a"],
+        ["c"],
+        [["Blurry"], ["Blurry"], ["Dim"]],
+        True,
+    ]
+
+
+@needs_node
+def test_count_tags_counts_each_tag_once_per_image_whatever_its_case():
+    expression = 'countTags([{tags: ["Night", "b"]}, {tags: ["night"]}, {}])'
+    assert node_json(("components", "tag-editor.js"), "countTags", expression) == [
+        {"name": "b", "count": 1},
+        {"name": "Night", "count": 2},
+    ]
+
+
+def test_the_data_page_shows_and_filters_the_tags_in_its_own_module():
+    tags = read_static("js", "components", "data", "data-tags.js")
+    assert 'insertBefore(button, q("#selection-remove"))' in tags
+    assert "createTagFilter(" in tags and "createTagEditor(" in tags and "applyTagChange(" in tags
+    assert "decorate: tagDecorate" in read_static("js", "components", "data", "data-build.js")
+    assert "extra: lightboxTags(s)" in read_static("js", "components", "data", "data-selection.js")
+    assert "...tagQuery(s.tags)" in read_static("js", "components", "data", "data-state.js")
+    assert "buildTags(s);" in read_static("js", "components", "data-library.js")
+    paint = read_static("js", "components", "data", "data-paint.js")
+    assert "|| tagged;" in paint and 'ui.tags.nomatch"' in paint
+
+
+def test_the_grid_sends_a_list_of_the_scope_as_repeated_keys_and_decorates_its_tiles():
+    grid = read_static("js", "components", "image-grid.js")
+    assert "[value].flat().map((one) => [key, one])" in grid
+    assert "s.decorate?.(cell, image);" in grid
+
+
+def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
+    lightbox = read_static("js", "components", "lightbox.js")
+    assert "extra?.element" in lightbox and "extra?.show(image)" in lightbox
+    assert 'event.target.closest("input, textarea")' in lightbox

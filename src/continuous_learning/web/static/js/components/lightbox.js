@@ -26,8 +26,10 @@ import { icon } from "../shell/icons.js";
  *   over each image (`createShapeOverlay`); none for the other types.
  * @param {Function} [options.describe] - gives what an image is (its class, Kept to measure or its suggestion) to
  *   say next to its name; none shows only the name, position and size.
+ * @param {{element: HTMLElement, show: Function}} [options.extra] - a part shown under the picture and given each
+ *   image shown (the tags of the image); none for nothing.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null, describe = () => "" }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null, describe = () => "", extra = null }) {
   let current = index;
   let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
@@ -42,7 +44,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
     { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
     el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), closeX),
     el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(shapes ? [shapes.element] : [])), next),
-    el("div", { class: "lightbox-foot" }, closeText),
+    el("div", { class: "lightbox-foot" }, extra?.element, closeText),
   );
 
   /**
@@ -84,6 +86,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
     });
     original.src = `/api/images/${image.id}/file`;
     shapes?.show(image);
+    extra?.show(image);
     previous.disabled = current === 0;
     next.disabled = current >= total() - 1;
   };
@@ -111,6 +114,9 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
   closeX.addEventListener("click", () => dialog.close());
   closeText.addEventListener("click", () => dialog.close());
   dialog.addEventListener("keydown", (event) => {
+    if (event.target.closest("input, textarea")) {
+      return;  // the arrows move the caret of a box (the tag box), not the image
+    }
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       move(-1);

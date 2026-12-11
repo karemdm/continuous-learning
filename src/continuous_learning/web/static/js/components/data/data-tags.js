@@ -1,0 +1,98 @@
+/**
+ * The tags of the Data page: the tag filter next to "By class", the Tags button of the selection bar (a dialog to
+ * add, remove and rename the tags of the selected images), the tag panel of the viewer and the chip on each tile.
+ * A change made in one place is written into the images already on screen, so every tile shows it at once.
+ * @module components/data/data-tags
+ */
+
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { applyTagChange, paintTileTags } from "../image-tags.js";
+import { createTagEditor } from "../tag-editor.js";
+import { NO_TAGS, createTagFilter } from "../tag-filter.js";
+import { gridScope } from "./data-state.js";
+
+/** Draws the chip of the tags on a tile of the grid (the `decorate` of the grid). */
+export const tagDecorate = paintTileTags;
+
+/**
+ * Build the tag filter (in the row of "By class") and the Tags button of the selection bar.
+ * @param {Object} s - the state of the page.
+ */
+export function buildTags(s) {
+  const { q, project } = s;
+  s.tagFilter = createTagFilter({ projectId: project.id, onChange: (chosen) => setTags(s, chosen) });
+  s.tagFilter.set(s.tags);
+  const row = q("#data-class-filters .data-filter-row");
+  row.insertBefore(s.tagFilter.element, s.legend.element);
+  const label = t("ui.tags.button");
+  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-tags", title: label, "aria-label": label }, icon("tag"), el("span", { class: "selection-tags-text", text: label }));
+  button.addEventListener("click", () => openSelectionTags(s));
+  q("#selection-bar").insertBefore(button, q("#selection-remove"));
+}
+
+/**
+ * Open the dialog with the tags of the selected images.
+ * @param {Object} s - the state of the page.
+ */
+function openSelectionTags(s) {
+  const images = s.grid.selectedImages();
+  const editor = createTagEditor({ projectId: s.project.id, onChange: (change) => onTagChange(s, change) });
+  editor.show(images);
+  const body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.tags.help") }), editor.element);
+  openDialog({ title: t("ui.tags.dialog_title", { count: images.length }), body, initialFocus: ".tag-input" });
+}
+
+/**
+ * Make the tag panel of the viewer: the tags of the image shown, which can be added, removed and renamed there.
+ * @param {Object} s - the state of the page.
+ * @returns {{element: HTMLElement, show: Function}} the panel; `show(image)` draws the tags of an image.
+ */
+export function lightboxTags(s) {
+  const editor = createTagEditor({ projectId: s.project.id, onChange: (change) => onTagChange(s, change) });
+  const element = el("section", { class: "lightbox-tags", "aria-label": t("ui.tags.title") }, editor.element);
+  return { element, show: (image) => editor.show(image ? [image] : []) };
+}
+
+/**
+ * Show a change of tags on the page: the images already read and their tiles, the counts of the filter and, when
+ * the filter uses tags, the list again (an image may no longer match).
+ * @param {Object} s - the state of the page.
+ * @param {{kind: string, ids?: string[], name: string, to?: string}} change - what changed.
+ */
+export function onTagChange(s, change) {
+  const { grid } = s;
+  const loaded = [...Array(grid.state().loaded).keys()].map((index) => grid.imageAt(index)).filter(Boolean);
+  applyTagChange(loaded, change);
+  for (const image of loaded) {
+    const cell = grid.element.querySelector(`[data-id="${CSS.escape(image.id)}"]`);
+    if (cell) {
+      paintTileTags(cell, image);
+    }
+  }
+  s.tagFilter?.reload();
+  if (s.tags.names.length > 0) {
+    s.grid.setScope(gridScope(s, s.scope));
+  }
+}
+
+/**
+ * Filter the list by tags.
+ * @param {Object} s - the state of the page.
+ * @param {{names: string[], mode: string}} chosen - the tags and `any` or `all`.
+ */
+export function setTags(s, chosen) {
+  s.tags = { names: [...chosen.names], mode: chosen.mode };
+  s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Take the tag filter away (the button of an empty list).
+ * @param {Object} s - the state of the page.
+ */
+export function clearTags(s) {
+  s.tagFilter?.set(NO_TAGS);
+  setTags(s, NO_TAGS);
+}

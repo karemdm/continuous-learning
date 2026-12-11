@@ -30,6 +30,7 @@ from continuous_learning.web.api.images.images_schemas import (
     RemovedOut,
     StatusName,
 )
+from continuous_learning.web.api.images.images_tag_filter import TagFilterDep
 from continuous_learning.web.api.images.images_views import listed_items, listing_scope, useful_of
 
 router = APIRouter(prefix="/api")
@@ -98,6 +99,7 @@ def list_images(
     project_id: str,
     labels: LabelsDep,
     tasks: TasksDep,
+    tagged: TagFilterDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
@@ -125,8 +127,7 @@ def list_images(
         labels: the label store.
         offset: how many images to skip.
         limit: the most images to return (up to 500).
-        state: ``all``, ``labeled`` (has a label in the annotation type) or ``unlabeled``; the total counts
-            the matching images.
+        state: ``all``, ``labeled`` (has a label in the type) or ``unlabeled``; the total counts the matches.
         class_id: only the images of this class: labelled with it or, for boxes, with a box of it (in a
             ``suggested`` or ``level`` list: shown with a suggestion of it); repeat it for several classes
             (``class_id=c001&class_id=c004``), which means any of them, so an image with boxes of both
@@ -137,6 +138,7 @@ def list_images(
             the images (``classification`` when not given, or the first type of a project without it); 404
             ``type_not_found`` when the project does not have it.
         tasks: the task store.
+        tagged: ``tag`` (repeatable) and ``tag_mode`` (``any`` or ``all``): see ``images_tag_filter.py``.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``
             (422 ``invalid_request``).
@@ -178,8 +180,7 @@ def list_images(
             is no filter; 422 above 200 characters. It composes (AND) with every other filter.
         ids: only these images: a comma list of image ids (up to 500, 422 ``invalid_request`` above; blank
             items are skipped); an id the project does not have matches nothing. It composes (AND) with every
-            other filter, including ``task`` and ``job``; the images come in the order of
-            the ids (of the task when it is given).
+            other filter, including ``task`` and ``job``; in the order of the ids (of the task when given).
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
@@ -197,7 +198,7 @@ def list_images(
         limit,
         class_id,
         annotation_type=annotation_type,
-        only=only,
+        only=tagged.narrow(project_id, only),
         role=role,
         level=level,
         marks=marks,
@@ -211,6 +212,7 @@ def list_images(
         excluded=image_state == IMAGE_EXCLUDED,
     )
     items = listed_items(tasks, project_id, page, show_reference, include_reference, reasons, image_state)
+    tagged.fill(project_id, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
 

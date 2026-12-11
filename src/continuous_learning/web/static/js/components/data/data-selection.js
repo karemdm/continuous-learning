@@ -18,6 +18,7 @@ import { startReserveSelected } from "../reserve-dialog.js";
 import { createShapeOverlay } from "../shape-overlay.js";
 import { openExport } from "./data-menus.js";
 import { afterReserve, readReview } from "./data-review.js";
+import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
 
 /**
@@ -34,6 +35,7 @@ export function openAt(s, index) {
     loadMore: () => grid.loadMore(),
     onClose: (last) => grid.focusIndex(last),
     describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
+    extra: lightboxTags(s),
     shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay({ projectId: project.id, type: project.type, colorOf: (id) => s.classes.find((item) => item.id === id)?.color ?? "" }) : null,
   });
 }

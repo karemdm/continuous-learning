@@ -73,6 +73,7 @@ class ImageOut(BaseModel):
     while no model guessed for it, a person already labelled it, or it has a reference nobody has seen. Of an
     image whose reference nobody has seen a list never gives the class or the level of the suggestion: with
     ``include_reference`` it gives an empty ``suggestion`` (no class, no level) to say that there is one.
+    ``tags`` are the image tags (``data/media/tags.py``), sorted without regard to case.
     """
 
     id: str
@@ -93,6 +94,7 @@ class ImageOut(BaseModel):
     reference: ImageReferenceOut | None = None
     suggestion: ImageSuggestionOut | None = None
     reason: ReasonName | None = None
+    tags: list[str] = []
 
 
 class OrderOut(BaseModel):

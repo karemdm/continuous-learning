@@ -11,7 +11,7 @@
  *
  * The page is one state object (`data/data-state.js`) that module-level functions read and write: `data/data-build.js`
  * builds the widgets, and `data-paint.js`, `data-scope.js`, `data-review.js`, `data-import.js`, `data-menus.js`,
- * `data-selection.js`, `data-controls.js`, `data-drop.js` and `data-open.js` (all in `data/`) hold what the page does.
+ * `data-selection.js`, `data-tags.js`, `data-controls.js`, `data-drop.js` and `data-open.js` (all in `data/`) hold what the page does.
  * @module components/data-library
  */
 
@@ -23,6 +23,7 @@ import { wireImportButtons } from "./data/data-menus.js";
 import { openPage } from "./data/data-open.js";
 import { wireSelection } from "./data/data-selection.js";
 import { createState } from "./data/data-state.js";
+import { buildTags } from "./data/data-tags.js";
 
 /**
  * Mount the Data page of a project.
@@ -38,6 +39,7 @@ export async function mountLibrary(root, project, signal) {
   buildTop(s);
   wireImportButtons(s);
   buildFilters(s);
+  buildTags(s);
   buildLearn(s);
   wireSelection(s);
   wireControls(s);

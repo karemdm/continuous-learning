@@ -10,6 +10,7 @@ import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
 import { idsFromRoute, idsQuery } from "../ids-chip.js";
 import { searchQuery } from "../image-search.js";
+import { NO_TAGS, tagQuery } from "../tag-filter.js";
 import { WHOLE, scopeQuery } from "../scope-bar.js";
 
 export const SIZE_KEY = "thumb_size";
@@ -71,6 +72,7 @@ export function createState({ root, project, signal }) {
     currentModel: null,  // the number of the model the suggestions come from, null while there is none
     scope: WHOLE,
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
+    tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
     nameText: "",  // what the file name search applies ("" is no search)
     tab: readSetting(TAB_KEY, "images") === "tasks" ? "tasks" : "images",
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
@@ -95,6 +97,7 @@ export function createState({ root, project, signal }) {
     filters: null,  // the filter bar, once it is made (the grid can report before)
     reviewFilter: null,
     legend: null,
+    tagFilter: null,
     inLabel: null,
     learn: null,
   };
@@ -112,11 +115,11 @@ export function referenceQuery(s) {
 
 /**
  * Give the query parameters the grid asks the server with: the type, the task and job, the reference toggle, the
- * file name search and the ids.
+ * file name search, the ids and the tags.
  * @param {Object} s - the state of the page.
  * @param {{task: number|null, job: number|null}} part - the task and job to show.
- * @returns {Object<string, string>} the parameters.
+ * @returns {Object<string, string|string[]>} the parameters.
  */
 export function gridScope(s, part) {
-  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids) };
+  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags) };
 }

@@ -14,6 +14,7 @@ import { emptyList } from "../review-empty.js";
 import { wordsFor } from "../shape-words.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
+import { clearTags } from "./data-tags.js";
 
 /**
  * Take what the grid reports (the counts and the selection) and write the page again.
@@ -34,8 +35,9 @@ export function paint(s) {
   const { total, loaded, loading, failed } = s.info;
   s.settled = s.settled || !loading;
   const searching = s.nameText !== "";
-  const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0;
-  const active = (s.filter.kind !== "all" ? 1 : 0) + (s.scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (s.ids.length > 0 ? 1 : 0);
+  const tagged = s.tags.names.length > 0;
+  const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || tagged;
+  const active = (s.filter.kind !== "all" ? 1 : 0) + (s.scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (s.ids.length > 0 ? 1 : 0) + (tagged ? 1 : 0);
   s.referenceBar?.setActive(s.filter.kind === "reference");
   q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
   if (!narrowed && !loading) {
@@ -176,6 +178,13 @@ function paintNoMatch(s) {
     const clear = q("#library-nomatch-action");
     clear.textContent = t("ui.data.ids.clear");
     clear.onclick = () => setIds(s, []);
+    return;
+  }
+  if (s.tags.names.length > 0) {  // no image has these tags (with the other filters): the way out is to clear them
+    q("#library-nomatch-text").textContent = t("ui.tags.nomatch", { names: s.tags.names.join(", ") });
+    const clear = q("#library-nomatch-action");
+    clear.textContent = t("ui.tags.nomatch_clear");
+    clear.onclick = () => clearTags(s);
     return;
   }
   const { filter, review } = s;
