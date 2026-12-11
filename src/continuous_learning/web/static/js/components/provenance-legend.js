@@ -8,6 +8,8 @@
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { placeFloating, unplaceFloating } from "./float.js";
+import { createPopover } from "./popover.js";
 
 /** The neutral colour of the sample of a person's chip (the legend is about the shape, not about a class). */
 const SAMPLE = "var(--text-2)";
@@ -60,11 +62,27 @@ export function createProvenanceLegend({ folded = false } = {}) {
     }
   }
 
-  button?.addEventListener("click", () => {
-    const open = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", String(open));
-    body.hidden = !open;
-  });
+  if (button) {
+    // a floating panel: Esc, a click outside or the focus moving to something else (a dialog) closes it; it keeps
+    // inside the window and closes when the page moves
+    const onMove = () => popover.close(false);
+    const popover = createPopover({
+      wrapper: element,
+      button,
+      panel: body,
+      onOpen() {
+        body.hidden = false;
+        placeFloating(body, button);
+        document.addEventListener("scroll", onMove, true);
+        window.addEventListener("resize", onMove);
+      },
+      onClose() {
+        document.removeEventListener("scroll", onMove, true);
+        window.removeEventListener("resize", onMove);
+        unplaceFloating(body);
+      },
+    });
+  }
   paint();
   return { element, refresh: paint };
 }
