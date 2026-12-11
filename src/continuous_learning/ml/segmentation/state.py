@@ -527,7 +527,7 @@ def write_answers_and_suggestions(
     Raises:
         WorkerProtocol: if a file breaks the format.
     """
-    records = images.load(project_id)
+    records = images.active(project_id)
     present = check_files(folder, ids if asked is None else asked)
     answers: dict[str, JsonObject] = {}
     for image_id in ids:

@@ -330,7 +330,7 @@ def measure_version(run: SegmentRun) -> None:
     )
     run.log.write(step=MEASURING)
     announce(run.context, MEASURE)
-    ids = (run.labels, run.project_dir, run.project_id, run.annotation_type, images.load(run.project_id))
+    ids = (run.labels, run.project_dir, run.project_id, run.annotation_type, images.active(run.project_id))
     run.measured = measure_reference(
         MeasureReading(
             *ids,

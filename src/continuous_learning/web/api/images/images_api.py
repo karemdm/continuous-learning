@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.data.media.image_records import IMAGE_EXCLUDED
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
@@ -113,13 +114,11 @@ def list_images(
     include_reference: bool = False,
     sort: Literal["import", "review", "useful"] = "import",
     check: bool = False,
+    image_state: Literal["active", "excluded"] = "active",
     q: Annotated[str | None, Query(max_length=NAME_QUERY_MAX)] = None,
     ids: Annotated[str | None, Query(max_length=IDS_QUERY_MAX)] = None,
 ) -> ImageListOut:
-    """List the images of a project, a page at a time, in import order (or the review order).
-
-    The images are shared by the annotation types of the project; the filter and the label of each image are
-    those of one annotation type.
+    """List the images of a project, a page at a time (the filter and label are those of one type).
 
     Args:
         project_id: the project id.
@@ -172,11 +171,11 @@ def list_images(
             with its ``reason``; images it does not hold follow in import order and the images kept to measure
             come last in import order, without a reason. Without such an order (``order.ready`` false) the
             list keeps its default: import order, or the review order with ``suggested=true``.
-        check: with ``suggested=true``, only the images to check: a person marked them as having no object
-            (complete with no box, or a class marked absent) and a version found a box there.
-        q: only the images whose file name contains this text, ignoring case (and surrounding spaces); blank
-            is no filter; 422 ``invalid_request`` above 200 characters. It composes (AND) with every other
-            filter.
+        check: with ``suggested=true``, only the images to check: marked as having no object, and a version
+            found a box there.
+        image_state: ``active`` (default) or ``excluded`` (the excluded images are in no other list).
+        q: only the images whose file name contains this text, ignoring case and surrounding spaces; blank
+            is no filter; 422 above 200 characters. It composes (AND) with every other filter.
         ids: only these images: a comma list of image ids (up to 500, 422 ``invalid_request`` above; blank
             items are skipped); an id the project does not have matches nothing. It composes (AND) with every
             other filter, including ``task`` and ``job``; the images come in the order of
@@ -209,8 +208,9 @@ def list_images(
         useful_order=None if kept is None else [image_id for image_id, _ in kept],
         check=check,
         name=q,
+        excluded=image_state == IMAGE_EXCLUDED,
     )
-    items = listed_items(tasks, project_id, page, show_reference, include_reference, reasons)
+    items = listed_items(tasks, project_id, page, show_reference, include_reference, reasons, image_state)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
 

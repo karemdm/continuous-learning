@@ -1,0 +1,1 @@
+- Images can be excluded from a project without deleting them: an excluded image stays with its labels but is hidden from learning, measuring, counts, queues and exports, is listed under `image_state=excluded`, and can be restored (first step of #1307, no screen yet).

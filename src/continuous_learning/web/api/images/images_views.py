@@ -4,7 +4,7 @@ from collections.abc import Iterable, Mapping
 from typing import cast
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.data.media.image_records import IMAGE_ACTIVE, ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
@@ -29,6 +29,7 @@ def image_out(
     show_reference: bool = False,
     include_reference: bool = False,
     reasons: Mapping[str, str | None] | None = None,
+    image_state: str = IMAGE_ACTIVE,
 ) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
@@ -40,6 +41,7 @@ def image_out(
         include_reference: True to say that an image whose reference no person has seen has a suggestion (an
             empty ``suggestion``: no class and no level, so the measure stays blind); by default it has none.
         reasons: the reason of each image in a most useful order; an image kept to measure never gets one.
+        image_state: ``active`` or ``excluded``.
 
     Returns:
         The response model.
@@ -61,6 +63,7 @@ def image_out(
         )  # kept to measure: it has one, the list does not say which
     return ImageOut(
         id=record.id,
+        image_state=image_state,
         name=record.name,
         aliases=list(record.aliases),
         width=record.width,
@@ -181,6 +184,7 @@ def listed_items(
     show_reference: bool,
     include_reference: bool,
     reasons: Mapping[str, str | None],
+    image_state: str = IMAGE_ACTIVE,
 ) -> list[ImageOut]:
     """Turn a page of images and their label entries into the items of a list.
 
@@ -191,12 +195,15 @@ def listed_items(
         show_reference: whether to give the class of each reference label.
         include_reference: whether the images held back by the reference rule are included.
         reasons: the reason of each image in the most useful order.
+        image_state: ``active`` or ``excluded`` (the state of every image of the page).
 
     Returns:
         The items.
     """
     member = tasks.membership(project_id)
     return [
-        image_out(record, entry, member.get(record.id), show_reference, include_reference, reasons)
+        image_out(
+            record, entry, member.get(record.id), show_reference, include_reference, reasons, image_state
+        )
         for record, entry in page
     ]

@@ -111,7 +111,7 @@ def view_lines(
         ``{image_id, path, w, h, group, objects, absent, complete}`` for every line whose image the project
         still lists, in order.
     """
-    records = images.load(project_id)
+    records = images.active(project_id)
     found: list[JsonObject] = []
     for line in lines:
         image_id = str(line["image_id"])

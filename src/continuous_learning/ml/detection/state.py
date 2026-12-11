@@ -162,7 +162,7 @@ def predicted(
     Returns:
         Image id to its boxes (before threshold and NMS).
     """
-    records = images.load(project_id)
+    records = images.active(project_id)
     sizes = {
         image_id: (records[image_id].width, records[image_id].height)
         for image_id in ids

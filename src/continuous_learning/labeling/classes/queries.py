@@ -135,7 +135,7 @@ class LabelQueries(BoxLabels):
         """
         project = self.projects.get(project_id)
         require_type(project, annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             index = self._index(project_id, annotation_type)
             found = [entry for image_id, entry in index.entries.items() if image_id in known]
@@ -180,6 +180,7 @@ class LabelQueries(BoxLabels):
         useful_order: Sequence[str] | None = None,
         check: bool = False,
         name: str | None = None,
+        excluded: bool = False,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -223,6 +224,7 @@ class LabelQueries(BoxLabels):
                 box of a version (``review.is_check``).
             name: when given (and not blank), only the images whose file name contains this text, ignoring
                 case; it composes (AND) with every other filter, ``role`` and ``marks`` included.
+            excluded: True to list only the excluded images (the other lists never give them).
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given,
@@ -237,7 +239,7 @@ class LabelQueries(BoxLabels):
         """
         require_type(self.projects.get(project_id), annotation_type)
         statuses = status_filter(status, annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.excluded(project_id) if excluded else self.images.active(project_id)
         records: Collection[ImageRecord] = (
             known.values() if only is None else [known[item] for item in only if item in known]
         )
@@ -289,7 +291,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             found = [entries[image_id] for image_id in known if image_id in entries]
@@ -311,7 +313,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
@@ -338,7 +340,7 @@ class LabelQueries(BoxLabels):
         """
         require_type(self.projects.get(project_id), annotation_type)
         ensure_image_class_type(annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             ids = [
@@ -390,7 +392,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return {
@@ -417,7 +419,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return sum(
@@ -440,7 +442,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
             return sum(1 for image_id, entry in entries.items() if entry.labeled and image_id in known)
@@ -460,7 +462,7 @@ class LabelQueries(BoxLabels):
             DamagedFile: if ``images.json`` cannot be read.
         """
         project = self.projects.get(project_id)
-        known = self.images.load(project_id)
+        known = self.images.active(project_id)
         wanted = {image_id for image_id in image_ids if image_id in known}
         labels = references = suggestions = 0
         with self.projects.lock(project_id):

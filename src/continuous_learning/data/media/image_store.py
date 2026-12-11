@@ -8,6 +8,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.media.exclusions import Exclusions
 from continuous_learning.data.media.image_records import (
     FORMAT_VERSION,
     ID_PATTERN,
@@ -34,7 +35,8 @@ class ImageStore:
         self._guard = threading.Lock()
         self._active: set[str] = set()
         self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
-        self._removal_listeners: list[RemovalListener] = []
+        self.exclusions = Exclusions(projects)
+        self._removal_listeners: list[RemovalListener] = [self.exclusions.discard]
         self._free_listeners: list[FreeListener] = []
 
     def add_free_listener(self, listener: FreeListener) -> None:
@@ -136,6 +138,39 @@ class ImageStore:
             raise DamagedFile(path) from error
         self._cache[project_id] = (stamp, records)
         return records
+
+    def active(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Read the images of a project that learning, measuring, counts, queues and exports may use.
+
+        The excluded images (``data/media/exclusions.py``) are left out; ``load`` still gives every image.
+
+        Args:
+            project_id: the project id.
+
+        Returns:
+            The images by id, in import order. Do not change it.
+
+        Raises:
+            DamagedFile: if ``images.json`` cannot be read or has not the expected shape.
+        """
+        records = self.load(project_id)
+        hidden = self.exclusions.excluded_ids(project_id)
+        return records if not hidden else {key: item for key, item in records.items() if key not in hidden}
+
+    def excluded(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Read the excluded images of a project (the ones the project still lists).
+
+        Args:
+            project_id: the project id.
+
+        Returns:
+            The images by id, in import order.
+
+        Raises:
+            DamagedFile: if ``images.json`` cannot be read or has not the expected shape.
+        """
+        hidden = self.exclusions.excluded_ids(project_id)
+        return {key: item for key, item in self.load(project_id).items() if key in hidden}
 
     def page(self, project_id: str, offset: int, limit: int) -> tuple[int, list[ImageRecord]]:
         """Give one page of the images of a project.

@@ -350,7 +350,7 @@ def read_examples(run: AnomalyRun) -> None:
     run.defects = {image_id: class_id for image_id, class_id in run.support.items() if class_id != run.normal}
     if len(run.normal_ids) < minimum_normal(run.choice.family):
         raise NotEnoughNormal(len(run.normal_ids), minimum_normal(run.choice.family))
-    run.records = images.load(project_id)
+    run.records = images.active(project_id)
     found = load_groups(run.project_dir)
     run.near = {} if found is None else found.by_image
     folders = {i: run.records[i].group for i in run.normal_ids if i in run.records}
