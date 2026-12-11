@@ -225,8 +225,9 @@ export function openPreview(project, state, first, onStarted, tasks) {
   s.handle = openDialog({
     title: t("ui.labeled.preview_title"),
     body: s.body,
+    closeButton: false,  // as the preview of boxes: Back at the start, the import last (the X and Esc close)
     actions: [
-      { label: t("ui.labeled.back"), kind: "secondary", onClick: () => window.setTimeout(() => openLabeledImport(project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
+      { label: t("ui.labeled.back"), kind: "secondary", start: true, onClick: () => window.setTimeout(() => openLabeledImport(project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
       { label: t("ui.labeled.apply"), kind: "primary", onClick: () => apply(s) },
     ],
   });

@@ -62,9 +62,10 @@ export function closeOpenDialog() {
  * @param {Object} options - what to show.
  * @param {string} options.title - the (already translated) title.
  * @param {Node|string} options.body - the content: a node, or text.
- * @param {Array<{label: string, kind?: string, onClick?: Function}>} [options.actions] - extra buttons before
- *   "Close"; a handler (sync or async) that returns `false` keeps the dialog open. While an async handler
- *   runs its button is disabled, so a double click cannot send twice.
+ * @param {Array<{label: string, kind?: string, start?: boolean, onClick?: Function}>} [options.actions] - the
+ *   buttons after "Close", in this order, so the primary one is listed last and sits last in the footer; `start`
+ *   puts a button (Back) at the start of the footer. A handler (sync or async) that returns `false` keeps the dialog
+ *   open. While an async handler runs its button is disabled, so a double click cannot send twice.
  * @param {string} [options.initialFocus] - CSS selector of the element that gets the focus (default: the
  *   first control of the body, else the first button).
  * @param {Function} [options.onClose] - called once when the dialog has closed, by any means.
@@ -101,8 +102,13 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
   const foot = document.createElement("div");
   foot.className = "dialog-foot";
   const close = () => dialog.close();
+  const closeText = makeButton(t("ui.close"), "secondary");
+  if (closeButton) {
+    foot.append(closeText);  // Close first: the primary action is always the last button
+  }
   for (const item of actions) {
     const button = makeButton(item.label, item.kind ?? "primary");
+    button.classList.toggle("dialog-foot-start", Boolean(item.start));
     button.addEventListener("click", async () => {
       button.disabled = true;
       let keepOpen = false;
@@ -116,10 +122,6 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
       }
     });
     foot.append(button);
-  }
-  const closeText = makeButton(t("ui.close"), "secondary");
-  if (closeButton) {
-    foot.append(closeText);
   }
 
   closeX.addEventListener("click", close);

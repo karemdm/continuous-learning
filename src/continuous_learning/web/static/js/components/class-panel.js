@@ -344,7 +344,7 @@ function askToMove(s, item, used, counts) {
   const { project, classes } = s;
   const actions = [{ label: t("ui.class.in_use_show"), kind: "secondary", onClick: () => showImages(s, item) }];
   if (classes.length > 1) {
-    actions.unshift({
+    actions.push({
       label: t("ui.class.in_use_move", { count: used }),
       kind: "primary",
       onClick: () => chooseClassToMoveTo({ projectId: project.id, type: project.type, from: item, count: used, classes, counts, onDone: () => remove(s, item) }),

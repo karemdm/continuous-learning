@@ -128,12 +128,11 @@ export function openPreview(project, state, first, onStarted, tasks) {
     body: s.body,
     closeButton: false,
     actions: [
-      { label: t("ui.labeled.back"), kind: "secondary", onClick: () => window.setTimeout(() => openSource(s.kind, project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
+      { label: t("ui.labeled.back"), kind: "secondary", start: true, onClick: () => window.setTimeout(() => openSource(s.kind, project, onStarted, { ...state, stripPrefix: false }, tasks), 0) },
       { label: t("ui.labeled.apply"), kind: "primary", onClick: () => apply(s) },
     ],
   });
   s.handle.element.classList.add("dialog-wide");
-  s.handle.element.querySelector(".dialog-foot .btn-secondary")?.classList.add("dialog-foot-start");
   paint(s);
   document.addEventListener("cl:language", () => s.handle.element.isConnected && (s.table.refresh(), s.purpose.refresh()), { once: true });
 }
