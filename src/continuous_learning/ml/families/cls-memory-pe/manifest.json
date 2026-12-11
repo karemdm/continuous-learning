@@ -6,8 +6,8 @@
   "approach": "memory",
   "name": {"pt": "Perception Encoder com memória", "en": "Perception Encoder memory"},
   "summary": {
-    "pt": "Aprende pelos exemplos, sem treinar a rede: o Perception Encoder Core (a parte que vê imagens) descreve cada imagem com números (embeddings) e um método leve, escolhido pelos seus exemplos, compara essas descrições.",
-    "en": "Learns from examples; the network is not trained: the Perception Encoder Core (the part that sees images) describes each image with numbers (embeddings) and a light method, chosen from your own examples, compares them."
+    "pt": "Aprende pelos seus exemplos sem mudar o modelo de imagem: o Perception Encoder Core (a parte que vê imagens) transforma cada imagem numa lista de números que a descreve (o embedding), e um método simples, escolhido pelos seus exemplos, compara essas listas.",
+    "en": "Learns from your examples without changing the image model: the Perception Encoder Core (the part that sees images) turns each image into a list of numbers that describes it (its embedding), and a simple method, chosen from your examples, compares those lists."
   },
   "extra": "ml",
   "requires": ["torch", "timm"],
@@ -57,8 +57,8 @@
         "type": "boolean", "default": false,
         "x-label": {"pt": "Imagens sem orientação", "en": "Images have no orientation"},
         "x-help": {
-          "pt": "Para texturas, peças e imagens sem \"em cima\": o embedding de cada imagem é a média das rotações. Não serve para cenas naturais.",
-          "en": "For textures, parts and pictures with no \"up\": the embedding of each image is the mean over its rotations. Not for natural scenes."
+          "pt": "Para texturas, peças e imagens sem \"em cima\": a lista de números de cada imagem (o embedding) é a média da imagem girada. Não serve para cenas naturais.",
+          "en": "For textures, parts and pictures with no \"up\": the numbers of each image (its embedding) are averaged over the image turned around. Not for natural scenes."
         }
       },
       "symmetries": {

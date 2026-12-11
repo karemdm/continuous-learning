@@ -4,7 +4,7 @@
   "family_version": 1,
   "functionality": "classification",
   "approach": "finetune",
-  "name": {"pt": "Ajuste fino (timm)", "en": "Fine-tuning (timm)"},
+  "name": {"pt": "Fine-tuning (timm)", "en": "Fine-tuning (timm)"},
   "summary": {
     "pt": "Treina os últimos blocos de uma rede pré-treinada (EfficientNet-B0 ou DINOv2 ViT-S/14) e uma cabeça linear com todos os seus exemplos.",
     "en": "Trains the last blocks of a pretrained network (EfficientNet-B0 or DINOv2 ViT-S/14) and a linear head on all your examples."

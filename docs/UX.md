@@ -499,14 +499,14 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   is right at once. A click asks, the first time, whether the weights
   may be downloaded (size, licence, where they are kept), then a card follows the steps (Reading the images, Learning
   from your examples, Suggesting) with Cancel, and ends with one line, about the current version (the newest while none was chosen), that always shows n: "Model m3: learned from
-  60 examples (k-NN); measured on 1,284 images kept to measure: accuracy 0.93 (0.92-0.95), macro-F1 ...". Once a model
+  60 examples (k-NN: the most similar examples); measured on 1,284 images kept to measure: accuracy 0.93 (0.92-0.95), macro-F1 ...". Once a model
   exists the button reads **Learn again (m2)** and a line under it says how many examples are new since the newest
   version ("35 new examples since m1"), that the button creates the next version, that the suggestions of the
   images nobody labeled are replaced (or, when another version is current, that they stay from it until the new one
   is made current) and that labels are never changed. When the learning ends a toast links to the new version in
   Models > Versions. A failure is a red notice with one sentence, **Try again** and **See details** (the code), never
   the text of the error. Models > Train shows the same button and toast, as the primary button of its card, with one
-  summary above it ("m2 learned from 8 examples (k-NN). No new examples since m2. Learning again creates m3 and replaces
+  summary above it ("m2 learned from 8 examples (k-NN: the most similar examples). No new examples since m2. Learning again creates m3 and replaces
   the suggestions of the images nobody labeled. Your labels are never changed.") and, when no family can be used, the
   button is disabled with that reason beside it (tooltip and description) instead of starting a job that fails; a fine-tuning family shows the new-example
   count above its own button.
@@ -980,7 +980,12 @@ page on a phone), so the picker and the rest of the app never disagree. A type w
    Each row has its name, its chips read from the manifest (its maturity, its licence: *Permissive*, *Gated*,
    *Research only*, *Licence not verified*, **Recommended**, and the neutral tag **Requires a GPU** for a family that
    runs only on a GPU, which stays choosable), one line on when to use it, **Details** for the rest, and the facts line
-   ("22 to 86 M parameters · ViT-S/14, ViT-B/14 · Apache-2.0"). The rows go recommended, usable (learning from examples
+   ("22 to 86 M parameters (the size of the network) · ViT-S/14, ViT-B/14 · Apache-2.0"); the maturity is said in
+   words a newcomer reads without a legend (*Proven method*, *Works in practice*, *Experimental: results may vary*),
+   the group lines say what the image models are in plain words (no "backbone" or "self-supervised"), and the way a
+   version learns is its technical name with what it does ("ridge: a boundary between the classes", "prototype: the
+   average of each class", "k-NN: the most similar examples"), the same in the result sentence, the version card and
+   the run card. The rows go recommended, usable (learning from examples
    first), then the ones that cannot be chosen, which stay in place with the reason under them: not installed (with
    **Install**, or the command to run when the app cannot), a licence to accept, the licence not verified, or too few
    examples (boxes for a type of boxes). A research-only family stays selectable with "For research use only; the licence

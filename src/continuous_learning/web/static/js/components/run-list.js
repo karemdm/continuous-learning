@@ -9,6 +9,7 @@
  * @module components/run-list
  */
 
+import { headName } from "./learn-panel.js";
 import { api, codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { bestEpoch, localized } from "../shell/families.js";
@@ -318,7 +319,7 @@ export function createRunList(ctx) {
     const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
     const rows = [[t("ui.models.runs.col_origin"), originText(run)]];
     if (card?.head?.head) {
-      rows.push([t("ui.models.card.head"), card.head.head]);
+      rows.push([t("ui.models.card.head"), headName(card)]);
     }
     if (card?.extractor?.component) {
       rows.push([t("ui.models.runs.backbone"), [card.extractor.component, card.extractor.variant, card.extractor.size ? `${card.extractor.size} px` : ""].filter(Boolean).join(" · ")]);
