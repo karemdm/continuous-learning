@@ -359,6 +359,15 @@ def test_a_cancel_keeps_what_was_labelled_and_says_cancelled(stack, pid, tmp_pat
     ended = scheduler.wait(job.id, WAIT)
     assert ended.state == "cancelled" and ended.result is not None and ended.result["cancelled"] is True
     assert ended.result["counts"]["added"] == 6 and ended.result["labels"]["set"] == 1
+    assert ended.result["labels"]["to_label"] == 6 and ended.result["labels"]["pending"] == 5
+
+
+def test_a_run_that_is_not_cancelled_has_no_label_pending(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "ds", {"a": 3})
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    ended = run(stack, pid, found.scan, [ClassChoice("a", NEW)])
+    assert ended.result is not None
+    assert ended.result["labels"]["to_label"] == 3 and ended.result["labels"]["pending"] == 0
 
 
 def test_missing_and_conflicts_are_listed_up_to_a_limit(stack, pid, tmp_path, dataset, monkeypatch):

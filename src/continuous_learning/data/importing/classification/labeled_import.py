@@ -38,9 +38,11 @@ annotation type whose label is the class of the whole image takes an import with
 (``type_not_available`` otherwise).
 
 The result of the job is the one of ``import_images`` plus ``labels``: ``set``, ``replaced``, ``kept``,
-``same``, ``in_import``, ``unlabeled``, ``classes_created``, ``skipped`` (files with no class or in an
-ignored name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``,
-``missing``, ``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found), and the split:
+``same``, ``in_import``, ``unlabeled``, ``to_label`` (images that get a class from the dataset) and
+``pending`` (how many of them a cancel left without it; importing the same dataset again finishes
+them), ``classes_created``, ``skipped`` (files with no class or in an ignored name), ``conflicts`` (up to
+200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``, ``missing_omitted`` and
+``missing_count`` (CSV rows whose file was not found), and the split:
 ``purpose``, ``per_class``, ``seed``, ``taught`` (images that teach) and ``reference`` (kept to measure).
 """
 
@@ -165,11 +167,13 @@ def _label_all(
     Returns:
         The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` for the images that teach;
         ``in_import`` and ``unlabeled``, the images imported with no label; ``taught`` and ``reference``,
-        the split), the conflicts (all of them) and True when the job was cancelled before every image was
+        the split; ``to_label`` and ``pending``, the images that get a class and the ones a cancel left
+        without it), the conflicts (all of them) and True when the job was cancelled before every image was
         labelled.
     """
     tally: Counter[str] = Counter()
     chosen, conflicts = _first_classes(images, plan, project_id, resolved, tally)
+    tally["to_label"] = len(chosen)
     classes = images.projects.get(project_id).classes_of(plan.annotation_type)
     teachable = list(chosen.values())
     if plan.annotation_type == ANOMALY and plan.purpose == TEACH_SOME:
@@ -182,6 +186,7 @@ def _label_all(
     records = images.load(project_id)
     for done, (image_id, item) in enumerate(chosen.items()):
         if context.cancelled():
+            tally["pending"] = len(chosen) - done
             return tally, conflicts, True
         context.progress(done, len(chosen), "labels")
         if image_id not in taught:
@@ -252,6 +257,8 @@ def run_import_labeled(
         "same": tally[SAME],
         "unlabeled": tally["unlabeled"],
         "in_import": tally["in_import"],
+        "to_label": tally["to_label"],
+        "pending": tally["pending"],
         "purpose": plan.purpose,
         "per_class": plan.per_class,
         "seed": plan.seed,

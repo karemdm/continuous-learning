@@ -108,6 +108,11 @@ function needsLook(report) {
  */
 function noteOf(report) {
   if (report.state === "cancelled") {
+    const pending = report.labels?.pending ?? 0;
+    if (pending > 0) {
+      const done = report.labels.to_label - pending;
+      return t("ui.data.report.note.cancelled_labels", { done, total: report.labels.to_label, pending });
+    }
     return t("ui.data.report.note.cancelled");
   }
   if (report.state === "failed") {

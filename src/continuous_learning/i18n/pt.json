@@ -450,6 +450,7 @@
   "ui.data.report.refused_more.one": "…e mais {count} que não está na lista.",
   "ui.data.report.refused_more.other": "…e mais {count} que não estão na lista.",
   "ui.data.report.note.cancelled": "Você cancelou esta importação. As imagens importadas antes disso foram mantidas.",
+  "ui.data.report.note.cancelled_labels": "Você cancelou esta importação. As imagens importadas antes foram mantidas. As classes foram definidas em {done} de {total} imagens; {pending} ainda estão sem classe. Importe o mesmo dataset de novo para terminar (a divisão é mantida).",
   "ui.data.report.note.kept": "As imagens importadas antes disso foram mantidas.",
   "ui.data.report.dismiss": "Ocultar relatório",
   "ui.data.report.skipped.one": "{count} arquivo da pasta solta não era imagem e não foi enviado.",

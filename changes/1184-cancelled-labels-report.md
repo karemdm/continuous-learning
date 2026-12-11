@@ -1,0 +1,1 @@
+- When a labelled import is cancelled while it writes the classes, the report says for how many images the class was set and how many have none yet, and that importing the same dataset again finishes them (#1184).
