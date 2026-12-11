@@ -1,0 +1,1 @@
+- The comparison panel, the mapping table of a labeled import and the Runs tab are built from one state object and module functions.

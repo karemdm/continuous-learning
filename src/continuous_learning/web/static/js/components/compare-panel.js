@@ -373,195 +373,248 @@ function workingStrip(job, onCancel, cancelling = false) {
 }
 
 /**
+ * Build the state of the panel: what the page knows, the pair, the last request and the elements.
+ * @param {Object} ctx - what the page knows (see `createComparePanel`).
+ * @returns {Object} the state.
+ */
+function createState(ctx) {
+  // asked: the pair and the versions of the last request (the same one is not sent again)
+  // following: stops following the job of the previous pair
+  const s = { ctx, a: null, b: null, token: 0, asked: "", following: null };
+  s.selectA = el("select", { class: "input", id: "compare-a", onchange: () => change(s) });
+  s.selectB = el("select", { class: "input", id: "compare-b", onchange: () => change(s) });
+  const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair(s) }, icon("redo"));
+  s.result = el("div", { class: "compare-out" });
+  s.intro = el("p", { class: "muted" });
+  s.element = el("section", { class: "models-section compare-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(s, event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), s.intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), s.selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), s.selectB)), s.result);
+  return s;
+}
+
+/**
+ * Swap A and B with the X key when the focus is in the section (never in a text field).
+ * @param {Object} s - the state of the panel.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onKey(s, event) {
+  if (event.key?.toLowerCase() === "x" && !event.ctrlKey && !event.metaKey && !event.altKey && !["INPUT", "TEXTAREA"].includes(event.target.tagName)) {
+    event.preventDefault();
+    swapPair(s);
+  }
+}
+
+/**
+ * Swap the version compared against and the one judged, and compare.
+ * @param {Object} s - the state of the panel.
+ */
+function swapPair(s) {
+  [s.selectA.value, s.selectB.value] = [s.selectB.value, s.selectA.value];
+  change(s);
+}
+
+/**
+ * Fill both lists with the versions.
+ * @param {Object} s - the state of the panel.
+ */
+function fill(s) {
+  const { ctx, a, b } = s;
+  const cards = ctx.info().models;
+  const kind = cards.find((card) => card.type)?.type ?? "classification";
+  s.intro.textContent = t(INTRO_TEXT[kind] ?? "ui.models.compare.intro_boxes");
+  const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
+  for (const [select, value] of [[s.selectA, first], [s.selectB, second]]) {
+    select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));
+    select.value = String(value ?? "");
+  }
+  keepApart(s);
+}
+
+/**
+ * Switch off, in each list, the version the other one has picked: a version is never compared with itself.
+ * @param {Object} s - the state of the panel.
+ */
+function keepApart(s) {
+  for (const [select, other] of [[s.selectA, s.selectB], [s.selectB, s.selectA]]) {
+    for (const option of select.options) {
+      option.disabled = option.value === other.value && select.options.length > 1;
+    }
+  }
+}
+
+/**
+ * Send the comparison of the pair again, even when it is the one asked last (Try again).
+ * @param {Object} s - the state of the panel.
+ */
+function retry(s) {
+  s.asked = "";
+  change(s);
+}
+
+/**
+ * Show that a comparison could not be made, with a way to try again unless the pair can never be compared.
+ * @param {Object} s - the state of the panel.
+ * @param {unknown} error - what went wrong.
+ */
+function showFailure(s, error) {
+  const reason = error instanceof ApiError ? errorText(error) : String(error);
+  const final = error instanceof ApiError && error.code === "models_not_comparable";
+  const again = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => retry(s) });
+  const fix = final && error.params?.reason === "no_common_reference" ? reserveLink() : null;  // images kept to measure fix it
+  s.result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason" }, final ? reason : `${t("ui.models.compare.failed")} ${reason}`, fix ? " " : null, fix), final ? null : again));
+}
+
+/**
+ * Show that the comparison was cancelled, with a way to start it again.
+ * @param {Object} s - the state of the panel.
+ */
+function showCancelled(s) {
+  s.asked = "";
+  s.result.replaceChildren(el("div", { class: "compare-failed", role: "status" }, el("p", { class: "muted", text: t("ui.models.compare.cancelled") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => change(s) })));
+}
+
+/**
+ * Ask the job of a comparison to stop; the strip says so until the job ends.
+ * @param {Object} s - the state of the panel.
+ * @param {{job: Object, cancelling: boolean}} run - the job followed.
+ */
+function cancelCompare(s, run) {
+  run.cancelling = true;
+  s.result.replaceChildren(workingStrip(run.job, () => cancelCompare(s, run), true));
+  quietly(api(`/api/jobs/${run.job.id}/cancel`, { method: "POST", quiet: true }));
+}
+
+/**
+ * Draw the progress of the job of a comparison while it is the one asked last and still runs.
+ * @param {Object} s - the state of the panel.
+ * @param {{job: Object, cancelling: boolean}} run - the job followed.
+ * @param {number} mine - the request number.
+ * @param {Object} update - the job as the API gives it now.
+ */
+function showProgress(s, run, mine, update) {
+  if (mine === s.token && !FINISHED_STATES.includes(update.state)) {
+    s.result.replaceChildren(workingStrip(update, () => cancelCompare(s, run), run.cancelling));
+  }
+}
+
+/**
+ * Follow the job of a comparison of boxes to its end.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} job - the queued job.
+ * @param {number} mine - the request number (a newer one wins).
+ * @returns {Promise<boolean>} true when it is done (its result is now kept), false when the pair changed or the job
+ *   was cancelled.
+ */
+async function followCompare(s, job, mine) {
+  s.following = new AbortController();
+  const run = { job, cancelling: false };
+  s.result.replaceChildren(workingStrip(job, () => cancelCompare(s, run)));
+  const ended = await pollJob(job.id, (update) => showProgress(s, run, mine, update), s.following.signal);
+  if (ended === null || mine !== s.token) {
+    return false;
+  }
+  if (ended.state === "cancelled" || ended.result?.cancelled) {
+    showCancelled(s);
+    return false;
+  }
+  if (ended.state === "failed") {
+    throw new ApiError(409, ended.error_code ?? "unknown", ended.error_params ?? {}, "");
+  }
+  return true;
+}
+
+/**
+ * Compare the pair that is picked.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the verdict is drawn (or the reason it cannot be).
+ */
+async function change(s) {
+  const { ctx } = s;
+  const a = Number(s.selectA.value);
+  const b = Number(s.selectB.value);
+  s.a = a;
+  s.b = b;
+  keepApart(s);
+  const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n?.images ?? card.measure?.n ?? 0}`).join(",")}`;
+  if (key === s.asked) {
+    return;
+  }
+  s.asked = key;
+  const mine = ++s.token;
+  s.following?.abort();
+  if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
+    s.result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
+    return;
+  }
+  const unmeasured = [a, b].filter((number) => measureStatus(ctx.info().models.find((card) => card.number === number)?.measure) === "none");
+  if (unmeasured.length > 0) {  // no job is queued for a pair that cannot be compared: say what is missing
+    s.result.replaceChildren(el("p", { class: "pick-reason", role: "status" }, t("ui.models.compare.not_measured", { count: unmeasured.length, versions: `m${unmeasured[0]}`, first: `m${unmeasured[0]}`, second: `m${unmeasured[1]}` }), " ", reserveLink()));
+    return;
+  }
+  s.result.replaceChildren(workingStrip(null, null));
+  await compare(s, mine);
+}
+
+/**
+ * Ask the verdict of the pair, following the job of a comparison of boxes, and draw it.
+ * @param {Object} s - the state of the panel.
+ * @param {number} mine - the request number (a newer one wins).
+ * @returns {Promise<void>} resolves when the verdict is drawn (or the reason it cannot be).
+ */
+async function compare(s, mine) {
+  const { ctx } = s;
+  try {
+    const url = `${ctx.base}/models/compare?a=${s.a}&b=${s.b}`;
+    let answer = await api(url, { quiet: true });
+    if (mine === s.token && answer?.job) {
+      answer = (await followCompare(s, answer.job, mine)) ? await api(url, { quiet: true }) : null;
+    }
+    if (mine === s.token && answer && !answer.job) {
+      s.result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
+    }
+  } catch (error) {
+    if (mine === s.token) {
+      showFailure(s, error);
+    }
+  }
+}
+
+/**
+ * Pick the pair, draw the lists and compare.
+ * @param {Object} s - the state of the panel.
+ * @param {number} against - the version compared against (A).
+ * @param {number} judged - the version judged (B).
+ */
+function setPair(s, against, judged) {
+  s.a = against;
+  s.b = judged;
+  fill(s);
+  change(s);
+}
+
+/**
+ * Draw the panel again after the versions changed, keeping the pair when both still exist.
+ * @param {Object} s - the state of the panel.
+ */
+function repaint(s) {
+  const cards = s.ctx.info().models;
+  s.element.hidden = cards.length < 2;
+  const numbers = new Set(cards.map((card) => card.number));
+  if (!numbers.has(s.a) || !numbers.has(s.b) || s.a === s.b) {
+    [s.b, s.a] = [cards[0]?.number ?? null, cards[1]?.number ?? null];
+  }
+  fill(s);
+  if (!s.element.hidden) {
+    change(s);
+  }
+}
+
+/**
  * Create the panel.
  * @param {Object} ctx - what the page knows (`base`, `families`, `info`, `project`).
  * @returns {{element: HTMLElement, repaint: Function, setPair: Function}} the panel, a function that draws it again
  *   (the versions changed) and one that picks the pair to compare (and compares).
  */
 export function createComparePanel(ctx) {
-  let a = null;
-  let b = null;
-  let token = 0;
-  let asked = "";  // the pair and the versions of the last request: the same one is not sent again
-  let following = null;  // stops following the job of the previous pair
-  const selectA = el("select", { class: "input", id: "compare-a", onchange: () => change() });
-  const selectB = el("select", { class: "input", id: "compare-b", onchange: () => change() });
-  const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair() }, icon("redo"));
-  const result = el("div", { class: "compare-out" });
-  const intro = el("p", { class: "muted" });
-  const element = el("section", { class: "models-section compare-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), selectB)), result);
-
-  /**
-   * Swap A and B with the X key when the focus is in the section (never in a text field).
-   * @param {KeyboardEvent} event - the key.
-   */
-  function onKey(event) {
-    if (event.key?.toLowerCase() === "x" && !event.ctrlKey && !event.metaKey && !event.altKey && !["INPUT", "TEXTAREA"].includes(event.target.tagName)) {
-      event.preventDefault();
-      swapPair();
-    }
-  }
-
-  /**
-   * Swap the version compared against and the one judged, and compare.
-   */
-  function swapPair() {
-    [selectA.value, selectB.value] = [selectB.value, selectA.value];
-    change();
-  }
-
-  /**
-   * Fill both lists with the versions.
-   */
-  function fill() {
-    const cards = ctx.info().models;
-    const kind = cards.find((card) => card.type)?.type ?? "classification";
-    intro.textContent = t(INTRO_TEXT[kind] ?? "ui.models.compare.intro_boxes");
-    const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
-    for (const [select, value] of [[selectA, first], [selectB, second]]) {
-      select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));
-      select.value = String(value ?? "");
-    }
-    keepApart();
-  }
-
-  /**
-   * Switch off, in each list, the version the other one has picked: a version is never compared with itself.
-   */
-  function keepApart() {
-    for (const [select, other] of [[selectA, selectB], [selectB, selectA]]) {
-      for (const option of select.options) {
-        option.disabled = option.value === other.value && select.options.length > 1;
-      }
-    }
-  }
-
-  /**
-   * Show that a comparison could not be made, with a way to try again unless the pair can never be compared.
-   * @param {unknown} error - what went wrong.
-   */
-  function showFailure(error) {
-    const reason = error instanceof ApiError ? errorText(error) : String(error);
-    const final = error instanceof ApiError && error.code === "models_not_comparable";
-    const retry = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => {
-      asked = "";
-      change();
-    } });
-    const fix = final && error.params?.reason === "no_common_reference" ? reserveLink() : null;  // images kept to measure fix it
-    result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason" }, final ? reason : `${t("ui.models.compare.failed")} ${reason}`, fix ? " " : null, fix), final ? null : retry));
-  }
-
-  /**
-   * Show that the comparison was cancelled, with a way to start it again.
-   */
-  function showCancelled() {
-    asked = "";
-    result.replaceChildren(el("div", { class: "compare-failed", role: "status" }, el("p", { class: "muted", text: t("ui.models.compare.cancelled") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => change() })));
-  }
-
-  /**
-   * Follow the job of a comparison of boxes to its end.
-   * @param {Object} job - the queued job.
-   * @param {number} mine - the request number (a newer one wins).
-   * @returns {Promise<boolean>} true when it is done (its result is now kept), false when the pair changed or the job
-   *   was cancelled.
-   */
-  async function followCompare(job, mine) {
-    following = new AbortController();
-    let cancelling = false;  // the cancel was asked for: the strip says so until the job ends
-    const cancel = () => {
-      cancelling = true;
-      result.replaceChildren(workingStrip(job, cancel, true));
-      quietly(api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true }));
-    };
-    result.replaceChildren(workingStrip(job, cancel));
-    const ended = await pollJob(job.id, (update) => {
-      if (mine === token && !FINISHED_STATES.includes(update.state)) {
-        result.replaceChildren(workingStrip(update, cancel, cancelling));
-      }
-    }, following.signal);
-    if (ended === null || mine !== token) {
-      return false;
-    }
-    if (ended.state === "cancelled" || ended.result?.cancelled) {
-      showCancelled();
-      return false;
-    }
-    if (ended.state === "failed") {
-      throw new ApiError(409, ended.error_code ?? "unknown", ended.error_params ?? {}, "");
-    }
-    return true;
-  }
-
-  /**
-   * Compare the pair that is picked.
-   * @returns {Promise<void>} resolves when the verdict is drawn (or the reason it cannot be).
-   */
-  async function change() {
-    a = Number(selectA.value);
-    b = Number(selectB.value);
-    keepApart();
-    const key = `${a}:${b}:${ctx.info().models.map((card) => `${card.number}.${card.measure?.n?.images ?? card.measure?.n ?? 0}`).join(",")}`;
-    if (key === asked) {
-      return;
-    }
-    asked = key;
-    const mine = ++token;
-    following?.abort();
-    if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
-      result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
-      return;
-    }
-    const unmeasured = [a, b].filter((number) => measureStatus(ctx.info().models.find((card) => card.number === number)?.measure) === "none");
-    if (unmeasured.length > 0) {  // no job is queued for a pair that cannot be compared: say what is missing
-      result.replaceChildren(el("p", { class: "pick-reason", role: "status" }, t("ui.models.compare.not_measured", { count: unmeasured.length, versions: `m${unmeasured[0]}`, first: `m${unmeasured[0]}`, second: `m${unmeasured[1]}` }), " ", reserveLink()));
-      return;
-    }
-    result.replaceChildren(workingStrip(null, null));
-    try {
-      const url = `${ctx.base}/models/compare?a=${a}&b=${b}`;
-      let answer = await api(url, { quiet: true });
-      if (mine === token && answer?.job) {
-        answer = (await followCompare(answer.job, mine)) ? await api(url, { quiet: true }) : null;
-      }
-      if (mine === token && answer && !answer.job) {
-        result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
-      }
-    } catch (error) {
-      if (mine === token) {
-        showFailure(error);
-      }
-    }
-  }
-
-  /**
-   * Pick the pair, draw the lists and compare.
-   * @param {number} against - the version compared against (A).
-   * @param {number} judged - the version judged (B).
-   */
-  function setPair(against, judged) {
-    a = against;
-    b = judged;
-    fill();
-    change();
-  }
-
-  /**
-   * Draw the panel again after the versions changed, keeping the pair when both still exist.
-   */
-  function repaint() {
-    const cards = ctx.info().models;
-    element.hidden = cards.length < 2;
-    const numbers = new Set(cards.map((card) => card.number));
-    if (!numbers.has(a) || !numbers.has(b) || a === b) {
-      [b, a] = [cards[0]?.number ?? null, cards[1]?.number ?? null];
-    }
-    fill();
-    if (!element.hidden) {
-      change();
-    }
-  }
-
-  repaint();
-  return { element, repaint, setPair };
+  const s = createState(ctx);
+  repaint(s);
+  return { element: s.element, repaint: () => repaint(s), setPair: (against, judged) => setPair(s, against, judged) };
 }

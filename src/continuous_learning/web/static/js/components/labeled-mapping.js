@@ -196,6 +196,283 @@ function describe(choice, byId) {
 }
 
 /**
+ * Build the state of the table: the options, the names found, the choices and the elements.
+ * @param {Object} options - how it works (see `createMappingTable`).
+ * @returns {Object} the state.
+ */
+function createState({ classes, onChange, boxes = false, unit = "boxes" }) {
+  const counted = boxes ? unit : "masks";  // the third column
+  // choices: the name to `{action, classId, newName}`; touched: the names the person decided about
+  const s = { classes, onChange, boxes, counted, actions: boxes ? BOX_ACTIONS : ACTIONS, groups: [], choices: new Map(), touched: new Set(), rows: new Map(), openName: null, query: "", byId: new Map(classes.map((item) => [item.id, item])) };
+  s.filter = el("input", { type: "search", class: "input map-filter", autocomplete: "off", spellcheck: "false" });
+  s.head = el("tr", {}, ...["name", "images", counted, "class"].map((key) => el("th", { scope: "col", "data-col": key })));
+  s.body = el("tbody");
+  s.empty = el("p", { class: "muted", hidden: true });
+  const table = el("table", { class: "table map-table" }, el("thead", {}, s.head), s.body);
+  s.element = el("div", { class: "map" }, el("div", { class: "map-tools" }, s.filter), el("div", { class: "table-frame map-scroll" }, table), s.empty);
+  return s;
+}
+
+/**
+ * Write the texts of the header and the filter.
+ * @param {Object} s - the state of the table.
+ */
+function paintHead(s) {
+  const labels = {
+    name: t("ui.labeled.col.name"),
+    images: t("ui.labeled.col.images"),
+    masks: t("ui.labeled.col.masks"),
+    boxes: t("ui.boximport.col.boxes"),
+    shapes: t("ui.shapeimport.col.shapes"),
+    class: t("ui.labeled.col.class"),
+  };
+  for (const cell of s.head.children) {
+    cell.textContent = labels[cell.dataset.col];
+    cell.hidden = cell.dataset.col === "masks" && !s.groups.some((group) => group.masks > 0);
+  }
+  s.filter.hidden = s.groups.length <= FILTER_FROM;
+  s.filter.setAttribute("placeholder", t("ui.labeled.filter"));
+  s.filter.setAttribute("aria-label", t("ui.labeled.filter"));
+}
+
+/**
+ * Change the choice of a name by hand.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ * @param {Object} next - the new choice.
+ */
+function choose(s, name, next) {
+  s.choices.set(name, next);
+  s.touched.add(name);
+  s.onChange();
+}
+
+/**
+ * Take one of the actions of a name (Existing class, New class, Ignore, No label); Ignore and No label close the
+ * editor.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ * @param {string} action - the action.
+ */
+function chooseAction(s, name, action) {
+  const next = { ...s.choices.get(name), action };
+  if (action === "existing" && !s.byId.has(next.classId)) {
+    next.classId = null;
+  }
+  choose(s, name, next);
+  if (action === "ignore" || action === "unlabeled") {
+    s.openName = null;
+  }
+  paintRow(s, name);
+}
+
+/**
+ * Map a name to an existing class and close its editor.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ * @param {{id: string}} item - the class picked.
+ */
+function pickClass(s, name, item) {
+  choose(s, name, { ...s.choices.get(name), action: "existing", classId: item.id });
+  s.openName = null;
+  paintRow(s, name);
+}
+
+/**
+ * Keep the name typed for a new class and say it on the button of the row.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ * @param {string} value - the name of the new class.
+ */
+function typeNewName(s, name, value) {
+  choose(s, name, { ...s.choices.get(name), newName: value });
+  const mapButton = s.rows.get(name)?.button;
+  if (mapButton) {
+    mapButton.firstElementChild.nextSibling.textContent = describe(s.choices.get(name), s.byId);
+  }
+}
+
+/**
+ * Build the part of the editor under the actions: the class picker, the field of the new name or a help line.
+ * @param {Object} s - the state of the table.
+ * @param {{name: string}} group - the name.
+ * @param {{action: string, classId: string|null, newName: string}} choice - its choice.
+ * @returns {HTMLElement} the detail.
+ */
+function editorDetail(s, group, choice) {
+  const detail = el("div", { class: "map-detail" });
+  if (choice.action === "existing" && s.classes.length === 0) {
+    detail.append(el("p", { class: "muted", text: t("ui.labeled.no_classes") }));
+  } else if (choice.action === "existing") {
+    const picker = createClassPicker({ classes: s.classes, numbered: false, currentId: choice.classId, describe: (item) => t("ui.labeled.map.existing", { name: item.name }), onPick: (item) => pickClass(s, group.name, item) });
+    detail.append(picker.element);
+  } else if (choice.action === "new") {
+    const id = `map-new-${s.rows.size}-${group.name.length}`;
+    const input = el("input", { type: "text", class: "input", id, value: choice.newName, autocomplete: "off", spellcheck: "false" });
+    input.addEventListener("input", () => typeNewName(s, group.name, input.value));
+    detail.append(el("label", { class: "field-label", for: id, text: t("ui.labeled.new_name") }), input, el("p", { class: "muted", text: t("ui.labeled.new_help") }));
+  } else {
+    detail.append(el("p", { class: "muted", text: t(ACTION_HELP[choice.action]) }));
+  }
+  return detail;
+}
+
+/**
+ * Build the editor under a row.
+ * @param {Object} s - the state of the table.
+ * @param {{name: string, label: string}} group - the name.
+ * @returns {HTMLElement} the content of the editor.
+ */
+function buildEditor(s, group) {
+  const choice = s.choices.get(group.name);
+  const buttons = s.actions.map((action) => el("button", { type: "button", class: "chip", "aria-pressed": String(choice.action === action), text: t(CHOICE[action]), onclick: () => chooseAction(s, group.name, action) }));
+  return el("div", { class: "map-editor-box" }, el("div", { class: "chips", role: "group", "aria-label": t("ui.labeled.choice.label", { name: group.name }) }, ...buttons), editorDetail(s, group, choice));
+}
+
+/**
+ * Draw (or draw again) the row of a name and its editor.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ */
+function paintRow(s, name) {
+  const group = s.groups.find((item) => item.name === name);
+  const entry = s.rows.get(name);
+  if (!group || !entry) {
+    return;
+  }
+  const choice = s.choices.get(name);
+  const shown = s.openName === name;
+  const chosen = choice.action === "existing" ? s.byId.get(choice.classId) : null;
+  const button = el(
+    "button",
+    { type: "button", class: `btn btn-secondary map-button map-${choice.action}`, "aria-expanded": String(shown), "aria-controls": entry.editor.id, style: chosen ? `--c: ${chosen.color}` : null, onclick: () => toggle(s, name) },
+    chosen ? classSwatch(chosen) : el("span", { class: "map-mark", "aria-hidden": "true" }, icon(choice.action === "new" ? "plus" : choice.action === "ignore" ? "close" : "image")),
+    document.createTextNode(describe(choice, s.byId)),
+    icon(shown ? "up" : "down"),
+  );
+  entry.button = button;
+  entry.cell.replaceChildren(button);
+  entry.editor.hidden = !shown;
+  entry.editor.firstElementChild.replaceChildren(...(shown ? [buildEditor(s, group)] : []));
+  entry.row.dataset.open = String(shown);
+}
+
+/**
+ * Open the editor of a name (closing the one that was open), or close it.
+ * @param {Object} s - the state of the table.
+ * @param {string} name - the name found.
+ */
+function toggle(s, name) {
+  const before = s.openName;
+  s.openName = before === name ? null : name;
+  if (before) {
+    paintRow(s, before);
+  }
+  paintRow(s, name);
+  if (s.openName) {
+    s.rows.get(name).editor.querySelector(".picker-input, input.input")?.focus();
+  }
+}
+
+/**
+ * Show only the rows whose name has the typed text.
+ * @param {Object} s - the state of the table.
+ */
+function applyFilter(s) {
+  const needle = normalize(s.query);
+  let shown = 0;
+  for (const group of s.groups) {
+    const entry = s.rows.get(group.name);
+    const match = needle === "" || normalize(group.name).includes(needle);
+    entry.row.hidden = !match;
+    entry.editor.hidden = !match || s.openName !== group.name;
+    shown += match ? 1 : 0;
+  }
+  s.empty.hidden = shown > 0 || s.groups.length === 0;
+  s.empty.textContent = t("ui.labeled.filter_none", { query: s.query });
+}
+
+/**
+ * Keep the text typed in the filter and show the rows that have it.
+ * @param {Object} s - the state of the table.
+ */
+function onFilter(s) {
+  s.query = s.filter.value;
+  applyFilter(s);
+}
+
+/**
+ * Make the row of a name: the name (with its example and an unknown tag), the images, the third count and the cell
+ * of the class.
+ * @param {Object} s - the state of the table.
+ * @param {Object} group - the name found.
+ * @param {Array<Object>} groups - every name of the preview.
+ * @param {HTMLElement} cell - the cell of the class.
+ * @returns {HTMLElement} the row.
+ */
+function nameRow(s, group, groups, cell) {
+  const { counted } = s;
+  const third = s.boxes
+    ? el("td", { class: "map-num", "data-label": t(counted === "shapes" ? "ui.shapeimport.col.shapes" : "ui.boximport.col.boxes"), text: formatNumber(group[counted]) })
+    : group.masks > 0 || groups.some((item) => item.masks > 0)
+      ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.masks"), text: formatNumber(group.masks) })
+      : null;
+  return el(
+    "tr",
+    { class: "map-row" },
+    el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.known === false ? el("span", { class: "muted map-example", text: t("ui.shapeimport.unknown_tag") }) : null, group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
+    el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }),
+    third,
+    cell,
+  );
+}
+
+/**
+ * Show the names of a preview. A name the person already decided about keeps its choice.
+ * @param {Object} s - the state of the table.
+ * @param {Array<Object>} next - the groups of the preview (`name`, `images`, `masks`, `example`, `suggestion`).
+ */
+function setGroups(s, next) {
+  const kept = s.choices;
+  s.groups = next;
+  s.choices = new Map();
+  s.rows.clear();
+  s.openName = null;
+  const names = new Set(next.map((group) => group.name));
+  for (const name of [...s.touched]) {
+    if (!names.has(name)) {
+      s.touched.delete(name);
+    }
+  }
+  s.body.replaceChildren();
+  for (const group of next) {
+    const previous = s.touched.has(group.name) ? kept.get(group.name) : null;
+    s.choices.set(group.name, previous ?? choiceFromSuggestion(group.suggestion, group.label));
+    const cell = el("td", { "data-label": t("ui.labeled.col.class"), class: "map-class" });
+    const editor = el("tr", { class: "map-editor", hidden: true, id: `map-editor-${s.rows.size}` }, el("td", { colspan: "4" }));
+    const row = nameRow(s, group, next, cell);
+    s.rows.set(group.name, { row, editor, cell, button: null });
+    s.body.append(row, editor);
+    paintRow(s, group.name);
+  }
+  paintHead(s);
+  applyFilter(s);
+  s.onChange();
+}
+
+/**
+ * Write the texts again (after a language change).
+ * @param {Object} s - the state of the table.
+ */
+function refresh(s) {
+  paintHead(s);
+  for (const group of s.groups) {
+    paintRow(s, group.name);
+  }
+  applyFilter(s);
+}
+
+/**
  * Create the table.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
@@ -207,242 +484,17 @@ function describe(choice, byId) {
  * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`,
  *   `classSets(sets)`, `groups()` and `refresh()`.
  */
-export function createMappingTable({ classes, onChange, boxes = false, unit = "boxes" }) {
-  const actions = boxes ? BOX_ACTIONS : ACTIONS;
-  const counted = boxes ? unit : "masks";  // the third column
-  let groups = [];
-  /** @type {Map<string, {action: string, classId: string|null, newName: string}>} */
-  let choices = new Map();
-  const touched = new Set();
-  const rows = new Map();
-  let openName = null;
-  let query = "";
-  const byId = new Map(classes.map((item) => [item.id, item]));
-
-  const filter = el("input", { type: "search", class: "input map-filter", autocomplete: "off", spellcheck: "false" });
-  const head = el("tr", {}, ...["name", "images", counted, "class"].map((key) => el("th", { scope: "col", "data-col": key })));
-  const body = el("tbody");
-  const empty = el("p", { class: "muted", hidden: true });
-  const table = el("table", { class: "table map-table" }, el("thead", {}, head), body);
-  const element = el("div", { class: "map" }, el("div", { class: "map-tools" }, filter), el("div", { class: "table-frame map-scroll" }, table), empty);
-
-  /**
-   * Write the texts of the header and the filter.
-   */
-  function paintHead() {
-    const labels = {
-      name: t("ui.labeled.col.name"),
-      images: t("ui.labeled.col.images"),
-      masks: t("ui.labeled.col.masks"),
-      boxes: t("ui.boximport.col.boxes"),
-      shapes: t("ui.shapeimport.col.shapes"),
-      class: t("ui.labeled.col.class"),
-    };
-    for (const cell of head.children) {
-      cell.textContent = labels[cell.dataset.col];
-      cell.hidden = cell.dataset.col === "masks" && !groups.some((group) => group.masks > 0);
-    }
-    filter.hidden = groups.length <= FILTER_FROM;
-    filter.setAttribute("placeholder", t("ui.labeled.filter"));
-    filter.setAttribute("aria-label", t("ui.labeled.filter"));
-  }
-
-  /**
-   * Change the choice of a name by hand.
-   * @param {string} name - the name found.
-   * @param {Object} next - the new choice.
-   */
-  function choose(name, next) {
-    choices.set(name, next);
-    touched.add(name);
-    onChange();
-  }
-
-  /**
-   * Build the editor under a row.
-   * @param {{name: string, label: string}} group - the name.
-   * @returns {HTMLElement} the content of the editor.
-   */
-  function buildEditor(group) {
-    const choice = choices.get(group.name);
-    const buttons = actions.map((action) =>
-      el("button", {
-        type: "button",
-        class: "chip",
-        "aria-pressed": String(choice.action === action),
-        text: t(CHOICE[action]),
-        onclick: () => {
-          const next = { ...choice, action };
-          if (action === "existing" && !byId.has(next.classId)) {
-            next.classId = null;
-          }
-          choose(group.name, next);
-          paintRow(group.name);
-          if (action === "ignore" || action === "unlabeled") {
-            openName = null;
-            paintRow(group.name);
-          }
-        },
-      }),
-    );
-    const detail = el("div", { class: "map-detail" });
-    if (choice.action === "existing") {
-      if (classes.length === 0) {
-        detail.append(el("p", { class: "muted", text: t("ui.labeled.no_classes") }));
-      } else {
-        const picker = createClassPicker({
-          classes,
-          numbered: false,
-          currentId: choice.classId,
-          describe: (item) => t("ui.labeled.map.existing", { name: item.name }),
-          onPick: (item) => {
-            choose(group.name, { ...choices.get(group.name), action: "existing", classId: item.id });
-            openName = null;
-            paintRow(group.name);
-          },
-        });
-        detail.append(picker.element);
-      }
-    } else if (choice.action === "new") {
-      const id = `map-new-${rows.size}-${group.name.length}`;
-      const input = el("input", { type: "text", class: "input", id, value: choice.newName, autocomplete: "off", spellcheck: "false" });
-      input.addEventListener("input", () => {
-        choose(group.name, { ...choices.get(group.name), newName: input.value });
-        const mapButton = rows.get(group.name)?.button;
-        if (mapButton) {
-          mapButton.firstElementChild.nextSibling.textContent = describe(choices.get(group.name), byId);
-        }
-      });
-      detail.append(el("label", { class: "field-label", for: id, text: t("ui.labeled.new_name") }), input, el("p", { class: "muted", text: t("ui.labeled.new_help") }));
-    } else {
-      detail.append(el("p", { class: "muted", text: t(ACTION_HELP[choice.action]) }));
-    }
-    return el("div", { class: "map-editor-box" }, el("div", { class: "chips", role: "group", "aria-label": t("ui.labeled.choice.label", { name: group.name }) }, ...buttons), detail);
-  }
-
-  /**
-   * Draw (or draw again) the row of a name and its editor.
-   * @param {string} name - the name found.
-   */
-  function paintRow(name) {
-    const group = groups.find((item) => item.name === name);
-    const entry = rows.get(name);
-    if (!group || !entry) {
-      return;
-    }
-    const choice = choices.get(name);
-    const shown = openName === name;
-    const chosen = choice.action === "existing" ? byId.get(choice.classId) : null;
-    const button = el(
-      "button",
-      { type: "button", class: `btn btn-secondary map-button map-${choice.action}`, "aria-expanded": String(shown), "aria-controls": entry.editor.id, style: chosen ? `--c: ${chosen.color}` : null, onclick: () => toggle(name) },
-      chosen ? classSwatch(chosen) : el("span", { class: "map-mark", "aria-hidden": "true" }, icon(choice.action === "new" ? "plus" : choice.action === "ignore" ? "close" : "image")),
-      document.createTextNode(describe(choice, byId)),
-      icon(shown ? "up" : "down"),
-    );
-    entry.button = button;
-    entry.cell.replaceChildren(button);
-    entry.editor.hidden = !shown;
-    entry.editor.firstElementChild.replaceChildren(...(shown ? [buildEditor(group)] : []));
-    entry.row.dataset.open = String(shown);
-  }
-
-  /**
-   * Open the editor of a name (closing the one that was open), or close it.
-   * @param {string} name - the name found.
-   */
-  function toggle(name) {
-    const before = openName;
-    openName = before === name ? null : name;
-    if (before) {
-      paintRow(before);
-    }
-    paintRow(name);
-    if (openName) {
-      rows.get(name).editor.querySelector(".picker-input, input.input")?.focus();
-    }
-  }
-
-  /**
-   * Show only the rows whose name has the typed text.
-   */
-  function applyFilter() {
-    const needle = normalize(query);
-    let shown = 0;
-    for (const group of groups) {
-      const entry = rows.get(group.name);
-      const match = needle === "" || normalize(group.name).includes(needle);
-      entry.row.hidden = !match;
-      entry.editor.hidden = !match || openName !== group.name;
-      shown += match ? 1 : 0;
-    }
-    empty.hidden = shown > 0 || groups.length === 0;
-    empty.textContent = t("ui.labeled.filter_none", { query });
-  }
-
-  filter.addEventListener("input", () => {
-    query = filter.value;
-    applyFilter();
-  });
-
+export function createMappingTable(options) {
+  const s = createState(options);
+  s.filter.addEventListener("input", () => onFilter(s));
   return {
-    element,
-    /**
-     * Show the names of a preview. A name the person already decided about keeps its choice.
-     * @param {Array<Object>} next - the groups of the preview (`name`, `images`, `masks`, `example`, `suggestion`).
-     */
-    setGroups(next) {
-      const kept = choices;
-      groups = next;
-      choices = new Map();
-      rows.clear();
-      openName = null;
-      const names = new Set(next.map((group) => group.name));
-      for (const name of [...touched]) {
-        if (!names.has(name)) {
-          touched.delete(name);
-        }
-      }
-      body.replaceChildren();
-      for (const group of next) {
-        const previous = touched.has(group.name) ? kept.get(group.name) : null;
-        choices.set(group.name, previous ?? choiceFromSuggestion(group.suggestion, group.label));
-        const cell = el("td", { "data-label": t("ui.labeled.col.class"), class: "map-class" });
-        const editor = el("tr", { class: "map-editor", hidden: true, id: `map-editor-${rows.size}` }, el("td", { colspan: "4" }));
-        const row = el(
-          "tr",
-          { class: "map-row" },
-          el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.known === false ? el("span", { class: "muted map-example", text: t("ui.shapeimport.unknown_tag") }) : null, group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
-          el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }),
-          boxes
-            ? el("td", { class: "map-num", "data-label": t(counted === "shapes" ? "ui.shapeimport.col.shapes" : "ui.boximport.col.boxes"), text: formatNumber(group[counted]) })
-            : group.masks > 0 || next.some((item) => item.masks > 0)
-              ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.masks"), text: formatNumber(group.masks) })
-              : null,
-          cell,
-        );
-        rows.set(group.name, { row, editor, cell, button: null });
-        body.append(row, editor);
-        paintRow(group.name);
-      }
-      paintHead();
-      applyFilter();
-      onChange();
-    },
-    choices: () => choicesBody(groups, choices),
-    groups: () => groups,
-    summary: () => summarize(groups, choices, classes, boxes ? counted : "images"),
-    classTotals: () => classTotals(groups, choices, classes),
-    classSets: (sets) => classSets(groups, choices, classes, sets),
-    /**
-     * Write the texts again (after a language change).
-     */
-    refresh() {
-      paintHead();
-      for (const group of groups) {
-        paintRow(group.name);
-      }
-      applyFilter();
-    },
+    element: s.element,
+    setGroups: (next) => setGroups(s, next),
+    choices: () => choicesBody(s.groups, s.choices),
+    groups: () => s.groups,
+    summary: () => summarize(s.groups, s.choices, s.classes, s.boxes ? s.counted : "images"),
+    classTotals: () => classTotals(s.groups, s.choices, s.classes),
+    classSets: (sets) => classSets(s.groups, s.choices, s.classes, sets),
+    refresh: () => refresh(s),
   };
 }
