@@ -106,9 +106,10 @@ nothing else: the top bar is neutral and the page title and primary buttons are 
 **Top bar** (48 px, neutral, one line): the **breadcrumb** (Projects / the project / the section; every crumb but the last is
 a link; on a phone only the project name), the **annotation type switcher** (only when the project has two or more
 types; it replaces the old switchers of the pages), the **activity** button, the **help** button ("?", also on phones) and
-the **menu** (theme System, Light or Dark; language Português or English; App settings; shortcuts). Theme and language
-are not buttons of their own. The activity button shows a spinner and a count while the queue has running or waiting
-work and lists them: one row per job with what it does and, when the job names it, the step it is in
+the **menu** (theme System, Light or Dark; language Português or English; App settings, with a gear, where the
+project's Settings have the sliders; shortcuts). Theme and language
+are not buttons of their own. The activity button (a pulse line, never a turning arrow, which reads as reload)
+beats and shows a count while the queue has running or waiting work and lists them: one row per job with what it does and, when the job names it, the step it is in
 ("Training the model · Predicting the images"), the project in its own column and the percentage of that step
 (none while the step has no size, as when the server measures or writes a version). The label may wrap; a job that
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
