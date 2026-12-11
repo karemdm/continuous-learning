@@ -38,6 +38,7 @@ from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web import errors, pages
+from continuous_learning.web.api.curation import curation_api
 from continuous_learning.web.api.images import (
     images_api,
     images_exclusions_api,
@@ -225,6 +226,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_import_api.router)
     app.include_router(images_trash_api.router)
     app.include_router(images_exclusions_api.router)
+    app.include_router(curation_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)
