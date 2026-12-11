@@ -288,8 +288,10 @@ def test_the_models_answer_says_which_version_is_current(client, project, ids, t
     learn(client, project)
     answer = client.get(f"/api/projects/{project}/{TYPE}/models").json()
     assert [card["number"] for card in answer["models"]] == [2, 1] and answer["current"] is None
+    assert answer["suggesting"] == 2  # the live loop: the newest
     write_current(tmp_path / "ws" / "projects" / project, "classification", 1)  # a person chose the older one
-    assert client.get(f"/api/projects/{project}/{TYPE}/models").json()["current"] == 1
+    again = client.get(f"/api/projects/{project}/{TYPE}/models").json()
+    assert again["current"] == 1 and again["suggesting"] == 1
 
 
 def test_a_version_whose_family_lost_its_extra_needs_reinstall(client):

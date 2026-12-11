@@ -29,7 +29,7 @@ from continuous_learning.ml.segmentation.derived import is_stale
 from continuous_learning.ml.segmentation.state import segment_learn_state
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import list_cards, read_support
-from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
+from continuous_learning.ml.versions.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.deps import (
     ComponentsDep,
@@ -178,7 +178,8 @@ def models(
         ``stale``: a version that derives boxes follows an older region version; ``warned`` and
         ``params_used``: the warnings it kept and the parameters they changed, ``card_warnings``), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
-        the number of the current version, if one was chosen. For a type of boxes the examples per class are
+        the number of the current version, if one was chosen, and ``suggesting``, the version the
+        suggestions on the images come from (None for none). For a type of boxes the examples per class are
         boxes (``unit`` ``boxes``), for polygons and masks objects (``unit`` ``objects``); for anomaly
         the state says what is missing (``reason`` ``need_normal`` or ``need_normal_for_suggestions``, with
         ``needed`` Normal images more). For a classification type the state has ``advice``: whether
@@ -246,4 +247,5 @@ def models(
             }
         ),
         current=read_current(project_dir, annotation_type),
+        suggesting=suggesting_version(project_dir, annotation_type),
     )

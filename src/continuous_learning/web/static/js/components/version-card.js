@@ -226,6 +226,21 @@ export function similarNote(measure) {
 }
 
 /**
+ * Say, under "Suggestions made", that the suggestions on the images no longer come from this version.
+ * @param {Object} card - the card of the version.
+ * @param {number|null|undefined} suggesting - the version the suggestions on the images come from, null for none,
+ *   undefined when not known.
+ * @returns {string} the note, or "" when the version made none or its suggestions are the ones on the images.
+ */
+function shownNote(card, suggesting) {
+  const made = card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0;
+  if (made === 0 || suggesting === undefined || suggesting === card.number) {
+    return "";
+  }
+  return suggesting === null ? t("ui.models.card.suggestions_none") : t("ui.models.card.suggestions_replaced", { model: suggesting });
+}
+
+/**
  * Draw the card of a version.
  * @param {Object} card - the card (`GET .../models/{n}`).
  * @param {Object} options - how to draw it.
@@ -239,9 +254,11 @@ export function similarNote(measure) {
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
  * @param {{accepted: number, reviewed: number, fraction: number}|null} [options.review] - what a person did with the
  *   suggestions of this round: how many were accepted without edit (a line under what the version learned).
+ * @param {number|null} [options.suggesting] - the version the suggestions on the images come from (`suggesting` of
+ *   the list), or null when they come from none; when it is another version, the tile of the suggestions says so.
  * @returns {HTMLElement} the card.
  */
-export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting, review = null }) {
+export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting, review = null, suggesting }) {
   const finetuned = isFinetuned(card);
   const family = families.find((item) => item.id === card.family);
   const title = `m${card.number} · ${versionName(card, families)}`;
@@ -272,7 +289,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     ? el("p", { class: "muted version-accepted", "data-round": String(card.number), text: t("ui.models.card.accepted", { round: card.number, accepted: formatNumber(review.accepted), reviewed: formatNumber(review.reviewed), share: formatPercent(review.fraction) }) })
     : null;
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
-  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0), [suggested, card.suggested ? t("ui.models.card.suggestions_help") : ""].filter(Boolean).join(" · ")));
+  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatDecimal(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0), [suggested, card.suggested ? t("ui.models.card.suggestions_help") : "", shownNote(card, suggesting)].filter(Boolean).join(" · ")));
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   if (!finetuned && card.head?.head) {

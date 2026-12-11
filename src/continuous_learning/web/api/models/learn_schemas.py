@@ -64,12 +64,14 @@ class ModelsOut(BaseModel):
     """Answer of ``GET .../models``: the cards, newest first, the state of the type and the current version.
 
     ``current`` is the number of the version a person made current, or None while none was (then the newest
-    version is the one that writes the suggestions).
+    version is the one that writes the suggestions). ``suggesting`` is the version the suggestions on the
+    images come from (``versions.suggesting_version``), or None when they come from none.
     """
 
     models: list[dict[str, Any]]
     state: LearnStateOut
     current: int | None = None
+    suggesting: int | None = None
 
 
 class TopOut(BaseModel):

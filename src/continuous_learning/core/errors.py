@@ -334,6 +334,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "nothing_to_undo",
         "model_not_found",
         "model_not_current",
+        "no_current_version",
         "model_is_current",
         "model_in_use",
         "cache_busy",

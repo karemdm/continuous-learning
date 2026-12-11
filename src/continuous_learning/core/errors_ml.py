@@ -257,10 +257,16 @@ class ModelNotFound(AppError):
 
 
 class ModelNotCurrent(AppError):
-    """Only the current version writes suggestions, and this one is not it."""
+    """Only the current version writes suggestions, and this one is not it.
+
+    While no version is current the code is ``no_current_version``, so the text never names a missing one.
+    """
 
     def __init__(self, model: int, current: int | None) -> None:
-        super().__init__("model_not_current", {"model": model, "current": current})
+        if current is None:
+            super().__init__("no_current_version", {"model": model})
+        else:
+            super().__init__("model_not_current", {"model": model, "current": current})
 
 
 class ModelIsCurrent(AppError):
