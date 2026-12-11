@@ -293,6 +293,25 @@ def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tm
     assert {item["number"]: item["run"]["seq"] for item in listed} == {3: 3, 2: 2, 1: 1}
 
 
+def test_a_queued_learning_is_on_top_of_the_runs_and_can_be_removed_from_the_queue(client):
+    pid = client.post("/api/projects", json={"name": "Q", "types": ["classification"]}).json()["id"]
+    base = f"/api/projects/{pid}{TYPE}"
+    scheduler = client.app.state.scheduler
+    release = threading.Event()
+    blocker = scheduler.submit("ml_predict", lambda _context: release.wait(WAIT) and {}, pid, {}, lane="cpu")
+    params = {"type": "classification", "family": "fake", "variant": "s", "device": "cpu"}
+    waiting = scheduler.submit("ml_train", lambda _context: {}, pid, params, lane="cpu")
+    try:
+        page = client.get(f"{base}/runs").json()
+        assert page["total"] == 1 and page["runs"][0]["job"] == waiting.id
+        assert page["runs"][0]["state"] == "queued" and page["runs"][0]["seq"] is None
+        assert client.post(f"/api/jobs/{waiting.id}/cancel").json()["state"] == "cancelled"
+        assert client.get(f"{base}/runs").json() == {"runs": [], "total": 0, "next": None}
+    finally:
+        release.set()
+        poll(client, blocker.id)
+
+
 def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers(
     client, tmp_path, make_image
 ):

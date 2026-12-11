@@ -1068,6 +1068,9 @@ examples per class, the head and backbone of a learning from examples, the per-e
 history, the split and the parameters, where a value the training changed follows the one asked ("Batch size 4 (2
 used)"); a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
 failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
+A training or a learning that waits in the queue is on top as **Queued learning** with a **Queued** badge and no
+number yet (it gets one when it starts); its card has **Remove from queue**, which takes it out at once and leaves no
+run, and says that the labels and the suggestions stay as they are. The waiting card of **Train** has the same button.
 The table and the card sit side by side from 1440 px; under that the card is below the table, and under 1024 px the
 Examples, Started and Origin columns are left to the card. On a phone each run is a card that opens in place.
 Arrow Up and Down, Home and End move the selection between rows; 50 runs are read at a time with **Show 50 more**; a

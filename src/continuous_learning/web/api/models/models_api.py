@@ -58,6 +58,7 @@ from continuous_learning.web.api.models.model_schemas import (
     RunsOut,
     TrainIn,
 )
+from continuous_learning.web.api.models.queued_runs import queued_rows
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -176,8 +177,9 @@ def runs(
         before: only the runs with a lower ``seq`` (the ``next`` of the page before).
 
     Returns:
-        One page of runs, newest first: ``seq``, ``kind``, ``origin``, family, variant, device, parameters,
-        ``state`` (``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
+        One page of runs, newest first, after the learnings still queued (first page only, see
+        ``queued_rows``): ``seq``, ``kind``, ``origin``, family, variant, device, parameters, ``state``
+        (``queued``, ``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
         (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
         many times the app was restarted while its job ran and the job started again); ``total`` and ``next``.
@@ -196,8 +198,10 @@ def runs(
     rows, following = runs_page(found, cards, limit, before)
     # the history stays in the rows until the screen reads it from runs/{job}
     full = {str(run.get("job")): run.get("history", []) for run in found}
+    queued = queued_rows(jobs, annotation_type, set(full))
     return RunsOut(
-        runs=[
+        runs=(queued if before is None else [])
+        + [
             {
                 **row,
                 "history": full.get(str(row.get("job")), []),
@@ -205,7 +209,7 @@ def runs(
             }
             for row in rows
         ],
-        total=len(found),
+        total=len(found) + len(queued),
         next=following,
     )
 
