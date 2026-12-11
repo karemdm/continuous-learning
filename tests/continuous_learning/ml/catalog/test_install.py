@@ -461,7 +461,7 @@ def test_a_standalone_extra_installs_with_the_same_job_and_no_family(queue, pip)
     assert (job.kind, job.lane, job.params) == (INSTALL, "cpu", {"extra": "umap"})
     done = queue.wait(job.id, WAIT)
     assert done.state == "done" and done.result["installed"] is True and devices.refreshed == 1
-    assert "umap-learn>=0.5" in pip.commands[0]
+    assert "umap-learn>=0.5" in pip.commands[0][0]
 
 
 def test_a_standalone_extra_that_stays_missing_is_a_failed_install(queue, pip):
