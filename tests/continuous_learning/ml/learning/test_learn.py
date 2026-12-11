@@ -545,3 +545,12 @@ def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monke
 
 def broken_fit(*_):
     raise NotEnoughExamples(1, 2, 2)
+
+
+def test_the_excluded_images_are_part_of_the_support_fingerprint_and_none_changes_nothing():
+    plain = support_fingerprint("x", {"a": "c1"})
+    assert support_fingerprint("x", {"a": "c1"}, []) == plain
+    with_exclusion = support_fingerprint("x", {"a": "c1"}, ["z"])
+    assert with_exclusion != plain
+    assert support_fingerprint("x", {"a": "c1"}, ["z", "z"]) == with_exclusion
+    assert support_fingerprint("x", {"a": "c1"}, ["y", "z"]) != with_exclusion

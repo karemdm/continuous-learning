@@ -35,6 +35,8 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
+from continuous_learning.ml.curation.roles import role_changed_at
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
@@ -329,7 +331,13 @@ def write_card(
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         raise FileExistsError(path)
-    write_json(path, {"format_version": FORMAT_VERSION, "number": number, **card})
+    excluded = excluded_in(project_dir)
+    kept: JsonObject = (
+        {"exclusions": {"n": len(excluded), "fingerprint": exclusion_fingerprint(excluded)}}
+        if excluded
+        else {}
+    )
+    write_json(path, {"format_version": FORMAT_VERSION, "number": number, **kept, **card})
     if support_ids is not None:
         write_json(
             path.with_name(SUPPORT_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)}
@@ -377,10 +385,34 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
     if card.get("number") != number:
         raise DamagedFile(path)
     again = path.with_name(MEASURE_FILE)
+    recorded = str(card.get("exclusions", {}).get("fingerprint", ""))
+    basis = str(card.get("created", ""))
     if again.is_file():
         newest = read_json(again, FORMAT_VERSION)
         card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
-    return card
+        recorded, basis = str(newest.get("exclusions", "")), str(newest["measured_at"])
+    return {**card, **not_comparable(project_dir, recorded, basis)}
+
+
+def not_comparable(project_dir: Path, recorded: str, basis: str) -> JsonObject:
+    """Say whether the measure of a version still grades the images the project keeps to measure.
+
+    Args:
+        project_dir: the project folder.
+        recorded: the fingerprint of the excluded images when the measure was made.
+        basis: when the measure was made (ISO 8601 UTC).
+
+    Returns:
+        ``{"measure_not_comparable": [...]}`` with ``exclusions`` (the excluded images changed since) and
+        ``roles`` (images changed role since); empty when the measure still holds.
+    """
+    reasons = []
+    if recorded != exclusion_fingerprint(excluded_in(project_dir)):
+        reasons.append("exclusions")
+    changed = role_changed_at(project_dir)
+    if changed is not None and basis and basis < changed:
+        reasons.append("roles")
+    return {"measure_not_comparable": reasons} if reasons else {}
 
 
 def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_at: str) -> None:
@@ -394,7 +426,12 @@ def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_
     """
     write_json(
         version_dir(project_dir, number) / MEASURE_FILE,
-        {"format_version": FORMAT_VERSION, "measure": measure, "measured_at": measured_at},
+        {
+            "format_version": FORMAT_VERSION,
+            "measure": measure,
+            "measured_at": measured_at,
+            "exclusions": exclusion_fingerprint(excluded_in(project_dir)),
+        },
     )
 
 

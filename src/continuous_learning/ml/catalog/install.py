@@ -32,6 +32,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import Any, Protocol
 
 import psutil
 
@@ -80,6 +81,22 @@ PIP_ARGS: tuple[str, ...] = (
     "--progress-bar",
     "off",
 )
+
+
+class NeedsExtra(Protocol):
+    """What an installation needs to know about what it makes usable: a family, or a standalone extra."""
+
+    @property
+    def extra(self) -> str:
+        """The pip extra to install."""
+
+    @property
+    def requires(self) -> Sequence[str]:
+        """The import names that must be found in the ML Python afterwards."""
+
+    @property
+    def licence(self) -> Mapping[str, Any]:
+        """The licence block (``code``) the consent names."""
 
 
 def can_install(family: Family) -> bool:
@@ -237,7 +254,7 @@ def follow_pip(
 def run_install(
     python: Path,
     devices: DeviceProbe,
-    family: Family,
+    family: NeedsExtra,
     requirements: Sequence[str],
     context: JobContext,
     cache_dir: Path | None = None,
@@ -249,7 +266,7 @@ def run_install(
     Args:
         python: the ML Python.
         devices: the device probe (asked again at the end, also after a cancel or a failure).
-        family: the family the extra is for.
+        family: what the extra is for: a family, or a standalone extra (``extras.STANDALONE_EXTRAS``).
         requirements: what to install.
         context: the job context (progress and cancel).
         cache_dir: the pip cache folder of the application; None leaves pip its default.
@@ -294,13 +311,13 @@ def run_install(
     return {"extra": family.extra, "cancelled": False, "installed": True}
 
 
-def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: Family, consent: bool) -> Job:
+def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: NeedsExtra, consent: bool) -> Job:
     """Queue the installation of the extra of a family on the ``cpu`` lane.
 
     Args:
         scheduler: the job queue.
         devices: the device probe of the ML Python.
-        family: the family to make usable.
+        family: the family to make usable, or a standalone extra no family names (the map layout).
         consent: whether the person agreed to what is installed.
 
     Returns:

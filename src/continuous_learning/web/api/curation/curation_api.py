@@ -83,6 +83,7 @@ def curation_map(
     images: ImagesDep,
     labels: LabelsDep,
     tasks: TasksDep,
+    devices: DevicesDep,
     task: Annotated[int | None, Query(ge=1)] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
 ) -> JsonObject:
@@ -93,16 +94,19 @@ def curation_map(
         images: the image store.
         labels: the label store.
         tasks: the task store.
+        devices: the device probe (it says whether ``umap-learn`` is installed).
         task: only the images of this task (all when not given).
         annotation_type: the annotation type (the default type of the project when not given).
 
     Returns:
-        ``ready``, ``reason``, ``method``, ``fresh``, ``count`` and the columns and ``clusters`` (see
+        ``ready``, ``reason``, ``umap`` (``installed``: the screen offers ``POST /api/ml/install-extra`` when
+        not), ``method``, ``fresh``, ``count`` and the columns and ``clusters`` (see
         ``ml/curation/map_report.py``); 404 ``project_not_found``, ``type_not_found`` or ``task_not_found``.
     """
     project = images.projects.get(project_id)
     kind = annotation_type or default_type(project)
-    return build_map(images, labels, tasks, project_id, kind, task)
+    installed = bool(devices.get().modules.get("umap"))
+    return build_map(images, labels, tasks, project_id, kind, task, installed)
 
 
 @router.post("/projects/{project_id}/curation/health", status_code=ACCEPTED)

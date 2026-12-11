@@ -94,6 +94,7 @@ def build_map(
     project_id: str,
     annotation_type: str,
     task: int | None = None,
+    umap_installed: bool = False,
 ) -> JsonObject:
     """Give the points of the similarity map of a project in a scope.
 
@@ -104,9 +105,11 @@ def build_map(
         project_id: the project.
         annotation_type: the annotation type whose labels give the roles and classes.
         task: only the images of this task, or None for all.
+        umap_installed: whether the ML Python has ``umap-learn`` (the screen offers to install it if not).
 
     Returns:
-        ``ready``, ``reason`` (``not_embedded`` or ``too_few``), ``method`` (``umap`` or ``pca``), ``fresh``
+        ``ready``, ``reason`` (``not_embedded`` or ``too_few``), ``umap`` (``installed``, and ``installable``
+        by ``POST /api/ml/install-extra``), ``method`` (``umap`` or ``pca``), ``fresh``
         (the map is made for the images embedded now), ``count`` and, in columns of equal length, ``ids``,
         ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure`` or ``unlabeled``), ``label`` (class id of
         a taught image), ``task`` and ``group`` (the duplicate group of an image that has copies); then
@@ -120,7 +123,14 @@ def build_map(
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
     scope = None if task is None else set(tasks.get(project_id, task).images)
-    answer: JsonObject = {"ready": False, "reason": None, "method": None, "fresh": False, "count": 0}
+    answer: JsonObject = {
+        "ready": False,
+        "reason": None,
+        "method": None,
+        "fresh": False,
+        "count": 0,
+        "umap": {"installed": umap_installed, "installable": not umap_installed},
+    }
     points = embedded_points(images, project_id)
     if points is None or len(points.ids) < MIN_POINTS:
         answer["reason"] = NOT_EMBEDDED if points is None else TOO_FEW

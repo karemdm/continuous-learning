@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.ml.catalog.components import Components, variant_parts
+from continuous_learning.ml.catalog.extras import STANDALONE_EXTRAS
 from continuous_learning.ml.catalog.families import (
     NEEDS_EXTRA,
     PREFIXES,
@@ -122,6 +123,13 @@ class InstallIn(BaseModel):
     """Body of ``POST /api/ml/install``: the family to make usable and whether the person agreed."""
 
     family: str
+    consent: bool = False
+
+
+class InstallExtraIn(BaseModel):
+    """Body of ``POST /api/ml/install-extra``: the extra and whether the person agreed."""
+
+    extra: str
     consent: bool = False
 
 
@@ -373,6 +381,33 @@ def self_check(
     projects.get(project_id)
     job = submit_self_check(scheduler, families, devices, project_id, body.family, body.device, body.params)
     return job_out(job)
+
+
+@router.post("/ml/install-extra", status_code=ACCEPTED)
+def install_standalone_extra(body: InstallExtraIn, scheduler: SchedulerDep, devices: DevicesDep) -> JobOut:
+    """Queue the installation of an extra no family names (today ``umap``, the better map layout).
+
+    It is the same job as ``POST /api/ml/install`` (``ml_install_extra``), with the same consent, the same
+    refusal while an ML job runs and the same probe afterwards; only the list of extras is another one
+    (``ml/catalog/extras.py``).
+
+    Args:
+        body: the extra and ``consent`` (true after the person agreed to what is installed).
+        scheduler: the job queue.
+        devices: the device probe.
+
+    Returns:
+        202 with the queued ``ml_install_extra`` job (the one already waiting or running for the same extra);
+        409 ``install_consent_required`` or ``ml_env_busy``, 422 ``invalid_request`` for an extra that is not
+        in the list, 503 ``ml_python_unavailable``.
+
+    Raises:
+        InvalidRequest: if the extra is not one the interface installs on its own.
+    """
+    extra = STANDALONE_EXTRAS.get(body.extra)
+    if extra is None:
+        raise InvalidRequest("extra")
+    return job_out(submit_install(scheduler, devices, extra, body.consent))
 
 
 @router.post("/ml/install", status_code=ACCEPTED)

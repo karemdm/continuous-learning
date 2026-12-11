@@ -18,6 +18,7 @@ from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.extras import standalone_modules
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.auto_clear import clear_after_learning
 from continuous_learning.ml.core.resume import clean_interrupted
@@ -39,7 +40,7 @@ from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web import errors, pages
-from continuous_learning.web.api.curation import curation_api
+from continuous_learning.web.api.curation import curation_api, curation_selection_api
 from continuous_learning.web.api.images import (
     images_api,
     images_exclusions_api,
@@ -170,7 +171,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         components = Components()
         app.state.components = components
         app.state.examples = Examples()
-        modules = [*families.requires(), *components.requires(), *EXPORT_MODULES]
+        modules = [*families.requires(), *components.requires(), *EXPORT_MODULES, *standalone_modules()]
         python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
         probe = DeviceProbe(python, modules)
         app.state.devices = probe
@@ -233,6 +234,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_exclusions_api.router)
     app.include_router(images_tags_api.router)
     app.include_router(curation_api.router)
+    app.include_router(curation_selection_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)

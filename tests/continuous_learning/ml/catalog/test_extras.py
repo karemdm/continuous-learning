@@ -7,10 +7,12 @@ from continuous_learning.ml.catalog import extras
 from continuous_learning.ml.catalog.extras import (
     CORE_REQUIREMENTS,
     EXTRA_REQUIREMENTS,
+    STANDALONE_EXTRAS,
     extra_requirements,
     protected_packages,
     removable_packages,
     requirement_name,
+    standalone_modules,
 )
 
 PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
@@ -84,3 +86,8 @@ def test_core_packages_and_the_application_are_never_removable(monkeypatch):
 
 def test_an_unknown_extra_removes_nothing():
     assert removable_packages("nope", ["ml"]) == []
+
+
+def test_a_standalone_extra_has_requirements_and_the_probe_looks_for_its_module():
+    assert STANDALONE_EXTRAS["umap"].extra == "umap" and extra_requirements("umap") == ["umap-learn>=0.5"]
+    assert standalone_modules() == ["umap"]

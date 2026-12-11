@@ -282,3 +282,17 @@ def test_installing_while_another_ml_job_runs_is_busy(client, monkeypatch):
     finally:
         release.set()
         client.app.state.scheduler.wait(busy.id, WAIT)
+
+
+def test_a_standalone_extra_installs_by_its_own_route_and_asks_for_consent(client, monkeypatch):
+    pip = without_sam(client, monkeypatch)
+    client.app.state.devices.modules = dict(MODULES, umap=None)
+    refused = client.post("/api/ml/install-extra", json={"extra": "umap"})
+    assert (refused.status_code, refused.json()["code"]) == (409, "install_consent_required")
+    unknown = client.post("/api/ml/install-extra", json={"extra": "sam", "consent": True})
+    assert (unknown.status_code, unknown.json()["code"]) == (422, "invalid_request")
+    assert pip.commands == []
+    response = client.post("/api/ml/install-extra", json={"extra": "umap", "consent": True})
+    assert response.status_code == 202 and response.json()["params"] == {"extra": "umap"}
+    assert poll(client, response.json()["id"], {"done", "failed"})["kind"] == "ml_install_extra"
+    assert "umap-learn>=0.5" in pip.commands[0]
