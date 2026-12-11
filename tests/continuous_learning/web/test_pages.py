@@ -6280,3 +6280,14 @@ def test_the_picker_is_a_factory_with_one_state_object_and_no_nested_named_funct
         words = json.loads(path.read_text(encoding="utf-8"))
         for key in re.findall(r'"(ui\.browse\.[a-z_]+)"', picker):
             assert key in words, (language, key)
+
+
+def test_the_overview_labels_title_sits_above_its_card_like_classes():
+    # issue #1292
+    summary = read_static("js", "components", "project-summary.js")
+    head = 'el("div", { class: "section-head" }, el("h2", { class: "section-title"'
+    assert head + ', text: t("ui.project.labels.title")' in summary
+    assert '{ class: "labels-card" }' in summary
+    assert 'class="section labels-card"' not in (STATIC_DIR.parent / "templates" / "index.html").read_text(
+        encoding="utf-8"
+    )

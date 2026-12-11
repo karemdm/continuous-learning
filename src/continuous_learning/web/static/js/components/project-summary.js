@@ -203,17 +203,21 @@ function drawLabels(host, review, projectId) {
     el("span", { class: `labels-level is-${level}` }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { text: `${levelText(level)} ${formatNumber(review[level] ?? 0)}` })),
   );
   host.replaceChildren(
-    el("h2", { class: "section-title", text: t("ui.project.labels.title") }),
+    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.labels.title") })),
     el(
-      "dl",
-      { class: "labels-list" },
-      labelsRow("person", t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData("labeled") }),
-      ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
-      labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: toReview }),
-      el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
-      labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
+      "div",
+      { class: "labels-card" },
+      el(
+        "dl",
+        { class: "labels-list" },
+        labelsRow("person", t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData("labeled") }),
+        ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
+        labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: toReview }),
+        el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
+        labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
+      ),
+      ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
     ),
-    ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
   );
 }
 

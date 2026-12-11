@@ -618,7 +618,7 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   chips, the held-back toggle and the model line), then "Reference", the class filter, **Review these in Label** (opens
   Label on the same segment, level, toggle and classes, in the same task or job) and the legend behind a "?" button.
   Labelling a selection takes the images out of a segment they no longer match at once, and the counts follow.
-  The Overview card **Labels** keeps the two kinds apart, never added together: "Labeled by a person" (with "of
+  The Overview card **Labels** (its title sits above the card, as the one of **Classes** does) keeps the two kinds apart, never added together: "Labeled by a person" (with "of
   which accepted in batch, not used to learn" when there are), "Model suggestions" with Likely, Uncertain and
   Don't know, and "To label", each with a link to the same view ("Show labeled", "Review them", "Show to
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
