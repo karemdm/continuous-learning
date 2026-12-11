@@ -741,7 +741,7 @@ brand fill and border, a polite live region says "Complete, 45 images." and one 
 model. In progress does not count as background." The thumbnail mark is a half-filled circle (In progress, warning colour), a check
 (Complete, ok colour) or an empty circle (No object); the icon is never alone, the tooltip and the aria text say the state. Empty
 states: "No image in progress. Images with boxes that are not marked complete appear here.", "No image marked complete yet.", "No
-image marked as having no object." The export dialog says how many of the labeled images are in each state.
+image marked as having no object." The export dialog says how many of the labeled images are in each state. The two counts differ on purpose and each screen says why: Label counts the labeled images (In progress included, "1 of 4 labeled"), while Models > Train counts only the Complete and No object ones, because only they teach the model; with none yet it says "No complete images yet. Boxes teach the model once their image is marked Complete in Label.", and the line about the images In progress says they stay out until they are marked Complete. In Label the Shapes footer of an image not marked complete says it does not teach the model yet, and the tooltip of **Mark complete** says what the mark does.
 
 **Class filter** (Data and Label): shows one or more classes, **inside the segment that is selected** (To label, Suggestions
 to review or Labeled), so the counts of the segments and of the level chips are of the classes chosen. It is a view, never a

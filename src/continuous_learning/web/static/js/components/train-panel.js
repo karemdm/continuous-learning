@@ -35,8 +35,8 @@ const MAX_CHIPS = 12;  // more classes than this: the first 12 and "+N" with the
 
 /** The texts of the side column for each unit of the examples: a title, the empty sentence, the count and the button. */
 const EXAMPLE_WORDS = { title: "ui.models.train.examples", none: "ui.models.train.no_examples", count: "ui.models.train.example_count", start: "ui.models.train.start" };
-const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", count: "ui.models.train.box_count", start: "ui.models.train.start_boxes" };
-const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
+const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", none_open: "ui.models.train.no_boxes_complete", count: "ui.models.train.box_count", start: "ui.models.train.start_boxes" };
+const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", none_open: "ui.models.train.no_objects_complete", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
 
 /**
  * Make one chip of a class: the swatch, the name and the count (muted).
@@ -314,6 +314,17 @@ function shownRun(s) {
 }
 
 /**
+ * Say why there is nothing to learn from yet. Boxes of an image still In progress are not examples, so a person who
+ * drew some is told to mark the image Complete, never that there are no boxes.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} words - the keys of the unit (`none`, and `none_open` for the types of boxes).
+ * @returns {string} the sentence.
+ */
+function noExamples(s, words) {
+  return t(words.none_open && s.ctx.inProgress > 0 ? words.none_open : words.none);
+}
+
+/**
  * Open Data on the images In progress (detection training leaves them out).
  * @param {Object} s - the state of the panel.
  */
@@ -333,7 +344,7 @@ function showInProgress(s) {
 function paintExamples(s, state, words, boxes, total) {
   const { examples, ctx } = s;
   s.examplesTitle.textContent = t(words.title);
-  examples.replaceChildren(total > 0 ? examplesList(s.project.classes, state.per_class) : el("p", { class: "muted", text: t(words.none) }));
+  examples.replaceChildren(total > 0 ? examplesList(s.project.classes, state.per_class) : el("p", { class: "muted", text: noExamples(s, words) }));
   examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }) }));
   if (fine(s) && state.latest !== null) {
     const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
@@ -373,7 +384,7 @@ function paint(s) {
   start.hidden = !fine(s);
   learn.button.hidden = fine(s);
   start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
-  start.title = total === 0 ? t(words.none) : "";
+  start.title = total === 0 ? noExamples(s, words) : "";
   start.querySelector("span").textContent = t(words.start, { count: total, shown: formatNumber(total) });
   drawPace(s, boxes ? state.support : total);
   s.boxAuto.update(boxes && fine(s) ? state.auto ?? null : null);
