@@ -302,6 +302,7 @@ span.chip, .badge {
 .dialog-body { padding: var(--space-5); }
 .impact-list { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
 .impact-list li { overflow-wrap: anywhere; }
+.dialog-foot .dialog-foot-start { margin-inline-end: auto; }  /* Back: at the start, away from the primary */
 .dialog-foot { position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-block-start: 1px solid var(--border); background: var(--float-bg); }
 
 @media (max-width: 767px) {

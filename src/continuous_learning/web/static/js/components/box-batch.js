@@ -164,7 +164,7 @@ function paintWeight(s) {
   const marked = s.marks.size > 0;
   s.openSample.classList.toggle("btn-primary", !marked);
   s.openSample.classList.toggle("btn-secondary", marked);
-  const accepting = s.dialog.element.querySelector(".dialog-foot .btn");
+  const accepting = s.dialog.element.querySelector(".dialog-foot .btn:last-child");
   accepting?.classList.toggle("btn-primary", marked);
   accepting?.classList.toggle("btn-secondary", !marked);
 }

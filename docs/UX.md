@@ -1509,7 +1509,8 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 - **Progress.** A 4 px grey track with a brand fill (`.import-bar`, `.mini-bar`, `.progress-bar`); green only when the
   whole thing is done; an indeterminate bar moves, and stands still with `prefers-reduced-motion`.
 - **Dialog** (`.dialog`, `.dialog-sm`, `.dialog-lg`): 25, 35 (default) and 50 rem wide, a 48 px header with the title
-  and the X, a 20 px body, a footer with the primary button last; radius 8, `--elev-3`, a 40% (light) or 60% (dark)
+  and the X, a 20 px body, a footer with the primary button last (Close comes before the actions; a step with Back,
+  as the two import previews, puts Back at the start and leaves out Close); radius 8, `--elev-3`, a 40% (light) or 60% (dark)
   backdrop. Under 768 px it is a bottom sheet with a grab handle, at most 90% of the height. Esc closes, focus is trapped
   and returned, and there is always a visible Close.
 - **Drawer** (`.drawer`, `.drawer-head`, `.drawer-body`, `.drawer-foot`): a panel on the right edge, full height, for what
