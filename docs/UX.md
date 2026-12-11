@@ -265,7 +265,9 @@ task chosen in Overview, opens Images). At 1440 x 900 the first row of images is
 file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to import
 them" and names the project; the images inside a dropped folder are found, the other files in it are only counted
 in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
-computer where the app runs and nothing is uploaded; a path the server refuses is written under the field and the
+computer where the app runs and nothing is uploaded, and its help says how to copy a folder's full path (Copy as
+path in Windows Explorer, Option + right-click > Copy as Pathname on a Mac, the address bar of a Linux file manager;
+the browser cannot give the server a path, so there is no Browse button); a path the server refuses is written under the field and the
 dialog stays open. Under the field a checkbox, **Keep mask images with their photos** (on by default, remembered), keeps a PNG,
 TIFF or BMP that is the mask of a photo next to it (same name, `_mask`, `_gt`, `_label` or `_segmentation` ending, `masks` and `images`
 folders, or a `ground_truth` tree that repeats the folders of the images as in MVTec AD; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says it in one plain
@@ -412,7 +414,9 @@ A project holds **tasks** and each task is read in **jobs** (the words are *Task
 in CVAT; the annotation type is *Type*, *Tipo*). Every way of adding images makes a new task, so the dialogs of the
 folder, the files (also when dropped) and the labeled dataset all ask the **task name** (a suggestion, `Task <n>`,
 is filled in) and the **images per job** (empty is one job with every image; remembered per project, with a line
-that says how many jobs the files make). A name already in use or a size that is not a whole number from 1 to
+that says how many jobs the files make). One muted line above those fields, and under the Tasks heading of Overview,
+says what the words mean: "A task is a batch of images added together. It can be split into jobs: smaller parts to
+label one after another." A name already in use or a size that is not a whole number from 1 to
 100000 is written under its field.
 
 - **Tasks tab**: one table with a row per task (name, images, jobs, a bar with the percentage of the type worked on,
