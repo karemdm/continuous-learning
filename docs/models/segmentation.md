@@ -438,6 +438,7 @@ Checked and left out. A network can return if its reason changes.
 
 | Network | Source | Reason |
 |---|---|---|
+| SINE | [aim-uofa/SINE](https://github.com/aim-uofa/SINE) | Built and measured, then dropped by the owner (#483): academic use only (BSD-2 academic in the README, CC BY-NC-ND 4.0 on arXiv) [Fact]; one 1.3 GB DINOv2-L checkpoint, only on Google Drive, which can refuse large downloads by quota [Fact]; measured through the application on Penn-Fudan, mIoU 0.749 / 0.759 / 0.762 with 1 / 5 / 20 labelled images, below SANSA (0.795 / 0.808 / 0.807) and SegGPT (0.767 / 0.796 / 0.833), and 0.138 on synthetic textures [Fact, measured]; its instance output, the one thing the other families lack, was not built [Fact] |
 | SAM 3 | [facebookresearch/sam3](https://github.com/facebookresearch/sam3) | Weights are gated (licence click-through) [Fact]; already a decision in #221 and #244 |
 | DINOv3-based families (EoMT-DINOv3, INSID3 weights) | [tue-mps on HF](https://huggingface.co/tue-mps) | Not a reason to leave them out: the official `facebook/dinov3-*` repos are gated (`manual`) but the timm copies are not (`gated: false`, licence `dinov3-license`, custom) [Fact]; the tue-mps DINOv3 EoMT checkpoints are MIT and ungated [Fact]. INSID3 stays in #247; the EoMT DINOv3 checkpoints wait for the backbone licence to be read and recorded [Verify] |
 | Ultralytics YOLO-seg (YOLOv8 to YOLO26) | [ultralytics/ultralytics](https://github.com/ultralytics/ultralytics) | AGPL-3.0 or a paid licence [Fact]; stays in the "never integrated" list |
