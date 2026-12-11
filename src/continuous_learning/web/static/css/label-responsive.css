@@ -38,10 +38,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
 }
 
-/* a bottom bar narrower than its buttons with their text (a narrow window, a wide side column): the secondary
-   buttons show their icon only (the text stays for screen readers and the title), and Mark complete keeps its
-   text. The bar is the container, so the rule follows its own width, not the window's */
-@container (max-width: 899px) {
+/* a bottom bar under 1000 px (a narrow window, a wide side column) is narrower than its buttons with their text:
+   the secondary buttons show their icon only (the text stays for screen readers and the title), and Mark complete
+   keeps its text. The bar is the container, so the rule follows its own width, not the window's */
+@container (max-width: 999px) {
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
@@ -90,12 +90,14 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-save { font-size: var(--text-base); }
   .current-how { display: none; }
   #label-zoom, #label-clear { display: none; }  /* Delete box is in the Shapes row and the menu, away from Mark complete */
-  /* two rows, no orphans: row 1 moves through the image (previous, next, zoom out, zoom in, fit, fill), row 2 acts on
-     it (undo, redo, more, the errors toggle) with Mark complete at the right end. The errors toggle is 44 px and
-     fits in row 2 at 375 px, so it never stands alone on a row */
+  /* three rows, no orphans: row 1 is the image navigation (first, previous, the position, next, last) across the
+     width, row 2 the view (zoom out, zoom in, fit, fill), row 3 acts on the image (undo, redo, more, the errors
+     toggle) with Mark complete at the right end. The errors toggle is 44 px and fits in row 3 at 375 px, so it never
+     stands alone on a row */
   .label-toolbar { flex-wrap: wrap; justify-content: flex-start; }
   .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
   .label-toolbar > * { order: 1; }
+  .label-toolbar > .label-goto-cluster { order: 0; flex: 1 0 100%; justify-content: space-between; }
   .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
   .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-clear, .label-toolbar > .label-more { order: 3; }
   .label-toolbar > #label-errors { order: 4; }

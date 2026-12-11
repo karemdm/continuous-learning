@@ -1,0 +1,1 @@
+- Label: First and Last join Previous and Next in one navigation cluster with a position field (`|< < [3 / 15] > >|`); Home and End are the shortcuts, and typing a number then Enter opens that image.

@@ -680,10 +680,15 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
   one job.
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.
-- **Bottom bar** (40 px): previous and next, zoom and fit as quiet icon buttons, then Undo and Remove label.
+- **Bottom bar** (40 px): the image navigation, zoom and fit as quiet icon buttons, then Undo and Remove label.
+  The navigation is one compact cluster, `|< < [3 / 15] > >|`: First (`Home`), Previous (`←`), the position field,
+  Next (`→`) and Last (`End`), icon buttons with a tooltip and an accessible name. Typing a number in the field and
+  pressing Enter opens that image (a number past the end opens the last one; Esc puts the position back); First,
+  Last and the field read the pages of the list up to that image. On a phone the cluster takes the first row of the
+  bar, the view (zoom, fit, fill) the second and the actions with Mark complete the third.
   With boxes it is one row while it fits (the gaps shrink first; a bar too narrow wraps instead of cutting a
-  button, Mark complete at the right end of its row; under 900 px of bar, a narrow window or a wide side column, the
-  secondary buttons show their icon only): previous and next, zoom, fit,
+  button, Mark complete at the right end of its row; under 1000 px of bar, a narrow window or a wide side column, the
+  secondary buttons show their icon only): the navigation, zoom, fit,
   the **Layers** button with the fill step beside the icon (`20%`, mono 12 px, the name and key `O` in the tooltip),
   Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
   item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px and

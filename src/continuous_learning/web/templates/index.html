@@ -350,10 +350,24 @@
           </div>
         </div>
         <div class="label-toolbar" role="toolbar" aria-label="{{ t['ui.label.nav'] }}" data-i18n-aria-label="ui.label.nav">
-          <button type="button" class="btn btn-ghost btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
-                  data-i18n-title="ui.label.previous" aria-label="{{ t['ui.label.previous'] }}">{{ icon("back") }}</button>
-          <button type="button" class="btn btn-ghost btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
-                  data-i18n-title="ui.label.next" aria-label="{{ t['ui.label.next'] }}">{{ icon("open") }}</button>
+          {#- the image navigation in one cluster: |< < [3 / 15] > >| (the field takes a typed position, Enter opens it) -#}
+          <div class="label-goto-cluster" role="group" aria-label="{{ t['ui.label.goto_group'] }}" data-i18n-aria-label="ui.label.goto_group">
+            <button type="button" class="btn btn-ghost btn-icon" id="label-first" data-i18n-aria-label="ui.label.first"
+                    data-i18n-title="ui.label.first" aria-label="{{ t['ui.label.first'] }}">{{ icon("first") }}</button>
+            <button type="button" class="btn btn-ghost btn-icon" id="label-prev" data-i18n-aria-label="ui.label.previous"
+                    data-i18n-title="ui.label.previous" aria-label="{{ t['ui.label.previous'] }}">{{ icon("back") }}</button>
+            <span class="label-goto-box">
+              <input class="label-goto" id="label-goto" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+                     aria-label="{{ t['ui.label.goto'] }}" data-i18n-aria-label="ui.label.goto"
+                     title="{{ t['ui.label.goto'] }}" data-i18n-title="ui.label.goto">
+              <span class="label-goto-of" aria-hidden="true">/</span>
+              <span class="label-goto-total" id="label-goto-total"></span>
+            </span>
+            <button type="button" class="btn btn-ghost btn-icon" id="label-next" data-i18n-aria-label="ui.label.next"
+                    data-i18n-title="ui.label.next" aria-label="{{ t['ui.label.next'] }}">{{ icon("open") }}</button>
+            <button type="button" class="btn btn-ghost btn-icon" id="label-last" data-i18n-aria-label="ui.label.last"
+                    data-i18n-title="ui.label.last" aria-label="{{ t['ui.label.last'] }}">{{ icon("last") }}</button>
+          </div>
           <span class="toolbar-gap" aria-hidden="true"></span>
           <button type="button" class="btn btn-ghost btn-icon" id="label-zoom-out" data-i18n-aria-label="ui.label.zoom_out"
                   data-i18n-title="ui.label.zoom_out" aria-label="{{ t['ui.label.zoom_out'] }}">{{ icon("minus") }}</button>
