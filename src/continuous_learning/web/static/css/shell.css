@@ -228,6 +228,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .topbar-type .type-switcher > button:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
   .crumb:not(.crumb-keep) { display: none; }
   .crumb + .crumb::before { display: none; }
+  .breadcrumb ol { min-inline-size: 0; }  /* the list may shrink below its name, so the name ends with an ellipsis before the Activity button */
   .crumb:last-child { flex-shrink: 1; }
   .bottombar {
     position: fixed;
