@@ -45,6 +45,7 @@ from continuous_learning.core.storage import JsonObject, read_json, utc_now, wri
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
+    DEFECT_NAME,
     FORMAT_VERSION,
     MIGRATIONS,
     PROJECT_COUNTER,
@@ -109,6 +110,7 @@ class Projects:
         annotation_type: str = CLASSIFICATION,
         *,
         types: Sequence[str] | None = None,
+        defect_name: str = DEFECT_NAME,
     ) -> Project:
         """Create a project.
 
@@ -117,6 +119,7 @@ class Projects:
             description: free text, optional.
             annotation_type: the one type of the project, used when ``types`` is None.
             types: the annotation types of the project, in display order; only ``AVAILABLE_TYPES``.
+            defect_name: the name of the first defect class of an anomaly type.
 
         Returns:
             The new project.
@@ -137,7 +140,7 @@ class Projects:
             stamp = utc_now()
             project = Project(project_id, clean, text, chosen, stamp, stamp)
             for each in chosen:
-                project = seeded(project, each)
+                project = seeded(project, each, defect_name)
             self._write(project)
         return project
 
@@ -292,7 +295,7 @@ class Projects:
             self._write(project)
             return project
 
-    def add_type(self, project_id: str, annotation_type: str) -> Project:
+    def add_type(self, project_id: str, annotation_type: str, defect_name: str = DEFECT_NAME) -> Project:
         """Add an annotation type to a project (last in the display order).
 
         It has no classes, except the anomaly type, which starts with Normal and Defect.
@@ -300,6 +303,7 @@ class Projects:
         Args:
             project_id: the project id.
             annotation_type: the annotation type id.
+            defect_name: the name of the first defect class of an anomaly type.
 
         Returns:
             The updated project.
@@ -310,7 +314,7 @@ class Projects:
             TypeExists: if the project already has the annotation type.
         """
         ensure_available(annotation_type)
-        return self.update(project_id, partial(with_type, annotation_type))
+        return self.update(project_id, partial(with_type, annotation_type, defect_name=defect_name))
 
     def remove_type(self, project_id: str, annotation_type: str) -> Project:
         """Remove an annotation type and its classes from ``project.json`` (labels: the label store).

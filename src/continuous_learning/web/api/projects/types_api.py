@@ -7,12 +7,12 @@ the request sends that same number in ``confirm``.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel
 
 from continuous_learning.projects.annotation_types import TypeInfo, catalogue
 from continuous_learning.web.api.deps import TypesDep
-from continuous_learning.web.api.projects.projects_api import ClassOut, Strict, class_out
+from continuous_learning.web.api.projects.projects_api import ClassOut, Strict, class_out, defect_name_for
 
 router = APIRouter(prefix="/api")
 
@@ -83,18 +83,19 @@ def list_project_types(project_id: str, types: TypesDep) -> list[TypeOut]:
 
 
 @router.post("/projects/{project_id}/types", status_code=status.HTTP_201_CREATED)
-def add_project_type(project_id: str, body: TypeCreate, types: TypesDep) -> TypeOut:
+def add_project_type(project_id: str, body: TypeCreate, types: TypesDep, request: Request) -> TypeOut:
     """Add an annotation type to a project.
 
     Args:
         project_id: the project id.
         body: the annotation type id.
         types: the annotation type store.
+        request: the request (its language names the first defect class of an anomaly type).
 
     Returns:
         The new annotation type (201); 422 ``type_not_available``, 409 ``type_exists``.
     """
-    return type_out(types.add(project_id, body.type))
+    return type_out(types.add(project_id, body.type, defect_name_for(request)))
 
 
 @router.get("/projects/{project_id}/types/{annotation_type}")

@@ -86,6 +86,21 @@ def test_the_texts_of_the_type_errors_are_in_both_languages(client, pid):
     assert "annotation type" in answer.json()["detail"]
 
 
+def test_the_first_defect_class_is_named_in_the_language_of_the_request(client, pid):
+    added = client.post(
+        f"/api/projects/{pid}/types", json={"type": "anomaly"}, headers={"Accept-Language": "pt-BR"}
+    )
+    assert [item["name"] for item in added.json()["classes"]] == ["Normal", "Defeito"]
+    for language, name in (("pt", "Defeito"), ("en", "Defect")):
+        created = client.post(
+            "/api/projects",
+            json={"name": f"Parts {language}", "types": ["anomaly"]},
+            headers={"Accept-Language": language},
+        ).json()["id"]
+        listed = client.get(f"/api/projects/{created}/types/anomaly").json()
+        assert [item["name"] for item in listed["classes"]] == ["Normal", name]
+
+
 def test_the_anomaly_type_starts_with_normal_and_keeps_it(client, pid):
     added = client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"})
     assert added.status_code == 201

@@ -294,6 +294,7 @@
   "ui.class.moved": "{name} is now in position {position} of {total}.",
   "ui.class.drag": "Drag to reorder",
   "ui.class.reserved_hint": "Reserved: the images that look right",
+  "ui.class.default_defect": "Defect",
   "ui.class.delete": "Delete class {name}",
   "ui.class.delete_title": "Delete class \"{name}\"?",
   "ui.class.delete_body": "The class \"{name}\" will be removed from the project. This cannot be undone.",

@@ -5,12 +5,14 @@ Routers only validate and call the domain.
 The classes belong to an annotation type: ``/api/projects/{id}/types/{annotation_type}/classes...``.
 """
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning import __version__
+from continuous_learning.core.errors import texts
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
 from continuous_learning.web.api.deps import ClassesDep, ProjectsDep
+from continuous_learning.web.errors import request_language
 
 router = APIRouter(prefix="/api")
 
@@ -168,18 +170,34 @@ def list_projects(projects: ProjectsDep) -> ProjectListOut:
     )
 
 
+def defect_name_for(request: Request) -> str:
+    """Give the name of the first defect class of an anomaly type in the language of the request.
+
+    Args:
+        request: the request; its ``Accept-Language`` picks the language.
+
+    Returns:
+        ``Defect`` in English, ``Defeito`` in Portuguese (``ui.class.default_defect``).
+    """
+    return texts(request_language(request))["ui.class.default_defect"]
+
+
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
-def create_project(body: ProjectCreate, projects: ProjectsDep) -> ProjectOut:
+def create_project(body: ProjectCreate, projects: ProjectsDep, request: Request) -> ProjectOut:
     """Create a project.
 
     Args:
         body: name, description and the annotation types.
         projects: the project store.
+        request: the request (its language names the first defect class of an anomaly type).
 
     Returns:
         The new project.
     """
-    return project_out(projects.create(body.name, body.description, types=body.chosen_types()))
+    created = projects.create(
+        body.name, body.description, types=body.chosen_types(), defect_name=defect_name_for(request)
+    )
+    return project_out(created)
 
 
 @router.get("/projects/{project_id}")
