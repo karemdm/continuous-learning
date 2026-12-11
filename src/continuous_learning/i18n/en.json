@@ -450,6 +450,7 @@
   "ui.data.report.refused_more.one": "…and {count} more that is not listed.",
   "ui.data.report.refused_more.other": "…and {count} more that are not listed.",
   "ui.data.report.note.cancelled": "You cancelled this import. The images imported before that were kept.",
+  "ui.data.report.note.cancelled_labels": "You cancelled this import. The images imported before that were kept. Classes were set for {done} of {total} images; {pending} have none yet. Import the same dataset again to finish them (the split is kept).",
   "ui.data.report.note.kept": "The images imported before that were kept.",
   "ui.data.report.dismiss": "Hide report",
   "ui.data.report.skipped.one": "{count} file of the dropped folder was not an image and was not sent.",
