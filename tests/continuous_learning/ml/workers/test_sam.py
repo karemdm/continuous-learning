@@ -176,6 +176,18 @@ def test_decode_reads_the_cached_embedding_and_writes_masks(tmp_path, picture):
     assert not np.asarray(Image.open(tmp_path / "boxed" / "mask-0.png"))[10:].any()
 
 
+def test_the_fake_network_decodes_a_batch_of_point_prompts_to_one_mask_each():
+    fake = sam.FakeAdapter({})
+    rgb = np.zeros((32, 32, 3), dtype=np.uint8)
+    rgb[:16, :16] = 255
+    found = fake.encode(rgb)
+    single = fake.decode_prompts(found, (32, 32), np.asarray([[[4.0, 4.0]], [[24.0, 24.0]]], np.float32)) > 0
+    both = fake.decode_prompts(found, (32, 32), np.asarray([[[4.0, 4.0], [24.0, 24.0]]], np.float32)) > 0
+    assert single.shape == (2, sam.FAKE_LOW, sam.FAKE_LOW) and both.shape == (1, sam.FAKE_LOW, sam.FAKE_LOW)
+    assert single[0, 0, 0] and not single[0, -1, -1] and single[1, -1, -1]
+    assert np.array_equal(both[0], single[0] | single[1])  # the masks of every point of the prompt
+
+
 def test_masks_gives_each_region_once_and_the_same_masks_twice(tmp_path, picture):
     embedding = encoded(tmp_path, picture)
     runs = []

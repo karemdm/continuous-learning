@@ -1,0 +1,166 @@
+{
+  "manifest_version": 1,
+  "id": "sem-matching-gfsam",
+  "family_version": 1,
+  "functionality": "segmentation",
+  "approach": "matching",
+  "name": {
+    "pt": "Regiões por pontos do SAM (GF-SAM)",
+    "en": "Regions from SAM points (GF-SAM)"
+  },
+  "summary": {
+    "pt": "Compara cada pedaço da imagem com os pedaços das suas máscaras (DINOv2), escolhe por um grafo os pontos que mais parecem a classe e pede ao SAM 2.1 a máscara de cada ponto, no estilo do GF-SAM. Não treina nada: cada máscara nova pode virar exemplo. Precisa de uma GPU; cada classe custa uma busca por imagem.",
+    "en": "Compares each piece of the image with the pieces of your masks (DINOv2), picks through a graph the points that look most like the class and asks SAM 2.1 for the mask of each point, in the style of GF-SAM. Nothing is trained: every new mask can become an example. Needs a GPU; each class costs one search per image."
+  },
+  "extra": "sam",
+  "requires": [
+    "torch",
+    "timm",
+    "sam2"
+  ],
+  "components": [
+    "sam21",
+    "dinov2"
+  ],
+  "licence": {
+    "code": "MIT",
+    "weights": "Apache-2.0",
+    "kind": "permissive",
+    "gated": false,
+    "research_only": false,
+    "source": "https://github.com/ANDYZAQ/GF-SAM",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "slow",
+    "cpu": "no"
+  },
+  "needs": {
+    "data": [
+      "masks"
+    ],
+    "rasterise": true,
+    "min_per_class": 1,
+    "uses_normal_class": false
+  },
+  "produces": [
+    "region_probs"
+  ],
+  "provides_scores": true,
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "self_check": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "references",
+  "variants": [
+    {
+      "id": "small-vitb14",
+      "label": "SAM 2.1 Hiera-S + DINOv2 ViT-B/14",
+      "params_m": 132,
+      "component_variants": [
+        "sam21:small",
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "mps"
+      ]
+    },
+    {
+      "id": "large-vitb14",
+      "label": "SAM 2.1 Hiera-L + DINOv2 ViT-B/14",
+      "params_m": 310,
+      "component_variants": [
+        "sam21:large",
+        "dinov2:vitb14"
+      ],
+      "default_for": [
+        "cuda"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "shots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "default": 3,
+        "x-label": {
+          "pt": "Exemplos por classe",
+          "en": "Examples per class"
+        },
+        "x-help": {
+          "pt": "Quantas imagens com a classe servem de exemplo. A primeira é a de maior região; as outras, as mais diferentes dela. Mais exemplos custam pouco: o SAM decodifica os mesmos pontos.",
+          "en": "How many images with the class serve as examples. The first is the one with the largest region; the others are the most unlike it. More examples cost little: SAM decodes the same points."
+        }
+      },
+      "max_points": {
+        "type": "integer",
+        "minimum": 8,
+        "maximum": 256,
+        "default": 128,
+        "x-label": {
+          "pt": "Pontos por classe",
+          "en": "Points per class"
+        },
+        "x-help": {
+          "pt": "O máximo de pontos que viram prompts do SAM em cada classe e imagem. Menos pontos: mais rápido, mas partes da região podem ficar de fora.",
+          "en": "The most points that become SAM prompts for each class and image. Fewer points: faster, but parts of the region may be left out."
+        },
+        "x-advanced": true
+      },
+      "region_threshold": {
+        "type": "number",
+        "minimum": 0.05,
+        "maximum": 0.95,
+        "default": 0.5,
+        "x-label": {
+          "pt": "Limiar de região",
+          "en": "Region threshold"
+        },
+        "x-help": {
+          "pt": "Probabilidade mínima para um pixel ter uma classe. Em 0,5 vale a região que o SAM recortou; abaixo, entram também pixels parecidos com os exemplos fora dela.",
+          "en": "The least probability for a pixel to have a class. At 0.5 the region SAM cut is used; below it, pixels outside it that look like the examples join too."
+        },
+        "x-advanced": true
+      },
+      "validation_share": {
+        "type": "number",
+        "minimum": 0.1,
+        "maximum": 0.5,
+        "default": 0.2,
+        "x-label": {
+          "pt": "Parte para validação",
+          "en": "Validation share"
+        },
+        "x-advanced": true
+      },
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "default": 0,
+        "x-label": {
+          "pt": "Semente",
+          "en": "Seed"
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/sam_matching_regions.py"
+}
