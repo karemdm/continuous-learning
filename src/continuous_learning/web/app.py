@@ -14,6 +14,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
@@ -43,6 +44,7 @@ from continuous_learning.web.api.images import (
     images_api,
     images_exclusions_api,
     images_import_api,
+    images_tags_api,
     images_trash_api,
 )
 from continuous_learning.web.api.imports import (
@@ -150,6 +152,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         images = Images(projects)
         images.clear_uploads()  # spooled files of jobs that a stopped run left behind
         app.state.images = images
+        tags = Tags(projects)
+        images.add_removal_listener(tags.discard)
+        app.state.tags = tags
         labels = Labels(projects, images)
         images.add_removal_listener(labels.discard)
         images.add_free_listener(partial(drop_everywhere, workspace.root))
@@ -226,6 +231,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_import_api.router)
     app.include_router(images_trash_api.router)
     app.include_router(images_exclusions_api.router)
+    app.include_router(images_tags_api.router)
     app.include_router(curation_api.router)
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
