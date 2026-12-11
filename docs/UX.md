@@ -681,10 +681,12 @@ of the window width at 1280 px (queue collapsed). While the workspace shows, the
 - **Label header** (class chip, source icon person, model, confirmed or corrected, time, save state) is one reusable
   component: shapes reuse it (tooltip and list) instead of a new one.
 - **Bottom bar** (40 px): previous and next, zoom and fit as quiet icon buttons, then Undo and Remove label.
-  With boxes it is one row from 768 px (`flex-wrap: nowrap`, the gaps shrink first): previous and next, zoom, fit,
+  With boxes it is one row while it fits (the gaps shrink first; a bar too narrow wraps instead of cutting a
+  button, Mark complete at the right end of its row; under 900 px of bar, a narrow window or a wide side column, the
+  secondary buttons show their icon only): previous and next, zoom, fit,
   the **Layers** button with the fill step beside the icon (`20%`, mono 12 px, the name and key `O` in the tooltip),
   Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
-  item, written out, undone from a toast) and the primary **Mark complete** at the right end, 32 px high (44 px and
+  item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px and
   the word "Complete" on a phone, where Delete box leaves the bar for the Shapes row). Toasts of this screen stay
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.

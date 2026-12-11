@@ -1,0 +1,1 @@
+- Label: the bottom bar wraps instead of cutting Mark complete when it is narrow (a narrow window or a wide side column), its secondary buttons turn icon-only by the bar's own width, and the disabled More actions button says why in its tooltip.

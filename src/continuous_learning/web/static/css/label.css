@@ -310,11 +310,11 @@
   .label-full { display: none; }
   .label-short { display: inline; }
 }
-@media (min-width: 768px) {
-  .label-toolbar { flex-wrap: nowrap; }  /* one row: Mark complete stays at the right end, the gaps shrink first */
-  .label-toolbar > * { flex-shrink: 0; }
-  .label-toolbar > .toolbar-gap { flex-shrink: 1; }
-}
+/* one row while it fits: the gaps take the free room and shrink first; a bar too narrow for its buttons wraps
+   instead of cutting them, and Mark complete keeps the right end of its row */
+.label-toolbar > * { flex-shrink: 0; }
+.label-toolbar > .toolbar-gap { flex-shrink: 1; }
+.label-toolbar > .label-complete { margin-inline-start: auto; }
 .label-zoom { min-inline-size: 2.75rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
 
 /* ---------- the tool rail ---------- */
