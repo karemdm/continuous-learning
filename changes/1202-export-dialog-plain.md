@@ -1,0 +1,1 @@
+- The export dialog of a project opens at once (the counts of the options arrive a moment later), the menu and the dialog no longer say ImageFolder, the example path is not "tiles", the file columns sit under "What is written" with a plain sentence above, and "The current selection" says to select images in the grid instead of "0 images" (#1202).
