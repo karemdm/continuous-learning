@@ -59,12 +59,15 @@ def every_model(model: object) -> bool:
 class SuggestionDrops(LabelStore):
     """Removing the pending suggestions of some model versions, for every annotation type."""
 
-    def _with_suggestions(self, project_id: str, annotation_type: str) -> list[str]:
+    def _with_suggestions(
+        self, project_id: str, annotation_type: str, unlabeled_only: bool = False
+    ) -> list[str]:
         """List the images whose label of an annotation type holds a suggestion, from the index.
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
+            unlabeled_only: True to leave out the images that already have a label.
 
         Returns:
             The image ids, in import order.
@@ -77,10 +80,14 @@ class SuggestionDrops(LabelStore):
                 for image_id in known
                 if (entry := entries.get(image_id)) is not None
                 and (entry.suggested is not None or entry.level is not None)
+                and not (unlabeled_only and entry.labeled)
             ]
 
     def suggested_by(self, project_id: str, annotation_type: str, chosen: ModelTest) -> list[str]:
-        """List the images that hold a pending suggestion of the chosen versions.
+        """List the unlabelled images that hold a pending suggestion of the chosen versions.
+
+        An image that already has a label is left out: its old suggestion waits for no answer (removing it
+        still takes it away, see ``drop_suggestions``).
 
         Args:
             project_id: the project id.
@@ -97,7 +104,7 @@ class SuggestionDrops(LabelStore):
         """
         require_type(self.projects.get(project_id), annotation_type)
         found: list[str] = []
-        for image_id in self._with_suggestions(project_id, annotation_type):
+        for image_id in self._with_suggestions(project_id, annotation_type, unlabeled_only=True):
             record = self._read(project_id, image_id).record(annotation_type)
             if any(chosen(item.get("model")) for item in record.suggestions):
                 found.append(image_id)

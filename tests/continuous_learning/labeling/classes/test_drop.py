@@ -39,14 +39,20 @@ def test_the_model_tests_name_one_version_or_the_versions_that_are_gone():
 
 
 def test_the_classes_suggested_by_a_version_go_and_the_labels_stay(labels, pid, ids):
-    labels.set_class(pid, ids[3], "c001", 0)
     labels.suggest_many(
-        pid, [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2)), (ids[2], guess("c002", 3))]
+        pid,
+        [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2)), (ids[2], guess("c002", 3))]
+        + [(ids[3], guess("c001", 2))],
     )
+    labels.set_class(pid, ids[3], "c001", 0)
     of_two = partial(is_model, 2)
-    assert labels.suggested_by(pid, "classification", of_two) == [ids[0], ids[1]]
+    assert labels.suggested_by(pid, "classification", of_two) == [
+        ids[0],
+        ids[1],
+    ]  # a labelled one waits for no answer
     before = labels.get(pid, ids[0]).rev
-    assert labels.drop_suggestions(pid, "classification", of_two) == 2
+    assert labels.drop_suggestions(pid, "classification", of_two) == 3
+    assert labels.get(pid, ids[3]).suggestions == ()
     assert labels.get(pid, ids[0]).suggestions == () and labels.get(pid, ids[0]).rev == before
     assert labels.get(pid, ids[2]).suggestions[0]["model"] == 3  # another version keeps its suggestion
     assert labels.get(pid, ids[3]).class_label.class_id == "c001"
