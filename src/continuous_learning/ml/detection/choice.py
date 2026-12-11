@@ -1,6 +1,6 @@
 """What a detection learning uses: the family, its variant, the components it needs and their roles."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,13 +19,14 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
     runnable_kinds,
 )
-from continuous_learning.ml.catalog.weights import ensure_weights
+from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.runner import Context
 from continuous_learning.ml.detection.box_predictions import (
     DEFAULT_NMS_IOU,
     DEFAULT_SCORE_THRESHOLD,
 )
 from continuous_learning.ml.detection.derived import Source
+from continuous_learning.ml.detection.finetune_choice import FINETUNE
 from continuous_learning.ml.envs.devices import DeviceProbe, device_kind, resolve_device
 
 BOXES = "boxes"
@@ -183,7 +184,44 @@ def choose(
     return DetectChoice(family, variant, resolved, values, parts)
 
 
-def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Context) -> JsonObject:
+def uses_own_weights(family: Family) -> bool:
+    """Tell whether a version of the family predicts with the weights it trained.
+
+    A fine-tuned version keeps its trained weights in its own folder; its worker builds the network from
+    the architecture of the component and loads them, so the pretrained file the training started from is
+    not read.
+
+    Args:
+        family: the family of the version.
+
+    Returns:
+        True for a fine-tuning family.
+    """
+    return family.approach == FINETUNE
+
+
+def require_consent_to_run(
+    workspace_root: Path, family: Family, parts: Sequence[tuple[Component, Variant]]
+) -> None:
+    """Refuse a prediction, a measure or an export that would download weights without consent.
+
+    A fine-tuned version needs none (``uses_own_weights``), so nothing is checked for it.
+
+    Args:
+        workspace_root: the workspace.
+        family: the family of the version.
+        parts: ``(component, variant)`` pairs the job uses together.
+
+    Raises:
+        WeightsConsentRequired: if a download is needed (never for a fine-tuned version).
+    """
+    if not uses_own_weights(family):
+        require_consent_all(workspace_root, parts, False)
+
+
+def component_specs(
+    root: Path, choice: DetectChoice, consent: bool, context: Context, running: bool = False
+) -> JsonObject:
     """Make the networks of a variant that names components ready and describe them for the worker.
 
     Args:
@@ -191,6 +229,8 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
         choice: the training choice (its ``parts``).
         consent: whether the person agreed to download the weights.
         context: the job or bench context (progress and cancel of the downloads).
+        running: the job runs a version that exists (a prediction, a measure, an export): a fine-tuned one
+            has its own weights, so its pretrained file is neither downloaded nor named in the spec.
 
     Returns:
         ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
@@ -203,9 +243,14 @@ def component_specs(root: Path, choice: DetectChoice, consent: bool, context: Co
         DownloadCancelled: if the job was cancelled during a download.
     """
     specs: JsonObject = {}
+    own = running and uses_own_weights(choice.family)
     for component, variant in choice.parts:
-        weights = ensure_weights(
-            root, component, variant, consent, download_progress(context), context.cancelled
+        weights = (
+            None
+            if own
+            else ensure_weights(
+                root, component, variant, consent, download_progress(context), context.cancelled
+            )
         )
         preprocessing = component.preprocessing
         segmenter = component.kind == SEGMENTER

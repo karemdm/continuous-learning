@@ -73,7 +73,7 @@ from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.self_check import run_dir
-from continuous_learning.ml.catalog.weights import require_consent, require_consent_all, weights_path
+from continuous_learning.ml.catalog.weights import require_consent, weights_path
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.choice import (
     DETECTOR_ROLE,
@@ -81,6 +81,7 @@ from continuous_learning.ml.detection.choice import (
     DetectChoice,
     component_specs,
     is_detector,
+    require_consent_to_run,
 )
 from continuous_learning.ml.detection.finetune_choice import (
     FINETUNE,
@@ -287,7 +288,7 @@ def run_detector_export(
     root = images.projects.workspace.root
     weights = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
     inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(weights)}
-    component = component_specs(root, choice, False, context)
+    component = component_specs(root, choice, False, context, True)
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -414,7 +415,7 @@ def run_region_export(
     root = images.projects.workspace.root
     kept = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
     inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(kept)}
-    component = component_specs(root, choice, False, context)
+    component = component_specs(root, choice, False, context, True)
     spec = worker_spec(
         context.job_id,
         choice.family,
@@ -465,7 +466,7 @@ def submit_region_export(
     Raises:
         WeightsConsentRequired: if the weights of the backbone (the encoder of a U-Net) are no longer cached.
     """
-    require_consent_all(scheduler.workspace.root, choice.parts, False)
+    require_consent_to_run(scheduler.workspace.root, choice.family, choice.parts)
     python = devices.python
     run = partial(run_region_export, images, python, project_id, choice, card, names, target, typed, limits)
     return scheduler.submit(EXPORT, run, project_id, params, lane=CPU)
@@ -573,7 +574,7 @@ def submit_model_export(
             scheduler, images, devices, project_id, regions, card, names, target, folder, limits, params
         )
     if detector is not None:
-        require_consent_all(scheduler.workspace.root, detector.parts, False)
+        require_consent_to_run(scheduler.workspace.root, detector.family, detector.parts)
         run_detector = partial(
             run_detector_export,
             images,

@@ -93,7 +93,7 @@ def run_predict(
         **version_inputs(images, project_id, annotation_type, choice.family, card, folder),
         "predict": items_of(images, project_id, targets),
     }
-    component = component_specs(root, choice, False, context)
+    component = component_specs(root, choice, False, context, True)
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
     if cache is not None:
         inputs["cache"] = str(cache)

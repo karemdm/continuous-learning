@@ -203,7 +203,7 @@ def test_nothing_is_cleared_while_a_job_runs(world):
     assert EmbeddingStore(root, "fpA").ids() == {"a", "b", "c"}
 
 
-def test_a_finetuned_classification_version_does_not_pin_its_pretrained_weights(tmp_path):
+def test_a_finetuned_version_does_not_pin_its_pretrained_weights(tmp_path):
     root = tmp_path / "ws"
     one, two, three = (root / "projects" / name for name in ("p1", "p2", "p3"))
     card(
@@ -217,7 +217,7 @@ def test_a_finetuned_classification_version_does_not_pin_its_pretrained_weights(
     card(two, 1, approach="memory", component={"id": "timm", "variant": "base"})
     card(
         three, 1, approach="finetune", family="det-finetune-dfine", variant="nano"
-    )  # its predict checks the weights
+    )  # a detector, no component
     projects = {"p1": one, "p2": two, "p3": three}
     images = SimpleNamespace(
         projects=SimpleNamespace(
@@ -225,4 +225,4 @@ def test_a_finetuned_classification_version_does_not_pin_its_pretrained_weights(
             path_of=lambda pid: projects[pid],
         ),
     )
-    assert networks_in_use(images, FAMILIES) == {"timm-base", "dfine-nano"}
+    assert networks_in_use(images, FAMILIES) == {"timm-base"}
