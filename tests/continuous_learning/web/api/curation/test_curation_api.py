@@ -5,6 +5,7 @@ import pytest
 
 from continuous_learning.ml.core.groups import near_duplicate_groups, save_groups
 from continuous_learning.ml.curation.findings import write_findings
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 10
 
@@ -88,3 +89,15 @@ def test_excluded_images_leave_a_group_and_a_group_of_one_is_no_finding(client, 
     data = findings(client, pid)
     states = {item["id"]: item["image_state"] for item in data["duplicates"][0]["images"]}
     assert states == {ids[0]: "active", ids[1]: "excluded", ids[2]: "active"}
+
+
+def test_the_label_check_reports_a_mislabel_from_the_stored_embeddings(client, pid, ids):
+    store = client.app.state.images
+    root = client.app.state.workspace.root
+    vectors = np.array([[1, 0, 0], [1, 0.02, 0], [1, -0.02, 0], [0, 1, 0], [0, 1, 0.02]], dtype=np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    EmbeddingStore(root, "fp1").add(ids, vectors)
+    save_groups(store.projects.path_of(pid), "fp1", 0.95, {item: item for item in ids})
+    url = f"/api/projects/{pid}/curation/label-check"
+    assert client.get(url).json()["reason"] == "not_enough"
+    assert client.get(f"/api/projects/{pid}/curation/label-check?type=nope").status_code == 404
