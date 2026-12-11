@@ -92,6 +92,15 @@ export function warningTexts(warned) {
 }
 
 /**
+ * Say what the checking examples of a fine-tuning are, and that they are not the images kept to measure.
+ * @param {{train?: number}|null|undefined} split - the split of the examples of the run or of its version.
+ * @returns {Array<HTMLElement>} the line (none without a split).
+ */
+export function splitNote(split) {
+  return split?.train === undefined ? [] : [el("p", { class: "muted run-split-note", text: t("ui.models.run.split_why") })];
+}
+
+/**
  * Say that the app was restarted while the job of a run ran and the job started again from the beginning.
  * @param {{resumed?: number}} run - the run of the API.
  * @returns {Array<HTMLElement>} the line (none when the job never went back to the queue).
@@ -260,5 +269,5 @@ export function drawRunDetail(run, options) {
   const rows = paramRows(run, family);
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), tiles, drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), tiles, ...splitNote(run.split), drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
 }

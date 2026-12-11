@@ -14,7 +14,7 @@ This document describes the application as it is.
 **Words.** One word per thing, on every screen, in pt and en. *Images kept to measure* ("reservadas para medir"): the
 labeled images the model never learns from, used only to measure it; their hidden labels are *reference labels*
 ("rótulos de referência"), and "reference" is used for nothing else. *Current* ("atual") is only the version a person
-pinned with Make current; the version the learning wrote last is the *latest* ("mais recente"). Jargon (macro-F1,
+pinned with Make current; the version the learning wrote last is the *latest* ("mais recente"). The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
 accuracy, recall, n, embeddings, head, LoRA, ONNX) gets a one-line gloss where it first appears. The
 leave-one-out figure of a version that learns from examples is called "on its own examples" and is never shown as
 the measure. In Runs, a line says that n falls when images leave the measure, and Compare says that only the images
