@@ -105,10 +105,19 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .btn-lg { min-block-size: var(--control-lg); min-inline-size: var(--control-lg); padding-inline: var(--space-4); }
 .btn-sm { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); padding-inline: 10px; font-size: var(--text-base); }
 .btn-sm .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+/* touch: a hit area of at least --hit-min around the control, centred on it whatever its drawn size (a 16 px line
+   of a link button, a 36 px button of a header); .hit gives the same area to a plain link (an <a> in a sentence) */
 @media (pointer: coarse), (max-width: 767px) {
-  .btn::after { content: ""; position: absolute; inset-inline: 0; inset-block: calc((var(--control-md) - var(--hit-min)) / 2); }
-  .btn-sm::after { inset-block: calc((var(--control-sm) - var(--hit-min)) / 2); }
-  .btn-lg::after { inset-block: calc((var(--control-lg) - var(--hit-min)) / 2); }
+  .hit { position: relative; }
+  .btn::after, .hit::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    block-size: max(100%, var(--hit-min));
+    inline-size: max(100%, var(--hit-min));
+    translate: -50% -50%;
+  }
 }
 
 .btn-primary { background: var(--brand); color: var(--on-brand); }

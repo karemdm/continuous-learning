@@ -22,5 +22,5 @@ export function reserveHref() {
  * @returns {HTMLAnchorElement} the link.
  */
 export function reserveLink(kind = "btn-link") {
-  return el("a", { class: `${kind} reserve-link`, href: reserveHref(), text: t("ui.models.boxrun.reserve") });
+  return el("a", { class: `${kind} reserve-link hit`, href: reserveHref(), text: t("ui.models.boxrun.reserve") });
 }

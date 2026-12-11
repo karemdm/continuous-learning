@@ -117,7 +117,7 @@ export function projectRow(project, actions) {
     el(
       "th",
       { scope: "row", class: "project-row-name" },
-      el("a", { href: projectHref(project.id), text: project.name }),
+      el("a", { class: "hit", href: projectHref(project.id), text: project.name }),
       project.description ? el("span", { class: "project-row-desc muted", text: project.description }) : null,
       summary,
     ),
