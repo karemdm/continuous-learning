@@ -4581,6 +4581,32 @@ def test_the_share_to_keep_names_the_classes_that_would_be_too_few_to_measure():
     assert summaries == [["circle"], [], []]
 
 
+@needs_node
+def test_a_typed_share_to_keep_is_a_whole_number_from_5_to_90():
+    expression = "['5', ' 90 ', '20', '4', '91', '12.5', '1e1', '', 'abc', '-10'].map(parseShare)"
+    shares = node_json(("components", "reserve-dialog.js"), "parseShare", expression)
+    assert shares == [5, 90, 20, None, None, None, None, None, None, None]
+    dialog = read_static("js", "components", "reserve-dialog.js")
+    assert "const SHARES = [10, 20, 30, 40, 50];" in dialog
+    assert 'value: OTHER, text: t("ui.reference.reserve.other")' in dialog
+    assert 't("ui.reference.reserve.typed_invalid", form.range)' in dialog and "if (body === null)" in dialog
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text("utf-8"))
+        assert (
+            "{min}" in texts["ui.reference.reserve.typed_invalid"]
+            and "{max}" in texts["ui.reference.reserve.typed"]
+        )
+
+
+@needs_node
+def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
+    spec = "{enum: [4, 8], 'x-enum-labels': {'4': {pt: 'quatro', en: 'four'}}}"
+    expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
+    labels = node_json(("shell", "families.js"), "optionLabel", expression)
+    assert labels == ["four", "8", "a"]
+    assert "text: optionLabel(spec, option)" in read_static("js", "components", "param-form.js")
+
+
 def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_machine():
     """No weights question without examples, no time or size measured here, no lost compare job (#608)."""
     train = read_static("js", "components", "train-panel.js")

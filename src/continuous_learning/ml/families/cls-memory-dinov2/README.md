@@ -12,7 +12,7 @@ and a light head fitted on the examples a person labelled answers for the other 
    examples in every class keeps the head with the best leave-one-out accuracy.
 3. **Levels.** Each answer gets a class, a margin and a level in words (*Likely*, *Uncertain*, *Don't know*),
    calibrated on the examples; never a percentage.
-4. **Orientation.** The option "Images have no orientation" averages the embeddings of the 4 rotations or the 8
+4. **Orientation.** The option "Images with no right side up" averages the embeddings of the 4 rotations or the 8
    symmetries, for textures, parts and microscopy.
 
 The artefact is the head (`head.npz`) over the cached embeddings; the measure is on the reference labels, which

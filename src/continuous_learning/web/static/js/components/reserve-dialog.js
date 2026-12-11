@@ -7,7 +7,8 @@
  *
  * While the share is chosen the dialog reads what it would keep (the same draw the server makes) and says it with
  * the numbers per class; when a class would have fewer images kept to measure than its measure needs, it says so
- * before anything is kept, not after a learning.
+ * before anything is kept, not after a learning. Besides the shares offered, "Other" opens a field for a typed share:
+ * a whole number from `SHARE_MIN` to `SHARE_MAX` (the same bounds the server checks), said wrong under the field.
  * @module components/reserve-dialog
  */
 
@@ -22,6 +23,10 @@ import { typePath } from "../shell/types.js";
 /** The shares offered, in percent of the labelled images of each class. */
 const SHARES = [10, 20, 30, 40, 50];
 const DEFAULT_SHARE = 20;
+/** The bounds of a typed share, in percent (the server refuses the rest). */
+export const SHARE_MIN = 5;
+export const SHARE_MAX = 90;
+const OTHER = "other";
 const UNDO_MS = 12000;
 
 /**
@@ -31,6 +36,20 @@ const UNDO_MS = 12000;
  */
 export function canReserve(image) {
   return !image.reference && (Boolean(image.label) || image.boxes > 0);
+}
+
+/**
+ * Read a typed share.
+ * @param {string} text - what the person typed.
+ * @returns {number|null} the share, or null when it is not a whole number from `SHARE_MIN` to `SHARE_MAX`.
+ */
+export function parseShare(text) {
+  const value = String(text).trim();
+  if (!/^\d+$/.test(value)) {
+    return null;
+  }
+  const share = Number(value);
+  return share >= SHARE_MIN && share <= SHARE_MAX ? share : null;
 }
 
 /**
@@ -130,7 +149,8 @@ async function showShare(host, project, percent) {
  * @param {Object} options - what to show.
  * @param {string} options.title - the title.
  * @param {Node[]} options.nodes - the content of the body.
- * @param {Function} options.request - gives the body of the request when the person confirms.
+ * @param {Function} options.request - gives the body of the request when the person confirms, or null when the
+ *   form is wrong (the dialog stays open).
  * @param {{id: string, type: string}} options.project - the project and the annotation type.
  * @param {Function} options.onDone - see `send`.
  */
@@ -146,8 +166,12 @@ function openReserve({ title, nodes, request, project, onDone }) {
         kind: "primary",
         onClick: async () => {
           failure.textContent = "";
+          const body = request();
+          if (body === null) {
+            return false;  // the field says what is wrong
+          }
           try {
-            return (await send(project, request(), onDone)) ? undefined : false;
+            return (await send(project, body, onDone)) ? undefined : false;
           } catch (error) {
             if (!(error instanceof ApiError)) {
               throw error;
@@ -184,26 +208,99 @@ export function startReserveSelected({ project, images, onDone }) {
 }
 
 /**
+ * Give the share chosen in the field, saying under the typed box what is wrong with a typed one.
+ * @param {{select: HTMLSelectElement, typed: HTMLInputElement, error: HTMLElement}} form - the controls of the field.
+ * @returns {number|null} the share, or null when the typed one is wrong.
+ */
+function readShare(form) {
+  if (form.select.value !== OTHER) {
+    return Number(form.select.value);
+  }
+  const value = parseShare(form.typed.value);
+  form.error.textContent = value === null ? t("ui.reference.reserve.typed_invalid", form.range) : "";
+  form.typed.setAttribute("aria-invalid", String(value === null));
+  return value;
+}
+
+/**
+ * Write what the share chosen would keep, or nothing while the typed share is wrong.
+ * @param {Object} form - the controls of the field (see `readShare`).
+ * @param {HTMLElement} preview - the place of what the share would keep.
+ * @param {{id: string, type: string}} project - the project and the annotation type.
+ */
+function refreshShare(form, preview, project) {
+  const value = readShare(form);
+  if (value === null) {
+    preview.replaceChildren();
+    delete preview.dataset.percent;
+    return;
+  }
+  showShare(preview, project, value);
+}
+
+/**
+ * Follow a choice of the list: "Other" opens the typed box (with the default share in it the first time).
+ * @param {Object} form - the controls of the field (see `readShare`).
+ * @param {HTMLElement} preview - the place of what the share would keep.
+ * @param {{id: string, type: string}} project - the project and the annotation type.
+ */
+function chooseShare(form, preview, project) {
+  const other = form.select.value === OTHER;
+  form.box.hidden = !other;
+  if (other && form.typed.value === "") {
+    form.typed.value = String(DEFAULT_SHARE);
+  }
+  refreshShare(form, preview, project);
+  if (other) {
+    form.typed.focus();
+  }
+}
+
+/**
+ * Give the body of the request of the share chosen.
+ * @param {Object} form - the controls of the field (see `readShare`).
+ * @returns {{percent: number}|null} the body, or null when the typed share is wrong.
+ */
+function shareBody(form) {
+  const percent = readShare(form);
+  return percent === null ? null : { percent };
+}
+
+/**
+ * Build the field of the share: the shares offered, "Other", and the box of a typed share shown with "Other".
+ * @param {HTMLElement} preview - the place of what the share would keep.
+ * @param {{id: string, type: string}} project - the project and the annotation type.
+ * @returns {{field: HTMLElement, form: Object}} the field and its controls (see `readShare`).
+ */
+function shareField(preview, project) {
+  const options = SHARES.map((value) => el("option", { value: String(value), text: `${formatNumber(value)}%` }));
+  const select = el("select", { class: "input", id: "reserve-share", "aria-describedby": "reserve-preview" }, ...options, el("option", { value: OTHER, text: t("ui.reference.reserve.other") }));
+  select.value = String(DEFAULT_SHARE);
+  const range = { min: formatNumber(SHARE_MIN), max: formatNumber(SHARE_MAX) };
+  const typed = el("input", { class: "input reserve-typed", id: "reserve-typed", type: "number", inputmode: "numeric", min: String(SHARE_MIN), max: String(SHARE_MAX), step: "1", "aria-describedby": "reserve-typed-error reserve-preview" });
+  const error = el("p", { class: "field-error", id: "reserve-typed-error", role: "alert" });
+  const box = el("div", { class: "reserve-other", hidden: true }, el("label", { class: "field-label", for: "reserve-typed", text: t("ui.reference.reserve.typed", range) }), typed, error);
+  const form = { select, typed, error, box, range };
+  select.addEventListener("change", () => chooseShare(form, preview, project));
+  typed.addEventListener("input", () => refreshShare(form, preview, project));
+  const field = el("div", { class: "field" }, el("label", { class: "field-label", for: "reserve-share", text: t("ui.reference.reserve.share") }), select, box, el("p", { class: "muted", text: t("ui.reference.reserve.share_help") }));
+  return { field, form };
+}
+
+/**
  * Keep a share of all the labelled images, drawn at random inside each class.
  * @param {Object} options - what to keep.
  * @param {{id: string, type: string}} options.project - the project and the annotation type.
  * @param {Function} options.onDone - called with the ids kept (and with the ids that taught again after an undo).
  */
 export function startReserveShare({ project, onDone }) {
-  const select = el("select", { class: "input", id: "reserve-share" }, ...SHARES.map((value) => el("option", { value: String(value), text: `${formatNumber(value)}%` })));
-  select.value = String(DEFAULT_SHARE);
   const preview = el("div", { class: "reserve-preview", id: "reserve-preview", "aria-live": "polite" });
-  select.setAttribute("aria-describedby", "reserve-preview");
-  select.addEventListener("change", () => showShare(preview, project, Number(select.value)));
+  const { field, form } = shareField(preview, project);
   showShare(preview, project, DEFAULT_SHARE);
   openReserve({
     title: t("ui.reference.reserve.title"),
-    nodes: [
-      el("div", { class: "field" }, el("label", { class: "field-label", for: "reserve-share", text: t("ui.reference.reserve.share") }), select, el("p", { class: "muted", text: t("ui.reference.reserve.share_help") })),
-      preview,
-      el("p", { class: "muted", text: t("ui.reference.reserve.effect") }),
-    ],
-    request: () => ({ percent: Number(select.value) }),
+    nodes: [field, preview, el("p", { class: "muted", text: t("ui.reference.reserve.effect") })],
+    request: () => shareBody(form),
     project,
     onDone,
   });

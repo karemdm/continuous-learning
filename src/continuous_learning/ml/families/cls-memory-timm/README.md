@@ -10,7 +10,7 @@ with another backbone.
 1. **Embeddings.** The component `convnext` or `efficientnet` embeds every image once; each network keeps its
    own cache.
 2. **Head and levels.** Shared with the other memory families: `prototype`, `ridge` or `knn` (`auto` by
-   leave-one-out), levels in words, the option "Images have no orientation", the measure on the reference
+   leave-one-out), levels in words, the option "Images with no right side up", the measure on the reference
    labels and the card.
 3. **Near-duplicate groups.** The embed job groups near-duplicates like the DINOv2 one, with the same cosine
    threshold.

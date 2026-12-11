@@ -43,6 +43,17 @@ export function localized(pair) {
 }
 
 /**
+ * Give the text of one value of a choice list: the manifest's `x-enum-labels` in the language of the interface,
+ * or the value itself when it has none.
+ * @param {Object} spec - the spec of the parameter.
+ * @param {*} option - one of its `enum` values.
+ * @returns {string} for example "4: the 4 rotations", or "4".
+ */
+export function optionLabel(spec, option) {
+  return localized(spec?.["x-enum-labels"]?.[String(option)]) || String(option);
+}
+
+/**
  * Give the name of a size of a family as the catalogue writes it (for example "SAM 2.1 Hiera-T + DINOv2 ViT-S/14").
  * @param {Array<Object>} families - the family catalogue.
  * @param {string|undefined} family - the family id.

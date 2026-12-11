@@ -9,7 +9,7 @@ The same learning as `cls-memory-dinov2` with another backbone.
 1. **Embeddings.** The component `siglip2` (ViT-B/16, pooled by its attention head) embeds every image once; the
    vectors are cached in their own cache, apart from those of the other backbones.
 2. **Head and levels.** Shared with the other memory families: `prototype`, `ridge` or `knn` (`auto` by
-   leave-one-out), levels in words, the option "Images have no orientation", the measure on the reference
+   leave-one-out), levels in words, the option "Images with no right side up", the measure on the reference
    labels and the card.
 3. **Near-duplicate groups.** SigLIP 2 vectors are very close to each other, so this family does not make
    groups of its own (`near_duplicates` is false in its component file); the groups of the project stay those of

@@ -14,7 +14,7 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Iterable
 
-SHARE_MIN = 1
+SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
 DEFAULT_SHARE = 20
 NO_CLASS = (

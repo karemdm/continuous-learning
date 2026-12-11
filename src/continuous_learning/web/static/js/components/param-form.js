@@ -1,13 +1,14 @@
 /**
  * The form of the parameters of a family, drawn from its JSON-Schema subset: a number field, a choice list or a
- * checkbox for each parameter, with the label and the help in the language of the interface. The advanced
- * parameters are folded in a "More options" section. Each field shows the value its default is on the chosen
- * device and says what is wrong with a value next to it, so a request with a bad value is never sent.
+ * checkbox for each parameter, with the label, the help and the text of each choice (`x-enum-labels`) in the
+ * language of the interface. The advanced parameters are folded in a "More options" section. Each field shows the
+ * value its default is on the chosen device and says what is wrong with a value next to it, so a request with a
+ * bad value is never sent.
  * @module components/param-form
  */
 
 import { el } from "../shell/dom.js";
-import { localized, paramProblem, splitParams, typedValue } from "../shell/families.js";
+import { localized, optionLabel, paramProblem, splitParams, typedValue } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 
 const PROBLEM_TEXT = {
@@ -33,7 +34,7 @@ function control(name, spec, value, id) {
     return box;
   }
   if (spec.enum) {
-    const select = el("select", { class: "input", id }, ...spec.enum.map((option) => el("option", { value: String(option), text: String(option) })));
+    const select = el("select", { class: "input", id }, ...spec.enum.map((option) => el("option", { value: String(option), text: optionLabel(spec, option) })));
     select.value = String(value);
     return select;
   }
