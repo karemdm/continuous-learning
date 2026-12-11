@@ -1,0 +1,69 @@
+"""The health job: measure the images of a project that have no health measures yet (one decode each).
+
+It runs in the light lane of the queue, saves its progress every ``SAVE_EVERY`` images (a cancelled or
+interrupted run keeps what it measured) and skips every image that already has measures, so a rerun only
+reads the new ones.
+"""
+
+from functools import partial
+
+from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.images import Images
+from continuous_learning.ml.curation.health import measure_image, read_health, write_health
+
+HEALTH_JOB = "curation_health"
+SAVE_EVERY = 50
+
+
+def run_health(images: Images, project_id: str, context: JobContext) -> JsonObject:
+    """Measure the images that have no measures yet.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        context: the job context (progress and cancellation).
+
+    Returns:
+        ``measured`` (this run), ``total`` (images of the project) and ``cancelled``.
+    """
+    folder = images.projects.path_of(project_id)
+    measures = read_health(folder)
+    records = images.load(project_id)
+    todo = [item for item in records if item not in measures]
+    done = 0
+    cancelled = False
+    for number, image_id in enumerate(todo, start=1):
+        if context.cancelled():
+            cancelled = True
+            break
+        record = records[image_id]
+        measures[image_id] = measure_image(images.original_path(image_id, record.extension), image_id)
+        done = number
+        context.progress(number, len(todo), "images")
+        if number % SAVE_EVERY == 0:
+            write_health(folder, measures)
+    if done:
+        write_health(folder, measures)
+    return {"measured": done, "total": len(records), "cancelled": cancelled}
+
+
+def submit_health(scheduler: Scheduler, images: Images, project_id: str) -> Job:
+    """Queue the health job, or follow the one that is already waiting or running.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        project_id: the project.
+
+    Returns:
+        The job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+    """
+    images.projects.get(project_id)
+    twin = scheduler.find_active(HEALTH_JOB, project_id, {})
+    if twin is not None:
+        return twin
+    return scheduler.submit(HEALTH_JOB, partial(run_health, images, project_id), project_id, {}, lane=LIGHT)

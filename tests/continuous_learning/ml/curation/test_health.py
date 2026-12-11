@@ -1,0 +1,90 @@
+import hashlib
+import json
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.ml.curation.health import (
+    HEALTH_FILE,
+    Thresholds,
+    file_matches_id,
+    issues_of,
+    laplacian_variance,
+    measure_image,
+    read_health,
+    write_health,
+)
+
+
+def save(path, array, name):
+    target = path / name
+    Image.fromarray(array.astype(np.uint8)).save(target)
+    return target, hashlib.sha256(target.read_bytes()).hexdigest()[:16]
+
+
+def noise(size=(120, 160), seed=0):
+    return np.random.default_rng(seed).integers(0, 255, (*size, 3))
+
+
+def test_a_sharp_picture_measures_higher_than_a_flat_one(tmp_path):
+    sharp, sharp_id = save(tmp_path, noise(), "sharp.png")
+    flat, flat_id = save(tmp_path, np.full((120, 160, 3), 128), "flat.png")
+    a, b = measure_image(sharp, sharp_id), measure_image(flat, flat_id)
+    assert a["readable"] and a["intact"] and (a["width"], a["height"]) == (160, 120)
+    assert a["sharpness"] > 1000 > b["sharpness"] == 0 and b["contrast"] == 0
+    assert 0.4 < a["brightness"] < 0.6 and a["aspect"] == pytest.approx(1.333, abs=0.001)
+
+
+def test_a_broken_or_changed_file_is_told_from_a_good_one(tmp_path):
+    path, image_id = save(tmp_path, noise(), "a.png")
+    assert file_matches_id(path, image_id)
+    path.write_bytes(path.read_bytes()[:200])  # truncated: neither intact nor decodable
+    assert measure_image(path, image_id) == {"readable": False, "intact": False}
+    other, _ = save(tmp_path, noise(seed=1), "b.png")
+    assert measure_image(other, image_id)["intact"] is False  # a readable file with other bytes: changed
+    assert measure_image(tmp_path / "gone.png", image_id) == {"readable": False, "intact": False}
+
+
+def test_laplacian_variance_of_a_tiny_picture_is_zero():
+    assert laplacian_variance(np.zeros((2, 2), dtype=np.float32)) == 0.0
+
+
+def test_the_issues_follow_the_thresholds():
+    ok = {
+        "readable": True,
+        "intact": True,
+        "width": 200,
+        "height": 100,
+        "aspect": 2.0,
+        "brightness": 0.5,
+        "contrast": 0.2,
+        "sharpness": 300.0,
+    }
+    limits = Thresholds()
+    assert issues_of(ok, True, limits) == []
+    assert issues_of(ok, False, limits) == ["missing"]
+    assert issues_of({"readable": False}, True, limits) == ["unreadable"]
+    odd = {
+        **ok,
+        "intact": False,
+        "width": 30,
+        "height": 20,
+        "aspect": 6.0,
+        "contrast": 0.0,
+        "brightness": 0.01,
+        "sharpness": 1.0,
+    }
+    assert issues_of(odd, True, limits) == ["changed", "tiny", "odd_shape", "uniform", "dark", "blurry"]
+    assert issues_of({**ok, "brightness": 0.99}, True, limits) == ["bright"]
+    assert issues_of({**ok, "sharpness": 100.0}, True, Thresholds(min_sharpness=500)) == ["blurry"]
+
+
+def test_the_measures_are_written_and_read_back_and_a_bad_file_is_damaged(tmp_path):
+    assert read_health(tmp_path) == {}
+    write_health(tmp_path, {"a": {"readable": True}})
+    assert read_health(tmp_path) == {"a": {"readable": True}}
+    (tmp_path / HEALTH_FILE).write_text(json.dumps({"format_version": 1, "images": [1]}))
+    with pytest.raises(DamagedFile):
+        read_health(tmp_path)

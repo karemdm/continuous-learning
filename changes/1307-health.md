@@ -1,0 +1,1 @@
+- Curation can check the health of the images: a job decodes each image once and `GET /api/projects/{id}/curation/health` lists unreadable, missing or changed files and tiny, odd-shaped, flat, dark, bright or blurry images at thresholds the caller moves, never excluding anything by itself (fifth step of #1307, no screen yet).
