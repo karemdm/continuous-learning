@@ -116,7 +116,7 @@ function visibleProjects(projects, query, sort) {
  * @param {HTMLElement} root - the page.
  * @param {{projects: Array<Object>, damaged: Array<{id: string, code: string}>}} listing - the answer of the API.
  * @param {Object} actions - what the buttons of a row or a tile do (see `project-card.js`).
- * @param {string|null} highlight - the id of the project to show as new, or null.
+ * @param {string|null} highlight - the id of the project just renamed or described (shown as new), or null.
  */
 function render(root, listing, actions, highlight) {
   const { projects, damaged } = listing;
@@ -207,7 +207,7 @@ export async function showProjects(root) {
   const create = () =>
     newProjectDialog((project) => {
       showToast(t("ui.project.created_toast", { name: project.name }), { kind: "ok" });
-      refresh(project.id);
+      openProject(project.id);  // a new project is where the person goes next: its Overview says the first step
     });
 
   root.querySelector("#new-project").addEventListener("click", create);

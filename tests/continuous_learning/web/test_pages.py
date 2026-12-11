@@ -108,6 +108,14 @@ def test_the_projects_list_is_a_table_with_search_sort_and_a_remembered_view(cli
     assert all(f"{key}:" in script for key in ("updated", "name", "images"))
 
 
+def test_a_new_project_opens_after_it_is_created():
+    # issue #1155: the dialog closed on the list, so the person had to find and open the new project
+    script = read_static("js", "pages", "projects.js")
+    create = script[script.index("const create = () =>") : script.index('root.querySelector("#new-project")')]
+    assert "openProject(project.id);" in create and "refresh(project.id)" not in create
+    assert 'rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id))' in script
+
+
 def test_the_project_view_has_the_classes_panel(client):
     page = client.get("/").text
     assert 'id="view-project"' in page and 'id="class-panel"' in page
@@ -1487,7 +1495,7 @@ def test_the_next_step_points_at_the_review_when_only_suggestions_are_left():
 
 @needs_node
 def test_the_next_step_points_to_the_versions_once_the_project_has_some():
-    cases = "[[0, false], [9, false], [9, true], [0, true]]"
+    cases = "[[0, false], [9, false], [9, true], [0, true], [1, false], [1, true]]"
     expression = (
         f"{cases}.map(([versions, hasCurrent]) => [0, 3].map((references) =>"
         " pickNextStep({classes: 2, images: 100, labeled: 100 - references, references,"
@@ -1495,8 +1503,10 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
     )
     steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
     # every image that can be labeled is labeled (the references are not labeled)
-    # no versions: as before; versions and none current: choose one; one current: up to date
-    assert steps == [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
+    # no versions: as before; versions and none current: choose one; one current: up to date; a single
+    # version that is not current: make it current (issue #1155: there was nothing to choose among)
+    expected = [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
+    assert steps == [*expected, ["version", "version"], ["current", "current"]]
     left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
     assert node_json(("components", "project-summary.js"), "pickNextStep", left) == "keep"
 
@@ -1505,6 +1515,13 @@ def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon()
     summary = read_static("js", "components", "project-summary.js")
     assert "current: info.current" in summary and "versions: versions.models.length" in summary
     assert 'modelsHref(projectId, "versions")' in summary
+    assert (
+        '["version", "versions"].includes(step)' in summary
+        and "firstVersion: versions.models[0]?.number" in summary
+    )
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{model}" in texts["ui.next.version.text"] and texts["ui.next.version.title"]
     assert 'icon("tag"), t("ui.next.open_models")' not in summary
     icons = read_static("js", "shell", "icons.js")
     assert "models:" in icons

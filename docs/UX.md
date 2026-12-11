@@ -169,8 +169,9 @@ edit description, **Delete project**). Above it, a search (name and description,
 a sort (updated, name, images; remembered) and a **List | Tiles** switch (remembered in the browser). A tile is
 280 px wide: name, two lines of description, type badge, swatches, counts and the update date; the whole tile
 opens the project. 40 projects fit in two screens at 1440 x 900. On phones a row becomes three lines (name; type and
-classes; counts and date). A project that was just created or renamed is highlighted, scrolled into view and
-focused, so the result shows where the person looks (the toast only confirms). Folders of the workspace that are
+classes; counts and date). A project that was just created opens on its Overview, whose next step says what to do first
+(the toast only confirms); one that was just renamed or described is highlighted, scrolled into view and focused, so
+the result shows where the person looks. Folders of the workspace that are
 not readable projects are listed apart, in a small warning with the translated reason; they never break the list.
 
 **First run**: with no projects the page shows the three steps of the loop as cards side by side (stacked on
@@ -204,7 +205,7 @@ jobs, progress bar and percentage, **Show images**, **Label**) and the **classes
 manage them. For a 4-class project the page fits one 1440 x 900 screen; on phones the columns stack and the tables
 scroll sideways. Images that keep a hidden reference label (a labeled dataset imported with "Teach with some and keep
 the rest to measure") are not work to be done: the "to go" count leaves them out, and when every one of those is labeled the step is **Ready to learn** with **Open Models** as the primary
-button (**Every image is kept to measure** when all of them are references). Once the type has learned versions and nothing is left to label, the step is **Choose a current version** while none is current (**Open Models** opens Models > Versions, to compare them and make one current) and **Up to date** once one is (with **Open Data** as the primary button, to add images); **Open Models** uses the cube of the sidebar and the bottom bar. Every screen counts the progress the same
+button (**Every image is kept to measure** when all of them are references). Once the type has learned versions and nothing is left to label, the step is **Make the first version current** while its only version is not current (there is nothing to choose among; the sentence names it, and says that until a version is current each new learning replaces the suggestions), **Choose a current version** while several exist and none is current (**Open Models** opens Models > Versions, to compare them and make one current, in both) and **Up to date** once one is (with **Open Data** as the primary button, to add images); **Open Models** uses the cube of the sidebar and the bottom bar. Every screen counts the progress the same
 way, labeled images out of the images a person can label, that is all the images less the ones kept to measure ("59 of 128 labeled (46%)": Overview, Label, Data, the task tables and the Projects list). The sentence of the next step speaks of a class, of boxes or of regions, by annotation type. In Settings, the classes of a segmentation project are introduced without a "normal" class (the rest of the image is background), and when some images are kept to measure the table says that its Images column leaves them out.
 
 **Settings** (`#/p/<id>/settings`): the title "Settings" with the project name below it, then **General** (name,
