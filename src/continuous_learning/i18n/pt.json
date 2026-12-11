@@ -1597,7 +1597,7 @@
   "ui.models.chart.hide_table": "Ocultar a tabela",
   "ui.models.runs.caption": "Todos os aprendizados deste tipo, do mais recente ao mais antigo",
   "ui.models.runs.name": "Execução {number}",
-  "ui.models.runs.queued_name": "Aprendizado na fila",
+  "ui.models.runs.queued_name": "Aprendizado na fila · {place}º da fila",
   "ui.models.runs.queued_note": "Aguarda a vez e recebe o número ao começar. Remover da fila mantém seus rótulos e sugestões como estão.",
   "ui.models.runs.col_run": "Execução",
   "ui.models.runs.col_family": "Família e tamanho",

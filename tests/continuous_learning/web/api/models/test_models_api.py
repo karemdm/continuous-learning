@@ -305,6 +305,7 @@ def test_a_queued_learning_is_on_top_of_the_runs_and_can_be_removed_from_the_que
         page = client.get(f"{base}/runs").json()
         assert page["total"] == 1 and page["runs"][0]["job"] == waiting.id
         assert page["runs"][0]["state"] == "queued" and page["runs"][0]["seq"] is None
+        assert page["runs"][0]["place"] == 1
         assert client.post(f"/api/jobs/{waiting.id}/cancel").json()["state"] == "cancelled"
         assert client.get(f"{base}/runs").json() == {"runs": [], "total": 0, "next": None}
     finally:
