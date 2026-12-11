@@ -407,7 +407,7 @@
   "ui.data.folder.empty": "Type the path of a folder.",
   "ui.data.folder.start": "Start importing this folder",
   "ui.data.folder.masks": "Detect segmentation masks",
-  "ui.data.folder.masks_help": "A PNG, TIFF or BMP next to a photo with the same name (or ending in _mask, _gt, _label or _segmentation, or in a masks folder) and only a few pixel values is kept with the photo as its mask instead of being imported as an image. When in doubt it is imported as an image.",
+  "ui.data.folder.masks_help": "A PNG, TIFF or BMP next to a photo with the same name (or ending in _mask, _gt, _label or _segmentation, in a masks folder, or in a ground_truth tree that repeats the folders of the images) and only a few pixel values is kept with the photo as its mask instead of being imported as an image. When in doubt it is imported as an image.",
   "ui.data.import.title.sending": "Sending files to the app…",
   "ui.data.import.title.queued": "Waiting for the import to start…",
   "ui.data.import.title.scanning": "Looking for images in the folder…",

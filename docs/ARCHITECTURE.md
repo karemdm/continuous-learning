@@ -351,7 +351,9 @@ the black ones would be duplicates of each other. The import therefore pairs, co
    the image that has, with exactly one match and in this order, (a) the same base name in the same folder and another
    extension that is not a mask extension (`a.jpg`, `a.png`), (b) the base name without a `_mask`, `-mask`, `_gt`,
    `-gt`, `_label`, `-label`, `_segmentation` or `-segmentation` ending (`a.jpg`, `a_mask.png`, `Part0.jpg`, `Part0_label.bmp`; the image may be a PNG), (c) the same relative name in a parallel folder: the
-   mask in a folder called `masks` or `mask`, the image at the same place in `images`, `imgs`, `image` or `img`.
+   mask in a folder called `masks` or `mask`, the image at the same place in `images`, `imgs`, `image` or `img`; (d) a parallel tree: the mask in a folder
+   called `ground_truth`, the image at the same place without it, with the base name of the mask as it is or
+   without its ending (`ground_truth/scratch/000_mask.png`, `scratch/000.png`: the layout of MVTec AD).
    Names are compared ignoring case; several possible images make the mask ambiguous (not paired); a file matched as
    the mask of an image is never the image of another. An upload pairs only files of the same request, by the relative path the browser sent in the `paths` form field
    (one per file, same order; folders without `..`; the bare name when absent). The browser therefore groups a photo

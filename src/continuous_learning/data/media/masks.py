@@ -14,7 +14,10 @@ steps, and is conservative in both: when in doubt a file is imported as an image
      or ``-segmentation`` ending (``a.jpg`` and ``a_mask.png``, or ``Part0.jpg`` and ``Part0_label.bmp``);
    - the same relative name in a parallel folder: the mask is inside a folder called ``masks`` (or ``mask``)
      and the image in the folder at the same place called ``images``, ``imgs``, ``image`` or ``img``
-     (``set/masks/a.png`` and ``set/images/a.jpg``).
+     (``set/masks/a.png`` and ``set/images/a.jpg``);
+   - the same relative name in a parallel tree: the mask is inside a folder called ``ground_truth`` and the
+     image is at the same place without that folder, with the mask's name as it is or without its ending
+     (``cap/ground_truth/scratch/003_mask.png`` and ``cap/scratch/003.png``, the layout of MVTec AD).
 
    Names are compared ignoring case. A mask that matches several images is ambiguous and is not paired.
 2. **By content** (``read_mask``), once the image is known: the file must be a PNG, TIFF or BMP (a BMP is kept
@@ -43,6 +46,7 @@ MASK_EXTENSIONS = frozenset({".png", ".tif", ".tiff", ".bmp"})
 MASK_SUFFIXES = ("_mask", "-mask", "_gt", "-gt", "_label", "-label", "_segmentation", "-segmentation")
 BMP_SUFFIX = ".bmp"
 MASK_FOLDERS = frozenset({"masks", "mask"})
+GROUND_TRUTH_FOLDER = "ground_truth"  # the root of the masks in a tree that repeats the one of the images
 IMAGE_FOLDERS = ("images", "imgs", "image", "img")
 MAX_VALUES = 8  # most distinct pixel values of a mask
 CONFIRMED_CACHE = 20_000  # pairs whose content check is remembered (a preview is read again at every change)
@@ -157,7 +161,11 @@ def find_pairs(files: Sequence[tuple[str, str]]) -> Pairs:
     for mask in candidates:
         if mask in masks or mask in ambiguous:
             continue
-        matches = _by_suffix(mask, files, by_name, masks) or _by_folder(mask, files, by_name, masks)
+        matches = (
+            _by_suffix(mask, files, by_name, masks)
+            or _by_folder(mask, files, by_name, masks)
+            or _by_ground_truth(mask, files, by_name, masks)
+        )
         if matches:
             _settle(mask, matches, masks, ambiguous)
     return Pairs(masks, frozenset(ambiguous))
@@ -225,6 +233,38 @@ def _by_folder(
     found: list[int] = []
     for key in _parallel_folders(folder):
         found.extend(place for place in by_name.get((key, stem), []) if place not in masks)
+    return found
+
+
+def _by_ground_truth(
+    mask: int,
+    files: Sequence[tuple[str, str]],
+    by_name: dict[tuple[str, str], list[int]],
+    masks: dict[int, int],
+) -> list[int]:
+    """Find the images of a mask kept in a ``ground_truth`` tree that repeats the folders of the images.
+
+    Args:
+        mask: position of the candidate mask.
+        files: the files of the import.
+        by_name: positions of the files by (folder key, lower-cased base name).
+        masks: the masks already paired (a mask is never the image of another).
+
+    Returns:
+        The positions of the images at the same place without the last ``ground_truth`` folder, whose base
+        name is the mask's (with or without its ``_mask``-like ending); empty when the mask is not in one.
+    """
+    folder, name = files[mask]
+    parts = list(PurePath(folder).parts)
+    places = [place for place, part in enumerate(parts) if part.lower() == GROUND_TRUTH_FOLDER]
+    if not places:
+        return []
+    key = _folder_key([*parts[: places[-1]], *parts[places[-1] + 1 :]])
+    stem = PurePath(name).stem.lower()
+    stems = [stem, base] if (base := _suffix_base(stem)) is not None else [stem]
+    found: list[int] = []
+    for each in stems:
+        found.extend(place for place in by_name.get((key, each), []) if place != mask and place not in masks)
     return found
 
 

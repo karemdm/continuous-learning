@@ -259,8 +259,8 @@ them" and names the project; the images inside a dropped folder are found, the o
 in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
 computer where the app runs and nothing is uploaded; a path the server refuses is written under the field and the
 dialog stays open. Under the field a checkbox, **Detect segmentation masks** (on by default, remembered), keeps a PNG,
-TIFF or BMP that is the mask of a photo next to it (same name, `_mask`, `_gt`, `_label` or `_segmentation` ending, or `masks` and `images`
-folders; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says
+TIFF or BMP that is the mask of a photo next to it (same name, `_mask`, `_gt`, `_label` or `_segmentation` ending, `masks` and `images`
+folders, or a `ground_truth` tree that repeats the folders of the images as in MVTec AD; same size and only a few pixel values) with the photo instead of importing it as an image; its help text says
 that when in doubt the file is imported as an image. The checkbox (here, in the labeled import and in the class folders export) shows only when the project has a Segmentation or Anomaly type; a project of classes or boxes alone is not asked about masks. With no images the page is one large dashed drop zone with the three buttons (one **Add images** menu on phones); once there are images
 the **Import** menu sits at the top right (full width on phones).
 
