@@ -1,0 +1,1 @@
+- In Portuguese a new anomaly project (or an anomaly type added to a project) names its first defect class "Defeito", not "Defect", and the import text says "imagem com defeito" (#1175).

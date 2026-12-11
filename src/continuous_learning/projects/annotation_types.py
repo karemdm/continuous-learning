@@ -15,6 +15,7 @@ from continuous_learning.core.errors_projects import TypeHasLabels
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import (
     AVAILABLE_TYPES,
+    DEFECT_NAME,
     KNOWN_TYPES,
     ProjectClass,
     require_type,
@@ -114,12 +115,13 @@ class AnnotationTypes:
             self.labels.count_labeled(project_id, annotation_type),
         )
 
-    def add(self, project_id: str, annotation_type: str) -> TypeInfo:
+    def add(self, project_id: str, annotation_type: str, defect_name: str = DEFECT_NAME) -> TypeInfo:
         """Add an annotation type to a project, last in the display order, with no classes and no labels.
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type id.
+            defect_name: the name of the first defect class of an anomaly type.
 
         Returns:
             The new annotation type.
@@ -129,7 +131,7 @@ class AnnotationTypes:
             TypeNotAvailable: if the annotation type is not available yet.
             TypeExists: if the project already has the annotation type.
         """
-        self.projects.add_type(project_id, annotation_type)
+        self.projects.add_type(project_id, annotation_type, defect_name)
         return self.info(project_id, annotation_type)
 
     def remove(self, project_id: str, annotation_type: str, confirm: int | None = None) -> int:

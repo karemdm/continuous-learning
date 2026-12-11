@@ -306,12 +306,13 @@ def default_type(project: Project) -> str:
     return CLASSIFICATION if CLASSIFICATION in project.types else project.types[0]
 
 
-def with_type(annotation_type: str, project: Project) -> Project:
+def with_type(annotation_type: str, project: Project, defect_name: str = DEFECT_NAME) -> Project:
     """Add an annotation type at the end of the annotation types of a project.
 
     Args:
         annotation_type: the annotation type id.
         project: the current project.
+        defect_name: the name of the first defect class of the anomaly type.
 
     Returns:
         The project with the annotation type.
@@ -321,15 +322,16 @@ def with_type(annotation_type: str, project: Project) -> Project:
     """
     if annotation_type in project.types:
         raise TypeExists(annotation_type)
-    return seeded(replace(project, types=(*project.types, annotation_type)), annotation_type)
+    return seeded(replace(project, types=(*project.types, annotation_type)), annotation_type, defect_name)
 
 
-def seeded(project: Project, annotation_type: str) -> Project:
+def seeded(project: Project, annotation_type: str, defect_name: str = DEFECT_NAME) -> Project:
     """Give a new annotation type the classes it starts with (only the anomaly type has any).
 
     Args:
         project: the project that just got the annotation type.
         annotation_type: the annotation type id.
+        defect_name: the name of the first defect class (the app gives it in the language of the person).
 
     Returns:
         The project with Normal and Defect added for the anomaly type, unchanged for the others.
@@ -339,7 +341,7 @@ def seeded(project: Project, annotation_type: str) -> Project:
     first = project.next_class
     added = (
         ProjectClass(f"c{first:03d}", NORMAL_NAME, NORMAL_COLOR, ANOMALY),
-        ProjectClass(f"c{first + 1:03d}", DEFECT_NAME, DEFECT_COLOR, ANOMALY),
+        ProjectClass(f"c{first + 1:03d}", defect_name, DEFECT_COLOR, ANOMALY),
     )
     return replace(project, classes=(*project.classes, *added), next_class=first + len(added))
 
