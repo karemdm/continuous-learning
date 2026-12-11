@@ -1,0 +1,94 @@
+/**
+ * The texts of Curation that depend on a name (a check, a role, a reason). Each key is written out in full, so the
+ * test that looks for unused texts and the translators can find it.
+ * @module components/curation/curation-text
+ */
+
+import { t } from "../../shell/i18n.js";
+
+/**
+ * Give the label of a check (a tile).
+ * @param {string} check - `leaks`, `duplicates`, `similar`, `mislabels`, `unusable`, `odd`, `exposure`, `blurry`, `picks` or `excluded`.
+ * @returns {string} the translated label.
+ */
+export function checkLabel(check) {
+  const labels = {
+    leaks: t("ui.curation.check.leaks"),
+    duplicates: t("ui.curation.check.duplicates"),
+    similar: t("ui.curation.check.similar"),
+    mislabels: t("ui.curation.check.mislabels"),
+    unusable: t("ui.curation.check.unusable"),
+    odd: t("ui.curation.check.odd"),
+    exposure: t("ui.curation.check.exposure"),
+    blurry: t("ui.curation.check.blurry"),
+    picks: t("ui.curation.check.picks"),
+    excluded: t("ui.curation.check.excluded"),
+  };
+  return labels[check];
+}
+
+/**
+ * Give the one-sentence help of a check, shown at the top of its panel.
+ * @param {string} check - the check.
+ * @returns {string} the translated help.
+ */
+export function checkHelp(check) {
+  const help = {
+    leaks: t("ui.curation.help.leaks"),
+    duplicates: t("ui.curation.help.duplicates"),
+    similar: t("ui.curation.help.similar"),
+    mislabels: t("ui.curation.help.mislabels"),
+    unusable: t("ui.curation.help.unusable"),
+    odd: t("ui.curation.help.odd"),
+    exposure: t("ui.curation.help.exposure"),
+    blurry: t("ui.curation.help.blurry"),
+    picks: t("ui.curation.help.picks"),
+    excluded: t("ui.curation.help.excluded"),
+  };
+  return help[check];
+}
+
+/**
+ * Give the label of the role of an image.
+ * @param {string} role - `taught`, `measure` or `unlabeled`.
+ * @returns {string} the translated label.
+ */
+export function roleLabel(role) {
+  const labels = {
+    taught: t("ui.curation.role.taught"),
+    measure: t("ui.curation.role.measure"),
+    unlabeled: t("ui.curation.role.unlabeled"),
+  };
+  return labels[role];
+}
+
+/**
+ * Give the label of a reason to exclude images.
+ * @param {string} reason - `duplicate`, `blurry`, `unusable`, `off_topic` or `other`.
+ * @returns {string} the translated label.
+ */
+export function reasonLabel(reason) {
+  const labels = {
+    duplicate: t("ui.curation.reason.duplicate"),
+    blurry: t("ui.curation.reason.blurry"),
+    unusable: t("ui.curation.reason.unusable"),
+    off_topic: t("ui.curation.reason.off_topic"),
+    other: t("ui.curation.reason.other"),
+  };
+  return labels[reason];
+}
+
+/**
+ * Give the label of a health measure shown on an image.
+ * @param {string} name - `sharpness`, `brightness`, `contrast` or `aspect`.
+ * @returns {string} the translated label.
+ */
+export function measureLabel(name) {
+  const labels = {
+    sharpness: t("ui.curation.measure.sharpness"),
+    brightness: t("ui.curation.measure.brightness"),
+    contrast: t("ui.curation.measure.contrast"),
+    aspect: t("ui.curation.measure.aspect"),
+  };
+  return labels[name];
+}

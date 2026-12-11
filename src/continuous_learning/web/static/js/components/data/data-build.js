@@ -21,6 +21,7 @@ import { createReviewFilter } from "../review-filter.js";
 import { createScopeBar } from "../scope-bar.js";
 import { wordsFor } from "../shape-words.js";
 import { createTaskList } from "../task-list.js";
+import { createCuration } from "../curation/curation.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
 import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
@@ -66,6 +67,8 @@ export function buildTop(s) {
     onTasks: (next) => onTasks(s, next),
   });
   q("#data-tasks").append(s.taskPanel.element);
+  s.curation = createCuration({ project, classes: s.classes, getTasks: () => s.tasks, getTotal: () => s.projectImages, signal });
+  q("#data-curation").append(s.curation.element);
 }
 
 /**

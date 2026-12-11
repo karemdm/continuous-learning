@@ -1,0 +1,117 @@
+/**
+ * The calls of Curation to the server (`/api/projects/{id}/curation/...`), one function each, so the screens never
+ * build a path. Every call is quiet: the screen shows its own message when a part cannot be read.
+ * @module components/curation/curation-api
+ */
+
+import { api } from "../../shell/api.js";
+
+/**
+ * Read a part of Curation, or null when the server cannot say.
+ * @param {string} path - the address.
+ * @returns {Promise<Object|null>} the answer, or null after a failure (the part is left out).
+ */
+async function readPart(path) {
+  try {
+    return await api(path, { quiet: true });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the base of every part of the screen at once.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {Object<string, number>} limits - the thresholds of the health filters.
+ * @returns {Promise<{findings: Object|null, labelCheck: Object|null, health: Object|null, excluded: Object|null}>} the parts.
+ */
+export async function readCuration(projectId, type, limits) {
+  const base = `/api/projects/${projectId}`;
+  const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
+  const [findings, labelCheck, health, excluded] = await Promise.all([
+    readPart(`${base}/curation/findings?type=${type}`),
+    readPart(`${base}/curation/label-check?type=${type}`),
+    readPart(`${base}/curation/health?${query}`),
+    readPart(`${base}/images?image_state=excluded&limit=200&type=${type}`),
+  ]);
+  return { findings, labelCheck, health, excluded };
+}
+
+/**
+ * Ask the server for the diverse picks.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {number} count - how many images.
+ * @param {number|null} task - the task scope, or null.
+ * @returns {Promise<Object>} the picks answer.
+ */
+export function readPicks(projectId, type, count, task) {
+  const scope = task === null ? "" : `&task=${task}`;
+  return api(`/api/projects/${projectId}/curation/picks?type=${type}&count=${count}${scope}`, { quiet: true });
+}
+
+/**
+ * Queue the health job.
+ * @param {string} projectId - the project.
+ * @returns {Promise<Object>} the job.
+ */
+export function startHealth(projectId) {
+  return api(`/api/projects/${projectId}/curation/health`, { method: "POST", quiet: true });
+}
+
+/**
+ * Read what a list of images holds (the summary of a selection) without loading its images.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<Object>} the answer: `summary` and the ids that are still active.
+ */
+export function readSelection(projectId, type, ids) {
+  return api(`/api/projects/${projectId}/curation/selection`, { method: "POST", body: { ids, type, limit: 1 }, quiet: true });
+}
+
+/**
+ * Exclude images from learning and measuring.
+ * @param {string} projectId - the project.
+ * @param {string[]} ids - the images.
+ * @param {string} reason - `duplicate`, `blurry`, `unusable`, `off_topic` or `other`.
+ * @returns {Promise<{ids: string[]}>} the images excluded now.
+ */
+export function excludeImages(projectId, ids, reason) {
+  return api(`/api/projects/${projectId}/images/exclude`, { method: "POST", body: { ids, reason }, quiet: true });
+}
+
+/**
+ * Bring excluded images back.
+ * @param {string} projectId - the project.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<{ids: string[]}>} the images that are active again.
+ */
+export function restoreImages(projectId, ids) {
+  return api(`/api/projects/${projectId}/images/restore`, { method: "POST", body: { ids }, quiet: true });
+}
+
+/**
+ * Send images to the review queue.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<{queued: number, skipped: string[]}>} how many were queued and the ids that had no suggestion.
+ */
+export function sendToReview(projectId, type, ids) {
+  return api(`/api/projects/${projectId}/curation/review`, { method: "POST", body: { ids, type }, quiet: true });
+}
+
+/**
+ * Ask what a role switch would change, or make it.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {string[]} ids - the images.
+ * @param {string} role - `teach` or `measure`.
+ * @param {boolean} confirm - false only asks, true makes the change.
+ * @returns {Promise<Object>} the answer of `curation/role`.
+ */
+export function switchRole(projectId, type, ids, role, confirm) {
+  return api(`/api/projects/${projectId}/curation/role`, { method: "POST", body: { ids, type, role, confirm }, quiet: true });
+}

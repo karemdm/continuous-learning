@@ -1,0 +1,75 @@
+/*
+ * The Curation tab of Data: the tiles of the checks, the panel of the active check, the selection line, the action
+ * bar and the grid of the selection. Colours come from tokens.css only; the meaning of a tile is never carried by
+ * colour alone (each has an icon, a number and a word).
+ */
+
+.curation { display: grid; gap: var(--space-4); }
+.cur-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+.cur-scope { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }
+.cur-scope select { min-inline-size: 12rem; }
+
+/* tiles: a toggle per check, with its count and its share of the images */
+.cur-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
+.cur-tile { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-3); text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.cur-tile:hover { border-color: var(--border-strong); }
+.cur-tile[aria-pressed="true"] { border-color: var(--selected); background: var(--selected-soft); box-shadow: 0 0 0 1px var(--selected); }
+.cur-tile.is-empty { color: var(--text-2); }
+.cur-tile-icon { display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: var(--radius-xs); background: var(--surface-3); }
+.cur-tile[data-tone="danger"] .cur-tile-icon { color: var(--danger); }
+.cur-tile[data-tone="warn"] .cur-tile-icon { color: var(--warn); }
+.cur-tile[data-tone="info"] .cur-tile-icon { color: var(--info); }
+.cur-tile-text { display: grid; line-height: 1.2; }
+.cur-tile-count { font-family: var(--mono); font-size: var(--text-lg); font-weight: 600; }
+.cur-tile-label { font-size: var(--text-sm); color: var(--text-2); }
+.cur-tile-bar { grid-column: 1 / -1; block-size: 0.25rem; border-radius: var(--radius-xs); background: var(--surface-3); overflow: hidden; }
+.cur-tile-bar > span { display: block; block-size: 100%; background: var(--text-2); }
+
+/* the panel of the active check */
+.cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-panel-title { margin: 0; font-size: var(--text-md); }
+.cur-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-3); }
+.cur-group { display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-group-head { margin: 0; font-weight: 600; }
+.cur-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--space-2); }
+.cur-thumb { display: grid; gap: var(--space-1); margin: 0; }
+.cur-thumb img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-xs); background: var(--surface-3); }
+.cur-thumb.is-excluded img { opacity: 0.45; }
+.cur-thumb figcaption { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.cur-thumb-name { font-size: var(--text-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cur-chip { padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: var(--text-xs); background: var(--surface); }
+.cur-role-measure { border-color: var(--reference); }
+.cur-role-taught { border-color: var(--human); }
+.cur-kept { border-color: var(--ok); }
+.cur-group-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* rows: mislabels, health findings, picks, excluded */
+.cur-rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cur-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-row-thumb { inline-size: 3rem; block-size: 3rem; object-fit: cover; border-radius: var(--radius-xs); background: var(--surface-3); }
+.cur-row-text { display: grid; min-inline-size: 0; }
+.cur-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cur-row-actions { display: flex; gap: var(--space-2); }
+.cur-limits { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.cur-slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2); font-size: var(--text-sm); min-inline-size: 16rem; }
+.cur-pick-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.cur-pick-form label { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }
+.cur-pick-form input { inline-size: 6rem; }
+.cur-run { display: grid; justify-items: start; gap: var(--space-3); }
+
+/* the selection: its line, its bar and its grid */
+.cur-summary { margin: 0; color: var(--text-2); }
+.cur-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cur-bar-host { position: sticky; inset-block-end: 0; z-index: 2; padding-block: var(--space-2); background: var(--bg); }
+.cur-bar-host:has(.cur-actions[hidden]) { padding-block: 0; }
+
+@media (max-width: 767px) {
+  .cur-tiles { display: flex; overflow-x: auto; gap: var(--space-2); padding-block-end: var(--space-1); scroll-snap-type: x proximity; }
+  .cur-tile { flex: 0 0 10rem; scroll-snap-align: start; }
+  .cur-groups { grid-template-columns: 1fr; }
+  .cur-row { grid-template-columns: auto 1fr; }
+  .cur-row-actions { grid-column: 1 / -1; }
+  .cur-actions .btn { min-block-size: var(--touch); flex: 1 1 auto; }
+  .cur-bar-host { position: static; }  /* five buttons would cover the list on a phone: the bar follows the selection line */
+  .cur-scope select { inline-size: 100%; }
+}

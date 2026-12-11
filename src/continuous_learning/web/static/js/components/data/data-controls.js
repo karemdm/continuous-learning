@@ -88,6 +88,7 @@ export function wireControls(s) {
  */
 export function paintLanguage(s) {
   paint(s);
+  s.curation?.repaint();
   paintMenus(s);
   s.taskPanel.refresh();
   s.scopeBar.refresh();

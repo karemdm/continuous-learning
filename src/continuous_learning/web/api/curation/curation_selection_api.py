@@ -182,7 +182,8 @@ def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: Labels
     known = images.active(project_id)
     wanted = [item for item in dict.fromkeys(body.ids) if item in known]
     measure = labels.reference_ids(project_id, kind)
-    changing = [item for item in wanted if (item in measure) == (body.role == "teach")]
+    teaching = labels.labeled_ids(project_id, kind) - measure  # only a labeled image can be kept to measure
+    changing = [item for item in wanted if (item in (measure if body.role == "teach" else teaching))]
     versions = [int(card["number"]) for card in list_cards(folder, kind)]
     answer: JsonObject = {"applied": False, "role": body.role, "changes": len(changing), "versions": versions}
     answer["leaving_measure"] = len(changing) if body.role == "teach" else 0
