@@ -2479,7 +2479,7 @@
   "ui.review.not_saved": "Não salvo.",
   "ui.review.end": "Fim da lista. Sugestões ainda para revisar: {count}",
   "ui.review.empty.no_model": "O modelo ainda não sugeriu nada. Aprenda com seus exemplos primeiro.",
-  "ui.review.empty.go_learn": "Ir para Learn",
+  "ui.review.empty.go_learn": "Ir para Aprender e sugerir",
   "ui.review.empty.level": "Nenhuma sugestão {level} nesta visão.",
   "ui.review.empty.all_levels": "Ver todos os níveis",
   "ui.review.empty.check": "Nenhuma imagem marcada como sem objeto para conferir nesta visão.",

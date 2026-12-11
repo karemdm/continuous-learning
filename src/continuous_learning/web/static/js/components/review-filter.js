@@ -253,6 +253,16 @@ function count(s, key) {
 }
 
 /**
+ * Tell whether there are suggestions to review: a model learned, or images still hold suggestions (also from a
+ * version that no longer exists).
+ * @param {Object} s - the state of the filter.
+ * @returns {boolean} true when "Suggestions to review" is on.
+ */
+function canReview(s) {
+  return s.hasModel || (count(s, "to_review") ?? 0) + (count(s, "held_back") ?? 0) > 0;
+}
+
+/**
  * Build one segment.
  * @param {Object} s - the state of the filter.
  * @param {string} segment - its id.
@@ -260,7 +270,7 @@ function count(s, key) {
  */
 function segmentButton(s, segment) {
   const chosen = s.state.segment === segment;
-  const disabled = segment === "review" && !s.hasModel;
+  const disabled = segment === "review" && !canReview(s);
   const value = count(s, SEGMENT_COUNTS[segment]);
   return el(
     "button",
@@ -416,7 +426,7 @@ function paint(s) {
   s.includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
   s.includeHelp.textContent = t("ui.review.include_help");
   s.includeRow.title = s.includeHelp.textContent;
-  s.learnNote.hidden = s.hasModel;
+  s.learnNote.hidden = canReview(s);
   s.learnText.textContent = t("ui.review.learn_first");
   if (s.learnLink) {
     s.learnLink.textContent = t("ui.review.learn_first_link");
@@ -519,7 +529,7 @@ async function show(s) {
  */
 function onSegmentKey(s, event) {
   const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-  const enabled = SEGMENTS.filter((segment) => segment !== "review" || s.hasModel);
+  const enabled = SEGMENTS.filter((segment) => segment !== "review" || canReview(s));
   const at = Math.max(0, enabled.indexOf(s.state.segment));
   let next = null;
   if (event.key in keys) {
