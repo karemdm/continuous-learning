@@ -383,7 +383,7 @@ def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
     return not entry.refused and (has_kept or not entry.boxes)
 
 
-def _drawn_per_name(keys_by_image: Sequence[set[str]]) -> Counter[str]:
+def drawn_per_name(keys_by_image: Sequence[set[str]]) -> Counter[str]:
     """Count, per name, the images the draw of what teaches counts for it: where it is the rarest name.
 
     This is the rule of the apply (``rarest``), so the preview can say how many images teach and how many
@@ -445,7 +445,7 @@ def build_box_preview(
                 names[key][2] = int(names[key][2]) + 1
         if seen:
             keys_by_image.append(seen)
-    drawn = _drawn_per_name(keys_by_image)
+    drawn = drawn_per_name(keys_by_image)
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
     for key, (name, boxes, images) in names.items():
