@@ -1078,6 +1078,21 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
 
+@needs_node
+def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_selected():
+    # issue #1357: the button turned disabled and only the selection bar could clear the selection
+    expression = "[[5, 5], [5, 2], [0, 0]].map(([n, k])=> allShownSelected({info: {loaded: n, selected: k}}))"
+    module = ("components", "data", "data-paint.js")
+    assert node_json(module, "allShownSelected", expression) == [True, False, False]
+    paint = read_static("js", "components", "data", "data-paint.js")
+    assert '"ui.data.selection.clear_all" : "ui.data.selection.select_all"' in paint
+    assert "selectAll.disabled = loaded === 0;" in paint
+    selection = read_static("js", "components", "data", "data-selection.js")
+    assert "(allShownSelected(s) ? grid.clearSelection() : grid.selectAll())" in selection
+    assert texts("en")["ui.data.selection.clear_all"] == "Clear selection ({count})"
+    assert texts("pt")["ui.data.selection.clear_all"] == "Limpar seleção ({count})"
+
+
 def test_removing_images_from_the_project_refreshes_the_chips_and_says_what_each_choice_does():
     # issue #1167: the chips (To label, To review, Labeled) kept the old count after "Remove from project"
     selection = read_static("js", "components", "data", "data-selection.js")

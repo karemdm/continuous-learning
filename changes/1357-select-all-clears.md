@@ -1,0 +1,1 @@
+- Data: once every shown image is selected, Select all shown becomes Clear selection instead of turning disabled.
