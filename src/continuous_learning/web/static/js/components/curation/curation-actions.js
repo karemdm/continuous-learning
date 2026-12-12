@@ -8,6 +8,7 @@
 import { ApiError, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
+import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { projectHref } from "../../shell/routes.js";
@@ -171,14 +172,16 @@ function actionButton(text, kind, onClick) {
 /**
  * Draw the buttons of the bar for the number of images now selected.
  * @param {Object} s - the state of the tab.
- * @param {Object} hooks - what the bar needs from the tab: `ids()`, `grid` and `reload()`.
+ * @param {Object} hooks - what the bar needs from the tab: `ids()`, `grid`, `reload()` and `clear()`.
  * @param {HTMLElement} bar - the bar.
  */
 function paintBar(s, hooks, bar) {
   const count = hooks.ids().length;
   const items = REASONS.map((reason) => ({ label: reasonLabel(reason), icon: "minus", onSelect: () => excludeNow(s, hooks.ids(), reason, hooks.reload) }));
   const exclude = createMenu({ label: t("ui.curation.exclude_label"), text: t("ui.curation.exclude", { count }), iconName: "minus", items });
+  const clear = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-clear", "aria-label": t("ui.curation.map.clear"), title: t("ui.curation.map.clear"), "aria-keyshortcuts": "Escape", onclick: () => hooks.clear() }, icon("close"));
   const buttons = [
+    clear,
     actionButton(t("ui.curation.label_n", { count }), "primary", () => labelNow(s, hooks)),
     actionButton(t("ui.curation.show_images"), "secondary", () => showInImages(s, hooks.ids())),
     actionButton(t("ui.curation.send_review"), "secondary", () => reviewNow(s, hooks.ids())),
@@ -197,7 +200,8 @@ function paintBar(s, hooks, bar) {
 /**
  * Build the action bar.
  * @param {Object} s - the state of the tab.
- * @param {Object} hooks - what the bar needs from the tab: `ids()` (the images it acts on), `grid` and `reload()`.
+ * @param {Object} hooks - what the bar needs from the tab: `ids()` (the images it acts on), `grid`, `reload()` and
+ *   `clear()` (the × that clears the selection, as Esc on the map does).
  * @returns {{element: HTMLElement, paint: Function}} the bar and the function that redraws it.
  */
 export function createActionBar(s, hooks) {

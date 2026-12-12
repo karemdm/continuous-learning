@@ -1,0 +1,3 @@
+- The Curation map toolbar is one row of three groups: tools (Select, Box, Lasso, Pan with one-line tooltips), Colour by, and Fit to view with a Map options menu (layout, Recompute map, Install UMAP layout).
+- The canvas has floating Zoom in, Zoom out, Fit to view and Map shortcuts buttons; V, B, L, H, Space, 0, +, − and ? work while the map has the focus.
+- Clear selection leaves the toolbar and becomes the × at the start of the action bar (Esc still clears).

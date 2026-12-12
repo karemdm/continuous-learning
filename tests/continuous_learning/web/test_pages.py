@@ -7054,6 +7054,45 @@ def test_the_whole_map_frame_shows_a_crosshair_for_every_tool():
     assert ".cursor" not in scripts and "grab" not in scripts  # no tool turns it into a pointer or a hand
 
 
+@needs_node
+def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
+    # issue #1421 (toolbar): V B L H, Space, 0, + and -, ? on the focused map; other keys do nothing
+    code = """[
+      "v", "B", "l", "h", " ", "0", "+", "=", "-", "?", "x",
+    ].map((key) => keyAction({ key })).concat([keyAction({ key: "b", ctrlKey: true })])"""
+    found = node_json(("components", "curation", "map-toolbar.js"), "keyAction", code)
+    assert found == [
+        "tool:click",
+        "tool:box",
+        "tool:lasso",
+        "tool:pan",
+        "pan-hold",
+        "fit",
+        "zoom-in",
+        "zoom-in",
+        "zoom-out",
+        "shortcuts",
+        None,
+        None,
+    ]
+
+
+def test_the_map_toolbar_has_three_groups_and_map_options_holds_the_layout():
+    # issue #1421 (toolbar): Clear selection leaves the toolbar for the x of the action bar
+    toolbar = read_static("js", "components", "curation", "map-toolbar.js").replace("\r\n", "\n")
+    assert "m.toolbar.replaceChildren(tools, view, group);" in toolbar
+    options = toolbar[toolbar.index("function paintOptions(") :]
+    options = options[: options.index("\n}\n")]
+    for key in ("ui.curation.map.layout", "ui.curation.map.recompute", "ui.curation.map.install"):
+        assert key in options
+    assert "ui.curation.map.clear" not in toolbar
+    map_js = read_static("js", "components", "curation", "curation-map.js")
+    assert (
+        "layoutLine" not in map_js and "mapKeyDown(m, event)" in map_js and "buildZoomControls(m)" in map_js
+    )
+    assert "ui.curation.map.clear" in read_static("js", "components", "curation", "curation-actions.js")
+
+
 def test_the_regions_panel_draws_no_empty_part_and_the_curation_tab_is_translated_in_pt():
     # issue #1420: a missing block was drawn as the text "null"; the pt tab read "Curation"
     regions = read_static("js", "components", "curation", "curation-regions.js")
