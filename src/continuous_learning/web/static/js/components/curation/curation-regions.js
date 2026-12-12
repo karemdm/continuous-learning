@@ -42,8 +42,24 @@ function paintPanel(s, hooks, element) {
   } else if (s.ids.length > 0) {
     parts.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.region.from_selection"), onclick: () => saveSelection(s, hooks.done) }));
   }
-  parts.push(listOf(s, hooks));
+  parts.push(listOf(s, hooks), excludedOf(s));
   element.replaceChildren(...parts);
+}
+
+/**
+ * Draw the excluded images of the ticked regions: they stay listed with their state (the grid shows the active
+ * ones only), so an exclusion never makes an image vanish from a region.
+ * @param {Object} s - the state of the tab.
+ * @returns {HTMLElement|null} the block, or null when no ticked region holds an excluded image.
+ */
+function excludedOf(s) {
+  const chosen = s.regions.filter((region) => s.map.m.chosenRegions.has(region.id));
+  const ids = [...new Set(chosen.flatMap((region) => region.excluded ?? []))];
+  if (ids.length === 0) {
+    return null;
+  }
+  const thumb = (id) => el("figure", { class: "cur-thumb is-excluded" }, el("img", { src: `/api/images/${id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("figcaption", {}, el("span", { class: "cur-chip", text: t("ui.curation.region.excluded_state") })));
+  return el("div", { class: "cur-region-excluded" }, el("p", { class: "muted", text: t("ui.curation.region.excluded_title", { count: ids.length }) }), el("div", { class: "cur-thumbs" }, ...ids.map(thumb)));
 }
 
 /**
@@ -135,13 +151,15 @@ function rowOf(s, hooks, region) {
   const colour = el("input", { type: "color", value: region.color, class: "cur-region-color", "aria-label": t("ui.curation.region.colour") });
   colour.addEventListener("change", () => recolorRegion(s, region, colour.value, hooks.done));
   const note = region.fresh ? null : el("span", { class: "muted cur-region-old", text: t("ui.curation.region.older") });
+  const tag = region.tag ? el("span", { class: "muted cur-region-old", text: t("ui.curation.region.tag_line", { name: region.tag }) }) : null;
+  const excluded = region.excluded?.length ? `, ${t("ui.curation.region.excluded_n", { count: region.excluded.length })}` : "";
   return el(
     "li",
     { class: "cur-region", "data-region": region.id },
     el("label", { class: "cur-region-check" }, box),
     colour,
-    el("span", { class: "cur-region-name" }, el("span", { text: region.name }), note),
-    el("span", { class: "cur-region-count", text: t("ui.curation.region.count", { count: region.count }) }),
+    el("span", { class: "cur-region-name" }, el("span", { text: region.name }), note, tag),
+    el("span", { class: "cur-region-count", text: `${t("ui.curation.region.count", { count: region.count })}${excluded}` }),
     createMenu({ label: t("ui.curation.region.menu", { name: region.name }), items: menuItems(s, hooks, region) }),
   );
 }
@@ -165,7 +183,7 @@ function menuItems(s, hooks, region) {
   if (!region.fresh) {
     items.push({ label: t("ui.curation.region.redraw"), icon: "fit", onSelect: () => redrawRegion(s, region, hooks.done) });
   }
-  items.push({ label: t("ui.curation.region.make_tag"), icon: "tag", onSelect: () => makeTag(s, region) });
+  items.push({ label: t("ui.curation.region.make_tag"), icon: "tag", onSelect: () => makeTag(s, region, hooks.done) });
   items.push({ label: t("ui.curation.region.delete"), icon: "trash", danger: true, onSelect: () => removeRegion(s, region, hooks.done) });
   return items;
 }

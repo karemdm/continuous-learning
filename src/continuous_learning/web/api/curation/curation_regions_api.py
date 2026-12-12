@@ -53,6 +53,7 @@ class RegionPatch(Strict):
     shape: dict[str, Any] | None = None
     ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
     layout: str | None = None
+    tag: str | None = None
 
 
 def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: str | None) -> JsonObject:
@@ -65,8 +66,9 @@ def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: s
         layout: the layout of the map now.
 
     Returns:
-        The region with only the ``ids`` the project still has, ``count`` (those not excluded) and ``fresh``
-        (it was drawn on the layout of now).
+        The region with only the ``ids`` the project still has (a deleted image drops out), ``count`` (those
+        not excluded), ``excluded`` (the ids it holds that are excluded, still listed with their state),
+        ``tag`` (the tag made from it, or None) and ``fresh`` (it was drawn on the layout of now).
     """
     listed = images.load(project_id)
     hidden = images.exclusions.excluded_ids(project_id)
@@ -75,6 +77,8 @@ def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: s
         **region,
         "ids": kept,
         "count": sum(1 for item in kept if item not in hidden),
+        "excluded": [item for item in kept if item in hidden],
+        "tag": region.get("tag"),
         "fresh": layout is not None and region.get("layout") == layout,
     }
 
@@ -127,7 +131,7 @@ def save_region(
 
 @router.patch("/projects/{project_id}/curation/regions/{region_id}")
 def edit_region(project_id: str, region_id: str, body: RegionPatch, images: ImagesDep) -> JsonObject:
-    """Rename, recolour or reshape a region.
+    """Rename, recolour or reshape a region, or keep the name of the tag made from it.
 
     Args:
         project_id: the project id.
