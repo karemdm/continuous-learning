@@ -1,0 +1,1 @@
+- The Overview shows one line, when groups of near-copies cross images taught and images kept to measure, with a link that opens Curation; the README and the Portuguese guide list Curation and the trash for images (last part of #1307).
