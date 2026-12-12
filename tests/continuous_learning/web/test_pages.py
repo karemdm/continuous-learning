@@ -1913,6 +1913,38 @@ def test_the_classes_of_the_filter_live_in_the_route_and_unknown_ones_are_droppe
 
 
 @needs_node
+def test_the_segment_of_the_filter_lives_in_the_route_and_another_one_is_a_step_back_undoes():
+    # issue #1364: the segment was not in the address, so Back did not go to the segment before
+    names = "segmentFromRoute, keepSegmentInRoute"
+    expression = """(() => {
+  const steps = [];
+  globalThis.window = { location: { hash: "#/p/p0001/data?class=c001" }, history: {
+    pushState: (state, title, url) => { steps.push(["push", url]); window.location.hash = url; },
+    replaceState: (state, title, url) => { steps.push(["replace", url]); window.location.hash = url; },
+  } };
+  keepSegmentInRoute({ kind: "review", classIds: [] });
+  keepSegmentInRoute({ kind: "review", classIds: [] });
+  keepSegmentInRoute({ kind: "status", status: ["complete"] });
+  keepSegmentInRoute({ kind: "all", classIds: [] });
+  keepSegmentInRoute({ kind: "to_label", classIds: [] }, false);
+  return {
+    steps,
+    read: ["?segment=review", "?segment=labeled&class=c001", "?segment=other", ""].map(
+      (query) => segmentFromRoute(`#/p/p0001/data${query}`),
+    ),
+  };
+})()"""
+    result = node_json(("shell", "image-filter.js"), names, expression)
+    assert result["steps"] == [
+        ["push", "#/p/p0001/data?class=c001&segment=review"],
+        ["push", "#/p/p0001/data?class=c001&segment=labeled"],
+        ["push", "#/p/p0001/data?class=c001"],
+        ["replace", "#/p/p0001/data?class=c001&segment=to_label"],
+    ]
+    assert result["read"] == ["review", "labeled", None, None]
+
+
+@needs_node
 def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
     names = "parseHash, legacyRedirect, projectHref"
     expression = """(() => {
@@ -4885,15 +4917,22 @@ def test_the_final_detection_fixes_stay_in_the_scripts():
     assert "function keepApart(s)" in compare and "option.disabled" in compare
 
 
-def test_show_everything_is_a_switch_that_goes_back_to_the_segment_it_left():
+def test_show_everything_and_the_segment_pressed_again_show_every_image():
+    # issue #1364: pressed while on, Show everything went back to the segment instead of showing every image
     source = read_static("js", "components", "review-filter.js")
-    assert "onclick: () => toggleEverything(s)" in source
-    toggle = source[source.index("function toggleEverything(s)") : source.index("function chooseOrder(")]
-    assert "s.state.segment === null" in toggle and "change(s, { ...s.beforeEverything })" in toggle
-    assert (
-        "s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status }"
-        in toggle
-    )
+    assert "onclick: () => s.onEverything() })" in source and "beforeEverything" not in source
+    assert "onclick: () => pickSegment(s, segment, chosen, disabled)," in source
+    pick = source[source.index("function pickSegment(") : source.index("function levelChip(")]
+    assert "if (chosen && s.onEverything) {" in pick and "s.onEverything();" in pick
+    review = read_static("js", "components", "data", "data-review.js")
+    start = review.index("export function onEverything(s)")
+    everything = review[start : review.index("export function openInLabel")]
+    for cleared in ("s.filter = ALL;", "s.tags = NO_TAGS;", "s.ids = [];", "s.imageSearch.clear();"):
+        assert cleared in everything and "showFilter(s);" in everything
+    shown = review[review.index("function showFilter(s)") : review.index("export function applyReview(")]
+    assert "keepSegmentInRoute(s.filter);" in shown
+    state = read_static("js", "components", "data", "data-state.js")
+    assert "segmentFromRoute(window.location.hash)" in state and "keepSegmentInRoute(filter, false);" in state
     css = read_label_css()
     assert '.review-everything[aria-pressed="true"] { background: var(--brand-soft)' in css
 

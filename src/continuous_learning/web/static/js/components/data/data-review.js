@@ -5,12 +5,14 @@
  */
 
 import { sectionHref } from "../../shell/current-project.js";
-import { ALL, keepClassesInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
+import { ALL, keepClassesInRoute, keepSegmentInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
 import { typePath } from "../../shell/types.js";
+import { routeWithIds } from "../ids-chip.js";
 import { startReserveShare } from "../reserve-dialog.js";
 import { readLabelSummary } from "../review-scope.js";
+import { NO_TAGS } from "../tag-filter.js";
 import { paint } from "./data-paint.js";
-import { FILTER_SEGMENTS } from "./data-state.js";
+import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
 
 /**
  * Put the focus on the button of the Learn panel.
@@ -34,10 +36,12 @@ export async function readReview(s) {
 }
 
 /**
- * Show the filter on screen: the bar and the address agree, the grid is read again and so are the counts.
+ * Show the filter on screen: the bar and the address agree (another segment is a step Back undoes), the grid is
+ * read again and so are the counts.
  * @param {Object} s - the state of the page.
  */
 function showFilter(s) {
+  keepSegmentInRoute(s.filter);
   keepClassesInRoute(s.filter, s.classes);
   s.filters.set(s.filter);
   paint(s);
@@ -76,6 +80,7 @@ export function showAllClasses(s) {
  */
 export function onFilterChange(s, next) {
   s.filter = next;
+  keepSegmentInRoute(s.filter);
   keepClassesInRoute(s.filter, s.classes);
   if (!FILTER_SEGMENTS.has(s.filter.kind) && s.filter.kind !== "status") {
     s.reviewFilter.set({ segment: null, level: null });
@@ -86,15 +91,26 @@ export function onFilterChange(s, next) {
 }
 
 /**
- * Show every image again ("Everything" of the review filter).
+ * Show every image again ("Show everything", or the segment on screen pressed again): the segment, the classes, the
+ * tags, the image ids of a link and the file name search are cleared; the task or job chosen stays.
  * @param {Object} s - the state of the page.
  */
 export function onEverything(s) {
+  const searching = s.nameText !== "";
+  const narrowed = searching || s.tags.names.length > 0 || s.ids.length > 0;
   s.filter = ALL;
+  s.tags = NO_TAGS;
+  s.tagFilter?.set(NO_TAGS);
+  s.ids = [];
+  s.idsChip.set(s.ids);
   s.reviewFilter.set({ segment: null, level: null });
-  s.filters.set(s.filter);
-  paint(s);
-  s.grid.reload(s.filter);
+  showFilter(s);
+  window.history.replaceState(null, "", routeWithIds(window.location.hash, s.ids));
+  if (searching) {
+    s.imageSearch.clear();  // the grid is read again with the whole scope
+  } else if (narrowed) {
+    s.grid.setScope(gridScope(s, s.scope));
+  }
 }
 
 /**

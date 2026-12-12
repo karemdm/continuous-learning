@@ -23,6 +23,12 @@ export const CHECK = "check";
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
 const CLASS_KEY = "class";
 
+/** The key of the route query that keeps the segment of the review filter (`#/p/p0001/data?segment=review`). */
+const SEGMENT_KEY = "segment";
+
+/** The segments of the review filter an address keeps. */
+const ROUTE_SEGMENTS = ["to_label", "review", "labeled"];
+
 /**
  * @typedef {Object} ImageFilter
  * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"} kind - what to show;
@@ -219,6 +225,30 @@ export function keepClassesInRoute(filter, classes) {
   const next = routeWithClasses(window.location.hash, filter.classIds ?? [], classes);
   if (next !== window.location.hash) {
     window.history.replaceState(null, "", next);
+  }
+}
+
+/**
+ * Read the segment of the review filter from the route query (`?segment=review`).
+ * @param {string} hash - `window.location.hash`.
+ * @returns {string|null} "to_label", "review" or "labeled"; null when the address keeps none (or an unknown one).
+ */
+export function segmentFromRoute(hash) {
+  const value = readQuery(hash)[SEGMENT_KEY];
+  return ROUTE_SEGMENTS.includes(value) ? value : null;
+}
+
+/**
+ * Keep the segment of a filter in the address of the page, without drawing the page again. Another segment is a new
+ * step in the history, so Back goes to the segment before (the page is drawn again from the address).
+ * @param {ImageFilter} filter - the filter now on screen; `status` (one state of the labeled images) is "labeled".
+ * @param {boolean} [newStep] - false changes the address in place (the page opening).
+ */
+export function keepSegmentInRoute(filter, newStep = true) {
+  const segment = filter.kind === "status" ? "labeled" : ROUTE_SEGMENTS.includes(filter.kind) ? filter.kind : "";
+  const next = withQueryKey(window.location.hash, SEGMENT_KEY, segment);
+  if (next !== window.location.hash) {
+    window.history[newStep ? "pushState" : "replaceState"](null, "", next);
   }
 }
 

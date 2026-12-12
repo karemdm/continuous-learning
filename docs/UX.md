@@ -565,8 +565,10 @@ stays a full column, never a scrolling strip. While the workspace shows, the sid
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
   into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
   (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "Show everything" at the end and "By
-  class" in the queue. "Show everything" is a switch: it lights up while it is on (no segment is selected then, and
-  the Order menu and the level chips are left out) and pressing it again goes back to the segment you came from. The
+  class" in the queue. "Show everything" lights up while it is on (no segment is selected then, and the Order menu
+  and the level chips are left out); pressing the segment on screen again also shows everything. On Data it clears
+  every filter too (the classes, the tags, the image ids of a link and the file name search; the task or job chosen
+  stays), and the segment lives in the address (`?segment=review`), so Back goes to the segment before. The
   segment you were on is remembered per project and type: coming back to Label (after Models, say) opens it again,
   unless it has no images left. While the first list is being read the image area is a quiet placeholder and the
   position says "Loading…", never "No image in this list". "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
