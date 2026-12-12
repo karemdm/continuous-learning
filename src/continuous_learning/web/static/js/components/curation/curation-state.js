@@ -13,6 +13,7 @@ export const HEALTH_ISSUES = {
   exposure: ["dark", "bright"],
   blurry: ["blurry"],
 };
+export const LIMIT_ISSUES = { min_side: "tiny", max_aspect: "odd_shape", min_contrast: "uniform", dark: "dark", bright: "bright", min_sharpness: "blurry" };  // the issue each threshold finds
 export const DEFAULT_LIMITS = { min_side: 64, max_aspect: 4, min_contrast: 0.02, dark: 0.08, bright: 0.92, min_sharpness: 25 };
 export const SELECTION_GRID_MAX = 500;  // the image list takes this many ids at once
 
