@@ -58,6 +58,7 @@ const PATHS = {
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
   models: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",  // the cube of the sidebar and the bottom bar
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  bookmark: "M6 3h12v18l-6-4.5L6 21z",  // the views of the Data page (filters saved with a name)
   x_circle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.8h.01",
   spinner: "M12 3a9 9 0 1 0 9 9",

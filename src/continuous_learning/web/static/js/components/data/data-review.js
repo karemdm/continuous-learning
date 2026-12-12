@@ -40,7 +40,7 @@ export async function readReview(s) {
  * read again and so are the counts.
  * @param {Object} s - the state of the page.
  */
-function showFilter(s) {
+export function showFilter(s) {
   keepSegmentInRoute(s.filter);
   keepClassesInRoute(s.filter, s.classes);
   s.filters.set(s.filter);

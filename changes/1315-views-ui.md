@@ -1,0 +1,1 @@
+- Data saves its filters as named views from a Views menu next to the tag filter: apply, rename, delete with Undo, and restore from the address (`?view=`) (#1315).

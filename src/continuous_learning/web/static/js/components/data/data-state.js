@@ -1,7 +1,7 @@
 /**
  * The state of the Data page: one object, built once by `createState`, that every module of the page reads and writes
  * (`data-paint.js`, `data-scope.js`, `data-review.js`, `data-import.js`, `data-menus.js`, `data-selection.js`,
- * `data-build.js`, `data-controls.js`, `data-drop.js` and `data-open.js`), and the constants they share.
+ * `data-build.js`, `data-controls.js`, `data-drop.js`, `data-open.js` and `data-views.js`), and the constants they share.
  * @module components/data/data-state
  */
 
@@ -101,6 +101,13 @@ export function createState({ root, project, signal }) {
     reviewFilter: null,
     legend: null,
     tagFilter: null,
+    views: [],  // the views of the project (filters saved with a name), as last read
+    viewId: null,  // the view applied, while the page shows its filters
+    viewWanted: null,  // the view the address names, until the views are read
+    viewsButton: null,
+    viewsLabel: null,
+    viewsPanel: null,
+    viewsPopover: null,
     inLabel: null,
     learn: null,
   };

@@ -83,8 +83,40 @@
 .tag-filter-foot { display: flex; justify-content: flex-end; margin-block-start: var(--space-1); }
 .tag-filter-empty { margin: 0; padding: var(--space-1_5); font-size: var(--text-sm); }
 
+/* the views: a chip after the tag filter, then a panel with a row per view (apply, rename, delete) and Save */
+.data-views { flex: none; }
+.data-views-button { max-inline-size: 16rem; }
+.data-views-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-views-panel { inset-inline: 0 auto; inline-size: min(20rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-2); }
+.data-views-list { display: flex; flex-direction: column; max-block-size: 16rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.data-views-row { display: flex; align-items: center; gap: var(--space-1); }
+.data-views-apply {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1_5);
+  min-inline-size: 0;
+  min-block-size: 2rem;
+  padding: 0 var(--space-1_5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.data-views-apply:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.data-views-apply:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.data-views-apply[aria-current="true"] { font-weight: var(--weight-strong); }
+.data-views-apply .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.data-views-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-views-empty, .data-views-hint { margin: 0; padding: var(--space-1_5); font-size: var(--text-sm); }
+.data-views-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
+
 @media (max-width: 767px) {
-  .selection-tags-text { display: none; }  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
+  .selection-tags-text { display: none; }
+  .data-views-apply { min-block-size: 2.75rem; }  /* 44 px tap targets on a phone */  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
   .lightbox-foot { flex-wrap: wrap; }
   .lightbox-tags { flex-basis: 100%; }
   .lightbox-tags .tag-add { flex-direction: column; align-items: stretch; }

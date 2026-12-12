@@ -11,7 +11,7 @@
  *
  * The page is one state object (`data/data-state.js`) that module-level functions read and write: `data/data-build.js`
  * builds the widgets, and `data-paint.js`, `data-scope.js`, `data-review.js`, `data-import.js`, `data-menus.js`,
- * `data-selection.js`, `data-tags.js`, `data-controls.js`, `data-drop.js` and `data-open.js` (all in `data/`) hold what the page does.
+ * `data-selection.js`, `data-tags.js`, `data-views.js`, `data-controls.js`, `data-drop.js` and `data-open.js` (all in `data/`) hold what the page does.
  * @module components/data-library
  */
 
@@ -24,6 +24,7 @@ import { openPage } from "./data/data-open.js";
 import { wireSelection } from "./data/data-selection.js";
 import { createState } from "./data/data-state.js";
 import { buildTags } from "./data/data-tags.js";
+import { buildViews, restoreView } from "./data/data-views.js";
 
 /**
  * Mount the Data page of a project.
@@ -40,10 +41,12 @@ export async function mountLibrary(root, project, signal) {
   wireImportButtons(s);
   buildFilters(s);
   buildTags(s);
+  buildViews(s);
   buildLearn(s);
   wireSelection(s);
   wireControls(s);
   wireDrop(s);
   document.addEventListener("cl:language", () => paintLanguage(s), { signal });
+  await restoreView(s);  // `?view=`: the filters of a saved view, before the first list is read
   await openPage(s);
 }
