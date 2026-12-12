@@ -398,7 +398,8 @@ hover and focus, the thumbnail size is a small segmented control **S | M | L** (
 visible "Load more images" button as the fallback; "Showing 120 of 5,000 images" says how many are loaded. One toolbar holds the Task and Job selects, a **search box** for the file name, the filters as a segmented control (**All | Unlabeled | Labeled | Reference**),
 the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
-sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters are one row.
+sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters, **Select all shown** and the count are one row.
+The header of Data is short, so the images start high: the counts share the line of the title, the reason a disabled Learn button gives is one line beside it (whole in its tooltip), the box of the version (its model line and the automatic learning) starts closed as one summary line that opens on a click, the "Learn first" hint sits beside the segments from 1280 px, and the line above the grid is one line whose sentence ends in an ellipsis (whole in its tooltip); when nothing is kept to measure that line can be closed with its x, remembered per project and type in the browser, and comes back once some images are kept to measure.
 In a type of boxes **Labeled** opens a second row of states (see **States of an image of boxes**). A thumbnail at M and L carries the
 mark of its state of the Label queue at its bottom left (20 px high, 12 px mono): the icon of the state (a check for Complete, a
 half circle for In progress, an empty circle for No object) and the box count. Its tooltip and its text for screen readers say the

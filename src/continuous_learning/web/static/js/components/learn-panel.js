@@ -11,8 +11,7 @@
  * "Learn again (m2)" and a line says how many examples are new, what the button creates and what happens to the
  * suggestions. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
  * the person came back from another screen) is followed again; the state of the type is read as soon as the panel is created, so the button is right on opening: the card, the progress and Cancel show it and the button
- * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens
- * read them.
+ * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens read them.
  * @module components/learn-panel
  */
 
@@ -230,6 +229,7 @@ function againText(newest, fresh, current) {
  *   ("Model m1, 15 examples. Details"), open only while there is something to act on (new examples, a failure); Label
  *   uses it so the image comes first, most of all on a phone; with `autoLearn` the line and the row of the setting then
  *   live in the popover of `autoBar` ("Learn again on its own: Off · Set up", put it in the header), out of the page flow.
+ * @param {boolean} [options.openFold] - with `fold`, open it on its own when there is something to act on (Label); false: closed (Data).
  * @param {Function} [options.onOpenVersion] - called with the number of the version a learning made when the person
  *   follows the link of the toast (Models shows it in Versions; the other screens go to Models).
  * @param {boolean} [options.toTrain] - a type of objects (boxes, polygons and masks) learns in a job of Models > Train,
@@ -240,8 +240,8 @@ function againText(newest, fresh, current) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain });
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true }) {
+  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain, openFold });
   buildElements(s, primary, autoLearn);
   paint(s);
   refresh(s);
@@ -361,7 +361,7 @@ function paintButton(s, state, newest) {
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
-  reason.textContent = why || missing;
+  reason.title = reason.textContent = why || missing;  // the title: Data draws it on one line that can end in an ellipsis
   reason.hidden = !reason.textContent;
 }
 
@@ -408,7 +408,7 @@ function paintFold(s, shown, fresh) {
   s.summary.querySelector(".learn-summary-text").textContent = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
   s.summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
   if (fresh !== s.acting) {
-    s.folded.open = fresh;
+    s.folded.open = fresh && s.openFold;
     s.acting = fresh;
   }
 }
