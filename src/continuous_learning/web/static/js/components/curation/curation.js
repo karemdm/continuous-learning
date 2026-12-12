@@ -218,6 +218,25 @@ function setScope(s) {
   s.picks = null;
   paint(s);
   s.map.load().then(() => repaintMap(s));
+  narrowSelection(s);
+}
+
+/**
+ * Keep in the selection only the images of the new scope, and say how many left it.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when the selection line, the bar and the grid are drawn again.
+ */
+async function narrowSelection(s) {
+  if (s.ids.length === 0) {
+    return;
+  }
+  const before = s.ids.length;
+  await refreshSelection(s);
+  s.outOfScope = before - s.ids.length;
+  s.map.select(s.ids);
+  paintSummary(s);
+  paintBar(s);
+  s.regionsPanel.paint();
 }
 
 /**
@@ -278,6 +297,7 @@ function bodyOf(s, act) {
  */
 async function select(s, ids) {
   s.ids = ids;
+  s.outOfScope = 0;
   s.map.select(ids);
   await refreshSelection(s);
   paintSummary(s);
@@ -286,7 +306,7 @@ async function select(s, ids) {
 }
 
 /**
- * Read what the selection holds and show its images in the grid.
+ * Read what the selection holds in the scope (the images of other tasks leave it) and show its images in the grid.
  * @param {Object} s - the state of the tab.
  * @returns {Promise<void>} resolves when read.
  */
@@ -297,7 +317,7 @@ async function refreshSelection(s) {
     return;
   }
   try {
-    const answer = await readSelection(s.project.id, s.project.type, s.ids);
+    const answer = await readSelection(s.project.id, s.project.type, s.ids, s.task);
     s.ids = answer.ids;
     s.summary = answer.summary;
   } catch (error) {
@@ -319,11 +339,13 @@ async function refreshSelection(s) {
  */
 function paintSummary(s) {
   const summary = s.summary;
+  const left = s.outOfScope > 0 ? t("ui.curation.left_scope", { count: s.outOfScope }) : "";
   if (summary === null || summary.count === 0) {
-    s.summaryLine.textContent = t("ui.curation.nothing_selected");
+    s.summaryLine.textContent = [t("ui.curation.nothing_selected"), left].join(" ").trim();
     return;
   }
-  s.summaryLine.textContent = t("ui.curation.selected_summary", { count: formatNumber(summary.count), taught: summary.taught, measure: summary.measure, unlabeled: summary.unlabeled, classes: summary.classes });
+  const classes = t("ui.curation.class_count", { count: summary.classes, shown: formatNumber(summary.classes) });
+  s.summaryLine.textContent = `${t("ui.curation.selected_summary", { count: summary.count, shown: formatNumber(summary.count), taught: summary.taught, measure: summary.measure, unlabeled: summary.unlabeled, classes })}${left ? `. ${left}` : ""}`;
 }
 
 /**

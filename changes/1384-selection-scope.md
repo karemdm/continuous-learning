@@ -1,0 +1,1 @@
+- Curation: a scope change keeps in the selection only the images of the chosen task and says how many left it; the selection line has singular forms ("1 selected", "1 class") (#1384, #1390).

@@ -41,6 +41,7 @@ export function createState({ project, classes, getTasks, getTotal, signal }) {
     limits: { ...DEFAULT_LIMITS },
     picks: null,
     ids: [],
+    outOfScope: 0,
     summary: null,
     generation: 0,
     embedding: false,
