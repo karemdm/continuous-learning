@@ -1,13 +1,12 @@
 /**
- * The polygons and masks of an image of a segmentation project, drawn read-only over the picture in the lightbox of
- * the Data page: every shape in its class colour at the fill of the Label screen (`--fill-region`), a polygon with its
- * outline and its holes cut out, a mask from the pixels of its stored PNG. Nothing here changes a label.
+ * How the objects of an image are drawn read-only on the canvas of the image viewer of Data (`label-overlay.js`):
+ * every object in its class colour, a box with its outline, a polygon with the fill
+ * of the Label screen (`--fill-region`), its outline and its holes cut out, a mask from the pixels of its stored PNG.
+ * Nothing here changes a label.
  * @module components/shape-overlay
  */
 
-import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { typePath } from "../shell/types.js";
 import { channels } from "./shapes/mask-layer.js";
 
 /** The longest side of the canvas, in pixels (a large photo is drawn smaller, the browser stretches it back). */
@@ -16,6 +15,10 @@ const LONGEST = 1600;
 const FILL = 0.35;
 /** The width of a polygon outline, in canvas pixels. */
 const OUTLINE = 2;
+/** The width of a box outline, in canvas pixels (a box has no fill, so its line is a little heavier). */
+const BOX_OUTLINE = 3;
+/** The light halo around a box outline, so it reads on any pixel (`--halo-outer`). */
+const HALO = "rgb(255 255 255 / 0.9)";
 
 /**
  * Give the size of the canvas for an image.
@@ -48,7 +51,7 @@ function tracePolygon(context, shape, size) {
  * @param {string} color - the class colour.
  * @param {{width: number, height: number}} size - the size of the canvas.
  */
-function drawPolygon(context, shape, color, size) {
+export function drawPolygon(context, shape, color, size) {
   context.beginPath();
   tracePolygon(context, shape, size);
   context.globalAlpha = FILL;
@@ -67,7 +70,7 @@ function drawPolygon(context, shape, color, size) {
  * @param {{width: number, height: number}} size - the size of the canvas.
  * @returns {Promise<HTMLCanvasElement|null>} the tinted layer, or null when the PNG cannot be read.
  */
-function tintedMask(url, color, size) {
+export function tintedMask(url, color, size) {
   return new Promise((resolve) => {
     const picture = new Image();
     picture.addEventListener("load", () => {
@@ -92,51 +95,29 @@ function tintedMask(url, color, size) {
 }
 
 /**
- * Create the overlay of the shapes of one project.
- * @param {Object} options - what it draws.
- * @param {string} options.projectId - the project.
- * @param {string} options.type - the annotation type (`segmentation`).
- * @param {Function} options.colorOf - gives the colour of a class id (a `#rrggbb` text; grey when unknown).
- * @returns {Object} the overlay: `element` (the canvas to place over the picture) and `show`.
+ * Give the rectangle of a box on the canvas.
+ * @param {number[]} bbox - the box `[x, y, width, height]`, relative to the image.
+ * @param {{width: number, height: number}} size - the size of the canvas.
+ * @returns {{x: number, y: number, width: number, height: number}} the rectangle, in canvas pixels.
  */
-export function createShapeOverlay({ projectId, type, colorOf }) {
-  const element = el("canvas", { class: "lightbox-shapes", "aria-hidden": "true" });
-  const base = typePath(projectId, type);
-  let token = 0;
-  return {
-    element,
-    /**
-     * Draw the shapes of an image (nothing while it has none, and nothing when they cannot be read).
-     * @param {{id: string, width: number, height: number}} image - the image on screen.
-     * @returns {Promise<void>} resolves when they are drawn, or when a newer image replaced this one.
-     */
-    async show(image) {
-      token += 1;
-      const mine = token;
-      const size = overlaySize(image.width, image.height);
-      element.width = size.width;
-      element.height = size.height;
-      let label;
-      try {
-        label = await api(`${base}/labels/${encodeURIComponent(image.id)}`, { quiet: true });
-      } catch (error) {
-        return;
-      }
-      const layers = await Promise.all((label.objects ?? []).map(async (shape) => {
-        const color = colorOf(shape.class);
-        return shape.kind === "mask" ? { mask: await tintedMask(`${base}/labels/${encodeURIComponent(image.id)}/masks/${encodeURIComponent(shape.id)}.png`, color, size) } : { shape, color };
-      }));
-      if (mine !== token) {
-        return;
-      }
-      const context = element.getContext("2d");
-      for (const layer of layers) {
-        if (layer.mask) {
-          context.drawImage(layer.mask, 0, 0);
-        } else if (layer.shape) {
-          drawPolygon(context, layer.shape, layer.color, size);
-        }
-      }
-    },
-  };
+export function boxRect(bbox, size) {
+  const [x, y, width, height] = bbox;
+  return { x: x * size.width, y: y * size.height, width: width * size.width, height: height * size.height };
+}
+
+/**
+ * Draw the outline of one box in its class colour over a light halo (its class name is a plate of the overlay, `label-overlay.js`).
+ * @param {CanvasRenderingContext2D} context - the canvas context.
+ * @param {{bbox: number[]}} box - the box.
+ * @param {string} color - the class colour.
+ * @param {{width: number, height: number}} size - the size of the canvas.
+ */
+export function drawBox(context, box, color, size) {
+  const rect = boxRect(box.bbox, size);
+  context.lineWidth = BOX_OUTLINE + 2;
+  context.strokeStyle = HALO;
+  context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+  context.lineWidth = BOX_OUTLINE;
+  context.strokeStyle = color;
+  context.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }

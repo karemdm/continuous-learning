@@ -1,0 +1,1 @@
+- The image viewer of Data draws the label of the image over the picture for every type: the class of a classification or anomaly image as a chip, the boxes with their class names, the polygons and masks of segmentation. A Show labels check in its head hides the drawing and is remembered.

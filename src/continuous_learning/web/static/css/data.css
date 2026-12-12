@@ -350,7 +350,17 @@
 .lightbox-figure { margin: 0; block-size: 100%; min-block-size: 0; min-inline-size: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; }  /* a definite area, so the image's max sizes resolve and it always fits */
 .lightbox-img { max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
 .lightbox-figure > * { grid-area: 1 / 1; }
-.lightbox-shapes { pointer-events: none; }
+.lightbox-marks { position: relative; pointer-events: none; }
+.lightbox-marks[hidden] { display: none; }
+.lightbox-shapes { pointer-events: none; display: block; inline-size: 100%; block-size: 100%; }
+.lightbox-class { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); max-inline-size: calc(100% - 2 * var(--space-2)); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); }
+.lightbox-class[hidden] { display: none; }
+.lightbox-plates { position: absolute; inset: 0; }
+.lightbox-plate { position: absolute; transform: translateY(-100%); display: inline-flex; align-items: center; gap: var(--space-1); max-inline-size: 50%; padding: 0 var(--space-1); background: var(--halo-inner); color: var(--on-class-light); font-size: var(--text-sm); font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.lightbox-plate-name { overflow: hidden; text-overflow: ellipsis; }
+.lightbox-plate.is-inside { transform: none; }
+.lightbox-tools { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
+.lightbox-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; cursor: pointer; white-space: nowrap; }
 .lightbox-nav { min-inline-size: 3rem; min-block-size: 4rem; padding-inline: var(--space-2); }
 .lightbox-foot { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
 @media (max-width: 767px) {

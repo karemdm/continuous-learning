@@ -100,7 +100,6 @@
     "web/static/js/components/learn-panel.js::askConsent><arrow>>onClose",
     "web/static/js/components/learning-curve.js::drawLearningCurve>onclick",
     "web/static/js/components/learning-curve.js::drawLearningCurve>paint",
-    "web/static/js/components/lightbox.js::openLightbox>fitShapes",
     "web/static/js/components/lightbox.js::openLightbox>move",
     "web/static/js/components/lightbox.js::openLightbox>show",
     "web/static/js/components/measure-again.js::measureAgain>onclick",

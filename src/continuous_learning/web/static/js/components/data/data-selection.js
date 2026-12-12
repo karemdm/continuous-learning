@@ -12,10 +12,10 @@ import { showToast } from "../../shell/toast.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { startBatchLabel } from "../batch-label.js";
 import { describeImage } from "../image-grid.js";
+import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
-import { createShapeOverlay } from "../shape-overlay.js";
 import { openExport } from "./data-menus.js";
 import { allShownSelected } from "./data-paint.js";
 import { afterReserve, readReview } from "./data-review.js";
@@ -37,7 +37,7 @@ export function openAt(s, index) {
     onClose: (last) => grid.focusIndex(last),
     describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
     extra: lightboxTags(s),
-    shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay({ projectId: project.id, type: project.type, colorOf: (id) => s.classes.find((item) => item.id === id)?.color ?? "" }) : null,
+    marks: createLabelOverlay({ projectId: project.id, type: project.type, classOf: (id) => s.classes.find((item) => item.id === id) ?? null }),
   });
 }
 
