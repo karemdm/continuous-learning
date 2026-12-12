@@ -59,6 +59,39 @@ export function segmentFilter(s, segment, level = null, status = null) {
 }
 
 /**
+ * Give the filter a Label screen starts with when another page asked for it (`takeRequestedReview`).
+ * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`).
+ * @param {{segment: string|null, level: string|null}} asked - what was asked; a null segment is every image (the
+ *   **Open in Label** of the image viewer of Data).
+ * @returns {Object} the filter.
+ */
+export function askedFilter(s, asked) {
+  return asked.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, asked.segment, asked.level ?? null);
+}
+
+/**
+ * Give the segment of the review filter that shows a filter of the queue.
+ * @param {{kind: string}} filter - the filter of the queue.
+ * @returns {string|null} `labeled` for the states of boxes, null for every image (with or without classes), else
+ *   the kind of the filter.
+ */
+export function reviewSegment(filter) {
+  if (filter.kind === "status") {
+    return "labeled";
+  }
+  return filter.kind === "all" || filter.kind === "class" ? null : filter.kind;
+}
+
+/**
+ * Give the image a Label screen opens first when another page asked for one.
+ * @param {{imageId?: string}|null} asked - what was asked (`takeRequestedReview`).
+ * @returns {{id: string, index: number}|null} the image to select in the first list (`keep` of the queue), or null.
+ */
+export function askedImage(asked) {
+  return asked?.imageId ? { id: asked.imageId, index: 0 } : null;
+}
+
+/**
  * Show the images of a state of the review filter on a Label screen: the toggle of the images kept to measure, the
  * order (remembered), the filter bar and the queue follow it.
  * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`, `orderKey`, `filters`, `queue`).

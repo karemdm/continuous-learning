@@ -32,6 +32,7 @@ import { createMenu } from "../menu.js";
 import { createPolygonEditor } from "../shapes/polygon-editor.js";
 import { createReviewFilter } from "../review-filter.js";
 import { clearOrphans } from "../review-orphans.js";
+import { askedImage, reviewSegment } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { createShapeList } from "../shape-list.js";
 import { createBoxEditor } from "./box-editor.js";
@@ -77,7 +78,7 @@ export function buildHeader(s) {
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => showEverything(s),
   });
-  s.reviewFilter.set({ segment: s.filter.kind === "status" ? "labeled" : s.filter.kind, level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
+  s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.counts, s.loadedModel);
   s.q("#label-layout").before(s.reviewFilter.element);
   s.wide = window.matchMedia("(min-width: 1100px)");
@@ -410,7 +411,7 @@ export async function finishMount(s) {
   readSteps(s);
   // a version applied while the tab was away is offered with Show when the person comes back
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshSummary(s), { signal: s.signal });
-  await s.queue.reload(s.filter);
+  await s.queue.reload(s.filter, askedImage(s.asked));  // Open in Label of the image viewer of Data: that image
   s.firstLoad = false;
   paintQueue(s);
 }

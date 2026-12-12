@@ -1309,6 +1309,30 @@ def test_the_image_viewer_draws_the_label_of_every_type_behind_a_show_labels_che
     assert "marks?.control, closeX" in read_static("js", "components", "lightbox.js")
 
 
+@needs_node
+def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_task():
+    first, review, image, none = node_json(
+        ("components", "review-scope.js"),
+        "askedFilter, reviewSegment, askedImage",
+        "[askedFilter({classIds: []}, {segment: null, level: null}).kind,"
+        ' ["status", "all", "class", "review"].map((kind) => reviewSegment({kind})),'
+        ' askedImage({segment: null, imageId: "i1"}), askedImage(null)]',
+    )
+    assert first == "all" and review == ["labeled", None, None, "review"]
+    assert image == {"id": "i1", "index": 0} and none is None
+    lightbox = read_static("js", "components", "lightbox.js")
+    assert 'hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label")' in lightbox
+    assert "dialog.close();\n    openInLabel(image);" in lightbox
+    data = read_static("js", "components", "data", "data-selection.js")
+    assert (
+        "requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id"
+        in data
+    )
+    assert 'window.location.hash = sectionHref("label", image.task ?? null);' in data
+    for path in (("components", "label", "label-screen.js"), ("components", "boxes", "box-build.js")):
+        assert "s.queue.reload(s.filter, askedImage(s.asked));" in read_static("js", *path)
+
+
 def test_the_end_of_list_note_of_label_is_written_again_when_the_counts_change():
     screen = read_label_screen()
     assert "s.endNote = false;" in screen and "function showEnd(s) {" in screen

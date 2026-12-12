@@ -6,7 +6,8 @@
  * The thumbnail shows at once and is replaced by the original when it has loaded, so moving between images
  * feels immediate. Going past the last loaded image asks the grid for the next page. The label of the image
  * (`marks`, from `label-overlay.js`: its class, boxes, or polygons and masks) is drawn over the picture, following
- * its size, with its **Show labels** check in the head.
+ * its size, with its **Show labels** check in the head. Nothing is edited here: **Open in Label** closes it and
+ * opens the image on the Label screen.
  * @module components/lightbox
  */
 
@@ -37,10 +38,12 @@ function fitMarks(marks, picture) {
  *   draw over each image (`createLabelOverlay`); none draws nothing.
  * @param {Function} [options.describe] - gives what an image is (its class, Kept to measure or its suggestion) to
  *   say next to its name; none shows only the name, position and size.
+ * @param {Function} [options.openInLabel] - opens an image on the Label screen (after the lightbox closed); none
+ *   hides **Open in Label**.
  * @param {{element: HTMLElement, show: Function}} [options.extra] - a part shown under the picture and given each
  *   image shown (the tags of the image); none for nothing.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null, openInLabel = null }) {
   let current = index;
   let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
@@ -50,12 +53,13 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   const next = el("button", { type: "button", class: "btn btn-secondary lightbox-nav", "aria-label": t("ui.data.lightbox.next") }, icon("open"));
   const closeX = el("button", { type: "button", class: "btn btn-secondary btn-icon", "aria-label": t("ui.close") }, icon("close"));
   const closeText = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close") });
+  const toLabel = el("button", { type: "button", class: "btn btn-primary", hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label") });
   const dialog = el(
     "dialog",
     { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
     el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), el("div", { class: "lightbox-tools" }, marks?.control, closeX)),
     el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(marks ? [marks.element] : [])), next),
-    el("div", { class: "lightbox-foot" }, extra?.element, closeText),
+    el("div", { class: "lightbox-foot" }, extra?.element, el("div", { class: "lightbox-actions" }, closeText, toLabel)),
   );
 
   if (marks) {
@@ -117,6 +121,11 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   next.addEventListener("click", () => move(1));
   closeX.addEventListener("click", () => dialog.close());
   closeText.addEventListener("click", () => dialog.close());
+  toLabel.addEventListener("click", () => {
+    const image = imageAt(current);
+    dialog.close();
+    openInLabel(image);
+  });
   dialog.addEventListener("keydown", (event) => {
     if (event.target.closest("input, textarea")) {
       return;  // the arrows move the caret of a box (the tag box), not the image

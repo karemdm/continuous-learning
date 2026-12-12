@@ -18,6 +18,7 @@
  * @module components/label/label-screen
  */
 
+import { askedImage } from "../review-scope.js";
 import { isAcceptKey, isLetter, readScope } from "./label-helpers.js";
 import {
   buildFilters,
@@ -65,7 +66,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   registerKeys(s);
   wireEvents(s);
   showScreen(s);
-  await s.queue.reload(s.filter);
+  await s.queue.reload(s.filter, askedImage(s.asked));  // Open in Label of the image viewer of Data: that image
 }
 
 export { isAcceptKey, isLetter, readScope } from "./label-helpers.js";

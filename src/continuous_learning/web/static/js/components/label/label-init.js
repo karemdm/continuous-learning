@@ -37,7 +37,7 @@ import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
 import { createReviewFilter, SEGMENTS } from "../review-filter.js";
 import { clearOrphans } from "../review-orphans.js";
-import { segmentFilter } from "../review-scope.js";
+import { askedFilter, reviewSegment, segmentFilter } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
@@ -157,7 +157,7 @@ export function initView(s) {
   /** The version whose suggestions the list on screen shows; a newer one is offered with Show, never swapped in. */
   s.loadedModel = s.review?.model ?? null;
   s.filter = s.asked
-    ? segmentFilter(s, s.asked.segment, s.asked.level ?? null)
+    ? askedFilter(s, s.asked)
     : segmentFilter(s, s.review && s.review.to_label === 0 ? (s.review.to_review > 0 ? "review" : "labeled") : "to_label");
   keepClassesInRoute(s.filter, s.classes);
   s.retryLast = null;
@@ -192,7 +192,7 @@ export function buildFilters(s) {
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => buildFiltersOnEverything(s),
   });
-  s.reviewFilter.set({ segment: s.filter.kind, level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
+  s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.review, s.loadedModel);
   q(s, "#label-layout").before(s.reviewFilter.element);
   s.heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });

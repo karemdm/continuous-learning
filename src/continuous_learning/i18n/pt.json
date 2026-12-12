@@ -488,6 +488,7 @@
   "ui.data.lightbox.dimensions": "{width} × {height} px",
   "ui.data.lightbox.previous": "Imagem anterior",
   "ui.data.lightbox.next": "Próxima imagem",
+  "ui.data.lightbox.open_in_label": "Abrir em Rotular",
   "ui.data.lightbox.show_labels": "Mostrar rótulos",
   "ui.data.folder.title": "Importar uma pasta",
   "ui.data.folder.intro": "Importa todas as imagens de uma pasta, incluindo as subpastas. A pasta é lida diretamente: nada é enviado.",
