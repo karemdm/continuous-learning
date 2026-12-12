@@ -199,9 +199,11 @@ export function usesWilson(measure) {
 
 /**
  * Say in words how an anomaly version chose its threshold and what is missing for a Likely level (never a score).
- * @param {{threshold: number|null, normal_images: number, likely_abnormal: number|null, missing_images?: {defect: number|null}}|null|undefined} levels - the `levels` of the card.
+ * @param {{threshold: number|null, normal_images: number, likely_abnormal: number|null, missing_images?: {defect: number|null}, separation?: {status: string}|null}|null|undefined} levels - the `levels` of the card.
  * @returns {string[]} the lines: the threshold (automatic from N Normal images, or why there is none) and, when no
- *   answer can be Likely abnormal, "No Likely yet" with about how many defect images are missing; empty without levels.
+ *   answer can be Likely abnormal, "No Likely yet" with about how many defect images are missing, and, when the
+ *   scores of the labelled Normal and defect images overlap, the note that those defects are not told apart yet;
+ *   empty without levels.
  */
 export function anomalyLevelNotes(levels) {
   if (!levels) {
@@ -211,6 +213,9 @@ export function anomalyLevelNotes(levels) {
     return [t("ui.models.card.anomaly_no_threshold", { needed: formatNumber(MIN_NORMAL_IMAGES) })];
   }
   const notes = [t("ui.models.card.anomaly_threshold", { n: formatNumber(levels.normal_images ?? 0) })];
+  if (levels.separation?.status === "overlap") {
+    notes.push(t("ui.models.card.anomaly_overlap"));
+  }
   if (levels.likely_abnormal === null || levels.likely_abnormal === undefined) {
     const missing = levels.missing_images?.defect ?? null;
     notes.push(missing ? t("ui.models.card.anomaly_no_likely_missing", { n: formatNumber(missing) }) : t("ui.models.card.anomaly_no_likely"));

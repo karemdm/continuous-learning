@@ -1692,6 +1692,7 @@
   "ui.models.card.accepted": "Round m{round}: {accepted} of {reviewed} suggestions accepted without edit ({share}).",
   "ui.models.card.anomaly_threshold": "Threshold: automatic, from {n} Normal images.",
   "ui.models.card.anomaly_no_threshold": "Not enough Normal images to choose a threshold ({needed} needed): every suggestion is Uncertain.",
+  "ui.models.card.anomaly_overlap": "The scores of your Normal and Defect images overlap: these defects are not told apart yet. For defects of position, such as a part shifted, tilted or missing, try the Classification type, with Normal and Defect as classes.",
   "ui.models.card.anomaly_no_likely": "No Likely yet: every suggestion of this version is Uncertain.",
   "ui.models.card.anomaly_no_likely_missing": "No Likely yet: every suggestion is Uncertain. About {n} more images with a defect would let some be Likely.",
   "ui.models.card.anomaly_at_threshold": "At the threshold: defects found {found} of {defects}; Normal images flagged {flagged} of {normal}.",

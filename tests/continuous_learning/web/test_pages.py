@@ -5928,7 +5928,10 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
         " return [n(null), key(n({threshold: null, normal_images: 3})),"
         " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4})),"
         " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null, missing_images: {defect: 22}})),"
-        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null}))]; })()"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4, separation: {status: 'overlap'}})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4,"
+        " separation: {status: 'separated'}}))]; })()"
     )
     found = node_json(("shell", "measure.js"), "anomalyLevelNotes", expression)
     assert found[0] == []
@@ -5936,6 +5939,8 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
     assert found[2] == ["ui.models.card.anomaly_threshold"]
     assert found[3] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely_missing"]
     assert found[4] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely"]
+    assert found[5] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_overlap"]
+    assert found[6] == ["ui.models.card.anomaly_threshold"]
 
 
 def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px():

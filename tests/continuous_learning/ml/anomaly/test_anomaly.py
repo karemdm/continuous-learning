@@ -220,3 +220,16 @@ def test_a_perfect_separation_has_the_wilson_interval_of_the_smaller_side():
     measured = anomaly.measure_auroc(scores, [False] * 30 + [True] * 20, groups)
     assert measured["groups"] == 25
     assert measured["auroc"] == {"value": 1.0, "low": 0.7225, "high": 1.0, "bound": "wilson"}
+
+
+def test_the_card_says_when_the_labelled_normal_and_defect_scores_overlap():
+    normal = np.array([0.10, 0.20, 0.30, 0.40, 0.50, 0.15])
+    mixed = np.array([0.12, 0.35, 0.18, 0.45, 0.25])  # defects inside the Normal range
+    apart = np.array([0.8, 0.9, 1.0])
+    assert anomaly.separation(normal, mixed)["status"] == anomaly.OVERLAP
+    assert anomaly.separation(normal, apart) == {"status": anomaly.SEPARATED, "auroc": 1.0}
+    assert anomaly.separation(normal, apart[:2]) == {"status": anomaly.TOO_FEW_LABELS, "auroc": None}
+    assert anomaly.separation(normal[:2], apart) == {"status": anomaly.TOO_FEW_LABELS, "auroc": None}
+    stored = anomaly.calibrate_levels(normal, mixed).to_json()["separation"]
+    assert stored["status"] == anomaly.OVERLAP and stored["auroc"] < anomaly.OVERLAP_AUROC
+    assert anomaly.calibrate_levels(normal[:4], apart).to_json()["separation"]["status"] == anomaly.SEPARATED
