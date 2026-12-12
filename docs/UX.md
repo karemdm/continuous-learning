@@ -436,6 +436,8 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An
   empty result says no image here has those tags and offers **Clear the tag filter**.
 
+**Overview points to Curation.** When the embeddings show groups of near-copies that hold images taught and images kept to measure (a leak the measure should not have), the Overview shows one line under the next step: "3 groups of near-copies hold images taught and kept to measure: Open Curation". The link opens Data on its Curation tab. The line is hidden while there is no leak or the images are not embedded yet, and it never changes an image.
+
 ### 3.3.1 Tasks and jobs in Data
 
 A project holds **tasks** and each task is read in **jobs** (the words are *Task* and *Job* in every language, as

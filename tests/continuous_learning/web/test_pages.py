@@ -186,7 +186,7 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         'id="data-picker"' not in page and 'id="label-picker"' not in page
     )  # every project page has its project
     # Overview and Settings share one template; each marks the panels that are its own
-    assert page.count("only-overview") == 4 and page.count("only-settings") == 4
+    assert page.count("only-overview") == 5 and page.count("only-settings") == 4
 
 
 def test_the_scripts_build_every_address_with_the_route_helpers():
@@ -6724,3 +6724,11 @@ def test_the_hull_keeps_the_corners_and_the_simplified_outline_keeps_the_limit()
     }))()"""
     found = node_json(GEOMETRY, "convexHull, simplify, centre", code)
     assert found == {"hull": 4, "pair": 2, "kept": 24, "short": 2, "centre": [1, 2]}
+
+
+def test_the_overview_has_the_line_that_points_to_curation():
+    page = read_static("js", "pages", "project.js")
+    template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    link = read_static("js", "components", "curation", "curation-link.js")
+    assert 'id="curation-link"' in template and 'mountCurationLink(q("#curation-link"), project)' in page
+    assert "counts.leaks" in link and "ui.curation.overview_open" in link and '"data_tab"' in link

@@ -9,6 +9,7 @@
  * @module pages/project
  */
 
+import { mountCurationLink } from "../components/curation/curation-link.js";
 import { mountClassPanel } from "../components/class-panel.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectSummary } from "../components/project-summary.js";
@@ -85,6 +86,7 @@ export async function showProject(root, id, section) {
    */
   async function showSummary() {
     project = await withTypes(project);
+    mountCurationLink(q("#curation-link"), project);  // one line, only when a leak is found
     await mountProjectSummary(
       { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
       project,

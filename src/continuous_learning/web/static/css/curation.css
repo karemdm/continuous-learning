@@ -108,3 +108,6 @@
   .cur-bar-host { position: static; }  /* five buttons would cover the list on a phone: the bar follows the selection line */
   .cur-scope select { inline-size: 100%; }
 }
+
+/* the line of the Overview that points to Curation */
+.curation-note { margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-inline-start: 3px solid var(--warn); border-radius: var(--radius); }
