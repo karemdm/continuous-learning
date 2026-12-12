@@ -104,7 +104,43 @@ function buildParts(m) {
   m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
   m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.layoutLine, m.message, m.frame, m.legendList, m.clusterList);
-  m.canvas.addEventListener("keydown", (event) => event.key === "Escape" && clearDraft(m));
+  m.canvas.addEventListener("keydown", (event) => event.key === "Escape" && escape(m));
+  m.clusterList.addEventListener("keydown", (event) => clusterKey(m, event));
+}
+
+/**
+ * Answer Esc on the map or in the cluster list: a draft shape is thrown away first, else the selection clears.
+ * @param {Object} m - the map state.
+ */
+function escape(m) {
+  if (m.draft !== null) {
+    clearDraft(m);
+    return;
+  }
+  pick(m, [], false);
+}
+
+/**
+ * Move between the cluster buttons with the arrow keys, Home and End, and clear the selection with Esc.
+ * @param {Object} m - the map state.
+ * @param {KeyboardEvent} event - the key pressed.
+ */
+function clusterKey(m, event) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    escape(m);
+    return;
+  }
+  const steps = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  const buttons = [...m.clusterList.querySelectorAll("button")];
+  const at = buttons.indexOf(document.activeElement);
+  if (at < 0 || !(event.key in steps || event.key === "Home" || event.key === "End")) {
+    return;
+  }
+  event.preventDefault();
+  const last = buttons.length - 1;
+  const target = event.key === "Home" ? 0 : event.key === "End" ? last : Math.max(0, Math.min(last, at + steps[event.key]));
+  buttons[target].focus();
 }
 
 /**
