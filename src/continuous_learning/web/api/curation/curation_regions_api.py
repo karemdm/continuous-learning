@@ -88,12 +88,17 @@ def list_regions(project_id: str, images: ImagesDep) -> JsonObject:
         images: the image store.
 
     Returns:
-        ``layout`` (the name of the layout now, or None before the first embed) and ``regions``.
+        ``layout`` (the name of the layout now, or None before the first embed), ``next`` (the number
+        the next region takes, for its default name) and ``regions``.
     """
     images.projects.get(project_id)
     layout = current_layout(images, project_id)
-    _, saved = read_regions(images.projects.path_of(project_id))
-    return {"layout": layout, "regions": [region_out(item, images, project_id, layout) for item in saved]}
+    following, saved = read_regions(images.projects.path_of(project_id))
+    return {
+        "layout": layout,
+        "next": following,
+        "regions": [region_out(item, images, project_id, layout) for item in saved],
+    }
 
 
 @router.post("/projects/{project_id}/curation/regions", status_code=201)

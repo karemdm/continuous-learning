@@ -31,7 +31,7 @@ def regions(client, pid):
 
 def test_a_region_is_saved_listed_renamed_and_selected_by_its_saved_ids(client, pid, ids):
     url = f"/api/projects/{pid}/curation/regions"
-    assert regions(client, pid) == {"layout": None, "regions": []}
+    assert regions(client, pid) == {"layout": None, "next": 1, "regions": []}
     saved = client.post(url, json={"ids": ids[:3], "name": "Left", "shape": LASSO, "layout": "x:pca"})
     assert saved.status_code == 201 and saved.json()["count"] == 3 and saved.json()["fresh"] is False
     rid = saved.json()["id"]
@@ -42,6 +42,7 @@ def test_a_region_is_saved_listed_renamed_and_selected_by_its_saved_ids(client, 
     other = client.post(url, json={"ids": ids[2:], "shape": LASSO}).json()["id"]
     both = client.post(f"/api/projects/{pid}/curation/selection", json={"regions": [rid, other]}).json()
     assert set(both["ids"]) == set(ids)  # regions may overlap: the union
+    assert regions(client, pid)["next"] == 3  # the number of the default name of the next region
     assert (
         client.post(f"/api/projects/{pid}/curation/selection", json={"regions": ["r99"]}).status_code == 404
     )

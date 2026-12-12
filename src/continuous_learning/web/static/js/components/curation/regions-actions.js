@@ -35,9 +35,18 @@ async function attempt(call) {
 }
 
 /**
+ * Give the name a new region takes when the person gives none, in the language of the screen.
+ * @param {Object} s - the state of the tab (`regionNext`, the number the server gives the next region).
+ * @returns {string} for example "Region 3".
+ */
+export function defaultRegionName(s) {
+  return t("ui.curation.region.default_name", { number: s.regionNext });
+}
+
+/**
  * Save the draft the person drew as a region.
  * @param {Object} s - the state of the tab.
- * @param {string} name - the name (empty for the default).
+ * @param {string} name - the name (empty for the default name in the language of the screen).
  * @param {Function} done - read the regions again.
  * @returns {Promise<void>} resolves when saved.
  */
@@ -45,7 +54,7 @@ export async function saveDraft(s, name, done) {
   const m = s.map.m;
   const draft = m.draft;
   const shape = draft.kind === "box" ? { kind: "box", points: draft.points } : { kind: "lasso", points: draft.points };
-  const body = { ids: s.draftIds, name: name.trim() || null, shape, layout: m.data.layout, task: s.task, type: s.project.type };
+  const body = { ids: s.draftIds, name: name.trim() || defaultRegionName(s), shape, layout: m.data.layout, task: s.task, type: s.project.type };
   const region = await attempt(() => saveRegion(s.project.id, body));
   if (region !== null) {
     showToast(t("ui.curation.region.saved", { name: region.name }), { kind: "ok" });
@@ -61,7 +70,7 @@ export async function saveDraft(s, name, done) {
  * @returns {Promise<void>} resolves when saved.
  */
 export async function saveSelection(s, done) {
-  const body = { ids: s.ids, layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
+  const body = { ids: s.ids, name: defaultRegionName(s), layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
   const region = await attempt(() => saveRegion(s.project.id, body));
   if (region !== null) {
     showToast(t("ui.curation.region.saved", { name: region.name }), { kind: "ok" });
