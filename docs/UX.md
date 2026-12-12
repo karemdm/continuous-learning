@@ -503,7 +503,7 @@ the next job; when the job is fully labeled the screen says so and offers the ne
 one line.
 
 **Import report**: a strip of one line (40 px) with the counts inline ("Import finished: 0 added, 10 duplicates, 5 kept
-their boxes."), then **Show the new images**, **Details** and **Hide report**. The report stays while the person is on the page (a reload keeps it) and is not there again at the next visit. The figures (tiles of a 12 px label and
+their boxes."), then **Show the new images**, **Details** and **Hide report**. The report stays while the person is on the page (a reload keeps it) and is not there again at the next visit. From 768 px a clean report (green or blue) leaves the page after ten seconds for a toast at the bottom corner, so the images start higher; it waits while the pointer or the focus is on it or its details are open, and **Details** brings it back into the page, open. A report that needs a look (amber or red) and a phone keep the strip. The figures (tiles of a 12 px label and
 a 20 px number, two to four columns, zeros left out unless the zero is the reason, "0 added"), where the images came
 from, the task and the refused files open under **Details**; only a failed import starts open. Colour carries
 meaning: green for a clean finish, blue for information (duplicates, nothing new, boxes or classes kept), amber when

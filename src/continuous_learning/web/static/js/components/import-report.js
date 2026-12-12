@@ -3,7 +3,9 @@
  * with the counts inline (added, duplicates, refused, boxes or classes kept). The figures, where the images came
  * from, the refused files with their reasons and the other details open with one button. Colour carries meaning:
  * green for a clean finish, blue for information (duplicates, boxes kept), amber when a file was refused or a
- * name was not found, red for a failed import. Only a failed import starts open.
+ * name was not found, red for a failed import. Only a failed import starts open. A clean report (green or blue)
+ * leaves the page after a while for a toast at the bottom corner, so the images start higher; its Details bring it
+ * back (#1358).
  *
  * Done, cancelled and failed imports have their own icon and words (never colour alone). Anything the job kept
  * before it stopped is said plainly: cancelling and an interrupted import both keep the images done so far.
@@ -16,6 +18,26 @@ import { folderName, formatDate, formatNumber } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
+
+/** Time a clean report stays in the page before it becomes a toast (ms). */
+const DOCK_AFTER_MS = 10000;
+
+/**
+ * Move a clean report out of the page into a toast, once nobody is using it: while the pointer or the focus is on
+ * it, or its details are open, it waits another while. A report taken off the page stops waiting.
+ * @param {HTMLElement} section - the report.
+ * @param {HTMLElement} more - its details.
+ */
+function dockWhenIdle(section, more) {
+  if (!section.isConnected) {
+    return;
+  }
+  if (!more.hidden || section.matches(":hover, :focus-within")) {
+    setTimeout(() => dockWhenIdle(section, more), DOCK_AFTER_MS);
+    return;
+  }
+  section.classList.add("report-docked");
+}
 
 /**
  * Pick the look of a report: the tone (a CSS class) and the icon.
@@ -233,6 +255,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   );
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => {
+    toggle.closest(".report")?.classList.remove("report-docked");  // a toast goes back into the page to open
     more.hidden = !more.hidden;
     toggle.setAttribute("aria-expanded", String(!more.hidden));
   });
@@ -242,7 +265,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     icon("close"),
     el("span", { class: "report-dismiss-text", text: t("ui.data.report.dismiss") }),
   );
-  return el(
+  const section = el(
     "section",
     { class: `report report-compact report-${tone}`, "aria-labelledby": "report-title", role: "region" },
     el(
@@ -258,4 +281,8 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     ),
     more,
   );
+  if (tone === "ok" || tone === "info") {
+    setTimeout(() => dockWhenIdle(section, more), DOCK_AFTER_MS);
+  }
+  return section;
 }

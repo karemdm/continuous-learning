@@ -167,6 +167,21 @@
 .report-more { display: grid; gap: var(--space-4); }
 .report-more[hidden] { display: none; }
 @media (max-width: 479px) { .report-dismiss-text { display: none; } }
+/* a clean report becomes a toast at the bottom corner after a while (import-report.js); a phone keeps the strip */
+@media (min-width: 768px) {
+  .report-docked {
+    position: fixed;
+    inset-block-end: var(--space-4);
+    inset-inline-end: var(--space-4);
+    z-index: 150;  /* under the toasts */
+    inline-size: min(36rem, calc(100vw - 2 * var(--space-4)));
+    background: var(--float-bg);
+    border-inline-start: 3px solid var(--tone);
+    box-shadow: var(--elev-2);
+  }
+  .report-docked .report-dismiss-text { display: none; }
+  #data-report:has(> .report-docked) { margin-block-end: 0; }
+}
 
 .figures { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 @media (max-width: 767px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
