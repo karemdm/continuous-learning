@@ -8,7 +8,9 @@
  *
  * The switch is off by default: a reference label is the answer of the dataset, and seeing it while labelling
  * would bias the person. The Label screen has no such switch and never asks the server for the answers. The
- * line is hidden while the project has neither reference labels nor labelled images.
+ * line is hidden while the project has neither reference labels nor labelled images. It is one line: the sentence ends
+ * in an ellipsis (whole in its tooltip), and "No image is kept to measure" can be closed (remembered per project and
+ * type in the browser) until some images are kept to measure.
  * @module components/reference-bar
  */
 
@@ -16,6 +18,8 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { readSetting, writeSetting } from "../shell/store.js";
 import { typePath } from "../shell/types.js";
 
 /**
@@ -54,16 +58,28 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve,
   const reserve = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "reserve-open" });
   reserve.addEventListener("click", onReserve);
   const toggle = el("label", { class: "check reference-toggle", for: "show-reference" }, check, label);
-  const element = el("div", { class: "reference-bar", hidden: true }, note, reserve, toggle);
+  const closedKey = `reference_none_closed_${projectId}_${type}`;
+  let closed = readSetting(closedKey, "") === "1";
+  const close = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm reference-close" }, icon("close"));
+  close.addEventListener("click", () => {
+    closed = true;
+    writeSetting(closedKey, "1");
+    paint();
+  });
+  const element = el("div", { class: "reference-bar", hidden: true }, note, reserve, toggle, close);
 
   /**
    * Draw the sentence and the switch.
    */
   function paint() {
-    element.hidden = data === null || data.total + data.seen + labeled === 0;
+    const none = data !== null && data.total + data.seen === 0;
+    element.hidden = data === null || data.total + data.seen + labeled === 0 || (none && closed);
     if (data === null) {
       return;
     }
+    close.hidden = !none;  // only the notice that nothing is kept to measure can be closed
+    close.setAttribute("aria-label", t("ui.close"));
+    close.title = t("ui.close");
     label.textContent = t("ui.reference.show");
     reserve.textContent = t("ui.reference.reserve.button");
     reserve.hidden = labeled === 0;

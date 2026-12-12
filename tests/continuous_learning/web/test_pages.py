@@ -4275,6 +4275,26 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert ".label-stage > *, .label-stage-top > * { grid-column: 1; }" in css
 
 
+def test_data_opens_with_its_header_compacted_and_the_version_box_closed():
+    """The header of Data took rows above the images: version box open, filters on two rows (#1358)."""
+    panel = read_static("js", "components", "learn-panel.js")
+    assert "s.folded.open = fresh && s.openFold;" in panel
+    assert "openFold: false," in read_static("js", "components", "data", "data-build.js")
+    css = read_static("css", "data.css")
+    # the counts share the line of the title; the reason of a disabled button is one line, whole in a tooltip
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert '<header class="page-head page-head-actions data-head">' in page
+    assert '<div class="data-title">' in page
+    assert "reason.title = reason.textContent = why || missing;" in panel
+    # from 1100 px the filters, Select all and the count share one row
+    wide = css[css.index("@media (min-width: 1100px) {\n  .library-controls") :].split("\n}\n")[0]
+    assert ".library-controls { display: contents; }" in wide
+    assert ".library-controls > .data-row-filters { flex: 1 1 0;" in wide
+    # "No image is kept to measure" is one line that can be closed, remembered per project and type
+    bar = read_static("js", "components", "reference-bar.js")
+    assert "reference_none_closed_${projectId}_${type}" in bar and "(none && closed)" in bar
+
+
 def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
     """The cards were a 40 rem column on the left of a wide screen (#864)."""
     css = read_static("css", "app.css")

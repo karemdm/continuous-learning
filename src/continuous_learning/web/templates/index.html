@@ -152,8 +152,9 @@
 </template>
 
 <template id="view-data">
-  <header class="page-head page-head-actions">
-    <div>
+  <header class="page-head page-head-actions data-head">
+    {#- the counts share the line of the title (#1358) -#}
+    <div class="data-title">
       <h1 class="area-title" tabindex="-1" data-i18n="area.data">{{ t["area.data"] }}</h1>
       <p class="muted page-context" id="data-project"></p>
       <p class="muted page-context" id="data-type-hint" role="note" hidden></p>
