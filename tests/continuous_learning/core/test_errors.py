@@ -86,6 +86,12 @@ def test_the_reason_a_project_is_busy_is_put_in_words_and_no_id_is_shown():
     assert "job j1" in message("project_busy", {**params, "reason": "job j1"}, "en")  # no text: kept
 
 
+def test_two_reasons_with_the_same_words_are_said_once():
+    params = {"project": "Flores", "project_id": "p0019", "reason": "import, import_images"}
+    pt = message("project_busy", params, "pt")
+    assert pt.count("importação em andamento") == 1
+
+
 def test_a_running_job_is_put_in_words_in_the_busy_message():
     params = {"project": "Flores", "project_id": "p0019", "reason": "ml_train"}
     en = message("project_busy", params, "en")

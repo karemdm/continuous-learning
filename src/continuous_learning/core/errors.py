@@ -124,9 +124,10 @@ def _reason_text(texts: dict[str, str], reason: str) -> str:
         reason: the reasons joined by a comma, as ``Projects.busy_reason`` gives them.
 
     Returns:
-        The reasons in words (``ui.reason.<name>`` texts), joined by a comma.
+        The reasons in words (``ui.reason.<name>`` texts), each text once, joined by a comma.
     """
-    return ", ".join(texts.get(f"ui.reason.{part}", part) for part in reason.split(", "))
+    words = (texts.get(f"ui.reason.{part}", part) for part in reason.split(", "))
+    return ", ".join(dict.fromkeys(words))
 
 
 def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAGE) -> str:
