@@ -1,0 +1,1 @@
+- Curation: the arrow keys, Home and End move between the clusters of the list, and Esc on the map or the list clears the selection once no draft is left (#1386).
