@@ -43,6 +43,7 @@ export function createState({ project, classes, getTasks, getTotal, signal }) {
     ids: [],
     summary: null,
     generation: 0,
+    embedding: false,
   };
 }
 
@@ -86,7 +87,8 @@ export function healthRows(health, issues, task) {
 }
 
 /**
- * Count what each tile shows, in the scope. A part the server could not read gives null.
+ * Count what each tile shows, in the scope. A part the server could not read, or a check that has not run yet (the
+ * groups before the images are embedded), gives null.
  * @param {Object} s - the state.
  * @returns {Object<string, number|null>} the count of each check.
  */
@@ -94,9 +96,9 @@ export function countChecks(s) {
   const { findings, labelCheck, health, excluded } = s.parts;
   const { task } = s;
   const counts = {
-    leaks: findings === null ? null : groupsInScope(findings.leaks, task).length,
-    duplicates: findings === null ? null : groupsInScope(findings.duplicates, task).length,
-    similar: findings === null ? null : groupsInScope(findings.similar, task).length,
+    leaks: findings?.ready ? groupsInScope(findings.leaks, task).length : null,
+    duplicates: findings?.ready ? groupsInScope(findings.duplicates, task).length : null,
+    similar: findings?.ready && findings.similar_ready ? groupsInScope(findings.similar, task).length : null,
     mislabels: labelCheck?.ready ? labelCheck.suspects.filter((row) => inScope(row, task)).length : null,
     picks: s.picks === null ? null : s.picks.picks.length,
     excluded: excluded === null ? null : excluded.items.filter((row) => inScope(row, task)).length,

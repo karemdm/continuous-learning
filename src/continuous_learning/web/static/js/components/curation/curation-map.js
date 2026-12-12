@@ -13,6 +13,7 @@ import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
+import { embedBlock } from "./curation-embed.js";
 import { waitForJob } from "./curation-jobs.js";
 import { installUmap, readMap, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
@@ -57,6 +58,8 @@ function colorLabel(mode) {
  * @param {Function} options.onPick - called with `(ids, additive)` when points or a cluster are picked.
  * @param {Function} options.onDraft - called with the ids inside a drawn shape.
  * @param {Function} options.onEdit - called with `(index, world)` while a handle of a region moves.
+ * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
+ *   when the embed job ended.
  * @param {AbortSignal} options.signal - aborting it stops the tools.
  * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `texts()`, `select(ids)`,
  *   `clearDraft()`, `setLayoutAction(visible)`.
@@ -99,7 +102,7 @@ function buildParts(m) {
   m.layoutLine = el("div", { class: "cur-layout" });
   m.legendList = el("ul", { class: "cur-legend" });
   m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
-  m.message = el("p", { class: "muted cur-map-message", hidden: true });
+  m.message = el("div", { class: "muted cur-map-message", hidden: true });
   m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.layoutLine, m.message, m.frame, m.legendList, m.clusterList);
   m.canvas.addEventListener("keydown", (event) => event.key === "Escape" && clearDraft(m));
 }
@@ -132,7 +135,7 @@ function repaint(m) {
   m.canvas.style.touchAction = m.tool === "click" ? "pan-y" : "none";
   m.frame.hidden = !ready;
   m.message.hidden = ready;
-  m.message.textContent = messageFor(m.data);
+  paintMessage(m);
   paintToolbar(m);
   paintLayoutLine(m);
   if (!ready) {
@@ -144,6 +147,18 @@ function repaint(m) {
   renderMap(m);
   paintLegend(m);
   paintClusters(m);
+}
+
+/**
+ * Write why there is no map; before the images are embedded, with the button that embeds them.
+ * @param {Object} m - the map state.
+ */
+function paintMessage(m) {
+  if (m.data?.reason === "not_embedded") {
+    m.message.replaceChildren(embedBlock(m.onEmbed));
+    return;
+  }
+  m.message.textContent = messageFor(m.data);
 }
 
 /**

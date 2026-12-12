@@ -18,6 +18,7 @@ import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
 import { readCuration, readPicks, readSelection, startHealth } from "./curation-api.js";
+import { runEmbed } from "./curation-embed.js";
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
@@ -82,6 +83,7 @@ function buildMap(s) {
     onPick: (ids, additive) => pickFromMap(s, ids, additive),
     onDraft: (ids) => draftFromMap(s, ids),
     onEdit: (index, world) => editFromMap(s, index, world),
+    onEmbed: () => embed(s),
   });
   s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids) => select(s, ids), repaint: () => repaintMap(s) });
   s.mapRow.append(s.map.element, s.regionsPanel.element);
@@ -238,6 +240,7 @@ function paintPanel(s) {
     runHealth: () => runHealth(s),
     setLimit: (name, value) => setLimit(s, name, value),
     pick: (count) => pick(s, count),
+    embed: () => embed(s),
   };
   const body = bodyOf(s, act);
   s.panel.replaceChildren(el("h3", { class: "cur-panel-title", text: checkLabel(s.check) }), el("p", { class: "muted", text: checkHelp(s.check) }), body);
@@ -357,6 +360,26 @@ async function runHealth(s) {
     return;
   }
   reload(s);
+}
+
+/**
+ * Embed the images of the project and read the findings again when the job ends well (a second press while the
+ * job runs does nothing).
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when the job ended and the tab is drawn.
+ */
+async function embed(s) {
+  if (s.embedding) {
+    return;
+  }
+  s.embedding = true;
+  try {
+    if (await runEmbed(s.project.id)) {
+      await reload(s);
+    }
+  } finally {
+    s.embedding = false;
+  }
 }
 
 /**

@@ -28,6 +28,8 @@
 /* the panel of the active check */
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-panel-title { margin: 0; font-size: var(--text-md); }
+.cur-embed-block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.cur-embed-block p { margin: 0; }
 .cur-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-3); }
 .cur-group { display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-group-head { margin: 0; font-weight: 600; }

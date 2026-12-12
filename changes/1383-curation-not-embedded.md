@@ -1,0 +1,1 @@
+- Curation before embedding: the panels and the map offer **Embed the images** (with the consent step for the weights), and Leaks, Duplicates and Similar say Not run until their groups exist (#1383).

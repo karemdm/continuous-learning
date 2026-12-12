@@ -6,6 +6,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { embedBlock } from "./curation-embed.js";
 import { roleLabel } from "./curation-text.js";
 import { groupsInScope } from "./curation-state.js";
 
@@ -63,7 +64,7 @@ function groupCard(group, check, act) {
 export function drawGroups(s, check, act) {
   const { findings } = s.parts;
   if (findings === null || !findings.ready) {
-    return el("p", { class: "muted", text: t("ui.curation.not_embedded") });
+    return findings === null ? el("p", { class: "muted", text: t("ui.curation.unavailable") }) : embedBlock(act.embed);
   }
   if (check === "similar" && !findings.similar_ready) {
     return el("p", { class: "muted", text: t("ui.curation.similar_not_ready") });
