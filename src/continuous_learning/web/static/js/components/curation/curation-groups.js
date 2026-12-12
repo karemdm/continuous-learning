@@ -11,9 +11,22 @@ import { roleLabel } from "./curation-text.js";
 import { groupsInScope } from "./curation-state.js";
 
 const SHOWN = 6;  // thumbnails on a card
+const KEEP_ORDER = { taught: 0, measure: 1, unlabeled: 2 };  // the image kept: a taught one first
 
 /**
- * Draw one thumbnail with its role chip and, on the first image of a group, the mark "kept".
+ * Choose the image a group keeps when the others are excluded: an active taught image first, then one kept to
+ * measure, then an unlabeled one (in list order within a role).
+ * @param {Array<{id: string, role: string, image_state: string}>} images - the images of a group.
+ * @returns {string|null} the id kept, or null when no image of the group is active.
+ */
+function keptImage(images) {
+  const active = images.filter((image) => image.image_state === "active");
+  const ranked = [...active].sort((a, b) => (KEEP_ORDER[a.role] ?? 3) - (KEEP_ORDER[b.role] ?? 3));
+  return ranked[0]?.id ?? null;
+}
+
+/**
+ * Draw one thumbnail with its role chip and, on the image a group keeps, the mark "kept".
  * @param {{id: string, name: string, role: string, image_state: string}} image - the image of a group.
  * @param {boolean} kept - whether it is the image kept when the others are excluded.
  * @returns {HTMLElement} the figure.
@@ -29,6 +42,17 @@ function thumbnail(image, kept) {
 }
 
 /**
+ * Give the thumbnails a card shows: the kept image first, then the others in list order.
+ * @param {Array<{id: string}>} images - the images of a group.
+ * @param {string|null} kept - the id kept.
+ * @returns {Array<Object>} at most `SHOWN` images.
+ */
+function shownImages(images, kept) {
+  const first = images.filter((image) => image.id === kept);
+  return [...first, ...images.filter((image) => image.id !== kept)].slice(0, SHOWN);
+}
+
+/**
  * Draw one group card.
  * @param {Object} group - a group of the findings (`id`, `images`).
  * @param {string} check - `leaks`, `duplicates` or `similar`.
@@ -37,19 +61,20 @@ function thumbnail(image, kept) {
  */
 function groupCard(group, check, act) {
   const active = group.images.filter((image) => image.image_state === "active");
+  const kept = keptImage(group.images);
   const ids = group.images.map((image) => image.id);
   const sentence = check === "leaks" ? t("ui.curation.leak_sentence", { taught: group.taught.length, measure: group.measure.length }) : t("ui.curation.group_size", { count: group.images.length });
   return el(
     "article",
     { class: "cur-group", "data-group": group.id },
     el("p", { class: "cur-group-head", text: sentence }),
-    el("div", { class: "cur-thumbs" }, ...group.images.slice(0, SHOWN).map((image, index) => thumbnail(image, index === 0))),
+    el("div", { class: "cur-thumbs" }, ...shownImages(group.images, kept).map((image) => thumbnail(image, image.id === kept))),
     group.images.length > SHOWN ? el("p", { class: "muted", text: t("ui.curation.and_more", { count: group.images.length - SHOWN }) }) : null,
     el(
       "div",
       { class: "cur-group-actions" },
       el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.select_group"), onclick: () => act.select(ids) }),
-      check === "similar" ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.exclude_rest"), disabled: active.length < 2, onclick: () => act.excludeRest(active.slice(1).map((image) => image.id)) }),
+      check === "similar" ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.exclude_rest"), disabled: active.length < 2, onclick: () => act.excludeRest(active.filter((image) => image.id !== kept).map((image) => image.id)) }),
     ),
   );
 }
