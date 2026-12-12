@@ -45,6 +45,8 @@ def test_a_wrong_tag_is_refused(client, pid, ids):
     assert (empty.status_code, empty.json()["code"]) == (422, "tag_name_empty")
     long = client.post(f"{url}/add", json={"ids": ids, "tag": "x" * 41})
     assert (long.status_code, long.json()["params"]) == (422, {"length": 41, "max": 40})
+    semicolon = client.post(f"{url}/add", json={"ids": ids, "tag": "a;b"})
+    assert (semicolon.status_code, semicolon.json()["code"]) == (422, "tag_name_separator")
     missing = client.post(f"{url}/rename", json={"tag": "nope", "to": "x"})
     assert (missing.status_code, missing.json()["code"]) == (404, "tag_not_found")
     extra = client.post(f"{url}/add", json={"ids": ids, "tag": "a", "other": 1})

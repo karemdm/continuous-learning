@@ -87,6 +87,7 @@
   "error.task_name_empty": "Dê um nome à task.",
   "error.task_name_too_long": "O nome da task tem {length} caracteres; o máximo é {max}.",
   "error.tag_name_empty": "Dê um nome à tag.",
+  "error.tag_name_separator": "Uma tag não pode conter o caractere {character}.",
   "error.tag_name_too_long": "A tag tem {length} caracteres; o máximo é {max}.",
   "error.tag_not_found": "Nenhuma imagem tem a tag “{tag}”. Ela pode ter sido renomeada ou removida.",
   "error.view_name_empty": "Dê um nome à view.",

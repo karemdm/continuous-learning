@@ -175,6 +175,13 @@ class TagNameTooLong(AppError):
         super().__init__("tag_name_too_long", {"length": length, "max": maximum})
 
 
+class TagNameSeparator(AppError):
+    """A tag with ``;`` in it, the character that joins the tags of an image in the CSV export."""
+
+    def __init__(self, character: str) -> None:
+        super().__init__("tag_name_separator", {"character": character})
+
+
 class TagNotFound(AppError):
     """No image of the project has the tag."""
 

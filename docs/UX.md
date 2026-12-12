@@ -442,7 +442,7 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   lightbox has the same editor under the picture, for the image shown; the arrow keys keep their meaning in its text
   boxes. A change shows on every tile already loaded at once. **Export**: the CSV export (`labels.csv`) gets one `tags`
   column when some exported image has a tag: the tags of an image, as written, sorted without regard to case and
-  joined by `;` (empty for an image without one); COCO, YOLO and CVAT exports ignore tags.
+  joined by `;` (empty for an image without one, which is why a tag name cannot contain `;`: the editor shows "A tag cannot contain the character ;" like the other name errors); COCO, YOLO and CVAT exports ignore tags.
 - **Tag filter**: a **Tags** chip in the row of the class filter opens a panel with the tags of the project (each with
   its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An

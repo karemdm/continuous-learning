@@ -87,6 +87,7 @@
   "error.task_name_empty": "Give the task a name.",
   "error.task_name_too_long": "The task name has {length} characters; the most allowed is {max}.",
   "error.tag_name_empty": "Give the tag a name.",
+  "error.tag_name_separator": "A tag cannot contain the character {character}.",
   "error.tag_name_too_long": "The tag has {length} characters; the most allowed is {max}.",
   "error.tag_not_found": "No image has the tag “{tag}”. It may have been renamed or removed.",
   "error.view_name_empty": "Give the view a name.",
