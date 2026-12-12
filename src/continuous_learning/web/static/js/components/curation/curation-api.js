@@ -65,10 +65,11 @@ export function startHealth(projectId) {
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {string[]} ids - the images.
- * @returns {Promise<Object>} the answer: `summary` and the ids that are still active.
+ * @param {number|null} task - the task of the scope (the images of other tasks are left out), or null for all.
+ * @returns {Promise<Object>} the answer: `summary` and the ids that are still active and in the scope.
  */
-export function readSelection(projectId, type, ids) {
-  return api(`/api/projects/${projectId}/curation/selection`, { method: "POST", body: { ids, type, limit: 1 }, quiet: true });
+export function readSelection(projectId, type, ids, task) {
+  return api(`/api/projects/${projectId}/curation/selection`, { method: "POST", body: { ids, type, task, limit: 1 }, quiet: true });
 }
 
 /**
