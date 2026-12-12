@@ -16,6 +16,7 @@ chosen threshold also reported; pixel metrics need defect masks on check images)
 | `ano-winclip` | CLIP compares windows of the image (2 x 2 and 3 x 3 patches) with sentences that describe the normal and the defective object (zero-shot) and, when there are Normal images, with their windows (1, 2 or 4 shots); harmonic mean per patch; image score is the largest value | Apache-2.0 (Anomalib `winclip`) [Fact]; port [caoyunkang/WinClip](https://github.com/caoyunkang/WinClip) MIT [Fact]; own implementation | OpenCLIP ViT-B/16 (LAION-2B), `open_clip_model.safetensors`, 598 MB, MIT, not gated, pinned commit and SHA-256 | good / good | 224 | no | experimental: zero-shot MVTec AD image AUROC about 91.8 [Estimate: from memory of the paper; verify]; weaker than AnomalyCLIP | available |
 | `ano-dinomaly` | A frozen DINOv2 encoder with registers and a decoder trained per project to rebuild the tokens of eight of its blocks; the map is one minus the cosine between encoder and decoder tokens; image score is the largest value | Apache-2.0 (the [Dinomaly repository](https://github.com/guojiajeremy/Dinomaly), which asks for an acknowledgement in derived work, and Anomalib) [Fact]; own implementation, with plain attention in the decoder; DINOv2 weights Apache-2.0 | DINOv2 ViT-S/14 (default on CPU) or ViT-B/14 with registers, timm, pinned commits and SHA-256 | slow, warned / good | 224 (default) or 448 | no | experimental: MVTec AD multi-class image AUROC 99.6 with ViT-B [Fact: repository] | available (experimental) |
 | `ano-musc` | Each image is scored against the other images of a pool with no label: a patch is compared with its nearest patch in every other image and takes the mean of the smallest distances; features of four middle DINOv2 blocks; image score is the mean of the top 1% patches | MIT (MuSc and MuSc-V2 repositories) [Fact]; the authors offer a commercial licence on request [Fact: README], so the licence chip reads custom and project use is non-commercial; own implementation; DINOv2 weights Apache-2.0 | DINOv2 ViT-S/14 (default on CPU) or ViT-B/14, the weights of the `dinov2` component | slow, warned / good | 224 (default) or 448 | no | experimental: zero-shot MVTec AD image AUROC 97.8 with CLIP ViT-L/14-336 at 518 px [Fact: README]; ours uses DINOv2 [Estimate: lower] | available (experimental) |
+| `ano-embedding` | The class token of DINOv3 describes the whole image as one vector; an image is scored by its cosine distance to the nearest Normal image (the `k` nearest); the map is one cell; no foreground mask | DINOv3 License (custom, recorded in the card); weights from the ungated timm copy [Fact]; own implementation of the image-level rule of AnomalyDINO on the class token | DINOv3 ViT-S/16 (22 M parameters) at 224 or 448 px | good / good | 224 or 448 px | no: a version is its bank | experimental | available (experimental) |
 
 Parameters: `variant`, `resolution` (448 default; `ano-patchcore`: 256), `k` (1), `aggregation` (`top1pct`),
 `foreground_mask` (on), `features` (`ano-padim`, 100), `coreset_ratio` (`ano-patchcore`, 0.1; a coreset keeps at least 1024 rows), `threshold` (`auto` = chosen by cross-validation on normal images, never on the
@@ -355,3 +356,25 @@ it is never a verdict, only an order to look in (the threshold needs 5 Normal im
 grows with the square of the pool: every image is compared with every other. The licence is MIT, and the authors offer a
 commercial licence on request; this application is used for non-commercial research. Worker: `ml/workers/musc.py`,
 scoring in `ml/workers/_musc.py`.
+
+## `ano-embedding`
+
+The whole image is one vector, the class token of DINOv3 ViT-S/16 after its last norm, L2-normalised. A Normal image
+is one row of the bank (`bank.npz`); an image scores one minus the cosine to its nearest row (the mean over the `k`
+nearest). The leave-one-out scores of the Normal images, taken without the image and its near-duplicate group, give
+the threshold as for the other families. The map of an image has one cell (its score), so there is no region to
+show, and the foreground mask is not used. The backbone is the `dinov3` component the classification families use
+(timm copy, not gated; the DINOv3 License is recorded in every card). Worker: `ml/workers/globalembedding.py`, on
+the AnomalyDINO worker.
+
+It is the family for defects of position and layout (a part shifted, tilted, missing or covered), which no single
+patch shows: on a set of 16 labelled photos of one object (8 Normal, 8 Defect, defects of that kind) the leave-one-out
+AUROC of the nearest Normal image is 0.91 at 224 px and 0.91 at 448 px, against 0.33 to 0.47 for `ano-musc` and
+`ano-winclip` and 0.67 to 0.86 for `ano-anomalydino` with the same backbone size [Measured; n = 8 against 8, a
+standard error near 0.1]. It is not a general replacement. On two texture-defect sets (KolektorSDD, 347 Normal and
+52 defect images; Magnetic Tile, 952 Normal and 392 defect images; a bank of 10 Normal images, 30 Normal and 30
+defect images scored, three draws) the AUROC was 0.89 (224 px) and 0.94 (448 px) on KolektorSDD and 0.74 and 0.75
+on Magnetic Tile, against 0.92 and 0.95, and 0.79 and 0.77, for the patch k-NN on the same backbone and images
+[Measured]. So the patch families stay the choice for flaws of texture and surface, and this one is offered for
+defects of position and layout.
+

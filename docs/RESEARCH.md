@@ -159,6 +159,7 @@ this table says what exists now. A rejection is listed only when its reason is w
 | WinCLIP | Anomaly with no or few Normal images | Implemented: `ano-winclip` (experimental) | [anomaly.md](models/anomaly.md) |
 | Dinomaly | Anomaly: a decoder that rebuilds DINOv2 tokens | Implemented: `ano-dinomaly` (experimental) | [anomaly.md](models/anomaly.md) |
 | MuSc | Anomaly with no label, each image against the others | Implemented: `ano-musc` (experimental) | [anomaly.md](models/anomaly.md) |
+| Global embedding (DINOv3 class token, nearest Normal) | Anomaly of position and layout, where no patch is abnormal | Implemented: `ano-embedding` (experimental) | [anomaly.md](models/anomaly.md) |
 | AnomalyDINO | Anomaly: k-NN of DINOv2 patches against normal images | Implemented: `ano-anomalydino` | Section 4.2 |
 | SAM 2.1 | Click-to-segment; automatic masks for matching and for objects from boxes | Implemented: `int-sam21`, `det-matching-ntt`, `ins-matching-ntt`, `ins-derived-boxsam` | Section 4.5; [interactive.md](models/interactive.md) |
 | MobileSAM | Click-to-segment, fast mode | Implemented: `int-mobilesam` | Section 4.5; [interactive.md](models/interactive.md) |
