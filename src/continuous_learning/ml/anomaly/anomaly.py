@@ -66,6 +66,11 @@ MIN_PREDICTED = 10  # images to predict below which the expected share of defect
 PREDICTED = "predicted"  # the expected share of defect images was estimated on the images to predict
 LABELLED = "labelled"  # it is the share among the labelled images
 MIN_SEPARATION = 0.1  # least gap of the shares above the threshold (defect minus Normal) to estimate it
+SEPARATION_MIN_LABELS = 3  # labelled images on each side below which it is not said whether they separate
+OVERLAP_AUROC = 0.7  # the AUROC of the labelled scores under which Normal and defect images overlap
+TOO_FEW_LABELS = "too_few_labels"  # status of ``separation``
+OVERLAP = "overlap"
+SEPARATED = "separated"
 
 
 @dataclass(frozen=True)
@@ -127,13 +132,14 @@ class Levels:
     missing_normal_images: int | None
     defect_share: float | None = None
     share_from: str | None = None
+    separation: JsonObject | None = None
 
     def to_json(self) -> JsonObject:
         """Give the levels as a version card can store them (cut points null when no answer is Likely).
 
         Returns:
             ``{threshold, median, normal_images, likely_abnormal, likely_normal, abnormal, normal,
-            missing_images: {defect, normal}, defect_share: {value, from}}``.
+            missing_images: {defect, normal}, defect_share: {value, from}, separation}``.
         """
         return {
             "threshold": self.threshold.value,
@@ -148,6 +154,7 @@ class Levels:
                 "value": None if self.defect_share is None else round(self.defect_share, 4),
                 "from": self.share_from,
             },
+            "separation": self.separation,
         }
 
 
@@ -338,10 +345,13 @@ def calibrate_levels(
     """
     normal, defect = _finite(normal_scores), _finite(defect_scores)
     threshold = choose_threshold(normal.tolist())
+    apart = separation(normal, defect)
     if threshold.value is None:
         empty: JsonObject = {"status": NO_THRESHOLD, "answers": 0, "precision": None}
         missing = MIN_NORMAL - threshold.normal_images
-        return Levels(threshold, float("inf"), float("-inf"), empty, dict(empty), None, missing)
+        return Levels(
+            threshold, float("inf"), float("-inf"), empty, dict(empty), None, missing, separation=apart
+        )
     share = expected_defect_share(normal, defect, _finite(predicted_scores), threshold.value)
     normal_share = None if share is None else 1.0 - share
     scores = np.concatenate([normal, defect])
@@ -369,6 +379,7 @@ def calibrate_levels(
         missing_normal,
         float(weighted),
         PREDICTED if share is not None else LABELLED,
+        apart,
     )
 
 
@@ -409,6 +420,24 @@ def map_values(scores: np.ndarray, threshold: Threshold) -> np.ndarray:
     if span <= 0:
         return (values > threshold.median).astype(np.float64)
     return np.clip((values - threshold.median) / span, 0.0, 1.0)
+
+
+def separation(normal: np.ndarray, defect: np.ndarray) -> JsonObject:
+    """Say whether the scores of the labelled Normal and defect images tell them apart.
+
+    Args:
+        normal: the leave-one-out scores of the labelled Normal images.
+        defect: the scores of the images labelled with a defect class.
+
+    Returns:
+        ``{status, auroc}``: ``status`` is ``too_few_labels`` when a side has fewer than
+        ``SEPARATION_MIN_LABELS`` images, ``overlap`` when the AUROC is under ``OVERLAP_AUROC`` (these
+        defects are not told apart yet) and ``separated`` otherwise; ``auroc`` is null for the first.
+    """
+    if min(normal.size, defect.size) < SEPARATION_MIN_LABELS:
+        return {"status": TOO_FEW_LABELS, "auroc": None}
+    value = auroc(normal, defect)
+    return {"status": OVERLAP if value < OVERLAP_AUROC else SEPARATED, "auroc": round(value, 3)}
 
 
 def auroc(normal: np.ndarray, abnormal: np.ndarray) -> float:

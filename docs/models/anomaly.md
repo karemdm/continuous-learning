@@ -229,6 +229,33 @@ VisA `candle` (public, used instead of MVTec AD), 1,100 images, two classes (Nor
 
 Results and problems met: https://github.com/karemdm/continuous-learning/issues/1136. With only 10 normal images PatchCore ranks best (0.911) and AnomalyDINO is close (intervals overlap). The threshold each version sets from its 10 normal images gives very different trade-offs, so the two last columns say more about a first version than the AUROC does: AnomalyDINO finds 69 of 100 defects and flags 9.6 % of normal images, PaDiM and WinCLIP flag under 2 % but find only 15 and 12 defects, EfficientAD finds 54 but flags 27 %. No version reaches Likely: the cards ask for more defect images and more normal ones. WinCLIP ran with its default object name (`object`); naming the object was not tried.
 
+## Defects of position
+
+A defect that is about where a part sits (shifted, tilted, missing or covered) is not abnormal in any patch: every
+patch looks like a patch of a good image. The patch families (`ano-anomalydino`, `ano-musc`, `ano-winclip`) score
+such defects little better than chance, while a global embedding of the whole image separates them. Measured on a
+small set of 16 labelled photos of one object (8 Normal, 8 Defect, defects of that kind), leave-one-out AUROC
+[Measured; n = 8 against 8, so a standard error near 0.1]:
+
+| Method | 224 px | 448 px | 672 px |
+|---|---|---|---|
+| `ano-anomalydino`, DINOv2 ViT-S/14 | 0.67 | 0.78 | 0.86 |
+| `ano-anomalydino`, DINOv2 ViT-B/14 | | 0.95 | |
+| `ano-musc`, DINOv2 ViT-S/14 | 0.39 | 0.33 | 0.42 |
+| `ano-winclip`, zero-shot | 0.47 | | |
+| global embedding (CLS), DINOv2 ViT-S/14, centroids of both classes | 0.75 | 0.84 | |
+| global embedding (CLS), DINOv3 ViT-S/16, centroids of both classes | 0.95 | 1.00 | |
+| global embedding (CLS), DINOv3 ViT-S/16, nearest Normal image only | 0.91 | 0.91 | |
+
+A centre crop before the resize moved the DINOv2 ViT-S/14 global score from 0.84 to 0.92 and did not help the
+other backbones, which are already at 0.98 to 1.0 on the whole frame. `ano-dinomaly` was not measured: it asks for
+10 Normal images and the set has 8.
+
+What the application does about it: the card of an anomaly version carries `levels.separation` (`status`, `auroc`):
+from 3 labelled Normal and 3 labelled defect images on, `overlap` when the AUROC of their scores is under 0.7, and
+the card then says that these defects are not told apart yet and points to the Classification type (Normal and
+Defect as classes), the better start for defects of position.
+
 ## `ano-patchcore`
 
 PatchCore keeps the mid-level features of every Normal image (layers 2 and 3 of a WideResNet-50-2 trained on
