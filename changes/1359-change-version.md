@@ -1,0 +1,1 @@
+- Data and Label: **Change version** in the model line opens a small picker of the versions with their measured score and the current one marked; choosing one runs the same Make current dialog, so an earlier version writes the suggestions again without learning again and no label changes, and the line says when the suggestions come from an earlier version than the latest (#1359).

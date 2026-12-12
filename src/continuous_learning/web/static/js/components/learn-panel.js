@@ -18,6 +18,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { modelNote, panelOptions } from "./train-choice.js";
 import { openDialog } from "../shell/dialog.js";
@@ -291,10 +292,12 @@ function buildElements(s, primary, autoLearn) {
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, s.cancel), s.bar, s.numbers);
   s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
-  s.folded = el("details", { class: "learn-fold", hidden: true }, s.summary, s.line, s.hint);
+  s.folded = el("details", { class: "learn-fold" }, s.summary, s.line, s.hint);
+  s.switcher = createVersionSwitch({ base: s.base, signal: s.signal, families: () => s.families, onChanged: () => changed(s) });
+  s.foldRow = el("div", { class: "learn-fold-row", hidden: true }, s.folded, s.switcher.element);  // Change version (#1359)
   // folded (Label): the model line and the row of the setting leave the page flow for the popover of the header bar
-  s.autoBar = s.fold && s.autoRow ? createAutoLearnBar({ content: [s.folded, s.autoRow.element] }) : null;
-  const parts = [...(s.fold ? (s.autoBar ? [] : [s.folded]) : [s.line, s.hint]), ...(s.autoRow && !s.autoBar ? [s.autoRow.element] : [])];
+  s.autoBar = s.fold && s.autoRow ? createAutoLearnBar({ content: [s.foldRow, s.autoRow.element] }) : null;
+  const parts = [...(s.fold ? (s.autoBar ? [] : [s.foldRow]) : [s.line, s.hint]), ...(s.autoRow && !s.autoBar ? [s.autoRow.element] : [])];
   s.card = el("section", { class: `learn-card${s.fold ? " is-folded" : ""}`, "aria-label": t("ui.learn.card") }, s.working, s.failed, ...parts, s.live);
   s.card.hidden = true;
   s.button.setAttribute("aria-describedby", s.reason.id);
@@ -394,22 +397,6 @@ function paint(s) {
   card.setAttribute("aria-label", t("ui.learn.card"));
   if (running !== null && s.phase) {
     paintPhase(s);
-  }
-}
-
-/**
- * Draw the one line of the fold and open it only while there is something to act on.
- * @param {Object} s - the state of the panel.
- * @param {Object|null} shown - the model card the line describes.
- * @param {boolean} fresh - true when examples came after the newest version (learning again changes something).
- */
-function paintFold(s, shown, fresh) {
-  s.folded.hidden = !shown || (s.line.hidden && s.hint.hidden);
-  s.summary.querySelector(".learn-summary-text").textContent = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
-  s.summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
-  if (fresh !== s.acting) {
-    s.folded.open = fresh && s.openFold;
-    s.acting = fresh;
   }
 }
 
@@ -568,6 +555,16 @@ function openVersion(s, number) {
   }
   writeSetting(`models_tab_${s.projectId}`, "versions");
   window.location.hash = `#/p/${s.projectId}/models`;
+}
+
+/**
+ * Read the models again after Change version made another version current, and let the screen read the suggestions.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the panel shows the new current version.
+ */
+async function changed(s) {
+  await refresh(s);
+  s.onLearned(null);
 }
 
 /**

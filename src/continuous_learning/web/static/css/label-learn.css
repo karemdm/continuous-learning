@@ -31,6 +31,16 @@
 .learn-card.is-folded { padding-block: 0; }
 .learn-fold { display: grid; gap: var(--space-2); }
 .learn-fold[hidden] { display: none; }
+/* the model line and Change version (#1359): the button stays at the end of the first line when the fold opens */
+.learn-fold-row { display: flex; align-items: flex-start; gap: var(--space-2) var(--space-3); }
+.learn-fold-row[hidden] { display: none; }
+.learn-fold-row > .learn-fold { flex: 1 1 auto; min-inline-size: 0; }
+.learn-fold-row > .learn-switch { flex: none; margin-block-start: calc((var(--control-md) - var(--control-sm)) / 2); }
+.learn-fold-row > .learn-switch[hidden] { display: none; }
+.version-choices { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.version-choice { inline-size: 100%; block-size: auto; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding-block: var(--space-2); text-align: start; white-space: normal; }
+.version-choice-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.version-choice:disabled { opacity: 1; cursor: default; border-color: var(--brand); }
 .learn-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-block-size: var(--control-md); cursor: pointer; font-size: var(--text-base); }
 .learn-summary-more { color: var(--brand); text-decoration: underline; }
 .learn-fold[open] > .learn-line, .learn-fold[open] > .learn-hint { margin-block-end: var(--space-2); }
