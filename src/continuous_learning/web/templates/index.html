@@ -337,12 +337,15 @@
 
       {#- centre: what the image is, then the tool rail and the image, then previous / next / zoom / undo -#}
       <section class="label-stage" aria-labelledby="label-name">
-        <div class="label-stage-head">
-          <h2 class="label-name" id="label-name"></h2>
-          <p class="muted label-meta"><span id="label-position"></span><span id="label-sep" hidden> · </span><span id="label-dimensions"></span><span id="label-next-ready" class="label-next-ready" role="status" hidden></span></p>
-          <p class="label-save" id="label-save" role="status" data-state="saved"></p>
+        {#- the name line and the state strip share one row when the stage is wide enough (#1358) -#}
+        <div class="label-stage-top">
+          <div class="label-stage-head">
+            <h2 class="label-name" id="label-name"></h2>
+            <p class="muted label-meta"><span id="label-position"></span><span id="label-sep" hidden> · </span><span id="label-dimensions"></span><span id="label-next-ready" class="label-next-ready" role="status" hidden></span></p>
+            <p class="label-save" id="label-save" role="status" data-state="saved"></p>
+          </div>
+          <div class="label-current" id="label-current" aria-live="polite"></div>
         </div>
-        <div class="label-current" id="label-current" aria-live="polite"></div>
         <p class="label-note" id="label-note" role="status" hidden></p>
         <div class="label-work" id="label-work">
           <div class="label-rail" id="label-rail"></div>

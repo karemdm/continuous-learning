@@ -42,7 +42,7 @@
 
 /* ---------- the header strip: title, project and the progress in one line ---------- */
 
-.label-head { flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 40px; margin-block-end: var(--space-2); }
+.label-head { flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-block-size: var(--control-md); margin-block-end: var(--space-2); }  /* as tall as its controls (#1358) */
 .label-head .area-title { flex: none; font-size: var(--text-xl); line-height: 1.4; }  /* the same 20/28 title as every screen; the breadcrumb names the project */
 /* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
 .label-scope-host[hidden] { display: none; }
@@ -55,8 +55,9 @@
 .label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; } .label-head:has(.label-scope-host:not([hidden])) .label-progress { flex-basis: 18rem; } }
 /* the strip wraps to a second row (at any width) before the progress text meets the job picker or the Learn button:
-   the progress keeps room for its sentence on one line instead of shrinking under it (#1360) */
-.label-progress { flex: 1 1 16rem; min-inline-size: min-content; }
+   the progress keeps room for its sentence on one line instead of shrinking under it (#1360); the room is the one of
+   its sentence, not a fixed 16 rem, so the strip is one row at 1440 px in pt and en (#1358) */
+.label-progress { flex: 1 1 auto; min-inline-size: min-content; }
 /* the sentence stays on one line; the bar goes under it when the strip is narrow */
 .label-progress .progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0; border: 0; background: none; }
 .label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
@@ -178,6 +179,18 @@
 /* ---------- the stage: name, current label, tool rail + image, tools ---------- */
 
 .label-stage-head { display: flex; align-items: baseline; gap: var(--space-3); min-inline-size: 0; }
+/* the name line and the state strip: two rows, one row on a stage of 1000 px and more (#1358). A phone keeps its
+   grid of the stage (the wrapper is not a box there) */
+.label-stage-top { display: contents; }
+@media (min-width: 768px) {
+  .label-stage-top { container: stage-top / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: inherit; min-inline-size: 0; }
+  .label-stage-top > * { flex: 1 1 100%; }
+}
+@container stage-top (min-width: 1000px) {
+  .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
+  .label-stage-top > .label-current { flex: 1 1 0; }
+  .label-stage-top > :not(.label-stage-head):not(.label-current) { order: 1; }  /* a strip of the held images goes under the row */
+}
 .label-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); line-height: 1.25; }
 .label-meta { flex: 1 1 0; min-inline-size: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
 .label-save { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; font-weight: var(--weight-medium); color: var(--muted); }

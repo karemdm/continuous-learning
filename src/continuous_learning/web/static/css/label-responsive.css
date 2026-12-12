@@ -21,8 +21,11 @@
 @media (min-width: 1100px) {
   /* the side panels take the height of the stage, not of their lists (which scroll inside them) */
   .label-queue, .label-classes { contain: size; }
+  /* the rows around the picture are 6 px apart: with the floor of the picture, a segmentation image with suggestions to
+     review fits a 1440 x 900 window (#1358) */
+  .label-stage { gap: var(--space-1_5); }
 }
-body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-3); }
+body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 
 /* ---------- narrower screens ---------- */
 
@@ -54,6 +57,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
+/* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row (#1358): the first and last
+   image buttons give way, Home and End and the number box still reach them */
+@media (min-width: 768px) {
+  @container (max-width: 699px) {
+    .label-toolbar #label-first, .label-toolbar #label-last { display: none; }
+  }
+}
 
 /* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
 @media (max-width: 767px) {
@@ -81,7 +91,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
      state), the state strip, the image beside its tool rail (nothing floats over the photo), the answers, the
      tools and the bar of the review */
   .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 46dvh auto auto auto; row-gap: 0; }
-  .label-stage > * { grid-column: 1; }
+  .label-stage > *, .label-stage-top > * { grid-column: 1; }  /* the name line and the state strip are cells of the grid too */
   /* the stage of shapes is tall (the image, the option strip and the bar of actions): sticky it would cover the tabs
      under it, so it scrolls away with the page and the Classes, Shapes and Info tabs stay in reach */
   .label-stage:has(> .poly-options) { position: static; }

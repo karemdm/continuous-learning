@@ -220,14 +220,16 @@
 /* "Show everything" is a switch: lit like the selected segment while it is on */
 .review-everything[aria-pressed="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
 /* the menu Order of To label and Suggestions to review, and the line that explains "Most useful first" */
-.review-order { display: inline-flex; align-items: center; gap: var(--space-1_5); }
+.review-order { position: relative; display: inline-flex; align-items: center; gap: var(--space-1_5); }
 .review-order[hidden], .review-order-help[hidden] { display: none; }
 .review-order-label { color: var(--text-2); font-size: var(--text-sm); }
 .review-order-select { min-block-size: var(--control-row); inline-size: auto; }
-.review-order-help { max-inline-size: 72ch; font-size: var(--text-sm); }
+/* the explanation of the orders floats under the "?" (#1358): it never pushes the image down */
+.review-order-help { inset-inline: 0 auto; inline-size: max-content; max-inline-size: min(36rem, 92vw); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
 .review-order-help p { margin: 0 0 var(--space-1); }
 .review-order-help p:last-child { margin: 0; }
 .review-order-info { flex: none; }
+.review-order-info.is-marked { color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }  /* the popover says the order is not ready yet */
 /* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */
 .queue-reason {
   position: absolute;
@@ -302,7 +304,7 @@
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
-  .label-stage > .label-current:has(.answer-buttons) { grid-row: 5; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
+  .label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .current-how { display: none; }
   .label-current:has(.answer-buttons) { flex-wrap: wrap; justify-content: center; }  /* the chip says what Accept accepts: it sits above the three answers */
   .label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }
