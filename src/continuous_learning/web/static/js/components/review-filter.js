@@ -3,7 +3,7 @@
  * the images in scope, **To label | Suggestions to review | Labeled**, each with its count; under "Suggestions to
  * review" a row of level chips with counts (All, Likely, Uncertain, Don't know; icon and word, never a number
  * beside a level word), the toggle "Include images kept to measure (N)" when some are held back, and the line that
- * names the model the suggestions come from. "Show everything" leaves the segments and is a switch: pressed again it returns to the segment the person came from.
+ * names the model the suggestions come from. "Show everything" leaves the segments, and so does the segment on screen pressed again.
  *
  * The line of the model ("From model m3 (current)") has a fixed height and is drawn in every segment once a model
  * exists. When a newer version writes other suggestions, the same line changes in place to "Updated by m4. Show the
@@ -97,8 +97,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
 /**
  * Make the state of the filter.
  * @param {Object} options - the options of `createReviewFilter`.
- * @returns {Object} the state: `state` is the `ReviewState`; `beforeEverything` the segment (with its level and state)
- *   the person was on before "Show everything" (the button goes back to it); `orderReady` false when the list asked
+ * @returns {Object} the state: `state` is the `ReviewState`; `orderReady` false when the list asked
  *   for the most useful order and the version shown kept none (null: not known); `newer` the newer version that wrote
  *   other suggestions (the line offers Show), or null; `showState` "idle", "showing" (Show pressed, the list is
  *   loading) or "failed"; `justShown` the version just shown with Show (the line says so to a screen reader once);
@@ -108,7 +107,6 @@ function createState(options) {
   return {
     ...options,
     state: { segment: "to_label", level: null, includeReference: false, status: null, order: "default" },
-    beforeEverything: { segment: "to_label", level: null, status: null },
     orderReady: null,
     counts: null,
     model: null,
@@ -141,7 +139,7 @@ function buildElements(s) {
   s.includeHelp = el("span", { class: "muted review-include-help sr-only" });
   s.includeRow = el("label", { class: "check review-include" }, s.include, s.includeText, s.includeHelp);
   s.source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => toggleEverything(s) }) : null;
+  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => s.onEverything() }) : null;
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   s.orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(s, s.orderSelect.value) });
   s.orderLabel = el("label", { class: "review-order-label", for: "review-order" });
@@ -175,19 +173,6 @@ function change(s, next) {
 function setState(s, next) {
   s.state = { ...s.state, ...next };
   paint(s);
-}
-
-/**
- * "Show everything" is a switch: pressed again, it goes back to the segment the person came from.
- * @param {Object} s - the state of the filter.
- */
-function toggleEverything(s) {
-  if (s.state.segment === null) {
-    change(s, { ...s.beforeEverything });
-    return;
-  }
-  s.beforeEverything = { segment: s.state.segment, level: s.state.level, status: s.state.status };
-  s.onEverything();
 }
 
 /**
@@ -284,7 +269,7 @@ function segmentButton(s, segment) {
       "aria-describedby": disabled ? "review-learn-first" : null,
       title: disabled ? null : segment === "labeled" ? s.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image") : null,
       "data-segment": segment,
-      onclick: () => (disabled ? null : change(s, { segment, level: segment === "review" ? s.state.level : null, status: null })),
+      onclick: () => pickSegment(s, segment, chosen, disabled),
     },
     el(
       "span",
@@ -294,6 +279,24 @@ function segmentButton(s, segment) {
     ),
     el("span", { class: "review-count", text: value === null ? "" : formatNumber(value) }),
   );
+}
+
+/**
+ * Take a click on a segment: the one on screen pressed again shows everything (when the page offers it).
+ * @param {Object} s - the state of the filter.
+ * @param {string} segment - the segment clicked.
+ * @param {boolean} chosen - true when it is the segment on screen.
+ * @param {boolean} disabled - true when it is off (it only says why).
+ */
+function pickSegment(s, segment, chosen, disabled) {
+  if (disabled) {
+    return;
+  }
+  if (chosen && s.onEverything) {
+    s.onEverything();
+    return;
+  }
+  change(s, { segment, level: segment === "review" ? s.state.level : null, status: null });
 }
 
 /**

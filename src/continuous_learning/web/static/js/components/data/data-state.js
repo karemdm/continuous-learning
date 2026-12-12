@@ -5,7 +5,7 @@
  * @module components/data/data-state
  */
 
-import { ALL, classIdsFromRoute, keepClassesInRoute, takeRequestedFilter } from "../../shell/image-filter.js";
+import { ALL, classIdsFromRoute, keepClassesInRoute, keepSegmentInRoute, segmentFromRoute, takeRequestedFilter } from "../../shell/image-filter.js";
 import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
 import { idsFromRoute, idsQuery } from "../ids-chip.js";
@@ -55,8 +55,11 @@ export function createState({ root, project, signal }) {
   const importAsked = takeFlag("import", "labeled");
   const reserveAsked = takeFlag("reserve", "1");
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
-  const fromRoute = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
+  const segment = segmentFromRoute(window.location.hash);  // `?segment=review`: Back to a segment, or a reload
+  const fromClasses = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
+  const fromRoute = segment === null ? fromClasses : { kind: segment, classIds: routed, level: null, includeReference: false };
   const filter = asked !== null && (FILTER_SEGMENTS.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
+  keepSegmentInRoute(filter, false);
   keepClassesInRoute(filter, classes);
   return {
     root,
