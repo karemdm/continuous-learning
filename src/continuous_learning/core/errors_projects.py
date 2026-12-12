@@ -140,6 +140,13 @@ class TypeHasLabels(AppError):
         super().__init__("type_has_labels", {"type": annotation_type, "count": count})
 
 
+class TypeNotEmpty(AppError):
+    """The annotation type has labels, suggestions or model versions, so it cannot change to another type."""
+
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("type_not_empty", {"type": annotation_type})
+
+
 class NameEmpty(AppError):
     """A name is empty after trimming."""
 

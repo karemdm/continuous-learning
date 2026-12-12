@@ -98,6 +98,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "type_exists": HTTPStatus.CONFLICT,
     "type_last": HTTPStatus.CONFLICT,
     "type_has_labels": HTTPStatus.CONFLICT,
+    "type_not_empty": HTTPStatus.CONFLICT,
     "write_failed": HTTPStatus.SERVICE_UNAVAILABLE,
     "disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
     "family_not_found": HTTPStatus.NOT_FOUND,

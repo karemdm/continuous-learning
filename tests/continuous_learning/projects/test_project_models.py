@@ -12,6 +12,7 @@ from continuous_learning.core.errors_projects import (
     NameTaken,
     NameTooLong,
     ProjectBusy,
+    TypeExists,
     TypeNotAvailable,
     TypeNotFound,
     TypeRequired,
@@ -23,7 +24,9 @@ from continuous_learning.projects.project_models import (
     DESCRIPTION_MAX,
     KNOWN_TYPES,
     NAME_MAX,
+    Project,
     ProjectClass,
+    changed_type,
     clean_name,
     name_key,
     require_type,
@@ -137,3 +140,35 @@ def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects, with_d
     assert last.value.code == "type_last"
     with pytest.raises(TypeNotFound):
         require_type(projects.get(project.id), "detection")
+
+
+def typed(types, *classes, next_class=10):
+    """A project with some types and classes, as ``project.json`` holds them."""
+    return Project("p0001", "A", "", tuple(types), "t", "t", tuple(classes), next_class)
+
+
+def test_a_changed_type_keeps_its_place_and_its_classes():
+    crack = ProjectClass("c001", "Crack", "#ff0000", "classification")
+    other = ProjectClass("c002", "Box", "#00ff00", "detection")
+    before = typed(["classification", "detection"], crack, other)
+    project = changed_type("classification", "segmentation", before)
+    assert project.types == ("segmentation", "detection")
+    assert project.classes == (other, replace(crack, annotation_type="segmentation"))
+    with pytest.raises(TypeExists):
+        changed_type("segmentation", "detection", project)
+    with pytest.raises(TypeNotFound):
+        changed_type("anomaly", "classification", project)
+
+
+def test_the_anomaly_type_gets_its_normal_first_and_leaves_it_behind():
+    fine = ProjectClass("c001", "normal", "#ff0000", "classification")
+    crack = ProjectClass("c002", "Crack", "#00ff00", "classification")
+    anomaly = changed_type("classification", "anomaly", typed(["classification"], crack, fine))
+    assert [(item.name, item.reserved) for item in anomaly.classes] == [("Normal", True), ("Crack", False)]
+    seeded = changed_type("classification", "anomaly", typed(["classification"]), "Defeito")
+    assert [item.name for item in seeded.classes] == ["Normal", "Defeito"]
+    added = changed_type("classification", "anomaly", typed(["classification"], crack))
+    assert [(item.id, item.name) for item in added.classes] == [("c010", "Normal"), ("c002", "Crack")]
+    assert added.next_class == 11
+    back = changed_type("anomaly", "classification", added)
+    assert [item.name for item in back.classes] == ["Crack"]  # Normal is the anomaly type's own class

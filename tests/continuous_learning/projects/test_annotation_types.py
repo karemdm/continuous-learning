@@ -5,6 +5,7 @@ from continuous_learning.core.errors_projects import (
     ProjectBusy,
     TypeExists,
     TypeHasLabels,
+    TypeNotEmpty,
     TypeNotFound,
 )
 from continuous_learning.core.storage import write_json
@@ -131,3 +132,29 @@ def test_remove_checks_the_type_and_the_jobs_before_counting(store, projects, wi
     projects.mark_busy(pid, "import")
     with pytest.raises(ProjectBusy):
         store.remove(pid, "detection")
+
+
+def test_change_puts_the_new_type_in_place_with_the_same_classes(store, projects, classes, with_detection):
+    pid = projects.create("A").id
+    crack = classes.add(pid, "Crack")
+    assert store.info(pid, "classification").changeable is True
+    moved = store.change(pid, "classification", "detection")
+    assert (moved.id, [item.id for item in moved.classes]) == ("detection", [crack.id])
+    assert projects.get(pid).types == ("detection",)
+
+
+def test_change_is_refused_while_the_type_holds_work(projects, labels, classes, with_detection):
+    pid = projects.create("A").id
+    learned = AnnotationTypes(projects, labels, lambda project_id, annotation_type: 1)
+    assert learned.info(pid, "classification").changeable is False
+    with pytest.raises(TypeNotEmpty):
+        learned.change(pid, "classification", "detection")
+    free = AnnotationTypes(projects, labels)
+    crack = classes.add(pid, "Crack")
+    labels.bulk_set(pid, fake_images(projects, pid, 1), crack.id)
+    with pytest.raises(TypeNotEmpty) as caught:
+        free.change(pid, "classification", "detection")
+    assert caught.value.params == {"type": "classification"}
+    projects.mark_busy(pid, "import")
+    with pytest.raises(ProjectBusy):
+        free.change(pid, "classification", "detection")

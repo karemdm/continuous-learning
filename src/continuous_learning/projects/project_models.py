@@ -346,6 +346,59 @@ def seeded(project: Project, annotation_type: str, defect_name: str = DEFECT_NAM
     return replace(project, classes=(*project.classes, *added), next_class=first + len(added))
 
 
+def moved_classes(classes: Sequence[ProjectClass], annotation_type: str) -> tuple[ProjectClass, ...]:
+    """Give classes to another annotation type, in the same order.
+
+    The reserved Normal of an anomaly type is the application's, not the person's: it stays behind. A class
+    named Normal (any case) that arrives in the anomaly type becomes its reserved Normal and goes first.
+
+    Args:
+        classes: the classes of the annotation type that changes.
+        annotation_type: the new annotation type id.
+
+    Returns:
+        The classes with the new annotation type.
+    """
+    kept = [replace(item, annotation_type=annotation_type) for item in classes if not item.reserved]
+    if annotation_type != ANOMALY:
+        return tuple(kept)
+    key = name_key(NORMAL_NAME)
+    normal = [replace(item, name=NORMAL_NAME) for item in kept if name_key(item.name) == key]
+    return (*normal, *(item for item in kept if name_key(item.name) != key))
+
+
+def changed_type(old: str, new: str, project: Project, defect_name: str = DEFECT_NAME) -> Project:
+    """Put an annotation type in the place of another one, with the same classes.
+
+    Args:
+        old: the annotation type the project has.
+        new: the annotation type that takes its place (in the same position of the display order).
+        project: the current project.
+        defect_name: the name of the first defect class when the anomaly type arrives with no class.
+
+    Returns:
+        The project with the new annotation type. The anomaly type gets its reserved Normal first when no
+        class is called Normal, and Normal and a defect class when there was no class at all.
+
+    Raises:
+        TypeNotFound: if the project does not have ``old``.
+        TypeExists: if the project already has ``new``.
+    """
+    require_type(project, old)
+    if new in project.types:
+        raise TypeExists(new)
+    moved = moved_classes(project.classes_of(old), new)
+    others = tuple(item for item in project.classes if item.annotation_type != old)
+    types = tuple(new if item == old else item for item in project.types)
+    if new == ANOMALY and not moved:
+        return seeded(replace(project, types=types, classes=others), ANOMALY, defect_name)
+    first = project.next_class
+    if new == ANOMALY and not moved[0].reserved:
+        normal = ProjectClass(f"c{first:03d}", NORMAL_NAME, NORMAL_COLOR, ANOMALY)
+        return replace(project, types=types, classes=(*others, normal, *moved), next_class=first + 1)
+    return replace(project, types=types, classes=(*others, *moved))
+
+
 def class_json(item: ProjectClass) -> JsonObject:
     """Turn a class into its JSON shape.
 
