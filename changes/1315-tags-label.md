@@ -1,0 +1,1 @@
+- Label filters its queue by tags together with the state and the class, and its Info tab adds, removes and renames the tags of the image; in Portuguese a tag is now called "tag" (#1315).

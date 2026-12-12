@@ -39,7 +39,7 @@ const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layer
  * @param {Function} options.onSelect - called with `(index, image)` when an image becomes the current one.
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed, orderReady}` when the list
  *   changes (`orderReady`: the `order.ready` of the list in the most useful order, else null).
- * @param {Object<string, string>} [options.scope] - extra query parameters for the images list (default none).
+ * @param {Object<string, string|string[]>} [options.scope] - extra query parameters for the images list (default none).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
@@ -280,7 +280,8 @@ async function readPage(s) {
   notify(s);
   const mine = s.generation;
   try {
-    const extra = new URLSearchParams(s.scope).toString();
+    // a list (the tags) becomes one parameter per value
+    const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
     const path = `/api/projects/${s.projectId}/images?offset=${s.items.length}&limit=${PAGE_SIZE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
     const data = await api(path, { quiet: true });
     if (mine !== s.generation || s.signal.aborted) {
@@ -536,7 +537,7 @@ async function reload(s, next, keep) {
 /**
  * Narrow the queue to a part of the project and start again.
  * @param {Object} s - the state of the queue.
- * @param {Object<string, string>} next - extra query parameters of the images list.
+ * @param {Object<string, string|string[]>} next - extra query parameters of the images list (a list gives one parameter per value).
  * @returns {Promise<boolean>} resolves when the first page is shown (or failed).
  */
 function setScope(s, next) {

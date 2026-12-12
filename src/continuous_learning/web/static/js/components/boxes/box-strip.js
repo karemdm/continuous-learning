@@ -72,6 +72,7 @@ export function paintStrip(s) {
     return;
   }
   s.info.update({
+    image,
     name: image.name,
     size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
     position: t("ui.label.position", { index: formatNumber(s.queue.index() + 1), total: formatNumber(s.queue.state().total) }),

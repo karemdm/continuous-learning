@@ -359,7 +359,7 @@ def test_every_control_of_a_grid_toolbar_row_shares_one_height_token():
     ):
         assert rule in data, rule
     # the Classes page form shares the class name: its margins moved the "+ Class" button off the row centre
-    assert ".class-filter .class-add { flex: none; margin: 0; }" in read_static("css", "label-panel.css")
+    assert ".class-filter .class-add { flex: none; margin: 0;" in read_static("css", "label-panel.css")
 
 
 def test_the_chosen_grid_segment_keeps_the_weight_of_the_others():
@@ -840,7 +840,7 @@ def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds
 
 def test_the_queue_can_be_scoped_by_extra_query_parameters():
     script = read_static("js", "components", "label-queue.js")
-    assert "setScope" in script and "URLSearchParams(s.scope)" in script
+    assert "setScope" in script and "[value].flat().map((one) => [key, one])" in script
 
 
 def test_static_files_are_checked_again_before_reuse(client):
@@ -6579,6 +6579,59 @@ def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
     lightbox = read_static("js", "components", "lightbox.js")
     assert "extra?.element" in lightbox and "extra?.show(image)" in lightbox
     assert 'event.target.closest("input, textarea")' in lightbox
+
+
+@needs_node
+def test_the_label_queue_filters_by_tags_and_a_tag_change_reaches_its_images():
+    # issue #1315: the Label queue filters by tags with the state and the class, and the Info tab edits them
+    expression = """await (async () => {
+        const images = [{id: "a", tags: ["night"]}, {id: "b"}];
+        const scopes = [];
+        let counted = 0;
+        const s = {queue: {setScope: async (scope) => scopes.push(scope), itemAt: (index) => images[index]},
+            tagFilter: {reload: () => { counted += 1; }}};
+        await filterByTags(s, {type: "detection", task: "t1"}, {names: ["night", "dim"], mode: "all"});
+        onTagChange(s, {kind: "rename", name: "night", to: "noite"});
+        onTagChange(s, {kind: "add", ids: ["b"], name: "lote 1"});
+        return [scopes, s.tags, images.map((image) => image.tags ?? []), counted];
+    })()"""
+    assert node_json(("components", "label-tags.js"), "filterByTags, onTagChange", expression) == [
+        [{"type": "detection", "task": "t1", "tag": ["night", "dim"], "tag_mode": "all"}],
+        {"names": ["night", "dim"], "mode": "all"},
+        [["noite"], ["lote 1"]],
+        2,
+    ]
+
+
+def test_both_label_screens_draw_the_tag_filter_after_the_class_filter_and_the_tags_in_info():
+    bar = read_static("js", "components", "filter-bar.js")
+    assert "s.classFilter.element, ...(s.after ? [s.after] : []), ...levelChips(s));" in bar
+    for screen in (("label", "label-init.js"), ("boxes", "box-build.js")):
+        code = read_static("js", "components", *screen)
+        assert "after: queueTagFilter(s, s.queueScope)," in code
+        assert "tags: labelTagSection(s) });" in code
+    for paint in (("label", "label-paint.js"), ("boxes", "box-strip.js")):
+        assert "    image,\n" in read_static("js", "components", *paint).replace("\r\n", "\n")
+    info = read_static("js", "components", "label-info.js")
+    assert "s.list, tags?.element ?? null, s.rejectedBlock" in info
+    assert "if (s.tags && image?.id !== s.tagged) {" in info
+    queue = read_static("js", "components", "label-queue.js")
+    assert "[value].flat().map((one) => [key, one])" in queue
+    assert ".label-tags[hidden] { display: none; }" in read_static("css", "tags.css")
+
+
+def test_the_tag_filter_shares_the_line_of_the_class_filter_and_add_class_is_centred():
+    css = read_label_css()
+    assert ".label-queue .class-filter { flex: 1 1 0; min-inline-size: 0; }" in css
+    centred = ".class-add { flex: none; margin: 0; align-items: center; justify-content: center; }"
+    assert centred in css
+
+
+def test_the_portuguese_texts_call_a_tag_a_tag():
+    words = texts("pt")
+    tagged = {key: text for key, text in words.items() if key.startswith(("ui.tags.", "error.tag"))}
+    assert tagged and not [key for key, text in tagged.items() if "etiqueta" in text.lower()]
+    assert words["ui.tags.title"] == "Tags"
 
 
 @needs_node

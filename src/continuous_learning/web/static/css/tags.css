@@ -89,3 +89,7 @@
   .lightbox-tags { flex-basis: 100%; }
   .lightbox-tags .tag-add { flex-direction: column; align-items: stretch; }
 }
+
+/* The tags of the image on screen in the Info tab of Label. */
+.label-tags { margin-block-start: var(--space-4); }
+.label-tags[hidden] { display: none; }

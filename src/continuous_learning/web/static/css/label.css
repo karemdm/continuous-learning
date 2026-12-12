@@ -92,7 +92,7 @@
 .label-queue-count { margin: 0; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
 .label-queue .filter-bar { gap: var(--space-1); flex-wrap: wrap; }
 .label-queue .show-select { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); font-size: var(--text-base); }
-.label-queue .class-filter { flex: 1 1 100%; }
+.label-queue .class-filter { flex: 1 1 0; min-inline-size: 0; }  /* the Tags chip shares its line: one row less under the sticky image on phone */
 .queue-item.is-stale { opacity: 0.45; }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-base); }
 .label-queue .panel-title { font-size: var(--text-md); }

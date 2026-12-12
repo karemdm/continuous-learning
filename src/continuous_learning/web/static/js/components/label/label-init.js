@@ -30,6 +30,7 @@ import { createLabelQueue } from "../label-queue.js";
 import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { createLabelSession } from "../label-session.js";
 import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
+import { labelTagSection, queueTagFilter } from "../label-tags.js";
 import { createLabelTabs } from "../label-tabs.js";
 import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
@@ -178,6 +179,7 @@ export function buildFilters(s) {
     type: s.project.type,
     classes: s.classes,
     kinds: false,
+    after: queueTagFilter(s, s.queueScope),
     onChange: (...args) => buildFiltersOnChange(s, ...args),
   });
   s.filters.set(s.filter);
@@ -328,7 +330,7 @@ export function buildQueue(s) {
  */
 export function buildPanels(s) {
   paintLegend(s);
-  s.info = createLabelInfo({ onForget: (...args) => forget(s, ...args) });
+  s.info = createLabelInfo({ onForget: (...args) => forget(s, ...args), tags: labelTagSection(s) });
   s.suggestions = createSuggestions({ projectId: s.project.id, type: s.project.type });
   s.outline = createSuggestionOutline(s.canvas.element);
   /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */

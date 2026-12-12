@@ -422,9 +422,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 - **Lightbox** (a modal dialog named by the file name, described by the line under it): the original (the thumbnail shows first), name, "7 of 150", dimensions, what the image is (its class, Kept to measure, the suggestion, or the state of its boxes) and size, previous and next
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
   returns to that image in the grid.
-- **Tags** (pt *etiquetas*): free words a person puts on images to find them again ("bad lighting", "supplier B"),
+- **Tags** (pt *tags*, feminine: *a tag*): free words a person puts on images to find them again ("bad lighting", "supplier B"),
   per project, up to 40 characters, case-insensitive, never coloured. They only help to find images: the model, its
-  measures, the counts and the queues never read them. A tile with tags shows one compact neutral chip in its top
+  measures and the counts never read them. A tile with tags shows one compact neutral chip in its top
   right corner (a tag icon, the first tag and "+2" for the others; S keeps the icon and the count; the full list is
   the tooltip); the "New" mark of a fresh import takes that corner while it lasts. **Tags** in the selection bar (next
   to the other actions, icon only on phones) opens a dialog with the tags of the selected images ("3 of 5" when only
@@ -436,6 +436,10 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An
   empty result says no image here has those tags and offers **Clear the tag filter**.
+- **Tags in Label**: the same **Tags** chip after the filters of the queue narrows the queue to the images with
+  those tags (with the state, the class and the task), from its first image. The Info tab shows the tags of the image
+  on screen with the same editor (add, remove, rename). A change is written into the images of the queue already
+  read; an image that no longer matches stays in place, as after a label, so the strip never jumps.
 
 **Overview points to Curation.** When the embeddings show groups of near-copies that hold images taught and images kept to measure (a leak the measure should not have), the Overview shows one line under the next step: "3 groups of near-copies hold images taught and kept to measure: Open Curation". The link opens Data on its Curation tab. The line is hidden while there is no leak or the images are not embedded yet, and it never changes an image.
 

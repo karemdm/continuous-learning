@@ -40,13 +40,14 @@ const KINDS = {
  *   (`review-filter.js`) gives the segments and this bar only adds "By class".
  * @param {boolean} [options.levels=false] - add the chips "Suggested: Likely / Uncertain / Don't know" (the images nobody
  *   labeled whose suggestion has that level); they only make sense once a model has learned (see `setLevels`).
+ * @param {HTMLElement|null} [options.after=null] - drawn after "By class" (the tag filter of the Label queue).
  * @param {Function} options.onChange - called with the new filter `{kind, classIds, level?}` when the person picks one.
  * @returns {Object} the bar: `element`, `set(filter)`, `announce(count)`, `setClasses(classes)`,
  *   `setReferenceCount(count)`, `setLevels(on)` and `refresh()` (texts again).
  */
-export function createFilterBar({ projectId, type = CLASSIFICATION, classes, reference = false, levels = false, states = false, compact = false, kinds = true, onChange }) {
+export function createFilterBar({ projectId, type = CLASSIFICATION, classes, reference = false, levels = false, states = false, compact = false, kinds = true, after = null, onChange }) {
   // referenceCount: how many images are kept to measure (null while unknown): the chip carries it and is not drawn at zero
-  const s = { reference, levels, states, compact, withKinds: kinds, onChange, filter: ALL, referenceCount: null };
+  const s = { reference, levels, states, compact, withKinds: kinds, after, onChange, filter: ALL, referenceCount: null };
   s.element = el("div", { class: "chips filter-bar", role: "group" });
   s.classFilter = createClassFilter({ projectId, type, classes, onChange: (ids) => change(s, withClassIds(s.filter, ids)) });
   paint(s);
@@ -218,5 +219,5 @@ function paint(s) {
   const chips = s.compact ? showSelect(s) : el("div", { class: "segmented" }, ...kinds);
   const shown = s.withKinds ? [chips] : kinds.filter((button) => button.dataset.filter === "reference");  // the segments are elsewhere
   s.classFilter.set(s.filter.classIds ?? []);
-  s.element.replaceChildren(...shown, s.classFilter.element, ...levelChips(s));
+  s.element.replaceChildren(...shown, s.classFilter.element, ...(s.after ? [s.after] : []), ...levelChips(s));
 }
