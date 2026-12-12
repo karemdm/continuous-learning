@@ -1,0 +1,1 @@
+- The Regions panel of Curation no longer shows a stray "null" line, and in pt the Data tab reads "Curadoria".
