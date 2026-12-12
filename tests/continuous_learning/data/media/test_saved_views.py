@@ -1,0 +1,73 @@
+import json
+
+import pytest
+
+from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
+from continuous_learning.core.errors_projects import ProjectNotFound
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.media.saved_views import (
+    NAME_MAX,
+    VIEWS_FILE,
+    View,
+    add_view,
+    list_views,
+    remove_view,
+    rename_view,
+    view_name,
+)
+from continuous_learning.projects.projects import Projects
+
+NIGHT = {"kind": "review", "tags": ["night"]}
+
+
+@pytest.fixture
+def world(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        yield projects, projects.create("P").id
+
+
+def test_a_view_name_is_cleaned_and_checked():
+    assert view_name("  night   review ") == "night review"
+    assert view_name("x" * NAME_MAX) == "x" * NAME_MAX
+    with pytest.raises(ViewNameEmpty):
+        view_name("  ")
+    with pytest.raises(ViewNameTooLong) as long:
+        view_name("x" * (NAME_MAX + 1))
+    assert long.value.params == {"length": NAME_MAX + 1, "max": NAME_MAX}
+
+
+def test_views_are_saved_renamed_and_deleted_in_order(world):
+    projects, project = world
+    assert list_views(projects, project) == []
+    first = add_view(projects, project, " Night ", NIGHT)
+    second = add_view(projects, project, "Roses", {"kind": "class", "class_ids": ["c001"]})
+    assert [first.id, second.id] == ["v001", "v002"]
+    assert rename_view(projects, project, "v001", "NIGHT shift") == View("v001", "NIGHT shift", NIGHT)
+    assert remove_view(projects, project, "v002").name == "Roses"
+    assert add_view(projects, project, "Roses", {}).id == "v003"  # an id is never given twice
+    assert [view.name for view in list_views(projects, project)] == ["NIGHT shift", "Roses"]
+
+
+def test_a_name_taken_or_a_missing_view_is_refused(world):
+    projects, project = world
+    add_view(projects, project, "Night", NIGHT)
+    add_view(projects, project, "Day", {})
+    with pytest.raises(ViewNameTaken):
+        add_view(projects, project, "night", {})
+    with pytest.raises(ViewNameTaken):
+        rename_view(projects, project, "v002", "NIGHT")
+    assert rename_view(projects, project, "v001", "night").name == "night"  # its own name, another case
+    with pytest.raises(ViewNotFound):
+        rename_view(projects, project, "v009", "x")
+    with pytest.raises(ViewNotFound):
+        remove_view(projects, project, "v009")
+    with pytest.raises(ProjectNotFound):
+        list_views(projects, "p9999")
+
+
+def test_a_damaged_file_gives_no_views(world):
+    projects, project = world
+    (projects.path_of(project) / VIEWS_FILE).write_text(json.dumps({"format_version": 1, "views": 3}))
+    assert list_views(projects, project) == []
+    assert add_view(projects, project, "Night", NIGHT).id == "v001"
