@@ -1,0 +1,1 @@
+- Curation: Exclude all but one keeps a taught image when the group has one, then one kept to measure, then an unlabeled one, and the card shows the kept image first (#1391).
