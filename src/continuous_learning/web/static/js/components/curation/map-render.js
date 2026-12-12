@@ -1,0 +1,273 @@
+/**
+ * Drawing the similarity map on its canvas: cluster outlines, the outlines of the saved regions, the points, the
+ * selection, the draft being drawn and the handles of a region being edited. Colours come from the tokens of the
+ * page, read when drawing, so the map follows the theme.
+ * @module components/curation/map-render
+ */
+
+import { t } from "../../shell/i18n.js";
+import { centre, convexHull, toScreen } from "./map-geometry.js";
+
+const DOT = 3.2;
+const RING = 5;
+const HANDLE = 5;
+
+/**
+ * Read one token of the page.
+ * @param {CSSStyleDeclaration} style - the computed style of the page.
+ * @param {string} name - the token, for example `--text`.
+ * @returns {string} its colour (a grey when the page does not define it).
+ */
+function readToken(style, name) {
+  return style.getPropertyValue(name).trim() || "#888888";
+}
+
+/**
+ * Read the colours the map uses from the tokens.
+ * @returns {{text: string, muted: string, border: string, brand: string, surface: string, classes: string[]}} the colours.
+ */
+export function readPalette() {
+  const style = getComputedStyle(document.documentElement);
+  return {
+    text: readToken(style, "--text"),
+    muted: readToken(style, "--text-2"),
+    border: readToken(style, "--border-strong"),
+    brand: readToken(style, "--selected"),
+    surface: readToken(style, "--surface"),
+    classes: Array.from({ length: 12 }, (_, index) => readToken(style, `--class-${index + 1}`)),
+  };
+}
+
+/**
+ * Give a stable index for a text (a task or a group id), to pick a colour from the palette.
+ * @param {string} text - the text.
+ * @returns {number} a non-negative integer.
+ */
+function hashOf(text) {
+  let hash = 0;
+  for (const character of text) {
+    hash = (hash * 31 + character.codePointAt(0)) % 100003;
+  }
+  return hash;
+}
+
+/**
+ * Colour every point by the chosen option.
+ * @param {Object} data - the map answer.
+ * @param {string} mode - `class`, `task`, `role` or `group`.
+ * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the project.
+ * @param {Object} palette - the colours of the tokens.
+ * @returns {{colors: string[], hollow: boolean[], legend: Array<{text: string, color: string}>}} what to draw.
+ */
+export function colorPoints(data, mode, classes, palette) {
+  const legend = new Map();
+  const colors = [];
+  const hollow = [];
+  for (let i = 0; i < data.ids.length; i += 1) {
+    const measure = data.role[i] === "measure";
+    let color = palette.muted;
+    let key = t("ui.curation.map.none");
+    if (mode === "class" && data.label[i]) {
+      const found = classes.find((item) => item.id === data.label[i]);
+      color = found?.color ?? palette.brand;
+      key = found?.name ?? data.label[i];
+    } else if (mode === "task" && data.task[i] !== null) {
+      color = palette.classes[data.task[i] % palette.classes.length];
+      key = t("ui.curation.map.task", { id: data.task[i] });
+    } else if (mode === "role") {
+      color = data.role[i] === "taught" ? palette.brand : palette.muted;
+      key = data.role[i] === "taught" ? t("ui.curation.role.taught") : data.role[i] === "measure" ? t("ui.curation.role.measure") : t("ui.curation.role.unlabeled");
+    } else if (mode === "group" && data.group[i]) {
+      color = palette.classes[hashOf(data.group[i]) % palette.classes.length];
+      key = t("ui.curation.map.copies");
+    }
+    colors.push(color);
+    hollow.push(measure);
+    legend.set(key, color);
+  }
+  return { colors, hollow, legend: [...legend.entries()].map(([text, color]) => ({ text, color })) };
+}
+
+/**
+ * Draw a closed shape on the canvas.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Array<[number, number]>} screen - the corners in canvas pixels.
+ */
+function tracePath(ctx, screen) {
+  ctx.beginPath();
+  screen.forEach(([x, y], index) => (index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+}
+
+/**
+ * Fill and outline the current path with one colour, the fill see-through (any CSS colour works).
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {string} color - the colour.
+ * @param {number} fill - how opaque the fill is, 0 to 1.
+ * @param {number} line - how opaque the outline is, 0 to 1.
+ */
+function paintPath(ctx, color, fill, line) {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = fill;
+  ctx.fill();
+  ctx.globalAlpha = line;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Draw the outline of each cluster with its number.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ * @param {Object} palette - the colours.
+ */
+function drawClusters(ctx, m, palette) {
+  const groups = new Map();
+  m.data.cluster.forEach((number, index) => {
+    if (!groups.has(number)) {
+      groups.set(number, []);
+    }
+    groups.get(number).push([m.data.x[index], m.data.y[index]]);
+  });
+  ctx.lineWidth = 1;
+  ctx.font = "12px sans-serif";
+  for (const [number, points] of groups) {
+    if (points.length < 3) {
+      continue;
+    }
+    const screen = convexHull(points).map(([x, y]) => toScreen(m.view, m.size, x, y));
+    tracePath(ctx, screen);
+    paintPath(ctx, m.focusCluster === number ? palette.brand : palette.muted, 0.12, m.focusCluster === number ? 1 : 0.5);
+    const [cx, cy] = toScreen(m.view, m.size, ...centre(points));
+    ctx.fillStyle = palette.text;
+    ctx.fillText(String(number + 1), cx - 3, cy + 4);
+  }
+}
+
+/**
+ * Give the outline a region draws on the map now: its saved shape when it was drawn on this layout, else the
+ * hull of its images.
+ * @param {Object} region - the region.
+ * @param {Object} m - the map state.
+ * @returns {Array<[number, number]>} the outline in map units (empty when none of its images is on the map).
+ */
+export function outlineOf(region, m) {
+  const shape = region.shape;
+  if (region.fresh && shape.points.length >= 2) {
+    return shape.kind === "box" ? [shape.points[0], [shape.points[1][0], shape.points[0][1]], shape.points[1], [shape.points[0][0], shape.points[1][1]]] : shape.points;
+  }
+  const held = new Set(region.ids);
+  const inside = [];
+  m.data.ids.forEach((id, index) => held.has(id) && inside.push([m.data.x[index], m.data.y[index]]));
+  return convexHull(inside);
+}
+
+/**
+ * Draw the saved regions: a coloured outline, dashed when it is made from the images because the layout changed.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ */
+function drawRegions(ctx, m) {
+  for (const region of m.regions) {
+    if (!m.visibleRegions.has(region.id)) {
+      continue;
+    }
+    const outline = outlineOf(region, m);
+    if (outline.length < 2) {
+      continue;
+    }
+    const screen = outline.map(([x, y]) => toScreen(m.view, m.size, x, y));
+    ctx.lineWidth = m.chosenRegions.has(region.id) ? 3 : 2;
+    ctx.setLineDash(region.fresh ? [] : [6, 4]);
+    tracePath(ctx, screen);
+    paintPath(ctx, region.color, 0.15, 1);
+    ctx.setLineDash([]);
+    ctx.fillStyle = region.color;
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(region.name, screen[0][0] + 4, screen[0][1] - 4);
+  }
+}
+
+/**
+ * Draw the points.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ * @param {{colors: string[], hollow: boolean[]}} paint - the colours.
+ * @param {Object} palette - the tokens.
+ */
+function drawPoints(ctx, m, paint, palette) {
+  for (let i = 0; i < m.data.ids.length; i += 1) {
+    const [x, y] = toScreen(m.view, m.size, m.data.x[i], m.data.y[i]);
+    ctx.beginPath();
+    ctx.arc(x, y, DOT, 0, Math.PI * 2);
+    if (paint.hollow[i]) {
+      ctx.strokeStyle = paint.colors[i];
+      ctx.lineWidth = 1.6;
+      ctx.fillStyle = palette.surface;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = paint.colors[i];
+      ctx.fill();
+    }
+    if (m.selected.has(m.data.ids[i])) {
+      ctx.beginPath();
+      ctx.arc(x, y, RING, 0, Math.PI * 2);
+      ctx.strokeStyle = palette.text;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  }
+}
+
+/**
+ * Draw the draft shape being drawn, and the handles of a region being edited.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ * @param {Object} palette - the tokens.
+ */
+function drawDraft(ctx, m, palette) {
+  const shape = m.draft?.polygon ?? m.editing?.polygon ?? null;
+  if (shape === null || shape.length < 2) {
+    return;
+  }
+  const screen = shape.map(([x, y]) => toScreen(m.view, m.size, x, y));
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  tracePath(ctx, screen);
+  paintPath(ctx, palette.brand, 0.12, 1);
+  ctx.setLineDash([]);
+  if (m.editing) {
+    ctx.fillStyle = palette.surface;
+    for (const [x, y] of screen) {
+      ctx.beginPath();
+      ctx.rect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+}
+
+/**
+ * Draw the whole map.
+ * @param {Object} m - the map state (`canvas`, `size`, `view`, `data`, `selected`, `regions`, `draft`, `editing`...).
+ */
+export function renderMap(m) {
+  const ctx = m.canvas.getContext("2d");
+  const ratio = window.devicePixelRatio || 1;
+  m.canvas.width = Math.round(m.size.width * ratio);
+  m.canvas.height = Math.round(m.size.height * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, m.size.width, m.size.height);
+  if (m.data === null) {
+    return;
+  }
+  const palette = readPalette();
+  const paint = colorPoints(m.data, m.colorBy, m.classes, palette);
+  m.legend = paint.legend;
+  drawClusters(ctx, m, palette);
+  drawRegions(ctx, m);
+  drawPoints(ctx, m, paint, palette);
+  drawDraft(ctx, m, palette);
+}
