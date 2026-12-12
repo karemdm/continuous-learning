@@ -1,7 +1,8 @@
 /**
  * The pointer tools of the map: click (a point or a cluster), box, lasso, pan, the wheel to zoom, a double click to
- * come back, and the handles of a region being reshaped. The tools only report what the person did through the
- * hooks of the map (`onPick`, `onDraft`, `onHover`, `onEdit`); the map decides what it means.
+ * come back, and the handles of a region being reshaped. The cursor is a crosshair for every tool and the hover
+ * tip keeps away from it. The tools only report what the person did through the hooks of the map (`onPick`,
+ * `onDraft`, `onHover`, `onEdit`); the map decides what it means.
  * @module components/curation/map-tools
  */
 
@@ -12,6 +13,7 @@ const DRAG_PX = 4;  // a gesture shorter than this is a click
 const LASSO_MIN = 3;  // a lasso with fewer points than this is a click
 const WHEEL_STEP = 1.15;
 const HANDLE_PX = 9;
+const TIP_GAP = 16;  // the hover tip keeps this far from the pointer, so it never covers the crosshair
 
 /**
  * Give the position of a pointer event on the canvas.
@@ -97,6 +99,36 @@ function handleAt(m, px, py) {
     const [sx, sy] = toScreen(m.view, m.size, x, y);
     return Math.abs(sx - px) <= HANDLE_PX && Math.abs(sy - py) <= HANDLE_PX;
   });
+}
+
+/**
+ * Place the hover tip 16 px from the pointer, on the side away from the nearest edge of the map, so it never sits
+ * under the crosshair.
+ * @param {number} px - canvas x of the pointer.
+ * @param {number} py - canvas y of the pointer.
+ * @param {{width: number, height: number}} size - the size of the map.
+ * @param {{width: number, height: number}} tip - the size of the tip.
+ * @returns {[number, number]} the start (left) and top of the tip, in canvas pixels.
+ */
+export function tipPlace(px, py, size, tip) {
+  const x = px > size.width / 2 ? px - TIP_GAP - tip.width : px + TIP_GAP;
+  const y = py > size.height / 2 ? py - TIP_GAP - tip.height : py + TIP_GAP;
+  return [Math.max(0, Math.min(x, size.width - tip.width)), Math.max(0, Math.min(y, size.height - tip.height))];
+}
+
+/**
+ * Note the handle under the pointer while a region is being edited: the map draws it larger with a ring, so the
+ * cursor stays a crosshair.
+ * @param {Object} m - the map state.
+ * @param {number} px - canvas x.
+ * @param {number} py - canvas y.
+ */
+function hoverHandle(m, px, py) {
+  const handle = m.editing ? handleAt(m, px, py) : -1;
+  if (handle !== m.handleHover) {
+    m.handleHover = handle;
+    m.hooks.repaint();
+  }
 }
 
 /**
@@ -202,6 +234,7 @@ export function wireTools(m, canvas, signal) {
     if (m.gesture) {
       moveGesture(m, m.gesture, px, py);
     } else if (m.data !== null) {
+      hoverHandle(m, px, py);
       m.hooks.onHover(nearestPoint(m, px, py), px, py);
     }
   }, options);

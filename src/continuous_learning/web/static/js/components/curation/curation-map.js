@@ -18,7 +18,7 @@ import { waitForJob } from "./curation-jobs.js";
 import { installUmap, readMap, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
-import { wireTools } from "./map-tools.js";
+import { tipPlace, wireTools } from "./map-tools.js";
 
 const TOOLS = [
   { id: "click", icon: "pointer" },
@@ -27,6 +27,7 @@ const TOOLS = [
   { id: "pan", icon: "hand" },
 ];
 const COLOR_MODES = ["class", "task", "role", "group"];
+const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
 
 /**
  * Give the label of a tool.
@@ -78,7 +79,7 @@ export function createMapSection(options) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", colorBy: "class", selected: new Set(), draft: null, editing: null, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
+  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", colorBy: "class", selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
   m.classes = options.classes;
   m.hooks = {
     repaint: () => repaint(m),
@@ -380,25 +381,27 @@ function pick(m, indices, additive, cluster = -1) {
 }
 
 /**
- * Show the name and thumbnail of the point under the pointer.
+ * Show the name and thumbnail of the point under the pointer; the tip follows the pointer, 16 px away.
  * @param {Object} m - the map state.
  * @param {number} index - the point, or -1.
  * @param {number} px - canvas x.
  * @param {number} py - canvas y.
  */
 function hover(m, index, px, py) {
-  if (index === m.hover) {
-    return;
+  if (index !== m.hover) {
+    m.hover = index;
+    m.tip.hidden = index < 0;
+    if (index >= 0) {
+      const id = m.data.ids[index];
+      m.tip.replaceChildren(el("img", { src: `/api/images/${id}/thumb`, alt: "" }), el("span", { text: id }));
+    }
   }
-  m.hover = index;
-  m.tip.hidden = index < 0;
   if (index < 0) {
     return;
   }
-  const id = m.data.ids[index];
-  m.tip.style.insetInlineStart = `${Math.min(px + 12, m.size.width - 120)}px`;
-  m.tip.style.insetBlockStart = `${Math.min(py + 12, m.size.height - 120)}px`;
-  m.tip.replaceChildren(el("img", { src: `/api/images/${id}/thumb`, alt: "" }), el("span", { text: id }));
+  const [x, y] = tipPlace(px, py, m.size, { width: m.tip.offsetWidth || TIP_SIZE, height: m.tip.offsetHeight || TIP_SIZE });
+  m.tip.style.insetInlineStart = `${x}px`;
+  m.tip.style.insetBlockStart = `${y}px`;
 }
 
 /**
