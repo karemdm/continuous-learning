@@ -1,6 +1,7 @@
 /**
- * The similarity map of Curation: the canvas with its tools, the colour option, the legend, the layout badge with
- * the install of the better layout, and the cluster list (the way to select a cluster with the keyboard). Drawing
+ * The similarity map of Curation: the toolbar (map-toolbar.js: tools, Colour by, Fit to view and Map options with
+ * the layout, Recompute map and Install UMAP layout), the canvas with its floating zoom buttons, the legend and the
+ * cluster list (the way to select a cluster with the keyboard). Drawing
  * is for desktop and tablet; a phone only taps points and clusters. The map reports a selection or a draft through
  * the hooks it is given; it never changes an image.
  * @module components/curation/curation-map
@@ -10,7 +11,6 @@ import { ApiError, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
-import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock } from "./curation-embed.js";
@@ -18,36 +18,11 @@ import { waitForJob } from "./curation-jobs.js";
 import { installUmap, readMap, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
+import { buildToolbar, buildZoomControls, mapKeyDown, mapKeyUp, syncToolbar } from "./map-toolbar.js";
 import { tipPlace, wireTools } from "./map-tools.js";
 
-const TOOLS = [
-  { id: "click", icon: "pointer" },
-  { id: "box", icon: "box" },
-  { id: "lasso", icon: "polygon" },
-  { id: "pan", icon: "hand" },
-];
-const COLOR_MODES = ["class", "task", "role", "group"];
+const NARROW = "(max-width: 767px)";  // a phone: Select only
 const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
-
-/**
- * Give the label of a tool.
- * @param {string} tool - `click`, `box`, `lasso` or `pan`.
- * @returns {string} the translated label.
- */
-function toolLabel(tool) {
-  const labels = { click: t("ui.curation.map.tool_click"), box: t("ui.curation.map.tool_box"), lasso: t("ui.curation.map.tool_lasso"), pan: t("ui.curation.map.tool_pan") };
-  return labels[tool];
-}
-
-/**
- * Give the label of a colour option.
- * @param {string} mode - `class`, `task`, `role` or `group`.
- * @returns {string} the translated label.
- */
-function colorLabel(mode) {
-  const labels = { class: t("ui.curation.map.by_class"), task: t("ui.curation.map.by_task"), role: t("ui.curation.map.by_role"), group: t("ui.curation.map.by_group") };
-  return labels[mode];
-}
 
 /**
  * Create the map section.
@@ -62,8 +37,8 @@ function colorLabel(mode) {
  * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
  *   when the embed job ended.
  * @param {AbortSignal} options.signal - aborting it stops the tools.
- * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `texts()`, `select(ids)`,
- *   `clearDraft()`, `setLayoutAction(visible)`.
+ * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `select(ids)` and
+ *   `clearDraft()`.
  */
 export function createMapSection(options) {
   const m = createState(options);
@@ -79,7 +54,7 @@ export function createMapSection(options) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", colorBy: "class", selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
+  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", heldTool: null, colorBy: "class", selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
   m.classes = options.classes;
   m.hooks = {
     repaint: () => repaint(m),
@@ -92,28 +67,35 @@ function createState(options) {
 }
 
 /**
- * Build the toolbar, the canvas, the layout line, the legend and the cluster list.
+ * Build the toolbar, the canvas with its zoom buttons, the legend and the cluster list. The keys of the map work
+ * only while the canvas has the focus.
  * @param {Object} m - the map state.
  */
 function buildParts(m) {
   m.canvas = el("canvas", { class: "cur-canvas", tabindex: "0", role: "img" });
   m.tip = el("div", { class: "cur-tip", hidden: true });
-  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.tip);
-  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar" });
-  m.layoutLine = el("div", { class: "cur-layout" });
+  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.tip, buildZoomControls(m));
+  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar", "aria-label": t("ui.curation.map.toolbar") });
+  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
   m.legendList = el("ul", { class: "cur-legend" });
   m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
-  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.layoutLine, m.message, m.frame, m.legendList, m.clusterList);
-  m.canvas.addEventListener("keydown", (event) => event.key === "Escape" && escape(m));
+  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.legendList, m.clusterList);
+  m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
+  m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
   m.clusterList.addEventListener("keydown", (event) => clusterKey(m, event));
 }
 
 /**
- * Answer Esc on the map or in the cluster list: a draft shape is thrown away first, else the selection clears.
+ * Answer Esc on the map or in the cluster list: an open list of keys closes first, then a draft shape is thrown
+ * away, else the selection clears.
  * @param {Object} m - the map state.
  */
 function escape(m) {
+  if (m.shortcuts.isOpen()) {
+    m.shortcuts.close(false);
+    return;
+  }
   if (m.draft !== null) {
     clearDraft(m);
     return;
@@ -163,18 +145,20 @@ async function load(m) {
 }
 
 /**
- * Draw the toolbar, the layout line, the message, the canvas, the legend and the cluster list.
+ * Draw the toolbar, the message, the canvas, the legend and the cluster list. A phone has Select only.
  * @param {Object} m - the map state.
  */
 function repaint(m) {
   const ready = m.data?.ready === true;
   m.regions = m.getRegions();
+  if (window.matchMedia(NARROW).matches && m.gesture === null) {
+    m.tool = "click";
+  }
   m.canvas.style.touchAction = m.tool === "click" ? "pan-y" : "none";
   m.frame.hidden = !ready;
   m.message.hidden = ready;
   paintMessage(m);
-  paintToolbar(m);
-  paintLayoutLine(m);
+  syncToolbar(m);
   if (!ready) {
     m.legendList.replaceChildren();
     m.clusterList.replaceChildren();
@@ -214,62 +198,6 @@ function messageFor(data) {
     return t("ui.curation.unavailable");
   }
   return data.ready ? "" : t("ui.curation.not_embedded");
-}
-
-/**
- * Draw the tools, the colour option and the buttons that clear the selection and come back to the whole map.
- * @param {Object} m - the map state.
- */
-function paintToolbar(m) {
-  const buttons = TOOLS.map((tool) => {
-    const button = el("button", { type: "button", class: "btn btn-secondary btn-sm cur-tool", "data-tool": tool.id, "aria-pressed": String(m.tool === tool.id), title: toolLabel(tool.id), onclick: () => setTool(m, tool.id) }, icon(tool.icon), el("span", { text: toolLabel(tool.id) }));
-    return button;
-  });
-  const colour = el("select", { class: "input cur-color", "aria-label": t("ui.curation.map.colour_by") }, ...COLOR_MODES.map((mode) => el("option", { value: mode, text: colorLabel(mode), selected: mode === m.colorBy })));
-  colour.addEventListener("change", () => {
-    m.colorBy = colour.value;
-    repaint(m);
-  });
-  m.toolbar.replaceChildren(...buttons, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), colour), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.map.reset_view"), onclick: () => resetView(m) }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.map.clear"), onclick: () => m.onPick([], false) }));
-}
-
-/**
- * Change the tool.
- * @param {Object} m - the map state.
- * @param {string} tool - the tool.
- */
-function setTool(m, tool) {
-  m.tool = tool;
-  repaint(m);
-}
-
-/**
- * Come back to the whole map.
- * @param {Object} m - the map state.
- */
-function resetView(m) {
-  m.view = homeView();
-  repaint(m);
-}
-
-/**
- * Draw the line that says how the layout is made and offers the better layout or an update.
- * @param {Object} m - the map state.
- */
-function paintLayoutLine(m) {
-  const data = m.data;
-  if (data?.ready !== true) {
-    m.layoutLine.replaceChildren();
-    return;
-  }
-  const parts = [el("span", { class: "cur-badge", text: t("ui.curation.map.layout", { method: data.method === "umap" ? "UMAP" : "PCA" }) })];
-  if (data.umap.installable) {
-    parts.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.map.install"), onclick: () => askInstall(m) }));
-  }
-  if (!data.fresh) {
-    parts.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.map.update"), onclick: () => update(m) }));
-  }
-  m.layoutLine.replaceChildren(...parts);
 }
 
 /**

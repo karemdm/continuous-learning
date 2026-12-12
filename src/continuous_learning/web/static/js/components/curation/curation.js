@@ -46,7 +46,7 @@ export function createCuration(options) {
   buildMap(s);
   s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined, decorate: (cell, image) => decorateFinding(s, cell, image) });
   s.gridHost.append(s.grid.element);
-  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s) });
+  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false) });
   s.barHost.append(s.bar.element);
   return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
 }

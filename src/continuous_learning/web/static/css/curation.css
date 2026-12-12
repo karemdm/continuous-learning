@@ -69,11 +69,32 @@
 /* the map and the regions, side by side */
 .cur-maprow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: var(--space-4); align-items: start; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.cur-map-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
-.cur-tool[aria-pressed="true"] { border-color: var(--selected); background: var(--selected-soft); }
-.cur-color-label { display: grid; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-2); }
-.cur-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.cur-badge { padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-family: var(--mono); font-size: var(--text-xs); }
+/* the toolbar of the map: tools | view | map, on one row */
+.cur-map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.cur-toolgroup { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.cur-tools { gap: 0; }
+.cur-tools .cur-tool { border-radius: 0; margin-inline-start: -1px; }
+.cur-tools .cur-tool:first-child { border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); margin-inline-start: 0; }
+.cur-tools .cur-tool:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
+.cur-tool[aria-pressed="true"] { position: relative; border-color: var(--selected); background: var(--selected-soft); }
+.cur-mapgroup { margin-inline-start: auto; }
+.cur-color-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
+.cur-options { display: grid; gap: var(--space-1); inline-size: 18rem; }
+.cur-options-line { margin: 0; padding: var(--space-1_5) var(--space-3) 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.cur-options-help { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--text-sm); }
+.cur-option-text { display: grid; text-align: start; }
+.cur-option-reason { font-size: var(--text-xs); }
+/* a narrow map (1100 to 1279 px) keeps one row: the tools show their icon, the name stays in the tooltip */
+.cur-map { container: cur-map / inline-size; }
+@container cur-map (max-width: 34rem) {
+  .cur-tools .cur-tool > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* the floating controls of the canvas, at its bottom end */
+.cur-zoom { position: absolute; inset-block-end: var(--space-2); inset-inline-end: var(--space-2); z-index: 2; display: flex; gap: var(--space-1); }
+.cur-zoom .popover-panel { inset-block: auto calc(100% + var(--space-1)); }
+.cur-keys { inline-size: 16rem; }
+.cur-keys-list { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-sm); }
+.cur-keys-list dd { margin: 0; }
 .cur-map-frame { position: relative; inline-size: 100%; cursor: crosshair; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .cur-canvas { display: block; cursor: crosshair; touch-action: pan-y; }
 .cur-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -110,7 +131,7 @@
 }
 
 @media (max-width: 767px) {
-  .cur-tool[data-tool="box"], .cur-tool[data-tool="lasso"], .cur-tool[data-tool="pan"] { display: none; }  /* drawing is for desktop and tablet */
+  .cur-tools, .cur-mapgroup .cur-fit { display: none; }  /* drawing is for desktop and tablet: a phone has Select only, and Fit floats on the map */
   /* every tap target of the tab is at least 44 px (--hit-min) on a phone */
   .curation .btn, .curation select.input, .cur-region-color { min-block-size: var(--hit-min); }
   .curation .btn-icon, .cur-region-color { min-inline-size: var(--hit-min); }

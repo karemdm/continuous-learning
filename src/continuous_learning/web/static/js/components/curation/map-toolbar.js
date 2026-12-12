@@ -1,0 +1,279 @@
+/**
+ * The toolbar of the Curation map, in three groups on one row: the tools (Select, Box, Lasso, Pan), the view
+ * (Colour by) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map and
+ * Install UMAP layout). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
+ * The keys work only while the map has the focus: V, B, L and H pick a tool (holding Space pans), 0 fits the map
+ * to the view, + and − zoom and ? shows the keys.
+ * @module components/curation/map-toolbar
+ */
+
+import { el } from "../../shell/dom.js";
+import { icon } from "../../shell/icons.js";
+import { t } from "../../shell/i18n.js";
+import { createPopover } from "../popover.js";
+import { homeView, zoomAt } from "./map-geometry.js";
+
+/** The tools, their icon and their key. */
+export const TOOLS = [
+  { id: "click", icon: "pointer", key: "v" },
+  { id: "box", icon: "box", key: "b" },
+  { id: "lasso", icon: "polygon", key: "l" },
+  { id: "pan", icon: "hand", key: "h" },
+];
+const COLOR_MODES = ["class", "task", "role", "group"];
+const ZOOM_STEP = 1.25;
+
+/**
+ * Give the label and the one-line tooltip of a tool.
+ * @param {string} tool - `click`, `box`, `lasso` or `pan`.
+ * @returns {{label: string, tip: string}} the translated texts.
+ */
+function toolTexts(tool) {
+  const texts = {
+    click: { label: t("ui.curation.map.tool_click"), tip: t("ui.curation.map.tip_click") },
+    box: { label: t("ui.curation.map.tool_box"), tip: t("ui.curation.map.tip_box") },
+    lasso: { label: t("ui.curation.map.tool_lasso"), tip: t("ui.curation.map.tip_lasso") },
+    pan: { label: t("ui.curation.map.tool_pan"), tip: t("ui.curation.map.tip_pan") },
+  };
+  return texts[tool];
+}
+
+/**
+ * Give the label of a colour option.
+ * @param {string} mode - `class`, `task`, `role` or `group`.
+ * @returns {string} the translated label.
+ */
+function colorLabel(mode) {
+  const labels = { class: t("ui.curation.map.by_class"), task: t("ui.curation.map.by_task"), role: t("ui.curation.map.by_role"), group: t("ui.curation.map.by_group") };
+  return labels[mode];
+}
+
+/**
+ * Give the keys of the map and what each does, in the order of the shortcuts list.
+ * @returns {Array<[string, string]>} the key and its translated meaning.
+ */
+export function mapShortcuts() {
+  return [
+    ["V", t("ui.curation.map.tool_click")],
+    ["B", t("ui.curation.map.tool_box")],
+    ["L", t("ui.curation.map.tool_lasso")],
+    ["H", t("ui.curation.map.tool_pan")],
+    [t("ui.curation.map.key_space"), t("ui.curation.map.tool_pan")],
+    ["0", t("ui.curation.map.fit")],
+    ["+", t("ui.curation.map.zoom_in")],
+    ["−", t("ui.curation.map.zoom_out")],
+    ["?", t("ui.curation.map.shortcuts")],
+    ["Esc", t("ui.curation.map.key_escape")],
+  ];
+}
+
+/**
+ * Build the toolbar once; `syncToolbar` keeps it in step with the map afterwards.
+ * @param {Object} m - the map state (`toolbar`, `tool`, `colorBy`, `hooks`).
+ * @param {{install: Function, recompute: Function}} actions - what the Map options menu runs.
+ */
+export function buildToolbar(m, actions) {
+  m.toolButtons = TOOLS.map((tool) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-tool", "data-tool": tool.id, "aria-pressed": "false", "aria-keyshortcuts": tool.key.toUpperCase(), title: toolTexts(tool.id).tip, onclick: () => setTool(m, tool.id) }, icon(tool.icon), el("span", { text: toolTexts(tool.id).label })));
+  const tools = el("div", { class: "cur-toolgroup cur-tools", role: "group", "aria-label": t("ui.curation.map.tools") }, ...m.toolButtons);
+  m.colourSelect = el("select", { class: "input cur-color", "aria-label": t("ui.curation.map.colour_by") }, ...COLOR_MODES.map((mode) => el("option", { value: mode, text: colorLabel(mode) })));
+  m.colourSelect.addEventListener("change", () => {
+    m.colorBy = m.colourSelect.value;
+    m.hooks.repaint();
+  });
+  const view = el("div", { class: "cur-toolgroup cur-view" }, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), m.colourSelect));
+  const fit = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-fit", "aria-label": t("ui.curation.map.fit"), title: t("ui.curation.map.fit"), "aria-keyshortcuts": "0", onclick: () => fitView(m) }, icon("fit"));
+  const group = el("div", { class: "cur-toolgroup cur-mapgroup" }, fit, optionsMenu(m, actions));
+  m.toolbar.replaceChildren(tools, view, group);
+}
+
+/**
+ * Show the tool in use and the colour option on the toolbar.
+ * @param {Object} m - the map state.
+ */
+export function syncToolbar(m) {
+  for (const button of m.toolButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.tool === m.tool));
+  }
+  m.colourSelect.value = m.colorBy;
+}
+
+/**
+ * Build the Map options menu: the layout line with its help, Recompute map and Install UMAP layout.
+ * @param {Object} m - the map state.
+ * @param {{install: Function, recompute: Function}} actions - what the items run.
+ * @returns {HTMLElement} the menu (button and panel).
+ */
+function optionsMenu(m, actions) {
+  const button = el("button", { type: "button", class: "btn btn-icon btn-secondary", "aria-label": t("ui.curation.map.options"), title: t("ui.curation.map.options"), "aria-haspopup": "true" }, icon("more"));
+  const panel = el("div", { class: "popover-panel cur-options", role: "group", "aria-label": t("ui.curation.map.options"), hidden: true });
+  const wrapper = el("div", { class: "popover" }, button, panel);
+  const popover = createPopover({ wrapper, button, panel, onOpen: () => paintOptions(m, actions, panel, () => popover.close(false)) });
+  return wrapper;
+}
+
+/**
+ * Fill the Map options panel for the map now shown.
+ * @param {Object} m - the map state (`data`: `method`, `fresh`, `umap.installable`).
+ * @param {{install: Function, recompute: Function}} actions - what the items run.
+ * @param {HTMLElement} panel - the panel.
+ * @param {Function} close - closes the panel.
+ */
+function paintOptions(m, actions, panel, close) {
+  const data = m.data ?? {};
+  const pca = data.method !== "umap";
+  const parts = [
+    el("p", { class: "cur-options-line", text: t("ui.curation.map.layout", { method: pca ? "PCA" : "UMAP" }) }),
+    pca ? el("p", { class: "muted cur-options-help", text: t("ui.curation.map.layout_help") }) : null,
+    optionItem("redo", t("ui.curation.map.recompute"), data.fresh === true ? t("ui.curation.map.recompute_fresh") : null, () => {
+      close();
+      actions.recompute();
+    }),
+    data.umap?.installable ? optionItem("download", t("ui.curation.map.install"), null, () => {
+      close();
+      actions.install();
+    }) : null,
+  ];
+  panel.replaceChildren(...parts.filter(Boolean));
+}
+
+/**
+ * Build one item of the Map options panel; with a reason it is disabled and says why.
+ * @param {string} iconName - its icon.
+ * @param {string} text - its text.
+ * @param {string|null} reason - why it changes nothing now, or null when it can run.
+ * @param {Function} onClick - what it does.
+ * @returns {HTMLElement} the item.
+ */
+function optionItem(iconName, text, reason, onClick) {
+  const label = el("span", { class: "cur-option-text" }, el("span", { text }), reason ? el("span", { class: "muted cur-option-reason", text: reason }) : null);
+  return el("button", { type: "button", class: "menu-item popover-item", disabled: reason !== null, onclick: onClick }, icon(iconName), label);
+}
+
+/**
+ * Build the floating controls of the canvas: Zoom in, Zoom out, Fit to view and the "?" that lists the keys.
+ * @param {Object} m - the map state.
+ * @returns {HTMLElement} the controls.
+ */
+export function buildZoomControls(m) {
+  const button = el("button", { type: "button", class: "btn btn-icon btn-secondary", "aria-label": t("ui.curation.map.shortcuts"), title: t("ui.curation.map.shortcuts"), "aria-keyshortcuts": "?" }, icon("help"));
+  const rows = mapShortcuts().flatMap(([key, text]) => [el("dt", {}, el("kbd", { text: key })), el("dd", { text })]);
+  const panel = el("div", { class: "popover-panel cur-keys", role: "dialog", "aria-label": t("ui.curation.map.shortcuts"), hidden: true }, el("p", { class: "cur-options-line", text: t("ui.curation.map.shortcuts") }), el("dl", { class: "cur-keys-list" }, ...rows));
+  const wrapper = el("div", { class: "popover" }, button, panel);
+  m.shortcuts = createPopover({ wrapper, button, panel });
+  return el(
+    "div",
+    { class: "cur-zoom" },
+    zoomButton("plus", t("ui.curation.map.zoom_in"), "+", () => zoomBy(m, ZOOM_STEP)),
+    zoomButton("minus", t("ui.curation.map.zoom_out"), "-", () => zoomBy(m, 1 / ZOOM_STEP)),
+    zoomButton("fit", t("ui.curation.map.fit"), "0", () => fitView(m)),
+    wrapper,
+  );
+}
+
+/**
+ * Build one floating zoom button.
+ * @param {string} iconName - its icon.
+ * @param {string} label - its accessible name and tooltip.
+ * @param {string} key - its key.
+ * @param {Function} onClick - what it does.
+ * @returns {HTMLElement} the button.
+ */
+function zoomButton(iconName, label, key, onClick) {
+  return el("button", { type: "button", class: "btn btn-icon btn-secondary", "aria-label": label, title: label, "aria-keyshortcuts": key, onclick: onClick }, icon(iconName));
+}
+
+/**
+ * Change the tool.
+ * @param {Object} m - the map state.
+ * @param {string} tool - the tool.
+ */
+export function setTool(m, tool) {
+  m.tool = tool;
+  m.hooks.repaint();
+}
+
+/**
+ * Come back to the whole map.
+ * @param {Object} m - the map state.
+ */
+export function fitView(m) {
+  m.view = homeView();
+  m.hooks.repaint();
+}
+
+/**
+ * Zoom on the centre of the map.
+ * @param {Object} m - the map state.
+ * @param {number} factor - more than 1 zooms in.
+ */
+function zoomBy(m, factor) {
+  m.view = zoomAt(m.view, m.size, m.size.width / 2, m.size.height / 2, factor);
+  m.hooks.repaint();
+}
+
+/**
+ * Give what a key pressed on the map does.
+ * @param {KeyboardEvent} event - the key.
+ * @returns {string|null} `tool:<id>`, `pan-hold`, `fit`, `zoom-in`, `zoom-out`, `shortcuts`, or null for another key.
+ */
+export function keyAction(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return null;
+  }
+  const tool = TOOLS.find((entry) => entry.key === event.key.toLowerCase());
+  if (tool) {
+    return `tool:${tool.id}`;
+  }
+  const keys = { " ": "pan-hold", 0: "fit", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "−": "zoom-out", "?": "shortcuts" };
+  return keys[event.key] ?? null;
+}
+
+/**
+ * Answer a key pressed while the map has the focus.
+ * @param {Object} m - the map state.
+ * @param {KeyboardEvent} event - the key.
+ */
+export function mapKeyDown(m, event) {
+  const action = keyAction(event);
+  if (action === null) {
+    return;
+  }
+  event.preventDefault();
+  if (action.startsWith("tool:")) {
+    setTool(m, action.slice(5));
+  } else if (action === "pan-hold") {
+    holdPan(m, event);
+  } else if (action === "fit") {
+    fitView(m);
+  } else if (action === "shortcuts") {
+    m.shortcuts.open();
+  } else {
+    zoomBy(m, action === "zoom-in" ? ZOOM_STEP : 1 / ZOOM_STEP);
+  }
+}
+
+/**
+ * Pan while Space is held; the tool in use comes back when it is released.
+ * @param {Object} m - the map state.
+ * @param {KeyboardEvent} event - the key.
+ */
+function holdPan(m, event) {
+  if (event.repeat || m.heldTool) {
+    return;
+  }
+  m.heldTool = m.tool;
+  setTool(m, "pan");
+}
+
+/**
+ * Give the tool back when Space is released.
+ * @param {Object} m - the map state.
+ * @param {KeyboardEvent} event - the key.
+ */
+export function mapKeyUp(m, event) {
+  if (event.key === " " && m.heldTool) {
+    const tool = m.heldTool;
+    m.heldTool = null;
+    setTool(m, tool);
+  }
+}
