@@ -200,7 +200,8 @@ The catalogue is `ml/examples/<id>.json` (address, `sha256`, `bytes`, `licence`,
 **New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection, segmentation and anomaly can be chosen. Segmentation is one
 type, "Outline objects and regions": the person draws each object, and whether a model gives separate objects or the
 class of each pixel is chosen when training or exporting. Errors come from the API codes (`name_empty`, `name_taken`, `name_too_long`) and are written next to the
-field that caused them; Enter in the name field sends; the focus starts in the name field. There is no image
+field that caused them; Enter in the name field sends once a type is ticked (no type is ticked when the dialog opens:
+while none is, Enter says so and moves the focus to the types); the focus starts in the name field. There is no image
 folder field: images are imported in Data.
 
 **Overview** (`#/p/<id>/overview`): the name as the title with one context line (description and annotation types),
@@ -504,7 +505,7 @@ the interface offers one at a time today.
   when they are all that is left, keep labeling, every image labeled) with **Open Data** and **Open Label**, the counts (images, tasks, labeled), the types with their labeled
   counts (types that do not exist yet are listed as arriving later), and the tasks with a bar, **Show images** and
   **Label**; Delete is the only item of a quiet "More actions" menu.
-- **New project**: type checkboxes (classification selected by default) instead of one radio; types can be added
+- **New project**: type checkboxes (none ticked: the type is always chosen) instead of one radio; types can be added
   later (removing one with labels asks for a confirmation with their number). Types that do not exist yet are shown disabled with a muted chip.
 
 ```

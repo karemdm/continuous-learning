@@ -97,14 +97,32 @@ function setFieldError(field, message) {
 /**
  * Make Enter in a one-line field press the main button of the dialog.
  * @param {HTMLElement} body - the body of the dialog.
+ * @param {Function} [ready] - false keeps the dialog as it is (it moved the focus to what is missing).
  */
-function submitOnEnter(body) {
+function submitOnEnter(body, ready = () => true) {
   body.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "button") {
       event.preventDefault();
-      body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
+      if (ready()) {
+        body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
+      }
     }
   });
+}
+
+/**
+ * Tell whether a type of the New project dialog is ticked; when none is, say so and put the focus on the first one.
+ * @param {HTMLElement} body - the body of the dialog.
+ * @param {HTMLElement} general - the line for errors that belong to no field.
+ * @returns {boolean} true when at least one type is ticked.
+ */
+function typeChosen(body, general) {
+  if (body.querySelector('input[name="np-type"]:checked')) {
+    return true;
+  }
+  general.textContent = codeText("type_required");
+  body.querySelector('input[name="np-type"]:not(:disabled)')?.focus();
+  return false;
 }
 
 /**
@@ -144,8 +162,8 @@ async function readCatalogue() {
 }
 
 /**
- * Build the cards to choose the annotation types of a new project: the types that exist can be ticked, the
- * others are shown dimmed and disabled with "Arrives later".
+ * Build the cards to choose the annotation types of a new project: none is ticked, so the type is always a choice;
+ * the types that exist can be ticked, the others are shown dimmed and disabled with "Arrives later".
  * @param {Array<{id: string, available: boolean}>} catalogue - every type, in the order to show them.
  * @returns {HTMLElement} the fieldset.
  */
@@ -157,8 +175,7 @@ function typeCards(catalogue) {
     el("p", { class: "muted", id: "np-types-hint", text: t("ui.project.field.types_hint") }),
   );
   for (const item of catalogue) {
-    const first = item.available && !cards.querySelector("input:checked");
-    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, checked: first, disabled: !item.available, "aria-label": t(`ui.type.${item.id}.title`), "aria-labelledby": `np-type-${item.id}-title` });
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, disabled: !item.available, "aria-label": t(`ui.type.${item.id}.title`), "aria-labelledby": `np-type-${item.id}-title` });
     cards.append(
       el(
         "label",
@@ -189,7 +206,7 @@ export async function newProjectDialog(onCreated) {
   const general = el("p", { class: "field-error", role: "alert" });
 
   const body = el("div", { class: "form" }, name.row, description.row, typeCards(catalogue), general);
-  submitOnEnter(body);
+  submitOnEnter(body, () => typeChosen(body, general));  // Enter with no type goes to the types, it creates nothing
   // choosing a type answers the "choose at least one type" error
   body.addEventListener("change", (event) => {
     if (event.target.name === "np-type") {
@@ -209,11 +226,10 @@ export async function newProjectDialog(onCreated) {
     if (!check()) {
       return false;
     }
-    const types = [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
-    if (types.length === 0) {
-      general.textContent = codeText("type_required");
+    if (!typeChosen(body, general)) {
       return false;
     }
+    const types = [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
     try {
       const project = await api("/api/projects", {
         method: "POST",

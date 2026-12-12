@@ -1472,6 +1472,18 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
     assert 'el("caption", { class: "sr-only", text: t("ui.models.compare.classes") })' in compare
 
 
+def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_types():
+    # issue #1367: Enter in the name created a classification project without the type ever being chosen
+    dialogs = read_static("js", "components", "project-dialogs.js")
+    assert "checked: first" not in dialogs
+    assert "submitOnEnter(body, () => typeChosen(body, general));" in dialogs
+    chosen = dialogs[dialogs.index("function typeChosen(") : dialogs.index("function placeError(")]
+    assert 'general.textContent = codeText("type_required");' in chosen
+    assert "body.querySelector('input[name=\"np-type\"]:not(:disabled)')?.focus();" in chosen
+    create = dialogs[dialogs.index("async function create()") : dialogs.index("const dialog = openDialog(")]
+    assert "if (!typeChosen(body, general)) {" in create
+
+
 def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
     css = read_label_css()
     suggestion = read_static("js", "components", "label-suggestion.js")

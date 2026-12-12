@@ -1,0 +1,1 @@
+- Projects: no annotation type is ticked when the New project dialog opens; Enter without a type moves the focus to the types instead of creating a classification project.
