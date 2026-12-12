@@ -43,7 +43,7 @@ function paintPanel(s, hooks, element) {
     parts.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.region.from_selection"), onclick: () => saveSelection(s, hooks.done) }));
   }
   parts.push(listOf(s, hooks), excludedOf(s));
-  element.replaceChildren(...parts);
+  element.replaceChildren(...parts.filter(Boolean));
 }
 
 /**
