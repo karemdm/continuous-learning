@@ -74,7 +74,7 @@
 .cur-color-label { display: grid; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-2); }
 .cur-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .cur-badge { padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-family: var(--mono); font-size: var(--text-xs); }
-.cur-map-frame { position: relative; inline-size: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cur-map-frame { position: relative; inline-size: 100%; cursor: crosshair; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .cur-canvas { display: block; cursor: crosshair; touch-action: pan-y; }
 .cur-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cur-tip { position: absolute; z-index: 1; display: grid; gap: var(--space-1); max-inline-size: 8rem; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: var(--text-xs); pointer-events: none; }

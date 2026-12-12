@@ -1,0 +1,3 @@
+- The Curation map shows a crosshair on its whole frame for every tool, Pan included and while dragging.
+- The hover tip keeps 16 px from the pointer, away from the nearest edge, so it never covers the crosshair.
+- In Edit shape the handle under the pointer grows and gets a ring.

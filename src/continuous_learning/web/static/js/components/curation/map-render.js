@@ -12,6 +12,8 @@ import { centre, convexHull, toScreen } from "./map-geometry.js";
 const DOT = 3.2;
 const RING = 5;
 const HANDLE = 5;
+const HANDLE_HOVER = 7;  // the handle under the pointer grows
+const HANDLE_RING = 4;  // and gets a ring this far out
 const LABEL_LINE = 15;  // px between the names of two regions
 
 /**
@@ -260,6 +262,29 @@ function drawPoints(ctx, m, paint, palette) {
 }
 
 /**
+ * Draw one handle of a region being edited: the handle under the pointer is larger and has a ring, so the cursor
+ * stays a crosshair.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {number} x - screen x.
+ * @param {number} y - screen y.
+ * @param {boolean} hovered - whether the pointer is on it.
+ * @param {Object} palette - the tokens.
+ */
+function drawHandle(ctx, x, y, hovered, palette) {
+  const half = hovered ? HANDLE_HOVER : HANDLE;
+  ctx.fillStyle = palette.surface;
+  ctx.beginPath();
+  ctx.rect(x - half, y - half, half * 2, half * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (hovered) {
+    ctx.beginPath();
+    ctx.arc(x, y, half + HANDLE_RING, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+/**
  * Draw the draft shape being drawn, and the handles of a region being edited.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
@@ -277,13 +302,7 @@ function drawDraft(ctx, m, palette) {
   paintPath(ctx, palette.brand, 0.12, 1);
   ctx.setLineDash([]);
   if (m.editing) {
-    ctx.fillStyle = palette.surface;
-    for (const [x, y] of screen) {
-      ctx.beginPath();
-      ctx.rect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+    screen.forEach(([x, y], index) => drawHandle(ctx, x, y, index === m.handleHover, palette));
   }
 }
 

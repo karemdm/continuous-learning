@@ -6962,6 +6962,36 @@ def test_the_overview_has_the_line_that_points_to_curation():
     assert "counts.leaks" in link and "ui.curation.overview_open" in link and '"data_tab"' in link
 
 
+@needs_node
+def test_the_hover_tip_keeps_16_px_from_the_pointer_and_never_covers_it():
+    # issue #1421 (crosshair): near the end and bottom edges the tip sat under the pointer
+    code = """(() => {
+      const size = { width: 400, height: 300 }, tip = { width: 128, height: 150 };
+      const out = [];
+      for (const px of [0, 30, 199, 201, 380, 400]) {
+        for (const py of [0, 20, 149, 151, 290, 300]) {
+          const [x, y] = tipPlace(px, py, size, tip);
+          const gap = Math.max(x - px, px - (x + tip.width), y - py, py - (y + tip.height));
+          out.push([gap, x >= 0 && y >= 0 && x + tip.width <= size.width && y + tip.height <= size.height]);
+        }
+      }
+      return out;
+    })()"""
+    found = node_json(("components", "curation", "map-tools.js"), "tipPlace", code)
+    assert all(gap >= 16 and inside for gap, inside in found)
+
+
+def test_the_whole_map_frame_shows_a_crosshair_for_every_tool():
+    css = read_static("css", "curation.css")
+    assert all("cursor: crosshair" in body for body in css_rules(css, ".cur-map-frame"))
+    assert all("cursor: crosshair" in body for body in css_rules(css, ".cur-canvas") if "cursor" in body)
+    scripts = "".join(
+        read_static("js", "components", "curation", name)
+        for name in ("map-tools.js", "map-render.js", "curation-map.js", "map-geometry.js")
+    )
+    assert ".cursor" not in scripts and "grab" not in scripts  # no tool turns it into a pointer or a hand
+
+
 def test_the_regions_panel_draws_no_empty_part_and_the_curation_tab_is_translated_in_pt():
     # issue #1420: a missing block was drawn as the text "null"; the pt tab read "Curation"
     regions = read_static("js", "components", "curation", "curation-regions.js")
