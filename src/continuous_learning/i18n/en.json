@@ -2501,6 +2501,7 @@
   "ui.status.hint.in_progress": "Has boxes, not marked complete",
   "ui.status.hint.complete": "Every object is drawn",
   "ui.status.hint.no_object": "Complete, with no object",
+  "ui.status.mark": "“{state}”: {hint}. {count}.",
   "ui.review.segment_short.review": "To review",
   "ui.review.levels": "Levels of the suggestions",
   "ui.review.level_all": "All",

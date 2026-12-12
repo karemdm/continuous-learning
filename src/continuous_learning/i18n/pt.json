@@ -2501,6 +2501,7 @@
   "ui.status.hint.in_progress": "Tem caixas, não marcada como completa",
   "ui.status.hint.complete": "Todos os objetos estão desenhados",
   "ui.status.hint.no_object": "Completa, sem objeto",
+  "ui.status.mark": "“{state}”: {hint}. {count}.",
   "ui.review.segment_short.review": "Revisar",
   "ui.review.levels": "Níveis das sugestões",
   "ui.review.level_all": "Todas",

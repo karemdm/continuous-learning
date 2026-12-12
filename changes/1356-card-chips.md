@@ -1,0 +1,1 @@
+- A mark of state on a thumbnail of Data explains itself on hover and to screen readers: the state, what it means and the count of boxes or shapes, so the empty circle with 0 reads as an image marked complete with nothing to draw.
