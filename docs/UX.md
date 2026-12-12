@@ -372,7 +372,7 @@ report counts the objects imported and kept to measure.
 **Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
 export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox (only when the project has a Segmentation or Anomaly type) and a note
-that lists the columns of `labels.csv` (with `reference_class` and the `images/_unlabeled` folder for the images kept to measure) and says nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and
+that lists the columns of `labels.csv` (with `reference_class`, `tags` and the `images/_unlabeled` folder for the images kept to measure) and says nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and
 when it ends the folder (with **Copy path**) and the counts (images, with and without a class, masks); a cancelled or
 failed export says nothing was left in the folder.
 
@@ -431,7 +431,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   some have one), a box to add one (the tags of the project are offered as you type), x on a chip to remove it from
   the selection and a click on its name to rename it in the whole project (renaming onto another tag joins them). The
   lightbox has the same editor under the picture, for the image shown; the arrow keys keep their meaning in its text
-  boxes. A change shows on every tile already loaded at once.
+  boxes. A change shows on every tile already loaded at once. **Export**: the CSV export (`labels.csv`) gets one `tags`
+  column when some exported image has a tag: the tags of an image, as written, sorted without regard to case and
+  joined by `;` (empty for an image without one); COCO, YOLO and CVAT exports ignore tags.
 - **Tag filter**: a **Tags** chip in the row of the class filter opens a panel with the tags of the project (each with
   its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An

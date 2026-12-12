@@ -15,7 +15,14 @@ from continuous_learning.data.export.files import check_export_folder
 from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.deps import (
+    ImagesDep,
+    LabelsDep,
+    ProjectsDep,
+    SchedulerDep,
+    TagsDep,
+    TasksDep,
+)
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -50,6 +57,7 @@ def export_project(
     labels: LabelsDep,
     scheduler: SchedulerDep,
     tasks: TasksDep,
+    tags: TagsDep,
 ) -> JobOut:
     """Queue the export of a project as class folders, a CSV with images, boxes or polygons and masks.
 
@@ -72,6 +80,7 @@ def export_project(
         labels: the label store.
         scheduler: the job queue.
         tasks: the task store.
+        tags: the tag store (the CSV gets a column of the tags of each image).
 
     Returns:
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
@@ -94,4 +103,4 @@ def export_project(
         body.output,
         include_reference=body.reference,
     )
-    return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks))
+    return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks, tags))

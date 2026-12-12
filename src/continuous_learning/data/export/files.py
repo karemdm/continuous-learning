@@ -23,6 +23,8 @@ from continuous_learning.data.export.plan import (
     MASKS_FOLDER,
     REFERENCE_COLUMN,
     SHARING_VIOLATION,
+    TAGS_COLUMN,
+    TAGS_SEPARATOR,
     ExportItem,
     ExportPlan,
     Namer,
@@ -185,17 +187,25 @@ def roll_back(written: Written) -> None:
             return
 
 
-def write_csv(path: Path, rows: Sequence[Sequence[str]], with_reference: bool = False) -> None:
+def write_csv(
+    path: Path, rows: Sequence[Sequence[str]], with_reference: bool = False, with_tags: bool = False
+) -> None:
     """Write ``labels.csv`` (UTF-8 with a BOM) without overwriting.
 
     Args:
         path: the file to create.
         rows: the data rows (the header is written first).
         with_reference: True to add the column of the class kept to measure.
+        with_tags: True to add the column of the tags (after the reference column, when there is one).
     """
+    header = [
+        *CSV_COLUMNS,
+        *([REFERENCE_COLUMN] if with_reference else []),
+        *([TAGS_COLUMN] if with_tags else []),
+    ]
     with path.open("x", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow((*CSV_COLUMNS, REFERENCE_COLUMN) if with_reference else CSV_COLUMNS)
+        writer.writerow(header)
         writer.writerows(rows)
 
 
@@ -417,17 +427,21 @@ def _write_mask_pngs(
         _write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
 
 
-def label_cells(plan: ExportPlan, item: ExportItem, with_reference: bool = False) -> list[str]:
+def label_cells(
+    plan: ExportPlan, item: ExportItem, with_reference: bool = False, with_tags: bool = False
+) -> list[str]:
     """Give the class and provenance cells of a row of ``labels.csv``.
 
     Args:
         plan: the plan.
         item: the image.
         with_reference: True when the file has the column of the class kept to measure.
+        with_tags: True when the file has the column of the tags.
 
     Returns:
         ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class), then the name
-        of the reference class (empty for an image without one) when the file has that column.
+        of the reference class (empty for an image without one) when the file has that column, then the tags
+        joined by ``;`` (empty for an image without a tag) when the file has that column.
     """
     names = {entry.id: entry.name for entry in plan.project.classes}
     cells = (
@@ -437,4 +451,6 @@ def label_cells(plan: ExportPlan, item: ExportItem, with_reference: bool = False
     )
     if with_reference:
         cells.append("" if item.reference is None else names.get(item.reference, ""))
+    if with_tags:
+        cells.append(TAGS_SEPARATOR.join(item.tags))
     return cells

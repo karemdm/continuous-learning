@@ -12,7 +12,8 @@ Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json
                                           image with the extension of the mask (so a re-import pairs them)
     <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
                                           Excel needs for accents; this app reads it with or without), and
-                                          reference_class (the class kept to measure) when an image has one
+                                          reference_class (the class kept to measure) when an image has one,
+                                          and tags (the tags of the image joined by ``;``) when one has any
     <out>/manifest.json                   format_version, project, type (the annotation type), classes
                                           with colours, counts, scope, tasks (name, images per job and the
                                           number of exported images of each), app version and export time
@@ -77,6 +78,7 @@ from continuous_learning.data.export.plan import (
     plan_export,
 )
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.tasks import Tasks
@@ -150,11 +152,16 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
             write_boxes(plan, copied, written)
         else:
             with_reference = any(item.reference is not None for item in copied)
+            with_tags = any(item.tags for item in copied)
             rows = [
-                [item.record.id, item.image.target.as_posix(), *label_cells(plan, item, with_reference)]
+                [
+                    item.record.id,
+                    item.image.target.as_posix(),
+                    *label_cells(plan, item, with_reference, with_tags),
+                ]
                 for item in copied
             ]
-            write_csv(folder / CSV_FILE, rows, with_reference)
+            write_csv(folder / CSV_FILE, rows, with_reference, with_tags)
             written.files.append(folder / CSV_FILE)
         write_json(folder / MANIFEST_FILE, build_manifest(plan, copied, masks, losses))
     except BaseException:
@@ -219,6 +226,7 @@ def submit_export(
     folder: Path,
     options: ExportOptions,
     tasks: Tasks | None = None,
+    tags: Tags | None = None,
 ) -> Job:
     """Plan an export and queue it.
 
@@ -230,6 +238,7 @@ def submit_export(
         folder: the export folder, as returned by ``check_export_folder``.
         options: what to export.
         tasks: the task store (see ``plan_export``).
+        tags: the tag store (see ``plan_export``).
 
     Returns:
         The queued ``export_dataset`` job.
@@ -241,7 +250,7 @@ def submit_export(
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
     """
-    plan = plan_export(images, labels, project_id, options, tasks)
+    plan = plan_export(images, labels, project_id, options, tasks, tags)
     run = partial(run_export, images, plan, folder)
     params: dict[str, str | int] = {
         "folder": str(folder),
