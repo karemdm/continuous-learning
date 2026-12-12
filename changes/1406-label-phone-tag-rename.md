@@ -1,0 +1,2 @@
+- On a phone the Label queue slides over the pinned image, so its filter row (+ Class and the Tags chip) is always in reach; its Tags panel opens upward, above the bottom bar.
+- Renaming a tag that is chosen in the Tags filter (Data or Label) keeps it chosen under its new name, instead of a stale name with 0 images.

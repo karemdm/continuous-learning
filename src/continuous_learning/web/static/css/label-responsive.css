@@ -60,7 +60,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3) var(--space-
   .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
   .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
   .label-classes { order: 2; block-size: auto; } /* the classes right under the image: one tap per photo */
-  .label-queue { order: 3; }
+  .label-queue { order: 3; position: relative; z-index: 6; }  /* the queue slides over the sticky image, so its filter row is always in reach */
+  .label-queue .tag-filter-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; }  /* the queue ends the page: its Tags panel opens up, above the bottom bar, from the right edge of the chip */
   .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
   .label-head .area-title { font-size: var(--text-lg); }
     .label-head { align-items: center; }
