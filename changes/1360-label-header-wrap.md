@@ -1,0 +1,1 @@
+- Label: the header wraps instead of letting the progress text overlap the job picker or cutting off Keyboard shortcuts.

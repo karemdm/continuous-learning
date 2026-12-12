@@ -6019,8 +6019,12 @@ def test_the_anomaly_card_gives_the_shares_at_the_threshold_as_counts():
 
 
 def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_the_info_chip_wraps():
+    # issue #1360: from 1400 px the strip did not wrap, so the progress sentence broke over the job picker
     css = read_label_css()
-    assert "@media (max-width: 1399px) { .label-head { flex-wrap: wrap; }" in css
+    assert ".label-head { flex-wrap: wrap;" in css and ".label-head { flex-wrap: nowrap;" not in css
+    assert "@media (max-width: 1399px) { .label-head" not in css
+    assert ".label-progress { flex: 1 1 16rem; min-inline-size: min-content; }" in css
+    assert ".label-progress .progress-text { flex: none;" in css and "white-space: nowrap; }" in css
     assert ".info-list .suggest-chip { flex-wrap: wrap;" in css
     assert ".info-list .suggest-name { overflow: visible;" in css
 

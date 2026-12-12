@@ -42,7 +42,7 @@
 
 /* ---------- the header strip: title, project and the progress in one line ---------- */
 
-.label-head { flex-wrap: nowrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 40px; margin-block-end: var(--space-2); }
+.label-head { flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 40px; margin-block-end: var(--space-2); }
 .label-head .area-title { flex: none; font-size: var(--text-xl); line-height: 1.4; }  /* the same 20/28 title as every screen; the breadcrumb names the project */
 /* the task and job open (Label opened from a job): the name, the previous and next job, and the way out */
 .label-scope-host[hidden] { display: none; }
@@ -54,12 +54,12 @@
 .label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; } .label-head:has(.label-scope-host:not([hidden])) .label-progress { flex-basis: 18rem; } }
-.label-progress { flex: 1 1 12rem; min-inline-size: 0; }
-/* the strip wraps to a second row before the progress text meets the Learn button */
-@media (max-width: 1399px) { .label-head { flex-wrap: wrap; } .label-progress { flex-basis: 16rem; min-inline-size: 13rem; } }
-/* the sentence wraps (and the bar goes under it) rather than run over the box when the strip is narrow */
+/* the strip wraps to a second row (at any width) before the progress text meets the job picker or the Learn button:
+   the progress keeps room for its sentence on one line instead of shrinking under it (#1360) */
+.label-progress { flex: 1 1 16rem; min-inline-size: min-content; }
+/* the sentence stays on one line; the bar goes under it when the strip is narrow */
 .label-progress .progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0; border: 0; background: none; }
-.label-progress .progress-text { flex: 0 1 auto; min-inline-size: 0; display: inline-flex; align-items: center; font-size: var(--text-base); }
+.label-progress .progress-text { flex: none; display: inline-flex; align-items: center; font-size: var(--text-base); white-space: nowrap; }
 .label-progress .progress-done { margin-inline-end: var(--space-2); }
 .label-progress .progress-bar { flex: 1; min-inline-size: 4rem; }
 
