@@ -49,7 +49,7 @@ dataset (`imagenette`: the penalty images of EfficientAD).
   labelled patches), `sem-matching-insid3` (DINOv3 patches matched to the mean patch of each class),
   `sem-matching-sansa` (SAM 2 with the SANSA adapters follows the region of a few of your masks, GPU only),
   `sem-matching-seggpt` (SegGPT paints the region from a few of your masks), `sem-matching-frost` (DINOv3 patches compared by a density ratio), `sem-matching-gfsam` (SAM 2.1 cuts the region at points a graph over DINOv2 matches picks, GPU only) and `sem-matching-matcher` (SAM 2.1 prompted at patches matched one to one with your masks, GPU only, research only), see [segmentation.md](segmentation.md).
-- Anomaly: `ano-anomalydino`, `ano-patchcore`, `ano-padim`, `ano-efficientad`, `ano-winclip`, `ano-dinomaly` and `ano-musc`,
+- Anomaly: `ano-anomalydino`, `ano-patchcore`, `ano-padim`, `ano-efficientad`, `ano-winclip`, `ano-dinomaly`, `ano-musc` and `ano-embedding`,
   see [anomaly.md](anomaly.md).
 - Helper: `int-sam21`, `int-mobilesam` and `int-samhq` (click-to-segment with SAM 2.1, MobileSAM as the fast mode, or SAM-HQ for fine edges, [interactive.md](interactive.md#click-to-segment-int-sam21)).
 - Test families that need no PyTorch: `fake-memory`, which embeds with a hash of the bytes, `fake-detect`, which
@@ -93,6 +93,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Anomaly | normal_only | WinCLIP (CLIP windows against prompts, optional few-shot bank; `ano-winclip`) | Apache-2.0 (OpenCLIP weights MIT) | good | works with no Normal image, experimental | available (experimental) |
 | Anomaly | normal_only | Dinomaly (frozen DINOv2 with registers and a trained decoder; `ano-dinomaly`) | Apache-2.0 | slow, warned | many Normal images, experimental | available (experimental) |
 | Anomaly | normal_only | MuSc (each image against the others of the pool, no label; `ano-musc`) | MIT (commercial licence on request from the authors); DINOv2 Apache-2.0 | slow, warned | before any Normal label, experimental | available (experimental) |
+| Anomaly | normal_only | the class token of DINOv3 ViT-S/16, nearest Normal image (`ano-embedding`) | DINOv3 License (custom); timm copy, not gated | good | defects of position, experimental | available (experimental) |
 | Segmentation | memory | DINOv2 patches + dense head (`sem-memory-dense`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv2 patches voted by their nearest labelled patches (`sem-matching-patchknn`) | Apache-2.0 | good at 448 px | ViT-B/14 on GPU, ViT-S/14 on CPU | available |
 | Segmentation | matching | DINOv3 ViT-S/16 patches matched to class prototypes, INSID3 style (`sem-matching-insid3`) | Apache-2.0 code, DINOv3 License weights | slow | ViT-S/16 on every device, experimental | available (experimental) |

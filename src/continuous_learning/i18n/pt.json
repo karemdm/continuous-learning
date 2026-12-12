@@ -1292,6 +1292,7 @@
   "ui.learn.head.padim": "distribuição das imagens Normal",
   "ui.learn.head.efficientad": "rede treinada com as imagens Normal",
   "ui.learn.head.dinomaly": "decodificador treinado com as imagens Normal",
+  "ui.learn.head.embedding": "embeddings globais das imagens Normal",
   "ui.learn.head.musc": "comparação com as outras imagens",
   "ui.learn.head.winclip": "frases e janelas do CLIP",
   "ui.learn.again.text.one": "{count} exemplo novo desde a m{model}.",

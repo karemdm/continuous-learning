@@ -413,6 +413,17 @@ def test_the_musc_family_scores_a_pool_with_no_label_and_flags_its_licence():
     assert family.worker.name == "musc.py"
 
 
+def test_the_global_embedding_family_scores_whole_images_with_dinov3_on_any_device():
+    family = load_manifest(FAMILIES_DIR / "ano-embedding")
+    assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")
+    assert family.components == ("dinov3",) and family.maturity == "experimental" and family.group == "dino"
+    assert family.devices["cpu"] == "good" and family.needs["min_per_class"] == 1
+    assert family.licence["kind"] == "custom" and family.licence["gated"] is False
+    assert [item["id"] for item in family.variants] == ["vits16"]
+    assert resolve_params(family, {}, "cpu") == {"resolution": 224, "k": 1}
+    assert family.worker.name == "globalembedding.py"
+
+
 def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     timm = load_manifest(FAMILIES_DIR / "cls-finetune-timm")
     family = load_manifest(FAMILIES_DIR / "cls-finetune-dinov2")

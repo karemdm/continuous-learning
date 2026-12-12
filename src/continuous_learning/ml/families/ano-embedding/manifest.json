@@ -1,0 +1,109 @@
+{
+  "manifest_version": 1,
+  "id": "ano-embedding",
+  "family_version": 1,
+  "functionality": "anomaly",
+  "approach": "normal_only",
+  "name": {
+    "pt": "Embedding global",
+    "en": "Global embedding"
+  },
+  "summary": {
+    "pt": "Aprende como é o normal só com imagens Normal, sem treinar a rede: o DINOv3 descreve a imagem inteira por um único vetor, e uma imagem que não se parece com nenhuma das Normal é marcada como diferente. Enxerga o conjunto da imagem, então serve para defeitos de posição (peça deslocada, inclinada ou faltando), que nenhum pedaço mostra sozinho. Experimental.",
+    "en": "Learns what normal looks like from Normal images alone; the network is not trained: DINOv3 describes the whole image as one vector, and an image that looks like none of the Normal ones is marked as different. It sees the layout of the image, so it suits defects of position (a part shifted, tilted or missing), which no single piece shows. Experimental."
+  },
+  "extra": "ml",
+  "requires": [
+    "torch",
+    "timm"
+  ],
+  "components": [
+    "dinov3"
+  ],
+  "licence": {
+    "code": "dinov3-license",
+    "weights": "dinov3-license",
+    "kind": "custom",
+    "gated": false,
+    "research_only": false,
+    "source": "https://ai.meta.com/resources/models-and-libraries/dinov3-license",
+    "verified": true
+  },
+  "devices": {
+    "cuda": "good",
+    "mps": "good",
+    "cpu": "good"
+  },
+  "needs": {
+    "data": [
+      "normal_images"
+    ],
+    "min_per_class": 1,
+    "uses_normal_class": true
+  },
+  "produces": [
+    "anomaly_maps"
+  ],
+  "operations": {
+    "fit": {
+      "where": "worker",
+      "lane": "device"
+    },
+    "predict": {
+      "where": "worker",
+      "lane": "device"
+    }
+  },
+  "artefact": "bank",
+  "variants": [
+    {
+      "id": "vits16",
+      "label": "ViT-S/16",
+      "params_m": 22,
+      "default_for": [
+        "cpu",
+        "cuda",
+        "mps"
+      ]
+    }
+  ],
+  "params": {
+    "type": "object",
+    "properties": {
+      "resolution": {
+        "type": "integer",
+        "enum": [
+          224,
+          448
+        ],
+        "default": 224,
+        "x-label": {
+          "pt": "Tamanho",
+          "en": "Size"
+        },
+        "x-help": {
+          "pt": "Lado da imagem que a rede vê. 448 enxerga mais detalhe e custa várias vezes o tempo.",
+          "en": "Side of the image the network sees. 448 sees more detail and takes several times the time."
+        }
+      },
+      "k": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "default": 1,
+        "x-label": {
+          "pt": "Vizinhos",
+          "en": "Neighbours"
+        },
+        "x-help": {
+          "pt": "Com quantas imagens Normal mais parecidas cada imagem é comparada.",
+          "en": "How many of the most similar Normal images each image is compared with."
+        },
+        "x-advanced": true
+      }
+    }
+  },
+  "maturity": "experimental",
+  "group": "dino",
+  "worker": "../../workers/globalembedding.py"
+}

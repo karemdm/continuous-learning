@@ -51,6 +51,8 @@ class Family:
         spec: the content of ``spec.json``.
     """
 
+    CHECK_SIZE = SELF_CHECK_SIZE  # the side of the self-check input: a multiple of the patch size
+
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = spec.get("component") or {}
         params: dict[str, Any] = spec.get("params") or {}
@@ -177,6 +179,18 @@ class Family:
             session.progress(phase, min(total, start + self.batch_size), total)
         return read, tokens, vectors
 
+    def mask_shares(self, tokens: list[np.ndarray], shape: tuple[int, int]) -> list[tuple[float, float]]:
+        """Say how much of the centre and of the image the foreground mask keeps on each Normal image.
+
+        Args:
+            tokens: the patch tokens of each Normal image, float32 ``(patches, dim)``.
+            shape: the patch grid.
+
+        Returns:
+            ``_anomaly.mask_shares`` of each image mask; the family decides from them whether it is used.
+        """
+        return [_anomaly.mask_shares(_anomaly.foreground_mask(item, shape)) for item in tokens]
+
     def stack_vectors(self, vectors: list[np.ndarray]) -> np.ndarray:
         """Stack the global embeddings in a float16 matrix, empty but with the right width when none.
 
@@ -251,7 +265,7 @@ class Family:
         read, tokens, vectors = self.read(session, FIT_PHASE)
         if not read:
             raise ValueError("no Normal image could be read")
-        shares = [_anomaly.mask_shares(_anomaly.foreground_mask(item, shape)) for item in tokens]
+        shares = self.mask_shares(tokens, shape)
         masked = _anomaly.use_mask(self.mask_setting, shares)
         owners = np.repeat(np.arange(len(read), dtype=np.int32), [len(item) for item in tokens])
         stacked = np.concatenate(tokens)
@@ -366,7 +380,7 @@ class Family:
         Returns:
             ``{ok, checks}``.
         """
-        self.size = SELF_CHECK_SIZE
+        self.size = self.CHECK_SIZE
         self.load()
         generator = np.random.default_rng(0)
         batch = generator.standard_normal((2, 3, self.size, self.size)).astype(np.float32)
