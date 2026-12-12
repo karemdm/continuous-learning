@@ -436,6 +436,14 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An
   empty result says no image here has those tags and offers **Clear the tag filter**.
+- **Views**: a **Views** chip after the tag filter keeps the filters of the list under a name ("Night, to review").
+  Its panel lists the views of the project, each with **Rename** and **Delete** (an Undo toast for eight seconds),
+  and **Save these filters as a view** (a name of up to 60 characters, unique in any case; disabled while the list
+  shows every image). A view keeps the segment, the level, the held-back toggle, the classes, the tags (and Any or
+  All) and the file name search; the task, the ids of a link and the reference toggle stay as they are. Choosing a
+  view applies it at once; the chip then reads "View: Night" and the address carries `?view=v001`, so a reload or a
+  link opens it again. Any change of filter leaves the view (the chip reads **Views** again). A view never changes
+  what the model learns or measures.
 - **Tags in Label**: the same **Tags** chip after the filters of the queue narrows the queue to the images with
   those tags (with the state, the class and the task), from its first image. The Info tab shows the tags of the image
   on screen with the same editor (add, remove, rename). A change is written into the images of the queue already

@@ -29,8 +29,9 @@ export function searchQuery(text) {
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called with the trimmed text when it changed and the person paused typing
  *   (at once on Esc or `clear`).
- * @returns {Object} the box: `element`, `text()` (the text now applied), `clear()` (empty it and apply at once) and
- *   `refresh()` (write its texts again after a language change).
+ * @returns {Object} the box: `element`, `text()` (the text now applied), `clear()` (empty it and apply at once),
+ *   `set(text)` (show a text as applied without calling `onChange`: a view put it there) and `refresh()` (write its
+ *   texts again after a language change).
  */
 export function createImageSearch({ onChange }) {
   let applied = "";
@@ -91,6 +92,11 @@ export function createImageSearch({ onChange }) {
     clear() {
       input.value = "";
       apply();
+    },
+    set(text) {
+      window.clearTimeout(timer);
+      input.value = text;
+      applied = text.trim();
     },
     refresh,
   };

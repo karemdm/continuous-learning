@@ -15,6 +15,7 @@ import { wordsFor } from "../shape-words.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { clearTags } from "./data-tags.js";
+import { paintViews } from "./data-views.js";
 
 /**
  * Take what the grid reports (the counts and the selection) and write the page again.
@@ -74,6 +75,7 @@ export function paint(s) {
   paintContext(s, importing);
   q("#drop-project").textContent = t("ui.data.drop.project", { name: s.project.name });
   paintTypeHint(s);
+  paintViews(s);
 }
 
 /**

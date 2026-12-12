@@ -6843,3 +6843,39 @@ def test_the_overview_has_the_line_that_points_to_curation():
     link = read_static("js", "components", "curation", "curation-link.js")
     assert 'id="curation-link"' in template and 'mountCurationLink(q("#curation-link"), project)' in page
     assert "counts.leaks" in link and "ui.curation.overview_open" in link and '"data_tab"' in link
+
+
+@needs_node
+def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
+    # issue #1315: a view keeps the segment, the classes, the tags and the search; another filter leaves it
+    expression = """(() => {
+        const s = {filter: {kind: "status", classIds: ["c2", "c1"], status: ["complete"]},
+            tags: {names: ["Night"], mode: "any"}, nameText: "train"};
+        const kept = filterOfPage(s);
+        const again = {...kept, class_ids: ["c1", "c2"], tags: ["night"]};
+        return [kept, sameViewFilter(kept, again), sameViewFilter(kept, {...kept, search: "other"})];
+    })()"""
+    assert node_json(("components", "data", "data-views.js"), "filterOfPage, sameViewFilter", expression) == [
+        {
+            "kind": "labeled",
+            "class_ids": ["c2", "c1"],
+            "level": None,
+            "include_reference": False,
+            "tags": ["Night"],
+            "tag_mode": "any",
+            "search": "train",
+        },
+        True,
+        False,
+    ]
+
+
+def test_the_data_page_draws_the_views_after_the_tag_filter_and_opens_the_view_of_the_address():
+    library = read_static("js", "components", "data-library.js")
+    assert "buildTags(s);\n  buildViews(s);" in library.replace("\r\n", "\n")
+    assert "await restoreView(s);" in library
+    assert library.index("restoreView(s)") < library.index("openPage(s)")
+    views = read_static("js", "components", "data", "data-views.js")
+    assert "s.tagFilter.element.after(element);" in views
+    paint = read_static("js", "components", "data", "data-paint.js").replace("\r\n", "\n")
+    assert "paintViews(s);\n}" in paint
