@@ -34,7 +34,7 @@ export function createRegionsPanel(s, hooks) {
  */
 function paintPanel(s, hooks, element) {
   const m = s.map.m;
-  const parts = [el("h3", { class: "cur-panel-title", text: t("ui.curation.region.title") }), el("p", { class: "muted", text: t("ui.curation.region.help") })];
+  const parts = [el("h3", { class: "cur-panel-title", text: t("ui.curation.region.title") }), el("p", { class: "muted", text: t(window.matchMedia(NARROW).matches ? "ui.curation.region.help_phone" : "ui.curation.region.help") })];
   if (m.draft !== null && s.draftIds.length > 0) {
     parts.push(draftBar(s, hooks));
   } else if (m.editing !== null) {
@@ -138,7 +138,7 @@ function rowOf(s, hooks, region) {
   return el(
     "li",
     { class: "cur-region", "data-region": region.id },
-    box,
+    el("label", { class: "cur-region-check" }, box),
     colour,
     el("span", { class: "cur-region-name" }, el("span", { text: region.name }), note),
     el("span", { class: "cur-region-count", text: t("ui.curation.region.count", { count: region.count }) }),

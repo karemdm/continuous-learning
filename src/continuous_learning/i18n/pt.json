@@ -2920,6 +2920,7 @@
   "ui.curation.map.cluster_mostly.other": "Cluster {id}, {count} imagens, em maioria {name} ({share}%)",
   "ui.curation.region.title": "Regiões",
   "ui.curation.region.help": "Desenhe um laço ou uma caixa no mapa e salve como região: ela guarda as imagens que continha, mesmo quando o layout muda.",
+  "ui.curation.region.help_phone": "As regiões são desenhadas em uma tela maior. Aqui você pode marcá-las para ver as imagens e abrir o menu de cada uma.",
   "ui.curation.region.none": "Nenhuma região ainda.",
   "ui.curation.region.from_selection": "Criar região a partir da seleção",
   "ui.curation.region.default_name": "Região {number}",

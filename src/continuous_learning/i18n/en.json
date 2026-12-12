@@ -2920,6 +2920,7 @@
   "ui.curation.map.cluster_mostly.other": "Cluster {id}, {count} images, mostly {name} ({share}%)",
   "ui.curation.region.title": "Regions",
   "ui.curation.region.help": "Draw a lasso or a box on the map, then save it as a region: it keeps the images it held, even when the layout changes.",
+  "ui.curation.region.help_phone": "Regions are drawn on a larger screen. Here you can tick them to see their images and open their menu.",
   "ui.curation.region.none": "No region yet.",
   "ui.curation.region.from_selection": "Make a region from the selection",
   "ui.curation.region.default_name": "Region {number}",
