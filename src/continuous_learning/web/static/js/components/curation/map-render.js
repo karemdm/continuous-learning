@@ -5,21 +5,32 @@
  * @module components/curation/map-render
  */
 
+import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { centre, convexHull, toScreen } from "./map-geometry.js";
 
 const DOT = 3.2;
 const RING = 5;
 const HANDLE = 5;
+const LABEL_LINE = 15;  // px between the names of two regions
 
 /**
- * Read one token of the page.
+ * Read one token of the page as a colour the canvas understands. A token written with `light-dark()` is resolved
+ * through a hidden element, since the canvas does not take that function.
  * @param {CSSStyleDeclaration} style - the computed style of the page.
  * @param {string} name - the token, for example `--text`.
  * @returns {string} its colour (a grey when the page does not define it).
  */
 function readToken(style, name) {
-  return style.getPropertyValue(name).trim() || "#888888";
+  const raw = style.getPropertyValue(name).trim();
+  if (raw === "" || raw.startsWith("#")) {
+    return raw || "#888888";
+  }
+  const probe = el("span", { hidden: true, style: `color: var(${name})` });
+  document.body.append(probe);
+  const resolved = getComputedStyle(probe).color;
+  probe.remove();
+  return resolved || "#888888";
 }
 
 /**
@@ -164,11 +175,33 @@ export function outlineOf(region, m) {
 }
 
 /**
- * Draw the saved regions: a coloured outline, dashed when it is made from the images because the layout changed.
+ * Find a place for the name of a region that does not cover a name already drawn: it moves down a line at a time.
+ * @param {Array<{x: number, y: number, w: number}>} placed - the names drawn so far (each the left, the baseline
+ *   and the width); the new one is added.
+ * @param {number} x - the left of the name.
+ * @param {number} y - the baseline wanted.
+ * @param {number} w - the width of the name.
+ * @returns {number} the baseline to use.
+ */
+function freeBaseline(placed, x, y, w) {
+  let baseline = Math.max(y, LABEL_LINE - 3);  // a name above the canvas would be cut
+  const overlaps = (item) => x < item.x + item.w && item.x < x + w && Math.abs(item.y - baseline) < LABEL_LINE;
+  for (let tries = 0; tries < placed.length + 1 && placed.some(overlaps); tries += 1) {
+    baseline += LABEL_LINE;
+  }
+  placed.push({ x, y: baseline, w });
+  return baseline;
+}
+
+/**
+ * Draw the saved regions: a coloured outline, dashed when it is made from the images because the layout changed,
+ * and the name on a plate of the surface colour, moved down when it would cover the name of another region.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
+ * @param {Object} palette - the colours of the theme.
  */
-function drawRegions(ctx, m) {
+function drawRegions(ctx, m, palette) {
+  const placed = [];
   for (const region of m.regions) {
     if (!m.visibleRegions.has(region.id)) {
       continue;
@@ -183,9 +216,14 @@ function drawRegions(ctx, m) {
     tracePath(ctx, screen);
     paintPath(ctx, region.color, 0.15, 1);
     ctx.setLineDash([]);
-    ctx.fillStyle = region.color;
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(region.name, screen[0][0] + 4, screen[0][1] - 4);
+    const x = screen[0][0] + 4;
+    const width = ctx.measureText(region.name).width;
+    const y = freeBaseline(placed, x, screen[0][1] - 4, width);
+    ctx.fillStyle = palette.surface;
+    ctx.fillRect(x - 2, y - LABEL_LINE + 3, width + 4, LABEL_LINE);
+    ctx.fillStyle = region.color;
+    ctx.fillText(region.name, x, y);
   }
 }
 
@@ -267,7 +305,7 @@ export function renderMap(m) {
   const paint = colorPoints(m.data, m.colorBy, m.classes, palette);
   m.legend = paint.legend;
   drawClusters(ctx, m, palette);
-  drawRegions(ctx, m);
+  drawRegions(ctx, m, palette);
   drawPoints(ctx, m, paint, palette);
   drawDraft(ctx, m, palette);
 }

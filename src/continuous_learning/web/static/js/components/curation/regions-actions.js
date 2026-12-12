@@ -12,6 +12,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { addTag, changeRegion, deleteRegion, readTagNames, restoreRegion, saveRegion } from "./map-api.js";
 import { pointsInside } from "./map-geometry.js";
+import { readPalette } from "./map-render.js";
 import { hullShape, shapeOfEditing } from "./regions-edit.js";
 
 const TAG_MAX = 40;
@@ -44,6 +45,16 @@ export function defaultRegionName(s) {
 }
 
 /**
+ * Give the colour a new region takes: the class colours in turn, so regions drawn one after the other differ.
+ * @param {Object} s - the state of the tab (`regionNext`, the number the server gives the next region).
+ * @returns {string|null} a `#rrggbb` colour, or null (the server default) when the tokens cannot be read.
+ */
+export function defaultRegionColor(s) {
+  const colors = readPalette().classes.filter((color) => /^#[0-9a-f]{6}$/i.test(color));
+  return colors.length === 0 ? null : colors[(s.regionNext - 1) % colors.length].toLowerCase();
+}
+
+/**
  * Save the draft the person drew as a region.
  * @param {Object} s - the state of the tab.
  * @param {string} name - the name (empty for the default name in the language of the screen).
@@ -54,7 +65,7 @@ export async function saveDraft(s, name, done) {
   const m = s.map.m;
   const draft = m.draft;
   const shape = draft.kind === "box" ? { kind: "box", points: draft.points } : { kind: "lasso", points: draft.points };
-  const body = { ids: s.draftIds, name: name.trim() || defaultRegionName(s), shape, layout: m.data.layout, task: s.task, type: s.project.type };
+  const body = { ids: s.draftIds, name: name.trim() || defaultRegionName(s), color: defaultRegionColor(s), shape, layout: m.data.layout, task: s.task, type: s.project.type };
   const region = await attempt(() => saveRegion(s.project.id, body));
   if (region !== null) {
     showToast(t("ui.curation.region.saved", { name: region.name }), { kind: "ok" });
@@ -70,7 +81,7 @@ export async function saveDraft(s, name, done) {
  * @returns {Promise<void>} resolves when saved.
  */
 export async function saveSelection(s, done) {
-  const body = { ids: s.ids, name: defaultRegionName(s), layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
+  const body = { ids: s.ids, name: defaultRegionName(s), color: defaultRegionColor(s), layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
   const region = await attempt(() => saveRegion(s.project.id, body));
   if (region !== null) {
     showToast(t("ui.curation.region.saved", { name: region.name }), { kind: "ok" });
