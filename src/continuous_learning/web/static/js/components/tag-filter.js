@@ -31,6 +31,27 @@ export function tagQuery(chosen) {
 }
 
 /**
+ * Follow a renamed tag in a choice, so a filter by the old name keeps its images under the new one.
+ * @param {{names: string[], mode: string}} chosen - the tags and `any` or `all`.
+ * @param {{kind: string, name: string, to?: string}} change - a change of tags (only `rename` touches the choice).
+ * @returns {{names: string[], mode: string}} the choice with the new name, or `chosen` itself when the change does
+ *   not touch it (a tag renamed into one already chosen counts once).
+ */
+export function renameChosen(chosen, change) {
+  if (change.kind !== "rename" || !chosen.names.some((name) => sameTag(name, change.name))) {
+    return chosen;
+  }
+  const names = [];
+  for (const name of chosen.names) {
+    const next = sameTag(name, change.name) ? change.to : name;
+    if (!names.some((kept) => sameTag(kept, next))) {
+      names.push(next);
+    }
+  }
+  return { names, mode: chosen.mode };
+}
+
+/**
  * Create the filter.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.

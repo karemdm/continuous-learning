@@ -11,7 +11,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { applyTagChange, paintTileTags } from "../image-tags.js";
 import { createTagEditor } from "../tag-editor.js";
-import { NO_TAGS, createTagFilter } from "../tag-filter.js";
+import { NO_TAGS, createTagFilter, renameChosen } from "../tag-filter.js";
 import { gridScope } from "./data-state.js";
 
 /** Draws the chip of the tags on a tile of the grid (the `decorate` of the grid). */
@@ -57,8 +57,9 @@ export function lightboxTags(s) {
 }
 
 /**
- * Show a change of tags on the page: the images already read and their tiles, the counts of the filter and, when
- * the filter uses tags, the list again (an image may no longer match).
+ * Show a change of tags on the page: the images already read and their tiles, the counts of the filter (a tag of
+ * the filter that is renamed takes its new name there) and, when the filter uses tags, the list again (an image may
+ * no longer match).
  * @param {Object} s - the state of the page.
  * @param {{kind: string, ids?: string[], name: string, to?: string}} change - what changed.
  */
@@ -71,6 +72,11 @@ export function onTagChange(s, change) {
     if (cell) {
       paintTileTags(cell, image);
     }
+  }
+  const renamed = renameChosen(s.tags, change);
+  if (renamed !== s.tags) {  // a tag of the filter was renamed: the filter follows the new name
+    s.tags = renamed;
+    s.tagFilter?.set(renamed);
   }
   s.tagFilter?.reload();
   if (s.tags.names.length > 0) {

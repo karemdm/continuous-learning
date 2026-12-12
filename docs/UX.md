@@ -437,7 +437,8 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 - **Tag filter**: a **Tags** chip in the row of the class filter opens a panel with the tags of the project (each with
   its number of images), **Any of them** or **All of them**, and **Clear**; with tags chosen it reads "Tags (2)", counts
   as a filter in "Filters (n)" and composes (AND) with the state, the class, the task, the search and the ids. An
-  empty result says no image here has those tags and offers **Clear the tag filter**.
+  empty result says no image here has those tags and offers **Clear the tag filter**. Renaming a chosen tag (here
+  or in Label) keeps it chosen under its new name, so the list shows the same images.
 - **Views**: a **Views** chip after the tag filter keeps the filters of the list under a name ("Night, to review").
   Its panel lists the views of the project, each with **Rename** and **Delete** (an Undo toast for eight seconds),
   and **Save these filters as a view** (a name of up to 60 characters, unique in any case; disabled while the list
@@ -449,7 +450,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 - **Tags in Label**: the same **Tags** chip after the filters of the queue narrows the queue to the images with
   those tags (with the state, the class and the task), from its first image. The Info tab shows the tags of the image
   on screen with the same editor (add, remove, rename). A change is written into the images of the queue already
-  read; an image that no longer matches stays in place, as after a label, so the strip never jumps.
+  read; an image that no longer matches stays in place, as after a label, so the strip never jumps. A chosen tag
+  that is renamed stays chosen under its new name, and the queue stays where it is. On a phone the Tags panel
+  of the queue opens upward, above the bottom bar.
 
 **Overview points to Curation.** When the embeddings show groups of near-copies that hold images taught and images kept to measure (a leak the measure should not have), the Overview shows one line under the next step: "3 groups of near-copies hold images taught and kept to measure: Open Curation". The link opens Data on its Curation tab. The line is hidden while there is no leak or the images are not embedded yet, and it never changes an image.
 
@@ -866,7 +869,8 @@ label: it changes no count of Overview, no support and no export.
   opens in dialogs (Label N selected); the class filter has its own picker with checkboxes.
 - **Many classes**: up to 30 the classes are wrapped chips; above 30 the panel becomes a compact list (one class per
   line, colour bar on the side, count on the right) under the search and the recent row, scrolling inside the panel;
-  tested with 300 classes. On a phone the image stays on top while the classes scroll under it; that panel is
+  tested with 300 classes. On a phone the image stays on top while the classes scroll under it, and the queue that
+  ends the page slides over the image, so its filter row (+ Class, Tags) is always in reach; that panel is
   compact (position and save state over the image, the "how" line hidden, the image 46% of the screen height) so four
   classes show under it, and the search box scrolls with the list.
   In a segmentation project the image, its option strip and the bar of actions are too tall to stay on top, so there

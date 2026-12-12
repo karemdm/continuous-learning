@@ -6588,19 +6588,62 @@ def test_the_label_queue_filters_by_tags_and_a_tag_change_reaches_its_images():
         const images = [{id: "a", tags: ["night"]}, {id: "b"}];
         const scopes = [];
         let counted = 0;
-        const s = {queue: {setScope: async (scope) => scopes.push(scope), itemAt: (index) => images[index]},
-            tagFilter: {reload: () => { counted += 1; }}};
-        await filterByTags(s, {type: "detection", task: "t1"}, {names: ["night", "dim"], mode: "all"});
-        onTagChange(s, {kind: "rename", name: "night", to: "noite"});
+        const shown = [];
+        const s = {queueScope: {type: "detection", task: "t1"},
+            queue: {setScope: async (...args) => scopes.push(args), itemAt: (index) => images[index]},
+            tagFilter: {reload: () => { counted += 1; }, set: (chosen) => shown.push(chosen)}};
+        await filterByTags(s, s.queueScope, {names: ["night", "dim"], mode: "all"});
+        onTagChange(s, {kind: "rename", name: "Night", to: "noite"});
         onTagChange(s, {kind: "add", ids: ["b"], name: "lote 1"});
-        return [scopes, s.tags, images.map((image) => image.tags ?? []), counted];
+        return [scopes, s.tags, shown, images.map((image) => image.tags ?? []), counted];
     })()"""
+    # issue #1406: a chosen tag that is renamed stays chosen under its new name; the queue only takes the new
+    # parameters (quiet), so it stays in place
     assert node_json(("components", "label-tags.js"), "filterByTags, onTagChange", expression) == [
-        [{"type": "detection", "task": "t1", "tag": ["night", "dim"], "tag_mode": "all"}],
-        {"names": ["night", "dim"], "mode": "all"},
+        [
+            [{"type": "detection", "task": "t1", "tag": ["night", "dim"], "tag_mode": "all"}],
+            [{"type": "detection", "task": "t1", "tag": ["noite", "dim"], "tag_mode": "all"}, True],
+        ],
+        {"names": ["noite", "dim"], "mode": "all"},
+        [{"names": ["noite", "dim"], "mode": "all"}],
         [["noite"], ["lote 1"]],
         2,
     ]
+
+
+@needs_node
+def test_a_renamed_tag_stays_chosen_in_the_tag_filter_under_its_new_name():
+    # issue #1406: the filter follows the new name (a rename onto a tag already chosen counts once)
+    expression = """(() => {
+        const chosen = {names: ["Night", "dim"], mode: "all"};
+        return [
+            renameChosen(chosen, {kind: "rename", name: "night", to: "noite"}),
+            renameChosen(chosen, {kind: "rename", name: "night", to: "Dim"}),
+            renameChosen(chosen, {kind: "rename", name: "blurry", to: "soft"}) === chosen,
+            renameChosen(chosen, {kind: "remove", ids: ["a"], name: "night"}) === chosen,
+        ];
+    })()"""
+    assert node_json(("components", "tag-filter.js"), "renameChosen", expression) == [
+        {"names": ["noite", "dim"], "mode": "all"},
+        {"names": ["Dim"], "mode": "all"},
+        True,
+        True,
+    ]
+    tags = read_static("js", "components", "data", "data-tags.js").replace("\r\n", "\n")
+    assert "const renamed = renameChosen(s.tags, change);" in tags
+    assert "s.tags = renamed;\n    s.tagFilter?.set(renamed);" in tags
+    queue = read_static("js", "components", "label-queue.js")
+    assert "return quiet ? Promise.resolve(!s.failed) : reload(s, s.filter, null);" in queue
+
+
+def test_the_label_queue_slides_over_the_sticky_image_on_a_phone():
+    # issue #1406: under 768 px the pinned image covered the filter row of the queue (+ Class, Tags)
+    css = read_static("css", "label-responsive.css")
+    phone = css[css.index("@media (max-width: 767px)") :]
+    assert ".label-queue { order: 3; position: relative; z-index: 6; }" in phone
+    assert ".label-stage { position: sticky; inset-block-start: 0; z-index: 5;" in phone
+    upward = ".tag-filter-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; }"
+    assert ".label-queue " + upward in phone
 
 
 def test_both_label_screens_draw_the_tag_filter_after_the_class_filter_and_the_tags_in_info():

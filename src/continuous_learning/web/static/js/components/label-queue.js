@@ -54,7 +54,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
   return {
     element: s.element,
     reload: (next, keep = null) => reload(s, next, keep),
-    setScope: (next) => setScope(s, next),
+    setScope: (next, quiet = false) => setScope(s, next, quiet),
     reveal: () => reveal(s),
     select: (index) => select(s, index),
     move: (step) => move(s, step),
@@ -538,11 +538,13 @@ async function reload(s, next, keep) {
  * Narrow the queue to a part of the project and start again.
  * @param {Object} s - the state of the queue.
  * @param {Object<string, string|string[]>} next - extra query parameters of the images list (a list gives one parameter per value).
- * @returns {Promise<boolean>} resolves when the first page is shown (or failed).
+ * @param {boolean} quiet - only keep the parameters for the next pages, without starting again (the same images
+ *   match, as after a tag of the filter is renamed).
+ * @returns {Promise<boolean>} resolves when the first page is shown (or failed); at once when `quiet`.
  */
-function setScope(s, next) {
+function setScope(s, next, quiet) {
   s.scope = next;
-  return reload(s, s.filter, null);
+  return quiet ? Promise.resolve(!s.failed) : reload(s, s.filter, null);
 }
 
 /**

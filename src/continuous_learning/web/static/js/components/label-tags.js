@@ -12,7 +12,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { applyTagChange } from "./image-tags.js";
 import { createTagEditor } from "./tag-editor.js";
-import { NO_TAGS, createTagFilter, tagQuery } from "./tag-filter.js";
+import { NO_TAGS, createTagFilter, renameChosen, tagQuery } from "./tag-filter.js";
 
 /**
  * Build the tag filter of the queue (the filter bar draws it after "By class": its `after`).
@@ -51,8 +51,10 @@ export function labelTagSection(s) {
 }
 
 /**
- * Write a change of tags into the images of the queue already read and count the tags of the filter again.
- * @param {Object} s - the state of the screen.
+ * Write a change of tags into the images of the queue already read and count the tags of the filter again. A tag
+ * of the filter that is renamed takes its new name there too: the same images match, so the queue stays in place
+ * and only its next pages ask for the new name.
+ * @param {Object} s - the state of the screen (`queueScope`: the query parameters of the queue without the tags).
  * @param {{kind: string, ids?: string[], name: string, to?: string}} change - what changed.
  */
 export function onTagChange(s, change) {
@@ -61,5 +63,12 @@ export function onTagChange(s, change) {
     images.push(s.queue.itemAt(index));
   }
   applyTagChange(images, change);
+  const chosen = s.tags ?? NO_TAGS;
+  const renamed = renameChosen(chosen, change);
+  if (renamed !== chosen) {
+    s.tags = renamed;
+    s.tagFilter?.set(renamed);
+    s.queue.setScope({ ...s.queueScope, ...tagQuery(renamed) }, true);
+  }
   s.tagFilter?.reload();
 }
