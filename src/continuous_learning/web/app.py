@@ -46,6 +46,7 @@ from continuous_learning.web.api.images import (
     images_api,
     images_exclusions_api,
     images_import_api,
+    images_saved_views_api,
     images_tags_api,
     images_trash_api,
 )
@@ -248,6 +249,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_trash_api.router)
     app.include_router(images_exclusions_api.router)
     app.include_router(images_tags_api.router)
+    app.include_router(images_saved_views_api.router)
     app.include_router(curation_api.router)
     app.include_router(curation_selection_api.router)
     app.include_router(curation_regions_api.router)

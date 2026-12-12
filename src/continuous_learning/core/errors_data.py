@@ -180,3 +180,31 @@ class TagNotFound(AppError):
 
     def __init__(self, name: str) -> None:
         super().__init__("tag_not_found", {"tag": name})
+
+
+class ViewNameEmpty(AppError):
+    """A view name with nothing in it but spaces."""
+
+    def __init__(self) -> None:
+        super().__init__("view_name_empty")
+
+
+class ViewNameTooLong(AppError):
+    """A view name longer than the most allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("view_name_too_long", {"length": length, "max": maximum})
+
+
+class ViewNameTaken(AppError):
+    """Another view of the project already has the name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("view_name_taken", {"name": name})
+
+
+class ViewNotFound(AppError):
+    """The project has no view with the id."""
+
+    def __init__(self, view_id: str) -> None:
+        super().__init__("view_not_found", {"view": view_id})
