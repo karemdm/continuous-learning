@@ -488,6 +488,7 @@
   "ui.data.lightbox.dimensions": "{width} × {height} px",
   "ui.data.lightbox.previous": "Previous image",
   "ui.data.lightbox.next": "Next image",
+  "ui.data.lightbox.open_in_label": "Open in Label",
   "ui.data.lightbox.show_labels": "Show labels",
   "ui.data.folder.title": "Import a folder",
   "ui.data.folder.intro": "Import every image of a folder, subfolders included. The folder is read directly: nothing is uploaded.",

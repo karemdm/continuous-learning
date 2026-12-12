@@ -300,15 +300,16 @@ export function takeRequestedTask(projectId) {
   return found !== null && found.projectId === projectId ? found.task : null;
 }
 
-/** @type {{projectId: string, review: {segment: string, level: string|null, includeReference: boolean}}|null} */
+/** @type {{projectId: string, review: {segment: string|null, level: string|null, includeReference: boolean, imageId?: string}}|null} */
 let requestedReview = null;
 
 /**
  * Ask the Label screen to open on a segment of the review (used by "Review these in Label" in Data and by the
- * Overview counts). The next Label screen of that project takes it, once.
+ * Overview counts), or on one image (**Open in Label** of the image viewer of Data: every image, that one
+ * selected). The next Label screen of that project takes it, once.
  * @param {string} projectId - the project.
- * @param {{segment: string, level: string|null, includeReference: boolean}} review - the segment, the level and
- *   whether the images kept to measure are included.
+ * @param {{segment: string|null, level: string|null, includeReference: boolean, imageId?: string}} review - the
+ *   segment (null: every image), the level, whether the images kept to measure are included and the image to open.
  */
 export function requestReview(projectId, review) {
   requestedReview = { projectId, review };
@@ -317,7 +318,8 @@ export function requestReview(projectId, review) {
 /**
  * Take the segment of the review another page asked for, if it is for this project.
  * @param {string} projectId - the project the Label screen shows.
- * @returns {{segment: string, level: string|null, includeReference: boolean}|null} the review state, or null when none
+ * @returns {{segment: string|null, level: string|null, includeReference: boolean, imageId?: string}|null} the review
+ *   state, or null when none
  *   was asked for (it is forgotten either way).
  */
 export function takeRequestedReview(projectId) {

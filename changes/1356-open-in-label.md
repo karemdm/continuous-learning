@@ -1,0 +1,1 @@
+- The image viewer of Data has Open in Label: it opens the Label screen on the task of the image, with every image listed and that one selected. The viewer itself stays read-only.

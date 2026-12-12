@@ -425,7 +425,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   included), the boxes of a type of boxes as outlines with the class name on a dark plate at their top left corner,
   the polygons and masks of a segmentation image filled. Suggestions are never drawn, and an image kept to measure
   shows nothing of its label. A **Show labels** check in the head (next to the X) hides and shows the drawing; it is
-  on at first and the browser remembers it.
+  on at first and the browser remembers it. Nothing is edited in the viewer: **Open in Label** (the primary button of
+  the footer, after **Close**) closes it and opens the Label screen on the task of the image with every image listed
+  and that image selected, so editing stays in one place.
 - **Tags** (pt *tags*, feminine: *a tag*): free words a person puts on images to find them again ("bad lighting", "supplier B"),
   per project, up to 40 characters, case-insensitive, never coloured. They only help to find images: the model, its
   measures and the counts never read them. A tile with tags shows one compact neutral chip in its top

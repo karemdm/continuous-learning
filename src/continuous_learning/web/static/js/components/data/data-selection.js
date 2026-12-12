@@ -5,9 +5,11 @@
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";
+import { sectionHref } from "../../shell/current-project.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { requestReview } from "../../shell/image-filter.js";
 import { showToast } from "../../shell/toast.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { startBatchLabel } from "../batch-label.js";
@@ -37,8 +39,19 @@ export function openAt(s, index) {
     onClose: (last) => grid.focusIndex(last),
     describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
     extra: lightboxTags(s),
+    openInLabel: (image) => openInLabel(s, image),
     marks: createLabelOverlay({ projectId: project.id, type: project.type, classOf: (id) => s.classes.find((item) => item.id === id) ?? null }),
   });
+}
+
+/**
+ * Open one image on the Label screen: its task, every image listed and that one selected (nothing is edited in Data).
+ * @param {Object} s - the state of the page.
+ * @param {{id: string, task?: number|null}} image - the image.
+ */
+function openInLabel(s, image) {
+  requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id });
+  window.location.hash = sectionHref("label", image.task ?? null);
 }
 
 /**

@@ -363,6 +363,7 @@
 .lightbox-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; cursor: pointer; white-space: nowrap; }
 .lightbox-nav { min-inline-size: 3rem; min-block-size: 4rem; padding-inline: var(--space-2); }
 .lightbox-foot { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
+.lightbox-actions { display: flex; gap: var(--space-2); margin-inline-start: auto; }
 @media (max-width: 767px) {
   .lightbox { inline-size: 100%; block-size: 100dvh; border-radius: 0; border: 0; }
   .lightbox-nav { min-inline-size: 2.5rem; }

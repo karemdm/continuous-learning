@@ -9,7 +9,7 @@ import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
-import { segmentFilter } from "../review-scope.js";
+import { askedFilter, segmentFilter } from "../review-scope.js";
 import { reviewOf, showEmpty } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
 
@@ -76,7 +76,7 @@ export async function openScope(s) {
 export function initReview(s) {
   s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
   s.filter = s.asked
-    ? segmentFilter(s, s.asked.segment, s.asked.level ?? null)
+    ? askedFilter(s, s.asked)
     : segmentFilter(s, startSegment(readSetting(s.segmentKey), s.counts));
   s.loadedModel = s.counts?.model ?? null;
   s.currentId = s.classes[0].id;
