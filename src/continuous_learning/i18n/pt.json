@@ -2842,6 +2842,8 @@
   "ui.curation.limit.dark": "Mais escura que",
   "ui.curation.limit.bright": "Mais clara que",
   "ui.curation.limit.min_sharpness": "Nitidez abaixo de",
+  "ui.curation.limit_count.one": "{limit} {value}: {shown} imagem",
+  "ui.curation.limit_count.other": "{limit} {value}: {shown} imagens",
   "ui.curation.health_not_run": "As imagens ainda não foram verificadas.",
   "ui.curation.health_run": "Verificar as imagens",
   "ui.curation.health_started": "Verificando as imagens.",

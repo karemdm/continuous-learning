@@ -1,0 +1,1 @@
+- Curation health lists: each slider has a line with its limit and the number of images found at that value, and shows as many decimals as its step (#1392).

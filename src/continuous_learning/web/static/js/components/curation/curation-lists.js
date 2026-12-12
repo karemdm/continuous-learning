@@ -9,7 +9,7 @@ import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { embedBlock } from "./curation-embed.js";
 import { measureLabel } from "./curation-text.js";
-import { HEALTH_ISSUES, inScope, healthRows } from "./curation-state.js";
+import { HEALTH_ISSUES, LIMIT_ISSUES, inScope, healthRows } from "./curation-state.js";
 
 /**
  * Draw the thumbnail of a row.
@@ -100,7 +100,17 @@ function measureText(measures, issue) {
 }
 
 /**
- * Draw a slider for one threshold, with its value; moving it asks for the list at the new value.
+ * Give how many decimals a slider value needs: as many as its step has.
+ * @param {number} step - the step of the slider.
+ * @returns {number} the decimals.
+ */
+function decimalsOf(step) {
+  return (String(step).split(".")[1] ?? "").length;
+}
+
+/**
+ * Draw a slider for one threshold, with its value and the line that says how many images it finds at that value;
+ * moving it asks for the list at the new value (after a pause, the line follows).
  * @param {string} text - the label of the threshold.
  * @param {string} name - the name of the threshold in the query.
  * @param {{min: number, max: number, step: number}} range - the slider range.
@@ -109,13 +119,16 @@ function measureText(measures, issue) {
  * @returns {HTMLElement} the control.
  */
 function slider(text, name, range, s, onChange) {
-  const value = el("output", { text: formatDecimal(s.limits[name], range.step < 1 ? 2 : 0) });
+  const decimals = decimalsOf(range.step);
+  const value = el("output", { text: formatDecimal(s.limits[name], decimals) });
   const input = el("input", { type: "range", min: range.min, max: range.max, step: range.step, value: s.limits[name], "aria-label": text });
   input.addEventListener("input", () => {
-    value.textContent = formatDecimal(Number(input.value), range.step < 1 ? 2 : 0);
+    value.textContent = formatDecimal(Number(input.value), decimals);
   });
   input.addEventListener("change", () => onChange(name, Number(input.value)));
-  return el("label", { class: "cur-slider" }, el("span", { text }), input, value);
+  const found = healthRows(s.parts.health, [LIMIT_ISSUES[name]], s.task).length;
+  const line = el("span", { class: "muted cur-slider-count", text: t("ui.curation.limit_count", { limit: text, value: formatDecimal(s.limits[name], decimals), count: found, shown: formatNumber(found) }) });
+  return el("label", { class: "cur-slider" }, el("span", { text }), input, value, line);
 }
 
 /**
