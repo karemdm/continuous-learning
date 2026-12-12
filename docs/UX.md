@@ -1206,6 +1206,12 @@ the parameters used, with the value used next to the one asked when the training
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the
   button of the dialog confirms. The row of the current version shows a **Current** badge; the other rows offer
   **Make current** in their menu, and the one primary **Make current** button is in the card of the version opened.
+- **Change version** in the model line of Data and Label (a small secondary button at the end of the line "Version
+  m3, 11 examples. Details", shown from two versions on) opens a small picker: the versions, newest first, each with
+  its family and head, its measured score (or "Not measured") and the **Current** badge on the one that writes the
+  suggestions now. Choosing one runs the same **Make current** dialog and job: its kept answers become the
+  suggestions, nothing learns again and no label changes. While an earlier version than the latest writes the
+  suggestions, the line says so ("Earlier version: the latest is m4.").
 - **Delete version** (in the "more" menu next to the title of the card, and in the menu of the row; its three dots
   are drawn large enough to be seen) opens a dialog that reads first what goes: the examples it learned
   from, the answers it kept, its weights and the space freed. It says that labels and the suggestions already on the

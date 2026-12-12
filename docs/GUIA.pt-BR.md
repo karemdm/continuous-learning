@@ -55,7 +55,8 @@ com CPU, em qualquer sistema operacional.
    (o modelo não aprende com os próprios palpites), a menos que você escolha.
 5. **Avaliar**: uma parte das imagens fica reservada para medir, às cegas. Cada versão do modelo é comparada
    com a outra versão e recebe um veredito. **O modelo nunca vira o atual sozinho** (a versão atual é a que você fixou; a mais recente é a última que aprendeu): a decisão é sua, e dá para voltar a
-   uma versão anterior.
+   uma versão anterior, sem aprender de novo: em Dados e Rotular, **Trocar versão** na linha do modelo lista as
+   versões com a medida e grava as sugestões da escolhida (os rótulos não mudam).
 
 Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta.
 
