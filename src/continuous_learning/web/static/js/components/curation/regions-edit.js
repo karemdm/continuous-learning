@@ -16,7 +16,8 @@ import { outlineOf } from "./map-render.js";
 export function startEditing(region, m) {
   const outline = outlineOf(region, m);
   const asBox = region.fresh && region.shape.kind === "box" && outline.length === 4;
-  return { regionId: region.id, kind: asBox ? "box" : "lasso", polygon: asBox ? outline : simplify(outline) };
+  const polygon = (asBox ? outline : simplify(outline)).map(([x, y]) => [x, y]);  // a copy: the saved outline stays as it is
+  return { regionId: region.id, kind: asBox ? "box" : "lasso", polygon };
 }
 
 /**

@@ -1,0 +1,2 @@
+- Curation map: Cancel of Edit shape and a too short lasso leave no stale drawing; new regions take the class colours in turn and their names no longer cover each other (#1389, #1394).
+- Curation map: the theme colours written with light-dark() (selected, surface, text) are resolved before the canvas uses them.

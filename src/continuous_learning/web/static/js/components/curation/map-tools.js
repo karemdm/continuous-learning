@@ -158,9 +158,15 @@ function endGesture(m, gesture, px, py, additive) {
   const moved = drawn || Math.hypot(px - gesture.start[0], py - gesture.start[1]) >= DRAG_PX;
   if (gesture.kind === "click" || !moved) {
     m.draft = null;
+    m.hooks.repaint();
     if (gesture.kind !== "pan") {
       clickAt(m, px, py, additive);
     }
+    return;
+  }
+  if (gesture.kind === "lasso" && gesture.path.length < LASSO_MIN) {  // too short to hold anything: nothing is drawn
+    m.draft = null;
+    m.hooks.repaint();
     return;
   }
   if (gesture.kind === "box" || gesture.kind === "lasso") {
