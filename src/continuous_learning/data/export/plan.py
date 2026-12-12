@@ -13,6 +13,7 @@ from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
@@ -88,6 +89,14 @@ CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "s
 
 
 REFERENCE_COLUMN = "reference_class"  # added to the CSV when an image has a class kept to measure
+
+
+TAGS_COLUMN = (
+    "tags"  # added to the CSV when an image has a tag; the tags of an image joined by TAGS_SEPARATOR
+)
+
+
+TAGS_SEPARATOR = ";"
 
 
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
@@ -192,6 +201,7 @@ class ExportItem:
             ``absent``).
         complete: True when every object of the image is drawn (boxes and shapes only).
         shapes: its polygons and masks (annotation types of segmentation only).
+        tags: its tags, sorted without regard to case (only ``labels.csv`` writes them).
     """
 
     record: ImageRecord
@@ -205,6 +215,7 @@ class ExportItem:
     complete: bool = False
     shapes: tuple[shape_formats.ShapeItem, ...] = ()
     reference: str | None = None
+    tags: tuple[str, ...] = ()
 
     @property
     def class_numbers(self) -> list[int]:
@@ -362,6 +373,7 @@ def plan_export(
     project_id: str,
     options: ExportOptions,
     tasks: Tasks | None = None,
+    tags: Tags | None = None,
 ) -> ExportPlan:
     """Decide which files go where, without writing anything.
 
@@ -372,6 +384,8 @@ def plan_export(
         options: what to export.
         tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
             export to one task.
+        tags: the tag store; with it the CSV of ``labels.csv`` gets a column of the tags of each image (COCO,
+            YOLO and CVAT ignore tags).
 
     Returns:
         The plan.
@@ -411,6 +425,7 @@ def plan_export(
     if boxes or shapes:
         return _plan_objects(images, labels, project, options, chosen, tasks)
     member = {} if tasks is None else tasks.membership(project_id)
+    tagged = {} if tags is None else tags.of_images(project_id)
     namer = Namer()
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
@@ -430,7 +445,14 @@ def plan_export(
             )
         items.append(
             ExportItem(
-                record, class_id, source, image, tuple(masks), member.get(record.id), reference=reference
+                record,
+                class_id,
+                source,
+                image,
+                tuple(masks),
+                member.get(record.id),
+                reference=reference,
+                tags=tuple(tagged.get(record.id, ())),
             )
         )
     used = {item.task for item in items}

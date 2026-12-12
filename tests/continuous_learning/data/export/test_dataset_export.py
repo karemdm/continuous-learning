@@ -31,6 +31,7 @@ from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.image_records import Candidate, ImageRecord
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
@@ -153,6 +154,27 @@ def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, 
     assert rows[loose]["class_name"] == "" and rows[loose]["reference_class"] == "Trinca"
     assert sum(1 for row in rows.values() if row["reference_class"]) == 1
     assert (out / rows[loose]["file"]).is_file()
+
+
+def test_the_tags_of_an_image_are_one_column_of_the_csv_and_none_without_tags(stack, source, tmp_path):
+    projects, images, labels, classes, scheduler = stack
+    ids = sorted(images.load(source))
+    tags = Tags(projects)
+    plain = scheduler.wait(
+        submit_export(scheduler, images, labels, source, tmp_path / "plain", ExportOptions(), None, tags).id,
+        WAIT,
+    )
+    assert plain.state == "done"
+    header = (tmp_path / "plain" / "labels.csv").read_text(encoding="utf-8-sig").splitlines()[0]
+    assert "tags" not in header.split(",")
+    tags.add(source, ids[:2], "Night")
+    tags.add(source, ids[:1], "supplier B")
+    job = submit_export(scheduler, images, labels, source, tmp_path / "out", ExportOptions(), None, tags)
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    rows = list(csv.DictReader((tmp_path / "out" / "labels.csv").open(encoding="utf-8-sig", newline="")))
+    by_id = {row["image_id"]: row["tags"] for row in rows}
+    assert by_id[ids[0]] == "Night;supplier B" and by_id[ids[1]] == "Night"
+    assert sum(1 for cell in by_id.values() if not cell) == len(ids) - 2
 
 
 def test_a_csv_export_has_one_folder_of_images_and_no_masks_unless_asked(stack, source, tmp_path):
