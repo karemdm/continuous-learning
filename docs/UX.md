@@ -528,7 +528,9 @@ stays a full column, never a scrolling strip. While the workspace shows, the sid
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
   segmented bar, filled to the labeled share and split by class inside it, with a plain segment for labeled images
-  no class covers, such as No object; the counts per class are in the class list) and the keyboard help.
+  no class covers, such as No object; the counts per class are in the class list) and the keyboard help. The
+  progress sentence stays on one line (the bar goes under it when space is short); when the strip does not fit, it
+  wraps to a second row at any width instead of letting its parts overlap or run past the edge.
 - **Learn and suggest** (built, classification): the button sits in the header strip (and in Data). It is disabled
   with the reason beside it until two classes have two examples; the state is read when the page opens, so the button
   is right at once. A click asks, the first time, whether the weights
