@@ -19,6 +19,7 @@ import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
 import { readCuration, readPicks, readSelection, startHealth } from "./curation-api.js";
 import { runEmbed } from "./curation-embed.js";
+import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
@@ -43,7 +44,7 @@ export function createCuration(options) {
   const s = createState(options);
   buildParts(s);
   buildMap(s);
-  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined });
+  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined, decorate: (cell, image) => decorateFinding(s, cell, image) });
   s.gridHost.append(s.grid.element);
   s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s) });
   s.barHost.append(s.bar.element);
@@ -63,8 +64,9 @@ function buildParts(s) {
   s.summaryLine = el("p", { class: "cur-summary", role: "status" });
   s.barHost = el("div", { class: "cur-bar-host" });
   s.gridHost = el("div", { class: "cur-grid" });
+  s.gridLine = el("p", { class: "cur-grid-line", hidden: true });
   s.mapRow = el("div", { class: "cur-maprow" });
-  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridHost);
+  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridLine, s.gridHost);
 }
 
 /**
@@ -86,7 +88,7 @@ function buildMap(s) {
     onEdit: (index, world) => editFromMap(s, index, world),
     onEmbed: () => embed(s),
   });
-  s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids) => select(s, ids), repaint: () => repaintMap(s) });
+  s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), repaint: () => repaintMap(s) });
   s.mapRow.append(s.map.element, s.regionsPanel.element);
 }
 
@@ -108,7 +110,9 @@ function repaintMap(s) {
 function pickFromMap(s, ids, additive) {
   s.draftIds = [];
   s.map.m.chosenRegions.clear();
-  select(s, additive ? [...new Set([...s.ids, ...ids])] : ids);
+  const cluster = s.map.m.focusCluster;
+  const source = cluster === null ? t("ui.curation.source.map") : t("ui.curation.source.cluster", { id: cluster + 1 });
+  select(s, additive ? [...new Set([...s.ids, ...ids])] : ids, ids.length > 0 ? source : "");
 }
 
 /**
@@ -119,7 +123,7 @@ function pickFromMap(s, ids, additive) {
 function draftFromMap(s, ids) {
   s.draftIds = ids;
   s.map.m.chosenRegions.clear();
-  select(s, ids);
+  select(s, ids, t("ui.curation.source.shape"));
 }
 
 /**
@@ -255,7 +259,7 @@ function setCheck(s, check) {
  */
 function paintPanel(s) {
   const act = {
-    select: (ids) => select(s, ids),
+    select: (ids) => select(s, ids, checkLabel(s.check)),
     excludeRest: (ids) => excludeNow(s, ids, "duplicate", () => reload(s)),
     restore: (ids) => restoreNow(s, ids, () => reload(s)),
     runHealth: () => runHealth(s),
@@ -293,10 +297,13 @@ function bodyOf(s, act) {
  * Make some images the selection and show them.
  * @param {Object} s - the state of the tab.
  * @param {string[]} ids - the images.
+ * @param {string} [source] - where they came from (a check, a cluster, a region, a drawn shape), for the line
+ *   above the grid.
  * @returns {Promise<void>} resolves when the grid is loading them.
  */
-async function select(s, ids) {
+async function select(s, ids, source = "") {
   s.ids = ids;
+  s.source = source;
   s.outOfScope = 0;
   s.map.select(ids);
   await refreshSelection(s);
@@ -340,8 +347,10 @@ async function refreshSelection(s) {
 function paintSummary(s) {
   const summary = s.summary;
   const left = s.outOfScope > 0 ? t("ui.curation.left_scope", { count: s.outOfScope }) : "";
+  s.gridLine.textContent = gridLineText(s);
+  s.gridLine.hidden = s.gridLine.textContent === "";
   if (summary === null || summary.count === 0) {
-    s.summaryLine.textContent = [t("ui.curation.nothing_selected"), left].join(" ").trim();
+    s.summaryLine.replaceChildren(...emptySelection(s, (check) => setCheck(s, check)), left ? el("span", { text: left }) : "");
     return;
   }
   const classes = t("ui.curation.class_count", { count: summary.classes, shown: formatNumber(summary.classes) });

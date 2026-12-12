@@ -198,8 +198,9 @@ function menuItems(s, hooks, region) {
 function choose(s, hooks, regionId, on) {
   const m = s.map.m;
   m.chosenRegions[on ? "add" : "delete"](regionId);
-  const ids = s.regions.filter((region) => m.chosenRegions.has(region.id)).flatMap((region) => region.ids);
-  hooks.show([...new Set(ids)]);
+  const chosen = s.regions.filter((region) => m.chosenRegions.has(region.id));
+  const ids = chosen.flatMap((region) => region.ids);
+  hooks.show([...new Set(ids)], chosen.map((region) => region.name).join(", "));
 }
 
 /**

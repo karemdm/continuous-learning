@@ -1,0 +1,1 @@
+- Curation grid: each thumbnail has a chip of its finding, a line above the grid names the scope and where the selection came from, and the empty selection links each check that found something (#1393).
