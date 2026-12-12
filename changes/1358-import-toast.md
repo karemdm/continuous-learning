@@ -1,0 +1,1 @@
+- On Data a clean import report leaves the page after ten seconds for a toast at the bottom corner, so the images start higher; Details brings it back, and a report that needs a look stays in the page (#1358).
