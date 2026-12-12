@@ -22,6 +22,7 @@ import { wireGoto } from "../label-goto.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
+import { labelTagSection, queueTagFilter } from "../label-tags.js";
 import { createLabelTabs } from "../label-tabs.js";
 import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
@@ -56,11 +57,13 @@ const MASK_SAVE_DELAY_MS = 800;
 export function buildHeader(s) {
   s.progress = createLabelProgress({ classes: s.classes, legend: false, words: s.say, hint: "ui.label.progress.hint" });
   s.q("#label-progress").append(s.progress.element);
+  s.queueScope = { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) };
   s.filters = createFilterBar({
     projectId: s.project.id,
     type: s.project.type,
     classes: s.classes,
     kinds: false,
+    after: queueTagFilter(s, s.queueScope),
     onChange: (next) => filterChanged(s, next),
   });
   s.filters.set(s.filter);
@@ -235,10 +238,10 @@ export function buildRail(s) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildPanels(s) {
-  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) }, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s) });
+  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s) });
   s.q("#label-queue").append(s.queue.element);
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
-  s.info = createLabelInfo({ onForget: (classId) => forgetRejected(s, classId) });
+  s.info = createLabelInfo({ onForget: (classId) => forgetRejected(s, classId), tags: labelTagSection(s) });
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,

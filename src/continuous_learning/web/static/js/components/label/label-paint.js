@@ -120,6 +120,7 @@ export function paintCurrent(s) {
     how = [t(`ui.label.source.${source}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
   }
   s.info.update({
+    image,
     name: image.name,
     size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
     position: t("ui.label.position", { index: formatNumber(s.queue.index() + 1), total: formatNumber(s.queue.state().total) }),

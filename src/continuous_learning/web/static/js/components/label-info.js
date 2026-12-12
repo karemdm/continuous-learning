@@ -1,7 +1,8 @@
 /**
  * The Info tab of the Label workspace: the facts about the image on screen (file, size, position in the list,
  * class and how it was set) as a definition list, and the history of its label (each class it had before, with
- * who replaced it, when and how). The screen gives it texts already formatted, so it only draws.
+ * who replaced it, when and how). The screen gives it texts already formatted, so it only draws. A screen may add
+ * the tags of the image (`label-tags.js`), drawn again only when another image comes on screen.
  * @module components/label-info
  */
 
@@ -22,16 +23,20 @@ const WHY = {
 /**
  * Build the state of the panel: the option, the facts shown and the elements.
  * @param {Function|null} onForget - called with the class id when the person presses Forget on a rejection.
+ * @param {{element: HTMLElement, show: Function}|null} tags - the tag section, or null.
  * @returns {Object} the state.
  */
-function createState(onForget) {
-  const s = { onForget, facts: null };
+function createState(onForget, tags) {
+  const s = { onForget, tags, tagged: undefined, facts: null };
+  if (tags) {
+    tags.element.hidden = true;  // until an image is on screen
+  }
   s.list = el("dl", { class: "info-list" });
   s.empty = el("p", { class: "muted", hidden: true });
   s.near = el("section", { class: "looks-like", hidden: true });
   s.rejectedBlock = el("section", { class: "info-rejected", hidden: true });
   s.history = el("section", { class: "label-history", hidden: true });
-  s.element = el("div", { class: "label-info" }, s.list, s.rejectedBlock, s.history, s.near, s.empty);
+  s.element = el("div", { class: "label-info" }, s.list, tags?.element ?? null, s.rejectedBlock, s.history, s.near, s.empty);
   return s;
 }
 
@@ -205,10 +210,17 @@ function paintSuggestion(s, suggestion) {
  *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
  *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
  *   `rejected` is the classes a person rejected on the image (see `paintRejected`).
+ *   `image` is the image on screen (its `id` and `tags`), for the tag section.
  */
 function update(s, next) {
   s.facts = next;
   paint(s);
+  const image = next?.image ?? null;
+  if (s.tags && image?.id !== s.tagged) {
+    s.tagged = image?.id;
+    s.tags.element.hidden = image === null;
+    s.tags.show(image);
+  }
 }
 
 /**
@@ -225,10 +237,11 @@ function focusRejected(s, index) {
  * Create the Info panel.
  * @param {Object} [options] - how it works.
  * @param {Function} [options.onForget] - called with the class id when the person presses Forget on a rejection.
+ * @param {{element: HTMLElement, show: Function}} [options.tags] - the tags of the image (`labelTagSection`).
  * @returns {Object} the panel: `element`, `update(facts)`, `refresh()` (texts again) and `focusRejected(index)`.
  */
-export function createLabelInfo({ onForget = null } = {}) {
-  const s = createState(onForget);
+export function createLabelInfo({ onForget = null, tags = null } = {}) {
+  const s = createState(onForget, tags);
   paint(s);
   return {
     element: s.element,
