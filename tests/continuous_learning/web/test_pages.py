@@ -7093,6 +7093,42 @@ def test_the_map_toolbar_has_three_groups_and_map_options_holds_the_layout():
     assert "ui.curation.map.clear" in read_static("js", "components", "curation", "curation-actions.js")
 
 
+@needs_node
+def test_a_click_off_the_points_picks_a_cluster_only_while_the_clusters_are_shown():
+    # issue #1421 (Show clusters): hidden, Select picks points only, never a cluster
+    geometry = STATIC_DIR.joinpath("js", *GEOMETRY).as_uri()
+    code = (
+        f'await import("{geometry}").then(({{ homeView, toScreen }}) => {{'
+        """
+      const xs = [-0.5, -0.4, -0.45, 0.5, 0.6, 0.55], ys = [-0.5, -0.5, -0.4, 0.5, 0.5, 0.6];
+      const data = { ids: ["a", "b", "c", "d", "e", "f"], x: xs, y: ys, cluster: [0, 0, 0, 1, 1, 1] };
+      const size = { width: 400, height: 400 };
+      const [px, py] = toScreen(homeView(), size, -0.45, -0.47);
+      return [true, false].map((showClusters) => {
+        const picks = [];
+        const hooks = { onPick: (...args) => picks.push(args) };
+        const m = { data, size, view: homeView(), showClusters, hooks };
+        clickAt(m, px, py, false);
+        return picks[0];
+      });
+    })"""
+    )
+    shown, hidden = node_json(("components", "curation", "map-tools.js"), "clickAt", code)
+    assert shown == [[0, 1, 2], False, 0] and hidden == [[], False, -1]
+
+
+def test_the_show_clusters_switch_hides_hulls_numbers_and_chips_and_is_kept_per_project():
+    toolbar = read_static("js", "components", "curation", "map-toolbar.js")
+    assert 'role: "switch"' in toolbar and "`curation_clusters.${projectId}`" in toolbar
+    assert (
+        'c: "clusters", C: "clusters"' in toolbar and '["C", t("ui.curation.map.show_clusters")]' in toolbar
+    )
+    render = read_static("js", "components", "curation", "map-render.js").replace("\r\n", "\n")
+    assert "if (m.showClusters !== false) {\n    drawClusters(ctx, m, palette);" in render
+    map_js = read_static("js", "components", "curation", "curation-map.js")
+    assert "m.clusterList.hidden = !m.showClusters;" in map_js and "ui.curation.map.clusters_hidden" in map_js
+
+
 def test_the_regions_panel_draws_no_empty_part_and_the_curation_tab_is_translated_in_pt():
     # issue #1420: a missing block was drawn as the text "null"; the pt tab read "Curation"
     regions = read_static("js", "components", "curation", "curation-regions.js")

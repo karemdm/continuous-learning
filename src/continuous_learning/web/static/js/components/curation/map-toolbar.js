@@ -1,15 +1,16 @@
 /**
  * The toolbar of the Curation map, in three groups on one row: the tools (Select, Box, Lasso, Pan), the view
- * (Colour by) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map and
+ * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map and
  * Install UMAP layout). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
  * The keys work only while the map has the focus: V, B, L and H pick a tool (holding Space pans), 0 fits the map
- * to the view, + and − zoom and ? shows the keys.
+ * to the view, + and − zoom, C shows or hides the clusters and ? shows the keys.
  * @module components/curation/map-toolbar
  */
 
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { createPopover } from "../popover.js";
 import { homeView, zoomAt } from "./map-geometry.js";
 
@@ -62,6 +63,7 @@ export function mapShortcuts() {
     ["0", t("ui.curation.map.fit")],
     ["+", t("ui.curation.map.zoom_in")],
     ["−", t("ui.curation.map.zoom_out")],
+    ["C", t("ui.curation.map.show_clusters")],
     ["?", t("ui.curation.map.shortcuts")],
     ["Esc", t("ui.curation.map.key_escape")],
   ];
@@ -80,7 +82,8 @@ export function buildToolbar(m, actions) {
     m.colorBy = m.colourSelect.value;
     m.hooks.repaint();
   });
-  const view = el("div", { class: "cur-toolgroup cur-view" }, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), m.colourSelect));
+  m.clustersSwitch = el("button", { type: "button", role: "switch", class: "btn btn-secondary btn-sm cur-switch", "aria-checked": "true", "aria-label": t("ui.curation.map.show_clusters"), "aria-keyshortcuts": "C", onclick: () => toggleClusters(m) }, el("span", { class: "cur-switch-track", "aria-hidden": "true" }), el("span", { class: "cur-switch-long", text: t("ui.curation.map.show_clusters") }), el("span", { class: "cur-switch-short", "aria-hidden": "true", text: t("ui.curation.map.clusters") }));
+  const view = el("div", { class: "cur-toolgroup cur-view" }, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), m.colourSelect), m.clustersSwitch);
   const fit = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-fit", "aria-label": t("ui.curation.map.fit"), title: t("ui.curation.map.fit"), "aria-keyshortcuts": "0", onclick: () => fitView(m) }, icon("fit"));
   const group = el("div", { class: "cur-toolgroup cur-mapgroup" }, fit, optionsMenu(m, actions));
   m.toolbar.replaceChildren(tools, view, group);
@@ -95,6 +98,39 @@ export function syncToolbar(m) {
     button.setAttribute("aria-pressed", String(button.dataset.tool === m.tool));
   }
   m.colourSelect.value = m.colorBy;
+  m.clustersSwitch.setAttribute("aria-checked", String(m.showClusters));
+}
+
+/**
+ * Give the key under which a project keeps the Show clusters switch.
+ * @param {string} projectId - the project.
+ * @returns {string} the key of the setting.
+ */
+function clustersKey(projectId) {
+  return `curation_clusters.${projectId}`;
+}
+
+/**
+ * Read whether a project shows its clusters on the map (on by default).
+ * @param {string} projectId - the project.
+ * @returns {boolean} true when the clusters are shown.
+ */
+export function clustersShown(projectId) {
+  return readSetting(clustersKey(projectId), "on") !== "off";
+}
+
+/**
+ * Show or hide the clusters (hulls, numbers and the cluster list) and remember it for the project. Hidden, a click
+ * picks points only and a picked cluster is let go.
+ * @param {Object} m - the map state.
+ */
+export function toggleClusters(m) {
+  m.showClusters = !m.showClusters;
+  writeSetting(clustersKey(m.project.id), m.showClusters ? "on" : "off");
+  if (!m.showClusters) {
+    m.focusCluster = null;
+  }
+  m.hooks.repaint();
 }
 
 /**
@@ -214,7 +250,8 @@ function zoomBy(m, factor) {
 /**
  * Give what a key pressed on the map does.
  * @param {KeyboardEvent} event - the key.
- * @returns {string|null} `tool:<id>`, `pan-hold`, `fit`, `zoom-in`, `zoom-out`, `shortcuts`, or null for another key.
+ * @returns {string|null} `tool:<id>`, `pan-hold`, `fit`, `zoom-in`, `zoom-out`, `clusters`, `shortcuts`, or null for
+ *   another key.
  */
 export function keyAction(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) {
@@ -224,7 +261,7 @@ export function keyAction(event) {
   if (tool) {
     return `tool:${tool.id}`;
   }
-  const keys = { " ": "pan-hold", 0: "fit", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "−": "zoom-out", "?": "shortcuts" };
+  const keys = { " ": "pan-hold", 0: "fit", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "−": "zoom-out", c: "clusters", C: "clusters", "?": "shortcuts" };
   return keys[event.key] ?? null;
 }
 
@@ -245,6 +282,8 @@ export function mapKeyDown(m, event) {
     holdPan(m, event);
   } else if (action === "fit") {
     fitView(m);
+  } else if (action === "clusters") {
+    toggleClusters(m);
   } else if (action === "shortcuts") {
     m.shortcuts.open();
   } else {

@@ -18,7 +18,7 @@ import { waitForJob } from "./curation-jobs.js";
 import { installUmap, readMap, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
-import { buildToolbar, buildZoomControls, mapKeyDown, mapKeyUp, syncToolbar } from "./map-toolbar.js";
+import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, syncToolbar } from "./map-toolbar.js";
 import { tipPlace, wireTools } from "./map-tools.js";
 
 const NARROW = "(max-width: 767px)";  // a phone: Select only
@@ -54,7 +54,7 @@ export function createMapSection(options) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", heldTool: null, colorBy: "class", selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
+  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", heldTool: null, colorBy: "class", showClusters: clustersShown(options.project.id), selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
   m.classes = options.classes;
   m.hooks = {
     repaint: () => repaint(m),
@@ -80,7 +80,8 @@ function buildParts(m) {
   m.legendList = el("ul", { class: "cur-legend" });
   m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
-  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.legendList, m.clusterList);
+  m.clustersNote = el("p", { class: "muted cur-clusters-note", text: t("ui.curation.map.clusters_hidden"), hidden: true });
+  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList, m.clusterList);
   m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
   m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
   m.clusterList.addEventListener("keydown", (event) => clusterKey(m, event));
@@ -159,6 +160,8 @@ function repaint(m) {
   m.message.hidden = ready;
   paintMessage(m);
   syncToolbar(m);
+  m.clustersNote.hidden = !ready || m.showClusters;
+  m.clusterList.hidden = !m.showClusters;
   if (!ready) {
     m.legendList.replaceChildren();
     m.clusterList.replaceChildren();

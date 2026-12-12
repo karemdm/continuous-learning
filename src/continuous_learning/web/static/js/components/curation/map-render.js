@@ -323,7 +323,9 @@ export function renderMap(m) {
   const palette = readPalette();
   const paint = colorPoints(m.data, m.colorBy, m.classes, palette);
   m.legend = paint.legend;
-  drawClusters(ctx, m, palette);
+  if (m.showClusters !== false) {
+    drawClusters(ctx, m, palette);
+  }
   drawRegions(ctx, m, palette);
   drawPoints(ctx, m, paint, palette);
   drawDraft(ctx, m, palette);
