@@ -255,12 +255,16 @@ def test_the_data_page_of_a_segmentation_project_speaks_of_shapes_and_draws_them
     library = read_data_page()
     # one class for a whole image does not apply to regions: they are labelled in Label
     assert 'q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);' in library
-    assert "shapes: SHAPE_TYPES.has(project.type) ? createShapeOverlay(" in library
+    assert "marks: createLabelOverlay({ projectId: project.id, type: project.type," in library
     lightbox = read_static("js", "components", "lightbox.js")
-    assert "shapes?.show(image);" in lightbox and "new ResizeObserver(fitShapes).observe(picture)" in lightbox
-    overlay = read_static("js", "components", "shape-overlay.js")
-    assert "/labels/${encodeURIComponent(image.id)}/masks/" in overlay and 'fill("evenodd")' in overlay
-    assert ".lightbox-shapes { pointer-events: none; }" in read_static("css", "data.css")
+    assert (
+        "marks?.show(image);" in lightbox
+        and "new ResizeObserver(() => fitMarks(marks, picture)).observe(picture)" in lightbox
+    )
+    overlay = read_static("js", "components", "label-overlay.js")
+    assert "`${path}/masks/${encodeURIComponent(shape.id)}.png`" in overlay
+    assert 'fill("evenodd")' in read_static("js", "components", "shape-overlay.js")
+    assert ".lightbox-marks { position: relative; pointer-events: none; }" in read_static("css", "data.css")
 
 
 def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
@@ -1278,6 +1282,31 @@ def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the
         {"width": 80, "height": 60},
         {"width": 500, "height": 1600},
     ]
+
+
+@needs_node
+def test_the_image_viewer_draws_the_label_of_every_type_behind_a_show_labels_check():
+    kinds, held = node_json(
+        ("components", "label-overlay.js"),
+        "overlayKind, heldBack",
+        '[["classification", "anomaly", "detection", "segmentation"].map(overlayKind),'
+        " [heldBack({reference: {seen: false}}), heldBack({reference: {seen: true}}), heldBack({})]]",
+    )
+    assert kinds == ["class", "class", "boxes", "shapes"] and held == [True, False, False]
+    box = node_json(
+        ("components", "shape-overlay.js"),
+        "boxRect",
+        "boxRect([0.1, 0.2, 0.5, 0.25], {width: 800, height: 400})",
+    )
+    assert box == {"x": 80, "y": 80, "width": 400, "height": 100}
+    overlay = read_static("js", "components", "label-overlay.js")
+    assert "drawBox(context, layer.shape, layer.item.color, size);" in overlay
+    assert "classChip(item)" in overlay and "classSwatch(item)" in overlay
+    assert "s.plates.append(boxPlate(layer.shape, layer.item));" in overlay
+    assert (
+        'readSetting(SETTING, "on") !== "off"' in overlay and 't("ui.data.lightbox.show_labels")' in overlay
+    )
+    assert "marks?.control, closeX" in read_static("js", "components", "lightbox.js")
 
 
 def test_the_end_of_list_note_of_label_is_written_again_when_the_counts_change():

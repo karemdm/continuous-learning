@@ -1,0 +1,159 @@
+/**
+ * What the image viewer of Data draws over the picture, read-only: the label the image has, in its class colours.
+ * A type of classes (classification, anomaly) shows the class as a chip in the top left corner of the picture; a
+ * type of boxes draws its boxes with the class names; a segmentation type draws its polygons and masks. A
+ * **Show labels** check turns the drawing on and off (on at first, remembered in the browser). Suggestions are
+ * never drawn, and an image kept to measure never shows a label it holds for the measure. Nothing here changes a
+ * label: editing stays in Label.
+ * @module components/label-overlay
+ */
+
+import { api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { classChip, classSwatch } from "./class-chip.js";
+import { drawBox, drawPolygon, overlaySize, tintedMask } from "./shape-overlay.js";
+
+/** The browser setting that keeps the **Show labels** check (`on` or `off`). */
+const SETTING = "viewer_labels";
+/** What an unknown class looks like (a class removed since the label was written). */
+const UNKNOWN = { name: "?", color: "#808080" };
+
+/**
+ * Tell how a type shows its label over the picture.
+ * @param {string} type - the annotation type id.
+ * @returns {"shapes"|"boxes"|"class"} polygons and masks, boxes, or one class for the whole image.
+ */
+export function overlayKind(type) {
+  if (SHAPE_TYPES.has(type)) {
+    return "shapes";
+  }
+  return BOX_TYPES.has(type) ? "boxes" : "class";
+}
+
+/**
+ * Tell whether an image is kept to measure and nobody has seen its reference, so nothing of its label is shown.
+ * @param {{reference?: {seen?: boolean}}} image - the image as the grid has it.
+ * @returns {boolean} true when the viewer draws nothing over it.
+ */
+export function heldBack(image) {
+  return Boolean(image.reference) && !image.reference.seen;
+}
+
+/**
+ * Build the plate with the class name of a box, placed on its top left corner (inside the box when the box touches
+ * the top of the image), because colour alone is not a code for a class.
+ * @param {{bbox: number[]}} box - the box, relative to the image.
+ * @param {{name: string, color: string}} item - its class.
+ * @returns {HTMLElement} the plate.
+ */
+export function boxPlate(box, item) {
+  const [x, y] = box.bbox;
+  const inside = y < 0.05 ? " is-inside" : "";
+  const at = `inset-inline-start: ${x * 100}%; inset-block-start: ${y * 100}%`;
+  return el("span", { class: `lightbox-plate${inside}`, style: at }, classSwatch(item), el("span", { class: "lightbox-plate-name", text: item.name }));
+}
+
+/**
+ * Draw the objects of a label (boxes, or polygons and masks) on the canvas.
+ * @param {Object} s - the state of the overlay.
+ * @param {Object} image - the image on screen.
+ * @param {number} mine - the turn of this drawing; a newer image stops it.
+ * @returns {Promise<void>} resolves when drawn, or when a newer image replaced this one.
+ */
+async function drawObjects(s, image, mine) {
+  const size = overlaySize(image.width, image.height);
+  s.canvas.width = size.width;
+  s.canvas.height = size.height;
+  s.plates.replaceChildren();
+  if (heldBack(image)) {
+    return;
+  }
+  const path = `${s.base}/labels/${encodeURIComponent(image.id)}`;
+  let label;
+  try {
+    label = await api(path, { quiet: true });
+  } catch (error) {
+    return;
+  }
+  const layers = await Promise.all((label.objects ?? []).map(async (shape) => {
+    const item = s.classOf(shape.class ?? shape.class_id) ?? UNKNOWN;
+    return shape.kind === "mask" ? { mask: await tintedMask(`${path}/masks/${encodeURIComponent(shape.id)}.png`, item.color, size) } : { shape, item };
+  }));
+  if (mine !== s.token) {
+    return;
+  }
+  const context = s.canvas.getContext("2d");
+  for (const layer of layers) {
+    if (layer.mask) {
+      context.drawImage(layer.mask, 0, 0);
+    } else if (s.kind === "boxes" && layer.shape.bbox) {
+      drawBox(context, layer.shape, layer.item.color, size);
+      s.plates.append(boxPlate(layer.shape, layer.item));
+    } else if (layer.shape.points) {
+      drawPolygon(context, layer.shape, layer.item.color, size);
+    }
+  }
+}
+
+/**
+ * Show the class of an image of a type of classes as a chip (none when the image has no label of a person).
+ * @param {Object} s - the state of the overlay.
+ * @param {{label?: {class_id: string}}} image - the image as the grid has it.
+ */
+function showClass(s, image) {
+  const item = image.label && !heldBack(image) ? s.classOf(image.label.class_id) : null;
+  s.chip.replaceChildren(...(item ? [classChip(item)] : []));
+  s.chip.hidden = !item;
+}
+
+/**
+ * Turn the drawing on or off, and remember it.
+ * @param {Object} s - the state of the overlay.
+ * @param {boolean} on - true to show the labels.
+ */
+function setShown(s, on) {
+  s.element.hidden = !on;
+  writeSetting(SETTING, on ? "on" : "off");
+}
+
+/**
+ * Create the overlay of the labels of one type of a project.
+ * @param {Object} options - what it draws.
+ * @param {string} options.projectId - the project.
+ * @param {string} options.type - the annotation type.
+ * @param {Function} options.classOf - gives the class (`{name, color}`) of a class id; null when unknown.
+ * @returns {{element: HTMLElement, control: HTMLElement, show: Function}} the layer to place over the picture
+ *   (`element`), the **Show labels** check (`control`) and `show(image)`, which draws the label of an image.
+ */
+export function createLabelOverlay({ projectId, type, classOf }) {
+  const canvas = el("canvas", { class: "lightbox-shapes" });
+  const chip = el("div", { class: "lightbox-class", hidden: true });
+  const on = readSetting(SETTING, "on") !== "off";
+  const plates = el("div", { class: "lightbox-plates" });
+  const s = { kind: overlayKind(type), base: typePath(projectId, type), classOf, canvas, chip, plates, token: 0 };
+  s.element = el("div", { class: "lightbox-marks", "aria-hidden": "true", hidden: !on }, canvas, plates, chip);
+  const box = el("input", { type: "checkbox", class: "lightbox-toggle-box" });
+  box.checked = on;
+  box.addEventListener("change", () => setShown(s, box.checked));
+  const control = el("label", { class: "lightbox-toggle" }, box, el("span", { text: t("ui.data.lightbox.show_labels") }));
+  return {
+    element: s.element,
+    control,
+    /**
+     * Draw the label of an image.
+     * @param {Object} image - the image on screen, as the grid has it.
+     * @returns {Promise<void>} resolves when it is drawn.
+     */
+    async show(image) {
+      s.token += 1;
+      if (s.kind === "class") {
+        showClass(s, image);
+        return;
+      }
+      await drawObjects(s, image, s.token);
+    },
+  };
+}

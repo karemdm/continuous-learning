@@ -413,15 +413,19 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   labels the selection as a person with `via: batch`; images that fail are listed with their reason; with the
   Unlabeled filter on, the labelled images leave the grid), **Clear selection** and **Remove N images from project**.
   In a segmentation project the marks of a thumbnail count shapes ("2 shapes, Complete") with the polygon icon, there is
-  no **Label N selected** (a class for a whole image does not apply to regions; they are drawn in Label), and the
-  image that opens shows its polygons and masks in their class colours over the picture, read-only.
+  no **Label N selected** (a class for a whole image does not apply to regions; they are drawn in Label).
   The selection bar is one 36 px strip that appears only while something is selected; the mouse instructions are the
   tooltip of **Select all shown**.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
   deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
 - **Lightbox** (a modal dialog named by the file name, described by the line under it): the original (the thumbnail shows first), name, "7 of 150", dimensions, what the image is (its class, Kept to measure, the suggestion, or the state of its boxes) and size, previous and next
   (buttons and arrow keys, loading the next page when needed), the X and a text **Close** button, Esc; the focus
-  returns to that image in the grid.
+  returns to that image in the grid. The label of the image is drawn over the picture, read-only, in the class
+  colours: the class of a classification or anomaly image as a chip in the top left corner of the picture (Normal
+  included), the boxes of a type of boxes as outlines with the class name on a dark plate at their top left corner,
+  the polygons and masks of a segmentation image filled. Suggestions are never drawn, and an image kept to measure
+  shows nothing of its label. A **Show labels** check in the head (next to the X) hides and shows the drawing; it is
+  on at first and the browser remembers it.
 - **Tags** (pt *tags*, feminine: *a tag*): free words a person puts on images to find them again ("bad lighting", "supplier B"),
   per project, up to 40 characters, case-insensitive, never coloured. They only help to find images: the model, its
   measures and the counts never read them. A tile with tags shows one compact neutral chip in its top

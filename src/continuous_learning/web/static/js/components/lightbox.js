@@ -4,8 +4,9 @@
  * grid when it closes.
  *
  * The thumbnail shows at once and is replaced by the original when it has loaded, so moving between images
- * feels immediate. Going past the last loaded image asks the grid for the next page. In a segmentation project the
- * shapes of the image (`shapes`, from `shape-overlay.js`) are drawn over the picture, following its size.
+ * feels immediate. Going past the last loaded image asks the grid for the next page. The label of the image
+ * (`marks`, from `label-overlay.js`: its class, boxes, or polygons and masks) is drawn over the picture, following
+ * its size, with its **Show labels** check in the head.
  * @module components/lightbox
  */
 
@@ -15,6 +16,16 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
 /**
+ * Give the marks the size of the picture on screen (the thumbnail first, then the original).
+ * @param {{element: HTMLElement}} marks - the overlay of the label.
+ * @param {HTMLImageElement} picture - the picture it covers.
+ */
+function fitMarks(marks, picture) {
+  marks.element.style.inlineSize = `${picture.clientWidth}px`;
+  marks.element.style.blockSize = `${picture.clientHeight}px`;
+}
+
+/**
  * Open the lightbox.
  * @param {Object} options - what to show.
  * @param {number} options.index - the position of the image to open.
@@ -22,14 +33,14 @@ import { icon } from "../shell/icons.js";
  * @param {Function} options.total - gives how many images the grid has in all.
  * @param {Function} options.loadMore - asks the grid for the next page; resolves when it was added.
  * @param {Function} options.onClose - called once when it closed, with the position last shown.
- * @param {{element: HTMLCanvasElement, show: Function}} [options.shapes] - the overlay of polygons and masks to draw
- *   over each image (`createShapeOverlay`); none for the other types.
+ * @param {{element: HTMLElement, control: HTMLElement, show: Function}} [options.marks] - the overlay of the label to
+ *   draw over each image (`createLabelOverlay`); none draws nothing.
  * @param {Function} [options.describe] - gives what an image is (its class, Kept to measure or its suggestion) to
  *   say next to its name; none shows only the name, position and size.
  * @param {{element: HTMLElement, show: Function}} [options.extra] - a part shown under the picture and given each
  *   image shown (the tags of the image); none for nothing.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes = null, describe = () => "", extra = null }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null }) {
   let current = index;
   let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
@@ -42,20 +53,13 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
   const dialog = el(
     "dialog",
     { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
-    el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), closeX),
-    el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(shapes ? [shapes.element] : [])), next),
+    el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), el("div", { class: "lightbox-tools" }, marks?.control, closeX)),
+    el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(marks ? [marks.element] : [])), next),
     el("div", { class: "lightbox-foot" }, extra?.element, closeText),
   );
 
-  /**
-   * Give the shapes the size of the picture on screen (the thumbnail first, then the original).
-   */
-  const fitShapes = () => {
-    shapes.element.style.inlineSize = `${picture.clientWidth}px`;
-    shapes.element.style.blockSize = `${picture.clientHeight}px`;
-  };
-  if (shapes) {
-    new ResizeObserver(fitShapes).observe(picture);
+  if (marks) {
+    new ResizeObserver(() => fitMarks(marks, picture)).observe(picture);
   }
 
   /**
@@ -85,7 +89,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, shapes 
       }
     });
     original.src = `/api/images/${image.id}/file`;
-    shapes?.show(image);
+    marks?.show(image);
     extra?.show(image);
     previous.disabled = current === 0;
     next.disabled = current >= total() - 1;
