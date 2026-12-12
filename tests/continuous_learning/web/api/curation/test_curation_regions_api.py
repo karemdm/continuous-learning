@@ -42,6 +42,8 @@ def test_a_region_is_saved_listed_renamed_and_selected_by_its_saved_ids(client, 
     other = client.post(url, json={"ids": ids[2:], "shape": LASSO}).json()["id"]
     both = client.post(f"/api/projects/{pid}/curation/selection", json={"regions": [rid, other]}).json()
     assert set(both["ids"]) == set(ids)  # regions may overlap: the union
+    tagged = client.patch(f"{url}/{rid}", json={"tag": "left"}).json()
+    assert tagged["tag"] == "left" and regions(client, pid)["regions"][0]["tag"] == "left"
     assert regions(client, pid)["next"] == 3  # the number of the default name of the next region
     assert (
         client.post(f"/api/projects/{pid}/curation/selection", json={"regions": ["r99"]}).status_code == 404
@@ -60,6 +62,7 @@ def test_an_excluded_or_deleted_image_is_handled_when_the_region_is_read(client,
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[0]]})
     region = regions(client, pid)["regions"][0]
     assert region["count"] == 4 and len(region["ids"]) == 5  # excluded: still held, not counted
+    assert region["excluded"] == [ids[0]]  # and listed with its state
     client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[1]]})
     region = regions(client, pid)["regions"][0]
     assert ids[1] not in region["ids"] and region["id"] == rid

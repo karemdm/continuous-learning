@@ -1,0 +1,1 @@
+- Curation regions: an excluded image stays listed in its region with the Excluded state and is counted apart, and a region made into a tag says "Tag: name" (#1388, #1393).

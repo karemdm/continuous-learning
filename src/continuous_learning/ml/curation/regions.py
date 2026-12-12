@@ -1,13 +1,14 @@
 """Regions of the similarity map: named, saved selections that remember where they were drawn.
 
-A region keeps the ids it held when it was saved, its outline, a name, a colour, the scope it was drawn in
-(all tasks, or one task) and the name of the layout it was drawn on. The ids are the truth: a recomputed
-layout never changes what a region holds, and an outline is only a view of them. Regions are saved in
+A region keeps the ids it held when it was saved, its outline, a name, a colour, the tag made from it (if
+any), the scope it was drawn in (all tasks, or one task) and the name of the layout it was drawn on. The ids
+are the truth: a recomputed layout never changes what a region holds, and an outline is only a view of them.
+Regions are saved in
 ``<project>/curation/regions.json``::
 
     {"format_version": 1, "next": 3, "regions": [{"id": "r1", "name": "...", "color": "#2f6fed",
      "scope": null, "shape": {"kind": "lasso", "points": [[x, y], ...]}, "layout": "<key>:<method>",
-     "ids": [...], "created": "<iso>", "updated": "<iso>"}]}
+     "tag": null, "ids": [...], "created": "<iso>", "updated": "<iso>"}]}
 
 ``shape.kind`` is ``box`` (two opposite corners), ``lasso`` (a simplified polygon) or ``hull`` (made from
 the images, for a region that came from a cluster or a selection, or that was redrawn on a new layout).
@@ -196,12 +197,13 @@ def new_region(
 
 
 def change_region(project_dir: Path, region_id: str, changes: Mapping[str, object]) -> JsonObject:
-    """Change a region: its name, colour, outline, and (with an outline) its images and layout.
+    """Change a region: its name, colour, outline, (with an outline) its images and layout, and its tag.
 
     Args:
         project_dir: the project folder.
         region_id: the region.
-        changes: any of ``name``, ``color``, ``shape``, ``ids`` and ``layout``.
+        changes: any of ``name``, ``color``, ``shape``, ``ids``, ``layout`` and ``tag`` (the name of the
+            tag made from it, or None when it has none).
 
     Returns:
         The region after the change.
@@ -225,6 +227,8 @@ def change_region(project_dir: Path, region_id: str, changes: Mapping[str, objec
         region["ids"] = list(dict.fromkeys(str(item) for item in changes["ids"]))
     if "layout" in changes:
         region["layout"] = None if changes["layout"] is None else str(changes["layout"])
+    if "tag" in changes:
+        region["tag"] = None if changes["tag"] is None else clean_name(str(changes["tag"]), "")
     region["updated"] = utc_now()
     write_regions(project_dir, following, regions)
     return region
@@ -276,6 +280,7 @@ def put_back(project_dir: Path, region: Mapping[str, object]) -> JsonObject:
         "scope": scope if isinstance(scope, int) else None,
         "shape": clean_shape(shape if isinstance(shape, dict) else None),
         "layout": region.get("layout"),
+        "tag": clean_name(str(region["tag"]), "") if region.get("tag") else None,
         "ids": [item for item in held if isinstance(item, str)] if isinstance(held, list) else [],
         "created": str(region.get("created", utc_now())),
         "updated": utc_now(),

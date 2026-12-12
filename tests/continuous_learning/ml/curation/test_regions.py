@@ -50,6 +50,8 @@ def test_a_change_renames_recolours_and_reshapes_without_touching_what_it_leaves
     box = {"kind": "box", "points": [[0, 0], [1, 1]]}
     again = change_region(tmp_path, region["id"], {"shape": box, "ids": ["c"], "layout": "k2:umap"})
     assert (again["shape"]["kind"], again["ids"], again["layout"]) == ("box", ["c"], "k2:umap")
+    assert change_region(tmp_path, region["id"], {"tag": " left "})["tag"] == "left"
+    assert change_region(tmp_path, region["id"], {"tag": None})["tag"] is None
     with pytest.raises(RegionNotFound):
         change_region(tmp_path, "r9", {"name": "x"})
 

@@ -226,15 +226,16 @@ async function undoDelete(s, gone, done) {
  * Ask for the name of a tag and put it on the images of a region.
  * @param {Object} s - the state of the tab.
  * @param {Object} region - the region.
+ * @param {Function} done - read the regions again once the tag is made.
  */
-export function makeTag(s, region) {
+export function makeTag(s, region, done) {
   const input = el("input", { type: "text", class: "input", value: region.name.slice(0, TAG_MAX), maxlength: String(TAG_MAX), "aria-label": t("ui.curation.region.tag_name") });
   const failure = el("p", { class: "field-error", role: "alert" });
   openDialog({
     title: t("ui.curation.region.tag_title"),
     body: el("div", { class: "form" }, el("p", { text: t("ui.curation.region.tag_body", { count: region.ids.length }) }), el("label", {}, el("span", { text: t("ui.curation.region.tag_name") }), input), failure),
     initialFocus: "input",
-    actions: [{ label: t("ui.curation.region.tag_make"), kind: "primary", onClick: () => applyTag(s, region, input.value, failure) }],
+    actions: [{ label: t("ui.curation.region.tag_make"), kind: "primary", onClick: () => applyTag(s, region, input.value, failure, done) }],
   });
 }
 
@@ -244,9 +245,10 @@ export function makeTag(s, region) {
  * @param {Object} region - the region.
  * @param {string} name - the tag name asked.
  * @param {HTMLElement} failure - where a refusal is written.
+ * @param {Function} done - read the regions again (the row then says "Tag: name").
  * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
  */
-async function applyTag(s, region, name, failure) {
+async function applyTag(s, region, name, failure, done) {
   const wanted = name.trim();
   try {
     const names = await readTagNames(s.project.id);
@@ -255,6 +257,7 @@ async function applyTag(s, region, name, failure) {
       return false;
     }
     const answer = await addTag(s.project.id, region.ids, wanted);
+    await changeRegion(s.project.id, region.id, { tag: wanted });
     showToast(t("ui.curation.region.tag_done", { count: answer.ids.length, name: wanted }), { kind: "ok" });
   } catch (error) {
     if (!(error instanceof ApiError)) {
@@ -263,5 +266,6 @@ async function applyTag(s, region, name, failure) {
     failure.textContent = errorText(error);
     return false;
   }
+  done();
   return undefined;
 }
