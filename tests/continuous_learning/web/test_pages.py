@@ -1333,6 +1333,27 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_t
         assert "s.queue.reload(s.filter, askedImage(s.asked));" in read_static("js", *path)
 
 
+@needs_node
+def test_the_mark_of_a_thumbnail_says_its_state_what_it_means_and_the_count():
+    say = '(key, p = {}) => key + (Object.keys(p).length ? "(" + Object.values(p).join("|") + ")" : "")'
+    none, done, empty = node_json(
+        ("components", "status-mark.js"),
+        "stateHint",
+        f"[stateHint({{boxes: 0, complete: true}}, {say}), stateHint({{boxes: 2, complete: true}}, {say}),"
+        f" stateHint({{boxes: 0}}, {say})]",
+    )
+    assert none == "ui.status.mark(ui.status.no_object|ui.status.hint.no_object|ui.boxes.count(0))"
+    assert (
+        done == "ui.status.mark(ui.status.complete|ui.status.hint.complete|ui.boxes.count(2))" and empty == ""
+    )
+    grid = read_static("js", "components", "image-grid.js")
+    assert "const said = stateHint(image, wordsFor(shaped));" in grid
+    assert (
+        '{ class: "thumb-marks", title: said }' in grid
+        and 'el("span", { class: "sr-only", text: said })' in grid
+    )
+
+
 def test_the_end_of_list_note_of_label_is_written_again_when_the_counts_change():
     screen = read_label_screen()
     assert "s.endNote = false;" in screen and "function showEnd(s) {" in screen

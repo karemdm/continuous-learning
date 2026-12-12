@@ -16,7 +16,7 @@ import { icon } from "../shell/icons.js";
 import { ALL, filterQuery } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { wordsFor } from "./shape-words.js";
-import { stateIcon, stateOf, stateText } from "./status-mark.js";
+import { stateHint, stateIcon, stateOf, stateText } from "./status-mark.js";
 import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 
 const PAGE_SIZE = 120;
@@ -63,7 +63,7 @@ function paintClass(cell, image, classes, shaped) {
   cell.classList.toggle("has-marks", marked);
   if (marked) {
     const boxes = image.boxes ?? 0;
-    const said = stateText(image, wordsFor(shaped));
+    const said = stateHint(image, wordsFor(shaped));
     cell.append(
       el(
         "span",

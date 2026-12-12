@@ -400,8 +400,10 @@ the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
 sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters are one row.
 In a type of boxes **Labeled** opens a second row of states (see **States of an image of boxes**). A thumbnail at M and L carries the
-mark of its state of the Label queue at its bottom left (20 px high, 12 px mono): the icon of the state and the box count, with the
-text "Complete, 2 boxes" as tooltip and for screen readers; S shows none.
+mark of its state of the Label queue at its bottom left (20 px high, 12 px mono): the icon of the state (a check for Complete, a
+half circle for In progress, an empty circle for No object) and the box count. Its tooltip and its text for screen readers say the
+state, what it means and the count ("“No object”: Complete, with no object. No boxes."; "“Complete”: Every object is drawn. 2 boxes."),
+so an empty circle with 0 reads as an image marked complete with nothing to draw; S shows none.
 A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
@@ -412,7 +414,7 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   also has **Open image** (when one is selected), **Label N selected** (opens the class picker, search included, and
   labels the selection as a person with `via: batch`; images that fail are listed with their reason; with the
   Unlabeled filter on, the labelled images leave the grid), **Clear selection** and **Remove N images from project**.
-  In a segmentation project the marks of a thumbnail count shapes ("2 shapes, Complete") with the polygon icon, there is
+  In a segmentation project the marks of a thumbnail count shapes ("“Complete”: Every object is drawn. 2 shapes.") with the polygon icon, there is
   no **Label N selected** (a class for a whole image does not apply to regions; they are drawn in Label).
   The selection bar is one 36 px strip that appears only while something is selected; the mouse instructions are the
   tooltip of **Select all shown**.
