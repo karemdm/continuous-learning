@@ -98,6 +98,13 @@
 .cur-region-excluded p { margin: 0; }
 .cur-region-count { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-2); }
 
+/* the chip of the finding on a thumbnail of the selection grid (top start; the tag chip holds the top end) */
+.cur-grid .thumb .cur-finding { position: absolute; inset-block-start: 6px; inset-inline-start: 6px; z-index: 1; display: inline-flex; gap: 2px; max-inline-size: 55%; padding: 0 var(--space-1_5); border: 1px solid var(--warn); border-radius: var(--radius-xs); background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text); font-size: var(--text-xs); line-height: 1.25rem; pointer-events: none; }
+.cur-finding-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cur-finding-more { flex: none; font-variant-numeric: tabular-nums; }
+.cur-grid-line { margin: 0; font-size: var(--text-sm); color: var(--text-2); }
+.cur-summary .cur-empty-link { margin-inline-start: var(--space-2); }
+
 @media (max-width: 1100px) {
   .cur-maprow { grid-template-columns: 1fr; }
 }
