@@ -73,6 +73,7 @@ function buildParts(s) {
  */
 function buildMap(s) {
   s.regions = [];
+  s.regionNext = 1;
   s.draftIds = [];
   s.map = createMapSection({
     project: s.project,
@@ -140,6 +141,7 @@ async function reloadRegions(s) {
   try {
     const answer = await readRegions(s.project.id);
     s.regions = answer.regions;
+    s.regionNext = answer.next;
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;

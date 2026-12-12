@@ -9,7 +9,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { createMenu } from "../menu.js";
-import { applyEdit, makeTag, recolorRegion, redrawRegion, removeRegion, renameRegion, saveDraft, saveSelection } from "./regions-actions.js";
+import { applyEdit, defaultRegionName, makeTag, recolorRegion, redrawRegion, removeRegion, renameRegion, saveDraft, saveSelection } from "./regions-actions.js";
 import { startEditing } from "./regions-edit.js";
 
 const NARROW = "(max-width: 767px)";
@@ -53,7 +53,7 @@ function paintPanel(s, hooks, element) {
  * @returns {HTMLElement} the bar.
  */
 function draftBar(s, hooks) {
-  const name = el("input", { type: "text", class: "input", maxlength: "60", placeholder: t("ui.curation.region.default_name", { number: s.regions.length + 1 }), "aria-label": t("ui.curation.region.name") });
+  const name = el("input", { type: "text", class: "input", maxlength: "60", value: defaultRegionName(s), "aria-label": t("ui.curation.region.name") });
   return el(
     "div",
     { class: "cur-draft" },

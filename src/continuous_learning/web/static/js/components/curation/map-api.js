@@ -38,7 +38,8 @@ export function installUmap() {
 /**
  * Read the regions of a project and the layout of the map now.
  * @param {string} projectId - the project.
- * @returns {Promise<{layout: string|null, regions: Object[]}>} the answer.
+ * @returns {Promise<{layout: string|null, next: number, regions: Object[]}>} the answer (`next` is the number
+ *   the next region takes in its default name).
  */
 export function readRegions(projectId) {
   return api(`/api/projects/${projectId}/curation/regions`, { quiet: true });

@@ -1,0 +1,1 @@
+- Curation: a new region is named "Region N" in the language of the screen (the name field starts with it), also when the field is left empty or the region is made from the selection (#1385).
