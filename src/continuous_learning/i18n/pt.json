@@ -2947,6 +2947,8 @@
   "ui.curation.map.installed": "A biblioteca de layout foi instalada. Recalcule o mapa para usá-la.",
   "ui.curation.map.install_failed": "A instalação não terminou. O layout mais simples continua.",
   "ui.curation.map.clusters": "Clusters",
+  "ui.curation.map.show_clusters": "Mostrar clusters",
+  "ui.curation.map.clusters_hidden": "Clusters ocultos: desenhe uma região no mapa limpo.",
   "ui.curation.map.cluster_plain.one": "Cluster {id}, {count} imagem",
   "ui.curation.map.cluster_plain.other": "Cluster {id}, {count} imagens",
   "ui.curation.map.cluster_mostly.one": "Cluster {id}, {count} imagem, em maioria {name} ({share}%)",

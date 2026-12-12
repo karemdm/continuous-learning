@@ -78,15 +78,29 @@
 .cur-tools .cur-tool:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
 .cur-tool[aria-pressed="true"] { position: relative; border-color: var(--selected); background: var(--selected-soft); }
 .cur-mapgroup { margin-inline-start: auto; }
+/* the Show clusters switch: a track that fills while the clusters are shown */
+.cur-switch { gap: var(--space-2); white-space: nowrap; }
+.cur-switch-track { position: relative; flex: none; inline-size: 1.75rem; block-size: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-2); }
+.cur-switch-track::after { content: ""; position: absolute; inset-block-start: 1px; inset-inline-start: 1px; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: var(--text-2); }
+.cur-switch[aria-checked="true"] .cur-switch-track { border-color: var(--brand); background: var(--brand); }
+.cur-switch[aria-checked="true"] .cur-switch-track::after { inset-inline-start: auto; inset-inline-end: 1px; background: var(--surface); }
+.cur-switch-short { display: none; }
+.cur-clusters-note { margin: 0; font-size: var(--text-sm); }
+.cur-clusters[hidden], .cur-clusters-note[hidden] { display: none; }
 .cur-color-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
 .cur-options { display: grid; gap: var(--space-1); inline-size: 18rem; }
 .cur-options-line { margin: 0; padding: var(--space-1_5) var(--space-3) 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .cur-options-help { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--text-sm); }
 .cur-option-text { display: grid; text-align: start; }
 .cur-option-reason { font-size: var(--text-xs); }
-/* a narrow map (1100 to 1279 px) keeps one row: the tools show their icon, the name stays in the tooltip */
+/* the toolbar keeps one row as the map narrows: first the short forms of the phone (Colour by shows its select,
+   the switch reads Clusters), then the tools show their icon only, the name staying in the tooltip */
 .cur-map { container: cur-map / inline-size; }
-@container cur-map (max-width: 34rem) {
+@container cur-map (max-width: 44rem) {
+  .cur-color-label > span, .cur-switch-long { display: none; }
+  .cur-switch-short { display: inline; }
+}
+@container cur-map (max-width: 37rem) {
   .cur-tools .cur-tool > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* the floating controls of the canvas, at its bottom end */
@@ -131,7 +145,8 @@
 }
 
 @media (max-width: 767px) {
-  .cur-tools, .cur-mapgroup .cur-fit { display: none; }  /* drawing is for desktop and tablet: a phone has Select only, and Fit floats on the map */
+  .cur-tools, .cur-mapgroup .cur-fit, .cur-switch-long { display: none; }
+  .cur-switch-short { display: inline; }  /* drawing is for desktop and tablet: a phone has Select only, and Fit floats on the map */
   /* every tap target of the tab is at least 44 px (--hit-min) on a phone */
   .curation .btn, .curation select.input, .cur-region-color { min-block-size: var(--hit-min); }
   .curation .btn-icon, .cur-region-color { min-inline-size: var(--hit-min); }

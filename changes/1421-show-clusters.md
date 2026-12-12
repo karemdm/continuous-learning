@@ -1,0 +1,2 @@
+- The Curation map has a Show clusters switch (on by default, remembered per project, C on the focused map).
+- Off, the map hides the hulls, the cluster numbers and the cluster list, Select picks points only, and a line says to draw a region on the clean map.

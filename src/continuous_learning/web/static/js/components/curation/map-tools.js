@@ -74,14 +74,14 @@ function clusterAt(m, wx, wy) {
  * @param {number} py - canvas y.
  * @param {boolean} additive - whether Shift was held.
  */
-function clickAt(m, px, py, additive) {
+export function clickAt(m, px, py, additive) {
   const near = nearestPoint(m, px, py);
   if (near >= 0) {
     m.hooks.onPick([near], additive);
     return;
   }
   const [wx, wy] = toWorld(m.view, m.size, px, py);
-  const cluster = clusterAt(m, wx, wy);
+  const cluster = m.showClusters === false ? -1 : clusterAt(m, wx, wy);  // hidden clusters: points only
   const inside = cluster < 0 ? [] : m.data.cluster.flatMap((number, index) => (number === cluster ? [index] : []));
   m.hooks.onPick(inside, additive, cluster);
 }
