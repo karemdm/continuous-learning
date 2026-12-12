@@ -7,6 +7,7 @@
 import { el } from "../../shell/dom.js";
 import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { embedBlock } from "./curation-embed.js";
 import { measureLabel } from "./curation-text.js";
 import { HEALTH_ISSUES, inScope, healthRows } from "./curation-state.js";
 
@@ -63,7 +64,7 @@ export function drawMislabels(s, act) {
     return el("p", { class: "muted", text: t("ui.curation.mislabels_unsupported") });
   }
   if (!data.ready) {
-    return el("p", { class: "muted", text: data.reason === "not_embedded" ? t("ui.curation.not_embedded") : t("ui.curation.mislabels_not_enough") });
+    return data.reason === "not_embedded" ? embedBlock(act.embed) : el("p", { class: "muted", text: t("ui.curation.mislabels_not_enough") });
   }
   const rows = data.suspects.filter((item) => inScope(item, s.task));
   if (rows.length === 0) {
@@ -171,7 +172,7 @@ export function drawPicks(s, act) {
     return el("div", {}, form);
   }
   if (!picks.ready) {
-    return el("div", {}, form, el("p", { class: "muted", text: picks.reason === "not_embedded" ? t("ui.curation.not_embedded") : t("ui.curation.picks_none") }));
+    return el("div", {}, form, picks.reason === "not_embedded" ? embedBlock(act.embed) : el("p", { class: "muted", text: t("ui.curation.picks_none") }));
   }
   const ids = picks.picks.map((item) => item.id);
   const all = small(t("ui.curation.select_all", { count: ids.length }), () => act.select(ids));
