@@ -27,6 +27,7 @@ import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
+import { changeTypeDialog } from "./change-type-dialog.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
 import { labelableImages, progressFraction } from "../shell/progress.js";
@@ -264,8 +265,9 @@ async function addOnce(button, action) {
  * @param {number} data.images - the images of the project a person can label (not those kept to measure).
  * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
+ * @param {Function} data.onChange - called with a type id to open Change type for it.
  */
-function drawTypes(host, { project, images, catalogue, onAdd }) {  // `images`: the images a person can label
+function drawTypes(host, { project, images, catalogue, onAdd, onChange }) {  // `images`: the images a person can label
   const own = new Set(project.typeList.map((item) => item.id));
   const rows = project.typeList.map((item) => {
     return el(
@@ -275,6 +277,11 @@ function drawTypes(host, { project, images, catalogue, onAdd }) {  // `images`: 
       el("td", { class: "num", text: formatNumber(item.classes.length) }),
       el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(progressFraction(item.labeled, images))}` }),
       el("td", {}, progressBar(item.labeled, images)),
+      el(
+        "td",
+        { class: "col-actions" },
+        el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: t(`ui.type.${item.id}.chip`) }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
+      ),
     );
   });
   const addable = catalogue.filter((item) => item.available && !own.has(item.id));
@@ -302,6 +309,7 @@ function drawTypes(host, { project, images, catalogue, onAdd }) {  // `images`: 
           { text: t("ui.projects.col.classes"), num: true },
           { text: t("ui.projects.col.labeled"), num: true },
           { text: t("ui.project.col.progress") },
+          { text: t("ui.projects.col.actions"), hidden: true },
         ]),
         el("tbody", {}, ...rows),
       ),
@@ -467,7 +475,8 @@ async function readVersions(project) {
  * @param {Object} project - the project with `typeList`, `type` and `classes` (see `withTypes`).
  * @param {Object} hooks - what the page does for the buttons.
  * @param {Function} hooks.onAddClasses - focus the field to add a class.
- * @param {Function} hooks.onTypeAdded - called after a type was added to the project (the page reads it again).
+ * @param {Function} hooks.onTypeAdded - called after a type was added to the project or changed (the page reads it
+ *   again).
  * @returns {Promise<void>} resolves when the parts are drawn (a failure to read is shown as a toast).
  */
 export async function mountProjectSummary({ nextStep, metrics, labels, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
@@ -498,7 +507,13 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   if (labels) {
     drawLabels(labels, waiting, project.id);
   }
-  drawTypes(types, { project, images: labelableImages(images, references), catalogue, onAdd: (type) => addType(project.id, type, onTypeAdded) });
+  drawTypes(types, {
+    project,
+    images: labelableImages(images, references),
+    catalogue,
+    onAdd: (type) => addType(project.id, type, onTypeAdded),
+    onChange: (type) => changeTypeDialog(project, type, onTypeAdded),
+  });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   drawClasses(classes, { classes: project.classes, counts });
 }

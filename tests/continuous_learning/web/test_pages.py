@@ -1484,6 +1484,33 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
     assert "if (!typeChosen(body, general)) {" in create
 
 
+@needs_node
+def test_change_type_is_in_the_project_menu_and_the_overview_and_says_what_happens_to_the_classes():
+    # issue #1367: a type chosen by mistake could only be fixed by deleting the project
+    card = read_static("js", "components", "project-card.js")
+    assert 'icon: "sliders", onSelect: () => actions.changeType(project)' in card
+    page = read_static("js", "pages", "projects.js")
+    assert "changeTypeDialog(project, project.type, () => refresh(project.id))" in page
+    summary = read_static("js", "components", "project-summary.js")
+    assert "onChange: (type) => changeTypeDialog(project, type, onTypeAdded)," in summary
+    assert 'onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type"))' in summary
+    dialog = read_static("js", "components", "change-type-dialog.js")
+    # a type that holds work says why it cannot change, and nothing can be sent
+    assert 'codeText("type_not_empty", { type: t(`ui.type.${type}.chip`) })' in dialog
+    assert 's.submit.disabled = blocked || chosen(s) === "";' in dialog
+    notes = node_json(
+        ("components", "change-type-dialog.js"),
+        "classNotes",
+        '[classNotes("classification", "anomaly"), classNotes("anomaly", "detection")]',
+    )
+    assert notes == [
+        ["ui.project.change_type.classes", "ui.project.change_type.to_anomaly"],
+        ["ui.project.change_type.classes", "ui.project.change_type.from_anomaly"],
+    ]
+    for lang in ("en", "pt"):
+        assert "{type}" in texts(lang)["error.type_not_empty"]
+
+
 def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
     css = read_label_css()
     suggestion = read_static("js", "components", "label-suggestion.js")

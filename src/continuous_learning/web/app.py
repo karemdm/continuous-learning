@@ -34,6 +34,7 @@ from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
+from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_trash import ImageTrash
@@ -74,6 +75,20 @@ from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api
 from continuous_learning.web.guard import LocalOnly
 
 LOGGER = logging.getLogger(__name__)
+
+
+def count_versions(projects: Projects, project_id: str, annotation_type: str) -> int:
+    """Count the model versions of an annotation type of a project (a type with versions cannot change).
+
+    Args:
+        projects: the project store.
+        project_id: the project id.
+        annotation_type: the annotation type id.
+
+    Returns:
+        The number of versions with a readable card.
+    """
+    return len(list_cards(projects.path_of(project_id), annotation_type))
 
 
 def add_remakes(
@@ -165,7 +180,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.image_trash = ImageTrash(images, tasks)
         app.state.labels = labels
         app.state.classes = Classes(projects, labels.count_class)
-        app.state.types = AnnotationTypes(projects, labels)
+        app.state.types = AnnotationTypes(projects, labels, partial(count_versions, projects))
         families = Families()
         app.state.families = families
         components = Components()

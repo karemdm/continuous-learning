@@ -507,6 +507,11 @@ the interface offers one at a time today.
   **Label**; Delete is the only item of a quiet "More actions" menu.
 - **New project**: type checkboxes (none ticked: the type is always chosen) instead of one radio; types can be added
   later (removing one with labels asks for a confirmation with their number). Types that do not exist yet are shown disabled with a muted chip.
+- **Change type**: in the menu of a project in the list and on each row of **In this project** in Settings. Another
+  type takes the place of one chosen by mistake, while that type has no label, reference, suggestion or model
+  version; images and tasks stay. The classes stay with their names and colors; Anomaly adds its Normal class, and
+  Normal stays behind when Anomaly changes to another type. A type with work says why it cannot change and points
+  to a new project with the same images (the import from a folder reads them again).
 
 ```
  Project bar (all areas)

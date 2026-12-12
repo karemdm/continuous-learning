@@ -7,17 +7,25 @@ labels in every label file, which cannot be undone, so an annotation type with l
 request confirms with the number of labelled images it saw (``type_has_labels`` otherwise, carrying the
 current number). A project keeps at least one annotation type (``type_last``) and a project used by a job
 refuses the removal (``project_busy``).
+
+Changing an annotation type puts another one in its place with the same classes, for a type chosen by mistake:
+only while the type holds no work, that is no label, reference, suggestion or model version
+(``type_not_empty`` otherwise). Images and tasks do not depend on the type and stay as they are.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
-from continuous_learning.core.errors_projects import TypeHasLabels
+from continuous_learning.core.errors_projects import ProjectBusy, TypeHasLabels, TypeNotEmpty
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import (
     AVAILABLE_TYPES,
     DEFECT_NAME,
     KNOWN_TYPES,
     ProjectClass,
+    changed_type,
+    ensure_available,
     require_type,
 )
 from continuous_learning.projects.projects import Projects
@@ -46,12 +54,27 @@ class TypeInfo:
             workspace was written by a newer version).
         classes: the classes of the annotation type, in display order.
         labeled: the number of images with a label in the annotation type.
+        changeable: True when the annotation type holds no work, so another type can take its place.
     """
 
     id: str
     available: bool
     classes: tuple[ProjectClass, ...]
     labeled: int
+    changeable: bool = False
+
+
+def no_versions(project_id: str, annotation_type: str) -> int:
+    """Count no model version (the counter of a store that does not learn, as in tests).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+
+    Returns:
+        Always 0.
+    """
+    return 0
 
 
 def catalogue() -> list[TypeKind]:
@@ -69,11 +92,15 @@ class AnnotationTypes:
     Attributes:
         projects: the project store (``project.json`` holds the annotation types and their classes).
         labels: the label store (counts the labels of an annotation type and empties them on removal).
+        versions: counts the model versions of an annotation type of a project.
     """
 
-    def __init__(self, projects: Projects, labels: Labels) -> None:
+    def __init__(
+        self, projects: Projects, labels: Labels, versions: Callable[[str, str], int] = no_versions
+    ) -> None:
         self.projects = projects
         self.labels = labels
+        self.versions = versions
 
     def list_types(self, project_id: str) -> list[TypeInfo]:
         """List the annotation types of a project in display order.
@@ -113,7 +140,59 @@ class AnnotationTypes:
             annotation_type in AVAILABLE_TYPES,
             project.classes_of(annotation_type),
             self.labels.count_labeled(project_id, annotation_type),
+            not self.in_use(project_id, annotation_type),
         )
+
+    def in_use(self, project_id: str, annotation_type: str) -> bool:
+        """Tell whether an annotation type holds work: a label, a reference, a suggestion or a model version.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type id.
+
+        Returns:
+            True when changing the type would lose something.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+        """
+        if self.labels.type_in_use(project_id, annotation_type):
+            return True
+        return self.versions(project_id, annotation_type) > 0
+
+    def change(self, project_id: str, old: str, new: str, defect_name: str = DEFECT_NAME) -> TypeInfo:
+        """Put another annotation type in the place of one that holds no work, keeping its classes.
+
+        Args:
+            project_id: the project id.
+            old: the annotation type the project has.
+            new: the annotation type that takes its place.
+            defect_name: the name of the first defect class when the anomaly type arrives with no class.
+
+        Returns:
+            The new annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have ``old``.
+            TypeNotAvailable: if ``new`` is not available yet.
+            TypeExists: if the project already has ``new``.
+            ProjectBusy: if a job is using the project.
+            TypeNotEmpty: if ``old`` has a label, a reference, a suggestion or a model version.
+        """
+        ensure_available(new)
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, old)
+            reason = self.projects.busy_reason(project_id)
+            if reason is not None:
+                raise ProjectBusy(project.name, reason, project_id)
+            if self.in_use(project_id, old):
+                raise TypeNotEmpty(old)
+            self.labels.clear_type(project_id, old)  # the index files of the old type, with nothing in them
+            self.projects.update(project_id, partial(changed_type, old, new, defect_name=defect_name))
+        return self.info(project_id, new)
 
     def add(self, project_id: str, annotation_type: str, defect_name: str = DEFECT_NAME) -> TypeInfo:
         """Add an annotation type to a project, last in the display order, with no classes and no labels.

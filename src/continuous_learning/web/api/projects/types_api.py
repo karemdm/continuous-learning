@@ -25,12 +25,17 @@ class TypeKindOut(BaseModel):
 
 
 class TypeOut(BaseModel):
-    """An annotation type of a project, with its classes in display order and its labelled images."""
+    """An annotation type of a project, with its classes in display order and its labelled images.
+
+    ``changeable`` is True while the type holds no label, reference, suggestion or model version, so another
+    type can take its place (``POST .../types/{type}/change``).
+    """
 
     id: str
     available: bool
     classes: list[ClassOut]
     labeled: int
+    changeable: bool
 
 
 class TypeCreate(Strict):
@@ -53,6 +58,7 @@ def type_out(info: TypeInfo) -> TypeOut:
         available=info.available,
         classes=[class_out(item) for item in info.classes],
         labeled=info.labeled,
+        changeable=info.changeable,
     )
 
 
@@ -134,3 +140,23 @@ def remove_project_type(
     """
     types.remove(project_id, annotation_type, confirm)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/projects/{project_id}/types/{annotation_type}/change")
+def change_project_type(
+    project_id: str, annotation_type: str, body: TypeCreate, types: TypesDep, request: Request
+) -> TypeOut:
+    """Put another annotation type in the place of one that holds no work; the classes are kept.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type the project has.
+        body: the annotation type that takes its place.
+        types: the annotation type store.
+        request: the request (its language names the first defect class of an anomaly type).
+
+    Returns:
+        The new annotation type; 409 ``type_not_empty``, ``type_exists`` or ``project_busy``; 404
+        ``type_not_found``; 422 ``type_not_available``.
+    """
+    return type_out(types.change(project_id, annotation_type, body.type, defect_name_for(request)))

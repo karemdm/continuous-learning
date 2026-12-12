@@ -9,6 +9,7 @@
  */
 
 import { openExampleDialog } from "../components/example-dialog.js";
+import { changeTypeDialog } from "../components/change-type-dialog.js";
 import { projectCard, projectRow } from "../components/project-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { api, errorText } from "../shell/api.js";
@@ -196,6 +197,7 @@ export async function showProjects(root) {
     open: (project) => openProject(project.id),
     rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     describe: (project) => editProjectDialog(project, "description", (saved) => refresh(saved.id)),
+    changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),
     remove: (project) =>
       deleteProjectDialog(project, () => {
         if (currentProject()?.id === project.id) {

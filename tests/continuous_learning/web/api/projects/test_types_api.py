@@ -1,6 +1,8 @@
 import pytest
 
+from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.classes import filters as labels_module
+from continuous_learning.ml.versions.models import card_path
 from continuous_learning.projects import annotation_types as types_module
 from continuous_learning.projects import project_models as projects_module
 
@@ -45,7 +47,7 @@ def test_the_catalogue_says_which_types_can_be_added(client):
 
 def test_a_new_project_has_the_classification_type(client, pid):
     assert client.get(f"/api/projects/{pid}/types").json() == [
-        {"id": "classification", "available": True, "classes": [], "labeled": 0}
+        {"id": "classification", "available": True, "classes": [], "labeled": 0, "changeable": True}
     ]
     assert client.get(f"/api/projects/{pid}/types/classification").json()["labeled"] == 0
     missing = client.get(f"/api/projects/{pid}/types/detection")
@@ -116,3 +118,44 @@ def test_the_anomaly_type_starts_with_normal_and_keeps_it(client, pid):
     assert (renamed.status_code, renamed.json()["code"]) == (409, "class_reserved")
     assert client.delete(f"{base}/{normal['id']}").status_code == 409
     assert client.patch(f"{base}/{defect['id']}", json={"name": "Scratch"}).status_code == 200
+
+
+def test_a_type_without_work_changes_and_keeps_its_classes(client, pid, ids):
+    crack = client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": "Crack"}).json()
+    changed = client.post(f"/api/projects/{pid}/types/classification/change", json={"type": "anomaly"})
+    assert changed.status_code == 200 and changed.json()["id"] == "anomaly"
+    names = [(item["name"], item["reserved"]) for item in changed.json()["classes"]]
+    assert names == [("Normal", True), ("Crack", False)]
+    assert changed.json()["classes"][1]["id"] == crack["id"]
+    assert client.get(f"/api/projects/{pid}").json()["types"] == ["anomaly"]
+    assert len(client.get(f"/api/projects/{pid}/images").json()["items"]) == len(ids)  # the images stay
+
+
+def test_a_type_with_labels_or_versions_cannot_change(client, pid, ids):
+    crack = client.post(f"/api/projects/{pid}/types/classification/classes", json={"name": "Crack"}).json()
+    body = {"image_ids": ids[:1], "class_id": crack["id"]}
+    client.post(f"/api/projects/{pid}/types/classification/labels/bulk", json=body)
+    assert client.get(f"/api/projects/{pid}/types/classification").json()["changeable"] is False
+    refused = client.post(
+        f"/api/projects/{pid}/types/classification/change",
+        json={"type": "detection"},
+        headers={"Accept-Language": "en"},
+    )
+    assert (refused.status_code, refused.json()["code"]) == (409, "type_not_empty")
+    assert "new project" in refused.json()["detail"]
+    other = client.post("/api/projects", json={"name": "Parts", "types": ["detection"]}).json()["id"]
+    folder = client.app.state.projects.path_of(other)
+    write_json(card_path(folder, 1), {"format_version": 1, "number": 1, "type": "detection"})
+    assert client.get(f"/api/projects/{other}/types/detection").json()["changeable"] is False
+    blocked = client.post(f"/api/projects/{other}/types/detection/change", json={"type": "segmentation"})
+    assert blocked.json()["code"] == "type_not_empty"
+
+
+def test_changing_to_a_type_the_project_has_or_a_missing_one_is_refused(client, pid):
+    client.post(f"/api/projects/{pid}/types", json={"type": "detection"})
+    taken = client.post(f"/api/projects/{pid}/types/classification/change", json={"type": "detection"})
+    assert (taken.status_code, taken.json()["code"]) == (409, "type_exists")
+    unknown = client.post(f"/api/projects/{pid}/types/classification/change", json={"type": "keypoints"})
+    assert (unknown.status_code, unknown.json()["code"]) == (422, "type_not_available")
+    missing = client.post(f"/api/projects/{pid}/types/anomaly/change", json={"type": "segmentation"})
+    assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")
