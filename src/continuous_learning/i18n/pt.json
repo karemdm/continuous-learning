@@ -433,6 +433,7 @@
   "ui.data.selection.count.other": "{count} imagens selecionadas",
   "ui.data.selection.open": "Abrir imagem",
   "ui.data.selection.clear": "Limpar seleção",
+  "ui.data.selection.clear_all": "Limpar seleção ({count})",
   "ui.data.selection.remove.one": "Remover {count} imagem do projeto",
   "ui.data.selection.remove.other": "Remover {count} imagens do projeto",
   "ui.data.remove.title.one": "Remover {count} imagem do projeto?",

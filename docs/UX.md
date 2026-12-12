@@ -404,7 +404,8 @@ text "Complete, 2 boxes" as tooltip and for screen readers; S shows none.
 A labelled image shows a chip with the class swatch and name. A grid is a multi-select `listbox`:
 - **Click** selects only that image (a second click on the only selected image clears it); the **check circle** in the
   corner, **Ctrl or Command-click** add or remove one; **Shift-click** selects a range from the last click (with Ctrl
-  it adds the range); **Select all shown (N)** selects everything loaded; the checks are always visible on touch screens.
+  it adds the range); **Select all shown (N)** selects everything loaded and, once all of it is selected, the same
+  button reads **Clear selection (N)** and clears it; the checks are always visible on touch screens.
 - **Keyboard**: arrows move (up and down by one row), Home and End, Space toggles, Shift with an arrow or Space
   selects a range, Ctrl+A selects all loaded, Esc clears, Enter or double click opens the image. The selection bar
   also has **Open image** (when one is selected), **Label N selected** (opens the class picker, search included, and

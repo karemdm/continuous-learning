@@ -77,17 +77,27 @@ export function paint(s) {
 }
 
 /**
+ * Tell whether every image shown is selected (Select all shown then reads Clear selection).
+ * @param {Object} s - the state of the page.
+ * @returns {boolean} true when at least one image is shown and all of them are selected.
+ */
+export function allShownSelected(s) {
+  const { loaded, selected } = s.info;
+  return loaded > 0 && selected === loaded;
+}
+
+/**
  * Write the selection bar: the count and which of its buttons show.
  * @param {Object} s - the state of the page.
  */
 function paintSelection(s) {
   const q = s.q;
   const { loaded, selected } = s.info;
-  const allShown = loaded > 0 && selected === loaded;
-  const selectAll = q("#select-all");
-  selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
+  const selectAll = q("#select-all");  // with every shown image selected, the same button clears the selection
+  const key = allShownSelected(s) ? "ui.data.selection.clear_all" : "ui.data.selection.select_all";
+  selectAll.textContent = t(key, { count: formatNumber(loaded) });
   selectAll.title = t("ui.data.select_hint");
-  selectAll.disabled = loaded === 0 || allShown;
+  selectAll.disabled = loaded === 0;
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;
   q("#selection-open").hidden = selected !== 1;
