@@ -88,12 +88,16 @@
 @media (min-width: 1280px) {
   .review-filter { container: review / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
   .review-row-upper, .review-row-lower:has(> :not([hidden])) { display: contents; }
-  .review-filter > .review-status-note, .review-filter > .review-order-help, .review-filter > .review-learn-first { flex: 1 1 100%; }
-  .review-filter > .review-order-help[hidden], .review-filter > .review-status-note[hidden], .review-filter > .review-learn-first[hidden] { display: none; }
+  .review-filter > .review-status-note, .review-filter > .review-learn-first { flex: 1 1 100%; }
+  .review-filter > .review-status-note[hidden], .review-filter > .review-learn-first[hidden] { display: none; }
   .review-row-lower .review-include { flex: 1 1 auto; }
   .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
   .review-everything { order: 2; }
-  .review-filter > .review-status-note, .review-filter > .review-order-help, .review-filter > .review-learn-first { order: 3; }
+  /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover (#1358) */
+  .review-source { flex: 1 1 14rem; min-inline-size: 0; }
+  .review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-source > .btn { flex: none; }
+  .review-filter > .review-status-note, .review-filter > .review-learn-first { order: 3; }
 }
 /* with the sidebar open the row is about 1000 px: the short name of the segment and a menu without its visible word
    make the four parts fit; the word Order stays the accessible name of the menu */
@@ -104,10 +108,11 @@
   .review-filter .review-levels .chip-level { padding-inline: var(--space-2); }
   .review-filter .review-levels .chip-level .suggest-icon, .review-filter .review-levels .chip-level .icon { display: none; }  /* the word and the count say the level */
   .review-filter .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-app .review-filter .review-everything { display: none; }  /* as on a phone: the segment on screen pressed again shows everything */
 }
 .label-learn .btn, .label-head #label-keys { white-space: nowrap; }
-@media (min-width: 768px) and (max-width: 1399px) {
-  /* the header has to hold the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
+@media (min-width: 768px) and (max-width: 1599px) {
+  /* the header is one row with the auto-learn bar (#1358): Keyboard shortcuts keeps its icon and its name for screen readers */
   .label-head #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
@@ -150,7 +155,7 @@
 .threshold-range.is-waiting { visibility: hidden; }
 /* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the level toggles */
 @media (min-width: 1100px) {
-  .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 40px; padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
+  .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: var(--control-lg); padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
   .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
   .box-threshold .threshold-end:first-child { order: 1; inline-size: 96px; text-align: end; }
@@ -162,6 +167,15 @@
   .box-threshold .threshold-level { min-block-size: 28px; }
   .box-threshold .threshold-actions { order: 7; }
   .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
+  .box-threshold { container: threshold / inline-size; }
+}
+/* a narrow stage (the queue and the side panel open) keeps the slider and the Likely and Uncertain toggles on ONE row
+   (#1358): the words at the ends of the track and of the toggles give way; the slider and the toggles keep their
+   names for screen readers and on hover */
+@container threshold (max-width: 759px) {
+  .box-threshold .threshold-end { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .box-threshold .threshold-level .threshold-level-word { display: none; }
+  .box-threshold .threshold-range { flex: 1 1 6rem; min-inline-size: 6rem; }
 }
 .box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
 .box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */

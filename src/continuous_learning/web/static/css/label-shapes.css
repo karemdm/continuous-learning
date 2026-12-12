@@ -45,7 +45,7 @@
   align-items: center;
   gap: var(--space-3);
   min-block-size: var(--control-sm);
-  padding: var(--space-1) var(--space-2);
+  padding: 2px var(--space-2);  /* a 32 px band: the picture keeps the room (#1358) */
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: var(--text-base);

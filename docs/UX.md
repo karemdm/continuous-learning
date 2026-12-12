@@ -558,6 +558,13 @@ takes all the remaining space, so the image is as large as the screen allows: at
 from 768 px: on a short window or a zoomed page (125 to 175%), when the rows around it do not fit, the page scrolls
 instead of squeezing it, the side panels keep the height of the stage (their lists scroll inside them) and the tool rail
 stays a full column, never a scrolling strip. While the workspace shows, the sidebar keeps only its icons.
+The rows around the picture are compact, so a segmentation image with suggestions to review fits a 1440 x 900 window
+with no page scroll: the header is one row (Keyboard shortcuts is an icon up to 1599 px), the review filter is one row,
+the rows of the stage are 6 px apart from 1100 px, the image name line and the state strip ("No label yet", the
+answers) share one row on a stage of 1000 px and more, and the bar under the image keeps one row on a narrow stage
+(the first and last image buttons give way there; Home, End and the number box still reach them). The bar of the
+suggestions (the slider, the count, the Likely and Uncertain toggles) also keeps one row on a narrow stage: the words at
+the ends of the slider and on the toggles give way, and stay in their names and tooltips.
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
@@ -616,7 +623,9 @@ stays a full column, never a scrolling strip. While the workspace shows, the sid
   and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer
   version offers other suggestions: "Updated by m4. Show the new suggestions"). From 1280 px the toolbar is
   ONE row where it fits (the segments, the Order menu with its **?** button, the level chips, and Show everything
-  at the right end; the toggle of the images kept to measure wraps to a second row only when there is no room); on
+  at the right end; the toggle of the images kept to measure wraps to a second row only when there is no room). When
+the row is under 1300 px (the sidebar open) Show everything is left out, as on a phone, and the line of a newer
+version shares the row and ends in an ellipsis, its words in the tooltip; on
   narrower screens it is two rows at most: the segments, and, only in Suggestions to review, the
   level chips with the toggle of the images kept to measure; under 768 px the second row is the Order menu beside
   the chips, which scroll inside their own row, and Show everything is left out. The queue is
@@ -650,10 +659,12 @@ stays a full column, never a scrolling strip. While the workspace shows, the sid
   (and the tooltip of each option) opens one sentence per option, in words. **Uncertain first**: the images where the
   model hesitates most come first (quick to answer, but near-copies can come in a row). **Most useful first**: the
   model's doubt mixed with images unlike the ones you labeled, one image per group of near-copies, so each label
-  teaches more (for boxes: the images least like the ones you drew, one per group of near-copies). While the version shown kept no such order, a line says so under the menu. Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
+  teaches more (for boxes: the images least like the ones you drew, one per group of near-copies). The explanation
+floats under the **?** (Esc, a click outside or leaving it closes it), so it never pushes the image down. While the
+version shown kept no such order, the **?** is outlined and the popover says so. Each thumbnail the order ranked carries its reason as an icon in a corner (Unsure: triangle in
   `--warn`; Looks new: question mark in `--muted`; Adds variety: layers in `--text-2`), the word in its title and
   its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
-  version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the line says
+  version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the popover says
   "The order is ready after the next learning. Until then the list keeps its usual order."
 - **Suggestions of a deleted version** (built, Label): deleting a version removes the suggestions it left on the
   images. Suggestions still waiting on the images whose version no longer exists (`suggestions.orphaned`) make the

@@ -1,0 +1,1 @@
+- Label fits a 1440 x 900 window with a segmentation image and suggestions to review: the header and the review filter are one row each, the order explanation opens under the "?" instead of in the page, the suggestion slider and the Likely and Uncertain toggles stay on one row, and the image name shares the row of the state strip on a wide stage (#1358).

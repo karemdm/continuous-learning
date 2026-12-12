@@ -746,7 +746,7 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
         )
     ]
     assert "position: sticky; inset-block-end: calc(3.5rem" in phone  # the answers stay above the bottom bar
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
+    assert ".label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
 
 
 def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data():
@@ -981,7 +981,7 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     phone = css[css.index("/* the answers are in the flow, in the row under the image") :]
     phone = phone[: phone.index("\n@media (max-width: 479px)")]
     # in the flow (row 4 of the stage), sticky above the bottom bar until it is in place under the image
-    assert ".label-stage > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
+    assert ".label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
     assert "position: sticky; inset-block-end: calc(3.5rem" in phone
     assert "grid-template-columns: 4fr 3fr 3fr" in phone  # Accept 40 %
     assert ".answer-buttons .btn { min-block-size: 44px; white-space: nowrap;" in phone
@@ -4244,7 +4244,35 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     assert ".review-row-upper" in wide and "display: contents" in wide
     assert ".review-everything { order: 2; }" in wide
     script = read_static("js", "components", "review-filter.js")
-    assert "aria-expanded" in script and "toggleOrderHelp" in script and "option.title" in script
+    assert "createPopover" in script and "review-order-help" in script and "option.title" in script
+
+
+def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
+    """The headers of Label took rows above the image: a segmentation image scrolled at 1440 x 900 (#1358)."""
+    css = read_label_css()
+    # the header is one row: Keyboard shortcuts is an icon up to 1599 px
+    assert "@media (min-width: 768px) and (max-width: 1599px) {" in css
+    assert ".label-progress { flex: 1 1 auto; min-inline-size: min-content; }" in css
+    # the explanation of the orders floats under the "?", never a row of the filter
+    script = read_static("js", "components", "review-filter.js")
+    assert '"muted popover-panel review-order-help"' in script and "toggleOrderHelp" not in script
+    assert "s.orderInfo, s.orderHelp);" in script and "s.statusNote, s.orderHelp" not in script
+    # the line of a newer version shares the row of the filter and ends in an ellipsis
+    assert ".review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }" in css
+    # the slider of the suggestions and the Likely / Uncertain toggles stay one row in a narrow stage
+    narrow = css[css.index("@container threshold (max-width: 759px)") :].split("\n}\n")[0]
+    assert ".threshold-end { position: absolute;" in narrow
+    assert ".threshold-level-word { display: none; }" in narrow
+    # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
+    assert ".label-toolbar #label-first, .label-toolbar #label-last { display: none; }" in css
+    wide = css[css.index("@media (min-width: 1100px) {") :].split("\n}\n")[0]
+    assert ".label-stage { gap: var(--space-1_5); }" in wide
+    # the name line and the state strip share one row on a wide stage; a phone keeps its grid
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert '<div class="label-stage-top">' in page
+    assert "@container stage-top (min-width: 1000px)" in css
+    assert ".label-stage-top { display: contents; }" in css
+    assert ".label-stage > *, .label-stage-top > * { grid-column: 1; }" in css
 
 
 def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
@@ -6170,7 +6198,7 @@ def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_t
     css = read_label_css()
     assert ".label-head { flex-wrap: wrap;" in css and ".label-head { flex-wrap: nowrap;" not in css
     assert "@media (max-width: 1399px) { .label-head" not in css
-    assert ".label-progress { flex: 1 1 16rem; min-inline-size: min-content; }" in css
+    assert ".label-progress { flex: 1 1 auto; min-inline-size: min-content; }" in css
     assert ".label-progress .progress-text { flex: none;" in css and "white-space: nowrap; }" in css
     assert ".info-list .suggest-chip { flex-wrap: wrap;" in css
     assert ".info-list .suggest-name { overflow: visible;" in css

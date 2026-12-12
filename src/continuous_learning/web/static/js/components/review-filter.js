@@ -11,8 +11,9 @@
  * list, not a message: it has no close button and leaves only with Show.
  *
  * With `ordering` (the Label queue), "To label" and "Suggestions to review" also have the menu **Order**: their
- * usual order (import order, Uncertain first) or "Most useful first", explained in words under it (never a number).
- * When the version shown kept no order yet, a line says that the order is ready after the next learning.
+ * usual order (import order, Uncertain first) or "Most useful first", explained in words (never a number) in the
+ * popover of the "?" beside it, so the explanation never takes rows above the image. When the version shown kept no
+ * order yet, the popover also says that the order is ready after the next learning, and the "?" is marked.
  *
  * The segments are a radiogroup (arrow keys move, Home and End jump); a change of the counts is announced politely.
  * It only draws and reports: the page reads the counts (`GET .../labels/summary`, block `suggestions`) and the list.
@@ -25,6 +26,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { CHECK } from "../shell/image-filter.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createPopover } from "./popover.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { orphanParts } from "./review-orphans.js";
 
@@ -100,8 +102,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
  * @returns {Object} the state: `state` is the `ReviewState`; `orderReady` false when the list asked
  *   for the most useful order and the version shown kept none (null: not known); `newer` the newer version that wrote
  *   other suggestions (the line offers Show), or null; `showState` "idle", "showing" (Show pressed, the list is
- *   loading) or "failed"; `justShown` the version just shown with Show (the line says so to a screen reader once);
- *   `helpOpen` true while the person has the explanation of the orders open.
+ *   loading) or "failed"; `justShown` the version just shown with Show (the line says so to a screen reader once).
  */
 function createState(options) {
   return {
@@ -115,7 +116,6 @@ function createState(options) {
     newer: null,
     showState: "idle",
     justShown: null,
-    helpOpen: false,
   };
 }
 
@@ -143,15 +143,17 @@ function buildElements(s) {
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   s.orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(s, s.orderSelect.value) });
   s.orderLabel = el("label", { class: "review-order-label", for: "review-order" });
-  s.orderInfo = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm review-order-info", "aria-controls": "review-order-help", "aria-expanded": "false", onclick: () => toggleOrderHelp(s) }, icon("help"));
-  s.orderBox = el("div", { class: "review-order" }, s.orderLabel, s.orderSelect, s.orderInfo);
-  s.orderHelp = el("div", { class: "muted review-order-help", id: "review-order-help" });
+  s.orderInfo = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm review-order-info", "aria-controls": "review-order-help" }, icon("help"));
+  // the explanation floats under the "?" (Esc, a click outside or the focus leaving close it): never a row of the page
+  s.orderHelp = el("div", { class: "muted popover-panel review-order-help", id: "review-order-help", hidden: true });
+  s.orderBox = el("div", { class: "review-order" }, s.orderLabel, s.orderSelect, s.orderInfo, s.orderHelp);
+  s.orderPopover = createPopover({ wrapper: s.orderBox, button: s.orderInfo, panel: s.orderHelp });
   // one row from 1280 px (the two rows are dissolved by the CSS), two on narrow screens: the segments with the order,
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered
   const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
   const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses);
-  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.statusNote, s.orderHelp, s.source, s.live);
+  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.statusNote, s.source, s.live);
 }
 
 /**
@@ -187,15 +189,6 @@ function chooseOrder(s, order) {
 }
 
 /**
- * Open or close the explanation of the two orders (it is closed until the person asks, so the filter stays small).
- * @param {Object} s - the state of the filter.
- */
-function toggleOrderHelp(s) {
-  s.helpOpen = !s.helpOpen;
-  paintOrder(s);
-}
-
-/**
  * Draw the menu Order, its explanation button and the explanation (one sentence per option, in words).
  * @param {Object} s - the state of the filter.
  */
@@ -203,9 +196,9 @@ function paintOrder(s) {
   const shown = s.ordering && ORDERED_SEGMENTS.includes(s.state.segment);
   s.orderBox.hidden = !shown;
   const notReady = s.orderReady === false && s.state.order === "useful";
-  s.orderHelp.hidden = !shown || !(s.helpOpen || notReady);
-  s.orderInfo.setAttribute("aria-expanded", String(s.helpOpen));
+  s.orderInfo.classList.toggle("is-marked", notReady);  // the popover has a word on the order not ready yet
   if (!shown) {
+    s.orderPopover.close(false);
     return;
   }
   const label = t("ui.review.order.info");
@@ -492,9 +485,10 @@ function paintSource(s) {
     return;
   }
   const failed = s.showState === "failed";
+  const said = failed ? t("ui.review.newer.failed") : t("ui.review.newer.text", { model: newer });
   s.source.replaceChildren(
     el("span", { class: "review-source-icon", "aria-hidden": "true" }, icon(failed ? "warning" : "info")),
-    el("span", { class: "review-source-text", text: failed ? t("ui.review.newer.failed") : t("ui.review.newer.text", { model: newer }) }),
+    el("span", { class: "review-source-text", text: said, title: said }),  // the title: the line can end in an ellipsis
     showButton(s, failed, s.showState === "showing"),
   );
 }

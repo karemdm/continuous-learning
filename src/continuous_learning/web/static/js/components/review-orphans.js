@@ -23,7 +23,7 @@ import { showToast } from "../shell/toast.js";
 export function orphanParts(onClear, count) {
   return [
     el("span", { class: "review-source-icon", "aria-hidden": "true" }, icon("warning")),
-    el("span", { class: "review-source-text", text: t("ui.review.orphaned.text") }),
+    el("span", { class: "review-source-text", text: t("ui.review.orphaned.text"), title: t("ui.review.orphaned.text") }),
     onClear ? el("button", { type: "button", class: "btn btn-secondary btn-sm review-clear", onclick: () => onClear(count) }, t("ui.review.orphaned.clear")) : null,
   ].filter(Boolean);
 }
