@@ -6650,3 +6650,58 @@ def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     )  # the side lists scroll inside the stage height
     page = [body for body in css_rules(css, "body[data-workspace] .page") if "overflow" in body]
     assert page and all("overflow-y: auto" in body for body in page)
+
+
+GEOMETRY = ("components", "curation", "map-geometry.js")
+
+
+@needs_node
+def test_a_point_goes_to_the_canvas_and_back_and_the_zoom_keeps_the_point_under_the_pointer():
+    code = """(() => {
+      const size = { width: 440, height: 440 };
+      const view = { zoom: 2, x: 0.1, y: -0.2 };
+      const [px, py] = toScreen(view, size, 0.3, 0.4);
+      const [x, y] = toWorld(view, size, px, py);
+      const zoomed = zoomAt(view, size, 100, 150, 1.5);
+      const [wx, wy] = toWorld(view, size, 100, 150);
+      const [zx, zy] = toWorld(zoomed, size, 100, 150);
+      return { back: [x, y], same: [wx - zx, wy - zy], zoom: zoomed.zoom };
+    })()"""
+    found = node_json(GEOMETRY, "toScreen, toWorld, zoomAt", code)
+    assert found["back"] == pytest.approx([0.3, 0.4]) and found["same"] == pytest.approx([0, 0], abs=1e-9)
+    assert found["zoom"] == pytest.approx(3.0)
+
+
+@needs_node
+def test_the_zoom_stays_between_its_limits():
+    code = """[
+      zoomAt({zoom: 39, x: 0, y: 0}, {width: 100, height: 100}, 50, 50, 5).zoom,
+      zoomAt({zoom: 0.6, x: 0, y: 0}, {width: 100, height: 100}, 50, 50, 0.1).zoom,
+    ]"""
+    assert node_json(GEOMETRY, "zoomAt", code) == [40, 0.5]
+
+
+@needs_node
+def test_points_inside_a_shape_and_a_box_from_two_corners():
+    code = """(() => {
+      const xs = [0, 0.5, 2, -0.5];
+      const ys = [0, 0.5, 2, 0.1];
+      const box = boxPolygon([-1, -1], [1, 1]);
+      return { box, inside: pointsInside(xs, ys, box), few: pointsInside(xs, ys, [[0, 0], [1, 1]]) };
+    })()"""
+    found = node_json(GEOMETRY, "boxPolygon, pointsInside", code)
+    assert found["box"] == [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+    assert found["inside"] == [0, 1, 3] and found["few"] == []
+
+
+@needs_node
+def test_the_hull_keeps_the_corners_and_the_simplified_outline_keeps_the_limit():
+    code = """(() => ({
+      hull: convexHull([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]).length,
+      pair: convexHull([[0, 0], [1, 1]]).length,
+      kept: simplify(Array.from({ length: 300 }, (_, i) => [i, i]), 24).length,
+      short: simplify([[0, 0], [1, 1]], 24).length,
+      centre: centre([[0, 0], [2, 4]]),
+    }))()"""
+    found = node_json(GEOMETRY, "convexHull, simplify, centre", code)
+    assert found == {"hull": 4, "pair": 2, "kept": 24, "short": 2, "centre": [1, 2]}

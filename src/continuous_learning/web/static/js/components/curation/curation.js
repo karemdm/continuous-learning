@@ -6,15 +6,20 @@
  * @module components/curation/curation
  */
 
-import { ApiError, api } from "../../shell/api.js";
+import { ApiError } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar, excludeNow, restoreNow } from "./curation-actions.js";
+import { createMapSection } from "./curation-map.js";
+import { createRegionsPanel } from "./curation-regions.js";
+import { readRegions } from "./map-api.js";
+import { moveHandle } from "./regions-edit.js";
 import { readCuration, readPicks, readSelection, startHealth } from "./curation-api.js";
 import { drawGroups } from "./curation-groups.js";
+import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
 import { SELECTION_GRID_MAX, createState, HEALTH_ISSUES } from "./curation-state.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
@@ -36,6 +41,7 @@ const LIMIT_DEBOUNCE_MS = 350;
 export function createCuration(options) {
   const s = createState(options);
   buildParts(s);
+  buildMap(s);
   s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined });
   s.gridHost.append(s.grid.element);
   s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s) });
@@ -56,7 +62,91 @@ function buildParts(s) {
   s.summaryLine = el("p", { class: "cur-summary", role: "status" });
   s.barHost = el("div", { class: "cur-bar-host" });
   s.gridHost = el("div", { class: "cur-grid" });
-  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.panel, s.summaryLine, s.barHost, s.gridHost);
+  s.mapRow = el("div", { class: "cur-maprow" });
+  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridHost);
+}
+
+/**
+ * Build the map and the Regions panel and put them side by side.
+ * @param {Object} s - the state of the tab.
+ */
+function buildMap(s) {
+  s.regions = [];
+  s.draftIds = [];
+  s.map = createMapSection({
+    project: s.project,
+    classes: s.classes,
+    signal: s.signal,
+    getTask: () => s.task,
+    getRegions: () => s.regions,
+    onPick: (ids, additive) => pickFromMap(s, ids, additive),
+    onDraft: (ids) => draftFromMap(s, ids),
+    onEdit: (index, world) => editFromMap(s, index, world),
+  });
+  s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids) => select(s, ids), repaint: () => repaintMap(s) });
+  s.mapRow.append(s.map.element, s.regionsPanel.element);
+}
+
+/**
+ * Draw the map and the Regions panel again.
+ * @param {Object} s - the state of the tab.
+ */
+function repaintMap(s) {
+  s.map.repaint();
+  s.regionsPanel.paint();
+}
+
+/**
+ * Take a pick on the map as the selection (Shift adds to it).
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images picked.
+ * @param {boolean} additive - whether to add them to the selection.
+ */
+function pickFromMap(s, ids, additive) {
+  s.draftIds = [];
+  s.map.m.chosenRegions.clear();
+  select(s, additive ? [...new Set([...s.ids, ...ids])] : ids);
+}
+
+/**
+ * Take the images inside a drawn shape as the selection: it is a draft until the person saves it as a region.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images inside the shape.
+ */
+function draftFromMap(s, ids) {
+  s.draftIds = ids;
+  s.map.m.chosenRegions.clear();
+  select(s, ids);
+}
+
+/**
+ * Move a handle of the region being reshaped.
+ * @param {Object} s - the state of the tab.
+ * @param {number} index - the handle.
+ * @param {[number, number]} world - where it is now.
+ */
+function editFromMap(s, index, world) {
+  moveHandle(s.map.m.editing, index, world);
+}
+
+/**
+ * Read the saved regions and draw them.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function reloadRegions(s) {
+  try {
+    const answer = await readRegions(s.project.id);
+    s.regions = answer.regions;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    s.regions = [];
+  }
+  s.map.m.chosenRegions = new Set([...s.map.m.chosenRegions].filter((id) => s.regions.some((region) => region.id === id)));
+  s.map.m.visibleRegions = new Set(s.regions.map((region) => region.id));
+  repaintMap(s);
 }
 
 /**
@@ -86,7 +176,7 @@ async function reload(s) {
     return;
   }
   s.parts = parts;
-  await refreshSelection(s);
+  await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load()]);
   paint(s);
 }
 
@@ -100,6 +190,7 @@ function paint(s) {
   paintPanel(s);
   paintSummary(s);
   paintBar(s);
+  repaintMap(s);
 }
 
 /**
@@ -122,6 +213,7 @@ function setScope(s) {
   s.task = s.scopeSelect.value === "" ? null : Number(s.scopeSelect.value);
   s.picks = null;
   paint(s);
+  s.map.load().then(() => repaintMap(s));
 }
 
 /**
@@ -181,9 +273,11 @@ function bodyOf(s, act) {
  */
 async function select(s, ids) {
   s.ids = ids;
+  s.map.select(ids);
   await refreshSelection(s);
   paintSummary(s);
   paintBar(s);
+  s.regionsPanel.paint();
 }
 
 /**
@@ -254,7 +348,7 @@ async function runHealth(s) {
   try {
     const job = await startHealth(s.project.id);
     showToast(t("ui.curation.health_started"), { kind: "ok" });
-    await waitFor(job.id);
+    await waitForJob(job.id);
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -263,21 +357,6 @@ async function runHealth(s) {
     return;
   }
   reload(s);
-}
-
-/**
- * Wait until a job ends (polling its state).
- * @param {string} jobId - the job.
- * @returns {Promise<void>} resolves when it is done, failed or cancelled.
- */
-async function waitFor(jobId) {
-  for (let tries = 0; tries < 600; tries += 1) {
-    const job = await api(`/api/jobs/${jobId}`, { quiet: true });
-    if (["done", "failed", "cancelled"].includes(job.state)) {
-      return;
-    }
-    await new Promise((resolve) => window.setTimeout(resolve, 500));
-  }
 }
 
 /**

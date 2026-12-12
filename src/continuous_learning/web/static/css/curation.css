@@ -63,7 +63,42 @@
 .cur-bar-host { position: sticky; inset-block-end: 0; z-index: 2; padding-block: var(--space-2); background: var(--bg); }
 .cur-bar-host:has(.cur-actions[hidden]) { padding-block: 0; }
 
+/* the map and the regions, side by side */
+.cur-maprow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: var(--space-4); align-items: start; }
+.cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-map-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.cur-tool[aria-pressed="true"] { border-color: var(--selected); background: var(--selected-soft); }
+.cur-color-label { display: grid; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-2); }
+.cur-layout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.cur-badge { padding: 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-family: var(--mono); font-size: var(--text-xs); }
+.cur-map-frame { position: relative; inline-size: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cur-canvas { display: block; cursor: crosshair; touch-action: pan-y; }
+.cur-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cur-tip { position: absolute; z-index: 1; display: grid; gap: var(--space-1); max-inline-size: 8rem; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: var(--text-xs); pointer-events: none; }
+.cur-tip img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; }
+.cur-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.cur-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.cur-swatch { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; border: 1px solid var(--border-strong); }
+.cur-clusters { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cur-clusters [aria-pressed="true"] { border-color: var(--selected); background: var(--selected-soft); }
+.cur-regions { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); background: var(--selected-soft); border: 1px dashed var(--selected); border-radius: var(--radius); }
+.cur-draft p { margin: 0; flex: 1 1 100%; }
+.cur-region-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.cur-region { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: var(--space-2); padding: var(--space-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-region-color { inline-size: 1.75rem; block-size: 1.75rem; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: none; }
+.cur-region-name { display: grid; min-inline-size: 0; }
+.cur-region-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cur-region-old { font-size: var(--text-xs); }
+.cur-region-count { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-2); }
+
+@media (max-width: 1100px) {
+  .cur-maprow { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 767px) {
+  .cur-tool[data-tool="box"], .cur-tool[data-tool="lasso"], .cur-tool[data-tool="pan"] { display: none; }  /* drawing is for desktop and tablet */
+  .cur-map .btn, .cur-regions .btn, .cur-region-color { min-block-size: var(--touch); }
   .cur-tiles { display: flex; overflow-x: auto; gap: var(--space-2); padding-block-end: var(--space-1); scroll-snap-type: x proximity; }
   .cur-tile { flex: 0 0 10rem; scroll-snap-align: start; }
   .cur-groups { grid-template-columns: 1fr; }
