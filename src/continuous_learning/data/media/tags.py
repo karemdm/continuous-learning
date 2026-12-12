@@ -19,13 +19,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_data import TagNameEmpty, TagNameTooLong, TagNotFound
+from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
 from continuous_learning.core.storage import read_json, write_json
 from continuous_learning.projects.projects import Projects
 
 TAGS_FILE = "tags.json"
 FORMAT_VERSION = 1
 NAME_MAX = 40
+SEPARATOR = ";"
 
 
 @dataclass(frozen=True)
@@ -53,12 +54,15 @@ def tag_name(text: str) -> str:
     Raises:
         TagNameEmpty: if nothing is left.
         TagNameTooLong: if it has more than ``NAME_MAX`` characters.
+        TagNameSeparator: if it has ``;``, which joins the tags of an image in the CSV export.
     """
     name = " ".join(text.split())
     if not name:
         raise TagNameEmpty()
     if len(name) > NAME_MAX:
         raise TagNameTooLong(len(name), NAME_MAX)
+    if SEPARATOR in name:
+        raise TagNameSeparator(SEPARATOR)
     return name
 
 

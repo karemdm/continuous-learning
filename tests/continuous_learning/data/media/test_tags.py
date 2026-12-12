@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from continuous_learning.core.errors_data import TagNameEmpty, TagNameTooLong, TagNotFound
+from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.tags import NAME_MAX, TAGS_FILE, Tags, tag_key, tag_name
 from continuous_learning.projects.projects import Projects
@@ -25,6 +25,12 @@ def test_a_tag_is_cleaned_and_checked():
     with pytest.raises(TagNameTooLong) as long:
         tag_name("x" * (NAME_MAX + 1))
     assert long.value.params == {"length": NAME_MAX + 1, "max": NAME_MAX}
+
+
+def test_a_tag_with_the_csv_separator_is_refused():
+    with pytest.raises(TagNameSeparator) as error:
+        tag_name("a;b")
+    assert error.value.code == "tag_name_separator" and error.value.params == {"character": ";"}
 
 
 def test_a_project_without_tags_lists_none(world):

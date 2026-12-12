@@ -1,0 +1,1 @@
+- A tag name with ";" is refused with a clear message, so the tags column of the CSV export can always be split.

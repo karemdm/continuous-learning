@@ -37,6 +37,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "task_name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,
     "tag_name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "tag_name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "tag_name_separator": HTTPStatus.UNPROCESSABLE_ENTITY,
     "tag_not_found": HTTPStatus.NOT_FOUND,
     "view_name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "view_name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,

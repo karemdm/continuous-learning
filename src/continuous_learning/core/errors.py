@@ -314,6 +314,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "nothing_to_export",
         "tag_name_empty",
         "tag_name_too_long",
+        "tag_name_separator",
         "tag_not_found",
         "view_name_empty",
         "view_name_too_long",
