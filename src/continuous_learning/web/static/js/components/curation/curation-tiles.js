@@ -28,7 +28,7 @@ function tile(s, check, count, onPick) {
     "button",
     { type: "button", class: `cur-tile${count === 0 ? " is-empty" : ""}`, "data-tone": TONES[check], "data-check": check, "aria-pressed": String(s.check === check), onclick: () => onPick(check) },
     el("span", { class: "cur-tile-icon", "aria-hidden": "true" }, icon(ICONS[check])),
-    el("span", { class: "cur-tile-text" }, el("span", { class: "cur-tile-count", text: figure }), el("span", { class: "cur-tile-label", text: checkLabel(check) })),
+    el("span", { class: "cur-tile-text" }, el("span", { class: `cur-tile-count${count === null ? " is-not-run" : ""}`, text: figure }), el("span", { class: "cur-tile-label", text: checkLabel(check) })),
     bar,
   );
 }

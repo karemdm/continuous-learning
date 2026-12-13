@@ -23,6 +23,24 @@ import { tipPlace, wireTools } from "./map-tools.js";
 
 const NARROW = "(max-width: 767px)";  // a phone: Select only
 const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
+const FILL_FROM = 1100;  // px of the window from which the map fills its height (side by side with the Regions)
+const FILL_MIN = 520;  // px, the lowest map that fills the height
+const FILL_RESERVE = 200;  // px of the window kept for the bar of the app, the tabs of Data and the toolbar
+const SQUARE_MAX = 640;  // px, the highest map stacked under the checks (a tablet, a phone)
+
+/**
+ * Give the height of the map: side by side (a window of 1100 px or more) it fills the window under its head,
+ * never below 520 px; stacked it is a square of at most 640 px.
+ * @param {number} width - the width of the map, in px.
+ * @param {{width: number, height: number}} viewport - the size of the window, in px.
+ * @returns {number} the height, in px.
+ */
+export function mapHeight(width, viewport) {
+  if (viewport.width >= FILL_FROM) {
+    return Math.max(FILL_MIN, viewport.height - FILL_RESERVE);
+  }
+  return Math.min(width, SQUARE_MAX);
+}
 
 /**
  * Create the map section.
@@ -40,15 +58,16 @@ const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
  * @param {Function} [options.onOpenGroup] - called with `{kind: "cluster", id}` to show a cluster in the gallery
  *   (a double click on a cluster, Enter on its button).
  * @param {AbortSignal} options.signal - aborting it stops the tools.
- * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `select(ids)` and
- *   `clearDraft()`.
+ * @returns {Object} the section: `element`, `clusters` (the list of the cluster buttons, which the tab puts in its
+ *   side column), `m` (its state), `load()`, `repaint()`, `select(ids)` and `clearDraft()`.
  */
 export function createMapSection(options) {
   const m = createState(options);
   buildParts(m);
   wireTools(m, m.canvas, options.signal);
   new ResizeObserver(() => resize(m)).observe(m.frame);
-  return { element: m.element, m, load: () => load(m), repaint: () => repaint(m), select: (ids) => select(m, ids), clearDraft: () => clearDraft(m) };
+  window.addEventListener("resize", () => resize(m), { signal: options.signal });  // the height follows the window
+  return { element: m.element, clusters: m.clusterList, m, load: () => load(m), repaint: () => repaint(m), select: (ids) => select(m, ids), clearDraft: () => clearDraft(m) };
 }
 
 /**
@@ -84,7 +103,7 @@ function buildParts(m) {
   m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
   m.clustersNote = el("p", { class: "muted cur-clusters-note", text: t("ui.curation.map.clusters_hidden"), hidden: true });
-  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList, m.clusterList);
+  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
   m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
   m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
   m.clusterList.addEventListener("keydown", (event) => clusterKey(m, event));
@@ -373,7 +392,7 @@ function clearDraft(m) {
 function resize(m) {
   const width = m.frame.clientWidth;
   if (width > 0) {
-    m.size = { width, height: Math.min(width, 640) };
+    m.size = { width, height: mapHeight(width, { width: window.innerWidth, height: window.innerHeight }) };
     m.canvas.style.inlineSize = `${m.size.width}px`;
     m.canvas.style.blockSize = `${m.size.height}px`;
     if (m.data?.ready === true) {

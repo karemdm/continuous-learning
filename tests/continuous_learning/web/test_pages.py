@@ -7161,11 +7161,12 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_par
     order = [
         "clear,",
         '"ui.curation.label_n"',
-        '"ui.curation.bar.view_images"',
+        "viewButton(hooks),",
         "role,",
         "more,",
         "excludeMenu(",
     ]
+    assert 'text: t("ui.curation.bar.view_images")' in bar
     start = bar.index("const buttons = [")
     places = [bar.index(part, start) for part in order]
     assert places == sorted(places) and "createMenu" not in bar
@@ -7181,8 +7182,8 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_par
     assert not [key for key, text in pt.items() if key.startswith("ui.curation") and "exclu" in text.lower()]
     regions = read_static("js", "components", "curation", "curation-regions.js")
     assert "from_selection" not in regions and "ui.curation.region.from_selection" not in pt
-    curation = read_static("js", "components", "curation", "curation.js")
-    assert "const ticked = s.grid.selectedIds().filter((id) => selected.has(id));" in curation
+    selection = read_static("js", "components", "curation", "curation-selection.js")
+    assert "const ticked = s.grid.selectedIds().filter((id) => selected.has(id));" in selection
 
 
 @needs_node
@@ -7291,3 +7292,41 @@ def test_the_model_line_of_data_and_label_changes_the_version_with_the_make_curr
     for name in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{name}.json").read_text(encoding="utf-8"))
         assert "{newest}" in words["ui.learn.switch.earlier"] and words["ui.learn.switch"]
+
+
+@needs_node
+def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_when_stacked():
+    # issue #1421 (layout): from 1100 px the map is the window less its head, never below 520 px
+    code = "[mapHeight(1200, {width: 1920, height: 1080}), mapHeight(700, {width: 1280, height: 600}), "
+    code += "mapHeight(500, {width: 900, height: 900}), mapHeight(900, {width: 1000, height: 1200})]"
+    module = ("components", "curation", "curation-map.js")
+    assert node_json(module, "mapHeight", code) == [880, 520, 500, 640]
+
+
+def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideways():
+    # issue #1421 (layout): at 1440 px the checks are one row of chips and a 22 rem column holds the clusters,
+    # the regions and the selection line; at 375 px the checks wrapped in a strip that scrolled sideways
+    css = read_static("css", "curation.css")
+    chips = "@media (min-width: 1440px), (max-width: 767px) {\n  .cur-tiles { display: flex; flex-wrap: wrap;"
+    assert chips in css
+    assert "overflow-x: auto" not in css and "scroll-snap" not in css
+    assert '"map clusters" "map regions" "map summary"' in css and "minmax(0, 1fr) 22rem" in css
+    assert ".cur-maprow, .cur-side { display: contents; }" in css
+    assert ".cur-bar-host { position: static; }" not in css
+    assert ".cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }" in css
+    curation = read_static("js", "components", "curation", "curation.js")
+    assert 'el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element)' in curation
+    assert len(curation.splitlines()) <= 500
+
+
+def test_the_phone_bar_keeps_label_view_and_more_actions_and_moves_the_rest_to_its_menu():
+    # issue #1421 (layout): on a phone the bar is [×] Label N · View · ⋯, and ⋯ holds Role, More and Exclude
+    actions = read_static("js", "components", "curation", "curation-actions.js")
+    sheet = 'sheetMenu(t("ui.curation.bar.more_actions"), (panel, close) => fillSheet(s, hooks, panel, close)'
+    assert sheet in actions
+    assert "...roleItems(s, hooks, notes), ...moreItems(s, hooks, notes)" in actions
+    assert "...excludeParts(s, hooks, close)]" in actions
+    css = read_static("css", "curation.css")
+    assert ".cur-actions .cur-bar-role, .cur-actions .cur-bar-more, .cur-actions .cur-bar-exclude," in css
+    assert texts("pt")["ui.curation.bar.more_actions"] == "Mais ações"
+    assert texts("en")["ui.curation.bar.view_short"] == "View"

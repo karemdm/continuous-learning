@@ -3,7 +3,8 @@
  * `[×] Label N · View images · Role ▾ (Use to teach, Keep to measure) · More ▾ (Send to review, Open in Images,
  * Save as region, Create tag) · Exclude N ▾` (Restore N in the Excluded check). Each item has a one-line help; an
  * item that would change nothing is disabled with its reason, and one that changes only some images says how many.
- * The role switches ask first and name the consequence. Nothing here runs by itself.
+ * The role switches ask first and name the consequence. On a phone the bar keeps `[×] Label N · View · ⋯`, and the
+ * ⋯ menu, More actions, holds the rest (Role, More, Exclude and Restore). Nothing here runs by itself.
  * @module components/curation/curation-actions
  */
 
@@ -16,7 +17,7 @@ import { showToast } from "../../shell/toast.js";
 import { projectHref } from "../../shell/routes.js";
 import { writeSetting } from "../../shell/store.js";
 import { startBatchLabel } from "../batch-label.js";
-import { barItem, barMenu, selectionNotes } from "./curation-bar-menus.js";
+import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
 import { addTag, readTagNames } from "./map-api.js";
 import { reasonLabel } from "./curation-text.js";
@@ -24,6 +25,7 @@ import { reasonLabel } from "./curation-text.js";
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const DATA_TAB_KEY = "data_tab";
 const TAG_MAX = 40;
+const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
 
 /**
  * Run a call and report a refusal in a toast.
@@ -241,8 +243,7 @@ async function summaryOf(s, ids) {
  * @returns {Promise<void>} resolves when the notes are drawn.
  */
 async function fillMenu(s, ids, itemsOf, panel, close) {
-  const empty = { teach: null, measure: null, review: null };
-  panel.replaceChildren(...itemsOf(empty).map((item) => barItem(item, close)));
+  panel.replaceChildren(...itemsOf(NO_NOTES).map((item) => barItem(item, close)));
   const summary = await summaryOf(s, ids);
   if (summary === null || panel.hidden) {
     return;
@@ -292,19 +293,50 @@ function moreItems(s, hooks, notes) {
  * @returns {HTMLElement} the menu.
  */
 function excludeMenu(s, hooks, count) {
-  return barMenu({ text: t("ui.curation.exclude", { count }), label: t("ui.curation.exclude_label"), kind: "danger", title: t("ui.curation.bar.exclude_help"), fill: (panel, close) => fillExclude(s, hooks, panel, close) });
+  const fill = (panel, close) => panel.replaceChildren(...excludeParts(s, hooks, close));
+  return barMenu({ text: t("ui.curation.exclude", { count }), label: t("ui.curation.exclude_label"), kind: "danger", title: t("ui.curation.bar.exclude_help"), name: "cur-bar-exclude", fill });
 }
 
 /**
- * Fill the Exclude menu: its help on top, then one item per reason.
+ * Give the parts of the Exclude menu: its help on top, then one item per reason.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {Function} close - closes the menu.
+ * @returns {HTMLElement[]} the parts.
+ */
+function excludeParts(s, hooks, close) {
+  const items = REASONS.map((reason) => barItem({ icon: "minus", text: reasonLabel(reason), danger: true, onSelect: () => excludeNow(s, hooks.ids(), reason, hooks.reload) }, close));
+  return [el("p", { class: "cur-options-line", text: t("ui.curation.exclude_label") }), el("p", { class: "muted cur-options-help", text: t("ui.curation.bar.exclude_help") }), ...items];
+}
+
+/**
+ * Give the parts of the More actions menu of the phone: Role, More, Restore (in the Excluded check) and Exclude.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {Object} notes - the notes of the items (see `selectionNotes`).
+ * @param {Function} close - closes the menu.
+ * @returns {HTMLElement[]} the parts.
+ */
+function sheetParts(s, hooks, notes, close) {
+  const restore = { icon: "undo", text: t("ui.curation.restore_n", { count: hooks.ids().length }), help: t("ui.curation.bar.restore_help"), onSelect: () => restoreNow(s, hooks.ids(), hooks.reload) };
+  const items = [...roleItems(s, hooks, notes), ...moreItems(s, hooks, notes), ...(s.check === "excluded" ? [restore] : [])];
+  return [...items.map((item) => barItem(item, close)), ...excludeParts(s, hooks, close)];
+}
+
+/**
+ * Fill the More actions menu, then again with the notes of its items once it knows what the images hold.
  * @param {Object} s - the state of the tab.
  * @param {Object} hooks - the hooks of the bar.
  * @param {HTMLElement} panel - the panel of the menu.
  * @param {Function} close - closes the menu.
+ * @returns {Promise<void>} resolves when the notes are drawn.
  */
-function fillExclude(s, hooks, panel, close) {
-  const items = REASONS.map((reason) => barItem({ icon: "minus", text: reasonLabel(reason), danger: true, onSelect: () => excludeNow(s, hooks.ids(), reason, hooks.reload) }, close));
-  panel.replaceChildren(el("p", { class: "cur-options-line", text: t("ui.curation.exclude_label") }), el("p", { class: "muted cur-options-help", text: t("ui.curation.bar.exclude_help") }), ...items);
+async function fillSheet(s, hooks, panel, close) {
+  panel.replaceChildren(...sheetParts(s, hooks, NO_NOTES, close));
+  const summary = await summaryOf(s, hooks.ids());
+  if (summary !== null && !panel.hidden) {
+    panel.replaceChildren(...sheetParts(s, hooks, selectionNotes(summary), close));
+  }
 }
 
 /**
@@ -320,6 +352,17 @@ function actionButton(text, kind, help, onClick) {
 }
 
 /**
+ * Build View images, which reads View on a phone.
+ * @param {Object} hooks - the hooks of the bar.
+ * @returns {HTMLElement} the button.
+ */
+function viewButton(hooks) {
+  const long = el("span", { class: "cur-view-long", text: t("ui.curation.bar.view_images") });
+  const short = el("span", { class: "cur-view-short", text: t("ui.curation.bar.view_short") });
+  return el("button", { type: "button", class: "btn btn-secondary", title: t("ui.curation.bar.view_images_help"), onclick: () => hooks.view() }, long, short);
+}
+
+/**
  * Draw the bar for the number of images now selected.
  * @param {Object} s - the state of the tab.
  * @param {Object} hooks - the hooks of the bar (see `createActionBar`).
@@ -328,16 +371,19 @@ function actionButton(text, kind, help, onClick) {
 function paintBar(s, hooks, bar) {
   const count = hooks.ids().length;
   const clear = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-clear", "aria-label": t("ui.curation.map.clear"), title: t("ui.curation.map.clear"), "aria-keyshortcuts": "Escape", onclick: () => hooks.clear() }, icon("close"));
-  const role = barMenu({ text: t("ui.curation.bar.role"), label: t("ui.curation.bar.role"), fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => roleItems(s, hooks, notes), panel, close) });
-  const more = barMenu({ text: t("ui.curation.bar.more"), label: t("ui.curation.bar.more"), fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => moreItems(s, hooks, notes), panel, close) });
+  const role = barMenu({ text: t("ui.curation.bar.role"), label: t("ui.curation.bar.role"), name: "cur-bar-role", fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => roleItems(s, hooks, notes), panel, close) });
+  const more = barMenu({ text: t("ui.curation.bar.more"), label: t("ui.curation.bar.more"), name: "cur-bar-more", fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => moreItems(s, hooks, notes), panel, close) });
+  const restore = s.check === "excluded" ? actionButton(t("ui.curation.restore_n", { count }), "secondary", t("ui.curation.bar.restore_help"), () => restoreNow(s, hooks.ids(), hooks.reload)) : null;
+  restore?.classList.add("cur-restore");
   const buttons = [
     clear,
     actionButton(t("ui.curation.label_n", { count }), "primary", t("ui.curation.bar.label_help"), () => labelNow(s, hooks)),
-    actionButton(t("ui.curation.bar.view_images"), "secondary", t("ui.curation.bar.view_images_help"), () => hooks.view()),
+    viewButton(hooks),
     role,
     more,
     excludeMenu(s, hooks, count),
-    s.check === "excluded" ? actionButton(t("ui.curation.restore_n", { count }), "secondary", t("ui.curation.bar.restore_help"), () => restoreNow(s, hooks.ids(), hooks.reload)) : null,
+    restore,
+    sheetMenu(t("ui.curation.bar.more_actions"), (panel, close) => fillSheet(s, hooks, panel, close)),
   ];
   bar.replaceChildren(...buttons.filter(Boolean));
   bar.hidden = count === 0;

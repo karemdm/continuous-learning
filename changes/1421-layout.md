@@ -1,0 +1,4 @@
+- On a wide window (1440 px and more) Curation shows the checks as one compact row of chips, the map fills the width and the height of the window, and a side column holds the cluster buttons, the regions and the selection line.
+- From 1100 px the map fills the height of the window, never below 520 px; stacked, it stays a square.
+- On a phone the checks wrap as chips, so the page never scrolls sideways.
+- On a phone the action bar stays above the bottom bar with Label, View and a ⋯ menu, More actions, that holds Role, More, Restore and Exclude.
