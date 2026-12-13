@@ -131,6 +131,7 @@ export function toggleClusters(m) {
     m.focusCluster = null;
   }
   m.hooks.repaint();
+  m.onClusters?.();
 }
 
 /**

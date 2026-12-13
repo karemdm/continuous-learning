@@ -7130,6 +7130,72 @@ def test_the_show_clusters_switch_hides_hulls_numbers_and_chips_and_is_kept_per_
     assert "m.clusterList.hidden = !m.showClusters;" in map_js and "ui.curation.map.clusters_hidden" in map_js
 
 
+@needs_node
+def test_a_bar_menu_item_that_changes_nothing_is_disabled_with_its_reason_and_says_how_many_change():
+    # issue #1421 (action bar): "None has a suggestion.", "All are already kept to measure.", "3 of 10 change"
+    code = """[
+      selectionNotes({ count: 10, taught: 3, measure: 0, unlabeled: 7, suggested: 10 }),
+      selectionNotes({ count: 4, taught: 0, measure: 4, unlabeled: 0 }),
+      selectionNotes({ count: 4, taught: 0, measure: 1, unlabeled: 3, suggested: 0 }),
+    ]"""
+    module = ("components", "curation", "curation-bar-menus.js")
+    some, kept, unlabeled = node_json(module, "selectionNotes", code)
+    assert some["teach"] == {"disabled": True, "key": "ui.curation.bar.none_measure", "params": {}}
+    assert some["measure"] == {
+        "disabled": False,
+        "key": "ui.curation.bar.some_change",
+        "params": {"count": 3, "total": 10},
+    }
+    assert some["review"] is None and kept["teach"] is None
+    assert kept["measure"]["key"] == "ui.curation.bar.all_measure" and kept["review"]["disabled"] is True
+    assert unlabeled["measure"]["key"] == "ui.curation.bar.none_labeled"
+    assert unlabeled["review"]["key"] == "ui.curation.bar.none_suggested"
+    assert texts("pt")["ui.curation.bar.none_suggested"] == "Nenhuma tem sugestão."
+    assert texts("en")["ui.curation.bar.some_change.other"] == "{count} of {total} change"
+
+
+def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_para_ensinar():
+    # issue #1421 (action bar): one primary, two menus, one destructive; Save as region leaves Regions
+    bar = read_static("js", "components", "curation", "curation-actions.js")
+    order = [
+        "clear,",
+        '"ui.curation.label_n"',
+        '"ui.curation.bar.view_images"',
+        "role,",
+        "more,",
+        "excludeMenu(",
+    ]
+    start = bar.index("const buttons = [")
+    places = [bar.index(part, start) for part in order]
+    assert places == sorted(places) and "createMenu" not in bar
+    assert 'kind: "danger", title: t("ui.curation.bar.exclude_help")' in bar
+    for key in ("teach", "measure", "review", "open_images", "save_region", "create_tag"):
+        assert f't("ui.curation.bar.{key}_help")' in bar
+    pt, en = texts("pt"), texts("en")
+    assert pt["ui.curation.teach_with"] == "Usar para ensinar"
+    assert en["ui.curation.teach_with"] == "Use to teach"
+    assert (pt["ui.curation.bar.role"], pt["ui.curation.bar.more"]) == ("Papel", "Mais")
+    assert pt["ui.curation.label_n.other"] == "Rotular {count}"
+    assert en["ui.curation.show_images"] == "Open in Images"
+    assert not [key for key, text in pt.items() if key.startswith("ui.curation") and "exclu" in text.lower()]
+    regions = read_static("js", "components", "curation", "curation-regions.js")
+    assert "from_selection" not in regions and "ui.curation.region.from_selection" not in pt
+    curation = read_static("js", "components", "curation", "curation.js")
+    assert "const ticked = s.grid.selectedIds().filter((id) => selected.has(id));" in curation
+
+
+@needs_node
+def test_with_the_clusters_hidden_the_empty_selection_never_mentions_a_cluster():
+    # issue #1421: hidden clusters still read "Pick a cluster or draw on the map"
+    code = "[[true, true], [true, false], [false, true], [false, false]].map(([c, f]) => emptyKey(c, f))"
+    keys = node_json(("components", "curation", "curation-findings-view.js"), "emptyKey", code)
+    assert keys[:2] == ["ui.curation.nothing_selected", "ui.curation.nothing_selected_plain"]
+    for lang in ("pt", "en"):
+        hidden = [texts(lang)[key] for key in keys[2:]]
+        assert all("cluster" not in text.lower() for text in hidden), hidden
+    assert "m.onClusters?.();" in read_static("js", "components", "curation", "map-toolbar.js")
+
+
 def test_the_regions_panel_draws_no_empty_part_and_the_curation_tab_is_translated_in_pt():
     # issue #1420: a missing block was drawn as the text "null"; the pt tab read "Curation"
     regions = read_static("js", "components", "curation", "curation-regions.js")

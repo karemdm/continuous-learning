@@ -1,7 +1,9 @@
 /**
- * The action bar of Curation: what a person can do with the images selected (label, show in Images, send to
- * review, keep to measure, teach with, exclude, restore). Each button says how many images it touches; the ones
- * that change the measure ask first and name the consequence. Nothing here runs by itself.
+ * The action bar of Curation: one primary action, two menus and one destructive menu, in this order:
+ * `[×] Label N · View images · Role ▾ (Use to teach, Keep to measure) · More ▾ (Send to review, Open in Images,
+ * Save as region, Create tag) · Exclude N ▾` (Restore N in the Excluded check). Each item has a one-line help; an
+ * item that would change nothing is disabled with its reason, and one that changes only some images says how many.
+ * The role switches ask first and name the consequence. Nothing here runs by itself.
  * @module components/curation/curation-actions
  */
 
@@ -14,12 +16,14 @@ import { showToast } from "../../shell/toast.js";
 import { projectHref } from "../../shell/routes.js";
 import { writeSetting } from "../../shell/store.js";
 import { startBatchLabel } from "../batch-label.js";
-import { createMenu } from "../menu.js";
-import { excludeImages, restoreImages, sendToReview, switchRole } from "./curation-api.js";
+import { barItem, barMenu, selectionNotes } from "./curation-bar-menus.js";
+import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
+import { addTag, readTagNames } from "./map-api.js";
 import { reasonLabel } from "./curation-text.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const DATA_TAB_KEY = "data_tab";
+const TAG_MAX = 40;
 
 /**
  * Run a call and report a refusal in a toast.
@@ -159,49 +163,192 @@ function labelNow(s, hooks) {
 }
 
 /**
- * Build one button of the bar.
- * @param {string} text - its text.
- * @param {string} kind - `primary` or `secondary`.
- * @param {Function} onClick - what it does.
- * @returns {HTMLElement} the button.
+ * Ask for the name of a new tag and put it on the images.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
  */
-function actionButton(text, kind, onClick) {
-  return el("button", { type: "button", class: `btn btn-${kind}`, text, onclick: onClick });
+function askTag(s, ids) {
+  const input = el("input", { type: "text", class: "input", maxlength: String(TAG_MAX), "aria-label": t("ui.curation.region.tag_name") });
+  const failure = el("p", { class: "field-error", role: "alert" });
+  openDialog({
+    title: t("ui.curation.bar.create_tag"),
+    body: el("div", { class: "form" }, el("p", { text: t("ui.curation.region.tag_body", { count: ids.length }) }), el("label", {}, el("span", { text: t("ui.curation.region.tag_name") }), input), failure),
+    initialFocus: "input",
+    actions: [{ label: t("ui.curation.region.tag_make"), kind: "primary", onClick: () => applyTag(s, ids, input.value, failure) }],
+  });
 }
 
 /**
- * Draw the buttons of the bar for the number of images now selected.
+ * Put a new tag on the images, refusing an empty name or one another tag already has.
  * @param {Object} s - the state of the tab.
- * @param {Object} hooks - what the bar needs from the tab: `ids()`, `grid`, `reload()` and `clear()`.
+ * @param {string[]} ids - the images.
+ * @param {string} name - the tag name asked.
+ * @param {HTMLElement} failure - where a refusal is written.
+ * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
+ */
+async function applyTag(s, ids, name, failure) {
+  const wanted = name.trim();
+  if (wanted === "") {
+    failure.textContent = t("ui.curation.bar.tag_empty");
+    return false;
+  }
+  try {
+    const names = await readTagNames(s.project.id);
+    if (names.some((existing) => existing.toLowerCase() === wanted.toLowerCase())) {
+      failure.textContent = t("ui.curation.region.tag_exists");
+      return false;
+    }
+    const answer = await addTag(s.project.id, ids, wanted);
+    showToast(t("ui.curation.region.tag_done", { count: answer.ids.length, name: wanted }), { kind: "ok" });
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    failure.textContent = errorText(error);
+    return false;
+  }
+  return undefined;
+}
+
+/**
+ * Read what the images the bar acts on hold (the whole selection is known already; a part ticked in the grid is
+ * read), to say which items change nothing.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<Object|null>} the summary, or null when it could not be read (every item stays enabled).
+ */
+async function summaryOf(s, ids) {
+  if (s.summary && ids.length === s.ids.length) {
+    return s.summary;
+  }
+  try {
+    return (await readSelection(s.project.id, s.project.type, ids, s.task)).summary;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    return null;
+  }
+}
+
+/**
+ * Fill a menu of the bar with its items, then again with their notes once it knows what the images hold.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @param {Function} itemsOf - gives the items for the notes (`selectionNotes`, or empty ones before the read).
+ * @param {HTMLElement} panel - the panel of the menu.
+ * @param {Function} close - closes the menu.
+ * @returns {Promise<void>} resolves when the notes are drawn.
+ */
+async function fillMenu(s, ids, itemsOf, panel, close) {
+  const empty = { teach: null, measure: null, review: null };
+  panel.replaceChildren(...itemsOf(empty).map((item) => barItem(item, close)));
+  const summary = await summaryOf(s, ids);
+  if (summary === null || panel.hidden) {
+    return;
+  }
+  const focused = panel.contains(document.activeElement);
+  panel.replaceChildren(...itemsOf(selectionNotes(summary)).map((item) => barItem(item, close)));
+  if (focused) {
+    panel.querySelector(".popover-item:not([disabled])")?.focus();
+  }
+}
+
+/**
+ * Give the items of the Role menu.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {Object} notes - the notes of the items (see `selectionNotes`).
+ * @returns {Object[]} the items.
+ */
+function roleItems(s, hooks, notes) {
+  return [
+    { icon: "check", text: t("ui.curation.teach_with"), help: t("ui.curation.bar.teach_help"), note: notes.teach, onSelect: () => askRole(s, hooks.ids(), "teach", hooks.reload) },
+    { icon: "lock", text: t("ui.curation.keep_measure"), help: t("ui.curation.bar.measure_help"), note: notes.measure, onSelect: () => askRole(s, hooks.ids(), "measure", hooks.reload) },
+  ];
+}
+
+/**
+ * Give the items of the More menu.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {Object} notes - the notes of the items (see `selectionNotes`).
+ * @returns {Object[]} the items.
+ */
+function moreItems(s, hooks, notes) {
+  return [
+    { icon: "queue", text: t("ui.curation.send_review"), help: t("ui.curation.bar.review_help"), note: notes.review, onSelect: () => reviewNow(s, hooks.ids()) },
+    { icon: "image", text: t("ui.curation.show_images"), help: t("ui.curation.bar.open_images_help"), onSelect: () => showInImages(s, hooks.ids()) },
+    { icon: "bookmark", text: t("ui.curation.bar.save_region"), help: t("ui.curation.bar.save_region_help"), onSelect: () => hooks.saveRegion() },
+    { icon: "tag", text: t("ui.curation.bar.create_tag"), help: t("ui.curation.bar.create_tag_help"), onSelect: () => askTag(s, hooks.ids()) },
+  ];
+}
+
+/**
+ * Build the Exclude menu (red), its help in the tooltip.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {number} count - how many images it acts on.
+ * @returns {HTMLElement} the menu.
+ */
+function excludeMenu(s, hooks, count) {
+  return barMenu({ text: t("ui.curation.exclude", { count }), label: t("ui.curation.exclude_label"), kind: "danger", title: t("ui.curation.bar.exclude_help"), fill: (panel, close) => fillExclude(s, hooks, panel, close) });
+}
+
+/**
+ * Fill the Exclude menu: its help on top, then one item per reason.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar.
+ * @param {HTMLElement} panel - the panel of the menu.
+ * @param {Function} close - closes the menu.
+ */
+function fillExclude(s, hooks, panel, close) {
+  const items = REASONS.map((reason) => barItem({ icon: "minus", text: reasonLabel(reason), danger: true, onSelect: () => excludeNow(s, hooks.ids(), reason, hooks.reload) }, close));
+  panel.replaceChildren(el("p", { class: "cur-options-line", text: t("ui.curation.exclude_label") }), el("p", { class: "muted cur-options-help", text: t("ui.curation.bar.exclude_help") }), ...items);
+}
+
+/**
+ * Build one button of the bar, its help in the tooltip.
+ * @param {string} text - its text.
+ * @param {string} kind - `primary` or `secondary`.
+ * @param {string} help - what it does, in one line.
+ * @param {Function} onClick - what it does.
+ * @returns {HTMLElement} the button.
+ */
+function actionButton(text, kind, help, onClick) {
+  return el("button", { type: "button", class: `btn btn-${kind}`, text, title: help, onclick: onClick });
+}
+
+/**
+ * Draw the bar for the number of images now selected.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} hooks - the hooks of the bar (see `createActionBar`).
  * @param {HTMLElement} bar - the bar.
  */
 function paintBar(s, hooks, bar) {
   const count = hooks.ids().length;
-  const items = REASONS.map((reason) => ({ label: reasonLabel(reason), icon: "minus", onSelect: () => excludeNow(s, hooks.ids(), reason, hooks.reload) }));
-  const exclude = createMenu({ label: t("ui.curation.exclude_label"), text: t("ui.curation.exclude", { count }), iconName: "minus", items });
   const clear = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-clear", "aria-label": t("ui.curation.map.clear"), title: t("ui.curation.map.clear"), "aria-keyshortcuts": "Escape", onclick: () => hooks.clear() }, icon("close"));
+  const role = barMenu({ text: t("ui.curation.bar.role"), label: t("ui.curation.bar.role"), fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => roleItems(s, hooks, notes), panel, close) });
+  const more = barMenu({ text: t("ui.curation.bar.more"), label: t("ui.curation.bar.more"), fill: (panel, close) => fillMenu(s, hooks.ids(), (notes) => moreItems(s, hooks, notes), panel, close) });
   const buttons = [
     clear,
-    actionButton(t("ui.curation.label_n", { count }), "primary", () => labelNow(s, hooks)),
-    actionButton(t("ui.curation.show_images"), "secondary", () => showInImages(s, hooks.ids())),
-    actionButton(t("ui.curation.send_review"), "secondary", () => reviewNow(s, hooks.ids())),
-    actionButton(t("ui.curation.keep_measure"), "secondary", () => askRole(s, hooks.ids(), "measure", hooks.reload)),
-    actionButton(t("ui.curation.teach_with"), "secondary", () => askRole(s, hooks.ids(), "teach", hooks.reload)),
-    exclude,
-    s.check === "excluded" ? actionButton(t("ui.curation.restore_n", { count }), "secondary", () => restoreNow(s, hooks.ids(), hooks.reload)) : null,
+    actionButton(t("ui.curation.label_n", { count }), "primary", t("ui.curation.bar.label_help"), () => labelNow(s, hooks)),
+    actionButton(t("ui.curation.bar.view_images"), "secondary", t("ui.curation.bar.view_images_help"), () => hooks.view()),
+    role,
+    more,
+    excludeMenu(s, hooks, count),
+    s.check === "excluded" ? actionButton(t("ui.curation.restore_n", { count }), "secondary", t("ui.curation.bar.restore_help"), () => restoreNow(s, hooks.ids(), hooks.reload)) : null,
   ];
   bar.replaceChildren(...buttons.filter(Boolean));
-  for (const control of bar.querySelectorAll("button")) {
-    control.disabled = count === 0;
-  }
   bar.hidden = count === 0;
 }
 
 /**
  * Build the action bar.
  * @param {Object} s - the state of the tab.
- * @param {Object} hooks - what the bar needs from the tab: `ids()` (the images it acts on), `grid`, `reload()` and
- *   `clear()` (the × that clears the selection, as Esc on the map does).
+ * @param {Object} hooks - what the bar needs from the tab: `ids()` (the images it acts on), `grid`, `reload()`,
+ *   `clear()` (the × that clears the selection, as Esc on the map does), `view()` (shows the images large) and
+ *   `saveRegion()` (saves the selection as a region).
  * @returns {{element: HTMLElement, paint: Function}} the bar and the function that redraws it.
  */
 export function createActionBar(s, hooks) {

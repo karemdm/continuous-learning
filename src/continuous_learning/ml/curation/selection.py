@@ -15,6 +15,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.map_report import build_map
 from continuous_learning.ml.curation.regions import RegionNotFound, read_regions
@@ -120,7 +121,8 @@ def summarize(
 
     Returns:
         ``count``, ``taught``, ``measure``, ``unlabeled``, ``classes`` (how many classes the taught images
-        have; an image kept to measure never gives its class) and ``tasks`` (images per task id).
+        have; an image kept to measure never gives its class), ``suggested`` (how many wait for an answer to a
+        suggestion, the ones Send to review queues) and ``tasks`` (images per task id).
     """
     roles = Counter(role_of(entry, measure, image_id) for image_id, entry in page)
     classes = {
@@ -135,5 +137,6 @@ def summarize(
         "measure": roles["measure"],
         "unlabeled": roles["unlabeled"],
         "classes": len(classes),
+        "suggested": sum(1 for _, entry in page if is_pending(entry)),
         "tasks": dict(per_task),
     }

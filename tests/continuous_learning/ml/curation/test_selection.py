@@ -3,13 +3,16 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation import selection
 from continuous_learning.ml.curation.regions import RegionNotFound, new_region
 from continuous_learning.ml.curation.selection import role_of, selected_ids, summarize
 
 
-def entry(class_id):
-    return SimpleNamespace(class_id=class_id)
+def entry(class_id, suggested=None, reference=None):
+    return LabelEntry(
+        image_id="x", rev=0, class_id=class_id, source=None, suggested=suggested, reference=reference
+    )
 
 
 def stores(ids=("a", "b", "c", "d")):
@@ -57,6 +60,12 @@ def test_the_summary_counts_roles_classes_and_tasks_and_a_reference_stays_blind(
     assert (summary["count"], summary["taught"], summary["measure"], summary["unlabeled"]) == (5, 2, 1, 2)
     assert summary["classes"] == 2 and summary["tasks"] == {"1": 2, "2": 2}
     assert role_of(entry("A"), {"a"}, "a") == "measure" and role_of(None, set(), "x") == "unlabeled"
+
+
+def test_the_summary_counts_the_images_send_to_review_would_queue():
+    # issue #1421 (action bar): Send to review says "None has a suggestion" or how many change
+    page = [("a", entry(None, "A")), ("b", entry("B", "A")), ("c", entry(None)), ("d", entry(None, "A", "A"))]
+    assert summarize(page, {"d"}, {})["suggested"] == 1  # a labeled one and one kept to measure never count
 
 
 def test_regions_select_the_union_of_what_they_hold_and_refuse_an_unknown_one(tmp_path):

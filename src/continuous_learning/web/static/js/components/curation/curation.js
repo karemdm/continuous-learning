@@ -26,6 +26,8 @@ import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-l
 import { SELECTION_GRID_MAX, createState, HEALTH_ISSUES } from "./curation-state.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
+import { viewImage } from "./curation-viewer.js";
+import { saveSelection } from "./regions-actions.js";
 
 const LIMIT_DEBOUNCE_MS = 350;
 
@@ -46,7 +48,7 @@ export function createCuration(options) {
   buildMap(s);
   s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined, decorate: (cell, image) => decorateFinding(s, cell, image) });
   s.gridHost.append(s.grid.element);
-  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false) });
+  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false), view: () => viewImage(s, s.grid, 0), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
   s.barHost.append(s.bar.element);
   return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
 }
@@ -87,6 +89,7 @@ function buildMap(s) {
     onDraft: (ids) => draftFromMap(s, ids),
     onEdit: (index, world) => editFromMap(s, index, world),
     onEmbed: () => embed(s),
+    onClusters: () => paintSummary(s),
   });
   s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), repaint: () => repaintMap(s) });
   s.mapRow.append(s.map.element, s.regionsPanel.element);
@@ -366,12 +369,13 @@ function paintBar(s) {
 }
 
 /**
- * Give the images the actions touch: the ones ticked in the grid, else the whole selection.
+ * Give the images the actions touch: the ones of the selection ticked in the grid, else the whole selection.
  * @param {Object} s - the state of the tab.
  * @returns {string[]} the ids.
  */
 function actionIds(s) {
-  const ticked = s.grid.selectedIds();
+  const selected = new Set(s.ids);  // a tick left from a selection cleared since never counts
+  const ticked = s.grid.selectedIds().filter((id) => selected.has(id));
   return ticked.length > 0 ? ticked : s.ids;
 }
 

@@ -36,6 +36,7 @@ const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
  * @param {Function} options.onEdit - called with `(index, world)` while a handle of a region moves.
  * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
  *   when the embed job ended.
+ * @param {Function} [options.onClusters] - called when the Show clusters switch changes.
  * @param {AbortSignal} options.signal - aborting it stops the tools.
  * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `select(ids)` and
  *   `clearDraft()`.
