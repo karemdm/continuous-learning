@@ -84,14 +84,38 @@ function pickItem(item, close) {
  * @param {string} options.label - the accessible name of the panel.
  * @param {string} [options.kind] - the look of the button: `secondary` (default) or `danger`.
  * @param {string} [options.title] - the tooltip of the button.
+ * @param {string} [options.name] - a class that names the menu in the bar (the phone keeps some of them only).
  * @param {Function} options.fill - called with the panel and `close()` each time it opens; it fills the panel
  *   (and may fill it again once it has read what the images hold).
  * @returns {HTMLElement} the menu (button and panel).
  */
-export function barMenu({ text, label, kind = "secondary", title = null, fill }) {
+export function barMenu({ text, label, kind = "secondary", title = null, name = "", fill }) {
   const button = el("button", { type: "button", class: `btn btn-${kind} cur-bar-menu`, title, "aria-haspopup": "true" }, el("span", { text }), icon("down"));
+  return menuOf(button, label, name, fill);
+}
+
+/**
+ * Build the ⋯ menu of the phone, More actions: an icon button whose panel holds the actions the phone bar leaves out.
+ * @param {string} label - its name (the tooltip and the accessible name of the button and the panel).
+ * @param {Function} fill - called with the panel and `close()` each time it opens.
+ * @returns {HTMLElement} the menu (button and panel).
+ */
+export function sheetMenu(label, fill) {
+  const button = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-bar-menu", title: label, "aria-label": label, "aria-haspopup": "true" }, icon("more"));
+  return menuOf(button, label, "cur-bar-sheet", fill);
+}
+
+/**
+ * Put a menu button and its panel together, the panel filled each time it opens.
+ * @param {HTMLElement} button - the button.
+ * @param {string} label - the accessible name of the panel.
+ * @param {string} name - a class that names the menu in the bar.
+ * @param {Function} fill - called with the panel and `close()` each time it opens.
+ * @returns {HTMLElement} the menu (button and panel).
+ */
+function menuOf(button, label, name, fill) {
   const panel = el("div", { class: "popover-panel cur-options cur-bar-panel", role: "group", "aria-label": label, hidden: true });
-  const wrapper = el("div", { class: "popover cur-bar-popover" }, button, panel);
+  const wrapper = el("div", { class: `popover cur-bar-popover${name ? ` ${name}` : ""}` }, button, panel);
   const popover = createPopover({ wrapper, button, panel, onOpen: () => fill(panel, () => popover.close(false)) });
   return wrapper;
 }

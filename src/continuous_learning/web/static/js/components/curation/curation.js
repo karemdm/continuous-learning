@@ -17,13 +17,14 @@ import { createMapSection } from "./curation-map.js";
 import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
-import { readCuration, readPicks, readSelection, startHealth } from "./curation-api.js";
+import { readCuration, readPicks, startHealth } from "./curation-api.js";
 import { runEmbed } from "./curation-embed.js";
 import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
-import { SELECTION_GRID_MAX, createState, HEALTH_ISSUES } from "./curation-state.js";
+import { createState, HEALTH_ISSUES } from "./curation-state.js";
+import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
 import { openGallery } from "./curation-gallery.js";
@@ -73,7 +74,7 @@ function buildParts(s) {
 }
 
 /**
- * Build the map and the Regions panel and put them side by side.
+ * Build the map and its side column (the cluster buttons and the Regions panel) and put them side by side.
  * @param {Object} s - the state of the tab.
  */
 function buildMap(s) {
@@ -94,7 +95,7 @@ function buildMap(s) {
     onOpenGroup: (group) => openGroup(s, group),
   });
   s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), open: (group) => openGroup(s, group), repaint: () => repaintMap(s) });
-  s.mapRow.append(s.map.element, s.regionsPanel.element);
+  s.mapRow.append(s.map.element, el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element));
 }
 
 /**
@@ -377,34 +378,6 @@ async function select(s, ids, source = "") {
 }
 
 /**
- * Read what the selection holds in the scope (the images of other tasks leave it) and show its images in the grid.
- * @param {Object} s - the state of the tab.
- * @returns {Promise<void>} resolves when read.
- */
-async function refreshSelection(s) {
-  if (s.ids.length === 0) {
-    s.summary = null;
-    s.gridHost.hidden = true;
-    return;
-  }
-  try {
-    const answer = await readSelection(s.project.id, s.project.type, s.ids, s.task);
-    s.ids = answer.ids;
-    s.summary = answer.summary;
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    s.summary = null;
-  }
-  s.gridHost.hidden = s.ids.length === 0;
-  if (s.ids.length > 0) {
-    s.grid.setScope({ type: s.project.type, ids: s.ids.slice(0, SELECTION_GRID_MAX).join(",") });
-    s.grid.reload();
-  }
-}
-
-/**
  * Write the line that says what is selected.
  * @param {Object} s - the state of the tab.
  */
@@ -427,17 +400,6 @@ function paintSummary(s) {
  */
 function paintBar(s) {
   s.bar?.paint();
-}
-
-/**
- * Give the images the actions touch: the ones of the selection ticked in the grid, else the whole selection.
- * @param {Object} s - the state of the tab.
- * @returns {string[]} the ids.
- */
-function actionIds(s) {
-  const selected = new Set(s.ids);  // a tick left from a selection cleared since never counts
-  const ticked = s.grid.selectedIds().filter((id) => selected.has(id));
-  return ticked.length > 0 ? ticked : s.ids;
 }
 
 /**

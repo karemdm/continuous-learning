@@ -2896,6 +2896,8 @@
   "ui.curation.bar.view_images": "Ver imagens",
   "ui.curation.bar.role": "Papel",
   "ui.curation.bar.more": "Mais",
+  "ui.curation.bar.more_actions": "Mais ações",
+  "ui.curation.bar.view_short": "Ver",
   "ui.curation.bar.label_help": "Escolha a classe destas imagens.",
   "ui.curation.bar.view_images_help": "Abre a galeria ampliada.",
   "ui.curation.bar.teach_help": "O modelo aprende com elas na próxima vez.",

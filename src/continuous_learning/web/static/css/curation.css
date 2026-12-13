@@ -69,6 +69,8 @@
 .cur-option-help { font-size: var(--text-xs); }
 .cur-bar-host { position: sticky; inset-block-end: 0; z-index: 2; padding-block: var(--space-2); background: var(--bg); }
 .cur-bar-host:has(.cur-actions[hidden]) { padding-block: 0; }
+/* the phone keeps [×] Label N · View · ⋯ and puts the rest in the ⋯ menu, More actions */
+.cur-bar-sheet, .cur-view-short { display: none; }
 
 /* the full-screen gallery of a group: head, the image grid (scrolls) and the action bar */
 .cur-gallery { inline-size: 100vw; block-size: 100dvh; max-inline-size: 100vw; max-block-size: 100dvh; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
@@ -81,8 +83,10 @@
 .cur-gallery-body { overflow: auto; padding: var(--space-3) var(--space-4); }
 .cur-gallery-bar { padding: var(--space-2) var(--space-4); border-block-start: 1px solid var(--border); background: var(--bg); }
 
-/* the map and the regions, side by side */
+/* the map and its side column (the cluster buttons and the regions), side by side */
 .cur-maprow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: var(--space-4); align-items: start; }
+.cur-side { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.cur-side > .cur-clusters:empty { display: none; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 /* the toolbar of the map: tools | view | map, on one row */
 .cur-map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
@@ -159,6 +163,36 @@
   .cur-maprow { grid-template-columns: 1fr; }
 }
 
+/* the checks as one compact row of chips: on a wide window (the map gets the height) and on a phone (they wrap,
+   so the page never scrolls sideways) */
+@media (min-width: 1440px), (max-width: 767px) {
+  .cur-tiles { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+  .cur-tile { position: relative; display: inline-flex; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1); overflow: hidden; border-radius: var(--radius-pill); }
+  .cur-tile-icon { inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; }
+  .cur-tile-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+  .cur-tile-text { display: flex; align-items: baseline; gap: var(--space-1_5); white-space: nowrap; }
+  .cur-tile-count { font-size: var(--text-md); }
+  .cur-tile-count.is-not-run { font-family: inherit; font-size: var(--text-sm); font-weight: 400; color: var(--text-2); }  /* "Not run" reads as a word, not a figure */
+  .cur-tile-bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 2px; border-radius: 0; }
+}
+
+/* a wide window: the map fills the width and the height, and a 22 rem side column holds the cluster buttons, the
+   regions and the selection line; the panel of the check, the bar and the grid follow on the full width */
+@media (min-width: 1440px) {
+  .curation { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: repeat(5, auto) 1fr; grid-template-areas: "head head" "tiles tiles" "map clusters" "map regions" "map summary" "map ." "panel panel" "bar bar" "line line" "grid grid"; align-items: start; }
+  .cur-maprow, .cur-side { display: contents; }
+  .cur-head { grid-area: head; }
+  .cur-tiles { grid-area: tiles; }
+  .cur-map { grid-area: map; }
+  .cur-side > .cur-clusters { grid-area: clusters; }
+  .cur-regions { grid-area: regions; }
+  .cur-summary { grid-area: summary; }
+  .cur-panel { grid-area: panel; }
+  .cur-bar-host { grid-area: bar; }
+  .cur-grid-line { grid-area: line; }
+  .cur-grid { grid-area: grid; }
+}
+
 @media (max-width: 767px) {
   .cur-tools, .cur-mapgroup .cur-fit, .cur-switch-long { display: none; }
   .cur-switch-short { display: inline; }  /* drawing is for desktop and tablet: a phone has Select only, and Fit floats on the map */
@@ -167,13 +201,19 @@
   .curation .btn-icon, .cur-region-color { min-inline-size: var(--hit-min); }
   .cur-region-check { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
   .cur-region-check input { inline-size: 1.25rem; block-size: 1.25rem; }
-  .cur-tiles { display: flex; overflow-x: auto; gap: var(--space-2); padding-block-end: var(--space-1); scroll-snap-type: x proximity; }
-  .cur-tile { flex: 0 0 10rem; scroll-snap-align: start; }
+  .cur-tile { min-block-size: var(--hit-min); }
   .cur-groups { grid-template-columns: 1fr; }
   .cur-row { grid-template-columns: auto 1fr; }
   .cur-row-actions { grid-column: 1 / -1; }
   .cur-actions .btn { flex: 1 1 auto; }
-  .cur-bar-host { position: static; }  /* five buttons would cover the list on a phone: the bar follows the selection line */
+  /* the bar stays above the bottom bar of the app, with [×] Label N · View · ⋯ on one row */
+  .cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+  .cur-actions { flex-wrap: nowrap; }
+  .cur-actions .btn { white-space: nowrap; }
+  .cur-actions .cur-bar-role, .cur-actions .cur-bar-more, .cur-actions .cur-bar-exclude, .cur-actions .cur-restore, .cur-view-long { display: none; }
+  .cur-actions .cur-bar-sheet { display: block; }
+  .cur-view-short { display: inline; }
+  .cur-actions .cur-bar-sheet .popover-panel { max-block-size: 60dvh; overflow-y: auto; }
   /* a menu of the bar opens over the whole bar, so the last one never leaves the screen */
   .cur-actions { position: relative; }
   .cur-actions .cur-bar-popover { position: static; }
