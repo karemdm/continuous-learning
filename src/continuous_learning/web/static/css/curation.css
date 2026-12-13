@@ -70,6 +70,17 @@
 .cur-bar-host { position: sticky; inset-block-end: 0; z-index: 2; padding-block: var(--space-2); background: var(--bg); }
 .cur-bar-host:has(.cur-actions[hidden]) { padding-block: 0; }
 
+/* the full-screen gallery of a group: head, the image grid (scrolls) and the action bar */
+.cur-gallery { inline-size: 100vw; block-size: 100dvh; max-inline-size: 100vw; max-block-size: 100dvh; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+.cur-gallery[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.cur-gallery::backdrop { background: var(--bg); }
+.cur-gallery-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
+.cur-gallery-name { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; margin-inline-end: auto; }
+.cur-gallery-title { margin: 0; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.cur-gallery-chips, .cur-gallery-sizes { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.cur-gallery-body { overflow: auto; padding: var(--space-3) var(--space-4); }
+.cur-gallery-bar { padding: var(--space-2) var(--space-4); border-block-start: 1px solid var(--border); background: var(--bg); }
+
 /* the map and the regions, side by side */
 .cur-maprow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: var(--space-4); align-items: start; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -168,6 +179,12 @@
   .cur-actions .cur-bar-popover { position: static; }
   .cur-actions .popover-panel { inset-inline: 0; inline-size: auto; max-inline-size: none; }
   .cur-actions .menu-item { min-block-size: var(--hit-min); }
+  /* the gallery: two columns and 44 px targets */
+  .cur-gallery-head { padding: var(--space-2) var(--space-3); }
+  .cur-gallery-body { padding: var(--space-2) var(--space-3); }
+  .cur-gallery .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cur-gallery .btn { min-block-size: var(--hit-min); }
+  .cur-gallery .btn-icon { min-inline-size: var(--hit-min); }
   .cur-scope select { inline-size: 100%; }
 }
 

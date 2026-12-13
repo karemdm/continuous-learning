@@ -1,0 +1,4 @@
+- Curation has a full-screen gallery of a cluster, a region or the selection. It opens from View images, a double click on a cluster, Enter on a cluster button or region, or Show images in a region's menu.
+- The gallery head has the role chips (Taught, Kept to measure, Unlabeled), the sizes S M L and Back to map. Its bottom is the same action bar as the map, and it shows two columns on a phone.
+- In the gallery, a click or Enter opens the lightbox, Space ticks an image, the arrows, Home, End, PgUp and PgDn move, [ and ] change group, and Esc gives the focus back to the group's button.
+- A click on an image in the selection grid under the map opens the lightbox.

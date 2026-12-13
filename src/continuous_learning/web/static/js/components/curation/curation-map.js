@@ -37,6 +37,8 @@ const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
  * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
  *   when the embed job ended.
  * @param {Function} [options.onClusters] - called when the Show clusters switch changes.
+ * @param {Function} [options.onOpenGroup] - called with `{kind: "cluster", id}` to show a cluster in the gallery
+ *   (a double click on a cluster, Enter on its button).
  * @param {AbortSignal} options.signal - aborting it stops the tools.
  * @returns {Object} the section: `element`, `m` (its state), `load()`, `repaint()`, `select(ids)` and
  *   `clearDraft()`.
@@ -106,7 +108,8 @@ function escape(m) {
 }
 
 /**
- * Move between the cluster buttons with the arrow keys, Home and End, and clear the selection with Esc.
+ * Move between the cluster buttons with the arrow keys, Home and End, show a cluster in the gallery with Enter,
+ * and clear the selection with Esc.
  * @param {Object} m - the map state.
  * @param {KeyboardEvent} event - the key pressed.
  */
@@ -114,6 +117,12 @@ function clusterKey(m, event) {
   if (event.key === "Escape") {
     event.preventDefault();
     escape(m);
+    return;
+  }
+  const chip = event.target.closest("[data-cluster]");
+  if (event.key === "Enter" && chip) {
+    event.preventDefault();  // Enter shows the cluster in the gallery; a click or Space selects it
+    m.onOpenGroup?.({ kind: "cluster", id: Number(chip.dataset.cluster) });
     return;
   }
   const steps = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };

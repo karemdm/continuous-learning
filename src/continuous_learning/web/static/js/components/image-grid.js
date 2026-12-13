@@ -167,12 +167,15 @@ function buildCell(image, index, classes, shaped) {
  *   one of them changes.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
  * @param {Function} [options.decorate] - called with each tile and its image once it is built (the tag chip).
+ * @param {boolean} [options.clickOpens] - a plain click opens the image (as a double click does) instead of
+ *   selecting it; its check box, Ctrl, Shift and Space still select.
  * @returns {Object} the grid: `element`, `reload`, `loadMore`, `setScope`, `markNew`, `selectedIds`, `selectedImages`, `selectAll`,
  *   `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`, `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
-export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen, decorate = null }) {
+export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen, decorate = null, clickOpens = false }) {
   const s = createState(projectId, scope, classes, signal, onChange, onOpen);
   s.decorate = decorate;
+  s.clickOpens = clickOpens;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadIfNear(s), { rootMargin: `${PREFETCH_PX}px` });
   observer.observe(s.sentinel);
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
@@ -447,6 +450,10 @@ function onGridClick(s, event) {
     selectRange(s, s.anchor, index, event.ctrlKey || event.metaKey);
   } else if (event.ctrlKey || event.metaKey || onCheck) {
     toggle(s, index);
+  } else if (s.clickOpens) {
+    setActive(s, index);
+    s.onOpen(index);
+    return;
   } else if (s.selected.size === 1 && s.selected.has(s.images[index].id)) {
     s.selected.clear();
     s.anchor = index;

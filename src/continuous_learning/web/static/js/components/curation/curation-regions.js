@@ -18,7 +18,8 @@ const NARROW = "(max-width: 767px)";
  * Create the panel.
  * @param {Object} s - the state of the tab (`regions`, `ids`, `draftIds`, `map`, `project`).
  * @param {Object} hooks - what the panel needs from the tab: `done()` (read the regions again), `show(ids)` (show
- *   images in the grid) and `repaint()` (draw the map and the panel again).
+ *   images in the grid), `open(group)` (show a region in the gallery) and `repaint()` (draw the map and the panel
+ *   again).
  * @returns {{element: HTMLElement, paint: Function}} the panel and the function that draws it.
  */
 export function createRegionsPanel(s, hooks) {
@@ -146,6 +147,7 @@ function rowOf(s, hooks, region) {
   const chosen = m.chosenRegions.has(region.id);
   const box = el("input", { type: "checkbox", checked: chosen, "aria-label": t("ui.curation.region.show", { name: region.name }) });
   box.addEventListener("change", () => choose(s, hooks, region.id, box.checked));
+  box.addEventListener("keydown", (event) => openOnEnter(hooks, region, event));
   const colour = el("input", { type: "color", value: region.color, class: "cur-region-color", "aria-label": t("ui.curation.region.colour") });
   colour.addEventListener("change", () => recolorRegion(s, region, colour.value, hooks.done));
   const note = region.fresh ? null : el("span", { class: "muted cur-region-old", text: t("ui.curation.region.older") });
@@ -163,6 +165,19 @@ function rowOf(s, hooks, region) {
 }
 
 /**
+ * Show a region in the gallery when Enter is pressed on its row (Space ticks it).
+ * @param {Object} hooks - the hooks of the tab (`open(group)`).
+ * @param {Object} region - the region.
+ * @param {KeyboardEvent} event - the key.
+ */
+function openOnEnter(hooks, region, event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    hooks.open({ kind: "region", id: region.id });
+  }
+}
+
+/**
  * Give the items of the menu of a region.
  * @param {Object} s - the state of the tab.
  * @param {Object} hooks - the hooks of the tab.
@@ -172,7 +187,7 @@ function rowOf(s, hooks, region) {
 function menuItems(s, hooks, region) {
   const drawing = !window.matchMedia(NARROW).matches;
   const items = [
-    { label: t("ui.curation.region.show_images"), icon: "image", onSelect: () => choose(s, hooks, region.id, true) },
+    { label: t("ui.curation.region.show_images"), icon: "image", onSelect: () => hooks.open({ kind: "region", id: region.id }) },
     { label: t("ui.curation.region.rename"), icon: "edit", onSelect: () => renameRegion(s, region, hooks.done) },
   ];
   if (drawing) {

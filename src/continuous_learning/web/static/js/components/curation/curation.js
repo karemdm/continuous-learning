@@ -26,6 +26,7 @@ import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-l
 import { SELECTION_GRID_MAX, createState, HEALTH_ISSUES } from "./curation-state.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
+import { openGallery } from "./curation-gallery.js";
 import { viewImage } from "./curation-viewer.js";
 import { saveSelection } from "./regions-actions.js";
 
@@ -46,9 +47,9 @@ export function createCuration(options) {
   const s = createState(options);
   buildParts(s);
   buildMap(s);
-  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: () => undefined, decorate: (cell, image) => decorateFinding(s, cell, image) });
+  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
   s.gridHost.append(s.grid.element);
-  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false), view: () => viewImage(s, s.grid, 0), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
+  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false), view: () => openGroup(s, currentGroup(s)), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
   s.barHost.append(s.bar.element);
   return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
 }
@@ -90,9 +91,69 @@ function buildMap(s) {
     onEdit: (index, world) => editFromMap(s, index, world),
     onEmbed: () => embed(s),
     onClusters: () => paintSummary(s),
+    onOpenGroup: (group) => openGroup(s, group),
   });
-  s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), repaint: () => repaintMap(s) });
+  s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), open: (group) => openGroup(s, group), repaint: () => repaintMap(s) });
   s.mapRow.append(s.map.element, s.regionsPanel.element);
+}
+
+/**
+ * Give the group the selection is: the cluster picked, else the one region ticked, else none.
+ * @param {Object} s - the state of the tab.
+ * @returns {{kind: string, id: string|number}|null} the group.
+ */
+function currentGroup(s) {
+  const m = s.map.m;
+  if (m.focusCluster !== null) {
+    return { kind: "cluster", id: m.focusCluster };
+  }
+  return m.chosenRegions.size === 1 ? { kind: "region", id: [...m.chosenRegions][0] } : null;
+}
+
+/**
+ * Select a cluster or a region (only that one), as a pick on the map or a tick in the Regions panel does.
+ * @param {Object} s - the state of the tab.
+ * @param {{kind: string, id: string|number}} group - the cluster or region.
+ * @returns {Promise<void>} resolves when the selection is read.
+ */
+async function selectGroup(s, group) {
+  const m = s.map.m;
+  m.draft = null;
+  s.draftIds = [];
+  m.chosenRegions.clear();
+  if (group.kind === "cluster") {
+    m.focusCluster = group.id;
+    const ids = (m.data?.ids ?? []).filter((_, index) => m.data.cluster[index] === group.id);
+    await select(s, ids, t("ui.curation.source.cluster", { id: group.id + 1 }));
+    return;
+  }
+  m.focusCluster = null;
+  const region = s.regions.find((item) => item.id === group.id);
+  if (region) {
+    m.chosenRegions.add(region.id);
+  }
+  await select(s, region ? region.ids : [], region ? region.name : "");
+}
+
+/**
+ * Open the full-screen gallery on a group (selecting it first), or on the selection when there is no group.
+ * @param {Object} s - the state of the tab.
+ * @param {{kind: string, id: string|number}|null} group - the cluster or region, or null.
+ * @returns {Promise<void>} resolves when the gallery is open (or nothing was there to show).
+ */
+async function openGroup(s, group) {
+  if (s.gallery) {
+    return;
+  }
+  const opener = document.activeElement;
+  if (group) {
+    await selectGroup(s, group);
+  }
+  if (s.ids.length === 0) {
+    return;
+  }
+  opener?.focus?.();  // the gallery gives the focus back to what opened it
+  openGallery(s, { selectGroup: (next) => selectGroup(s, next), reload: () => reload(s), saveRegion: () => saveSelection(s, () => reloadRegions(s)), clear: () => s.map.m.hooks.onPick([], false), closed: () => paintBar(s) }, group);
 }
 
 /**
