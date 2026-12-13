@@ -36,6 +36,7 @@ from continuous_learning.ml.segmentation.sam_jobs import (
     interactive_component,
 )
 from continuous_learning.web.api.deps import (
+    ACCEPTED,
     ComponentsDep,
     DevicesDep,
     ImagesDep,
@@ -46,9 +47,6 @@ from continuous_learning.web.api.deps import (
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
-
-
-ACCEPTED = 202
 
 
 MAX_PREPARE = 4  # images prepared in one call: the one on screen and the next ones

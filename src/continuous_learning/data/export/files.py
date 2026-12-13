@@ -381,7 +381,7 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     for picture in pictures:
         label = shape_formats.yolo_label(picture)
         if label is not None:
-            _write_text(written, root / shape_formats.label_path(picture), label)
+            _write_text(written, root / box_formats.label_path(picture), label)
     _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
     _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
     multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)

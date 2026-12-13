@@ -22,6 +22,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
+from typing import Protocol
 from xml.etree import ElementTree
 
 from continuous_learning.projects.project_models import ProjectClass
@@ -40,6 +41,14 @@ RELATIVE_DIGITS = 8  # a YOLO value: the centre of a box with 1e-6 sides is exac
 CVAT_VERSION = "1.1"
 
 Box = tuple[int, tuple[float, float, float, float]]
+
+
+class NamedImage(Protocol):
+    """An image of an export, for what only needs its file name (a ``BoxImage`` or a ``ShapeImage``)."""
+
+    @property
+    def name(self) -> str:
+        """The file name in ``images/``."""
 
 
 @dataclass(frozen=True)
@@ -292,11 +301,11 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
     return cvat_xml(root)
 
 
-def label_path(image: BoxImage) -> PurePosixPath:
-    """Give where the YOLO label file of an image goes.
+def label_path(image: NamedImage) -> PurePosixPath:
+    """Give where the YOLO label file of an image goes, for boxes and shapes alike.
 
     Args:
-        image: the image.
+        image: the image (a ``BoxImage`` or a ``ShapeImage``).
 
     Returns:
         ``labels/<stem>.txt`` (the stem of the image file).

@@ -23,11 +23,17 @@ from continuous_learning.ml.catalog.weights import is_cached, missing_weights
 from continuous_learning.ml.envs.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs.envs import removable_extras
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.api.deps import ComponentsDep, DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.deps import (
+    ACCEPTED,
+    ComponentsDep,
+    DevicesDep,
+    FamiliesDep,
+    ProjectsDep,
+    SchedulerDep,
+)
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
-ACCEPTED = 202
 
 
 class MlPythonOut(BaseModel):

@@ -25,11 +25,10 @@ from continuous_learning.ml.envs.envs import (
     submit_create,
 )
 from continuous_learning.ml.envs.rebuild import DELETE, REBUILD, submit_change
-from continuous_learning.web.api.deps import DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.deps import ACCEPTED, DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
-ACCEPTED = 202
 
 
 class ExtraOut(BaseModel):

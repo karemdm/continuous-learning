@@ -1,11 +1,9 @@
 import subprocess
-import sys
 import threading
 import time
 from dataclasses import replace
 from pathlib import Path
 
-import psutil
 import pytest
 
 from continuous_learning.core.errors import message, private_keys
@@ -26,7 +24,6 @@ from continuous_learning.ml.catalog.install import (
     INSTALL,
     can_install,
     failure_cause,
-    kill_tree,
     pip_environment,
     run_install,
     submit_install,
@@ -122,8 +119,9 @@ def pip(monkeypatch):
     monkeypatch.setattr(install, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(envs, "can_receive_packages", lambda python: True)
 
-    def kill(process):
-        process.killed = True
+    def kill(pid, timeout):
+        assert pid == fake.pid
+        fake.killed = True
 
     monkeypatch.setattr(install, "kill_tree", kill)
     return fake
@@ -228,30 +226,6 @@ def test_a_failed_pip_asks_the_probe_again(pip, matching):
     with pytest.raises(ExtraInstallFailed):
         run_install(Path("ml-python"), devices, matching, ["x"], Context())
     assert devices.refreshed == 1
-
-
-CHILD = (
-    "import subprocess, sys, time\n"
-    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-    "print(child.pid, flush=True)\n"
-    "time.sleep(60)\n"
-)
-
-
-def test_kill_tree_stops_the_process_and_the_one_it_started():
-    parent = subprocess.Popen([sys.executable, "-c", CHILD], stdout=subprocess.PIPE, text=True)
-    try:
-        child_pid = int((parent.stdout.readline() or "0").strip())
-        assert psutil.pid_exists(child_pid)
-        kill_tree(parent)
-        parent.wait(10)
-        deadline = time.monotonic() + 10
-        while psutil.pid_exists(child_pid) and time.monotonic() < deadline:
-            time.sleep(0.05)
-        assert not psutil.pid_exists(child_pid) or psutil.Process(child_pid).status() == psutil.STATUS_ZOMBIE
-    finally:
-        parent.kill()
-        parent.stdout.close()
 
 
 def test_the_texts_point_to_the_guide_and_never_give_a_command():

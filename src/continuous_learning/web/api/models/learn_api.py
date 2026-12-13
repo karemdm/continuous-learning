@@ -32,6 +32,7 @@ from continuous_learning.ml.versions.models import list_cards, read_support
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.deps import (
+    ACCEPTED,
     ComponentsDep,
     DevicesDep,
     FamiliesDep,
@@ -39,7 +40,6 @@ from continuous_learning.web.api.deps import (
     LabelsDep,
     SchedulerDep,
 )
-from continuous_learning.web.api.labels.suggestions_api import ACCEPTED
 from continuous_learning.web.api.models.auto_learn_state import auto_out
 from continuous_learning.web.api.models.learn_schemas import LearnIn, LearnStateOut, ModelsOut
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH

@@ -21,6 +21,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import ExportOptions, plan_export
 from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.formats.boxes import label_path
 from continuous_learning.data.formats.shapes import (
     FORMATS,
     ShapeImage,
@@ -30,7 +31,6 @@ from continuous_learning.data.formats.shapes import (
     coco_text,
     cvat_text,
     instance_png,
-    label_path,
     multipart_count,
     overlap_count,
     shape_mask,

@@ -59,7 +59,6 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.formats.boxes import (
     PIXEL_DIGITS,
     RELATIVE_DIGITS,
-    YOLO_LABELS,
     cvat_document,
     cvat_xml,
     number,
@@ -357,18 +356,6 @@ def yolo_label(image: ShapeImage) -> str | None:
             f"{line}\n" for item in image.shapes for line in yolo_lines(item, image.width, image.height)
         )
     return "" if image.complete else None
-
-
-def label_path(image: ShapeImage) -> PurePosixPath:
-    """Give where the YOLO label file of an image goes.
-
-    Args:
-        image: the image.
-
-    Returns:
-        ``labels/<stem>.txt`` (the stem of the image file).
-    """
-    return PurePosixPath(YOLO_LABELS, f"{PurePosixPath(image.name).stem}.txt")
 
 
 def classes_text(classes: Sequence[ProjectClass]) -> str:
