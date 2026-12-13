@@ -79,9 +79,9 @@ def read_selection(
 
     Returns:
         A page of images in the shape of ``GET .../images`` (``total`` is the size of the selection), its
-        ``summary`` (``count``, ``taught``, ``measure``, ``unlabeled``, ``classes``, ``tasks``) and every
-        ``ids`` in it; 422 ``invalid_request`` unless exactly one of ``ids``, ``cluster`` and ``regions`` is
-        given; 404 ``region_not_found``.
+        ``summary`` (``count``, ``taught``, ``measure``, ``unlabeled``, ``classes``, ``suggested``,
+        ``tasks``) and every ``ids`` in it; 422 ``invalid_request`` unless exactly one of ``ids``,
+        ``cluster`` and ``regions`` is given; 404 ``region_not_found``.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
     ids = selected_ids(

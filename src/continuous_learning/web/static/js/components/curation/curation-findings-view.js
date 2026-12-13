@@ -92,6 +92,19 @@ export function gridLineText(s) {
 }
 
 /**
+ * Give the sentence of the empty selection: with the clusters hidden it never mentions a cluster.
+ * @param {boolean} clusters - whether the map shows the clusters.
+ * @param {boolean} found - whether a check found something (the sentence then leads to its links).
+ * @returns {string} the text key.
+ */
+export function emptyKey(clusters, found) {
+  if (clusters) {
+    return found ? "ui.curation.nothing_selected" : "ui.curation.nothing_selected_plain";
+  }
+  return found ? "ui.curation.nothing_selected_draw" : "ui.curation.nothing_selected_draw_plain";
+}
+
+/**
  * Draw the empty state of the selection: what to do, with a link to each check that found something.
  * @param {Object} s - the state of the tab.
  * @param {Function} onCheck - called with a check when its link is pressed.
@@ -101,5 +114,5 @@ export function emptySelection(s, onCheck) {
   const counts = countChecks(s);
   const found = CHECKS.filter((check) => check !== "excluded" && counts[check] > 0);
   const links = found.map((check) => el("button", { type: "button", class: "btn btn-link cur-empty-link", text: `${checkLabel(check)} (${formatNumber(counts[check])})`, onclick: () => onCheck(check) }));
-  return [el("span", { text: t(found.length > 0 ? "ui.curation.nothing_selected" : "ui.curation.nothing_selected_plain") }), ...links];
+  return [el("span", { text: t(emptyKey(s.map?.m.showClusters !== false, found.length > 0)) }), ...links];
 }

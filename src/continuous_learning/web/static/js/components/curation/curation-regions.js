@@ -9,7 +9,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { createMenu } from "../menu.js";
-import { applyEdit, defaultRegionName, makeTag, recolorRegion, redrawRegion, removeRegion, renameRegion, saveDraft, saveSelection } from "./regions-actions.js";
+import { applyEdit, defaultRegionName, makeTag, recolorRegion, redrawRegion, removeRegion, renameRegion, saveDraft } from "./regions-actions.js";
 import { startEditing } from "./regions-edit.js";
 
 const NARROW = "(max-width: 767px)";
@@ -39,8 +39,6 @@ function paintPanel(s, hooks, element) {
     parts.push(draftBar(s, hooks));
   } else if (m.editing !== null) {
     parts.push(editBar(s, hooks));
-  } else if (s.ids.length > 0) {
-    parts.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.region.from_selection"), onclick: () => saveSelection(s, hooks.done) }));
   }
   parts.push(listOf(s, hooks), excludedOf(s));
   element.replaceChildren(...parts.filter(Boolean));
