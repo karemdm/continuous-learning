@@ -258,6 +258,10 @@ export function wireTools(m, canvas, signal) {
     m.hooks.repaint();
   }, { signal, passive: false });
   canvas.addEventListener("dblclick", () => {
+    if (m.tool === "click" && m.focusCluster !== null && m.showClusters !== false) {
+      m.onOpenGroup?.({ kind: "cluster", id: m.focusCluster });  // the first click picked the cluster
+      return;
+    }
     m.view = homeView();
     m.hooks.repaint();
   }, options);

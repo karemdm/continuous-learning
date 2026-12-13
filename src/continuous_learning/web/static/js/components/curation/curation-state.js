@@ -46,6 +46,7 @@ export function createState({ project, classes, getTasks, getTotal, signal }) {
     source: "",
     findingCache: null,
     summary: null,
+    gallery: null,
     generation: 0,
     embedding: false,
   };
