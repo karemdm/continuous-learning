@@ -5,9 +5,10 @@
 
 import { toImage } from "../../shell/dom.js";
 import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "../box-pick.js";
+import { CLICK_PX } from "../label/label-config.js";
 import { TAP_TOUCH_PX, pickHandle, resizeBox } from "./box-geometry.js";
 import { add, commit, select } from "./box-editor-api.js";
-import { CLICK_PX, minH, minW, place, spanned } from "./box-editor-state.js";
+import { minH, minW, place, spanned } from "./box-editor-state.js";
 import { dropStroke, render, showCorner, showReadout } from "./box-editor-view.js";
 
 /**

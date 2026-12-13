@@ -15,9 +15,9 @@ import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText, impactList, readImpact } from "./delete-impact.js";
+import { MASKS_KEY } from "./folder-dialog.js";
 import { createTaskFields } from "./task-fields.js";
 
-const MASKS_KEY = "import_folder_masks";  // shared with the folder dialog: one remembered choice
 
 /**
  * Ask the name of the task and the images per job for files the person chose or dropped.

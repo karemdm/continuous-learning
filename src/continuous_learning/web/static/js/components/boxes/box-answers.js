@@ -7,10 +7,11 @@ import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { typePath } from "../../shell/types.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { reviewSaved } from "./box-marks.js";
 import { setTool } from "./box-nav.js";
 import { announce, currentState } from "./box-paint.js";
-import { UNDO_GROUP, UNDO_TOAST_MS } from "./box-state.js";
+import { UNDO_GROUP } from "./box-state.js";
 import { rejectedRows } from "./box-strip.js";
 
 /**

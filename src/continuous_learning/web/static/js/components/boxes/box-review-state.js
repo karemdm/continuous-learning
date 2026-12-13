@@ -7,10 +7,7 @@ import { el } from "../../shell/dom.js";
 import { typePath } from "../../shell/types.js";
 import { createSuggestions } from "../label-suggestion.js";
 
-export const CLICK_PX = 4;
 const MIN_IMAGE_PX = 6;
-export const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
-export const UNDO_TOAST_MS = 5000;
 const SAME = 1e-6;
 
 /**

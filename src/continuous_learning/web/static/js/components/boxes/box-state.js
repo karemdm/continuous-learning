@@ -18,7 +18,6 @@ export const SUMMARY_DELAY_MS = 600;
 /** The group of the hints of the draw mode: a newer one replaces the one on screen. */
 export const DRAW_HINT = "draw-hint";
 export const AUTO_KEY = "label_auto_advance";
-export const UNDO_TOAST_MS = 5000;
 /** The toasts that offer Undo replace each other: a run of images marked complete leaves one toast, not a stack over the image. */
 export const UNDO_GROUP = "box-undo";
 export const HELP_NOTE = "help";  // `data-kind` of the note that says once per project what complete images are for

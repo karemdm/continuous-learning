@@ -20,3 +20,12 @@ export const SUMMARY_DELAY_MS = 400;
 export const PRELOAD_AHEAD = 2;
 
 export const DIGIT = /^(Digit|Numpad)([1-9])$/;
+
+/** A pointer that moves less than this between press and release is a click, not a drag (boxes, polygons, review). */
+export const CLICK_PX = 4;
+
+/** From this many suggestions only the selected or hovered one shows its tag; the others a small tick. */
+export const DENSE_FROM = 3;
+
+/** How long a toast that offers Undo stays on screen. */
+export const UNDO_TOAST_MS = 5000;

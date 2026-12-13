@@ -1,0 +1,2 @@
+- `CLICK_PX`, `DENSE_FROM` and `UNDO_TOAST_MS` of the Label screens are defined once, in `components/label/label-config.js`; the box outlines keep their own threshold under the name `DENSE_BOXES_FROM`.
+- The remembered choice `import_folder_masks` is spelled once, in `folder-dialog.js`, and the labeled-import and add-files dialogs import it.

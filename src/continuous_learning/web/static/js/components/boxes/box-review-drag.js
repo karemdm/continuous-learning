@@ -4,9 +4,10 @@
  */
 
 import { toImage } from "../../shell/dom.js";
+import { CLICK_PX } from "../label/label-config.js";
 import { clampBox, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
-import { CLICK_PX, boxOf, classIdOf, minH, minW, onScreen } from "./box-review-state.js";
+import { boxOf, classIdOf, minH, minW, onScreen } from "./box-review-state.js";
 import { paintHover, render, restyle, select } from "./box-review-view.js";
 
 /**

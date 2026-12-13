@@ -3723,7 +3723,8 @@ def test_the_box_editor_follows_the_measures_of_the_design():
     editor = read_component("box-editor.js")
     assert "export const OPACITY_STEPS = [0, 20, 35, 70, 100];" in editor
     assert 'export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];' in editor
-    assert "const CLICK_PX = 4;" in editor and "const MIN_IMAGE_PX = 6;" in editor
+    assert "const MIN_IMAGE_PX = 6;" in editor
+    assert "export const CLICK_PX = 4;" in read_static("js", "components", "label", "label-config.js")
     assert "const CHIP_MIN_WIDTH = 48;" in editor and "const CHIP_MIN_HEIGHT = 24;" in editor
     css = read_static("css", "overlays.css")
     # widths are screen pixels at any zoom: one screen pixel is --k
@@ -4633,7 +4634,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert 'holder.dataset.review = "yes"' in screen  # the held notice shares the strip of the image
     threshold = read_static("js", "components", "box-threshold.js")
     assert "dock: () => dock(s)" in threshold and "is-skeleton" in threshold
-    assert "const DENSE_FROM = 3;" in read_component("box-review.js")
+    assert "export const DENSE_FROM = 3;" in read_static("js", "components", "label", "label-config.js")
     css = read_label_css()
     assert ".label-layout[data-empty] .label-rail" in css
     assert "@media (min-width: 1100px)" in css and ".threshold-count.is-skeleton" in css

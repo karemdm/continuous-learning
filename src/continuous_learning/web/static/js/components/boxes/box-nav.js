@@ -12,10 +12,11 @@ import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { chooseType } from "../../shell/types.js";
 import { TOOLS } from "../label-tools.js";
 import { emptyList } from "../review-empty.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
 import { chooseReview, showAllClasses } from "./box-data.js";
 import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
-import { DRAW_HINT, QUEUE_KEY, UNDO_TOAST_MS } from "./box-state.js";
+import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
 
 const PRELOAD_AHEAD = 2;
 /** A phone screen, where the first pick of the brush says that a bigger screen is easier. */

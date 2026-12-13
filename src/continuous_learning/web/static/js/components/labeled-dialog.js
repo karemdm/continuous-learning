@@ -21,12 +21,12 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { offersMasks } from "../shell/types.js";
+import { MASKS_KEY } from "./folder-dialog.js";
 import { createPathPicker } from "./path-picker.js";
 import { openPreview, requestPreview } from "./labeled-preview.js";
 
 const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };
 const KIND_KEY = "labeled_kind";
-const MASKS_KEY = "import_folder_masks";
 const KIND_TEXT = { folder: "ui.labeled.kind.folder", csv: "ui.labeled.kind.csv" };
 const PATH_TEXT = { folder: "ui.labeled.path.folder", csv: "ui.labeled.path.csv" };
 const PLACEHOLDER_TEXT = { folder: "ui.labeled.placeholder.folder", csv: "ui.labeled.placeholder.csv" };
