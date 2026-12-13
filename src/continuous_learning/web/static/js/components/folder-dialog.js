@@ -22,7 +22,8 @@ import { createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_folder";
-const MASKS_KEY = "import_folder_masks";
+/** The remembered choice "read the masks of the folder", shared by the folder, labeled and add-files dialogs. */
+export const MASKS_KEY = "import_folder_masks";
 
 /**
  * Close the dialog and, after it has closed, open another.

@@ -27,7 +27,7 @@ import { wirePointer } from "./box-editor-pointer.js";
 import { createEditorState } from "./box-editor-state.js";
 
 export {
-  DENSE_FROM,
+  DENSE_BOXES_FROM,
   HANDLES,
   OPACITY_STEPS,
   TAP_TOUCH_PX,

@@ -8,9 +8,10 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "../box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { refreshSummary } from "./box-data.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
-import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP, UNDO_TOAST_MS } from "./box-state.js";
+import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP } from "./box-state.js";
 
 /**
  * Change the marks of the image on screen (complete, absent) as one undoable change, and save it.

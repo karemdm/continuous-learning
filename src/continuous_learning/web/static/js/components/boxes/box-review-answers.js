@@ -7,7 +7,8 @@ import { ApiError, api, canRetry, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { levelText } from "../provenance-chip.js";
-import { UNDO_TOAST_MS, acceptable, classIdOf, following, reachable, sameBox } from "./box-review-state.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
+import { acceptable, classIdOf, following, reachable, sameBox } from "./box-review-state.js";
 import { describe, render } from "./box-review-view.js";
 
 /**

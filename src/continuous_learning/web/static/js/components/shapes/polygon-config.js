@@ -3,8 +3,6 @@
  * @module components/shapes/polygon-config
  */
 
-export const CLICK_PX = 4;
-
 export const COARSE = "(pointer: coarse), (max-width: 767px)";
 
 /** The reach of a vertex with a mouse (half of the 24 px hit area); a finger uses half of `TOUCH_HIT_PX`. */

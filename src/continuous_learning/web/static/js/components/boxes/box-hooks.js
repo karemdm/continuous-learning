@@ -10,11 +10,12 @@ import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { formatScope } from "../label-scope.js";
 import { SEGMENTS } from "../review-filter.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { rejectSuggestion, selectShape } from "./box-answers.js";
 import { refreshSummary } from "./box-data.js";
 import { setTool } from "./box-nav.js";
 import { goTo, paintCurrent, paintShapes, paintThreshold } from "./box-paint.js";
-import { DRAW_HINT, UNDO_TOAST_MS } from "./box-state.js";
+import { DRAW_HINT } from "./box-state.js";
 
 /**
  * The filter bar changed: show the images of the new filter and read the counts again.

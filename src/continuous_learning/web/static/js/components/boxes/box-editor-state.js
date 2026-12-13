@@ -5,7 +5,6 @@
 
 import { el } from "../../shell/dom.js";
 
-export const CLICK_PX = 4;
 export const COARSE = "(pointer: coarse), (max-width: 767px)";
 const MIN_IMAGE_PX = 6;
 export const CHIP_MIN_WIDTH = 48;

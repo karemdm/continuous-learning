@@ -6,12 +6,13 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { DENSE_FROM } from "../label/label-config.js";
 import { HANDLES } from "./box-geometry.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { levelText, suggestionChip } from "../provenance-chip.js";
 import { say } from "./box-review-answers.js";
-import { DENSE_FROM, boxOf, classIdOf, visible, waiting } from "./box-review-state.js";
+import { boxOf, classIdOf, visible, waiting } from "./box-review-state.js";
 
 /**
  * Say what a suggested box is, for a screen reader and the tooltip.

@@ -9,8 +9,9 @@ import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { levelText, suggestionChip } from "../provenance-chip.js";
+import { DENSE_FROM } from "../label/label-config.js";
 import { channels } from "./mask-layer.js";
-import { DENSE_FROM, FILL_ALPHA, FILL_ALPHA_SELECTED, FILL_PX, KIND_WORDS } from "./review-config.js";
+import { FILL_ALPHA, FILL_ALPHA_SELECTED, FILL_PX, KIND_WORDS } from "./review-config.js";
 import { classIdOf, visible, waiting } from "./review-derived.js";
 
 /**

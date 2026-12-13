@@ -10,7 +10,7 @@ import { icon } from "../../shell/icons.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { onColor } from "../class-chip.js";
-import { DENSE_FROM, handlesFor } from "./box-geometry.js";
+import { DENSE_BOXES_FROM, handlesFor } from "./box-geometry.js";
 import { CHIP_MIN_HEIGHT, CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, RING_ROOM, place } from "./box-editor-state.js";
 
 /**
@@ -150,7 +150,7 @@ export function render(s) {
   const rect = s.surface.getBoundingClientRect();
   const nodes = drawOrder(s.boxes.filter((box) => !s.hiddenIds.has(box.id))).map((box) => shapeNode(s, box, rect));
   s.shapes.replaceChildren(...nodes);
-  s.surface.classList.toggle("is-dense", s.boxes.length >= DENSE_FROM);
+  s.surface.classList.toggle("is-dense", s.boxes.length >= DENSE_BOXES_FROM);
   hideCoveringChips(nodes);
   keepChipsInside(s.surface, ".box-chip");
 }

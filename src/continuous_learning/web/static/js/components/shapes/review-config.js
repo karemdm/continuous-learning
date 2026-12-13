@@ -3,10 +3,6 @@
  * @module components/shapes/review-config
  */
 
-export const DENSE_FROM = 3;  // from this many suggestions only the selected or hovered one shows its tag; the others a small tick
-
-export const UNDO_TOAST_MS = 5000;
-
 export const FILL_PX = 1024;  // the longest side of the picture of a suggestion on screen
 
 export const FILL_ALPHA = 0.32;

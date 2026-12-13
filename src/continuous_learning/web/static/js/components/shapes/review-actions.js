@@ -7,8 +7,8 @@ import { api, ApiError, canRetry, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { levelText } from "../provenance-chip.js";
+import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { anySet, onlyCrumb, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
-import { UNDO_TOAST_MS } from "./review-config.js";
 import { classIdOf, reachable, waiting } from "./review-derived.js";
 import { describe, loadFill, render } from "./review-draw.js";
 

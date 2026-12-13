@@ -13,7 +13,7 @@ export const TAP_TOUCH_PX = 8;
 export const TOUCH_HIT_PX = 44;
 const CORNERS = ["nw", "ne", "se", "sw"];
 /** From this many boxes on one image the outlines take the thin step (1.5 px and a 1 px halo). */
-export const DENSE_FROM = 41;
+export const DENSE_BOXES_FROM = 41;
 
 /**
  * Give the next stop of the opacity cycle, starting from the value now.
