@@ -2,7 +2,8 @@
 
 Each ``get_*`` function gives the object the application made at start (``web/app.py``); each ``*Dep`` is the
 annotated type a route puts on a parameter. Routers import them from here, never from one another.
-``CheckedTypeDep`` is the annotation type of the path once the project is known to have it.
+``CheckedTypeDep`` is the annotation type of the path once the project is known to have it. ``ACCEPTED`` is
+the status code of every route that starts a job.
 """
 
 from typing import Annotated
@@ -24,6 +25,8 @@ from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
+
+ACCEPTED = 202  # the status of a route that starts a job and answers before it ends
 
 
 def get_labels(request: Request) -> Labels:

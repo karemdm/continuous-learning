@@ -15,8 +15,8 @@ from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.task_models import parse_job_size
 from continuous_learning.projects.tasks import ImportTarget, Tasks
-from continuous_learning.web.api.deps import ImagesDep, ProjectsDep, SchedulerDep, TasksDep
-from continuous_learning.web.api.images.images_schemas import ACCEPTED, FolderImport
+from continuous_learning.web.api.deps import ACCEPTED, ImagesDep, ProjectsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.images.images_schemas import FolderImport
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")

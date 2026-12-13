@@ -29,8 +29,14 @@ from continuous_learning.ml.curation.map_report import build_map
 from continuous_learning.ml.curation.picks_report import build_picks
 from continuous_learning.ml.curation.report import build_report
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import DevicesDep, ImagesDep, LabelsDep, SchedulerDep, TasksDep
-from continuous_learning.web.api.images.images_schemas import ACCEPTED
+from continuous_learning.web.api.deps import (
+    ACCEPTED,
+    DevicesDep,
+    ImagesDep,
+    LabelsDep,
+    SchedulerDep,
+    TasksDep,
+)
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")

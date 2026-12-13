@@ -34,8 +34,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
-import psutil
-
 from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
     ExtraInstallUnavailable,
@@ -46,7 +44,7 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
+from continuous_learning.ml.core.runner import CREATION_FLAGS, kill_tree, mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import env_dir, install_target, record_extra
 
@@ -122,26 +120,6 @@ def pip_environment(environ: Mapping[str, str]) -> dict[str, str]:
         setting of the person does not change what is installed.
     """
     return {name: value for name, value in environ.items() if not name.upper().startswith("PIP_")}
-
-
-def kill_tree(process: "subprocess.Popen[str]") -> None:
-    """Kill a process and every process it started (``git``, a build), on any system.
-
-    Args:
-        process: the process, usually pip.
-    """
-    try:
-        parent = psutil.Process(process.pid)
-        victims = [*parent.children(recursive=True), parent]
-    except psutil.Error:
-        process.kill()
-        return
-    for victim in victims:
-        try:
-            victim.kill()
-        except psutil.Error:
-            continue
-    psutil.wait_procs(victims, timeout=KILL_WAIT)
 
 
 def read_output(process: "subprocess.Popen[str]", tail: deque[str], collected: list[int]) -> None:
@@ -245,7 +223,7 @@ def follow_pip(
         cancelled = context.cancelled()
         timed_out = waited >= limit
         if cancelled or timed_out:
-            kill_tree(process)
+            kill_tree(process.pid, KILL_WAIT)
             process.wait()
     reader.join(KILL_WAIT)
     return PipRun(process.returncode, cancelled, timed_out, "\n".join(tail), total)

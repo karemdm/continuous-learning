@@ -40,9 +40,6 @@ CACHE_FOREVER = "public, max-age=31536000, immutable"  # the id is the hash of t
 NOT_MODIFIED = 304
 
 
-ACCEPTED = 202
-
-
 class ImageLabelOut(BaseModel):
     """The class of an image in an annotation type, in a list (the whole label: ``GET .../labels/{id}``)."""
 

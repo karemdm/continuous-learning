@@ -69,7 +69,6 @@ from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
-ACCEPTED = 202
 
 
 @router.get(TYPE_PATH + "/suggestions/summary")
