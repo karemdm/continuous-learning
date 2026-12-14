@@ -7234,6 +7234,16 @@ def test_the_gallery_opens_from_four_places_and_a_tile_click_opens_the_lightbox(
     assert texts("en")["ui.curation.gallery.title.other"] == "{source} · {count} images"
 
 
+def test_the_gallery_opens_with_the_whole_group_ticked_and_its_bar_acts_on_the_ticked_images():
+    # issue #1440: the bar said "Label 8" with no image ticked, and Space dropped the selection to one image
+    gallery = read_static("js", "components", "curation", "curation-gallery.js")
+    assert "g.grid.selectAll(s.ids);" in gallery and "ids: () => g.grid.selectedIds()," in gallery
+    assert "galleryIds" not in gallery
+    grid = read_static("js", "components", "image-grid.js")
+    assert "selectAll: (ids) => selectEverything(s, ids)," in grid
+    assert "function selectEverything(s, ids = s.images.map((image) => image.id)) {" in grid
+
+
 def test_the_regions_panel_draws_no_empty_part_and_the_curation_tab_is_translated_in_pt():
     # issue #1420: a missing block was drawn as the text "null"; the pt tab read "Curation"
     regions = read_static("js", "components", "curation", "curation-regions.js")
