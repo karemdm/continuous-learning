@@ -12,6 +12,7 @@ from continuous_learning.ml.measure.regions import (
     agreement_map,
     class_map,
     confusion,
+    difficult_pixels,
     mean_of,
     measure_regions,
     reference_from_objects,
@@ -238,3 +239,30 @@ def test_reference_from_objects_is_the_union_by_class() -> None:
     assert found.tolist() == [[0, 1, 1, -1], [0, 1, 1, -1]]  # b comes later than a: it takes the overlap
     with pytest.raises(ValueError, match="same size"):
         reference_from_objects([MaskReference("a", left)], CLASSES, (3, 4))
+
+
+def test_the_pixels_under_a_difficult_object_are_not_counted() -> None:
+    ignore = np.array([[False, False, True, True], [False, False, True, False]])
+    whole = confusion(ImageRegions("w", REF, PRED), 3, True)
+    kept = confusion(ImageRegions("w", REF, PRED, ignore), 3, True)
+    assert whole.sum() == 8 and kept.sum() == 5
+    assert kept[1].sum() == 0  # the class b only had pixels under the difficult object
+    assert (whole - kept).sum() == 3
+
+
+def test_difficult_pixels_join_the_masks_flagged_difficult() -> None:
+    first, second = np.zeros((2, 4), dtype=bool), np.zeros((2, 4), dtype=bool)
+    first[0, 0] = second[1, 3] = True
+    found = difficult_pixels([MaskReference("a", first), MaskReference("b", second, True)], (2, 4))
+    assert found.sum() == 1 and bool(found[1, 3])
+
+
+def test_a_class_shown_only_by_difficult_objects_is_not_present_and_the_objects_are_counted_as_left_out() -> (
+    None
+):
+    index = MaskIndex("w", [MaskLabel("a"), MaskLabel("b", True)], None, True)
+    ignore = REF == 1
+    found = measure_regions([index], lambda _: ImageRegions("w", REF, PRED, ignore), CLASSES, cap=None)
+    classes = {row["class"]: row for row in found.summary["classes"]}
+    assert (classes["a"]["images"], classes["b"]["images"], classes["b"]["pixels"]) == (1, 0, 0)
+    assert found.summary["left_out"] == 1

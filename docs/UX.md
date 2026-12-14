@@ -1665,7 +1665,7 @@ threshold: recall 0.58, precision 0.47" and a table. When images left the refere
 "Measured on 1,214 images when this version was made; 1,198 are left." and the numbers carry **As measured**. The
 learning curve shows mAP50 against boxes per class.
 
-**Leave out difficult objects** (boxes; pt "Deixar de fora objetos difíceis"): a check box under the head of the
+**Leave out difficult objects** (boxes, polygons and masks; pt "Deixar de fora objetos difíceis"): a check box under the head of the
 measure, off by default and remembered per project and type (`evaluate.json` in the project folder; the choice is
 saved at once, with a line of help under it). When it is on, a reference box flagged Difficult is not counted: not
 as a miss when a version does not find it, and a box a version draws on it (reaching IoU 0.5 or more with it, and
@@ -1676,8 +1676,18 @@ version measured with the other choice shows a strip ("This version was measured
 Measure again to leave them out.") with **Measure again**; the numbers of the card stay as measured until then.
 **Compare** and **By group** use the saved choice as they are asked (a changed choice makes a new comparison) and
 Compare says how many difficult boxes it left out of both versions. The check box is one line on a phone, with a
-44 px target. The option is not offered for polygons and masks: the measure of regions keeps the matches it made,
-and the flag is not read there yet.
+44 px target.
+
+For polygons and masks the same check box, saved choice, chip, strip and **Measure again** apply, with "objects"
+instead of "boxes" in their texts ("2 difficult objects left out"; the strip says "This version was measured with the
+difficult objects counted. Measure again to leave them out."). A polygon flagged Difficult (only polygons keep the
+flag) is handled like a box: a version that does not find it does not miss it, a mask that matches only it is neither
+right nor wrong, and it is not counted in the n of the tiles or of a class; where a version gives regions, the pixels
+under a difficult polygon are not counted. The measure of polygons and masks keeps its matches when a version is
+measured, so it reads the saved choice at that moment and says which choice it was made with; **Compare** and **By
+group** use what each version kept, so two versions measured with different choices are compared on the images whose
+reference is the same in both, and the comparison of regions reads the saved choice as it is asked. Compare says how
+many difficult objects it left out of both versions.
 
 **Show errors** opens the errors view, read only. A sentence says that missed boxes cost the most and extra boxes cost
 one key; a strip, until it is dismissed, says that looking at the reference is recorded and changes no label. The

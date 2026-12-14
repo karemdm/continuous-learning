@@ -7,6 +7,7 @@ from continuous_learning.ml.segmentation.mask_data import (
     RASTER_FOLDER,
     rasterise,
     rasterised,
+    reference_masks,
     trainable_masks,
 )
 
@@ -65,3 +66,21 @@ def test_a_family_asks_for_masks_in_its_manifest():
     assert rasterised({"data": ["masks"], "rasterise": True})
     assert not rasterised({"data": ["masks"]})
     assert not rasterised({"rasterise": "yes"})
+
+
+def test_a_reference_mask_is_difficult_when_its_line_says_so():
+    line = {
+        "w": 4,
+        "h": 4,
+        "objects": [
+            {
+                "kind": "polygon",
+                "class": "c1",
+                "points": [[0, 0], [1, 0], [0, 1]],
+                "holes": [],
+                "difficult": True,
+            },
+            {"kind": "polygon", "class": "c1", "points": [[0, 0], [1, 0], [0, 1]], "holes": []},
+        ],
+    }
+    assert [item.difficult for item in reference_masks(line)] == [True, False]

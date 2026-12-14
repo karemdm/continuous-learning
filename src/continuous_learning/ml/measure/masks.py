@@ -8,7 +8,8 @@ IoU is the one of the pixels (``ml/segmentation/mask_matching.py``):
   one score threshold, all masks together and per class, each with its interval; precision counts only
   the images whose reference lists every object (``complete``).
 - The interval is a seeded **group bootstrap** of the near-duplicate groups (``ml/core/groups.py``): the same
-  predictions give the same interval. ``n`` (images and instances) goes with every number.
+  predictions give the same interval. ``n`` (images and instances) goes with every number; the reference masks
+  flagged difficult are left out of it when the caller marked them (``left_out`` says how many).
 - The floor is ``FLOOR_PER_CLASS`` reference masks per class: with fewer in any class the measure says
   ``not_enough_data`` and gives no mAP; the classes at or above it keep their numbers.
 - A large reference is capped to the frozen, stratified evaluation subset of ``measure_boxes``
@@ -73,9 +74,11 @@ class MaskLabel:
 
     Attributes:
         label: the class.
+        difficult: the mask is flagged difficult and the measure leaves it out (the Evaluate option).
     """
 
     label: str
+    difficult: bool = False
 
 
 @dataclass(frozen=True)
@@ -217,6 +220,7 @@ def measure_instance_masks(
     result: JsonObject = {
         "source": source,
         "n": {"images": len(used), "instances": total},
+        "left_out": sum(found.left_out),
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not total else MEASURED,
         "subset": subset,

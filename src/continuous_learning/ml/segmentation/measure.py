@@ -36,7 +36,7 @@ the reference mask it was matched to, which is what the comparison of two versio
 
 import io
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -55,6 +55,7 @@ from continuous_learning.ml.measure.regions import (
     ClassMap,
     ImageRegions,
     agreement_map,
+    difficult_pixels,
     measure_regions,
     reference_from_objects,
 )
@@ -72,6 +73,7 @@ from continuous_learning.ml.segmentation.mask_predictions import (
     suppress_masks,
 )
 from continuous_learning.ml.versions.models import version_dir
+from continuous_learning.projects.evaluate_options import read_leave_out_difficult
 
 FORMAT_VERSION = 1
 VIEWS_FILE = "measure_views.json"
@@ -131,6 +133,8 @@ class Reading:
         classes: the class ids of the version, in the order of the card.
         thresholds: class id to the threshold of its region.
         nms_iou: the mask IoU of the non-maximum suppression of objects.
+        leave_out_difficult: mark the polygons flagged difficult as left out of the measure (the choice of
+            Evaluate; ``measure_reference`` reads it).
     """
 
     labels: Labels
@@ -142,6 +146,7 @@ class Reading:
     classes: Sequence[str]
     thresholds: Mapping[str, float]
     nms_iou: float
+    leave_out_difficult: bool = False
 
 
 class Loader:
@@ -171,7 +176,8 @@ class Loader:
             image_id: the image.
 
         Returns:
-            One mask per object (a polygon is painted at the size of the image).
+            One mask per object (a polygon is painted at the size of the image), flagged difficult when the
+            measure leaves those out.
         """
         reading, record = self.reading, self.reading.records[image_id]
         found = reading.labels.get(
@@ -179,7 +185,9 @@ class Loader:
         ).reference
         if found is None:
             return []
-        line = shape_dataset_item(reading.project_dir, image_id, found.objects, found.complete, ())
+        line = shape_dataset_item(
+            reading.project_dir, image_id, found.objects, found.complete, (), reading.leave_out_difficult
+        )
         objects = [] if line is None else list(line["objects"])
         return reference_masks({"w": record.width, "h": record.height, "objects": objects})
 
@@ -214,10 +222,12 @@ class Loader:
         region = read_regions(reading.folder / f"{image_id}.npz", reading.classes)
         predicted = region_class_map(region, size, reading.thresholds)
         self.maps[image_id] = predicted
-        truth = reference_from_objects(
-            self.reference(image_id), reading.classes, (record.height, record.width)
+        objects = self.reference(image_id)
+        shape = (record.height, record.width)
+        ignore = difficult_pixels(objects, shape) if reading.leave_out_difficult else None
+        return ImageRegions(
+            image_id, reference_from_objects(objects, reading.classes, shape), predicted, ignore
         )
-        return ImageRegions(image_id, truth, predicted)
 
     def __call__(self, image_id: str) -> ImageMasks | ImageRegions:
         """Read an image for the measure of the output of the version.
@@ -268,7 +278,12 @@ def reference_index(
         ).reference
         names = [] if found is None else [str(item["class"]) for item in found.objects]
         complete = found is not None and found.complete
-        index.append(MaskIndex(image_id, [MaskLabel(name) for name in names], groups.get(image_id), complete))
+        marks = [] if found is None else [item.get("difficult") is True for item in found.objects]
+        labels_of = [
+            MaskLabel(name, reading.leave_out_difficult and mark)
+            for name, mark in zip(names, marks, strict=True)
+        ]
+        index.append(MaskIndex(image_id, labels_of, groups.get(image_id), complete))
     return index
 
 
@@ -310,8 +325,13 @@ def measure_reference(
 ) -> SegmentMeasure:
     """Measure the predictions of a version on the reference images that are still in the evaluation.
 
+    The choice "Leave out difficult objects" of Evaluate (``projects/evaluate_options.py``) is read here, so a
+    measure keeps what it was made with (``leave_out_difficult`` of the summary): a polygon flagged difficult
+    is then not counted as a miss, not counted in ``n``, and a prediction that matches only it is ignored (for
+    regions, its pixels are not counted).
+
     Args:
-        reading: how to read the files and the reference.
+        reading: how to read the files and the reference (``leave_out_difficult`` is set from the project).
         output: ``instance_masks`` or ``region_probs``.
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
@@ -329,7 +349,9 @@ def measure_reference(
         WorkerProtocol: if a prediction file breaks the format.
         ValueError: if the version has more than ``MAX_CLASSES`` classes and gives regions.
     """
-    measuring, left_out = kept_apart(entries, examples, groups)
+    measuring, similar = kept_apart(entries, examples, groups)
+    leave_out = read_leave_out_difficult(reading.project_dir, reading.annotation_type)
+    reading = replace(reading, leave_out_difficult=leave_out)
     chosen = reference_images(measuring) if subset is None else subset.ids
     wanted = [image_id for image_id in chosen if image_id in reading.records]
     ids = [image_id for image_id in wanted if (reading.folder / f"{image_id}.npz").is_file()]
@@ -351,8 +373,9 @@ def measure_reference(
     summary = {
         **summary,
         "output": output,
+        "leave_out_difficult": leave_out,
         "without_answer": len(wanted) - len(ids),
-        "similar_to_example": left_out,
+        "similar_to_example": similar,
     }
     return SegmentMeasure(summary, views, loader.maps, kept)
 
@@ -494,11 +517,14 @@ class KeptMatches:
             every measured image is a key, with ``{}`` when it had no reference mask.
         predictions: class to ``(image id, score, matched reference)`` of each prediction, best score first;
             the reference is its position among the reference masks of the image, ``UNMATCHED`` for a false
-            positive.
+            positive, ``IGNORED`` for a prediction on a left-out difficult mask (neither a hit nor a false
+            positive).
+        left_out: image id to how many difficult reference masks were left out (only images that had some).
     """
 
     references: dict[str, dict[str, int]]
     predictions: dict[str, list[tuple[str, float, int]]]
+    left_out: dict[str, int] = field(default_factory=dict)
 
 
 def write_matches(project_dir: Path, number: int, found: MaskMatches | None) -> None:
@@ -523,7 +549,18 @@ def write_matches(project_dir: Path, number: int, found: MaskMatches | None) -> 
             [found.image_ids[int(image)], round(float(score), 6), int(partner)]
             for image, score, partner in zip(match.image, match.score, match.reference[0], strict=True)
         ]
-    write_json(path, {"format_version": FORMAT_VERSION, "references": references, "predictions": predictions})
+    left_out = {
+        image_id: count for image_id, count in zip(found.image_ids, found.left_out, strict=True) if count
+    }
+    write_json(
+        path,
+        {
+            "format_version": FORMAT_VERSION,
+            "references": references,
+            "predictions": predictions,
+            "left_out": left_out,
+        },
+    )
 
 
 def read_matches(project_dir: Path, number: int) -> KeptMatches | None:
@@ -554,4 +591,5 @@ def read_matches(project_dir: Path, number: int) -> KeptMatches | None:
             str(label): [(str(row[0]), float(row[1]), int(row[2])) for row in rows]
             for label, rows in data["predictions"].items()
         },
+        {str(key): int(count) for key, count in data.get("left_out", {}).items()},
     )

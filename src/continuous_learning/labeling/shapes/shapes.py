@@ -109,7 +109,12 @@ def polygon_of(item: JsonObject) -> Polygon:
 
 
 def shape_dataset_item(
-    project_dir: Path, image_id: str, objects: Sequence[JsonObject], complete: bool, absent: Sequence[str]
+    project_dir: Path,
+    image_id: str,
+    objects: Sequence[JsonObject],
+    complete: bool,
+    absent: Sequence[str],
+    flagged: bool = False,
 ) -> JsonObject | None:
     """Build the line of the dataset view of one image for a family of masks (docs/models/README.md 2.4).
 
@@ -124,6 +129,8 @@ def shape_dataset_item(
         objects: the objects of its label.
         complete: the ``complete`` mark of its label.
         absent: the classes marked "not here".
+        flagged: add ``"difficult": true`` to the polygons flagged difficult (a measure reads it; a training
+            never does).
 
     Returns:
         ``{"image_id", "objects", "absent", "complete"}`` with ``{kind, class, points, holes}`` per polygon
@@ -135,14 +142,15 @@ def shape_dataset_item(
     for item in objects:
         kind = item.get("kind")
         if kind == POLYGON:
-            kept.append(
-                {
-                    "kind": POLYGON,
-                    "class": str(item["class"]),
-                    "points": [list(point) for point in item.get("points", [])],
-                    "holes": [[list(point) for point in ring] for ring in item.get("holes", [])],
-                }
-            )
+            polygon: JsonObject = {
+                "kind": POLYGON,
+                "class": str(item["class"]),
+                "points": [list(point) for point in item.get("points", [])],
+                "holes": [[list(point) for point in ring] for ring in item.get("holes", [])],
+            }
+            if flagged and item.get("difficult") is True:
+                polygon["difficult"] = True
+            kept.append(polygon)
         elif kind == MASK:
             path = resolve(project_dir, image_id, str(item.get("png", "")))
             if path is None or not path.is_file():

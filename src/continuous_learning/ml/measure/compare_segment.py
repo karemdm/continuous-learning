@@ -73,6 +73,7 @@ from continuous_learning.ml.measure.regions import (
     ClassMap,
     ImageRegions,
     confusion,
+    difficult_pixels,
     mean_of,
     reference_from_objects,
     scores,
@@ -88,6 +89,7 @@ from continuous_learning.ml.segmentation.measure import (
     read_matches,
 )
 from continuous_learning.ml.versions.models import version_card, version_dir
+from continuous_learning.projects.evaluate_options import read_leave_out_difficult
 
 IOU = 0.5
 METHOD = 2  # changes when the numbers of a comparison change; 2: near examples left out
@@ -355,8 +357,9 @@ def compare_instances(
         seed: the seed of the resampling.
 
     Returns:
-        ``{a, b, primary, n, groups, groups_computed, approximate, small_sample, reference_changed, floor,
-        classes, only_in, worse_on, recall, discordant, blocked, verdict, iou, resamples, seed, method}``;
+        ``{a, b, primary, n, left_out, groups, groups_computed, approximate, small_sample, reference_changed,
+        floor, classes, only_in, worse_on, recall, discordant, blocked, verdict, iou, resamples, seed,
+        method}`` (``left_out``: the difficult masks the two measures left out of the common images);
         ``difference`` (mask mAP50 of B minus A, ``{value, low, high}``) unless the verdict is
         ``not_enough_data``; ``a`` and ``b`` give their ``map50`` only then too. ``classes`` lists every
         compared class with reference masks: ``images``, ``instances``, ``enough`` and, at or above the floor,
@@ -410,6 +413,7 @@ def compare_instances(
         paired(recall_b - recall_a, recall_a_draws, recall_b_draws),
         discordant,
     )
+    result["left_out"] = sum(kept_a.left_out.get(image_id, 0) for image_id in used)
     extra_a, extra_b = (
         {"threshold": number(threshold_a), "recall": number(recall_a)},
         {
@@ -573,8 +577,9 @@ def compare_regions(
         seed: the seed of the resampling.
 
     Returns:
-        ``{a, b, primary, n, groups, groups_computed, approximate, small_sample, floor, classes, only_in,
-        worse_on, blocked, verdict, resamples, seed, method}``; ``n`` is ``{images, pixels}``; ``difference``
+        ``{a, b, primary, n, left_out, groups, groups_computed, approximate, small_sample, floor, classes,
+        only_in, worse_on, blocked, verdict, resamples, seed, method}``; ``n`` is ``{images, pixels}``;
+        ``left_out`` is how many difficult objects the saved choice of Evaluate left out; ``difference``
         (mIoU of B minus A, ``{value, low, high}``) unless the verdict is ``not_enough_data``; ``a`` and ``b``
         give their ``miou`` only then too. ``classes`` lists every compared class with reference pixels:
         ``images``, ``pixels``, ``enough`` and, at or above the floor, ``a`` and ``b`` (IoU), ``difference``
@@ -592,7 +597,10 @@ def compare_regions(
     position = {name: index for index, name in enumerate(shared)}
     size = len(shared) + 1
     project_dir = labels.projects.path_of(project_id)
-    reading = Reading(labels, project_dir, project_id, annotation_type, records, project_dir, [], {}, 0.0)
+    leave_out = read_leave_out_difficult(project_dir, annotation_type)
+    reading = Reading(
+        labels, project_dir, project_id, annotation_type, records, project_dir, [], {}, 0.0, leave_out
+    )
     loader = Loader(reading, REGIONS)
     index: list[MaskIndex] = []
     matrices_a: list[np.ndarray] = []
@@ -606,14 +614,16 @@ def compare_regions(
         shape = (record.height, record.width)
         if map_a.shape != shape or map_b.shape != shape:
             continue
-        truth = reference_from_objects(loader.reference(image_id), shared, shape)
+        objects = loader.reference(image_id)
+        truth = reference_from_objects(objects, shared, shape)
+        ignore = difficult_pixels(objects, shape) if leave_out else None
         for maps, names, matrices in ((map_a, names_a, matrices_a), (map_b, names_b, matrices_b)):
             predicted = shared_codes(maps, names, position)
-            matrices.append(confusion(ImageRegions(image_id, truth, predicted), size, found.complete))
+            matrices.append(confusion(ImageRegions(image_id, truth, predicted, ignore), size, found.complete))
         index.append(
             MaskIndex(
                 image_id,
-                [MaskLabel(str(item["class"])) for item in found.objects],
+                [MaskLabel(item.label, item.difficult) for item in objects],
                 groups.get(image_id),
                 found.complete,
             )
@@ -622,7 +632,7 @@ def compare_regions(
     if counts_a is None or counts_b is None or not counts_a.sum(axis=(0, 2))[:-1].any():
         raise ModelsNotComparable(first, second, "no_common_reference")
     pixels = counts_a.sum(axis=(0, 2))[:-1]
-    shown = [{entry.label for entry in item.references} for item in index]
+    shown = [{entry.label for entry in item.references if not entry.difficult} for item in index]
     present = [sum(1 for labels_of in shown if name in labels_of) for name in shared]
     weights, group_count = bootstrap_weights(index, resamples, seed)
     total_a, total_b = counts_a.sum(axis=0).astype(np.float64), counts_b.sum(axis=0).astype(np.float64)
@@ -638,6 +648,7 @@ def compare_regions(
         (names_a, names_b, shared),
         (resamples, seed),
     )
+    result["left_out"] = sum(entry.difficult for item in index for entry in item.references)
     if any(not row["enough"] for row in rows):
         return {
             **result,

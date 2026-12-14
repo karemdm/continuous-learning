@@ -75,6 +75,7 @@ __all__ = [
     "RegionMeasure",
     "agreement_map",
     "class_map",
+    "difficult_pixels",
     "reference_from_objects",
     "measure_regions",
 ]
@@ -88,11 +89,14 @@ class ImageRegions:
         image_id: the image id.
         reference: the class map of the reference, ``(height, width)``.
         predicted: the class map of the answer, the same size.
+        ignore: ``(height, width)`` pixels left out of the count (the objects flagged difficult, when the
+            measure leaves them out), or None for none.
     """
 
     image_id: str
     reference: ClassMap
     predicted: ClassMap
+    ignore: NDArray[np.bool_] | None = None
 
 
 @dataclass(frozen=True)
@@ -152,6 +156,23 @@ def reference_from_objects(
     return result
 
 
+def difficult_pixels(objects: Sequence[MaskReference], shape: tuple[int, int]) -> NDArray[np.bool_]:
+    """Give the pixels of the objects flagged difficult, which a measure may leave out.
+
+    Args:
+        objects: the masks of the objects of the image.
+        shape: ``(height, width)`` of the image.
+
+    Returns:
+        ``(height, width)`` booleans, true under a difficult object.
+    """
+    pixels = np.zeros(shape, dtype=bool)
+    for item in objects:
+        if item.difficult:
+            pixels |= item.mask
+    return pixels
+
+
 def agreement_map(reference: ClassMap, predicted: ClassMap) -> NDArray[np.uint8]:
     """Give the pixels of the overlay of an answer over the reference.
 
@@ -184,6 +205,7 @@ def confusion(image: ImageRegions, size: int, complete: bool) -> NDArray[np.int6
         image: the image.
         size: the number of classes plus one (the background is the last index).
         complete: whether the reference lists every region (otherwise its background pixels are ignored).
+            The pixels of ``image.ignore`` are not counted at all.
 
     Returns:
         ``(size, size)`` counts, the rows the reference and the columns the answer.
@@ -198,6 +220,9 @@ def confusion(image: ImageRegions, size: int, complete: bool) -> NDArray[np.int6
         raise ValueError(f"the class maps of {image.image_id} hold an unknown class")
     rows = np.where(image.reference == BACKGROUND, size - 1, image.reference).reshape(-1)
     columns = np.where(image.predicted == BACKGROUND, size - 1, image.predicted).reshape(-1)
+    if image.ignore is not None:
+        counted = ~image.ignore.reshape(-1)
+        rows, columns = rows[counted], columns[counted]
     counts = np.bincount(rows * size + columns, minlength=size * size).reshape(size, size).astype(np.int64)
     if not complete:
         counts[size - 1, :] = 0
@@ -319,9 +344,11 @@ def measure_regions(
 
     Returns:
         A ``RegionMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, subset, ...}``: ``n`` is
-        ``{images, pixels}`` (the reference pixels of a class), ``status`` is ``none`` without any reference
-        region, ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference images and
-        ``measured`` otherwise, with ``miou``, ``dice`` and ``pixel_accuracy`` (each ``{value, low, high}``);
+        ``{images, pixels}`` (the reference pixels of a class; the pixels under a left-out difficult object
+        are not counted, and ``left_out`` says how many objects were left out), ``status`` is ``none`` without
+        any reference region, ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference
+        images and ``measured`` otherwise, with ``miou``, ``dice`` and ``pixel_accuracy`` (each
+        ``{value, low, high}``);
         ``classes`` lists every class with ``images``, ``pixels``, ``enough`` and, at or above the floor,
         its ``iou`` and ``dice`` with interval (a class with no pixel in the answer or the reference of the
         resample is left out of its mean).
@@ -337,7 +364,7 @@ def measure_regions(
     counts = np.stack(matrices) if matrices else np.zeros((0, size, size), dtype=np.int64)
     present = np.zeros(len(classes), dtype=np.int64)
     for item in used:
-        for label in {entry.label for entry in item.references}:
+        for label in {entry.label for entry in item.references if not entry.difficult}:
             if label in classes:
                 present[list(classes).index(label)] += 1
     pixels = counts.sum(axis=(0, 2))[:-1] if len(counts) else np.zeros(len(classes), dtype=np.int64)
@@ -353,6 +380,7 @@ def measure_regions(
     result: JsonObject = {
         "source": source,
         "n": {"images": len(used), "pixels": int(pixels.sum())},
+        "left_out": sum(entry.difficult for item in used for entry in item.references),
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not pixels.sum() else MEASURED,
         "subset": subset,

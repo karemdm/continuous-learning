@@ -92,7 +92,8 @@ def reference_masks(line: JsonObject) -> list[MaskReference]:
     """Read the pixels of the objects of a dataset view line.
 
     Args:
-        line: a line of ``view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon).
+        line: a line of ``view_lines`` (``w``, ``h`` and ``objects`` of kind mask or polygon; an object with
+            ``difficult`` true, which ``shape_dataset_item`` writes only when asked, is flagged difficult).
 
     Returns:
         One reference per object, in order.
@@ -104,5 +105,5 @@ def reference_masks(line: JsonObject) -> list[MaskReference]:
             pixels = decode_png(Path(str(item["png"])).read_bytes(), width, height)
         else:
             pixels = polygon_to_mask(polygon_of(item), width, height)
-        found.append(MaskReference(str(item["class"]), pixels))
+        found.append(MaskReference(str(item["class"]), pixels, item.get("difficult") is True))
     return found

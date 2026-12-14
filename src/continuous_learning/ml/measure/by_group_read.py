@@ -173,6 +173,7 @@ def reference_areas(
     project_id: str,
     annotation_type: str,
     used: Sequence[str],
+    leave_out: bool = False,
 ) -> dict[str, list[tuple[str, float]]]:
     """Read the reference masks of some images and the share of the image each covers.
 
@@ -182,16 +183,23 @@ def reference_areas(
         project_id: the project.
         annotation_type: the annotation type of polygons and masks.
         used: the images.
+        leave_out: the measure left the difficult masks out: each keeps its place in the list, with no class
+            (``""``), so no size counts it.
 
     Returns:
         Image id to ``(class, share)`` of each reference mask, in the order the measure matched them.
     """
     project_dir = labels.projects.path_of(project_id)
-    reading = Reading(labels, project_dir, project_id, annotation_type, records, project_dir, (), {}, NMS_IOU)
+    reading = Reading(
+        labels, project_dir, project_id, annotation_type, records, project_dir, (), {}, NMS_IOU, leave_out
+    )
     loader = Loader(reading, INSTANCES)
     return {
         image_id: [
-            (item.label, float(np.count_nonzero(item.mask)) / max(item.mask.size, 1))
+            (
+                "" if item.difficult else item.label,
+                float(np.count_nonzero(item.mask)) / max(item.mask.size, 1),
+            )
             for item in loader.reference(image_id)
         ]
         for image_id in used
@@ -358,7 +366,11 @@ def object_matches(
     if matches is None:
         raise GroupsNotAvailable(number, "answers_not_kept")
     used = [i for i in eligible(kept) if i in matches.references and (only is None or i in only)]
-    areas = reference_areas(labels, records, project_id, annotation_type, used) if sized else None
+    card = version_card(project_dir, annotation_type, number)
+    leave_out = bool(
+        card.get("measure", {}).get("leave_out_difficult")
+    )  # what the kept matches were made with
+    areas = reference_areas(labels, records, project_id, annotation_type, used, leave_out) if sized else None
     return used, mask_sizes(matches, used, answers or {}, areas)
 
 

@@ -43,13 +43,13 @@ const FLOOR = 10;
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
  * @returns {Promise<Object>} `{base, families, info, current, reference, labeled, leaveOut}` (`labeled`: the images a
- *   person labeled; `leaveOut`: the saved choice to leave difficult boxes out, false for the other types).
+ *   person labeled; `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
  */
 async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
-  const leaveOut = BOX_TYPES.has(project.type) ? await readLeaveOut(base) : false;
+  const leaveOut = isObjectType(project.type) ? await readLeaveOut(base) : false;
   return { base, families, info, current: current.current, reference: summary.reference, labeled: summary.labeled ?? 0, leaveOut };
 }
 
@@ -159,11 +159,11 @@ function mountEvaluate(root, project, data, signal) {
   const nextHost = el("div", { class: "evaluate-next-host" });
   const flagLine = el("p", { class: "muted mark-line", role: "note", hidden: true });  // images kept to measure that are flagged
   const groups = createGroups(project, data.base);
-  const options = boxes ? createEvaluateOptions(data.base, data.leaveOut, (value) => {
+  const options = objects ? createEvaluateOptions(data.base, data.leaveOut, (value) => {
     data.leaveOut = value;
     groups.cache.clear();  // the groups follow the choice
     paintMeasure();
-  }) : null;
+  }, shapes) : null;
   const likely = objects ? null : createLikely(project, data.base);  // the Likely level of classification and anomaly
   drawFlaggedReference(flagLine, project);
 
@@ -192,7 +192,7 @@ function mountEvaluate(root, project, data, signal) {
           paintMeasure();
         }
       };
-      measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref, reference: data.reference?.total ?? null, onMeasure }));
+      measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref, reference: data.reference?.total ?? null, onMeasure, leaveOut: data.leaveOut }));
       return;
     }
     if (boxes) {

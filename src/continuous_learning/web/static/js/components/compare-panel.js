@@ -93,7 +93,7 @@ function pValueText(value) {
  * Make the line that says how many images kept to measure the comparison left out of both versions because each is
  * nearly the same as an example one of them learned from.
  * @param {Object} result - the answer of `GET .../models/compare` (`similar_to_example`).
- * @returns {HTMLElement|null} the line, or null when none was left out.
+ * @returns {HTMLElement|null} the line (for boxes, or for polygons and masks), or null when none was left out.
  */
 function similarLine(result) {
   const text = similarText(result, "ui.models.compare.similar");
@@ -103,10 +103,10 @@ function similarLine(result) {
 /**
  * Make the line that says how many difficult reference boxes the comparison of boxes left out of both versions.
  * @param {Object} result - the answer of `GET .../models/compare` (`left_out`).
- * @returns {HTMLElement|null} the line, or null when none was left out.
+ * @returns {HTMLElement|null} the line (for boxes, or for polygons and masks), or null when none was left out.
  */
 function leftOutLine(result) {
-  const text = leftOutText(result, "ui.models.compare.left_out");
+  const text = leftOutText(result, result.primary === "map50" ? "ui.models.compare.left_out" : "ui.models.compare.left_out_shapes");
   return text ? el("p", { class: "muted compare-line", text }) : null;
 }
 

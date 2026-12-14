@@ -12,7 +12,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { isUnscored, measureStatus } from "../shell/measure.js";
+import { isUnscored, leftOutText, measureStatus } from "../shell/measure.js";
 import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
@@ -267,12 +267,12 @@ function drawWorst({ base, number, regions }) {
  * Draw the measure of a version of polygons and masks.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
- * @param {{base: string, dataHref: string, reference: number|null, onMeasure: Function|null}} options - the type path of
- *   the API, where images are kept to measure, the reference images now and what "Measure again" does (null: no
- *   button).
+ * @param {{base: string, dataHref: string, reference: number|null, onMeasure: Function|null, leaveOut: boolean}} options - the
+ *   type path of the API, where images are kept to measure, the reference images now, what "Measure again" does (null:
+ *   no button) and the saved choice to leave difficult objects out (a measure made with the other choice says so).
  * @returns {HTMLElement} the measure, or the honest sentence when there is none.
  */
-export function drawMaskMeasure(card, classes, { base, dataHref, reference = null, onMeasure = null }) {
+export function drawMaskMeasure(card, classes, { base, dataHref, reference = null, onMeasure = null, leaveOut = false }) {
   const measure = card.measure ?? { status: "none" };
   if (isUnscored(measure)) {
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.mask.unscored", { images: formatNumber(measure.n.images) }) }));
@@ -282,9 +282,10 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   }
   const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
-  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
+  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.left_out > 0 ? el("span", { class: "badge", text: leftOutText(measure, "ui.evaluate.left_out_shapes") }) : null, measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
   const help = el("div", {}, el("p", { class: "muted", text: t("ui.evaluate.box.range_help") }), intervalHow(measure));
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
-  return el("div", { class: "eval-measure" }, chips, changed, help, similarNote(measure), drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
+  const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on_shapes" : "ui.evaluate.options.stale_off_shapes") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
+  return el("div", { class: "eval-measure" }, chips, changed, stale, help, similarNote(measure), drawTiles(measure), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
 }

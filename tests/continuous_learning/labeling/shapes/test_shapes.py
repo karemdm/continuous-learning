@@ -230,3 +230,17 @@ def test_a_polygon_flag_change_keeps_the_provenance_and_none_keeps_the_stored_fl
     )
     assert kept.objects == (changed,)
     assert kept_shape(changed).flags == frozenset({"difficult"})
+
+
+def test_a_dataset_item_marks_a_difficult_polygon_only_when_asked(tmp_path):
+    polygon = {
+        "kind": "polygon",
+        "id": "o2",
+        "class": "c1",
+        "points": [[0, 0], [1, 0], [0, 1]],
+        "difficult": True,
+    }
+    plain = shape_dataset_item(tmp_path, "img1", [polygon], True, [])
+    marked = shape_dataset_item(tmp_path, "img1", [polygon], True, [], flagged=True)
+    assert plain is not None and "difficult" not in plain["objects"][0]
+    assert marked is not None and marked["objects"][0]["difficult"] is True
