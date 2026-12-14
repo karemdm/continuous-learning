@@ -102,6 +102,8 @@ class ShapePreview:
         ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
         ambiguous_count: how many.
         orphans: label files with no image (YOLO-seg) or masks that matched several images (mask folder).
+        unreadable: the LabelMe files that cannot be read, up to ``MISSING_KEPT``.
+        unreadable_count: how many.
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
     """
@@ -127,6 +129,8 @@ class ShapePreview:
     ambiguous_count: int = 0
     orphans: int = 0
     sets: list[NameSet] = field(default_factory=list)
+    unreadable: list[str] = field(default_factory=list)
+    unreadable_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -464,6 +468,8 @@ def build_shape_preview(
         ambiguous=scan.ambiguous[:MISSING_KEPT],
         ambiguous_count=len(scan.ambiguous),
         orphans=scan.orphans,
+        unreadable=scan.unreadable[:MISSING_KEPT],
+        unreadable_count=len(scan.unreadable),
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
     )
 

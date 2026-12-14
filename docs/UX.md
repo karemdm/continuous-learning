@@ -388,9 +388,16 @@ the labelled images, the ones that kept another class (each conflict is listed w
 the file came with), the classes created and, for a CSV, the files not found.
 
 **Import images with boxes** (in a project of the detection type the same button, also in the empty state, is called
-*Import images with boxes*): images that come with their bounding boxes, from **COCO** (a JSON), **YOLO** (a folder) or
-**CVAT XML** (for images). A first dialog asks for the format (radio buttons), the path and, for COCO and
-CVAT, the folder of the images when they are not next to the file; **See the preview** reads it without copying anything.
+*Import images with boxes*): images that come with their bounding boxes, from **COCO** (a JSON), **YOLO** (a folder),
+**CVAT XML** (for images), **Pascal VOC** (a folder with one XML per image) or **LabelMe** (a folder with one JSON per
+image). A first dialog asks for the format (radio buttons), the path and, for every format but YOLO, the folder of the
+images when they are not next to the file; each format has a short hint under the path that says the layout it expects.
+A single `.json` file is read as COCO unless **LabelMe** is chosen, so the dialog never guesses it; a folder of only `.json` files is
+read as LabelMe when no format is asked for through the API. A VOC `<object>` marked `difficult` or `truncated` is imported
+like the others (the app keeps no such mark) and the preview and the report say how many ("Boxes marked in the files: 2
+difficult, 1 truncated"). A VOC or LabelMe file that cannot be read (not XML or JSON, or not an annotation, or too large) is
+listed under "Files that cannot be read" with a note that its image is left out. A LabelMe shape that is not a rectangle
+(circle, line, point, polygon) is refused and counted with its reason. **See the preview** reads it without copying anything.
 The second dialog (wide, sticky footer) says what was found ("13 images found (11 with boxes, 2 without) and 13 boxes of
 3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
 four numbers, entirely outside the image: they are not counted in the names), the images that would be marked complete (or, when the option "These files list every object in each image" under the
@@ -412,12 +419,13 @@ right; there is no Close button (the X and Esc close). Number columns are right 
 and boxes that teach, the ones kept to measure, the images marked complete, the refused boxes (each listed with its image
 and why: no area, outside the image, polygon...), the ones that kept their boxes and the images not found. Nothing is
 checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when
-the import runs and is listed in the report. The report of a boxes or masks import (COCO, YOLO, CVAT) also counts the
+the import runs and is listed in the report. The report of a boxes or masks import (COCO, YOLO, CVAT, Pascal VOC, LabelMe) also counts the
 **Geometry issues** of the imported objects (the checks of 4.1, with the thresholds of Settings), by kind, with **Show
 the n images** (Data with the Geometry issues chip on); the objects are imported as they are.
 
 **Import images with polygons or masks** (the same button in a segmentation project): the same two dialogs, with a fourth
-format, **Mask PNG files** (a folder: each image with its mask of the same name, a `_mask` or `_gt` ending, or `images/` and
+format, **LabelMe** (a folder with one JSON per image, or one file: the polygons are the regions; rectangles, circles, lines
+and points are refused and listed, and the files that cannot be read are listed as in the preview of boxes), and a fifth, **Mask PNG files** (a folder: each image with its mask of the same name, a `_mask` or `_gt` ending, or `images/` and
 `masks/` side by side; each pixel value other than 0 is a class, named by `classes.txt` or `data.yaml`, value 0 first).
 YOLO is **YOLO-seg** (a polygon per line). The preview counts "8 images found (8 with regions, 0 without): 0 masks and 30
 polygons of 12 class names" and says in words how they will be stored ("Polygons are kept as polygons and masks as
@@ -434,9 +442,10 @@ when it ends the folder (with **Copy path**) and the counts (images, with and wi
 failed export says nothing was left in the folder.
 
 **Export of boxes** (in a project of the detection type the **Export** menu lists *COCO (JSON)*, *YOLO (one file per
-image)* and *CVAT XML (for images)*, all with the same download glyph): the format is chosen once, in the menu. The dialog
-is titled by it ("Export as COCO", "Export for CVAT (XML)", "Export as YOLO") and has no format radios; the link **Choose
-another format** shows a segmented control COCO | YOLO | CVAT XML that changes the title. One quiet line says which files
+image)*, *CVAT XML (for images)*, *Pascal VOC (XML per image)* and *LabelMe (JSON per image)*, all with the same download glyph): the format is chosen once, in the menu. The dialog
+is titled by it ("Export as COCO", "Export for CVAT (XML)", "Export as YOLO", "Export as Pascal VOC", "Export as LabelMe") and has no format radios; the link **Choose
+another format** shows a segmented control COCO | YOLO | CVAT XML | Pascal VOC | LabelMe that changes the title. Pascal VOC and LabelMe write
+`images/` and `annotations/` with one `.xml` or `.json` per labelled image (VOC writes `difficult` and `truncated` as 0, LabelMe writes no `imageData`). One quiet line says which files
 are written and **What is written** (closed) holds the rest (an empty YOLO `.txt` is a No object image on import, `manifest.json` is
 always written, nothing is overwritten). A checkbox, **Also export the boxes kept to measure**, adds the reference boxes of the images kept to measure (an image whose label has boxes keeps its own); without it they are not exported. The primary button is always enabled; an
 empty folder is answered under the field ("Choose a folder for the export."), and the refusal of a folder that does not
@@ -444,7 +453,7 @@ exist names the two folders by their last part (the whole path is the tooltip). 
 the import report. Importing the folder again gives the same boxes.
 
 **Export of polygons and masks** (a segmentation project) works the same way, with one more choice in the dialog: the
-**output**, two radios with a line each, *Separate objects* (COCO, YOLO-seg, CVAT XML or a mask PNG of object ids) and
+**output**, two radios with a line each, *Separate objects* (COCO, YOLO-seg, CVAT XML, LabelMe or a mask PNG of object ids) and
 *Class of each pixel* (a mask PNG of classes or one binary mask per class). The format control shows only the formats
 of the chosen output; changing the output moves to its first format when the current one does not write it. The
 choice is remembered for the next export.

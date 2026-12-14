@@ -8,11 +8,13 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 
 /** The formats of boxes, in the order of the radio buttons; each is read by the server from a file or a folder. */
-export const FORMATS = ["coco", "yolo", "cvat"];
+export const FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
 /** The formats of polygons and masks: the same, and a folder of mask PNG files. */
-export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks"];
+export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks"];
 /** The formats read from a folder, which has the images inside (no "Folder of the images"). */
 export const FOLDER_FORMATS = new Set(["yolo", "masks"]);
+/** The formats with one annotation file per image. */
+const FILE_PER_IMAGE = new Set(["voc", "labelme"]);
 /** What differs between the import of boxes and the one of polygons and masks. */
 export const KINDS = {
   boxes: { formats: FORMATS, endpoint: "boxes", unit: "boxes" },
@@ -28,21 +30,33 @@ const BOX_TEXT = {
   "format.coco": "ui.boximport.format.coco",
   "format.yolo": "ui.boximport.format.yolo",
   "format.cvat": "ui.boximport.format.cvat",
+  "format.voc": "ui.boximport.format.voc",
+  "format.labelme": "ui.boximport.format.labelme",
   "path.coco": "ui.boximport.path.coco",
   "path.yolo": "ui.boximport.path.yolo",
   "path.cvat": "ui.boximport.path.cvat",
+  "path.voc": "ui.boximport.path.voc",
+  "path.labelme": "ui.boximport.path.labelme",
   "placeholder.coco": "ui.boximport.placeholder.coco",
   "placeholder.yolo": "ui.boximport.placeholder.yolo",
   "placeholder.cvat": "ui.boximport.placeholder.cvat",
+  "placeholder.voc": "ui.boximport.placeholder.voc",
+  "placeholder.labelme": "ui.boximport.placeholder.labelme",
   "source_help.coco": "ui.boximport.source_help.coco",
   "source_help.yolo": "ui.boximport.source_help.yolo",
   "source_help.cvat": "ui.boximport.source_help.cvat",
+  "source_help.voc": "ui.boximport.source_help.voc",
+  "source_help.labelme": "ui.boximport.source_help.labelme",
   "empty.coco": "ui.boximport.empty.coco",
   "empty.yolo": "ui.boximport.empty.yolo",
   "empty.cvat": "ui.boximport.empty.cvat",
+  "empty.voc": "ui.boximport.empty.voc",
+  "empty.labelme": "ui.boximport.empty.labelme",
   "nothing_why.coco": "ui.boximport.nothing_why.coco",
   "nothing_why.yolo": "ui.boximport.nothing_why.yolo",
   "nothing_why.cvat": "ui.boximport.nothing_why.cvat",
+  "nothing_why.voc": "ui.boximport.nothing_why.voc",
+  "nothing_why.labelme": "ui.boximport.nothing_why.labelme",
   "summary": "ui.boximport.summary",
   "refused": "ui.boximport.refused",
   "all_listed": "ui.boximport.all_listed",
@@ -71,6 +85,7 @@ const SHAPE_TEXT = {
   "source_help.coco": "ui.shapeimport.source_help.coco",
   "source_help.yolo": "ui.shapeimport.source_help.yolo",
   "source_help.cvat": "ui.shapeimport.source_help.cvat",
+  "source_help.labelme": "ui.shapeimport.source_help.labelme",
   "source_help.masks": "ui.shapeimport.source_help.masks",
   "empty.yolo": "ui.shapeimport.empty.yolo",
   "empty.masks": "ui.shapeimport.empty.masks",
@@ -122,6 +137,21 @@ export function textKey(kind, key) {
  */
 export function reasonText(reason, count) {
   return t(REASON_TEXT[reason] ?? REASON_TEXT.box_invalid, { count });
+}
+
+/** The marks a source can say about boxes it does not keep (Pascal VOC), by the name the API gives. */
+const MARK_TEXT = { difficult: "ui.boximport.ignored_mark.difficult", truncated: "ui.boximport.ignored_mark.truncated" };
+
+/**
+ * Write the marks of the boxes a source says the app does not keep, as "2 difficult, 1 truncated".
+ * @param {Object<string, number>|undefined} ignored - the `ignored` of a preview or of the labels of a job result.
+ * @returns {string} the marks with their counts, or "" when there is none.
+ */
+export function ignoredMarks(ignored) {
+  return Object.entries(ignored ?? {})
+    .filter(([mark, count]) => count > 0 && MARK_TEXT[mark])
+    .map(([mark, count]) => t(MARK_TEXT[mark], { count }))
+    .join(", ");
 }
 
 /**
@@ -215,13 +245,14 @@ export function unreadableList(data) {
   if (!data.unreadable_count) {
     return [];
   }
+  const files = FILE_PER_IMAGE.has(data.format);  // VOC and LabelMe: any file of the folder; YOLO: a label file
   const items = data.unreadable.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name })));
   if (data.unreadable_count > data.unreadable.length) {
     items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.unreadable_count - data.unreadable.length }) }));
   }
   return [
-    el("p", { class: "report-note", role: "status", text: t("ui.boximport.unreadable_note", { count: data.unreadable_count }) }),
-    details(t("ui.boximport.unreadable_open", { count: data.unreadable_count }), items),
+    el("p", { class: "report-note", role: "status", text: t(files ? "ui.boximport.unreadable_files_note" : "ui.boximport.unreadable_note", { count: data.unreadable_count }) }),
+    details(t(files ? "ui.boximport.unreadable_files_open" : "ui.boximport.unreadable_open", { count: data.unreadable_count }), items),
   ];
 }
 
@@ -264,6 +295,10 @@ export function notes(data, listed) {
   }
   if (data.unlisted > 0) {
     found.push(el("p", { class: "muted", role: "status", text: text("unlisted", { count: data.unlisted }) }));
+  }
+  const marks = ignoredMarks(data.ignored);
+  if (marks !== "") {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.ignored", { marks }) }));
   }
   if (data.clipped > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.clipped", { count: data.clipped }) }));

@@ -9,7 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { folderName, formatDuration, formatPercent } from "../shell/format.js";
+import { folderName, formatDuration, formatPercent, sourceFormatName } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
@@ -46,7 +46,7 @@ function sourceOf(state) {
     return t("ui.data.import.from_files", { count: state.files });
   }
   if (state.source === "boxes" || state.source === "shapes") {
-    return t("ui.data.import.from_boxes", { format: String(state.format === "masks" ? "png" : (state.format ?? "")).toUpperCase(), path: folderName(state.path) });
+    return t("ui.data.import.from_boxes", { format: sourceFormatName(state.format), path: folderName(state.path) });
   }
   if (state.source === "csv") {
     return t("ui.data.import.from_csv", { path: folderName(state.path) });

@@ -14,7 +14,7 @@
 
 import { codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { folderName, formatDate, formatNumber } from "../shell/format.js";
+import { folderName, formatDate, formatNumber, sourceFormatName } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
@@ -85,7 +85,7 @@ function sourceOf(report) {
     report.source === "upload"
       ? t("ui.data.report.from_files")
       : report.source === "boxes" || report.source === "shapes"
-        ? t("ui.data.report.from_boxes", { format: String(report.format === "masks" ? "png" : (report.format ?? "")).toUpperCase(), path: folderName(report.path) })
+        ? t("ui.data.report.from_boxes", { format: sourceFormatName(report.format), path: folderName(report.path) })
         : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: folderName(report.path) });
   return report.finished ? `${from} · ${formatDate(report.finished)}` : from;
 }

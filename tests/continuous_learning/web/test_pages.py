@@ -4228,7 +4228,8 @@ def test_the_export_dialog_opens_at_once_and_speaks_plainly():
 
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
     dialog = read_static("js", "components", "export-dialog.js")
-    assert 'instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"]' in dialog
+    assert 'instance: ["coco", "yolo", "cvat", "labelme", "masks"]' in dialog
+    assert 'semantic: ["masks", "mask_classes"]' in dialog
     assert "export function startOutput(" in dialog and "output: chosen.output" in dialog
     assert "button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output]" in dialog
     for lang in ("en", "pt"):
@@ -4236,6 +4237,22 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
         for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):
             assert words[f"ui.export.output.{key}"]
         assert words["error.export_output_format"]
+
+
+def test_the_dialogs_offer_pascal_voc_and_labelme_and_say_what_the_marks_and_unreadable_files_are():
+    parts = read_static("js", "components", "boxes", "boxes-dialog-parts.js")
+    assert 'FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in parts
+    assert 'SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks"]' in parts
+    assert "ignoredMarks(data.ignored)" in parts and "FILE_PER_IMAGE.has(data.format)" in parts
+    assert "ignoredMarks(labels.ignored)" in read_static("js", "components", "labeled-report.js")
+    export = read_static("js", "components", "export-dialog.js")
+    assert 'BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in export
+    assert 'labelme: "ui.export.format.labelme_help_shapes"' in export
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        for key in ("format", "path", "placeholder", "source_help", "empty", "nothing_why"):
+            assert words[f"ui.boximport.{key}.voc"] and words[f"ui.boximport.{key}.labelme"]
+        assert words["ui.shapeimport.source_help.labelme"] and words["ui.boximport.ignored"]
 
 
 def test_the_order_menu_and_the_reasons_are_words_never_numbers():
@@ -6615,7 +6632,8 @@ def test_every_path_field_of_the_import_dialogs_has_the_browse_picker():
         source = read_static("js", "components", *name.split("/"))
         assert "createPathPicker(" in source and ".panel" in source, name
     boxes = read_static("js", "components", "boxes", "boxes-dialog-source.js")
-    assert 'PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder" }' in boxes
+    picks = 'masks: "folder", voc: "folder", labelme: "folder" }'
+    assert 'PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", ' + picks in boxes
     assert "picker.setMode(state.kind)" in read_static("js", "components", "labeled-dialog.js")
 
 

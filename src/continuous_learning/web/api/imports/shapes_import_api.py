@@ -82,6 +82,8 @@ class ShapePreviewOut(BaseModel):
     ambiguous_count: int
     orphans: int
     sets: list[NameSetOut]
+    unreadable: list[str] = Field(default_factory=list)
+    unreadable_count: int = 0
 
 
 class ShapeTarget(BoxTarget):
