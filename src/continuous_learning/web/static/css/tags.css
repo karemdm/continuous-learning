@@ -81,6 +81,7 @@
 .tag-filter-row .tag-count { font-size: var(--text-sm); }
 .tag-filter-mode { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-1_5) 0; border: 0; border-block-start: 1px solid var(--border); }
 .tag-filter-foot { display: flex; justify-content: flex-end; margin-block-start: var(--space-1); }
+.tag-filter-help, .data-views-help { margin: 0; padding: var(--space-1_5); font-size: var(--text-sm); border-block-end: 1px solid var(--border); }
 .tag-filter-empty { margin: 0; padding: var(--space-1_5); font-size: var(--text-sm); }
 
 /* the views: a chip after the tag filter, then a panel with a row per view (apply, rename, delete) and Save */
@@ -120,6 +121,11 @@
   .lightbox-foot { flex-wrap: wrap; }
   .lightbox-tags { flex-basis: 100%; }
   .lightbox-tags .tag-add { flex-direction: column; align-items: stretch; }
+  /* the Tags and Saved filters panels of Data open under the whole filter row, as wide as it, so a chip that wraps
+     to the middle of the row never pushes its panel past the edge of the screen */
+  #data-class-filters .data-filter-row { position: relative; }
+  #data-class-filters .data-views, #data-class-filters .tag-filter { position: static; }
+  #data-class-filters .data-views-panel, #data-class-filters .tag-filter-panel { inset-inline: 0; inline-size: auto; }
 }
 
 /* The tags of the image on screen in the Info tab of Label. */
