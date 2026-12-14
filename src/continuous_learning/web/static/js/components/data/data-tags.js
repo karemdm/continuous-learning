@@ -28,17 +28,22 @@ export function buildTags(s) {
   const row = q("#data-class-filters .data-filter-row");
   row.insertBefore(s.tagFilter.element, s.legend.element);
   const label = t("ui.tags.button");
-  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-tags", title: label, "aria-label": label }, icon("tag"), el("span", { class: "selection-tags-text", text: label }));
+  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-tags", title: t("ui.tags.tooltip"), "data-i18n-title": "ui.tags.tooltip", "aria-label": label }, icon("tag"), el("span", { class: "selection-tags-text", text: label }));
   button.addEventListener("click", () => openSelectionTags(s));
   q("#selection-bar").insertBefore(button, q("#selection-remove"));
 }
 
 /**
- * Open the dialog with the tags of the selected images.
+ * Open the dialog with the tags of the selected images: what a tag is on top, then the editor, or with nothing
+ * selected how to start.
  * @param {Object} s - the state of the page.
  */
 function openSelectionTags(s) {
   const images = s.grid.selectedImages();
+  if (images.length === 0) {
+    openDialog({ title: t("ui.tags.title"), body: el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.tags.help") }), el("p", { class: "tags-no-selection", text: t("ui.tags.no_selection") })) });
+    return;
+  }
   const editor = createTagEditor({ projectId: s.project.id, onChange: (change) => onTagChange(s, change) });
   editor.show(images);
   const body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.tags.help") }), editor.element);

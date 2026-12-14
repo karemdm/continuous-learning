@@ -92,7 +92,7 @@ function pageFilter(s, filter) {
 }
 
 /**
- * Build the Views chip and its panel, after the tag filter, and read the views of the project.
+ * Build the Saved filters chip and its panel (its help in the tooltip and on top of the panel), after the tag filter, and read the views of the project.
  * @param {Object} s - the state of the page.
  */
 export function buildViews(s) {
@@ -188,7 +188,7 @@ export function paintViews(s) {
   const shown = s.viewId === null ? null : view;
   s.viewsLabel.textContent = shown ? t("ui.views.applied", { name: shown.name }) : t("ui.views.button");
   s.viewsButton.setAttribute("aria-pressed", String(shown !== null));
-  s.viewsButton.title = t("ui.views.title");
+  s.viewsButton.title = t("ui.views.tooltip");
   s.viewsPanel.setAttribute("aria-label", t("ui.views.title"));
   const next = withQueryKey(window.location.hash, VIEW_KEY, s.viewId ?? "");
   if (next !== window.location.hash) {
@@ -207,7 +207,8 @@ function showsEverything(s) {
 }
 
 /**
- * Draw the panel: a row per view (apply, rename, delete), then Save.
+ * Draw the panel: what a saved filter is, a row per saved filter (apply, rename, delete) or the empty state, then
+ * Save these filters.
  * @param {Object} s - the state of the page.
  */
 function paintPanel(s) {
@@ -217,7 +218,8 @@ function paintPanel(s) {
   const save = el("button", { type: "button", class: "btn btn-secondary btn-sm popover-item data-views-save", disabled: everything }, icon("plus"), el("span", { text: t("ui.views.save") }));
   save.addEventListener("click", () => askName(s, null));
   const hint = everything ? el("p", { class: "muted data-views-hint", text: t("ui.views.save_hint") }) : null;
-  s.viewsPanel.replaceChildren(list, el("div", { class: "data-views-foot" }, save, hint));
+  const help = el("p", { class: "muted data-views-help", text: t("ui.views.help") });
+  s.viewsPanel.replaceChildren(help, list, el("div", { class: "data-views-foot" }, save, hint));
 }
 
 /**
@@ -246,10 +248,9 @@ function askName(s, view) {
   s.viewsPopover.close(false);
   const input = el("input", { type: "text", class: "input", value: view?.name ?? "", maxlength: String(VIEW_NAME_MAX), "aria-label": t("ui.views.name") });
   const failure = el("p", { class: "field-error", role: "alert" });
-  const help = view ? null : el("p", { class: "muted", text: t("ui.views.help") });
   openDialog({
     title: view ? t("ui.views.rename_title") : t("ui.views.save_title"),
-    body: el("div", { class: "form" }, help, el("label", {}, el("span", { text: t("ui.views.name") }), input), failure),
+    body: el("div", { class: "form" }, el("label", {}, el("span", { text: t("ui.views.name") }), input), failure),
     initialFocus: "input",
     actions: [{ label: view ? t("ui.views.rename_save") : t("ui.views.save_button"), kind: "primary", onClick: () => sendName(s, view, input.value, failure) }],
   });

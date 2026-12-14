@@ -64,7 +64,7 @@ export function createTagFilter({ projectId, onChange }) {
   const panelId = `tag-filter-${filters}`;
   const s = { projectId, onChange, chosen: NO_TAGS, tags: [] };
   s.label = el("span", { class: "tag-filter-label" });
-  s.button = el("button", { type: "button", class: "chip tag-filter-button", "aria-expanded": "false", "aria-controls": panelId, "aria-haspopup": "dialog" }, icon("tag"), s.label);
+  s.button = el("button", { type: "button", class: "chip tag-filter-button", title: t("ui.tags.tooltip"), "data-i18n-title": "ui.tags.tooltip", "aria-expanded": "false", "aria-controls": panelId, "aria-haspopup": "dialog" }, icon("tag"), s.label);
   s.panel = el("div", { class: "popover-panel tag-filter-panel", id: panelId, role: "dialog", "aria-label": t("ui.tags.filter"), hidden: true });
   s.panel.addEventListener("change", () => readChoice(s));
   const element = el("div", { class: "popover tag-filter" }, s.button, s.panel);
@@ -122,15 +122,16 @@ async function reload(s) {
 }
 
 /**
- * Draw the panel: a check box for each tag, then the mode and Clear.
+ * Draw the panel: what a tag is, a check box for each tag (or the empty state), then the mode and Clear.
  * @param {Object} s - the state of the filter.
  */
 function paintPanel(s) {
   const chosen = (name) => s.chosen.names.some((item) => sameTag(item, name));
   const missing = s.chosen.names.filter((name) => !s.tags.some((tag) => sameTag(tag.name, name))).map((name) => ({ name, images: 0 }));
   const rows = [...s.tags, ...missing].map((tag) => el("label", { class: "check tag-filter-row" }, el("input", { type: "checkbox", value: tag.name, checked: chosen(tag.name) }), el("span", { class: "tag-text", text: tag.name }), el("span", { class: "muted tag-count", text: formatNumber(tag.images) })));
+  const help = el("p", { class: "muted tag-filter-help", text: t("ui.tags.help") });  // what a tag is, on top
   if (rows.length === 0) {
-    s.panel.replaceChildren(el("p", { class: "muted tag-filter-empty", text: t("ui.tags.filter_empty") }));
+    s.panel.replaceChildren(help, el("p", { class: "muted tag-filter-empty", text: t("ui.tags.filter_empty") }));
     return;
   }
   const mode = (value) => el("label", { class: "check" }, el("input", { type: "radio", name: `${s.panel.id}-mode`, value, checked: s.chosen.mode === value }), el("span", { text: value === "all" ? t("ui.tags.filter_all") : t("ui.tags.filter_any") }));
@@ -140,6 +141,7 @@ function paintPanel(s) {
     s.panel.querySelector("input")?.focus();  // the button is gone with the drawing: the focus stays in the panel
   });
   s.panel.replaceChildren(
+    help,
     el("div", { class: "tag-filter-list" }, ...rows),
     el("fieldset", { class: "tag-filter-mode" }, el("legend", { class: "sr-only", text: t("ui.tags.filter_mode") }), mode("any"), mode("all")),
     el("div", { class: "tag-filter-foot" }, clear),
