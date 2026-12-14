@@ -6,6 +6,14 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Visually hidden, still read by screen readers: the `.sr-only` class and the labels that are always hidden this
+   way. A rule inside a @media or @container query hides its own label where it is. */
+.sr-only, .legend-toggle-label, .label-scope-host .scope-field .field-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* `.sr-only-reset` shows such a label again from 768 px up: the legend toggle shows its word there */
+@media (min-width: 768px) {
+  .sr-only-reset, .legend-toggle-label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+}
+
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
