@@ -385,17 +385,7 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
         WriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
-    pictures = [
-        shape_formats.ShapeImage(
-            item.image.target.name,
-            item.record.width,
-            item.record.height,
-            item.shapes,
-            item.labeled,
-            item.complete,
-        )
-        for item in copied
-    ]
+    pictures = shape_images(copied)
     root = written.root
     if plan.options.format == shape_formats.COCO:
         text = shape_formats.coco_text(pictures, classes, plan.project.name)
@@ -406,7 +396,7 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
         write_text(written, root / shape_formats.CVAT_FILE, text)
         return {}
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
-        _write_mask_pngs(plan, pictures, written)
+        write_mask_pngs(plan, pictures, written, root)
         if plan.options.format == shape_formats.MASKS and plan.options.output == shape_formats.INSTANCE:
             overlapping = sum(shape_formats.overlap_count(picture) for picture in pictures)
             return {"overlapping": overlapping} if overlapping else {}
@@ -421,8 +411,30 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     return {"multipart": multipart} if multipart else {}
 
 
-def _write_mask_pngs(
-    plan: ExportPlan, pictures: Sequence[shape_formats.ShapeImage], written: Written
+def shape_images(copied: Sequence[ExportItem]) -> list[shape_formats.ShapeImage]:
+    """Describe the copied images of an export of polygons and masks for the format files.
+
+    Args:
+        copied: the items that were copied.
+
+    Returns:
+        One ``ShapeImage`` per item, named by the file name of its image.
+    """
+    return [
+        shape_formats.ShapeImage(
+            item.image.target.name,
+            item.record.width,
+            item.record.height,
+            item.shapes,
+            item.labeled,
+            item.complete,
+        )
+        for item in copied
+    ]
+
+
+def write_mask_pngs(
+    plan: ExportPlan, pictures: Sequence[shape_formats.ShapeImage], written: Written, root: Path
 ) -> None:
     """Write the mask PNG files of an export of polygons and masks, and the files that explain them.
 
@@ -430,6 +442,7 @@ def _write_mask_pngs(
         plan: the plan (its options say the format and the type).
         pictures: the images that were copied, with their shapes.
         written: what the job has created.
+        root: the folder ``masks/``, ``classes.txt`` and ``instances.json`` go in.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -438,7 +451,6 @@ def _write_mask_pngs(
         WriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
-    root = written.root
     namer = Namer()
     folders = [namer.unique(MASKS_FOLDER, safe_name(item.name, item.id)) for item in classes]
     instances: dict[str, list[str]] = {}

@@ -337,7 +337,7 @@ def test_the_training_set_export_writes_the_parts_and_the_manifest(client, pid, 
     }
 
 
-def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_masks(client, pid, tmp_path):
+def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_a_wrong_format(client, pid, tmp_path):
     response = training(client, pid, tmp_path / "bad", train=50, val=10, test=10)
     assert response.status_code == 422 and response.json()["code"] == "split_shares"
     taken = tmp_path / "taken"
@@ -345,8 +345,10 @@ def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_masks(cl
     (taken / "mine.txt").write_text("keep", encoding="utf-8")
     assert training(client, pid, taken).json()["code"] == "export_folder_not_empty"
     shapes = client.post("/api/projects", json={"name": "Shapes", "types": ["segmentation"]}).json()["id"]
-    refused = training(client, shapes, tmp_path / "shapes", type="segmentation")
-    assert refused.status_code == 422 and refused.json()["code"] == "type_not_available"
+    refused = training(client, shapes, tmp_path / "shapes", type="segmentation", format="coco")
+    assert refused.status_code == 422 and refused.json()["code"] == "training_set_format"
+    empty = training(client, shapes, tmp_path / "shapes", type="segmentation", output="instance")
+    assert empty.status_code == 422 and empty.json()["code"] == "nothing_to_export"
     assert not (tmp_path / "shapes").exists()
 
 

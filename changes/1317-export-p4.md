@@ -1,0 +1,1 @@
+- Data export: a training set of polygons and masks written as mask PNGs per part (class of each pixel or each object), and an anomaly training set in the MVTec AD layout (good and defect folders, masks in ground_truth), with the same manifest and hashes.

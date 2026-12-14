@@ -158,7 +158,8 @@ class TrainingSetBody(SplitPreviewBody):
 
     folder: str = Field(min_length=1)
     confirmed: bool = False
-    format: Literal["coco", "yolo"] | None = None
+    format: Literal["coco", "yolo", "masks"] | None = None
+    output: Literal["semantic", "instance"] = "semantic"
 
 
 @router.post("/projects/{project_id}/export/training-set", status_code=status.HTTP_202_ACCEPTED)
@@ -178,7 +179,9 @@ def export_training_set(
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             the split, as the preview takes it: ``type``, ``train``, ``val``, ``test``, ``seed`` (the seed of
             the project when none), ``stratify``, ``group`` and ``measure``; ``format`` for a ``type`` of
-            boxes: ``coco`` (the default) or ``yolo`` (ignored for class folders).
+            boxes: ``coco`` (the default) or ``yolo``, for polygons and masks ``masks`` (the default, with
+            ``output``: ``semantic``, the class of each pixel, the default, or ``instance``, each object);
+            ignored for class folders (classification, and anomaly in the layout of MVTec AD).
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -186,7 +189,7 @@ def export_training_set(
 
     Returns:
         The queued ``export_dataset`` job (202, ``layout`` ``training_set``); its result has the folder and
-        the images of each part. 422 ``split_shares``, ``nothing_to_export``, ``type_not_available``,
+        the images of each part. 422 ``split_shares``, ``nothing_to_export``, ``training_set_format``,
         ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
         ``project_not_found`` or ``type_not_found``.
     """
@@ -198,6 +201,14 @@ def export_training_set(
     annotation_type = body.type or default_type(project)
     return job_out(
         submit_training_export(
-            scheduler, images, labels, project_id, folder, annotation_type, options, body.format or ""
+            scheduler,
+            images,
+            labels,
+            project_id,
+            folder,
+            annotation_type,
+            options,
+            body.format or "",
+            body.output,
         )
     )

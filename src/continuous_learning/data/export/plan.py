@@ -141,8 +141,9 @@ class ExportOptions:
         format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).
-        include_reference: also export the boxes an import kept to measure (the reference of a type of
-            boxes), so a dataset leaves the app whole; an image whose label has boxes keeps them.
+        include_reference: also export the boxes, polygons and masks an import kept to measure (the reference
+            of a type of objects), so a dataset leaves the app whole; an image whose label has objects keeps
+            them.
     """
 
     scope: str = ALL
@@ -518,7 +519,7 @@ def plan_objects(
             folder = images.projects.path_of(project.id)
             drawn = tuple(
                 _shape_item(item, numbers[str(item["class"])], folder, record.id)
-                for item in label.objects
+                for item in label_boxes
                 if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
             )
         else:
