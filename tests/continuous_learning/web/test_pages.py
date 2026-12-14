@@ -8237,7 +8237,11 @@ def test_the_copy_is_the_persons_never_a_models_and_its_shortcut_is_listed():
     copy = read_static("js", "components", "boxes", "box-copy.js")
     assert 'source: "human"' in copy
     assert "{ ...box," not in copy  # the original's source is never carried over
-    assert 'event.code === "KeyD" && event.shiftKey' in copy and 'label: "Shift + D"' in copy
+    catalog = read_static("js", "shell", "key-catalog.js")
+    assert (
+        'codes: ["KeyD"], shift: true, label: "Shift + D"' in catalog
+        and 'keysOf("label.copy_previous")' in copy
+    )
     keys = read_static("js", "components", "boxes", "box-shortcuts.js")
     assert "      copyKey(s),\n" in keys.replace("\r\n", "\n")  # boxes and shapes both list it
     assert "s.shaped ? [] : [copyKey(s)]" not in keys
@@ -8465,9 +8469,57 @@ console.log(JSON.stringify(seen));
 def test_the_label_copy_commands_have_a_key_and_an_id_and_the_palette_has_a_button():
     copy = (STATIC_DIR / "js" / "components" / "boxes" / "box-copy.js").read_text(encoding="utf-8")
     pick = (STATIC_DIR / "js" / "components" / "boxes" / "box-copy-pick.js").read_text(encoding="utf-8")
-    assert 'id: "label.copy_previous"' in copy and 'label: "Shift + D"' in copy
-    assert 'id: "label.copy_some"' in pick and 'label: "Shift + S"' in pick
+    assert 'keysOf("label.copy_previous")' in copy and 'keysOf("label.copy_some")' in pick
     shortcuts = (STATIC_DIR / "js" / "components" / "boxes" / "box-shortcuts.js").read_text(encoding="utf-8")
     assert "copyPickKey(s)" in shortcuts
     base = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
     assert 'id="palette-button"' in base and "ui.palette.title" in base
+
+
+@needs_node
+def test_a_key_is_remapped_by_physical_key_with_conflicts_refused_and_reset_restoring_it():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+const saved = new Map();
+globalThis.window = {{ localStorage: {{ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }} }};
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const hot = await import("{url}");
+const seen = [];
+hot.registerHotkey({{ id: "go.data", after: "KeyG", codes: ["KeyD"], label: "g d", description: () => "Data", handler: () => seen.push("data") }});
+hot.registerHotkey({{ id: "go.models", after: "KeyG", codes: ["KeyM"], label: "g m", description: () => "Models", handler: () => seen.push("models") }});
+hot.registerScopedHotkeys([{{ id: "label.copy", codes: ["KeyD"], shift: true, label: "Shift + D", description: () => "Copy", handler: () => seen.push("copy") }}], new AbortController().signal);
+hot.initHotkeys();
+const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}}, ...extra }});
+const out = {{}};
+out.conflict = hot.setKey("go.data", "KeyM");            // g m is Models: refused
+out.reserved = hot.setKey("go.data", "Escape");          // reserved: nothing changes
+out.free = hot.setKey("go.data", "KeyX");                // free: g x now goes to Data, at once
+press("KeyG"); press("KeyX"); press("KeyG"); press("KeyD");   // the old key does nothing now
+out.shiftFree = hot.findConflict("label.copy", "KeyD");  // Shift + D and plain "g d" never clash
+hot.setKey("label.copy", "KeyY");
+press("KeyY", {{ shiftKey: true }});
+out.labels = hot.listHotkeys().map((item) => item.label);
+out.stored = saved.get("cl.keymap");
+hot.resetKeys("go.data");
+press("KeyG"); press("KeyD");
+out.afterReset = [...seen];
+hot.resetKeys();
+out.all = hot.listRemappable().map((item) => [item.id, item.keys, item.changed]);
+console.log(JSON.stringify(out));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    out = json.loads(done.stdout)
+    assert out["conflict"] == {"id": "go.models", "title": "Models"}
+    assert out["reserved"] is None and out["free"] is None and out["shiftFree"] is None
+    assert out["labels"] == ["Shift + Y", "g x", "g m"]
+    assert json.loads(out["stored"]) == {"go.data": "KeyX", "label.copy": "KeyY"}
+    assert out["afterReset"] == ["data", "copy", "data"]
+    assert out["all"] == [
+        ["go.data", "g d", False],
+        ["go.models", "g m", False],
+        ["label.copy", "Shift + D", False],
+    ]

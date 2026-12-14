@@ -20,13 +20,15 @@ import { initActivity } from "./shell/activity.js";
 import { errorText } from "./shell/api.js";
 import { currentProject, lastProjectId, openProject } from "./shell/current-project.js";
 import { closeOpenDialog } from "./shell/dialog.js";
-import { hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
+import { declareHotkeys, hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
+import { LABEL_KEYS } from "./shell/key-catalog.js";
 import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
 import { startLoading } from "./shell/loading.js";
 import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
 import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showHelp } from "./shell/help-dialog.js";
 import { showPalette } from "./shell/palette.js";
+import { showKeymap } from "./shell/keymap-settings.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
@@ -99,6 +101,7 @@ function bindSettings(page) {
     setHotkeysEnabled(event.target.checked);
   });
   page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
+  showKeymap(page.querySelector("#keymap-card"));
   showTemplates(page.querySelector("#templates-card"));
   showStorage(page.querySelector("#storage-card"));
 }
@@ -261,6 +264,7 @@ function registerShortcuts() {
   for (const [id, description, handler] of keyless) {
     registerHotkey({ id, label: "", description, handler });
   }
+  declareHotkeys(LABEL_KEYS);  // the keys of Label are known to Settings before Label is opened (listed last)
 }
 
 /**

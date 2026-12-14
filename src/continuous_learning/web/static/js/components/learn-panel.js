@@ -19,6 +19,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
+import { registerLearnCommand } from "./learn-command.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { modelNote, panelOptions } from "./train-choice.js";
 import { openDialog } from "../shell/dialog.js";
@@ -244,6 +245,7 @@ function againText(newest, fresh, current) {
 export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true }) {
   const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain, openFold });
   buildElements(s, primary, autoLearn);
+  registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
   refresh(s);
   adopt(s);

@@ -4,6 +4,7 @@
  * @module components/data/data-menus
  */
 
+import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
@@ -90,17 +91,47 @@ function exportItems(s) {
 }
 
 /**
+ * Give the items of the Import menu.
+ * @param {Object} s - the state of the page.
+ * @returns {Object[]} the menu items: files, folder, labeled dataset.
+ */
+function importItems(s) {
+  return [
+    { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport(s, "files") },
+    { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport(s, "folder") },
+    { label: t(labeledEntry(s)), icon: "tag", onSelect: () => startImport(s, "labeled") },
+  ];
+}
+
+/**
+ * Offer the actions of the Import and Export menus as commands of the page (the command palette lists them; they
+ * go away when the person leaves the page). Import waits while an import runs, as its button does.
+ * @param {Object} s - the state of the page.
+ */
+export function registerDataActions(s) {
+  const imports = importItems(s).map((_, index) => ({
+    id: `data.import.${index}`,
+    label: "",
+    description: () => `${t("ui.data.import")}: ${importItems(s)[index].label}`,
+    handler: () => s.session === null && importItems(s)[index].onSelect(),
+  }));
+  const exports = exportItems(s).map((_, index) => ({
+    id: `data.export.${index}`,
+    label: "",
+    description: () => `${t("ui.export.menu")}: ${exportItems(s)[index].label}`,
+    handler: () => exportItems(s)[index].onSelect(),
+  }));
+  registerScopedHotkeys([...imports, ...exports], s.signal);
+}
+
+/**
  * Build the menus again, in the current language: Import (files, folder, labeled dataset) in the page header,
  * "Add images" in the empty state on a phone, and Export.
  * @param {Object} s - the state of the page.
  */
 export function paintMenus(s) {
   const root = s.root;
-  const items = [
-    { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport(s, "files") },
-    { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport(s, "folder") },
-    { label: t(labeledEntry(s)), icon: "tag", onSelect: () => startImport(s, "labeled") },
-  ];
+  const items = importItems(s);
   for (const holder of root.querySelectorAll("[data-import-menu]")) {
     holder.replaceChildren(createMenu({ label: t("ui.data.import"), text: t("ui.data.import"), iconName: "upload", variant: "primary", size: "md", items }));
   }

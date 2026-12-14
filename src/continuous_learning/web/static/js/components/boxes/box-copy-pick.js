@@ -11,6 +11,7 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { keysOf } from "../../shell/key-catalog.js";
 import { openDialog } from "../../shell/dialog.js";
 import { icon } from "../../shell/icons.js";
 import { showToast } from "../../shell/toast.js";
@@ -53,9 +54,7 @@ export function paintCopyPick(s) {
  */
 export function copyPickKey(s) {
   return {
-    id: "label.copy_some",
-    match: (event) => event.code === "KeyS" && event.shiftKey,
-    label: "Shift + S",
+    ...keysOf("label.copy_some"),
     description: () => s.say("ui.boxes.keys.copy_pick"),
     handler: () => openCopyPick(s),
   };

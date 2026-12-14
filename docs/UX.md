@@ -139,12 +139,26 @@ App settings. On Label the letters search the classes, so the sequences do not w
 when the one-key shortcuts are off), opens a dialog with one search box over the **commands** of the screen on display
 and the **projects**. A command is a shortcut or a keyless action of the registry (`shell/hotkeys.js`, one list for the
 `?` dialog, the palette and the handlers): Go to Overview, Data, Label, Models, Evaluate, Projects, Settings, App
-settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Copy some** (`Shift + S`). Each
-result shows its kind (Command or Project) and its keys (not on a phone). Typing filters by name (case and accents
+settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Copy some** (`Shift + S`). The
+actions of the page are commands too: **Learn and suggest** (Data, Label, Models), and on Data the items of **Import**
+and **Export** (an import waits while another runs; a command that the page cannot do now says why, as its button
+does). Inside a project the palette also lists its **classes** (a class opens Data with that class) and, from two
+characters, **images by file name** (up to 8, read from the server after a short pause; one opens Data on that
+image). Each result shows its kind (Command, Project, Class or Image) and its keys (not on a phone). Typing filters by name (case and accents
 ignored, best matches first, at most 40 shown), the arrows move, Enter or a click runs the result, and a line says how
 many results there are. It is a dialog like the others: a visible Close, Esc, a click on the backdrop and Back close it,
 the focus returns to where it was, and it leaves the page when it closes. It never opens from a text field or over
 another dialog. The texts are `ui.palette.*`.
+
+**Change keys** (App settings > Shortcuts, `shell/keymap-settings.js`): one row per shortcut with one key (the `g`
+sequences change their second key; Ctrl + K, `?`, Copy previous and Copy some too), showing its keys, **Change** and
+**Reset**, and **Reset all keys** under the list. **Change** waits for the next key (Esc or Tab cancels; Enter, Space
+and Esc cannot be given), matches the **physical key** (`event.code`, so it works on ABNT2 and other layouts), works at
+once in the `?` dialog, the palette and the handlers, and is kept in this browser (`cl.keymap`). A key another command
+already has (same key, Shift, Ctrl and first key) is refused with a line that names that command; nothing changes
+until a free key is pressed. A line under the list (`role="status"`) says what happened, the buttons are 44 px on
+touch and the focus returns to the row's Change button. The remapped keys never fire in a text field. The texts are
+`ui.keymap.*`.
 
 **Current project**: the project of the address is the current one, and the last one opened is remembered in the browser
 (only its id; the name is read again from the API, so a rename is never stale). The old addresses use it.
@@ -2060,7 +2074,7 @@ arrive.
 **Accessibility (WCAG 2.2 AA)**
 - [ ] Text contrast at least 4.5:1, components/icons/focus at least 3:1, in light and dark (every pair, including soft fills, in CI).
 - [ ] Nothing depends on colour alone: uncertainty, verdict, and state carry an icon or shape plus text, and a class carries its name next to the colour.
-- [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`; every command is also reachable by name in the command palette (`Ctrl + K` or the top bar button), a listbox driven from its search box.
+- [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`; one-key shortcuts and Ctrl + K can be remapped in App settings (physical key, conflicts refused, reset one or all); every command is also reachable by name in the command palette (`Ctrl + K` or the top bar button), a listbox driven from its search box.
 - [ ] Drawing tools have keyboard and no-drag alternatives (2.5.7).
 - [ ] Targets at least 44 px on touch (24 px AA minimum), spaced.
 - [ ] Dialogs: `role=dialog`, `aria-modal`, title, **visible Close button**, Esc, focus trapped and restored.

@@ -14,6 +14,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { keysOf } from "../../shell/key-catalog.js";
 import { icon } from "../../shell/icons.js";
 import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { copiedItems } from "./box-copy-items.js";
@@ -158,9 +159,7 @@ function paintCopyNote(s) {
  */
 export function copyKey(s) {
   return {
-    id: "label.copy_previous",
-    match: (event) => event.code === "KeyD" && event.shiftKey,
-    label: "Shift + D",
+    ...keysOf("label.copy_previous"),
     description: () => s.say("ui.boxes.keys.copy"),
     handler: () => copyPrevious(s),
   };

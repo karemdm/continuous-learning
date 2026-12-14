@@ -12,6 +12,9 @@
  * sequence runs, else (or after a moment) the page shortcut runs with the first key and the second key is typed after it. A page can add shortcuts of its own with `registerScopedHotkeys`; they are listed in the
  * help and win over the global ones (on the Label screen the digits label instead of opening an area), and
  * they go away when the page is left.
+ * A shortcut with an `id` and one key can be remapped (Settings > Shortcuts): the new key is the physical key
+ * (`event.code`) and is kept in the browser. `declareHotkeys` makes the shortcuts of a page known to Settings
+ * before the page has been opened, and `findConflict` says which other command already has a key.
  * @module shell/hotkeys
  */
 
@@ -19,16 +22,91 @@ import { readSetting, writeSetting } from "./store.js";
 
 const STORAGE_KEY = "hotkeys";
 
+const KEYMAP_KEY = "keymap";
+
 const CHORD_MS = 1500;
+
+/** Keys that cannot be given to a command: they leave a field, move the focus or confirm. */
+export const RESERVED_CODES = new Set(["Escape", "Tab", "Enter", "NumpadEnter", "Space"]);
+const SYMBOLS = { Slash: "/", Comma: ",", Period: ".", Minus: "-", Equal: "=", Semicolon: ";", Quote: "'", Backquote: "`", BracketLeft: "[", BracketRight: "]", Backslash: "\\", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
 
 /** @type {Array<{id: string|null, title: Function|null, codes: string[], shift: boolean, byKey: boolean, mod: boolean, match: Function|null, after: string|null, label: string, description: Function, handler: Function}>} */
 const bindings = [];
 /** @type {Array<Object>} shortcuts of the page on screen (same shape as `bindings`) */
 let scoped = [];
+/** @type {Map<string, Object>} the remappable shortcuts seen so far, by id: their default keys and their meaning */
+const known = new Map();
+/** @type {Object<string, string>} the keys the person chose, by id (an `event.code`) */
+let keymap = readKeymap();
 let enabled = readSetting(STORAGE_KEY, "on") !== "off";
 let armedUntil = 0;  // when a sequence was started by its first key, until when the second key counts
 /** @type {{item: Object, event: KeyboardEvent, timer: number}|null} a page shortcut held back because its key also starts a sequence */
 let pending = null;
+
+/**
+ * Read the keys the person chose from the browser.
+ * @returns {Object<string, string>} id to `event.code`; empty when nothing is saved or the saved text is not usable.
+ */
+function readKeymap() {
+  try {
+    const saved = JSON.parse(readSetting(KEYMAP_KEY, "{}"));
+    return Object.fromEntries(Object.entries(saved).filter(([id, code]) => typeof code === "string" && !RESERVED_CODES.has(code) && id !== ""));
+  } catch (error) {
+    return {};
+  }
+}
+
+/**
+ * Name a physical key for people.
+ * @param {string} code - an `event.code`, for example "KeyD", "Digit1" or "Slash".
+ * @returns {string} "D", "1", "/".
+ */
+function keyName(code) {
+  return SYMBOLS[code] ?? code.replace(/^(Key|Digit|Numpad)/, "");
+}
+
+/**
+ * Write the label of a binding from its keys.
+ * @param {{codes: string[], shift: boolean, mod: boolean, after: string|null}} item - the binding.
+ * @returns {string} for example "Shift + D", "Ctrl / ⌘ + K" or "g d" (a sequence).
+ */
+function labelFor({ codes, shift, mod, after }) {
+  const name = keyName(codes[0]);
+  if (after !== null) {
+    return `${keyName(after).toLowerCase()} ${name.toLowerCase()}`;
+  }
+  return `${mod ? "Ctrl / ⌘ + " : ""}${shift ? "Shift + " : ""}${name}`;
+}
+
+/**
+ * Tell whether a binding can be remapped: it has an id, one key and no matching function.
+ * @param {Object} item - a binding.
+ * @returns {boolean} true when Settings may change its key.
+ */
+function isRemappable(item) {
+  return item.id !== null && item.match === null && item.codes.length === 1 && item.label !== "";
+}
+
+/**
+ * Give a binding the key the person chose for it (or its own key when none was chosen).
+ * @param {Object} item - a binding; the first call keeps its own keys as `base`.
+ */
+function applyKeymap(item) {
+  item.base ??= { codes: item.codes, byKey: item.byKey, label: item.label };
+  const own = keymap[item.id];
+  item.codes = own ? [own] : item.base.codes;
+  item.byKey = own ? false : item.base.byKey;
+  item.label = own ? labelFor(item) : item.base.label;
+}
+
+/**
+ * Give the key a known shortcut has now.
+ * @param {Object} item - a known shortcut.
+ * @returns {string} the `event.code` the person chose for it, else its own.
+ */
+function codeOf(item) {
+  return keymap[item.id] ?? item.codes[0];
+}
 
 /**
  * Tell whether the event came from somewhere the user is typing.
@@ -62,7 +140,23 @@ export function isTypingTarget(target) {
  * @returns {Object} the normalised binding.
  */
 function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, label, description, handler }) {
-  return { id, title, codes, shift, byKey, mod, match, after, label, description, handler };
+  const item = { id, title, codes, shift, byKey, mod, match, after, label, description, handler };
+  if (isRemappable(item)) {
+    known.set(id, { id, title, codes, shift, mod, after, label, description });
+    applyKeymap(item);
+  }
+  return item;
+}
+
+/**
+ * Make shortcuts of a page known to Settings before the page is opened (their keys, so they can be remapped and
+ * checked for conflicts); the page registers the real shortcut with the same `id`.
+ * @param {Array<{id: string, codes: string[], shift?: boolean, mod?: boolean, after?: string|null, label: string, description: Function}>} list - the shortcuts.
+ */
+export function declareHotkeys(list) {
+  for (const { id, codes, shift = false, mod = false, after = null, label, description } of list) {
+    known.set(id, { id, codes, shift, mod, after, label, description });
+  }
 }
 
 /**
@@ -235,4 +329,67 @@ function onKeydown(event) {
  */
 export function initHotkeys() {
   document.addEventListener("keydown", onKeydown);
+}
+
+/**
+ * Fix the labels and keys of every binding after the keymap changed.
+ */
+function applyAll() {
+  for (const item of [...bindings, ...scoped]) {
+    if (item.base) {
+      applyKeymap(item);
+    }
+  }
+}
+
+/**
+ * List the shortcuts that can be remapped.
+ * @returns {Array<{id: string, title: string, keys: string, changed: boolean}>} each with the keys it has now.
+ */
+export function listRemappable() {
+  return [...known.values()].map((item) => {
+    const changed = keymap[item.id] !== undefined;
+    return { id: item.id, title: (item.title ?? item.description)(), keys: changed ? labelFor({ ...item, codes: [keymap[item.id]] }) : item.label, changed };
+  });
+}
+
+/**
+ * Find the other shortcut that already has a key (same key, Shift, Ctrl and first key of a sequence).
+ * @param {string} id - the shortcut that would take the key.
+ * @param {string} code - the `event.code` it would take.
+ * @returns {{id: string, title: string}|null} the shortcut in the way, or null when the key is free.
+ */
+export function findConflict(id, code) {
+  const mine = known.get(id);
+  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && item.shift === mine.shift && item.mod === mine.mod && item.after === mine.after);
+  return other ? { id: other.id, title: (other.title ?? other.description)() } : null;
+}
+
+/**
+ * Give a shortcut another key, unless the key is reserved or another shortcut has it. It works at once.
+ * @param {string} id - the shortcut.
+ * @param {string} code - the `event.code` of the new key.
+ * @returns {{id: string, title: string}|null} the shortcut in the way (then nothing changed), else null.
+ */
+export function setKey(id, code) {
+  if (!known.has(id) || RESERVED_CODES.has(code)) {
+    return null;
+  }
+  const conflict = findConflict(id, code);
+  if (conflict === null) {
+    keymap = { ...keymap, [id]: code };
+    writeSetting(KEYMAP_KEY, JSON.stringify(keymap));
+    applyAll();
+  }
+  return conflict;
+}
+
+/**
+ * Give a shortcut its own key back (or every shortcut when no id is given).
+ * @param {string} [id] - the shortcut; omitted: all of them.
+ */
+export function resetKeys(id) {
+  keymap = id === undefined ? {} : Object.fromEntries(Object.entries(keymap).filter(([key]) => key !== id));
+  writeSetting(KEYMAP_KEY, JSON.stringify(keymap));
+  applyAll();
 }
