@@ -1,5 +1,6 @@
 /**
- * The review of suggestions on the Label screen: the summary, the filters, the versions and the answers that take images out of the list.
+ * The review of suggestions on the Label screen: the summary, the filters, the versions, the Likely level chosen in
+ * Evaluate for the version on screen and the answers that take images out of the list.
  * @module components/label/label-review
  */
 
@@ -121,6 +122,7 @@ export async function refreshSummary(s) {
     s.reviewFilter.setCounts(s.review, s.loadedModel);
     paintLegend(s);
     checkVersion(s);
+    showChosenLevel(s);
     paintCurrent(s);
     s.learn.refresh();
     if (s.check) {
@@ -128,6 +130,30 @@ export async function refreshSummary(s) {
     }
   } catch (error) {
     /* the numbers on screen stay; the next write or focus asks again */
+  }
+}
+
+/**
+ * Show the Likely level chosen in Evaluate for the version whose suggestions are on screen (read once per version).
+ * @param {Object} s - the state of the editor.
+ */
+export async function showChosenLevel(s) {
+  const model = s.loadedModel ?? null;
+  if (!s.likelyNote || model === s.likelyModel) {
+    return;
+  }
+  s.likelyModel = model;
+  if (model === null) {
+    s.likelyNote.show(null);
+    return;
+  }
+  try {
+    const card = await api(`${s.base}/models/${model}`, { quiet: true });
+    if (s.likelyModel === model) {
+      s.likelyNote.show(model, card.likely_choice ?? null);
+    }
+  } catch (error) {
+    s.likelyNote.show(null);  // the line is only a reminder: without the card it stays hidden
   }
 }
 

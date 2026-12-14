@@ -1,0 +1,240 @@
+/**
+ * The "Likely level" card of Evaluate (classification and anomaly): how many images kept to measure the version
+ * answers as Likely at each level and how many of those are right, from the answers it kept (no model runs). The
+ * chart has the interval as a band and a marker for the level now, with a table of the same numbers. "I want 95%
+ * right" gives the level that surely reaches it (the low end of its interval does) or says it is not reachable with
+ * the images kept to measure. "Use this level for the next round" keeps that level as a setting of the version, shown
+ * in Train and Label review: it creates nothing by itself and never makes a version current. Below the floor the card
+ * says "Not enough data" and draws no curve.
+ * @module components/evaluate-likely
+ */
+
+import { api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { measureStatus } from "../shell/measure.js";
+import { showToast } from "../shell/toast.js";
+import { ANOMALY } from "../shell/types.js";
+import { drawLikelyChart } from "./likely-chart.js";
+import { choiceText, coverText, rightText, targetPercent } from "./likely-choice.js";
+import { reserveLink } from "./reserve-link.js";
+
+/** The share asked for at first, and the range the field takes, in percent. */
+export const TARGET_DEFAULT = 95;
+const TARGET_MIN = 50;
+const TARGET_MAX = 99.9;
+
+/** The reasons a curve cannot be drawn, each with its sentence. */
+const REASONS = { answers_not_kept: "ui.likely.unavailable.answers", type: "ui.likely.unavailable.type", not_enough_data: "ui.likely.unavailable.short", level: "ui.likely.unavailable.level" };
+
+/**
+ * Read the share typed in the target field.
+ * @param {string} typed - what the field holds, in percent.
+ * @returns {number|null} the share from 0.5 to 0.999, or null when it is not a number in that range.
+ */
+export function readTarget(typed) {
+  const value = Number(String(typed).replace(",", "."));
+  return String(typed).trim() !== "" && Number.isFinite(value) && value >= TARGET_MIN && value <= TARGET_MAX ? Math.round(value * 10) / 1000 : null;
+}
+
+/**
+ * Say why the curve could not be drawn.
+ * @param {Object} error - the error of the call.
+ * @returns {string} the sentence.
+ */
+export function likelyErrorText(error) {
+  if (error?.code === "coverage_not_available") {
+    return t(REASONS[error.params?.reason] ?? REASONS.type);
+  }
+  return errorText(error);
+}
+
+/**
+ * Write what the level now gives.
+ * @param {Object} found - the coverage answer.
+ * @param {string} type - the annotation type.
+ * @returns {string} the sentence.
+ */
+export function nowText(found, type) {
+  const now = found.current;
+  if (!now || now.n === 0) {
+    return t(type === ANOMALY ? "ui.likely.now_none_anomaly" : "ui.likely.now_none");
+  }
+  if (!now.enough || !now.accuracy) {
+    return t("ui.likely.now_short", { cover: coverText(now, found.n) });
+  }
+  return t(type === ANOMALY ? "ui.likely.now_anomaly" : "ui.likely.now", { cover: coverText(now, found.n), right: rightText(now.accuracy) });
+}
+
+/**
+ * Write the answer of the target field.
+ * @param {Object} found - the coverage answer with `target`.
+ * @returns {string} the sentence.
+ */
+export function targetText(found) {
+  const asked = found.target;
+  if (!asked?.reachable) {
+    return t("ui.likely.unreachable", { target: targetPercent(asked?.target ?? 0) });
+  }
+  return t("ui.likely.reached", { cover: coverText(asked.level, found.n), right: rightText(asked.level.accuracy) });
+}
+
+/**
+ * Draw "Not enough data" with its floor, and no curve.
+ * @param {Object} found - the coverage answer with status `not_enough_data`.
+ * @param {string} type - the annotation type (the anomaly type has a floor per side).
+ * @returns {Array<HTMLElement>} the note and the link that keeps more images to measure.
+ */
+function drawShort(found, type) {
+  const floor = t(type === ANOMALY ? "ui.likely.floor_side" : "ui.likely.floor_class", { floor: found.floor });
+  return [el("p", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t("ui.likely.not_enough") })), el("p", { class: "muted" }, floor, " ", reserveLink())];
+}
+
+/**
+ * Draw the line of the level kept for the next round, with the way back to the version's own level.
+ * @param {Object} s - the state of the card.
+ * @returns {HTMLElement|null} the line, or null without a choice.
+ */
+function drawChosen(s) {
+  const choice = s.card?.likely_choice;
+  if (!choice) {
+    return null;
+  }
+  const back = el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.likely.forget"), onclick: () => forget(s) });
+  return el("div", { class: "likely-chosen", role: "note" }, el("p", { text: choiceText(s.card.number, choice, s.type) }), back);
+}
+
+/**
+ * Draw the target field, its answer and the button that keeps the level.
+ * @param {Object} s - the state of the card.
+ * @param {Object} found - the coverage answer with `target`.
+ * @returns {HTMLElement} the block.
+ */
+function drawTarget(s, found) {
+  const input = el("input", { class: "input likely-target-input", id: "likely-target", type: "number", inputmode: "decimal", min: String(TARGET_MIN), max: String(TARGET_MAX), step: "1", value: String(s.target), "aria-describedby": "likely-target-answer likely-target-error" });
+  const error = el("p", { class: "field-error", id: "likely-target-error", role: "alert" });
+  input.addEventListener("change", () => {
+    const share = readTarget(input.value);
+    error.textContent = share === null ? t("ui.likely.target_invalid", { min: TARGET_MIN, max: TARGET_MAX }) : "";
+    if (share !== null) {
+      s.target = Math.round(share * 1000) / 10;
+      load(s);
+    }
+  });
+  const reachable = found.target?.reachable === true;
+  const use = el("button", { type: "button", class: "btn btn-primary likely-use", disabled: !reachable, "aria-describedby": "likely-use-help", text: t("ui.likely.use"), onclick: () => choose(s, found) });
+  const field = el("div", { class: "field likely-field" }, el("label", { class: "field-label", for: "likely-target", text: t("ui.likely.target_label") }), el("div", { class: "likely-target-row" }, el("span", { "aria-hidden": "true", text: t("ui.likely.target_before") }), input, el("span", { "aria-hidden": "true", text: t("ui.likely.target_after") })), error);
+  const answer = el("p", { id: "likely-target-answer", class: reachable ? "" : "muted", role: "status", text: targetText(found) });
+  return el("div", { class: "likely-target" }, field, answer, el("div", { class: "likely-actions" }, use, el("p", { class: "muted field-help", id: "likely-use-help", text: t("ui.likely.use_help", { model: s.card.number }) })));
+}
+
+/**
+ * Draw the card for a coverage answer.
+ * @param {Object} s - the state of the card.
+ * @param {Object} found - `GET .../coverage`.
+ * @returns {Array<HTMLElement>} what goes in the body.
+ */
+export function drawLikely(s, found) {
+  if (found.status === "not_enough_data") {
+    return drawShort(found, s.type);
+  }
+  if (found.status !== "measured") {
+    return [el("p", { class: "muted", text: t("ui.likely.none") })];
+  }
+  const measured = el("p", { class: "muted", text: t("ui.likely.measured", { count: found.n, shown: found.n }) });
+  return [el("p", { class: "likely-now-line", text: nowText(found, s.type) }), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
+}
+
+/**
+ * Read and draw the curve of the version and target chosen; an answer is kept, so going back is instant.
+ * @param {Object} s - the state of the card.
+ */
+async function load(s) {
+  if (!s.card) {
+    return;
+  }
+  if (measureStatus(s.card.measure ?? { status: "none" }) === "none") {
+    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.likely.not_measured") }));
+    return;
+  }
+  const key = `${s.card.number}:${s.target}`;
+  const token = ++s.token;
+  if (!s.cache.has(key)) {
+    s.body.setAttribute("aria-busy", "true");
+  }
+  try {
+    const found = s.cache.get(key) ?? await api(`${s.base}/models/${s.card.number}/coverage?target=${s.target / 100}`, { quiet: true });
+    s.cache.set(key, found);
+    if (token === s.token) {
+      const focused = document.activeElement?.id;
+      s.body.replaceChildren(...drawLikely(s, found));
+      if (focused === "likely-target") {
+        s.body.querySelector("#likely-target")?.focus();  // the field keeps the focus while the answer changes
+      }
+    }
+  } catch (error) {
+    if (token === s.token) {
+      s.body.replaceChildren(el("p", { class: "notice-inline", role: "status", text: likelyErrorText(error) }));
+    }
+  } finally {
+    if (token === s.token) {
+      s.body.removeAttribute("aria-busy");
+    }
+  }
+}
+
+/**
+ * Keep the level that reaches the target for the next round (nothing else happens).
+ * @param {Object} s - the state of the card.
+ * @param {Object} found - the coverage answer with a reachable target.
+ */
+async function choose(s, found) {
+  try {
+    const answer = await api(`${s.base}/models/${s.card.number}/likely-level`, { method: "PUT", quiet: true, body: { level: found.target.level.level, target: found.target.target } });
+    s.card.likely_choice = answer.likely_choice;
+    showToast(t("ui.likely.kept", { model: s.card.number }), { kind: "success" });
+    load(s);
+  } catch (error) {
+    showToast(likelyErrorText(error), { kind: "error" });
+  }
+}
+
+/**
+ * Forget the level kept: the version goes back to its own.
+ * @param {Object} s - the state of the card.
+ */
+async function forget(s) {
+  try {
+    await api(`${s.base}/models/${s.card.number}/likely-level`, { method: "DELETE", quiet: true });
+    delete s.card.likely_choice;
+    showToast(t("ui.likely.forgotten", { model: s.card.number }), { kind: "success" });
+    load(s);
+  } catch (error) {
+    showToast(errorText(error), { kind: "error" });
+  }
+}
+
+/**
+ * Create the card; it draws nothing until `showLikely` names a version.
+ * @param {Object} project - the project with the annotation type worked on.
+ * @param {string} base - the address of the type in the API.
+ * @returns {Object} the state: `element` is the section.
+ */
+export function createLikely(project, base) {
+  const s = { type: project.type, base, card: null, target: TARGET_DEFAULT, cache: new Map(), token: 0 };
+  s.body = el("div", { class: "likely-body", "aria-live": "polite" });
+  const intro = t(project.type === ANOMALY ? "ui.likely.intro_anomaly" : "ui.likely.intro");
+  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-likely-title", text: t("ui.likely.title") }), el("p", { class: "muted", text: intro })));
+  s.element = el("section", { class: "models-section evaluate-likely", "aria-labelledby": "evaluate-likely-title" }, head, s.body);
+  return s;
+}
+
+/**
+ * Show the card of a version.
+ * @param {Object} s - the state of the card.
+ * @param {Object} card - the version card.
+ */
+export function showLikely(s, card) {
+  s.card = card;
+  load(s);
+}

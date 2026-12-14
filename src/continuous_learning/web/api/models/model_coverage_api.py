@@ -1,19 +1,66 @@
-"""The coverage of the Likely level of a version: how many answers are Likely and how many are right."""
+"""The coverage of the Likely level of a version, and the level a person chose on it for the next round.
+
+The coverage says how many answers are Likely and how many of them are right at each level.
+"""
 
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
 
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.learn import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.measure.coverage_read import version_coverage
+from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
+from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
+
+
+class LikelyIn(BaseModel):
+    """The Likely level chosen on the coverage curve."""
+
+    level: float = Field(description="a level of the curve with enough answers")
+    target: float | None = Field(default=None, gt=0, le=1, description="the share of right answers asked for")
+
+
+def coverage_of(
+    images: Images, labels: Labels, project_id: str, annotation_type: str, number: int, target: float | None
+) -> dict[str, Any]:
+    """Draw the coverage of a version from what it kept.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: ``classification`` or ``anomaly``.
+        number: the version.
+        target: the share of right answers wanted, or None.
+
+    Returns:
+        ``coverage_read.version_coverage``.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    found = load_groups(project_dir)
+    near = {} if found is None else found.by_image
+    entries = open_entries(labels, project_id, annotation_type)
+    parts: dict[str, str] = {}
+    normal = ""
+    if annotation_type == ANOMALY:
+        normal = normal_class(project, annotation_type)
+        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
+        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
+        parts = part_groups(ids, folders, near, parts_were_used(project_dir, annotation_type, [number]))
+    return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)
 
 
 @router.get(TYPE_PATH + "/models/{number}/coverage")
@@ -42,17 +89,52 @@ def model_coverage(
         lowest level that surely reaches it (``reachable`` false when none does); 404 ``model_not_found``;
         409 ``coverage_not_available``.
     """
-    project = images.projects.get(project_id)
-    require_type(project, annotation_type)
+    return coverage_of(images, labels, project_id, annotation_type, number, target)
+
+
+@router.put(TYPE_PATH + "/models/{number}/likely-level")
+def choose_likely_level(
+    project_id: str, annotation_type: str, number: int, body: LikelyIn, images: ImagesDep, labels: LabelsDep
+) -> dict[str, Any]:
+    """Keep a level of the coverage curve as the Likely level of the version for the next round.
+
+    It creates nothing by itself: no job, no version, no suggestion, and no version becomes current.
+
+    Args:
+        project_id: the project.
+        annotation_type: ``classification`` or ``anomaly``.
+        number: the version.
+        body: the level and the target it answered.
+        images: the image store.
+        labels: the label store.
+
+    Returns:
+        ``{model, likely_choice}`` (``likely_choice.make_choice``); 404 ``model_not_found``; 409
+        ``coverage_not_available`` (``reason`` ``not_enough_data`` or ``level`` when it is not a level of the
+        curve with enough answers).
+    """
+    found = coverage_of(images, labels, project_id, annotation_type, number, body.target)
+    choice = make_choice(found, choice_row(found, body.level, number), body.target)
+    write_choice(images.projects.path_of(project_id), number, choice)
+    return {"model": number, "likely_choice": choice}
+
+
+@router.delete(TYPE_PATH + "/models/{number}/likely-level")
+def forget_likely_level(
+    project_id: str, annotation_type: str, number: int, images: ImagesDep
+) -> dict[str, Any]:
+    """Forget the chosen Likely level: the version goes back to its own level.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        images: the image store.
+
+    Returns:
+        ``{model, cleared}``; 404 ``model_not_found``.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    found = load_groups(project_dir)
-    near = {} if found is None else found.by_image
-    entries = open_entries(labels, project_id, annotation_type)
-    parts: dict[str, str] = {}
-    normal = ""
-    if annotation_type == ANOMALY:
-        normal = normal_class(project, annotation_type)
-        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
-        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
-        parts = part_groups(ids, folders, near, parts_were_used(project_dir, annotation_type, [number]))
-    return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)
+    version_card(project_dir, annotation_type, number)
+    return {"model": number, "cleared": clear_choice(project_dir, number)}
