@@ -16,6 +16,8 @@ A project archive is one ``.zip``::
                 "snapshots": 0, "versions": 2, "runs": 3},
      "content": {"images": false, "weights": false},
      "skipped": {"cache": 1, "weights": 2},
+     "weights": [{"version": 2, "family": "det-...", "files": ["weights/model.pt"],
+                  "licences": ["Apache-2.0"], "research_only": false}],
      "files": [{"path": "project/project.json", "sha256": "...", "bytes": 488}, ...]}
 
 - ``format_version`` is the version of this layout; a reader refuses a newer one and changes nothing.
@@ -24,6 +26,8 @@ A project archive is one ``.zip``::
 - ``files`` lists every other file of the archive with its SHA-256, so a damaged or edited archive is found
   before anything is written.
 - ``skipped`` counts the files of the project folder left out, by reason (caches are rebuilt by the app).
+- ``weights`` lists, for each version whose model is in the archive, its files and their licences.
+- The images, when chosen, are ``images/<image id><ext>`` and their masks ``images/masks/<mask id><ext>``.
 """
 
 import hashlib
@@ -86,6 +90,7 @@ class Manifest:
         content: what the archive carries besides the labels (``images``, ``weights``).
         files: the files written so far.
         skipped: the files of the project left out, by reason.
+        weights: per version whose model is in the archive, its family, files and licences.
     """
 
     project: JsonObject
@@ -93,13 +98,15 @@ class Manifest:
     content: dict[str, bool] = field(default_factory=dict)
     files: list[ArchiveEntry] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
+    weights: list[JsonObject] = field(default_factory=list)
 
     def skip(self, reason: str, count: int = 1) -> None:
         """Count files left out.
 
         Args:
             reason: why (``cache``, ``log``, ``unfinished``, ``embeddings``, ``weights``, ``unknown``,
-                ``damaged`` for a JSON file that cannot be read).
+                ``damaged`` for a JSON file that cannot be read,
+                ``image_missing`` for an original or mask the image store does not hold).
             count: how many.
         """
         if count:
@@ -123,6 +130,7 @@ class Manifest:
             "counts": {key: int(self.counts.get(key, 0)) for key in COUNT_KEYS},
             "content": dict(self.content),
             "skipped": dict(sorted(self.skipped.items())),
+            "weights": [dict(item) for item in self.weights],
             "files": [entry.to_json() for entry in self.files],
         }
 

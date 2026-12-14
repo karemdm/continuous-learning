@@ -8,10 +8,12 @@ from continuous_learning.core.errors_archive import ArchiveExists
 from continuous_learning.data.archive import scrub
 from continuous_learning.data.archive.contents import DATA, Planned
 from continuous_learning.data.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
+from continuous_learning.data.archive.media import IMAGE_MISSING
 from continuous_learning.data.archive.scrub import user_names
 from continuous_learning.data.archive.writer import (
     PART_SUFFIX,
     Counter,
+    ExportOptions,
     file_bytes,
     never_cancelled,
     no_progress,
@@ -84,6 +86,8 @@ def test_the_manifest_lists_every_file_with_its_hash(kit, tmp_path):
     assert all(ArchiveEntry.of(name, data).to_json() == listed[name] for name, data in files.items())
     assert manifest["counts"] == report.counts | {"snapshots": 0}
     assert manifest["skipped"]["weights"] == 1  # head.npz of m1
+    assert manifest["weights"] == []
+    assert not any(name.startswith("images/") for name in files)
     assert "project/models/m1/head.npz" not in files
     assert "project/labels.index.json" not in files
     assert report.files == len(files) and report.size == (tmp_path / "flowers.zip").stat().st_size
@@ -119,7 +123,8 @@ def test_an_existing_file_is_never_overwritten(kit, tmp_path):
 def test_a_cancel_leaves_nothing(kit, tmp_path):
     seen = []
     progress = lambda done, total: seen.append(done)  # noqa: E731
-    assert write_archive(kit.projects, kit.pid, tmp_path / "a.zip", progress, lambda: len(seen) >= 3) is None
+    found = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", None, progress, lambda: len(seen) >= 3)
+    assert found is None
     assert seen == [1, 2, 3]
     assert not (tmp_path / "a.zip").exists()
     assert not (tmp_path / ("a.zip" + PART_SUFFIX)).exists()
@@ -150,3 +155,37 @@ def test_helpers(tmp_path):
     lines = tmp_path / "a.jsonl"
     lines.write_bytes(b'{"p": "/home/x/y.png"}\n')
     assert file_bytes(scrub.Scrubber(users=()), Planned("a.jsonl", lines, DATA)) == b'{"p": "y.png"}\n'
+
+
+def test_images_and_weights_go_in_when_asked_with_their_licences(kit, tmp_path):
+    report = write_archive(
+        kit.projects, kit.pid, tmp_path / "all.zip", ExportOptions(images=True, weights=True)
+    )
+    files = archived(tmp_path / "all.zip")
+    manifest = json.loads(files[MANIFEST_NAME])
+    assert manifest["content"] == {"images": True, "weights": True}
+    records = kit.images.load(kit.pid)
+    for image_id, record in records.items():
+        stored = kit.images.original_path(image_id, record.extension)
+        assert files[f"images/{image_id}{record.extension}"] == stored.read_bytes()
+    head = kit.project_dir / "models" / "m1" / "head.npz"
+    assert files["project/models/m1/head.npz"] == head.read_bytes()
+    (entry,) = manifest["weights"]
+    assert entry["version"] == 1 and entry["files"] == ["head.npz"] and entry["family"] == "cls-memory-dinov2"
+    assert entry["licences"] and isinstance(entry["research_only"], bool)
+    assert "weights" not in manifest["skipped"] and report.skipped.get(IMAGE_MISSING) is None
+    listed = {item["path"]: item for item in manifest["files"]}
+    assert all(
+        ArchiveEntry.of(name, data).to_json() == listed[name]
+        for name, data in files.items()
+        if name in listed
+    )
+    assert not any("embeddings" in name or name.endswith(".npy") for name in files)
+
+
+def test_an_image_the_store_lost_is_counted_and_the_export_goes_on(kit, tmp_path):
+    image_id, record = next(iter(kit.images.load(kit.pid).items()))
+    kit.images.original_path(image_id, record.extension).unlink()
+    report = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    assert report.skipped[IMAGE_MISSING] == 1
+    assert f"images/{image_id}{record.extension}" not in archived(tmp_path / "a.zip")
