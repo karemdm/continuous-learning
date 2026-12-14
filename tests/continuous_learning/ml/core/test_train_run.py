@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.protocol import Message
-from continuous_learning.ml.core.train_run import TrainRun, start_log
+from continuous_learning.ml.core.train_run import TrainRun, lines_by_image, load_groups_by_image, start_log
 from continuous_learning.ml.versions.versions import run_path
 
 
@@ -59,3 +59,12 @@ def test_a_training_that_resumes_keeps_its_number_and_replaces_the_epochs_it_log
     assert json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))["history"] == [
         {"epoch": 1, "loss": 0.9}
     ]
+
+
+def test_the_groups_of_a_project_are_empty_until_it_has_looked_for_near_duplicates(tmp_path):
+    assert load_groups_by_image(tmp_path) == {}
+
+
+def test_the_support_lines_are_indexed_by_the_text_of_their_image_id():
+    lines = [{"image_id": 1, "x": "a"}, {"image_id": "2", "x": "b"}]
+    assert lines_by_image(lines) == {"1": lines[0], "2": lines[1]}

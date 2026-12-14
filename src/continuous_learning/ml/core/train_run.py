@@ -10,7 +10,7 @@ and names the type of its choice and of its support.
 """
 
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -20,6 +20,7 @@ from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.protocol import EPOCH, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split
@@ -56,6 +57,31 @@ class ChoiceLike(Protocol):
     def params(self) -> Mapping[str, Any]:
         """The parameters."""
         ...
+
+
+def load_groups_by_image(project_dir: Path) -> dict[str, str]:
+    """Read the near-duplicate group of each image of a project.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The group of each image; empty when the project has not looked for near-duplicates.
+    """
+    found = load_groups(project_dir)
+    return {} if found is None else found.by_image
+
+
+def lines_by_image(lines: Iterable[JsonObject]) -> dict[str, JsonObject]:
+    """Index the support lines of a training by their image.
+
+    Args:
+        lines: the support lines, each with an ``image_id``.
+
+    Returns:
+        The line of each image, by the text of its id.
+    """
+    return {str(line["image_id"]): line for line in lines}
 
 
 def later_or_same(logged: object, epoch: object) -> bool:

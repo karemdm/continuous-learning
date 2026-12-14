@@ -66,12 +66,11 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import TRAIN, start_log
+from continuous_learning.ml.core.train_run import TRAIN, lines_by_image, load_groups_by_image, start_log
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -207,9 +206,8 @@ def read_examples(run: DetectRun) -> None:
         NotEnoughExamples: if no class has enough boxes.
     """
     run.support = box_support(run.labels, run.project_id, run.annotation_type, run.choice.family)
-    run.by_image = {str(line["image_id"]): line for line in run.support.lines}
-    found_groups = load_groups(run.project_dir)
-    run.groups = {} if found_groups is None else found_groups.by_image
+    run.by_image = lines_by_image(run.support.lines)
+    run.groups = load_groups_by_image(run.project_dir)
     run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
     params = run.choice.params
     run.split = split_support(
