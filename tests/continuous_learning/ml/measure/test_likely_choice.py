@@ -45,3 +45,10 @@ def test_a_choice_is_written_read_with_the_card_and_cleared(tmp_path):
     lc.write_choice(tmp_path, number, choice)
     assert read_card(tmp_path, number)["likely_choice"] == choice
     assert lc.clear_choice(tmp_path, number) and "likely_choice" not in read_card(tmp_path, number)
+
+
+def test_a_choice_is_kept_as_a_target_share_right():
+    row = {"accuracy": {"value": 0.97, "low": 0.9178, "high": 0.99}}
+    assert lc.target_of(row, 0.95) == 0.95 and lc.target_of(row, None) == 0.917
+    found = drawn()
+    assert lc.make_choice(found, found["curve"][1], None)["target"] <= found["curve"][1]["accuracy"]["low"]

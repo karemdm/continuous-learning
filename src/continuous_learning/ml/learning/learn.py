@@ -12,6 +12,9 @@ fitted in the server) and does:
 2. **Support.** The examples are the labels a person made, corrected or confirmed (``Labels.support``): never
    a reference label, never a guess of a model.
 3. **Head.** ``head_fit.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
+   When a person chose a Likely level in Evaluate, its target share right becomes the level of this version on
+   its own images kept to measure (``ml/measure/likely_target.py``); without a level that reaches it, the
+   version keeps its own.
 4. **Measure.** The answers for the reference images (the ones no person has labelled) are compared with the
    reference classes: accuracy, macro-F1 and recall per class with a seeded group-bootstrap interval, or
    "not enough data" below the floor (``ml/measure/measure.py``). A reference image in the near-duplicate
@@ -77,6 +80,7 @@ from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_result
 from continuous_learning.ml.learning.state import learn_state
+from continuous_learning.ml.measure.likely_target import classification_level
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
     check_ids,
@@ -424,10 +428,11 @@ def predict_unlabelled(run: LearnRun) -> None:
 
 
 def measure_head(run: LearnRun) -> bool:
-    """Measure the head on the images kept to measure.
+    """Sort the answers with the Likely level of the target chosen last, and measure the head on them.
 
     Args:
-        run: the state; it gets the groups and the measure.
+        run: the state; it gets the groups, the Likely level used (``ml/measure/likely_target.py``) and the
+            measure.
 
     Returns:
         False when the job was cancelled.
@@ -437,6 +442,10 @@ def measure_head(run: LearnRun) -> bool:
     stored = load_groups(run.project_dir)
     run.by_image = {} if stored is None else stored.by_image
     reference_total = sum(1 for entry in run.entries.values() if entry is not None and entry.in_evaluation)
+    found = (run.model, run.predictions, run.ids)
+    run.model, run.predictions, run.likely_level = classification_level(
+        run.project_dir, run.annotation_type, found, run.entries, run.by_image, run.support_ids
+    )
     run.measured = measure_model(
         run.model, run.predictions, run.ids, run.entries, run.by_image, reference_total, run.support_ids
     )

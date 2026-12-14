@@ -3,9 +3,10 @@
  * answers as Likely at each level and how many of those are right, from the answers it kept (no model runs). The
  * chart has the interval as a band and a marker for the level now, with a table of the same numbers. "I want 95%
  * right" gives the level that surely reaches it (the low end of its interval does) or says it is not reachable with
- * the images kept to measure. "Use this level for the next round" keeps that level as a setting of the version, shown
- * in Train and Label review: it creates nothing by itself and never makes a version current. Below the floor the card
- * says "Not enough data" and draws no curve.
+ * the images kept to measure. "Use this level for the next round" keeps that level as a target share right with the
+ * version, shown in Train and Label review: the next version sorts its suggestions with the level that reaches it, or
+ * keeps its own and says so here. It never makes a version current. Below the floor the card says "Not enough data"
+ * and draws no curve.
  * @module components/evaluate-likely
  */
 
@@ -16,7 +17,7 @@ import { measureStatus } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY } from "../shell/types.js";
 import { drawLikelyChart } from "./likely-chart.js";
-import { choiceText, coverText, rightText, targetPercent } from "./likely-choice.js";
+import { choiceText, coverText, rightText, targetPercent, usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The share asked for at first, and the range the field takes, in percent. */
@@ -105,6 +106,21 @@ function drawChosen(s) {
 }
 
 /**
+ * Draw the line of the level the version used when a target was chosen before it was made: the level that reaches
+ * it, or its own with the reason, said plainly.
+ * @param {Object} s - the state of the card.
+ * @returns {HTMLElement|null} the line, or null when the version was made without a target.
+ */
+function drawUsed(s) {
+  const used = s.card?.likely_level;
+  if (!used?.target) {
+    return null;
+  }
+  const own = used.source !== "target";
+  return el("p", { class: own ? "notice-inline likely-used" : "muted likely-used", role: "note", text: usedText(s.card.number, used, s.type) });
+}
+
+/**
  * Draw the target field, its answer and the button that keeps the level.
  * @param {Object} s - the state of the card.
  * @param {Object} found - the coverage answer with `target`.
@@ -136,13 +152,13 @@ function drawTarget(s, found) {
  */
 export function drawLikely(s, found) {
   if (found.status === "not_enough_data") {
-    return drawShort(found, s.type);
+    return [drawUsed(s), ...drawShort(found, s.type)].filter(Boolean);
   }
   if (found.status !== "measured") {
-    return [el("p", { class: "muted", text: t("ui.likely.none") })];
+    return [drawUsed(s), el("p", { class: "muted", text: t("ui.likely.none") })].filter(Boolean);
   }
   const measured = el("p", { class: "muted", text: t("ui.likely.measured", { count: found.n, shown: found.n }) });
-  return [el("p", { class: "likely-now-line", text: nowText(found, s.type) }), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
+  return [el("p", { class: "likely-now-line", text: nowText(found, s.type) }), drawUsed(s), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
 }
 
 /**

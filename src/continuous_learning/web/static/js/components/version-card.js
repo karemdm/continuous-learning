@@ -18,6 +18,7 @@ import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { createMenu } from "./menu.js";
 import { examplesList } from "./train-panel.js";
+import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 import { drawCurves } from "./run-chart.js";
 import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
@@ -241,6 +242,17 @@ function shownNote(card, suggesting) {
 }
 
 /**
+ * Say which Likely level a version used: the one of the target chosen on an earlier version, or its own (with the
+ * reason when a target could not be used).
+ * @param {Object} card - the version card.
+ * @returns {HTMLElement|null} the line, or null for a card made before the level was kept.
+ */
+export function likelyUsedNote(card) {
+  const text = usedText(card.number, card.likely_level, card.type);
+  return text ? el("p", { class: "muted likely-used", text }) : null;
+}
+
+/**
  * Draw the card of a version.
  * @param {Object} card - the card (`GET .../models/{n}`).
  * @param {Object} options - how to draw it.
@@ -300,7 +312,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const dataLink = card.support_missing !== null && actions.exportData ? el("button", { type: "button", class: "btn btn-link version-data-link", onclick: () => actions.exportData(card.number) }, icon("download"), el("span", { text: t("ui.versiondata.link") })) : null;
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), normalAboveLink(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h4", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h4", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
 }
 
 /**

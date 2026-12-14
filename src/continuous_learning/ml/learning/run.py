@@ -50,6 +50,7 @@ class LearnRun:
         targets: their embeddings.
         predictions: what the head answers for them.
         by_image: the near-duplicate group of each image.
+        likely_level: the Likely level used and where it comes from (``ml/measure/likely_target.py``).
         measured: the measure.
         number: the number of the version.
         guesses: the suggestion of each image.
@@ -84,6 +85,7 @@ class LearnRun:
     targets: np.ndarray = field(init=False)
     predictions: Predictions = field(init=False)
     by_image: dict[str, str] = field(init=False)
+    likely_level: JsonObject | None = field(init=False, default=None)
     measured: JsonObject = field(init=False)
     number: int = field(init=False)
     guesses: list[tuple[str, Any]] = field(init=False)
@@ -127,6 +129,7 @@ def learn_card(run: LearnRun) -> JsonObject:
             "views": extractor.views,
         },
         "head": run.model.describe(),
+        "likely_level": run.likely_level,
         "support": {"n": len(run.support_ids), "per_class": per_class, "fingerprint": run.support_fp},
         "suggested": {"n": run.shown, **{level: run.levels.get(level, 0) for level in LEVELS}},
         "rejections": run.rejections,

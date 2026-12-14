@@ -1,7 +1,8 @@
 /**
  * The Likely level a person chose in Evaluate ("Use this level for the next round"), as Train and Label review show
  * it: one quiet line that says how many images kept to measure the level answers as Likely and how many of those are
- * right, with the interval, and links to Evaluate where it is changed. The words of the shares are rounded down, and a
+ * right, with the interval, and links to Evaluate where it is changed. The choice is kept as a target share right; the
+ * next version turns it into its own level, and its card says which level it used (`usedText`). The words of the shares are rounded down, and a
  * share is never written without its count.
  * @module components/likely-choice
  */
@@ -77,15 +78,43 @@ export function choiceText(model, choice, type, short = false) {
   return t(key, words) + target;
 }
 
+/** The sentence of a version that kept its own level, by the reason the target was not used. */
+const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data: "ui.likely.used_short" };
+
 /**
- * Draw the line of a choice, or hide it.
- * @param {Object} note - `createLikelyNote`.
- * @param {number|null} model - the version the choice was made on; null hides the line.
- * @param {Object|null} [choice] - `likely_choice` of the card; none hides the line.
+ * Write the Likely level a version used: the one that reaches the target chosen on an earlier version, or its own
+ * with the reason the target could not be used.
+ * @param {number} model - the version.
+ * @param {Object|null|undefined} used - `likely_level` of its card.
+ * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
+ * @returns {string} the sentence, or "" for a version made before the level was kept.
  */
-export function showNote(note, model, choice = null) {
-  note.element.hidden = model === null || !choice;
-  note.text.textContent = note.element.hidden ? "" : choiceText(model, choice, note.type, note.short);
+export function usedText(model, used, type) {
+  if (!used) {
+    return "";
+  }
+  if (used.target === null || used.target === undefined) {
+    return t("ui.likely.used_own", { model });
+  }
+  const words = { model, from: used.from_model, target: targetPercent(used.target) };
+  if (used.source === "target" && used.accuracy) {
+    const key = type === "anomaly" ? "ui.likely.used_target_anomaly" : "ui.likely.used_target";
+    return t(key, { ...words, cover: coverText(used, used.measured), right: rightText(used.accuracy) });
+  }
+  return t(OWN_REASONS[used.reason] ?? OWN_REASONS.unreachable, words);
+}
+
+/**
+ * Draw the line of a choice and of the level the version used, or hide it.
+ * @param {Object} note - `createLikelyNote`.
+ * @param {number|null} model - the version; null hides the line.
+ * @param {Object|null} [choice] - `likely_choice` of the card.
+ * @param {Object|null} [used] - `likely_level` of the card, shown when it came from a target.
+ */
+export function showNote(note, model, choice = null, used = null) {
+  const parts = model === null ? [] : [used?.target ? usedText(model, used, note.type) : "", choice ? choiceText(model, choice, note.type, note.short) : ""].filter(Boolean);
+  note.element.hidden = parts.length === 0;
+  note.text.textContent = parts.join(" ");
 }
 
 /**
@@ -93,7 +122,7 @@ export function showNote(note, model, choice = null) {
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {boolean} [short] - the short sentence (Label review).
- * @returns {{element: HTMLElement, show: Function}} `show(model, choice)` draws it (`showNote`), `show(null)` hides it.
+ * @returns {{element: HTMLElement, show: Function}} `show(model, choice, used)` draws it (`showNote`), `show(null)` hides it.
  */
 export function createLikelyNote(projectId, type, short = false) {
   const text = el("span");

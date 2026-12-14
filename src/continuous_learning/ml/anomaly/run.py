@@ -60,7 +60,8 @@ class AnomalyRun:
         vectors: the global embedding of each image.
         scores: the score of each image nobody labelled or labelled with a defect.
         to_predict: the images to suggest for.
-        levels: the calibrated levels.
+        levels: the calibrated levels, with the Likely abnormal level used.
+        likely_level: the Likely level used and where it comes from (``ml/measure/likely_target.py``).
         threshold: the score threshold, or None.
         measured_ids: the images kept to measure that the worker scored.
         measured: the measure.
@@ -106,6 +107,7 @@ class AnomalyRun:
     scores: dict[str, float] = field(init=False)
     to_predict: list[str] = field(init=False)
     levels: Any = field(init=False)
+    likely_level: JsonObject | None = field(init=False, default=None)
     threshold: float | None = field(init=False)
     measured_ids: list[str] = field(init=False)
     measured: JsonObject = field(init=False)
@@ -161,6 +163,7 @@ def learn_card(run: AnomalyRun) -> JsonObject:
             "groups": len(set(run.groups.values())),
         },
         "levels": run.levels.to_json(),
+        "likely_level": run.likely_level,
         "normal_above_threshold": sorted(
             image_id
             for image_id, value in run.leave_one_out.items()

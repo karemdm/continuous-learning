@@ -101,6 +101,8 @@ from continuous_learning.ml.learning.learn import (
     WRITING,
 )
 from continuous_learning.ml.learning.state import IMAGES_UNIT, LearnState
+from continuous_learning.ml.measure.coverage_read import measured_entries
+from continuous_learning.ml.measure.likely_target import anomaly_level
 from continuous_learning.ml.versions.models import (
     check_ids,
     list_cards,
@@ -434,8 +436,12 @@ def score_images(run: AnomalyRun) -> bool:
 def calibrate_and_measure(run: AnomalyRun) -> None:
     """Choose the threshold and the levels and measure the images kept to measure.
 
+    The Likely abnormal level is the one of the target share right chosen last in Evaluate, on the images kept
+    to measure of this version, or its own without a level that reaches it (``ml/measure/likely_target.py``).
+
     Args:
-        run: the state; it gets the images to predict, the levels, the threshold and the measure.
+        run: the state; it gets the images to predict, the levels, the Likely level used, the threshold
+            and the measure.
     """
     announce(run.context, MEASURE)
     scores, entries = run.scores, run.entries
@@ -452,6 +458,10 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
     run.measured_ids = kept_ids(kept, run.todo, scores)
     folders = {i: run.records[i].group for i in run.measured_ids if i in run.records}
     parts = part_groups(run.measured_ids, folders, run.near, run.left_out == BY_PART)
+    measured = ({image_id: scores[image_id] for image_id in run.measured_ids}, measured_entries(kept))
+    run.levels, run.likely_level = anomaly_level(
+        run.project_dir, run.annotation_type, run.levels, measured, parts, run.normal
+    )
     run.measured = measure_kept(kept, run.measured_ids, scores, run.normal, parts, run.threshold)
     run.measured["similar_to_example"] = left_out
 
