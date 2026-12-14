@@ -164,3 +164,69 @@ def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(cl
     assert [row["group"] for row in by_batch["groups"]] == ["src"]
     by_size = client.get(base, params={"by": "size"})
     assert by_size.status_code == 409 and by_size.json()["params"]["reason"] == "size"
+
+
+def test_two_classifiers_are_compared_by_group_on_the_images_both_answered(client, tmp_path, colour_image):
+    pid, truth = classification_project(client, tmp_path, colour_image)
+    flipped = {}
+    for n, (image_id, (right, other, is_night)) in enumerate(sorted(truth.items())):
+        flipped[image_id] = {"class": other if is_night and n % 2 else right}
+    first = version(client, pid, flipped)
+    second = version(client, pid, {image_id: {"class": item[0]} for image_id, item in truth.items()})
+    base = f"/api/projects/{pid}{TYPE}/models/compare/groups"
+    result = client.get(base, params={"a": first, "b": second, "by": "tag"}).json()
+    assert result["a"] == first and result["b"] == second and result["metric"] == "macro_f1"
+    assert result["measured"] == 40 and result["floor"] == 10 and "sizes" not in result
+    night, untagged = result["groups"]
+    assert night["group"] == "Night" and night["change"] == "better" and night["b"]["value"] == 1.0
+    assert untagged["group"] is None and untagged["change"] == "no_clear_difference"
+    back = client.get(base, params={"a": second, "b": first, "by": "batch"}).json()
+    assert [(row["group"], row["change"]) for row in back["groups"]] == [
+        ("day", "no_clear_difference"),
+        ("night", "worse"),
+    ]
+    by_size = client.get(base, params={"a": first, "b": second, "by": "size"})
+    assert by_size.status_code == 409 and by_size.json()["params"]["reason"] == "size"
+    missing = client.get(base, params={"a": first, "b": 9, "by": "tag"})
+    assert missing.status_code == 404 and missing.json()["code"] == "model_not_found"
+    assert client.get(base, params={"a": first, "by": "tag"}).status_code == 422
+    alone = client.get(f"/api/projects/{pid}{TYPE}/models/{first}/groups", params={"by": "tag"})
+    assert alone.status_code == 200  # the route of one version is still reached
+
+
+def test_boxes_are_compared_by_object_size_on_the_images_both_answered(client, tmp_path, make_image):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    scratch = state.classes.add(pid, "Scratch", annotation_type="detection").id
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(12)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    small, large = [0.1, 0.1, 0.04, 0.04], [0.4, 0.4, 0.5, 0.5]
+    for image_id in state.images.load(pid):
+        inputs = [BoxInput(None, scratch, small), BoxInput(None, scratch, large)]
+        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+    ids = sorted(state.images.load(pid))
+    found = [{"class": scratch, "bbox": large, "score": 0.9}]
+    card = {"classes": [scratch]}
+    first = version(client, pid, {image_id: {"boxes": found} for image_id in ids}, "detection", card)
+    both = [*found, {"class": scratch, "bbox": small, "score": 0.9}]
+    second = version(client, pid, {image_id: {"boxes": both} for image_id in ids[1:]}, "detection", card)
+    params = {"a": first, "b": second, "by": "size"}
+    result = client.get(f"/api/projects/{pid}{BOXES}/models/compare/groups", params=params).json()
+    assert result["metric"] == "map50" and result["unit"] == "objects" and result["measured"] == 11
+    assert result["sizes"]["names"] == ["small", "medium", "large"]
+    small_row, medium_row, large_row = result["groups"]
+    assert small_row["n"] == 11 and small_row["change"] == "better"
+    assert small_row["a"]["value"] == 0.0 and small_row["b"]["value"] == 1.0
+    assert medium_row["status"] == "none" and large_row["change"] == "no_clear_difference"
+
+
+def test_regions_cannot_be_compared_by_group(client):
+    pid = client.post("/api/projects", json={"name": "Seg", "types": ["segmentation"]}).json()["id"]
+    pair = [version(client, pid, {}, "segmentation", {"output": "region_probs"}) for _ in range(2)]
+    refused = client.get(
+        f"/api/projects/{pid}/types/segmentation/models/compare/groups",
+        params={"a": pair[0], "b": pair[1], "by": "tag"},
+    )
+    assert refused.status_code == 409 and refused.json()["params"]["reason"] == "output"

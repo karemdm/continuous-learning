@@ -208,3 +208,28 @@ def test_the_wrong_images_of_a_group_of_objects_follow_its_sizes_and_the_thresho
     assert bg.object_wrong(classes, ids, 0.1, bg.ObjectPart(every, (2,))) == ["i99"]
     first_two = np.array([True, True, False, False, False])
     assert bg.object_wrong(classes, ids, 0.5, bg.ObjectPart(first_two)) == ["i00", "i01"]
+
+
+def test_the_change_of_a_group_follows_the_rule_of_much_worse():
+    low = bg.Measured(20, 20, MEASURED, {"value": 0.4, "low": 0.3, "high": 0.5})
+    high = bg.Measured(20, 20, MEASURED, {"value": 0.9, "low": 0.8, "high": 1.0})
+    near = bg.Measured(20, 20, MEASURED, {"value": 0.6, "low": 0.45, "high": 0.7})
+    assert bg.change_of(low, high) == "better" and bg.change_of(high, low) == "worse"
+    assert bg.change_of(low, near) == "no_clear_difference"
+
+
+def test_two_versions_are_compared_group_by_group():
+    parts = [("x", 0, None), ("y", 1, None), ("z", 2, None)]
+    found = {
+        0: bg.Measured(20, 20, MEASURED, {"value": 0.4, "low": 0.3, "high": 0.5}),
+        1: bg.Measured(4, 4, NOT_ENOUGH_DATA),
+        2: bg.Measured(20, 20, MEASURED, {"value": 0.9, "low": 0.8, "high": 1.0}),
+    }
+    better = {**found, 0: found[2]}
+    rows = bg.compare_rows(parts, found.get, better.get)
+    assert [(row["group"], row["status"], row["change"]) for row in rows] == [
+        ("x", MEASURED, "better"),
+        ("y", NOT_ENOUGH_DATA, None),
+        ("z", MEASURED, "no_clear_difference"),
+    ]
+    assert rows[0]["a"]["value"] == 0.4 and rows[0]["b"]["value"] == 0.9 and "a" not in rows[1]

@@ -18,6 +18,7 @@ import { icon } from "../shell/icons.js";
 import { classesBelowFloor, differenceScale, measureStatus, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createCompareGroups, hideCompareGroups, showCompareGroups } from "./compare-groups.js";
 import { reserveLink } from "./reserve-link.js";
 import { versionName } from "./version-card.js";
 import { tile } from "./run-detail.js";
@@ -386,7 +387,8 @@ function createState(ctx) {
   const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair(s) }, icon("redo"));
   s.result = el("div", { class: "compare-out" });
   s.intro = el("p", { class: "muted" });
-  s.element = el("section", { class: "models-section compare-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(s, event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), s.intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), s.selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), s.selectB)), s.result);
+  s.groups = createCompareGroups(ctx.project, ctx.base);
+  s.element = el("section", { class: "models-section compare-section", "aria-labelledby": "compare-title", onkeydown: (event) => onKey(s, event) }, el("h2", { id: "compare-title", text: t("ui.models.compare.title") }), s.intro, el("div", { class: "compare-pick" }, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-a", text: t("ui.models.compare.against") }), s.selectA), swap, el("div", { class: "field" }, el("label", { class: "field-label", for: "compare-b", text: t("ui.models.compare.judged") }), s.selectB)), s.result, s.groups.element);
   return s;
 }
 
@@ -540,6 +542,7 @@ async function change(s) {
   s.asked = key;
   const mine = ++s.token;
   s.following?.abort();
+  hideCompareGroups(s.groups);
   if (a === b || Number.isNaN(a) || Number.isNaN(b)) {
     s.result.replaceChildren(el("p", { class: "muted", text: t("ui.models.compare.same") }));
     return;
@@ -569,6 +572,7 @@ async function compare(s, mine) {
     }
     if (mine === s.token && answer && !answer.job) {
       s.result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
+      showCompareGroups(s.groups, s.a, s.b, s.asked);
     }
   } catch (error) {
     if (mine === s.token) {

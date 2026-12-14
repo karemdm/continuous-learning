@@ -1347,7 +1347,8 @@ the parameters used, with the value used next to the one asked when the training
 bootstrap on the images kept to measure both answered: *better*, *no clear difference*, *worse* or *not enough data*, each with
 its badge (icon and word), one sentence on what it means, the difference of the macro-F1 (B minus A) with its 95%
 interval, the macro-F1 and accuracy of both sides, the number of images and of near-duplicate groups, and the images per
-class behind it. A class below the floor is marked. The verdict never makes a version current.
+class behind it. A class below the floor is marked. The verdict never makes a version current. **Compare by group**
+follows (section 4.5).
 
 - Memory is live (instant, no click). The button **Learn and suggest** is a job that materialises suggestions
   on every image. "Suggest next 20" proposes what to label next (k-means centroids on a cold start, then margin +
@@ -1513,6 +1514,15 @@ defect image at or under the threshold or a Normal image above it for anomaly. B
 in both groups and the images without a tag are one more group, **No tag**. When no group is much worse it says so;
 when no group reaches the floor it says so with **Reserve some**. A version of regions, or one that kept no answers,
 says why it cannot be split.
+**Compare by group** (in Models > Versions, under the verdict of Compare, every type but regions): the same groupings
+and selector for the pair, measured on the images kept to measure that both versions answered (scored, for anomaly),
+from what each kept. "Macro-F1 on N images both versions answered." comes first, then the cut-offs by size. The table
+has the group, its images and objects as in Evaluate, A and B by name (m2, m3) with their intervals, and a note: a
+green up triangle and **Better in m3**, a red down triangle and **Worse in m3** when the two intervals do not overlap, a
+dash and **No clear difference** when they do, or "Not enough data" below the floor. On a phone the note sits under
+the name and each interval under its value. When no group changed clearly it says so. It is hidden while the pair
+cannot be compared (the same version twice, or a version without a measure), and a pair where a version kept no
+answers, or of regions, says why.
 
 The share of Likely answers that are right is a count with its share rounded down ("58 of them (100%) are right"). The page
 ends with one **Next step**, by a fixed rule: a version without numbers asks for more images kept to measure (Open Data);
@@ -1625,7 +1635,8 @@ some]"). Review: a summary in the header. Evaluate (top to bottom):
    images with the reference visible). Cards on phones.
    **By group** follows with the same columns per tag, import batch or object size, "Not enough data" below the
    floor, **Much worse** when the intervals do not overlap and **Show the errors** for that group (opens Data on its
-   wrong images kept to measure).
+   wrong images kept to measure). Compare in Models has the same groups for two versions: **Better in**, **Worse
+   in** or **No clear difference** per group, on the images both answered.
 4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
    marker shape (family colours never reuse the class palette), with a table alternative.
 5. **Comparison of families** on the same teaching set and the same reference set: one row per family and size with

@@ -5,12 +5,55 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.measure.by_group_compare import compare_groups
 from continuous_learning.ml.measure.by_group_read import group_metrics
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TagsDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
+
+
+@router.get(TYPE_PATH + "/models/compare/groups")
+def model_compare_groups(
+    project_id: str,
+    annotation_type: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    tags: TagsDep,
+    a: Annotated[int, Query()],
+    b: Annotated[int, Query()],
+    by: Annotated[Literal["tag", "batch", "size"], Query()],
+) -> dict[str, Any]:
+    """Compare two versions by group on the images kept to measure both answered (no model runs).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+        labels: the label store.
+        tags: the tags of the images.
+        a: the version compared against.
+        b: the version judged.
+        by: ``tag``, ``batch`` (the folder of the import) or ``size`` (of the objects, boxes and masks only).
+
+    Returns:
+        ``ml/measure/by_group_compare.compare_groups``: per group ``n``, ``images``, ``status`` and, when both
+        versions have a number, ``a`` and ``b`` (the metric with its interval) and ``change`` (``better``,
+        ``worse`` or ``no_clear_difference``); 404 ``model_not_found``; 409 ``groups_not_available``.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    found = load_groups(images.projects.path_of(project_id))
+    return compare_groups(
+        labels,
+        images.load(project_id),
+        tags.of_images(project_id),
+        project_id,
+        annotation_type,
+        (a, b),
+        by,
+        {} if found is None else found.by_image,
+    )
 
 
 @router.get(TYPE_PATH + "/models/{number}/groups")

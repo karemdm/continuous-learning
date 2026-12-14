@@ -389,10 +389,25 @@
 .groups-worse { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-inline-start: 4px solid var(--danger); border-radius: var(--radius-md); background: var(--surface); }
 .groups-worse p { margin: 0; }
 .group-value { white-space: nowrap; }
+.group-better { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--ok); font-weight: var(--weight-medium); }
+.group-better-mark { inline-size: 0; block-size: 0; border-inline: 6px solid transparent; border-block-end: 9px solid currentColor; flex: none; }
+.group-same { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--muted); }
+.group-same-mark { inline-size: 10px; block-size: 2px; background: currentColor; flex: none; }
+.compare-groups { display: grid; gap: var(--space-3); margin-block-start: var(--space-5); padding-block-start: var(--space-4); border-block-start: 1px solid var(--border); }
+.compare-groups[hidden] { display: none; }
+.compare-groups h3 { margin: 0; }
 .group-note-under { display: none; }
 @media (max-width: 639px) {  /* a phone: the note goes under the name of the group, the numbers keep their width */
   .groups-table .group-note { display: none; }
   .group-note-under { display: block; margin-block-start: var(--space-1); font-weight: var(--weight-regular); }
+  .compare-groups .group-value { white-space: normal; }
+  .compare-groups .group-value > span { white-space: nowrap; }  /* two versions side by side: the interval goes under the value */
+  .compare-groups .groups-table :is(th, td) { padding-inline: var(--space-1_5); }
+  .compare-groups .group-value > span + span { font-size: var(--text-sm); color: var(--muted); }
+  .compare-groups .group-name { overflow-wrap: anywhere; }
+  .compare-groups .group-note-under { font-size: var(--text-sm); }
+  .compare-groups .group-note-under > span { display: inline; }
+  .compare-groups .group-note-under :is(.ring-dashed, [class$="-mark"]) { display: inline-block; margin-inline-end: var(--space-1_5); vertical-align: middle; }
 }
 .groups-worse-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .box-classes { display: grid; gap: var(--space-4); align-items: start; }
