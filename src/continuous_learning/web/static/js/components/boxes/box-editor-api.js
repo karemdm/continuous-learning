@@ -3,7 +3,7 @@
  * @module components/boxes/box-editor-api
  */
 
-import { clampBox, nextBoxId, resizeBox } from "./box-geometry.js";
+import { clampBox, cycleIndex, nextBoxId, resizeBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
 import { describe, render, showCorner, sizeText } from "./box-editor-view.js";
 
@@ -280,7 +280,7 @@ function walk(s, step) {
     return null;
   }
   const index = s.boxes.findIndex((box) => box.id === s.selectedId);
-  const next = index === -1 ? (step > 0 ? 0 : s.boxes.length - 1) : (index + step + s.boxes.length) % s.boxes.length;
+  const next = index === -1 ? (step > 0 ? 0 : s.boxes.length - 1) : cycleIndex(index, step, s.boxes.length);
   select(s, s.boxes[next].id);
   return s.boxes[next];
 }
