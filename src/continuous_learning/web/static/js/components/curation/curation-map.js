@@ -24,20 +24,21 @@ import { tipPlace, wireTools } from "./map-tools.js";
 const NARROW = "(max-width: 767px)";  // a phone: Select only
 const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
 const FILL_FROM = 1100;  // px of the window from which the map fills its height (side by side with the Regions)
-const FILL_MIN = 520;  // px, the lowest map that fills the height
-const FILL_RESERVE = 200;  // px of the window kept for the bar of the app, the tabs of Data and the toolbar
+const FILL_MIN = 480;  // px, the lowest map that fills the height
+const FILL_GAP = 16;  // px kept free under the map card, so its edge shows above the bottom of the window
 const SQUARE_MAX = 640;  // px, the highest map stacked under the checks (a tablet, a phone)
 
 /**
- * Give the height of the map: side by side (a window of 1100 px or more) it fills the window under its head,
- * never below 520 px; stacked it is a square of at most 640 px.
+ * Give the height of the map: side by side (a window of 1100 px or more) it fills the room the window has left
+ * under everything above it, never below 480 px; stacked it is a square of at most 640 px.
  * @param {number} width - the width of the map, in px.
  * @param {{width: number, height: number}} viewport - the size of the window, in px.
+ * @param {number} [around=0] - px of the page taken above the map (from the top of the page) and under it.
  * @returns {number} the height, in px.
  */
-export function mapHeight(width, viewport) {
+export function mapHeight(width, viewport, around = 0) {
   if (viewport.width >= FILL_FROM) {
-    return Math.max(FILL_MIN, viewport.height - FILL_RESERVE);
+    return Math.max(FILL_MIN, Math.floor(viewport.height - around));
   }
   return Math.min(width, SQUARE_MAX);
 }
@@ -65,7 +66,10 @@ export function createMapSection(options) {
   const m = createState(options);
   buildParts(m);
   wireTools(m, m.canvas, options.signal);
-  new ResizeObserver(() => resize(m)).observe(m.frame);
+  const observer = new ResizeObserver(() => resize(m));
+  observer.observe(m.frame);
+  observer.observe(document.body);  // what is above the map (the head, the checks) can grow after it is laid out
+  options.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
   window.addEventListener("resize", () => resize(m), { signal: options.signal });  // the height follows the window
   return { element: m.element, clusters: m.clusterList, m, load: () => load(m), repaint: () => repaint(m), select: (ids) => select(m, ids), clearDraft: () => clearDraft(m) };
 }
@@ -386,13 +390,26 @@ function clearDraft(m) {
 }
 
 /**
- * Fit the canvas to its frame.
+ * Give the px of the page above the frame of the map (from the top of the page, whatever the scroll) and under it
+ * (the rest of the map card and a gap), which the frame leaves to the window.
+ * @param {Object} m - the map state.
+ * @returns {number} the px.
+ */
+function roomAround(m) {
+  const frame = m.frame.getBoundingClientRect();
+  const card = m.element.getBoundingClientRect();
+  return frame.top + window.scrollY + (card.bottom - frame.bottom) + FILL_GAP;
+}
+
+/**
+ * Fit the canvas to its frame (nothing is drawn again when its size did not change).
  * @param {Object} m - the map state.
  */
 function resize(m) {
   const width = m.frame.clientWidth;
-  if (width > 0) {
-    m.size = { width, height: mapHeight(width, { width: window.innerWidth, height: window.innerHeight }) };
+  const height = width > 0 ? mapHeight(width, { width: window.innerWidth, height: window.innerHeight }, roomAround(m)) : 0;
+  if (width > 0 && (width !== m.size.width || height !== m.size.height || !m.canvas.style.blockSize)) {
+    m.size = { width, height };
     m.canvas.style.inlineSize = `${m.size.width}px`;
     m.canvas.style.blockSize = `${m.size.height}px`;
     if (m.data?.ready === true) {

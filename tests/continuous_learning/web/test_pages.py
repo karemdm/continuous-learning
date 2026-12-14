@@ -7310,11 +7310,28 @@ def test_the_model_line_of_data_and_label_changes_the_version_with_the_make_curr
 
 @needs_node
 def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_when_stacked():
-    # issue #1421 (layout): from 1100 px the map is the window less its head, never below 520 px
-    code = "[mapHeight(1200, {width: 1920, height: 1080}), mapHeight(700, {width: 1280, height: 600}), "
-    code += "mapHeight(500, {width: 900, height: 900}), mapHeight(900, {width: 1000, height: 1200})]"
+    # issue #1421 (layout): from 1100 px the map is the window less its head; issue #1441:
+    # the room above and under is measured (a fixed 200 px left it 144 px below the fold), at least 480 px
+    code = "[mapHeight(1200, {width: 1920, height: 1000}, 402), "
+    code += (
+        "mapHeight(700, {width: 1440, height: 900}, 442), mapHeight(500, {width: 900, height: 900}, 300), "
+    )
+    code += "mapHeight(900, {width: 1000, height: 1200}), "
+    code += "mapHeight(1200, {width: 1920, height: 1080}, 300.6)]"
     module = ("components", "curation", "curation-map.js")
-    assert node_json(module, "mapHeight", code) == [880, 520, 500, 640]
+    assert node_json(module, "mapHeight", code) == [598, 480, 500, 640, 779]
+    source = read_static("js", "components", "curation", "curation-map.js")
+    assert "roomAround(m))" in source and "observer.observe(document.body);" in source
+
+
+def test_the_gallery_sizes_and_the_data_header_buttons_are_44_px_tap_targets_on_a_phone():
+    # issue #1442: at 375 px the S M L buttons were 36 px wide and Import, Export, Trash and Learn 40 px high
+    curation = read_static("css", "curation.css")
+    assert (
+        "  .cur-gallery .btn-icon, .cur-gallery-sizes .btn { min-inline-size: var(--hit-min); }" in curation
+    )
+    data = read_static("css", "data.css")
+    assert "  .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }" in data
 
 
 def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideways():
