@@ -10,6 +10,7 @@ import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
 import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { chooseType } from "../../shell/types.js";
+import { isChecking, showCheckEnd } from "../label-check.js";
 import { TOOLS } from "../label-tools.js";
 import { emptyList } from "../review-empty.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
@@ -208,6 +209,10 @@ export function showEmptyState(s, content) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function showListEmpty(s) {
+  if (isChecking(s)) {
+    showCheckEnd(s);
+    return;
+  }
   const names = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
   const held = s.counts?.held_back ?? 0;
   const link = { label: s.say("ui.boxes.empty.import_more"), href: sectionHref("data") };

@@ -1,26 +1,27 @@
 /**
- * "Check labels" on the Label screen of classes: a second look over the labeled images whose label is not checked
- * yet (all of them, one class, or the flagged ones). The bar above the work area says which images it walks and how
- * far it got ("12 of 80 checked"). C (or Confirm) marks the label checked and opens the next image; a class (a
- * digit, Shift + digit or the picker) changes the label and checks it; Shift + M (or Flag) opens the flag with its
- * note, and once flagged the next image opens. A checked image leaves the walk, with Undo on a toast. Checks and flags never change what a model
- * learns or how it is measured.
- * @module components/label/label-check
+ * "Check labels" on every Label screen (classes and anomaly, boxes, polygons and masks): a second look over the
+ * labeled images whose label is not checked yet (all of them, one class, or the flagged ones). The bar above the
+ * work area says which images it walks and how far it got ("12 of 80 checked"). C (or Confirm) marks the label
+ * checked and opens the next image; on classes a class (a digit, Shift + digit or the picker) changes the label and
+ * checks it, on boxes and masks the shapes are fixed in the editor first and C checks what is there; Shift + M (or
+ * Flag) opens the flag with its note, and once flagged the next image opens. A checked image leaves the walk, with
+ * Undo on a toast. Checks and flags never change what a model learns or how it is measured.
+ *
+ * The screen gives what differs (`buildCheck(s, screen)`): how it shows an image and its empty state, how it goes
+ * back to a review segment, how it reads its counts again, whether an image is labeled, the name a check is said
+ * with, and the help and the hint of the bar.
+ * @module components/label-check
  */
 
-import { ApiError, api, errorText } from "../../shell/api.js";
-import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
-import { t } from "../../shell/i18n.js";
-import { icon } from "../../shell/icons.js";
-import { CHECKING, keepClassesInRoute } from "../../shell/image-filter.js";
-import { showToast } from "../../shell/toast.js";
-import { readMarks } from "../image-flags.js";
-import { openFlag } from "../label-flags.js";
-import { openAt } from "./label-nav.js";
-import { showEmptyState } from "./label-paint.js";
-import { chooseReview, refreshSummary } from "./label-review.js";
-import { q } from "./label-state.js";
+import { ApiError, api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { CHECKING, keepClassesInRoute } from "../shell/image-filter.js";
+import { showToast } from "../shell/toast.js";
+import { readMarks } from "./image-flags.js";
+import { openFlag } from "./label-flags.js";
 
 /** The choice of the images to walk: every labeled image. */
 const ALL_LABELED = "all";
@@ -76,11 +77,46 @@ export function whichOf(filter) {
 }
 
 /**
- * Build the "Check labels" button (beside the segments of the review filter) and the bar of the walk.
- * @param {Object} s - the state of the screen (`reviewFilter`, `queue` and the classes are built).
+ * Open the image at a place of the queue after one left it: that place, else the one before, else nothing (the
+ * empty state of the list).
+ * @param {Object} s - the state of the screen (`queue`).
+ * @param {number} index - the place.
+ * @param {Function} showImage - draws an image of the screen, `(s, index, image)`; `(s, -1, null)` shows none.
+ * @returns {Promise<void>} resolves when the image (or the empty state) is shown.
  */
-export function buildCheck(s) {
-  const c = { done: 0, counts: null, saving: new Set() };
+export async function openNear(s, index, showImage) {
+  if (!s.queue.itemAt(index)) {
+    await s.queue.loadMore();
+  }
+  if (s.queue.itemAt(index)) {
+    s.queue.select(index);
+  } else if (s.queue.itemAt(index - 1)) {
+    s.queue.select(index - 1);
+  } else {
+    showImage(s, -1, null);
+  }
+}
+
+/**
+ * @typedef {Object} CheckScreen
+ * @property {Function} showImage - `(s, index, image)`, draws an image of the screen (`(s, -1, null)`: none).
+ * @property {Function} showEmpty - `(s, text, action)`, the empty state in place of the image with one button.
+ * @property {Function} chooseReview - `(s, next)`, goes to a segment of the review filter.
+ * @property {Function} refreshSummary - `(s)`, reads the counts of the screen again.
+ * @property {Function} labeled - `(s, image)`, true while the image has a label to check.
+ * @property {Function} [settle] - `(s, image)`, resolves once the label on screen is saved (checked as it is).
+ * @property {Function} name - `(s, image)`, what "Checked: …" names (the class, or the image).
+ * @property {Function} help - `(s)`, the title of the "Check labels" button.
+ * @property {Function} hint - `(s)`, the line on the keys under the bar.
+ */
+
+/**
+ * Build the "Check labels" button (beside the segments of the review filter) and the bar of the walk.
+ * @param {Object} s - the state of the screen (`reviewFilter`, `queue`, `filters`, `canvas` and the classes are built).
+ * @param {CheckScreen} screen - what the screen does for the walk.
+ */
+export function buildCheck(s, screen) {
+  const c = { done: 0, counts: null, saving: new Set(), ended: false, screen };
   c.openText = el("span");
   c.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-check-open", "aria-pressed": "false", onclick: () => toggleCheck(s) }, icon("check"), c.openText);
   c.title = el("h2", { class: "label-check-title", id: "label-check-title" });
@@ -109,7 +145,7 @@ export function buildCheck(s) {
   s.check = c;
   s.onFlagged = (change) => afterFlag(s, change);
   s.reviewFilter.element.querySelector(".review-row-upper")?.append(c.button);
-  q(s, "#label-layout").before(c.element);
+  s.root.querySelector("#label-layout").before(c.element);
   paintWhich(s);
   paintCheck(s);
   readCheckCounts(s);
@@ -128,7 +164,12 @@ export async function readCheckCounts(s) {
       throw error;
     }
   }
-  if (!s.signal.aborted) {
+  if (s.signal.aborted) {
+    return;
+  }
+  if (isChecking(s) && s.check.ended) {
+    showCheckEnd(s);  // the end of the walk names the labels still waiting elsewhere with the new count
+  } else {
     paintCheck(s);
   }
 }
@@ -162,7 +203,7 @@ export function paintCheck(s) {
   const on = isChecking(s);
   const waiting = c.counts?.not_checked ?? 0;
   c.openText.textContent = waiting > 0 ? t("ui.check.open_count", { number: formatNumber(waiting) }) : t("ui.check.open");
-  c.button.title = t("ui.check.open_help");
+  c.button.title = c.screen.help(s);
   c.button.setAttribute("aria-pressed", String(on));
   c.element.hidden = !on;
   if (!on) {
@@ -176,14 +217,15 @@ export function paintCheck(s) {
   c.stopText.textContent = t("ui.check.leave");
   c.stop.title = t("ui.check.leave");
   c.stop.setAttribute("aria-label", t("ui.check.leave"));
-  c.hint.textContent = t("ui.check.hint");
+  c.hint.textContent = c.screen.hint(s);
   const { total } = s.queue.state();
   const all = c.done + total;
   c.progressText.parentElement.hidden = all === 0;  // nothing to walk: the empty state says so
   c.progressText.textContent = t("ui.check.progress", { done: formatNumber(c.done), total: formatNumber(all) });
   c.fill.style.width = `${all === 0 ? 0 : Math.round((c.done * 100) / all)}%`;
   const image = s.queue.current();
-  c.confirm.disabled = !image?.label;
+  c.ended = c.ended && !image;
+  c.confirm.disabled = !image || !c.screen.labeled(s, image);
   c.flag.disabled = !image;
 }
 
@@ -206,6 +248,7 @@ function toggleCheck(s) {
  */
 export function enterCheck(s, which) {
   s.check.done = 0;
+  s.check.ended = false;
   s.filter = checkFilter(which, s.filter.classIds ?? []);
   s.classIds = s.filter.classIds;
   keepClassesInRoute(s.filter, s.classes);
@@ -214,7 +257,7 @@ export function enterCheck(s, which) {
   paintWhich(s);
   paintCheck(s);
   s.queue.reload(s.filter);
-  refreshSummary(s);  // the counts of the segments are of the classes chosen
+  s.check.screen.refreshSummary(s);  // the counts of the segments are of the classes chosen
 }
 
 /**
@@ -222,19 +265,24 @@ export function enterCheck(s, which) {
  * @param {Object} s - the state of the screen.
  */
 export function leaveCheck(s) {
-  chooseReview(s, { segment: "labeled", level: null });
+  s.check.screen.chooseReview(s, { segment: "labeled", level: null });
   paintCheck(s);
-  q(s, "#label-canvas .canvas")?.focus({ preventScroll: true });
+  s.canvas.element.focus({ preventScroll: true });
 }
 
 /**
  * Confirm the label of the image on screen (C, Confirm): it is checked, leaves the walk and the next image opens.
+ * A change still on its way to the server is saved first, so the check is of the label on screen.
  * @param {Object} s - the state of the screen.
  * @returns {Promise<void>} resolves when the API has answered.
  */
 export async function confirmCheck(s) {
   const image = s.queue.current();
-  if (isChecking(s) && image?.label) {
+  if (!isChecking(s) || !image || !s.check.screen.labeled(s, image)) {
+    return;
+  }
+  await s.check.screen.settle?.(s, image);
+  if (s.check.screen.labeled(s, image)) {
     await markChecked(s, image, true);
   }
 }
@@ -246,7 +294,7 @@ export async function confirmCheck(s) {
  * @returns {Promise<void>} resolves when the API has answered.
  */
 export async function checkChanged(s, image) {
-  if (isChecking(s) && image.label && s.queue.indexOfId(image.id) !== -1) {
+  if (isChecking(s) && s.check.screen.labeled(s, image) && s.queue.indexOfId(image.id) !== -1) {
     await markChecked(s, image, false);
   }
 }
@@ -281,13 +329,12 @@ async function markChecked(s, image, say) {
     s.check.done += 1;
   }
   if (removed?.wasCurrent) {
-    await openAt(s, removed.index);
+    await openNear(s, removed.index, s.check.screen.showImage);
   }
   paintCheck(s);
   readCheckCounts(s);
   if (say) {
-    const name = s.byId.get(image.label.class_id)?.name ?? image.label.class_id;
-    showToast(t("ui.check.checked", { name }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoCheck(s, image, removed?.index ?? 0), timeout: 6000 });
+    showToast(t("ui.check.checked", { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoCheck(s, image, removed?.index ?? 0), timeout: 6000 });
   }
 }
 
@@ -337,7 +384,7 @@ function afterFlag(s, change) {
   readCheckCounts(s);
   if (isChecking(s) && change.kind === "add" && change.ids.includes(s.queue.current()?.id)) {
     s.queue.move(1);
-    q(s, "#label-canvas .canvas")?.focus({ preventScroll: true });  // C and the class keys work again at once
+    s.canvas.element.focus({ preventScroll: true });  // C and the class keys work again at once
   }
 }
 
@@ -348,11 +395,12 @@ function afterFlag(s, change) {
  */
 export function showCheckEnd(s) {
   const c = s.check;
+  c.ended = true;
   const text = c.done > 0 ? t("ui.check.end", { count: c.done, number: formatNumber(c.done) }) : t("ui.check.empty");
   const others = whichOf(s.filter) !== ALL_LABELED ? (c.counts?.not_checked ?? 0) : 0;
   const action = others > 0
     ? { label: t("ui.check.check_all", { number: formatNumber(others) }), onClick: () => enterCheck(s, ALL_LABELED) }
     : { label: t("ui.check.leave"), onClick: () => leaveCheck(s) };
-  showEmptyState(s, text, action);
+  c.screen.showEmpty(s, text, action);
   paintCheck(s);
 }

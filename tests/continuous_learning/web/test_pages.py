@@ -493,7 +493,6 @@ def test_the_label_page_registers_every_shortcut_it_documents():
         "type",
         "accept",
         "confirm",
-        "flag",  # the title of Flag in "Check labels" (the key itself is in label-flags.js)
     }
     assert {key.rsplit(".", 1)[1] for key in described} == expected
     assert "registerScopedHotkeys(" in script
@@ -797,7 +796,7 @@ def test_a_suggestion_chip_keeps_the_class_name_and_shows_the_level_word_only_in
 
 
 def test_the_overview_labels_card_is_a_four_column_grid_without_its_own_legend():
-    summary = read_static("js", "components", "project-summary.js")
+    summary = read_static("js", "components", "labels-card.js")
     assert "provenance-legend" not in summary and "createProvenanceLegend" not in summary
     assert 'class: "labels-marker"' in summary and "none: null" in summary  # To label: an empty marker cell
     css = read_static("css", "projects.css")
@@ -3507,6 +3506,7 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         "review_accept_all",
         "threshold",
         "threshold_more",
+        "confirm",
     }
     for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ", "Escape"):
         assert f'"{code}"' in screen, code
@@ -6624,7 +6624,7 @@ def test_the_picker_is_a_factory_with_one_state_object_and_no_nested_named_funct
 
 def test_the_overview_labels_title_sits_above_its_card_like_classes():
     # issue #1292
-    summary = read_static("js", "components", "project-summary.js")
+    summary = read_static("js", "components", "labels-card.js")
     head = 'el("div", { class: "section-head" }, el("h2", { class: "section-title"'
     assert head + ', text: t("ui.project.labels.title")' in summary
     assert '{ class: "labels-card" }' in summary
@@ -6816,10 +6816,10 @@ def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
     assert 'export const CHECKING = "checking";' in shell
     query = 'return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;'
     assert query in shell
-    check = read_static("js", "components", "label", "label-check.js")
+    check = read_static("js", "components", "label-check.js")
     assert "return { kind: CHECKING, classIds: [], flagged: true };" in check
     assert '.querySelector(".review-row-upper")?.append(c.button);' in check
-    assert 'q(s, "#label-layout").before(c.element);' in check
+    assert 's.root.querySelector("#label-layout").before(c.element);' in check
     assert 't("ui.check.progress", { done: formatNumber(c.done), total: formatNumber(all) })' in check
     # the check is written before the image leaves the walk, so the next page never brings it back
     assert check.index("/checked/add") < check.index("s.queue.remove(image.id)")
@@ -6833,7 +6833,7 @@ def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
     assert "checkChanged(s, image);" in answer and "confirmCheck(s);  // " in answer
     paint = read_static("js", "components", "label", "label-paint.js")
     assert "if (isChecking(s)) {\n    showCheckEnd(s);" in paint and "paintCheck(s);" in paint
-    assert "buildCheck(s);" in read_static("js", "components", "label", "label-screen.js")
+    assert "buildCheck(s, CHECK_SCREEN);" in read_static("js", "components", "label", "label-screen.js")
     assert "s.onFlagged?.(change);" in read_static("js", "components", "label-flags.js")
     assert "filter.kind === CHECKING ? null" in read_static("js", "components", "review-scope.js")
     css = read_static("css", "flags.css")
@@ -6841,11 +6841,59 @@ def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
 
 
 def test_c_is_free_on_every_label_screen():
-    # Confirm of "Check labels" never takes a key a Label screen or the app already uses (Ctrl + C stays copy)
+    # Confirm of "Check labels" never takes a key a Label screen or the app already uses
+    # (Ctrl + C stays copy): C is used once per screen, only while checking
     label = read_static("js", "components", "label", "label-wire.js")
     boxes = read_static("js", "components", "boxes", "box-shortcuts.js")
-    assert label.count('"KeyC"') == 1 and '"KeyC"' not in boxes
-    assert '"KeyC"' not in read_static("js", "main.js")
+    key = 'event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C"'
+    assert label.count('"KeyC"') == 1 and key in label
+    assert boxes.count('"KeyC"') == 1 and key in boxes
+    assert boxes.index(key) < boxes.index("flagKey(s),")
+    scripts = (STATIC_DIR / "js").rglob("*.js")
+    users = {path.name for path in scripts if '"KeyC"' in path.read_text(encoding="utf-8")}
+    assert users == {"label-wire.js", "box-shortcuts.js"}  # nor the polygon, brush and app keys
+
+
+def test_check_labels_is_one_module_that_every_label_screen_uses():
+    # issue #1316 part 5: the screen of boxes, polygons and masks walks the labels with the
+    # same module
+    check = read_static("js", "components", "label-check.js")
+    assert "export function buildCheck(s, screen)" in check
+    assert (
+        "await s.check.screen.settle?.(s, image);" in check
+    )  # a change on its way is saved before the check
+    assert check.index("settle?.(s, image)") < check.index("await markChecked(s, image, true)")
+    assert "openNear(s, removed.index, s.check.screen.showImage)" in check
+    assert not (STATIC_DIR / "js" / "components" / "label" / "label-check.js").exists()
+    assert "return openNear(s, index, showImage);" in read_static("js", "components", "label", "label-nav.js")
+    screen = read_static("js", "components", "boxes", "box-screen.js")
+    assert "buildCheck(s, CHECK_SCREEN);" in screen
+    assert "settle: (s, image) => s.session.settle(image.id)," in screen
+    assert 'help: (s) => s.say("ui.boxes.check.help"),' in screen
+    assert "settle: (imageId) =>" in read_static("js", "components", "box-session.js")
+    nav = read_static("js", "components", "boxes", "box-nav.js")
+    assert "if (isChecking(s)) {\n    showCheckEnd(s);" in nav
+    paint = read_static("js", "components", "boxes", "box-paint.js")
+    assert "export function paintQueue(s) {\n  paintCheck(s);" in paint
+    hooks = read_static("js", "components", "boxes", "box-hooks.js")
+    assert 'paintWhich(s);  // "Check labels" keeps walking' in hooks
+    build = read_static("js", "components", "boxes", "box-build.js")
+    assert "paintWhich(s);\n  paintCheck(s);" in build  # the language change
+    # a change to the label takes Checked off at once, before the save (the server drops it with the new rev)
+    marks = read_static("js", "components", "boxes", "box-marks.js")
+    assert marks.count("uncheck(s, image.id);") == 3 and "if (uncheck(s, imageId) &&" in marks
+    assert marks.index("uncheck(s, image.id);\n  s.session.change(") > 0
+    # Overview starts the walk and Label opens on it
+    links = read_static("js", "components", "mark-links.js")
+    asked = '{ segment: null, level: null, includeReference: false, check: "all" }'
+    assert f"requestReview(projectId, {asked});" in links
+    assert '{ text: t("ui.check.open"), onClick: () => openCheck(project.id) },' in links
+    assert "return checkFilter(asked.check, []);" in read_static("js", "components", "review-scope.js")
+    card = read_static("js", "components", "labels-card.js")
+    # a type of boxes: only the rows of the marks
+    assert "host.hidden = !review && marks.length === 0;" in card
+    assert "...[links].flat().map(" in card
+    assert "export function drawLabels(" not in read_static("js", "components", "project-summary.js")
 
 
 def test_overview_and_evaluate_link_the_flags_and_checks_to_the_grid():

@@ -17,7 +17,7 @@ import { createScopeStrip } from "../label-scope.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
 import { accept, reject } from "./label-answer.js";
-import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
+import { isChecking, paintCheck, showCheckEnd } from "../label-check.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
 import { checkVersion, chooseReview, readReview, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";

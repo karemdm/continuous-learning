@@ -50,9 +50,9 @@ export function createFlagRow({ id, save, describe = flagTitle }) {
   v.flag.addEventListener("click", () => save({ kind: "add", ids: [v.image.id], note: v.input.value }, v.failure).then(() => paintFlagRow(v, true)));
   v.unflag.addEventListener("click", () => save({ kind: "remove", ids: [v.image.id] }, v.failure).then(() => paintFlagRow(v, true)));
   v.add = el("div", { class: "lightbox-flag-add" }, v.label, v.input, v.flag);
-  const element = el("section", { class: "lightbox-flag", "aria-label": t("ui.flags.title") }, v.state, v.add, v.unflag, v.failure);
+  v.element = el("section", { class: "lightbox-flag", "aria-label": t("ui.flags.title") }, v.state, v.add, v.unflag, v.failure);
   return {
-    element,
+    element: v.element,
     show: (image) => showFlagRow(v, image),
     focus: () => (v.image?.flag ? v.unflag : v.input).focus(),
   };
@@ -75,7 +75,8 @@ function showFlagRow(v, image) {
 /**
  * Draw the flag row for its image, in the language on screen.
  * @param {Object} v - the row (its image and parts).
- * @param {boolean} [refocus=false] - give the focus to the control that took the place of the one pressed.
+ * @param {boolean} [refocus=false] - give the focus to the control that took the place of the one pressed, unless
+ *   the screen moved it elsewhere meanwhile ("Check labels" gives it back to the next image).
  */
 function paintFlagRow(v, refocus = false) {
   const flag = v.image?.flag ?? null;
@@ -87,7 +88,7 @@ function paintFlagRow(v, refocus = false) {
   v.state.replaceChildren(...(flag ? [icon("flag"), el("span", { text: v.describe(flag) })] : []));
   v.add.hidden = Boolean(flag) || !v.image;
   v.unflag.hidden = !flag;
-  if (refocus) {
+  if (refocus && (v.element.contains(document.activeElement) || document.activeElement === document.body)) {
     (flag ? v.unflag : v.input).focus();
   }
 }

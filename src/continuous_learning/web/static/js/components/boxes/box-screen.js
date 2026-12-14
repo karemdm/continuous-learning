@@ -26,10 +26,44 @@
  * @module components/boxes/box-screen
  */
 
+import { t } from "../../shell/i18n.js";
+import { buildCheck } from "../label-check.js";
+import { chooseReview, refreshSummary } from "./box-data.js";
+import { showEmptyState, showImage } from "./box-nav.js";
 import { initReview, openScope } from "./box-open.js";
-import { createState } from "./box-state.js";
+import { createState, isLabeled } from "./box-state.js";
 import { buildBar, buildEditor, buildHeader, buildPanels, buildRail, buildReview, buildScope, buildStage, finishMount, paintLanguage, wireButtons } from "./box-build.js";
 import { registerHeld, registerKeys } from "./box-shortcuts.js";
+
+/**
+ * Tell whether an image of the queue has a label to check: what the editor holds once it was read, else what the
+ * list says (its boxes and the complete mark).
+ * @param {Object} s - the state of the screen (`session`).
+ * @param {{id: string, boxes?: number, complete?: boolean}} image - the image of the queue.
+ * @returns {boolean} true when it has a shape or a mark.
+ */
+function labeledNow(s, image) {
+  const state = s.session.state(image.id);
+  return state ? isLabeled(state) : (image.boxes ?? 0) > 0 || Boolean(image.complete);
+}
+
+/**
+ * What "Check labels" does on this screen (`components/label-check.js`): the label of an image is its set of shapes
+ * (with the complete and "not here" marks); the person fixes them in the editor and C checks what is there, saved
+ * first. A check is said with the name of the image.
+ * @type {import("../label-check.js").CheckScreen}
+ */
+const CHECK_SCREEN = {
+  showImage,
+  showEmpty: (s, text, action) => showEmptyState(s, { title: t("ui.check.title"), text, action, link: null }),
+  chooseReview,
+  refreshSummary,
+  labeled: labeledNow,
+  settle: (s, image) => s.session.settle(image.id),
+  name: (s, image) => image.name,
+  help: (s) => s.say("ui.boxes.check.help"),
+  hint: (s) => s.say("ui.boxes.check.hint"),
+};
 
 /**
  * Mount the Label screen of a box type.
@@ -57,6 +91,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   registerKeys(s);
   registerHeld(s);
   buildScope(s);
+  buildCheck(s, CHECK_SCREEN);
   document.addEventListener("cl:language", () => paintLanguage(s), { signal });
   await finishMount(s);
 }

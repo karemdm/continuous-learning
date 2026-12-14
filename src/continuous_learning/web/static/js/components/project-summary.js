@@ -1,8 +1,7 @@
 /**
  * What the project pages say about the work. Overview: the next step (one band with the buttons to open Data and
- * Label), three numbers, the card "Labels" (labeled by a person, model suggestions per level and to label, as two
- * separate numbers that are never added, each a link to the same view in Data or Label), the tasks with how much
- * of each is labeled and the classes with their images. Settings: the annotation types of the project with their
+ * Label), three numbers, the card "Labels" (`labels-card.js`), the tasks with how much of each is labeled and the
+ * classes with their images. Settings: the annotation types of the project with their
  * counts.
  *
  * The next step is a fixed rule over a few numbers (classes, images, labeled images of the type worked on, the
@@ -20,14 +19,14 @@ import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { requestFilter, requestReview, requestTask } from "../shell/image-filter.js";
+import { requestTask } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { readMarks } from "./image-flags.js";
+import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { createMenu } from "./menu.js";
-import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -156,73 +155,6 @@ function drawMetrics(host, counts) {
     ),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
-  );
-}
-
-/**
- * Build one row of the card "Labels": a marker cell (the sample of the chip, empty for none), the name, the count and a
- * link, laid out by a four-column grid so the rows line up.
- * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn in the marker column; none leaves it empty).
- * @param {string} name - the name of the count.
- * @param {number} count - the count of images.
- * @param {{text: string, onClick: Function}} link - the link to the view of these images.
- * @returns {HTMLElement} the row.
- */
-function labelsRow(kind, name, count, link) {
-  const sample = {
-    person: el("span", { class: "person-chip is-mini is-sample", style: "--c: var(--text-2); --on-c: var(--surface)", "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
-    suggestion: el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
-    none: null,
-  }[kind];
-  return el(
-    "div",
-    { class: "labels-row" },
-    el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name })),
-    el("dd", { class: "labels-count num", text: formatNumber(count) }),
-    el("dd", { class: "labels-link" }, el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick })),
-  );
-}
-
-/**
- * Draw the card "Labels": what a person labeled and what the model suggests, never added together.
- * @param {HTMLElement} host - the element to fill.
- * @param {Object|null} review - the `suggestions` block of the summary (null hides the card).
- * @param {string} projectId - the project (for the links).
- * @param {HTMLElement[]} [marks] - the rows of the flags and checks (`markRows`), after the others.
- */
-function drawLabels(host, review, projectId, marks = []) {
-  host.hidden = !review;
-  if (!review) {
-    return;
-  }
-  const toData = (kind) => {
-    requestFilter(projectId, { kind, classIds: [] });
-    window.location.hash = sectionHref("data");
-  };
-  const toReview = () => {
-    requestReview(projectId, { segment: "review", level: null, includeReference: false });
-    window.location.hash = sectionHref("label");
-  };
-  const levels = ["likely", "uncertain", "dont_know"].map((level) =>
-    el("span", { class: `labels-level is-${level}` }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { text: `${levelText(level)} ${formatNumber(review[level] ?? 0)}` })),
-  );
-  host.replaceChildren(
-    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.labels.title") })),
-    el(
-      "div",
-      { class: "labels-card" },
-      el(
-        "dl",
-        { class: "labels-list" },
-        labelsRow("person", t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData("labeled") }),
-        ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
-        labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: toReview }),
-        el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
-        labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
-        ...marks,
-      ),
-      ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
-    ),
   );
 }
 

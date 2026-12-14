@@ -412,12 +412,12 @@ textarea.input { resize: vertical; }
 .labels-name { display: contents; font-weight: var(--weight-medium); }
 .labels-marker { display: inline-flex; align-items: center; justify-content: center; }
 .labels-count { justify-self: end; text-align: end; font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); }
-.labels-link { justify-self: end; padding-inline-start: var(--space-2); }
+.labels-link { display: flex; flex-wrap: wrap; justify-content: end; justify-self: end; gap: 0 var(--space-3); padding-inline-start: var(--space-2); }  /* a row may hold two links (Not checked yet: Show, Check labels) */
 .labels-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-inline-start: calc(24px + var(--space-2)); color: var(--text-2); font-size: var(--text-sm); }
 .labels-sub dt { margin: 0; }
 @media (max-width: 480px) {
   .labels-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .labels-link { grid-column: 2 / -1; justify-self: start; padding-inline-start: 0; }
+  .labels-link { grid-column: 2 / -1; justify-content: start; justify-self: start; padding-inline-start: 0; }
 }
 @media (pointer: coarse), (max-width: 767px) {
   .labels-link .btn-link { min-block-size: var(--hit-min); }  /* the links stack in the card: each row holds its whole 44 px */

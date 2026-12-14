@@ -8,6 +8,7 @@ import { sectionHref } from "../../shell/current-project.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
+import { openNear } from "../label-check.js";
 import { formatScope } from "../label-scope.js";
 import { takeLabel } from "./label-answer.js";
 import { PRELOAD_AHEAD, QUEUE_KEY } from "./label-config.js";
@@ -103,18 +104,10 @@ export async function loadSuggestion(s, image) {
  * Open the image now at a place of the queue (after one left it), or say that the list is done.
  * @param {Object} s - the state of the editor.
  * @param {number} index - the place.
+ * @returns {Promise<void>} resolves when the image (or the empty state) is shown.
  */
-export async function openAt(s, index) {
-  if (!s.queue.itemAt(index)) {
-    await s.queue.loadMore();
-  }
-  if (s.queue.itemAt(index)) {
-    s.queue.select(index);
-  } else if (s.queue.itemAt(index - 1)) {
-    s.queue.select(index - 1);
-  } else {
-    showImage(s, -1, null);
-  }
+export function openAt(s, index) {
+  return openNear(s, index, showImage);
 }
 
 /**

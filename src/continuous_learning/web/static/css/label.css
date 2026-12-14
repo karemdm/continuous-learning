@@ -283,6 +283,9 @@
 .label-empty-state { flex: 1; min-inline-size: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); text-align: center; }
 .label-empty-state[hidden] { display: none; }
 .label-empty-state p { margin: 0; max-inline-size: 28rem; color: var(--text-2); }
+@media (pointer: coarse), (max-width: 767px) {
+  .label-empty-state .btn { min-block-size: var(--hit-min); }  /* the one button of an empty list or of the end of "Check labels" */
+}
 .label-empty-title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .label-empty-link { color: var(--brand); }
 .label-empty-link[hidden], .label-empty-title[hidden] { display: none; }

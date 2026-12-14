@@ -122,8 +122,6 @@
     "web/static/js/components/project-dialogs.js::editProjectDialog>save",
     "web/static/js/components/project-dialogs.js::newProjectDialog>create",
     "web/static/js/components/project-dialogs.js::watchFields>check",
-    "web/static/js/components/project-summary.js::drawLabels>toData",
-    "web/static/js/components/project-summary.js::drawLabels>toReview",
     "web/static/js/components/project-summary.js::taskRow>show",
     "web/static/js/components/provenance-legend.js::createProvenanceLegend>paint",
     "web/static/js/components/reference-bar.js::createReferenceBar>paint",

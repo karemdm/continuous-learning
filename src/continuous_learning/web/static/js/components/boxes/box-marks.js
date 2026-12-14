@@ -27,6 +27,7 @@ export function changeMarks(s, change) {
   }
   const next = { ...state, boxes: s.editor.boxes(), ...change };
   recount(s, state, next);
+  uncheck(s, image.id);
   s.session.change(image.id, next);
   s.queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete });
   paintShapes(s);
@@ -192,6 +193,7 @@ export function travel(s, back) {
     showToast(t(back ? "ui.label.undo.nothing" : "ui.boxes.redo_nothing"));
     return;
   }
+  uncheck(s, image.id);
   s.editor.setBoxes(state.boxes, s.session.seen(image.id));
   s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
   paintShapes(s);
@@ -249,6 +251,7 @@ export function changed(s, boxes, kind) {
   // a class gets a box: it is no longer "not here"
   const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
   recount(s, state, { ...state, boxes, absent });
+  uncheck(s, image.id);
   s.session.change(image.id, { ...state, boxes, absent });
   s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
   leftMeasure(s, image.id, boxes.length);
@@ -267,10 +270,29 @@ export function changed(s, boxes, kind) {
  * @param {Object} state - what the server keeps.
  */
 export function saved(s, imageId, state) {
+  if (uncheck(s, imageId) && s.queue.current()?.id === imageId) {
+    paintCurrent(s);  // a change that did not pass the editor (an answer, an undo from a toast)
+  }
   s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
   leftMeasure(s, imageId, state.boxes.length);
   window.clearTimeout(s.summaryTimer);
   s.summaryTimer = window.setTimeout(() => refreshSummary(s), SUMMARY_DELAY_MS);
+}
+
+/**
+ * Take the check off an image whose label changed, at once (the server drops it with the next write, because the
+ * label gets a new revision): the Checked row of the Info tab goes, as on the screen of classes.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @returns {boolean} true when the image was checked.
+ */
+export function uncheck(s, imageId) {
+  const image = s.queue.itemAt(s.queue.indexOfId(imageId));
+  if (!image?.checked_at) {
+    return false;
+  }
+  image.checked_at = null;
+  return true;
 }
 
 /**

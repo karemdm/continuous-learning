@@ -6,6 +6,7 @@
 import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
+import { readCheckCounts } from "../label-check.js";
 import { readProjectSummary, readScopeSummary } from "../label-scope.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
@@ -122,6 +123,9 @@ export async function refreshSummary(s) {
     checkVersion(s);
     paintCurrent(s);
     s.learn.refresh();
+    if (s.check) {
+      readCheckCounts(s);  // a changed label is not checked any more: "Check labels (n)" follows
+    }
   } catch (error) {
     /* the numbers on screen stay; the next write or focus asks again */
   }

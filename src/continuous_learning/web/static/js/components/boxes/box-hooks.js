@@ -8,6 +8,7 @@ import { sectionHref } from "../../shell/current-project.js";
 import { ALL, withClassIds } from "../../shell/image-filter.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
+import { isChecking, paintWhich } from "../label-check.js";
 import { formatScope } from "../label-scope.js";
 import { SEGMENTS } from "../review-filter.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
@@ -27,6 +28,9 @@ export function filterChanged(s, next) {
   s.classIds = next.classIds ?? [];
   if (!SEGMENTS.includes(s.filter.kind) && s.filter.kind !== "status") {
     s.reviewFilter.set({ segment: null, level: null });
+  }
+  if (isChecking(s)) {
+    paintWhich(s);  // "Check labels" keeps walking, of the classes chosen now
   }
   s.queue.reload(s.filter);
   refreshSummary(s);  // the counts of the segments are of the classes chosen

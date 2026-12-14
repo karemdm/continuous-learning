@@ -401,7 +401,8 @@ async function flush(s) {
  *   or null when its stored pixels stay (the brush, issue #226).
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
- *   `keepMine`, `keepTheirs`, `flush` and `pending`.
+ *   `keepMine`, `keepTheirs`, `flush`, `settle` (saves one image now and resolves when the server has it) and
+ *   `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, maskPng = null, delay = SAVE_DELAY_MS }) {
   /** @type {{images: Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>}} */
@@ -419,6 +420,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
     keepTheirs: (imageId, theirs) => restart(s.images.get(imageId), theirs),
     flush: () => flush(s),
+    settle: (imageId) => (s.images.has(imageId) ? write(s, imageId) : Promise.resolve()),
     pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),
   };
 }

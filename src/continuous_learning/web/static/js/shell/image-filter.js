@@ -313,7 +313,7 @@ export function takeRequestedTask(projectId) {
   return found !== null && found.projectId === projectId ? found.task : null;
 }
 
-/** @type {{projectId: string, review: {segment: string|null, level: string|null, includeReference: boolean, imageId?: string}}|null} */
+/** @type {{projectId: string, review: {segment: string|null, level: string|null, includeReference: boolean, imageId?: string, check?: string}}|null} */
 let requestedReview = null;
 
 /**
@@ -321,8 +321,9 @@ let requestedReview = null;
  * Overview counts), or on one image (**Open in Label** of the image viewer of Data: every image, that one
  * selected). The next Label screen of that project takes it, once.
  * @param {string} projectId - the project.
- * @param {{segment: string|null, level: string|null, includeReference: boolean, imageId?: string}} review - the
- *   segment (null: every image), the level, whether the images kept to measure are included and the image to open.
+ * @param {{segment: string|null, level: string|null, includeReference: boolean, imageId?: string, check?: string}} review - the
+ *   segment (null: every image), the level, whether the images kept to measure are included, the image to open
+ *   and `check` to start "Check labels" (`all` or `flagged`, the link of Overview).
  */
 export function requestReview(projectId, review) {
   requestedReview = { projectId, review };

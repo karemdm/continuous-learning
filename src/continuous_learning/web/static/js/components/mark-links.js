@@ -1,6 +1,6 @@
 /**
  * The counts of flags and checks outside Data and Label: the links of Overview that open the grid of Data filtered
- * by them, and the line of Evaluate that says how many images kept to measure are flagged. A flag or a check never changes what a model learns or how it is measured.
+ * by them or start "Check labels" on the Label screen, and the line of Evaluate that says how many images kept to measure are flagged. A flag or a check never changes what a model learns or how it is measured.
  * @module components/mark-links
  */
 
@@ -10,7 +10,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { requestFilter } from "../shell/image-filter.js";
+import { requestFilter, requestReview } from "../shell/image-filter.js";
 
 /**
  * Open the grid of Data filtered by a flag or a check.
@@ -24,8 +24,18 @@ export function openMarkedData(projectId, kind, marks) {
 }
 
 /**
+ * Open the Label screen in "Check labels" on every labeled image not checked yet.
+ * @param {string} projectId - the project.
+ */
+export function openCheck(projectId) {
+  requestReview(projectId, { segment: null, level: null, includeReference: false, check: "all" });
+  window.location.hash = sectionHref("label");
+}
+
+/**
  * Give the rows of the card "Labels" of Overview for the flags and checks: "Not checked yet" and "Flagged", each
- * with its count and the link to the grid of Data filtered by it; nothing while no label waits and nothing is flagged.
+ * with its count and the link to the grid of Data filtered by it ("Not checked yet" also starts "Check labels" in
+ * Label); nothing while no label waits and nothing is flagged.
  * @param {{flagged: number, not_checked: number}|null} marks - the counts (`GET .../marks`), null when not read.
  * @param {{id: string, type: string}} project - the project and the type on screen.
  * @param {Function} row - draws one row (`labelsRow(kind, name, count, link)` of Overview).
@@ -37,7 +47,10 @@ export function markRows(marks, project, row) {
   }
   const rows = [];
   if (marks.not_checked > 0) {
-    rows.push(row("none", t("ui.project.labels.not_checked"), marks.not_checked, { text: t("ui.project.labels.show_not_checked"), onClick: () => openMarkedData(project.id, "labeled", { checked: false }) }));
+    rows.push(row("none", t("ui.project.labels.not_checked"), marks.not_checked, [
+      { text: t("ui.project.labels.show_not_checked"), onClick: () => openMarkedData(project.id, "labeled", { checked: false }) },
+      { text: t("ui.check.open"), onClick: () => openCheck(project.id) },
+    ]));
   }
   if (marks.flagged > 0) {
     rows.push(row("none", t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }));
