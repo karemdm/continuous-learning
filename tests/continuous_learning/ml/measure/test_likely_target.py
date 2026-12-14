@@ -132,3 +132,42 @@ def test_an_anomaly_version_takes_the_likely_abnormal_level_of_the_target(tmp_pa
     chosen(tmp_path, kind="anomaly", target=0.8)
     levels, used = lt.anomaly_level(tmp_path, "anomaly", levels_of(), (scores, reference), {}, "n")
     assert used["source"] == "target" and levels.likely_abnormal == used["level"] and used["n"] == 20
+
+
+def finetune_answers(count=40):
+    names, predictions = answers(count)
+    found = {
+        f"i{n:03d}": {
+            "class": predictions.classes[int(predictions.top[n])],
+            "margin": round(float(predictions.margin[n]), 4),
+            "level": "uncertain",
+        }
+        for n in range(count)
+    }
+    return names, found
+
+
+def test_a_fine_tuned_version_takes_the_level_that_reaches_the_target(tmp_path):
+    chosen(tmp_path, target=0.85)
+    names, found = finetune_answers()
+    cut, used = lt.finetune_level(tmp_path, "classification", found, 0.9, entries_of(names), {}, [])
+    assert used["source"] == "target" and cut == used["level"] and cut < 0.9
+    likely = {image_id for image_id, answer in found.items() if answer["level"] == "likely"}
+    assert len(likely) == used["n"]
+    assert all(found[image_id]["margin"] >= cut for image_id in likely)
+
+
+def test_a_fine_tuned_version_out_of_reach_keeps_its_threshold_and_says_so(tmp_path):
+    chosen(tmp_path, target=0.999)
+    names, found = finetune_answers()
+    cut, used = lt.finetune_level(tmp_path, "classification", found, 0.5, entries_of(names), {}, [])
+    assert cut == 0.5 and used["reason"] == "unreachable" and used["source"] == "own"
+    assert {answer["level"] for answer in found.values()} == {"uncertain"}
+
+
+def test_a_fine_tuned_version_without_a_target_keeps_its_own_level(tmp_path):
+    names, found = finetune_answers()
+    cut, used = lt.finetune_level(tmp_path, "classification", found, float("inf"), entries_of(names), {}, [])
+    assert (
+        cut == float("inf") and used["source"] == "own" and used["level"] is None and used["target"] is None
+    )

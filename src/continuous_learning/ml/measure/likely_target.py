@@ -152,6 +152,71 @@ def relevel(levels: Sequence[str], margins: np.ndarray, cut: float) -> list[str]
     ]
 
 
+def answers_level(
+    answers: Mapping[str, JsonObject],
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+    examples: Sequence[str],
+    own: float | None,
+    saved: JsonObject | None,
+) -> JsonObject:
+    """Decide the Likely level of a classifier from its answers on the images kept to measure.
+
+    Args:
+        answers: image id to ``{class, margin, ...}``.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+        examples: the images the version learned from.
+        own: the level the version calibrated on its examples (None: no answer is Likely).
+        saved: ``saved_target``, or None.
+
+    Returns:
+        ``level_for``.
+    """
+    kept, _ = kept_apart(entries, examples, groups)
+    points = classification_points(answers, measured_entries(kept), groups)
+    return level_for(points, classes_enough(points[3]), own, saved)
+
+
+def finetune_level(
+    project_dir: Path,
+    annotation_type: str,
+    answers: dict[str, JsonObject],
+    threshold: float,
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+    examples: Sequence[str],
+) -> tuple[float, JsonObject]:
+    """Give a fine-tuned version the Likely level of the target chosen last, or keep its own.
+
+    The answers are sorted again in place when the target gives a level (Likely from the cut, else Uncertain).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        answers: image id to answer ``{class, margin, level, ...}``.
+        threshold: the margin the version calibrated on its validation images.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+        examples: the images the version learned from.
+
+    Returns:
+        The margin from which an answer is Likely, and ``level_for``.
+    """
+    own = threshold if np.isfinite(threshold) else None
+    saved = saved_target(project_dir, annotation_type)
+    if saved is None:
+        return threshold, level_for(([], [], [], []), False, own, None)
+    used = answers_level(answers, entries, groups, examples, own, saved)
+    if used["source"] != TARGET:
+        return threshold, used
+    cut = float(used["level"])
+    for answer in answers.values():
+        if answer["level"] != DONT_KNOW:
+            answer["level"] = LIKELY if round(float(answer["margin"]), MARGIN_DIGITS) >= cut else UNCERTAIN
+    return cut, used
+
+
 def classification_level(
     project_dir: Path,
     annotation_type: str,
@@ -178,7 +243,6 @@ def classification_level(
     saved = saved_target(project_dir, annotation_type)
     if saved is None:
         return model, predictions, level_for(([], [], [], []), False, own, None)
-    kept, _ = kept_apart(entries, examples, groups)
     answers = {
         image_id: {
             "class": predictions.classes[int(predictions.top[row])],
@@ -187,8 +251,7 @@ def classification_level(
         }
         for row, image_id in enumerate(ids)
     }
-    points = classification_points(answers, measured_entries(kept), groups)
-    used = level_for(points, classes_enough(points[3]), own, saved)
+    used = answers_level(answers, entries, groups, examples, own, saved)
     if used["source"] != TARGET:
         return model, predictions, used
     cut = float(used["level"])
