@@ -163,8 +163,7 @@ function buildCell(image, index, classes, shaped) {
  * @param {Array<{id: string, name: string, color: string}>} [options.classes] - its classes, so a labelled image
  *   shows its class colour and name.
  * @param {AbortSignal} options.signal - aborting it stops the loading and the observer.
- * @param {Function} options.onChange - called with `{total, loaded, selected, hasMore, loading, failed}` whenever
- *   one of them changes.
+ * @param {Function} options.onChange - called with `{total, loaded, selected, hasMore, loading, failed}` on a change.
  * @param {Function} options.onOpen - called with the index of an image to show large (Enter, double click).
  * @param {Function} [options.decorate] - called with each tile and its image once it is built (the tag chip).
  * @param {boolean} [options.clickOpens] - a plain click opens the image (as a double click does) instead of
@@ -196,7 +195,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
     selectedImages: () => s.images.filter((image) => s.selected.has(image.id)),
     setLabels: (ids, label) => setLabels(s, ids, label),
     setClasses: (next) => setClasses(s, next),
-    selectAll: () => selectEverything(s),
+    selectAll: (ids) => selectEverything(s, ids),
     clearSelection: () => clearSelection(s),
     removeIds: (ids) => removeIds(s, ids),
     imageAt: (index) => s.images[index] ?? null,
@@ -417,11 +416,12 @@ function toggle(s, index) {
 }
 
 /**
- * Select every loaded image.
+ * Select every loaded image, or the images given (the ones not loaded yet show as selected when they come).
  * @param {Object} s - the state of the grid.
+ * @param {string[]} [ids] - the images to select; every loaded one when left out.
  */
-function selectEverything(s) {
-  selectRange(s, 0, s.images.length - 1, false);
+function selectEverything(s, ids = s.images.map((image) => image.id)) {
+  s.selected = new Set(ids);
   paintSelection(s);
 }
 

@@ -2,8 +2,8 @@
  * The full-screen gallery of Curation: the images of a cluster, a region or the selection shown large, over the
  * map. The head names the group and its size, has the role split as filter chips (Taught, Kept to measure,
  * Unlabeled), the sizes S M L and **Back to map**; the body is the image grid (a click or Enter opens the
- * lightbox, Space ticks an image, the arrows, Home, End, PgUp and PgDn move); the bottom is the same action bar as
- * the map. `[` and `]` go to the previous and next group; Esc closes and gives the focus back to the chip or region
+ * lightbox, every image starts ticked and Space takes one out or puts it back, the arrows, Home, End, PgUp and PgDn
+ * move); the bottom is the same action bar as the map, acting on the ticked images. `[` and `]` go to the previous and next group; Esc closes and gives the focus back to the chip or region
  * of the group shown.
  * @module components/curation/curation-gallery
  */
@@ -56,24 +56,6 @@ export function stepGroup(ids, current, delta) {
  */
 function groupIds(s, kind) {
   return kind === "cluster" ? (s.map.m.data?.clusters ?? []).map((cluster) => cluster.id) : s.regions.map((region) => region.id);
-}
-
-/**
- * Give the images the bar of the gallery acts on: the ticked ones, else the ones a role chip shows, else the
- * whole selection.
- * @param {Object} s - the state of the tab.
- * @param {Object} g - the state of the gallery.
- * @returns {string[]} the ids.
- */
-function galleryIds(s, g) {
-  const ticked = g.grid.selectedIds();
-  if (ticked.length > 0) {
-    return ticked;
-  }
-  if (g.role === null) {
-    return s.ids;
-  }
-  return [...Array(g.grid.state().loaded).keys()].map((index) => g.grid.imageAt(index)?.id).filter(Boolean);
 }
 
 /**
@@ -135,19 +117,25 @@ function filterRole(s, g, role) {
 }
 
 /**
- * Show the images of the selection in the grid (with the role chosen) and draw the bar again.
+ * Show the images of the selection in the grid (with the role chosen), all of them ticked: the bar acts on the
+ * ticked images, so Space takes one out of the group or puts it back.
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  * @returns {Promise<void>} resolves when the first page is shown.
  */
-function fillGrid(s, g) {
+async function fillGrid(s, g) {
   const scope = { type: s.project.type, ids: s.ids.join(",") };
   if (g.role !== null) {
     scope.role = g.role;
   }
-  g.grid.setScope(scope);
-  g.bar.paint();
-  return g.grid.reload();
+  const loading = g.grid.setScope(scope);
+  if (g.role === null) {
+    g.grid.selectAll(s.ids);  // the whole group, pages not loaded yet included
+  }
+  await loading;
+  if (g.role !== null) {
+    g.grid.selectAll();  // the images of the role shown
+  }
 }
 
 /**
@@ -251,7 +239,7 @@ export function openGallery(s, hooks, group) {
   buildHead(s, g);
   g.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: g.controller.signal, onChange: () => g.bar.paint(), onOpen: (index) => viewImage(s, g.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
   g.grid.setSize(GALLERY_SIZES.l);
-  g.bar = createActionBar(s, { ids: () => galleryIds(s, g), grid: g.grid, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g), view: () => viewImage(s, g.grid, 0), saveRegion: hooks.saveRegion });
+  g.bar = createActionBar(s, { ids: () => g.grid.selectedIds(), grid: g.grid, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g), view: () => viewImage(s, g.grid, 0), saveRegion: hooks.saveRegion });
   g.dialog = el("dialog", { class: "cur-gallery", "aria-labelledby": "cur-gallery-title" }, g.head, el("div", { class: "cur-gallery-body" }, g.grid.element), el("div", { class: "cur-gallery-bar" }, g.bar.element));
   g.dialog.addEventListener("keydown", (event) => onKey(s, g, event));
   g.dialog.addEventListener("close", () => closed(s, g));
