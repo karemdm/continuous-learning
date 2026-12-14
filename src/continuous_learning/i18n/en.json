@@ -172,6 +172,7 @@
   "error.method_not_allowed": "This address does not accept this method.",
   "error.errors_not_available": "The errors of m{model} cannot be shown: it was made before the answers of a version were kept. Learn again to see them.",
   "error.groups_not_available": "The measure of m{model} cannot be split into these groups: it kept no answers, or its type has no such grouping.",
+  "error.coverage_not_available": "The coverage of m{model} cannot be drawn: it kept no answers, or its type has no Likely level.",
   "error.run_not_found": "There is no run {job} for this type.",
   "area.projects": "Projects",
   "area.overview": "Overview",

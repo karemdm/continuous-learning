@@ -330,3 +330,10 @@ class GroupsNotAvailable(AppError):
 
     def __init__(self, number: int, reason: str) -> None:
         super().__init__("groups_not_available", {"model": number, "reason": reason})
+
+
+class CoverageNotAvailable(AppError):
+    """The coverage of the Likely level cannot be drawn for a version (no answers kept, or no levels)."""
+
+    def __init__(self, number: int, reason: str) -> None:
+        super().__init__("coverage_not_available", {"model": number, "reason": reason})
