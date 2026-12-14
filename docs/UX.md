@@ -945,7 +945,16 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   opening another image drops a copy nobody kept. The button is never offered on an image kept to measure (copying would
   take it out of the measure), is off (focusable, a click and its tooltip say why) when no earlier image of the list has
   boxes or when this image already has some, and is 44 px with an icon only on a phone, in the row of Undo and Redo.
-  The shortcut never fires in a text field. Polygons and masks come next.
+  The shortcut never fires in a text field. A segmentation type has the same button, key and rules, and says shapes
+  where boxes say boxes: polygons are copied from the state of the earlier image, and each mask is read from its stored
+  PNG onto the grid of this image, so its pixels are saved with the copy (an image of another size stretches it).
+  **Copy some** (a 44 px square with a sliders icon on a phone, after Copy previous, shown only while Copy previous
+  works) opens a dialog for the objects of the image the copy comes from: a **Class** select (All classes, or one
+  class with its count; picking one ticks that class alone) over a list with one tick box per object (`1. cat`, and
+  `, polygon` or `, mask` in a segmentation type, 44 px rows on a phone, a long list scrolls inside the dialog) and
+  the line `3 of 8 selected`. **Copy selected** stages only the ticked objects exactly as the full copy is (selected,
+  not saved, one Undo, Keep copy); with none ticked the dialog stays open and says so. On a phone the empty menu of
+  more actions gives its place to Copy some, so Mark complete keeps the row.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under

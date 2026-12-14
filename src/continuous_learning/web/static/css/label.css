@@ -338,6 +338,8 @@
 .label-complete { min-block-size: var(--control-md); white-space: nowrap; flex: none; }
 .label-short { display: none; }
 #label-copy[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }  /* off but focusable: a click says why */
+.copy-pick-list { display: grid; gap: var(--space-1); max-block-size: 40dvh; overflow-y: auto; }  /* the objects of the previous image to tick: a long list scrolls inside the dialog */
+.copy-pick-list .check { min-block-size: var(--hit-min); }  /* one 44 px row on a phone */
 .label-toolbar { container-type: inline-size; }
 @media (max-width: 767px) {
   /* three rows, no orphans (the order of the buttons is in label-responsive.css) */

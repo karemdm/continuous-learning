@@ -14,6 +14,7 @@ import { KIND_WORDS } from "../shapes/mask-review.js";
 import { suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
 import { copiedText, paintCopy } from "./box-copy.js";
+import { paintCopyPick } from "./box-copy-pick.js";
 import { toggleComplete, undoTarget } from "./box-marks.js";
 import { currentState, paintCurrent } from "./box-paint.js";
 
@@ -68,6 +69,7 @@ export function paintStrip(s) {
   const held = heldPieces(s, image);
   paintCheckNote(s, box || !image || (held && !s.review.revealed(image.id)) ? null : s.review.selected());
   paintCopy(s);  // the button of the bar and the line that says a copy is not saved yet
+  paintCopyPick(s);
   if (!image) {
     holder.replaceChildren();
     s.info.update(null);

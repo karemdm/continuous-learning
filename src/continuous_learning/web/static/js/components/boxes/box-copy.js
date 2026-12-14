@@ -1,12 +1,14 @@
 /**
- * Copy the boxes of the previous labeled image onto the image on screen (docs/UX.md 4.1). Images of a fixed camera
- * show the objects nearly where they were in the previous one, so the copy is a starting point to nudge.
+ * Copy the boxes (or the polygons and masks, in a segmentation type) of the previous labeled image onto the image on
+ * screen (docs/UX.md 4.1). Images of a fixed camera show the objects nearly where they were in the previous one, so the
+ * copy is a starting point to nudge. All of them are copied, or only the ones the person chose (`box-copy-pick.js`:
+ * the selected objects, or one class).
  *
  * The copy belongs to the person (`source: "human"`, never a model). It is staged, not saved: it is on screen, selected,
  * and in the history as one step, and nothing is written until the person edits a box, marks the image, or presses
  * Keep. One Undo takes the whole copy back, and leaving the image without keeping it drops it. The control is never
  * offered on an image kept to measure, is off with its reason when no earlier image has boxes (or this one has some),
- * and its shortcut is Shift + D.
+ * and its shortcut is Shift + D. The texts read through `s.say`, so a segmentation type says shapes, not boxes.
  * @module components/boxes/box-copy
  */
 
@@ -14,6 +16,7 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { dismissToastGroups, showToast } from "../../shell/toast.js";
+import { copiedItems } from "./box-copy-items.js";
 import { nextBoxId } from "./box-geometry.js";
 import { leftMeasure, recount, uncheck } from "./box-marks.js";
 import { announce, currentState, paintCurrent, paintShapes } from "./box-paint.js";
@@ -49,12 +52,12 @@ export function previousSource(s) {
  * Say what the copy control does on the image on screen.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {{hidden: boolean, reason: string|null, source: Object|null}} `hidden` when it is not offered (no image,
- *   an image kept to measure, polygons and masks); else `reason`, the sentence that says why it is off (null when
+ *   an image kept to measure); else `reason`, the sentence that says why it is off (null when
  *   it works), and the image it copies from.
  */
 export function copyView(s) {
   const image = s.queue.current();
-  if (s.shaped || !image || isHeldImage(image)) {
+  if (!image || isHeldImage(image)) {
     return { hidden: true, reason: null, source: null };
   }
   const state = currentState(s);
@@ -63,9 +66,9 @@ export function copyView(s) {
     return { hidden: false, reason: t("ui.loading"), source };
   }
   if (!source) {
-    return { hidden: false, reason: t("ui.boxes.copy.none"), source };
+    return { hidden: false, reason: s.say("ui.boxes.copy.none"), source };
   }
-  return { hidden: false, reason: state.boxes.length > 0 ? t("ui.boxes.copy.has_boxes") : null, source };
+  return { hidden: false, reason: state.boxes.length > 0 ? s.say("ui.boxes.copy.has_boxes") : null, source };
 }
 
 /**
@@ -100,7 +103,7 @@ export function copiedText(s, image) {
   if (count === 0) {
     return undefined;
   }
-  const text = t("ui.boxes.copy.info", { count, name: s.copies.get(image.id).name });
+  const text = s.say("ui.boxes.copy.info", { count, name: s.copies.get(image.id).name });
   return s.session.isStaged(image.id) ? `${text} ${t("ui.boxes.copy.pending")}` : text;
 }
 
@@ -117,7 +120,7 @@ export function paintCopy(s) {
   button.hidden = view.hidden;
   if (!view.hidden) {
     const label = t("ui.boxes.copy.label");
-    const name = view.reason ?? t("ui.boxes.copy.hint", { count: view.source.boxes, name: view.source.name });
+    const name = view.reason ?? s.say("ui.boxes.copy.hint", { count: view.source.boxes, name: view.source.name });
     button.setAttribute("aria-disabled", String(view.reason !== null));
     button.title = name;
     button.setAttribute("aria-label", view.reason ? `${label}. ${view.reason}` : `${label}. ${name}`);
@@ -134,7 +137,7 @@ function paintCopyNote(s) {
   const image = s.queue.current();
   const note = s.q("#label-note");
   if (image && s.copies.has(image.id) && s.session.isStaged(image.id)) {
-    const text = t("ui.boxes.copy.note", { count: copiedCount(s, image.id), name: s.copies.get(image.id).name });
+    const text = s.say("ui.boxes.copy.note", { count: copiedCount(s, image.id), name: s.copies.get(image.id).name });
     if (note.dataset.kind === NOTE_KIND && note.firstChild?.textContent === text) {
       return;  // already drawn: the focus on Keep stays
     }
@@ -163,11 +166,13 @@ export function copyKey(s) {
 }
 
 /**
- * Copy the boxes of the previous labeled image onto the image on screen, selected and not saved (the button, Shift + D).
+ * Copy the objects of the previous labeled image onto the image on screen, selected and not saved (the button,
+ * Shift + D, and the choice dialog with the objects it picked).
  * @param {Object} s - the state of the screen (`createState`).
+ * @param {Set<string>|null} [ids=null] - the ids (in the previous image) of the only objects to copy; null copies all.
  * @returns {Promise<void>} resolves when the copy is on screen (or the reason it was not is said).
  */
-export async function copyPrevious(s) {
+export async function copyPrevious(s, ids = null) {
   const view = copyView(s);
   const image = s.queue.current();
   if (view.hidden) {
@@ -177,37 +182,37 @@ export async function copyPrevious(s) {
     showToast(view.reason, { kind: "info", plain: true, group: COPY_GROUP });
     return;
   }
-  let from;
+  let items;
   try {
-    from = await s.session.load(view.source.id);
+    const from = await s.session.load(view.source.id);
+    items = await copiedItems(s, view.source, from.boxes.filter((item) => s.byId.has(item.class_id) && (ids === null || ids.has(item.id))));
   } catch {
-    showToast(t("ui.boxes.copy.failed", { name: view.source.name }), { kind: "error", plain: true, group: COPY_GROUP });
+    showToast(s.say("ui.boxes.copy.failed", { name: view.source.name }), { kind: "error", plain: true, group: COPY_GROUP });
     return;
   }
   if (s.signal.aborted || s.queue.current()?.id !== image.id || currentState(s)?.boxes.length) {
     return;  // another image opened, or the person drew while the previous one was read
   }
-  stageCopy(s, image, view.source, from);
+  stageCopy(s, image, view.source, items);
 }
 
 /**
- * Put the boxes of a source image on the image on screen as a staged copy of the person.
+ * Put the objects of a source image on the image on screen as a staged copy of the person.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {{id: string}} image - the image on screen.
- * @param {{id: string, name: string}} source - the image the boxes come from.
- * @param {{boxes: Object[]}} from - the state of the source image.
+ * @param {{id: string, name: string}} source - the image the objects come from.
+ * @param {Object[]} items - the objects to place, without ids (`copiedItems`).
  */
-function stageCopy(s, image, source, from) {
+function stageCopy(s, image, source, items) {
   const state = currentState(s);
   const taken = new Set([...s.session.seen(image.id), ...state.boxes.map((box) => box.id)]);
-  const copies = [];
-  for (const box of from.boxes.filter((item) => s.byId.has(item.class_id))) {
+  const copies = items.map((item) => {
     const id = nextBoxId(taken);
     taken.add(id);
-    copies.push({ id, class_id: box.class_id, bbox: [...box.bbox], source: "human" });  // the person's, whoever drew the original
-  }
+    return { ...item, id };
+  });
   if (copies.length === 0) {
-    showToast(t("ui.boxes.copy.none"), { kind: "info", plain: true, group: COPY_GROUP });
+    showToast(s.say("ui.boxes.copy.none"), { kind: "info", plain: true, group: COPY_GROUP });
     return;
   }
   const absent = state.absent.filter((classId) => !copies.some((box) => box.class_id === classId));
@@ -218,7 +223,7 @@ function stageCopy(s, image, source, from) {
   s.canvas.element.focus({ preventScroll: true });
   paintShapes(s);
   paintCurrent(s);
-  announce(s, t("ui.boxes.copy.note", { count: copies.length, name: source.name }));
+  announce(s, s.say("ui.boxes.copy.note", { count: copies.length, name: source.name }));
 }
 
 /**

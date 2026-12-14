@@ -24,7 +24,8 @@
  * @module components/shapes/polygon-editor
  */
 
-import { drawApi, editApi, masksApi, pointsApi, shapesApi, toolsApi } from "./polygon-api.js";
+import { masksApi } from "./mask-api.js";
+import { drawApi, editApi, pointsApi, shapesApi, toolsApi } from "./polygon-api.js";
 import { buildHud, buildPolygonOptions, buildSurface, buildTools, wireOptions } from "./polygon-dom.js";
 import { refresh } from "./polygon-edit.js";
 import { listenPointer } from "./polygon-pointer.js";
@@ -52,7 +53,7 @@ import { createState } from "./polygon-state.js";
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `cancel`, `walk`,
  *   `describe`, `sizeText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
  *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks
- *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends), plus `hud` (the zone of the hint and
+ *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends, and `readMask`, the pixels of a stored mask of another image), plus `hud` (the zone of the hint and
  *   its buttons) and `options`, the elements the screen places.
  */
 export function createPolygonEditor(options) {
