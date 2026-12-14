@@ -78,6 +78,19 @@ def test_the_apply_imports_the_images_with_their_masks(client, pid, coco):
     assert labels["classes_created"] == ["Cell", "Dust"] and labels["refused"] == {"shape_kind": 1}
 
 
+def test_a_labelme_file_that_cannot_be_read_is_listed_in_the_polygon_preview(
+    client, pid, tmp_path, make_image
+):
+    make_image(tmp_path / "lm" / "a.jpg", seed=1, size=SIZE)
+    shapes = [{"label": "Cell", "points": [[4, 4], [24, 4], [24, 24]], "shape_type": "polygon"}]
+    (tmp_path / "lm" / "a.json").write_text(
+        json.dumps({"imagePath": "a.jpg", "shapes": shapes}), encoding="utf-8"
+    )
+    (tmp_path / "lm" / "broken.json").write_text("not json", encoding="utf-8")
+    data = preview(client, pid, tmp_path / "lm", format="labelme").json()
+    assert data["images"] == 1 and data["unreadable"] == ["broken.json"] and data["unreadable_count"] == 1
+
+
 def test_a_labelme_folder_gives_polygons_and_refuses_the_other_shapes(client, pid, tmp_path, make_image):
     make_image(tmp_path / "lm" / "a.jpg", seed=1, size=SIZE)
     shapes = [

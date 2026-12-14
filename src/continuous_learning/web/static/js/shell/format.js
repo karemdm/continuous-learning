@@ -96,3 +96,13 @@ export function folderName(path) {
   const parts = text.split(/[\\/]+/).filter((part) => part !== "");
   return parts.length > 0 ? parts[parts.length - 1] : text;
 }
+
+/**
+ * Give the name of the format of an import, as the person knows it ("COCO", "Pascal VOC", "LabelMe").
+ * @param {string|null|undefined} format - the format the API uses (`coco`, `yolo`, `cvat`, `voc`, `labelme` or `masks`).
+ * @returns {string} the name for a line of a report.
+ */
+export function sourceFormatName(format) {
+  const names = { voc: "Pascal VOC", labelme: "LabelMe", masks: "PNG" };
+  return names[format] ?? String(format ?? "").toUpperCase();
+}

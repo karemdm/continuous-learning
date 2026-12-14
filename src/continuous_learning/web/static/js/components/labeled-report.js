@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { withQueryKey } from "../shell/routes.js";
+import { ignoredMarks } from "./boxes/boxes-dialog-parts.js";
 
 const BOX_REASON = {
   box_shape: "ui.boximport.report.reason.box_shape",
@@ -200,6 +201,9 @@ export function labelDetails(labels) {
     nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.empty_classes", { count: labels.classes_empty.length, names: labels.classes_empty.join(", ") }) }));
   }
   const boxes = Boolean(labels.format);
+  if (ignoredMarks(labels.ignored) !== "") {
+    nodes.push(el("p", { class: "report-note", text: t("ui.boximport.report.ignored", { marks: ignoredMarks(labels.ignored) }) }));
+  }
   const total = labels.conflicts.length + labels.conflicts_omitted;
   if (total > 0) {
     const kept = boxes ? reportKey(labels, "conflict_kept") : "ui.labeled.report.conflict_kept";

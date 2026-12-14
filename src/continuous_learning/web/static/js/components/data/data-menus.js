@@ -78,6 +78,10 @@ function exportItems(s) {
     return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv"), trainingSet];
   }
   const items = [exportItem(s, "ui.export.menu.coco", "coco"), exportItem(s, "ui.export.menu.yolo", "yolo"), exportItem(s, "ui.export.menu.cvat", "cvat")];
+  if (BOX_TYPES.has(s.project.type)) {
+    items.push(exportItem(s, "ui.export.menu.voc", "voc"));
+  }
+  items.push(exportItem(s, "ui.export.menu.labelme", "labelme"));
   if (SHAPE_TYPES.has(s.project.type)) {
     items.push(exportItem(s, "ui.export.menu.masks", "masks"), exportItem(s, "ui.export.menu.mask_classes", "mask_classes"));
   }

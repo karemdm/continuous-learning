@@ -68,4 +68,6 @@ def scan_labelme_shapes(path: Path, images_folder: Path | None = None) -> ShapeS
             else:
                 entry.shapes.append(made)
         items.append(entry)
-    return ShapeScan(LABELME, items, [], source.missing, ambiguous=source.ambiguous)
+    return ShapeScan(
+        LABELME, items, [], source.missing, ambiguous=source.ambiguous, unreadable=source.unreadable
+    )

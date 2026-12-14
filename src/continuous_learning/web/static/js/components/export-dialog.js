@@ -29,31 +29,33 @@ const SCOPE_TEXT = { all: "ui.export.scope.all", labeled: "ui.export.scope.label
 const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv" };
 const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.layout.csv_help" };
 /** The formats of an export of boxes, in the order of the buttons; the first is the default. */
-const BOX_FORMATS = ["coco", "yolo", "cvat"];
+const BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
 /** The formats of an export of polygons and masks, in the order of the buttons; the first is the default. */
-export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "masks", "mask_classes"];
+export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks", "mask_classes"];
 const FORMAT_KEY = "export_format";
 const OUTPUT_KEY = "export_output";
 /** The outputs of an export of polygons and masks and the formats that write each; the first is the default. */
-export const OUTPUT_FORMATS = { instance: ["coco", "yolo", "cvat", "masks"], semantic: ["masks", "mask_classes"] };
+export const OUTPUT_FORMATS = { instance: ["coco", "yolo", "cvat", "labelme", "masks"], semantic: ["masks", "mask_classes"] };
 const OUTPUT_TEXT = { instance: "ui.export.output.instance", semantic: "ui.export.output.semantic" };
 const OUTPUT_HINT = { instance: "ui.export.output.instance_hint", semantic: "ui.export.output.semantic_hint" };
 const FORMAT_HELP = {
-  boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help" },
+  boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help", voc: "ui.export.format.voc_help", labelme: "ui.export.format.labelme_help" },
   shapes: {
     coco: "ui.export.format.coco_help_shapes",
     yolo: "ui.export.format.yolo_help_shapes",
     cvat: "ui.export.format.cvat_help_shapes",
+    labelme: "ui.export.format.labelme_help_shapes",
     masks: "ui.export.format.masks_help",
     mask_classes: "ui.export.format.mask_classes_help",
   },
 };
 const FORMAT_LINE = {
-  boxes: { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line" },
+  boxes: { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line", voc: "ui.export.format.voc_line", labelme: "ui.export.format.labelme_line" },
   shapes: {
     coco: "ui.export.format.coco_line_shapes",
     yolo: "ui.export.format.yolo_line_shapes",
     cvat: "ui.export.format.cvat_line_shapes",
+    labelme: "ui.export.format.labelme_line_shapes",
     masks: "ui.export.format.masks_line",
     mask_classes: "ui.export.format.mask_classes_line",
   },
@@ -62,6 +64,8 @@ const FORMAT_TITLE = {
   coco: "ui.export.title.coco",
   yolo: "ui.export.title.yolo",
   cvat: "ui.export.title.cvat",
+  voc: "ui.export.title.voc",
+  labelme: "ui.export.title.labelme",
   masks: "ui.export.title.masks",
   mask_classes: "ui.export.title.mask_classes",
 };
@@ -69,6 +73,8 @@ const FORMAT_SHORT = {
   coco: "ui.export.card.format.coco",
   yolo: "ui.export.card.format.yolo",
   cvat: "ui.export.card.format.cvat",
+  voc: "ui.export.card.format.voc",
+  labelme: "ui.export.card.format.labelme",
   masks: "ui.export.card.format.masks",
   mask_classes: "ui.export.card.format.mask_classes",
 };
@@ -88,7 +94,7 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @param {string} [form.type] - the annotation type whose labels are exported.
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
- * @param {string|null} [form.format] - `coco`, `yolo` or `cvat` for a type of boxes, and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
+ * @param {string|null} [form.format] - `coco`, `yolo`, `cvat`, `voc` or `labelme` for a type of boxes (`labelme` also for polygons), and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
