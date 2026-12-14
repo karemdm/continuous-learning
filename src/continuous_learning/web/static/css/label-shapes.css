@@ -134,7 +134,6 @@
   .label-app .picker-input,
   .label-app input[type="range"],
   .label-app summary { min-block-size: var(--hit-min); }
-  .label-app .btn.btn-icon,
-  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+  .label-app .btn.btn-icon { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
   .label-app .segmented > button, body[data-workspace] .page-head .btn { min-inline-size: var(--hit-min); }
 }

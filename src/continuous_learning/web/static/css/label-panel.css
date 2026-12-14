@@ -174,6 +174,27 @@
 .picker[data-compact="true"] .picker-option[aria-selected="true"] { background: var(--brand-soft); box-shadow: none; }
 .picker[data-compact="true"] .picker-name { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* the class picker of the Label side panel: one tight row per class, no tints. It comes after the picker rules above on
+   purpose: it wins their ties of the same weight */
+.label-classes .picker-list { grid-template-columns: 1fr; gap: 2px; }
+.label-classes .picker-option { min-block-size: 28px; padding-block: 0; border-color: transparent; background: transparent; }
+.label-classes .picker-option:hover { background: var(--surface-2); }
+.label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
+.label-classes .picker-recent-item { min-block-size: 28px; padding-block: 0; }
+.label-classes .picker-input { min-block-size: var(--control-md); }
+@media (pointer: coarse), (max-width: 767px) {
+  .label-classes .picker-option, .picker[data-compact="true"] .picker-option { min-block-size: 44px; }
+  .label-classes .check { min-block-size: 44px; }  /* the whole row is the label: one 44 px target */
+}
+@media (max-width: 767px) {
+  .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
+  /* the list takes only the room its classes need, so the first ones sit right under the image */
+  .label-classes .picker { block-size: auto; max-block-size: 50dvh; flex: none; }
+  .label-classes .picker-option { gap: var(--space-1); padding-inline: var(--space-1) var(--space-2); font-size: var(--text-base); }
+  .label-classes .picker-count { font-size: var(--text-sm); }
+  .label-classes .picker[data-compact="true"] .picker-list { grid-template-columns: 1fr; }
+}
+
 .class-dialog { display: grid; gap: var(--space-3); }
 .class-dialog p { margin: 0; }
 .class-dialog .picker { max-block-size: min(28rem, 55dvh); flex: none; }
