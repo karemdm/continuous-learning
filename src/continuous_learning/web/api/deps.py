@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.examples import Examples
+from continuous_learning.data.media.geometry_ignores import GeometryIgnores
 from continuous_learning.data.media.image_marks import ImageMarks
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
@@ -54,6 +55,19 @@ def get_images(request: Request) -> Images:
     """
     images: Images = request.app.state.images
     return images
+
+
+def get_geometry_ignores(request: Request) -> GeometryIgnores:
+    """Give the ignored geometry issues of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``GeometryIgnores`` kept in the application state.
+    """
+    ignores: GeometryIgnores = request.app.state.geometry_ignores
+    return ignores
 
 
 def get_marks(request: Request) -> ImageMarks:
@@ -229,6 +243,7 @@ LabelsDep = Annotated[Labels, Depends(get_labels)]
 ImagesDep = Annotated[Images, Depends(get_images)]
 TagsDep = Annotated[Tags, Depends(get_tags)]
 MarksDep = Annotated[ImageMarks, Depends(get_marks)]
+GeometryIgnoresDep = Annotated[GeometryIgnores, Depends(get_geometry_ignores)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
 ImageTrashDep = Annotated[ImageTrash, Depends(get_image_trash)]
