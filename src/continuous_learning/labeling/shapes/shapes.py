@@ -27,7 +27,7 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import CORRECTED, FROM_MODEL, next_id
+from continuous_learning.labeling.boxes.boxes import CORRECTED, FROM_MODEL, flags_of, next_id, with_flags
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, clean_ring
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
@@ -66,6 +66,8 @@ class ShapeInput:
         mask: the pixels of a new or changed mask; None keeps the stored file of the mask with this id.
         source: the provenance of a new object.
         via: ``import`` for an object that came with an imported dataset, else None.
+        flags: the flags that are on (names among ``FLAGS``); only a polygon keeps them;
+            None keeps those the stored object has.
     """
 
     shape_id: str | None
@@ -76,6 +78,7 @@ class ShapeInput:
     mask: Mask | None = None
     source: str = HUMAN
     via: str | None = None
+    flags: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -296,23 +299,29 @@ def merge_shapes(
         if written is not None:
             files[written[0]] = written[1]
         made: JsonObject = {"id": shape_id, "kind": item.kind, "class": item.class_id, **geometry}
+        if item.kind != POLYGON:
+            flags: frozenset[str] = frozenset()
+        elif item.flags is not None:
+            flags = item.flags
+        else:
+            flags = frozenset() if old is None else flags_of(old)
         if old is None:
             made.update({"source": item.source, "at": stamp})
             if item.via is not None:
                 made["via"] = item.via
-            shapes.append(made)
+            shapes.append(with_flags(made, flags))
             continue
         same = all(old.get(key) == value for key, value in made.items()) and (
             "holes" in made or "holes" not in old
         )
-        if same:
-            shapes.append(dict(old))
+        if same:  # only a flag may differ: it describes the object, so the provenance and the time stay
+            shapes.append(with_flags(old, flags) if flags_of(old) != flags else dict(old))
             continue
         source = str(old.get("source"))
         made.update({"source": CORRECTED if source in FROM_MODEL else source, "at": stamp})
         if "from" in old:
             made["from"] = old["from"]
-        shapes.append(made)
+        shapes.append(with_flags(made, flags))
     return MergedShapes((*others, *shapes), files)
 
 
@@ -346,7 +355,12 @@ def kept_shape(item: JsonObject) -> ShapeInput:
     kind = str(item.get("kind"))
     if kind == POLYGON:
         return ShapeInput(
-            str(item["id"]), str(item["class"]), kind, points=item.get("points"), holes=item.get("holes", ())
+            str(item["id"]),
+            str(item["class"]),
+            kind,
+            points=item.get("points"),
+            holes=item.get("holes", ()),
+            flags=flags_of(item),
         )
     return ShapeInput(str(item["id"]), str(item["class"]), kind)
 

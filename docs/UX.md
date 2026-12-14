@@ -1234,6 +1234,15 @@ hovered or selected, faint when another shape is hovered) over the fill, so they
 Keyboard alternatives for drawing: arrow keys move a vertex or box 1 px (Shift 10 px); click-click instead of
 drag (WCAG 2.5.7).
 
+**Flags: Occluded, Truncated, Difficult.** A box or a polygon can carry three flags that say something about the
+object itself ("partly hidden", "cut by the border of the image", "hard to tell"). Under the rows of the Shapes tab,
+a group "Properties" with three check boxes belongs to the selected box or polygon (a mask has none, so the group is
+hidden); each check box has a 44 px target on a phone. `Shift + 1`, `Shift + 2` and `Shift + 3` set or clear the flag
+on the selected object. A row shows the flags that are on as one-letter marks after its size (O, T, D; the words are
+in the name of the row for a screen reader). A flag that is off is not stored, so labels without flags read as all
+off, and a flag change keeps the provenance and the time of the object. Flags never change what a model learns:
+they are not in the dataset view a family reads, and a reference box keeps its flags.
+
 ### 4.1.1 Annotation editor: own editor, standard files for exchange
 
 The editor is built into the Label screen. It is the one component for labelling and for reviewing suggestions in

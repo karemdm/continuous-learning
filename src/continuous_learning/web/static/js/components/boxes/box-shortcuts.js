@@ -9,6 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { enterAction } from "../box-keys.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
+import { FLAG_NAMES } from "../object-flags.js";
 import { answerSuggestion, deleteSelection } from "./box-answers.js";
 import { copyKey } from "./box-copy.js";
 import { copyPickKey } from "./box-copy-pick.js";
@@ -311,6 +312,7 @@ export function registerKeys(s) {
       copyKey(s),
       copyPickKey(s),
       flagKey(s),
+      ...FLAG_NAMES.map((name, place) => flagToggle(s, name, place)),
       { codes: ["KeyO"], label: "O", description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
       { match: (event) => event.code === "KeyN" && event.shiftKey && s.reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
       { codes: ["KeyN"], label: "N", description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
@@ -322,6 +324,30 @@ export function registerKeys(s) {
     ],
     s.signal,
   );
+}
+
+/**
+ * Set or clear a flag on the selected box or polygon (a mask has none).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} name - the flag (`FLAG_NAMES`).
+ */
+function toggleFlag(s, name) {
+  const box = s.editor.selected();
+  if (box && box.kind !== "mask") {
+    s.editor.setFlag(box.id, name, box[name] !== true);
+  }
+}
+
+/**
+ * Shift + 1, 2 and 3 set or clear Occluded, Truncated and Difficult on the selected box or polygon.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} name - the flag (`FLAG_NAMES`).
+ * @param {number} place - its place in `FLAG_NAMES`, from 0.
+ * @returns {Object} the shortcut.
+ */
+function flagToggle(s, name, place) {
+  const code = `Digit${place + 1}`;
+  return { codes: [code], shift: true, label: `Shift + ${place + 1}`, description: () => s.say(`ui.boxes.keys.flag_${name}`), handler: () => toggleFlag(s, name) };
 }
 
 /**

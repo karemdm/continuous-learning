@@ -5496,7 +5496,7 @@ def test_a_cut_starts_only_on_a_polygon_and_says_so_before_any_point_is_drawn():
 def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouched():
     out = (
         '{rev: 3, complete: false, absent: [], objects: [{id: "o1", kind: "polygon", class: "c1",'
-        ' points: [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]], holes: [], source: "human"},'
+        ' points: [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]], holes: [], source: "human", occluded: true},'
         ' {id: "o2", kind: "mask", class: "c2", bbox: [0.5, 0.1, 0.2, 0.3], area: 0.03, png: "masks/x.png"},'
         ' {id: "o3", kind: "box", class: "c1", bbox: [0, 0, 0.1, 0.1]}]}'
     )
@@ -5520,6 +5520,9 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
             "class_id": "c1",
             "kind": "polygon",
             "source": "human",
+            "occluded": True,  # a flag the person set is sent, the two that are off are sent as off
+            "truncated": False,
+            "difficult": False,
             "points": [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]],
             "holes": [],
         },

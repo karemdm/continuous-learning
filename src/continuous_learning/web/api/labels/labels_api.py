@@ -306,7 +306,10 @@ def put_type_boxes(
         current label of the annotation type when ``rev`` is old; 422 ``box_invalid``, ``box_degenerate``,
         ``box_outside``, ``absent_has_boxes`` or ``type_not_available``.
     """
-    boxes = [BoxInput(item.id, item.class_id, item.bbox, item.source) for item in body.boxes]
+    boxes = [
+        BoxInput(item.id, item.class_id, item.bbox, item.source, flags=item.flag_names())
+        for item in body.boxes
+    ]
     return label_out(
         labels.set_boxes(
             project_id,

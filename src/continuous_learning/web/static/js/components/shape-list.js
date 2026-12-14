@@ -13,6 +13,9 @@
  * with a dashed swatch and the level in words: the eye hides the suggestion on the image (it still waits), a click
  * selects it (the strip above the image then shows its answers), and Delete or the "more" menu rejects it. So a
  * suggestion covered by another box can always be reached.
+ *
+ * Under the rows, three check boxes (Occluded, Truncated, Difficult) belong to the selected box or polygon, and a row
+ * shows the flags that are on as one-letter marks after its size (`object-flags.js`).
  * @module components/shape-list
  */
 
@@ -21,6 +24,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
+import { createFlagBox, flagsText } from "./object-flags.js";
 import { levelText } from "./provenance-chip.js";
 
 const SOURCE_ICON = { human: "person", corrected: "edit" };
@@ -68,6 +72,7 @@ export function splitKeys(keys) {
  * @param {Function} options.onDelete - called with `(id, guess)`: delete the box, or reject the suggestion.
  * @param {Function} options.onPresent - called with a class id whose "not here" mark is removed.
  * @param {Function} options.onDuplicate - called with the id of the box to duplicate.
+ * @param {Function} options.onFlag - called with `(id, name, on)` when a flag of the selected box is ticked or cleared.
  * @param {Function} options.onVisibility - called with `(hidden, isolated, hiddenGuesses)` when the eyes change: the
  *   ids of the hidden boxes (a Set), the class shown alone (an id, or null) and the ids of the hidden suggestions.
  * @param {Function} [options.onHideAll] - called with true when the eye of the header hides every shape, with false
@@ -76,8 +81,8 @@ export function splitKeys(keys) {
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility, onHideAll = () => {}, words = t }) {
-  const s = createState({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onVisibility, onHideAll, words });
+export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = () => {}, words = t }) {
+  const s = createState({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, words });
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
   paint(s);
   return {
@@ -107,7 +112,8 @@ function createState(options) {
   s.eyeAll = el("button", { type: "button", class: "btn btn-ghost btn-icon shape-eye-all", onclick: () => setAllHidden(s, !s.allHidden) });
   s.empty = el("p", { class: "muted shape-list-empty" });
   s.list = el("ul", { class: "shape-list", role: "listbox" });
-  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, s.eyeAll), s.empty, s.list, s.footer);
+  s.flags = createFlagBox({ words: s.words, onToggle: s.onFlag });
+  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, s.eyeAll), s.empty, s.list, s.flags.element, s.footer);
   return s;
 }
 
@@ -303,6 +309,7 @@ function paint(s) {
   const selectedKey = s.selectedId ?? (s.guessId === null ? null : rowKey(s.guessId, true));
   const rows = [...boxes.map((box) => ({ box, guess: false })), ...guesses.map((box) => ({ box, guess: true }))];
   list.replaceChildren(...rows.map(({ box, guess }, index) => paintRow(s, box, guess, selectedKey, index)));
+  s.flags.show(s.selectedId === null ? null : boxes.find((box) => box.id === s.selectedId) ?? null);
 }
 
 /**
@@ -321,6 +328,7 @@ function paintRow(s, box, guess, selectedKey, index) {
   const name = item ? item.name : box.class_id;
   const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
   const number = words("ui.boxes.shapes.number", { number: index + 1 });
+  const marks = guess ? "" : flagsText(box, words, true);
   const [eye, more] = actionsOf(s, box, name, number, tab, guess);
   const source = guess
     ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
@@ -332,13 +340,13 @@ function paintRow(s, box, guess, selectedKey, index) {
       role: "option",
       tabindex: tab,
       "aria-selected": String(key === selectedKey),
-      "aria-label": s.describe(box, guess),
+      "aria-label": guess ? s.describe(box, guess) : [s.describe(box, guess), flagsText(box, words)].filter(Boolean).join(", "),
       "data-box": box.id,
       "data-guess": guess ? "yes" : "no",
     },
     eye,
     classSwatch(item ?? { color: "transparent" }),
-    el("span", { class: "shape-name", title: `${name} ${number}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : `${number} · ${sizeOf(box)}`)),
+    el("span", { class: "shape-name", title: `${name} ${number}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : [number, sizeOf(box), marks].filter(Boolean).join(" · "))),
     source,
     more,
   );

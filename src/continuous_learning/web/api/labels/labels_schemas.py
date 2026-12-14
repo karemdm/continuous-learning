@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.shapes.geometry import MASK_TO_POLYGON_TOLERANCE, POINTS_MAX
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX
@@ -26,6 +27,21 @@ Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 
 
 SHAPED_KINDS = ("box", "mask", "region")  # the rejected suggestions that have a box around them
+
+
+def flag_names(item: BaseModel) -> frozenset[str] | None:
+    """Read the three flags of a request item.
+
+    Args:
+        item: a model with ``occluded``, ``truncated`` and ``difficult`` (each true, false or None).
+
+    Returns:
+        The flags that are true, or None when none was sent (the stored flags stay).
+    """
+    sent = {name: getattr(item, name) for name in FLAGS}
+    if all(value is None for value in sent.values()):
+        return None
+    return frozenset(name for name, value in sent.items() if value)
 
 
 class ClassLabelOut(BaseModel):
@@ -102,6 +118,17 @@ class BoxIn(Strict):
     class_id: str
     bbox: list[Annotated[float, Field(allow_inf_nan=False)]] = Field(min_length=4, max_length=4)
     source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
+    occluded: bool | None = None
+    truncated: bool | None = None
+    difficult: bool | None = None
+
+    def flag_names(self) -> frozenset[str] | None:
+        """Name the flags that are on.
+
+        Returns:
+            The flags that are true, or None when the client sent none (the stored ones stay).
+        """
+        return flag_names(self)
 
 
 class BoxesSet(Strict):
@@ -129,6 +156,17 @@ class ShapeIn(Strict):
     rle: dict[str, Any] | None = None
     png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
     source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
+    occluded: bool | None = None
+    truncated: bool | None = None
+    difficult: bool | None = None
+
+    def flag_names(self) -> frozenset[str] | None:
+        """Name the flags that are on.
+
+        Returns:
+            The flags that are true, or None when the client sent none (the stored ones stay).
+        """
+        return flag_names(self)
 
 
 class ShapesSet(Strict):

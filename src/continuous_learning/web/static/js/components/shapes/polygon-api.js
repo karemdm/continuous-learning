@@ -6,6 +6,7 @@
 
 import { nextBoxId } from "../boxes/box-editor.js";
 import { cycleIndex } from "../boxes/box-geometry.js";
+import { withFlag } from "../object-flags.js";
 import { DUPLICATE_SHIFT, NEW_SHARE } from "./polygon-config.js";
 import { changeRings, close, commit, copy, refresh, removeLastPoint, select, setMode } from "./polygon-edit.js";
 import {
@@ -152,6 +153,21 @@ export function editApi(s) {
         s.onSelect(null);
       }
       commit(s, s.shapes.filter((shape) => shape.id !== id), "delete");
+    },
+    /**
+     * Set or clear a flag (occluded, truncated, difficult) of a polygon (the check boxes of the Shapes list).
+     * @param {string} id - the shape id.
+     * @param {string} name - the flag.
+     * @param {boolean} on - true to set it.
+     * @returns {boolean} true when the shape changed.
+     */
+    setFlag(id, name, on) {
+      const shape = s.shapes.find((item) => item.id === id);
+      if (!shape || shape.kind !== "polygon" || (shape[name] === true) === on) {
+        return false;
+      }
+      commit(s, s.shapes.map((item) => (item.id === id ? withFlag(item, name, on) : item)), "flag");
+      return true;
     },
     /**
      * Give the selected shape another class.

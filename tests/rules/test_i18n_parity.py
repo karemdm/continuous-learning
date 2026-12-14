@@ -159,6 +159,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.boxes.done.",
         "ui.boxes.complete.pending.",  # ui.boxes.complete.pending.<shown or hidden>
         "ui.boxes.source.",
+        "ui.boxes.flags.",  # ui.boxes.flags.<flag> and mark_<flag> (object-flags.js)
+        "ui.boxes.keys.flag_",  # ui.boxes.keys.flag_<flag> (box-shortcuts.js)
         "ui.label.via.",
         "ui.review.segment.",
         "ui.review.order.",

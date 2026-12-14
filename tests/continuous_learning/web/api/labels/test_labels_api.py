@@ -908,3 +908,17 @@ def test_shapes_on_another_type_or_image_are_refused(client, pid, ids, masks):
     absent = {"rev": 0, "shapes": [triangle], "absent": ["c003"]}
     refused = client.put(f"{masks}/{ids[0]}/shapes", json=absent)
     assert (refused.status_code, refused.json()["code"]) == (422, "absent_has_shapes")
+
+
+def test_box_flags_are_saved_read_and_kept_when_a_client_sends_none(client, pid, ids, boxes):
+    box = {"class_id": "c003", "bbox": [0.1, 0.2, 0.3, 0.3], "occluded": True, "difficult": False}
+    saved = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box]}).json()
+    item = saved["objects"][0]
+    assert item["occluded"] is True and "difficult" not in item and "truncated" not in item
+    plain = {"id": item["id"], "class_id": "c003", "bbox": [0.1, 0.2, 0.3, 0.3]}
+    again = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": saved["rev"], "boxes": [plain]}).json()
+    assert again["rev"] == saved["rev"] and again["objects"] == saved["objects"]
+    off = {**plain, "occluded": False, "truncated": True}
+    final = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": again["rev"], "boxes": [off]}).json()
+    assert final["objects"][0]["truncated"] is True and "occluded" not in final["objects"][0]
+    assert client.get(f"{boxes}/{ids[0]}").json()["objects"] == final["objects"]

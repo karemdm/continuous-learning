@@ -14,6 +14,7 @@
 
 import { ApiError, api } from "../shell/api.js";
 import { typePath } from "../shell/types.js";
+import { flagBody, flagsRead } from "./object-flags.js";
 import { ringBounds } from "./shapes/polygon-geometry.js";
 
 const SAVE_DELAY_MS = 300;
@@ -70,7 +71,7 @@ export function rounded(state) {
  *   (the stored file) for a mask.
  */
 function shapeItem(item) {
-  const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human" };
+  const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human", ...flagsRead(item) };
   if (item.kind === "polygon") {
     const points = item.points.map((point) => [...point]);
     return { ...common, points, holes: (item.holes ?? []).map((ring) => ring.map((point) => [...point])), bbox: ringBounds(points) };
@@ -85,7 +86,7 @@ function shapeItem(item) {
  */
 export function shapeBody(item) {
   const common = { id: item.id, class_id: item.class_id, kind: item.kind, source: item.source };
-  return item.kind === "polygon" ? { ...common, points: item.points, holes: item.holes ?? [] } : common;
+  return item.kind === "polygon" ? { ...common, ...flagBody(item), points: item.points, holes: item.holes ?? [] } : common;
 }
 
 /**
@@ -100,7 +101,7 @@ export function stateFrom(out, shapes = false) {
     ? (out.objects ?? []).filter((item) => SHAPE_KINDS.has(item.kind)).map(shapeItem)
     : (out.objects ?? [])
       .filter((item) => item.kind === "box")
-      .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human" }));
+      .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human", ...flagsRead(item) }));
   const rejected = (out.rejected ?? [])
     .filter((row) => Array.isArray(row.bbox))
     .map((row) => ({ class_id: row.class_id, model: row.model ?? null, at: row.at ?? null, forgotten_at: row.forgotten_at ?? null }));
@@ -168,7 +169,7 @@ async function shapeOf(s, imageId, box, before) {
 async function bodyOf(s, imageId, sending, saved) {
   const marks = { rev: saved.rev, complete: sending.complete, absent: sending.absent };
   if (!s.shapes) {
-    return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source })) };
+    return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source, ...flagBody(box) })) };
   }
   const before = new Map(saved.boxes.map((box) => [box.id, box]));
   const bodies = await Promise.all(sending.boxes.map((box) => shapeOf(s, imageId, box, before)));

@@ -276,6 +276,7 @@ export function buildPanels(s) {
     onDelete: (id, guess) => deleteRow(s, id, guess),
     onPresent: (classId) => toggleAbsent(s, classId),
     onDuplicate: (id) => s.editor.duplicate(id),
+    onFlag: (id, name, on) => s.editor.setFlag(id, name, on),
     onVisibility: (hidden, isolated, guesses) => rowsVisibility(s, hidden, isolated, guesses),
     onHideAll: (on) => hideAll(s, on),
   });

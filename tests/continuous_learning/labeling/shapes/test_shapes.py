@@ -64,7 +64,9 @@ def test_counts_paths_and_class_map():
 def test_polygon_of_and_kept_shape():
     item = {"id": "o1", "kind": POLYGON, "class": "c001", "points": [[0, 0], [1, 0], [1, 1]], "holes": []}
     assert polygon_of(item) == Polygon(((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)), ())
-    assert kept_shape(item) == ShapeInput("o1", "c001", POLYGON, points=item["points"], holes=[])
+    assert kept_shape(item) == ShapeInput(
+        "o1", "c001", POLYGON, points=item["points"], holes=[], flags=frozenset()
+    )
     assert kept_shape({"id": "o2", "kind": MASK, "class": "c001"}) == ShapeInput("o2", "c001", MASK)
 
 
@@ -201,3 +203,30 @@ def test_a_dataset_item_lists_polygons_and_mask_paths_and_drops_a_missing_file(t
     assert lost is not None and len(lost["objects"]) == 1 and lost["complete"] is False
     assert shape_dataset_item(tmp_path, "img1", [gone], False, []) is None
     assert shape_dataset_item(tmp_path, "img1", [], True, [])["complete"] is True
+
+
+def test_a_polygon_keeps_its_flags_and_a_mask_has_none():
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    flagged = ShapeInput(None, "c001", POLYGON, points=ring, flags=frozenset({"occluded"}))
+    mask = ShapeInput(None, "c001", MASK, mask=disc(40, 40, 10), flags=frozenset({"occluded"}))
+    merged = merge_shapes((), [flagged, mask], "a1", WIDTH, HEIGHT, STAMP)
+    polygon, painted = merged.objects
+    assert polygon["occluded"] is True
+    assert "occluded" not in painted
+
+
+def test_a_polygon_flag_change_keeps_the_provenance_and_none_keeps_the_stored_flags():
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    first = merge_shapes(
+        (), [ShapeInput(None, "c001", POLYGON, points=ring, source="confirmed")], "a1", WIDTH, HEIGHT, STAMP
+    )
+    stored = first.objects
+    flagged = ShapeInput("o1", "c001", POLYGON, points=ring, flags=frozenset({"difficult"}))
+    later = "2026-12-05T10:00:00+00:00"
+    changed = merge_shapes(stored, [flagged], "a1", WIDTH, HEIGHT, later).objects[0]
+    assert (changed["difficult"], changed["source"], changed["at"]) == (True, "confirmed", STAMP)
+    kept = merge_shapes(
+        (changed,), [ShapeInput("o1", "c001", POLYGON, points=ring)], "a1", WIDTH, HEIGHT, later
+    )
+    assert kept.objects == (changed,)
+    assert kept_shape(changed).flags == frozenset({"difficult"})

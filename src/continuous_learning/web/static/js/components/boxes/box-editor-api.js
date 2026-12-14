@@ -5,6 +5,7 @@
 
 import { clampBox, cycleIndex, nextBoxId, resizeBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
+import { withFlag } from "../object-flags.js";
 import { describe, render, showCorner, sizeText } from "./box-editor-view.js";
 
 /**
@@ -252,6 +253,23 @@ function setClassOfSelected(s, classId) {
 }
 
 /**
+ * Set or clear a flag (occluded, truncated, difficult) of a box (the check boxes of the Shapes list).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string} id - the box id.
+ * @param {string} name - the flag.
+ * @param {boolean} on - true to set it.
+ * @returns {boolean} true when the box changed.
+ */
+function setFlag(s, id, name, on) {
+  const box = s.boxes.find((item) => item.id === id);
+  if (!box || (box[name] === true) === on) {
+    return false;
+  }
+  commit(s, s.boxes.map((item) => (item.id === id ? withFlag(item, name, on) : item)), "flag");
+  return true;
+}
+
+/**
  * Stop a drag that is running (Esc).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @returns {boolean} true when there was one.
@@ -310,6 +328,7 @@ export const EDITOR_API = {
   deleteAll,
   deleteBox,
   setClassOfSelected,
+  setFlag,
   cancel,
   walk,
   describe,

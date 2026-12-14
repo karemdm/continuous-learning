@@ -10,6 +10,7 @@ from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
+    flags_of,
     reference_objects,
 )
 from continuous_learning.labeling.classes.constants import (
@@ -395,7 +396,7 @@ class ClassEdits(LabelStore):
                 if not mine and not current.complete:
                     raise NotReservable(image_id)
                 held = reference_objects(
-                    [BoxInput(None, str(item["class"]), item["bbox"]) for item in mine],
+                    [BoxInput(None, str(item["class"]), item["bbox"], flags=flags_of(item)) for item in mine],
                     record.width,
                     record.height,
                 )

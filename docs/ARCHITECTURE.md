@@ -470,6 +470,10 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   time and `from` while it does not change; an edit by a person keeps `human` (and `corrected`) and turns
   `confirmed` or `accepted_batch` into `corrected`; a new box takes the provenance sent (`human` by default,
   one of the four label provenances). Objects of another kind are kept as they are.
+  A box (and a polygon) may carry the flags `occluded`, `truncated` and `difficult` (`"occluded": true`); a flag
+  that is off is not stored, an old label reads as all off and no file is migrated. `BoxIn` and `ShapeIn` take
+  the three as optional booleans: a client that sends none keeps the stored flags. Changing only a flag keeps the
+  provenance and the time. The flags are not part of the dataset view of a family, so they never change learning.
 - **Polygons and masks** (`segmentation`, `labeling/shapes/shapes.py`). An object is
   a polygon (`{"kind": "polygon", "points": [[x, y], ...], "holes": [...]}`, relative vertices rounded to 1e-6)
   or a mask (`{"kind": "mask", "png": "masks/<iid>/<object id>-<hash>.png", "bbox", "area"}`), with the class
