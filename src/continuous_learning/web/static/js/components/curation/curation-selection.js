@@ -9,6 +9,17 @@ import { readSelection } from "./curation-api.js";
 import { SELECTION_GRID_MAX } from "./curation-state.js";
 
 /**
+ * Keep the images the server kept, in the order they were selected (a search by text gives them best first).
+ * @param {string[]} asked - the ids of the selection, in its order.
+ * @param {string[]} kept - the ids the server kept (in the scope, still in the project).
+ * @returns {string[]} the kept ids in the order asked.
+ */
+export function keptInOrder(asked, kept) {
+  const known = new Set(kept);
+  return asked.filter((id) => known.has(id));
+}
+
+/**
  * Read what the selection holds in the scope (the images of other tasks leave it) and show its images in the grid.
  * @param {Object} s - the state of the tab.
  * @returns {Promise<void>} resolves when read.
@@ -21,7 +32,7 @@ export async function refreshSelection(s) {
   }
   try {
     const answer = await readSelection(s.project.id, s.project.type, s.ids, s.task);
-    s.ids = answer.ids;
+    s.ids = keptInOrder(s.ids, answer.ids);
     s.summary = answer.summary;
   } catch (error) {
     if (!(error instanceof ApiError)) {

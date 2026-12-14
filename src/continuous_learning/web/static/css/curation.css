@@ -225,6 +225,7 @@
   .cur-gallery .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cur-gallery .btn { min-block-size: var(--hit-min); }
   .cur-gallery .btn-icon, .cur-gallery-sizes .btn { min-inline-size: var(--hit-min); }
+  .cur-scope { flex: 1 1 100%; }  /* the scope and the search by text each take a row */
   .cur-scope select { inline-size: 100%; }
 }
 

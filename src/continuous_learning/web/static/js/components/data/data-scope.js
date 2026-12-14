@@ -1,6 +1,6 @@
 /**
  * What narrows the list of the Data page, and which tab shows: the scope (the whole project, a task or a job), the
- * tab, the image ids of a link, the file name search and the reference toggle.
+ * tab, the image ids of a link or of a search by text, the file name search and the reference toggle.
  * @module components/data/data-scope
  */
 
@@ -14,12 +14,17 @@ import { SHOW_REFERENCE_KEY, TAB_KEY, gridScope } from "./data-state.js";
 /**
  * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
  * @param {Object} s - the state of the page.
- * @param {string[]} next - the ids.
+ * @param {string[]} next - the ids (best first for a search by text: the grid keeps their order).
+ * @param {string} [text] - the text of the search by text that gave them ("" for a link, or to clear).
  */
-export function setIds(s, next) {
+export function setIds(s, next, text = "") {
   s.ids = next;
-  window.history.replaceState(null, "", routeWithIds(window.location.hash, s.ids));
-  s.idsChip.set(s.ids);
+  s.idsText = next.length > 0 ? text : "";
+  if (text === "") {
+    s.textSearch?.reset();  // the filter of a search went: its box is empty again
+  }
+  window.history.replaceState(null, "", routeWithIds(window.location.hash, s.ids, s.idsText));
+  s.idsChip.set(s.ids, s.idsText);
   paint(s);
   s.grid.setScope(gridScope(s, s.scope));
 }

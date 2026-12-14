@@ -94,6 +94,7 @@ export function paintLanguage(s) {
   s.scopeBar.refresh();
   s.imageSearch.refresh();
   s.idsChip.refresh();
+  s.textSearch.refresh();
   s.filters.refresh();
   s.reviewFilter.refresh();
   s.legend.refresh();
