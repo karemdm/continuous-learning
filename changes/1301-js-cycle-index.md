@@ -1,0 +1,1 @@
+- Selecting the next or the previous box, shape or suggestion with Tab goes round the list through one shared function, with no change in behaviour.

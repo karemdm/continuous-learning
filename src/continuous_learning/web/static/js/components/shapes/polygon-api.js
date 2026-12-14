@@ -5,6 +5,7 @@
  */
 
 import { nextBoxId } from "../boxes/box-editor.js";
+import { cycleIndex } from "../boxes/box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_SHARE } from "./polygon-config.js";
 import { changeRings, close, commit, copy, refresh, removeLastPoint, select, setMode } from "./polygon-edit.js";
 import {
@@ -198,7 +199,7 @@ export function editApi(s) {
         return null;
       }
       const index = s.shapes.findIndex((shape) => shape.id === s.selectedId);
-      const next = index === -1 ? (step > 0 ? 0 : s.shapes.length - 1) : (index + step + s.shapes.length) % s.shapes.length;
+      const next = index === -1 ? (step > 0 ? 0 : s.shapes.length - 1) : cycleIndex(index, step, s.shapes.length);
       select(s, s.shapes[next].id);
       return s.shapes[next];
     }

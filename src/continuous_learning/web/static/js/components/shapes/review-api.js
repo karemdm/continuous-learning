@@ -4,6 +4,7 @@
  */
 
 import { t } from "../../shell/i18n.js";
+import { cycleIndex } from "../boxes/box-geometry.js";
 import { clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { acceptable, acceptAll, answer, following, open, refresh, select, undo } from "./review-actions.js";
@@ -161,7 +162,7 @@ export function reviewAnswerApi(s) {
         return false;
       }
       const at = rest.findIndex((entry) => entry.id === s.selectedId);
-      select(s, rest[(at + step + rest.length) % rest.length].id, true);
+      select(s, rest[cycleIndex(at, step, rest.length)].id, true);
       return true;
     },
     select: (...args) => select(s, ...args),

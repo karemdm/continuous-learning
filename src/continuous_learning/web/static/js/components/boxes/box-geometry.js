@@ -25,6 +25,17 @@ export function nextOpacity(value) {
 }
 
 /**
+ * Move an index by a step and go round at the ends of a list.
+ * @param {number} index - the position now, in 0 to length - 1.
+ * @param {number} step - how far to move, 1 or -1.
+ * @param {number} length - the size of the list, at least 1.
+ * @returns {number} the new position, in 0 to length - 1.
+ */
+export function cycleIndex(index, step, length) {
+  return (index + step + length) % length;
+}
+
+/**
  * Pick the handle a finger meant: the nearest one within reach, so overlapping hit areas never take a wrong one.
  * A box under 44 px on a side keeps only its corners, and the reach is at most a third of its smaller side, so
  * the middle of a small box still moves it.

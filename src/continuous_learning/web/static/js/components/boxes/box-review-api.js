@@ -3,7 +3,7 @@
  * @module components/boxes/box-review-api
  */
 
-import { clampBox, resizeBox } from "./box-geometry.js";
+import { clampBox, cycleIndex, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { acceptAll, answer, open, refresh, undo } from "./box-review-answers.js";
@@ -255,7 +255,7 @@ function walk(s, step) {
     return false;
   }
   const at = rest.findIndex((entry) => entry.id === s.selectedId);
-  select(s, rest[(at + step + rest.length) % rest.length].id, true);
+  select(s, rest[cycleIndex(at, step, rest.length)].id, true);
   return true;
 }
 
