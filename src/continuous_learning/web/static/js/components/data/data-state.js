@@ -10,6 +10,7 @@ import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
 import { idsFromRoute, idsQuery } from "../ids-chip.js";
 import { searchQuery } from "../image-search.js";
+import { NO_MARKS, markQuery } from "../image-flags.js";
 import { NO_TAGS, tagQuery } from "../tag-filter.js";
 import { WHOLE, scopeQuery } from "../scope-bar.js";
 
@@ -76,6 +77,9 @@ export function createState({ root, project, signal }) {
     scope: WHOLE,
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
+    marks: NO_MARKS,  // the flag and check the list is filtered by (`{flagged, checked}`)
+    markCounts: null,  // how many images are flagged, checked and not checked, as last read
+    markChips: null,
     nameText: "",  // what the file name search applies ("" is no search)
     tab: ["tasks", "curation"].includes(readSetting(TAB_KEY, "images")) ? readSetting(TAB_KEY, "images") : "images",
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
@@ -125,11 +129,11 @@ export function referenceQuery(s) {
 
 /**
  * Give the query parameters the grid asks the server with: the type, the task and job, the reference toggle, the
- * file name search, the ids and the tags.
+ * file name search, the ids, the tags and the flag and check.
  * @param {Object} s - the state of the page.
  * @param {{task: number|null, job: number|null}} part - the task and job to show.
  * @returns {Object<string, string|string[]>} the parameters.
  */
 export function gridScope(s, part) {
-  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags) };
+  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags), ...markQuery(s.marks) };
 }

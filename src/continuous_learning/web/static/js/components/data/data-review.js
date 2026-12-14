@@ -8,9 +8,11 @@ import { sectionHref } from "../../shell/current-project.js";
 import { ALL, keepClassesInRoute, keepSegmentInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
 import { typePath } from "../../shell/types.js";
 import { routeWithIds } from "../ids-chip.js";
+import { marksChosen } from "../image-flags.js";
 import { startReserveShare } from "../reserve-dialog.js";
 import { readLabelSummary } from "../review-scope.js";
 import { NO_TAGS } from "../tag-filter.js";
+import { clearMarks } from "./data-flags.js";
 import { paint } from "./data-paint.js";
 import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
 
@@ -92,15 +94,16 @@ export function onFilterChange(s, next) {
 
 /**
  * Show every image again ("Show everything", or the segment on screen pressed again): the segment, the classes, the
- * tags, the image ids of a link and the file name search are cleared; the task or job chosen stays.
+ * tags, the flag and check, the image ids of a link and the file name search are cleared; the task or job chosen stays.
  * @param {Object} s - the state of the page.
  */
 export function onEverything(s) {
   const searching = s.nameText !== "";
-  const narrowed = searching || s.tags.names.length > 0 || s.ids.length > 0;
+  const narrowed = searching || s.tags.names.length > 0 || s.ids.length > 0 || marksChosen(s.marks);
   s.filter = ALL;
   s.tags = NO_TAGS;
   s.tagFilter?.set(NO_TAGS);
+  clearMarks(s, false);
   s.ids = [];
   s.idsChip.set(s.ids);
   s.reviewFilter.set({ segment: null, level: null });

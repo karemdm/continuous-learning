@@ -1,0 +1,116 @@
+/**
+ * Image flags and checks (`/api/projects/{id}/flags`, `.../types/{type}/marks`): the calls of the API, the badge on
+ * a tile of a grid, the query of the filter and what a change does to the images already on screen. A flag is a
+ * "look at this again" with an optional one-line note; "Checked" says a second look confirmed the label. Neither is
+ * a label: they never change what a model learns or how it is measured.
+ * @module components/image-flags
+ */
+
+import { api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+
+/** The most characters of a note (the server says the same). */
+export const FLAG_NOTE_MAX = 200;
+
+/** No filter by flag or check. */
+export const NO_MARKS = Object.freeze({ flagged: false, checked: null });
+
+/**
+ * Flag images, or change the note of images already flagged.
+ * @param {string} projectId - the project id.
+ * @param {string[]} ids - the images.
+ * @param {string} note - the note as typed ("" for none).
+ * @returns {Promise<string[]>} the ids flagged now or whose note changed.
+ */
+export async function addFlag(projectId, ids, note) {
+  return (await api(`/api/projects/${projectId}/flags/add`, { method: "POST", body: { ids, note }, quiet: true })).ids;
+}
+
+/**
+ * Take the flag off images.
+ * @param {string} projectId - the project id.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<string[]>} the ids that had a flag.
+ */
+export async function removeFlag(projectId, ids) {
+  return (await api(`/api/projects/${projectId}/flags/remove`, { method: "POST", body: { ids }, quiet: true })).ids;
+}
+
+/**
+ * Count the flagged images and the labeled images of a type that are checked or not.
+ * @param {string} projectId - the project id.
+ * @param {string} type - the annotation type.
+ * @returns {Promise<{flagged: number, labeled: number, checked: number, not_checked: number}>} the counts.
+ */
+export async function readMarks(projectId, type) {
+  return api(`/api/projects/${projectId}/types/${type}/marks`, { quiet: true });
+}
+
+/**
+ * Give the query parameters of an image list for the marks chosen.
+ * @param {{flagged: boolean, checked: boolean|null}} marks - only the flagged images, and the checked ones (true),
+ *   the not checked ones (false) or both (null).
+ * @returns {Object<string, string>} `flagged` and `checked`, each only when it narrows the list.
+ */
+export function markQuery(marks) {
+  return { ...(marks.flagged ? { flagged: "true" } : {}), ...(marks.checked === null ? {} : { checked: String(marks.checked) }) };
+}
+
+/**
+ * Tell whether marks narrow the list.
+ * @param {{flagged: boolean, checked: boolean|null}} marks - the marks chosen.
+ * @returns {boolean} true when the flag or the check filters the list.
+ */
+export function marksChosen(marks) {
+  return marks.flagged || marks.checked !== null;
+}
+
+/**
+ * Write a change of flags into images already read, so the screen shows it without asking the server again.
+ * @param {Array<{id: string, flag?: Object|null}>} images - the images on screen.
+ * @param {{kind: string, ids: string[], note?: string, at?: string}} change - `add` (with the note) or `remove`.
+ * @returns {Array<Object>} the images whose flag changed.
+ */
+export function applyFlagChange(images, change) {
+  const wanted = new Set(change.ids);
+  const changed = [];
+  for (const image of images) {
+    if (!wanted.has(image.id)) {
+      continue;
+    }
+    if (change.kind === "add") {
+      image.flag = { note: change.note ?? "", at: image.flag?.at ?? change.at ?? new Date().toISOString() };
+      changed.push(image);
+    } else if (image.flag) {
+      image.flag = null;
+      changed.push(image);
+    }
+  }
+  return changed;
+}
+
+/**
+ * Give the tooltip of a flag: "Flagged", with the note when there is one.
+ * @param {{note: string}} flag - the flag.
+ * @returns {string} the text.
+ */
+export function flagTitle(flag) {
+  return flag.note ? t("ui.flags.badge_note", { note: flag.note }) : t("ui.flags.badge");
+}
+
+/**
+ * Draw the badge of the flag of an image on its tile (or take it away when it has none): a small flag in the
+ * corner under the tags, the note in its tooltip.
+ * @param {HTMLElement} cell - the tile.
+ * @param {{flag?: {note: string}|null}} image - the image.
+ */
+export function paintTileFlag(cell, image) {
+  cell.querySelector(":scope > .thumb-flag")?.remove();
+  if (!image.flag) {
+    return;
+  }
+  const title = flagTitle(image.flag);
+  cell.append(el("span", { class: "thumb-flag", title, "aria-label": title, role: "img" }, icon("flag"), el("span", { class: "thumb-flag-text", text: t("ui.flags.badge") })));
+}

@@ -721,6 +721,19 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
+- **Flags and checks** (built in Data; Label and the check pass follow): a **flag** (pt **Marcar para revisar**,
+  shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line note
+  (200 characters at most); **Checked** (pt **Conferida**) says a second look confirmed the label of the type worked
+  on, and a change to that label clears it. Neither ever changes what a model learns or how it is measured. In Data a
+  flagged tile shows a small warm badge with a flag and "Flagged" under the tags chip (the flag alone on S tiles;
+  the note in its tooltip, "Flagged: box cut off"). The row of the class filter ends with three chips, **Flagged
+  (n)**, **Checked (n)** and **Not checked (n)** (counts of the type worked on; Checked and Not checked take each
+  other's place, Flagged adds to them); they count in "Filters (n)", compose (AND) with the other filters and are
+  cleared by **Show everything**; an empty result offers **Clear the flagged and checked filter**. The selection bar
+  has **Flag** (icon only on phones) before Remove: a dialog with what a flag is, the note box (filled with the note
+  the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the note flags.
+  The viewer shows, above the tags, the note box with **Flag**, or "Flagged: note" with **Unflag**. A change shows on
+  every tile already loaded at once and the counts follow.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
   each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a

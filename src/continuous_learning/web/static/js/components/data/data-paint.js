@@ -8,10 +8,12 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { labelableImages, progressSentence } from "../../shell/progress.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
+import { marksChosen } from "../image-flags.js";
 import { canPromote } from "../reference-promote.js";
 import { canReserve } from "../reserve-dialog.js";
 import { emptyList } from "../review-empty.js";
 import { wordsFor } from "../shape-words.js";
+import { clearMarks } from "./data-flags.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { clearTags } from "./data-tags.js";
@@ -36,7 +38,7 @@ export function paint(s) {
   const { total, loaded, loading, failed } = s.info;
   s.settled = s.settled || !loading;
   const searching = s.nameText !== "";
-  const tagged = s.tags.names.length > 0;
+  const tagged = s.tags.names.length > 0 || marksChosen(s.marks);
   const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || tagged;
   const active = (s.filter.kind !== "all" ? 1 : 0) + (s.scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (s.ids.length > 0 ? 1 : 0) + (tagged ? 1 : 0);
   s.referenceBar?.setActive(s.filter.kind === "reference");
@@ -199,6 +201,13 @@ function paintNoMatch(s) {
     const clear = q("#library-nomatch-action");
     clear.textContent = t("ui.tags.nomatch_clear");
     clear.onclick = () => clearTags(s);
+    return;
+  }
+  if (marksChosen(s.marks)) {  // no image is flagged or checked (with the other filters): the way out is to clear that filter
+    q("#library-nomatch-text").textContent = t("ui.flags.nomatch");
+    const clear = q("#library-nomatch-action");
+    clear.textContent = t("ui.flags.nomatch_clear");
+    clear.onclick = () => clearMarks(s);
     return;
   }
   const { filter, review } = s;
