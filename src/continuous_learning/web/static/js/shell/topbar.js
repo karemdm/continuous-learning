@@ -1,5 +1,5 @@
 /**
- * The top bar (48 px): the breadcrumb, the annotation type switcher, the activity button, the help button (what the
+ * The top bar (48 px): the breadcrumb, the annotation type switcher, the activity button, the command palette button, the help button (what the
  * screen is for and what to do there, see `help-dialog.js`) and the menu of the application (theme, language,
  * settings). Theme and language are not buttons of their own: they are two groups of the menu.
  * @module shell/topbar
@@ -11,6 +11,7 @@ import { el } from "./dom.js";
 import { currentLanguage, setLanguage, t } from "./i18n.js";
 import { projectHref } from "./routes.js";
 import { showHelp } from "./help-dialog.js";
+import { showPalette } from "./palette.js";
 import { showShortcuts } from "./shortcuts-dialog.js";
 import { THEMES, applyTheme, currentTheme } from "./theme.js";
 import { icon } from "./icons.js";
@@ -179,5 +180,6 @@ export function initTopbar() {
   });
   document.querySelector("#app-menu-panel a").addEventListener("click", () => menu.close(false));
   document.getElementById("help-button").addEventListener("click", showHelp);
+  document.getElementById("palette-button").addEventListener("click", () => showPalette());
   syncMenu();
 }

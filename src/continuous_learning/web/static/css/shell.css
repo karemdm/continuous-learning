@@ -273,3 +273,18 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 @media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
   .topbar .btn, .topbar-type .chip { min-block-size: var(--hit-min); min-inline-size: var(--hit-min); }
 }
+
+/* the command palette (Ctrl + K): a search box over a list of results; the list scrolls inside the dialog */
+.palette { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.palette-input { inline-size: 100%; }
+.palette-list { display: grid; gap: var(--space-1); max-block-size: min(50dvh, 24rem); overflow-y: auto; }
+.palette-option { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--control-lg); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); cursor: pointer; }
+.palette-option:hover { background: var(--surface-2); }
+.palette-option[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.palette-name { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.palette-kind { flex: none; font-size: var(--text-sm); }
+.palette-status { margin: 0; font-size: var(--text-sm); }
+@media (max-width: 767px), (pointer: coarse) {
+  .palette-option { min-block-size: 44px; }
+  .palette-option kbd { display: none; }  /* a phone has no Ctrl key */
+}

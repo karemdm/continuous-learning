@@ -121,6 +121,9 @@
             {%- endfor %}
           </div>
           <button type="button" class="btn btn-icon btn-ghost topbar-theme" id="theme-button"></button>
+          <button type="button" class="btn btn-icon btn-ghost topbar-palette" id="palette-button"
+                  aria-haspopup="dialog" aria-label="{{ t['ui.palette.title'] }}" data-i18n-aria-label="ui.palette.title"
+                  title="{{ t['ui.palette.title'] }}" data-i18n-title="ui.palette.title">{{ icon("search") }}</button>
           <button type="button" class="btn btn-icon btn-ghost topbar-help" id="help-button"
                   aria-haspopup="dialog" aria-label="{{ t['ui.help.title'] }}" data-i18n-aria-label="ui.help.title"
                   title="{{ t['ui.help.title'] }}" data-i18n-title="ui.help.title">{{ icon("help") }}</button>

@@ -1,0 +1,1 @@
+- A command palette (Ctrl or Command + K, or the search button of the top bar) finds projects and commands by name and runs them; every shortcut now has a name in one registry shared by the palette and the `?` list, and Label's Copy previous (Shift + D) and Copy some (Shift + S) are in both.

@@ -8403,3 +8403,71 @@ def test_every_dialog_button_is_44_px_high_on_phones():
     app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
     phone = app.split("@media (max-width: 767px) {", 1)[1].split("\n}", 1)[0]
     assert ".dialog .btn:not(.btn-link) { min-block-size: var(--hit-min); }" in phone
+
+
+@needs_node
+def test_commands_with_an_id_reach_the_palette_and_keyless_ones_stay_out_of_the_shortcuts():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const {{ initHotkeys, registerHotkey, registerScopedHotkeys, listHotkeys, listCommands }} = await import("{url}");
+const seen = [];
+registerHotkey({{ id: "palette.open", codes: ["KeyK"], mod: true, label: "Ctrl / K", description: () => "Palette", handler: () => seen.push("palette") }});
+registerHotkey({{ id: "go.projects", label: "", description: () => "Go to Projects", handler: () => seen.push("projects") }});
+registerHotkey({{ codes: ["KeyX"], label: "x", description: () => "plain", handler: () => seen.push("x") }});
+registerScopedHotkeys([{{ id: "label.copy_previous", codes: ["KeyD"], shift: true, label: "Shift + D", description: () => "Copy", handler: () => seen.push("copy") }}], new AbortController().signal);
+initHotkeys();
+const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}}, ...extra }});
+press("KeyK");                      // K alone is not the palette
+press("KeyK", {{ ctrlKey: true }});   // Ctrl + K is
+press("KeyK", {{ metaKey: true }});   // so is Command + K
+const commands = listCommands();
+commands.find((item) => item.id === "go.projects").run();
+console.log(JSON.stringify({{ seen, ids: commands.map((item) => item.id), keys: commands.map((item) => item.keys), shortcuts: listHotkeys().map((item) => item.label) }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    result = json.loads(done.stdout)
+    assert result["seen"] == ["palette", "palette", "projects"]
+    assert result["ids"] == ["label.copy_previous", "palette.open", "go.projects"]
+    assert result["keys"] == ["Shift + D", "Ctrl / K", ""]
+    assert result["shortcuts"] == ["Shift + D", "Ctrl / K", "x"]
+
+
+@needs_node
+def test_the_palette_key_never_fires_in_a_text_field_or_with_a_dialog_open():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.HTMLElement = class {{}};
+class Field extends HTMLElement {{ closest() {{ return this; }} }}
+let dialogOpen = false;
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => (dialogOpen ? {{}} : null) }};
+const {{ initHotkeys, registerHotkey }} = await import("{url}");
+const seen = [];
+registerHotkey({{ id: "palette.open", codes: ["KeyK"], mod: true, label: "Ctrl / K", description: () => "Palette", handler: () => seen.push("palette") }});
+initHotkeys();
+const press = (target) => listener({{ code: "KeyK", key: "k", target, shiftKey: false, ctrlKey: true, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}} }});
+press(new Field());      // in a text field: nothing
+dialogOpen = true; press(null); dialogOpen = false;   // a dialog is open: nothing
+press(null);             // on the page: the palette
+console.log(JSON.stringify(seen));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    assert json.loads(done.stdout) == ["palette"]
+
+
+def test_the_label_copy_commands_have_a_key_and_an_id_and_the_palette_has_a_button():
+    copy = (STATIC_DIR / "js" / "components" / "boxes" / "box-copy.js").read_text(encoding="utf-8")
+    pick = (STATIC_DIR / "js" / "components" / "boxes" / "box-copy-pick.js").read_text(encoding="utf-8")
+    assert 'id: "label.copy_previous"' in copy and 'label: "Shift + D"' in copy
+    assert 'id: "label.copy_some"' in pick and 'label: "Shift + S"' in pick
+    shortcuts = (STATIC_DIR / "js" / "components" / "boxes" / "box-shortcuts.js").read_text(encoding="utf-8")
+    assert "copyPickKey(s)" in shortcuts
+    base = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
+    assert 'id="palette-button"' in base and "ui.palette.title" in base

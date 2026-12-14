@@ -47,6 +47,21 @@ export function paintCopyPick(s) {
 }
 
 /**
+ * The shortcut of "Copy some", listed in the `?` dialog and the command palette (Shift + S; a plain S picks the SAM tool).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {Object} the shortcut, for `registerScopedHotkeys`.
+ */
+export function copyPickKey(s) {
+  return {
+    id: "label.copy_some",
+    match: (event) => event.code === "KeyS" && event.shiftKey,
+    label: "Shift + S",
+    description: () => s.say("ui.boxes.keys.copy_pick"),
+    handler: () => openCopyPick(s),
+  };
+}
+
+/**
  * Say what an object of the list is: its place, its class and, in a segmentation type, its kind.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object} item - the object of the source image.

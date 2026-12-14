@@ -21,7 +21,7 @@ const STORAGE_KEY = "hotkeys";
 
 const CHORD_MS = 1500;
 
-/** @type {Array<{codes: string[], shift: boolean, byKey: boolean, mod: boolean, match: Function|null, after: string|null, label: string, description: Function, handler: Function}>} */
+/** @type {Array<{id: string|null, title: Function|null, codes: string[], shift: boolean, byKey: boolean, mod: boolean, match: Function|null, after: string|null, label: string, description: Function, handler: Function}>} */
 const bindings = [];
 /** @type {Array<Object>} shortcuts of the page on screen (same shape as `bindings`) */
 let scoped = [];
@@ -45,6 +45,10 @@ export function isTypingTarget(target) {
 /**
  * Fill in the defaults of a shortcut.
  * @param {Object} binding - the shortcut.
+ * @param {string} [binding.id] - the name of the command ("go.data"); a binding with an id is listed in the command
+ *   palette. Without keys (`label` empty) it is a command of the palette alone, left out of the shortcuts list.
+ * @param {Function} [binding.title] - the name in the palette when the shortcuts list needs other words ("Show this list"
+ *   there, "Keyboard shortcuts" in the palette); default: `description`.
  * @param {string[]} [binding.codes] - `event.code` values that trigger it, for example ["Digit1", "Numpad1"].
  * @param {boolean} [binding.shift=false] - whether Shift must be held.
  * @param {boolean} [binding.byKey=false] - also match the typed character equal to `label`.
@@ -57,8 +61,8 @@ export function isTypingTarget(target) {
  * @param {Function} binding.handler - what to do; gets the key event.
  * @returns {Object} the normalised binding.
  */
-function makeBinding({ codes = [], shift = false, byKey = false, mod = false, match = null, after = null, label, description, handler }) {
-  return { codes, shift, byKey, mod, match, after, label, description, handler };
+function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, label, description, handler }) {
+  return { id, title, codes, shift, byKey, mod, match, after, label, description, handler };
 }
 
 /**
@@ -104,7 +108,21 @@ function isShadowed(item) {
  * @returns {Array<{label: string, description: string}>} the key and its translated meaning.
  */
 export function listHotkeys() {
-  return [...scoped, ...bindings.filter((item) => !isShadowed(item))].map((item) => ({ label: item.label, description: item.description() }));
+  return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
+    .filter((item) => item.label !== "")
+    .map((item) => ({ label: item.label, description: item.description() }));
+}
+
+/**
+ * List the commands of the page on screen for the command palette: every binding that has an `id` (the page's own
+ * and the global ones it does not take over), with its keys and what it does.
+ * @returns {Array<{id: string, title: string, keys: string, run: Function}>} the translated title, the keys (empty
+ *   when the command has none) and a function that runs it.
+ */
+export function listCommands() {
+  return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
+    .filter((item) => item.id !== null)
+    .map((item) => ({ id: item.id, title: (item.title ?? item.description)(), keys: item.label, run: () => item.handler(null) }));
 }
 
 /**
