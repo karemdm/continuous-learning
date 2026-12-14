@@ -74,6 +74,7 @@ BOX_FILES: dict[str, str] = {
     box_formats.YOLO: box_formats.YOLO_LABELS,
     box_formats.CVAT: box_formats.CVAT_FILE,
     box_formats.VOC: box_formats.VOC_FOLDER,
+    box_formats.LABELME: box_formats.LABELME_FOLDER,
 }
 
 
@@ -81,6 +82,7 @@ SHAPE_FILES: dict[str, str] = {
     shape_formats.COCO: shape_formats.COCO_FILE,
     shape_formats.YOLO: box_formats.YOLO_LABELS,
     shape_formats.CVAT: shape_formats.CVAT_FILE,
+    shape_formats.LABELME: shape_formats.LABELME_FOLDER,
     shape_formats.MASKS: shape_formats.MASKS_FOLDER,
     shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }
@@ -139,7 +141,8 @@ class ExportOptions:
         ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
-        format: for a type of boxes, ``coco``, ``yolo``, ``cvat`` or ``voc`` (``box_formats.py``); empty for
+        format: for a type of boxes, ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``
+        (``box_formats.py``); empty for
             classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).

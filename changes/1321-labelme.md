@@ -1,0 +1,1 @@
+- Import and export LabelMe JSON, one file per image: `rectangle` shapes for boxes and `polygon` shapes for polygons, the image found from `imagePath` or next to the file with no `imageData` needed, circle, line and point shapes refused and listed with their reason; the format is `labelme` in the API (part of #1321).

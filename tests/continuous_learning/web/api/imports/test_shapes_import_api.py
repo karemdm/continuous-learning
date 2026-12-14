@@ -76,3 +76,31 @@ def test_the_apply_imports_the_images_with_their_masks(client, pid, coco):
     assert job["params"]["source"] == "shapes" and labels["shapes"] and labels["objects"] == 2
     assert "overlaps" not in labels  # each object is kept
     assert labels["classes_created"] == ["Cell", "Dust"] and labels["refused"] == {"shape_kind": 1}
+
+
+def test_a_labelme_folder_gives_polygons_and_refuses_the_other_shapes(client, pid, tmp_path, make_image):
+    make_image(tmp_path / "lm" / "a.jpg", seed=1, size=SIZE)
+    shapes = [
+        {"label": "Cell", "points": [[4, 4], [24, 4], [24, 24]], "shape_type": "polygon"},
+        {"label": "Cell", "points": [[4, 4], [24, 24]], "shape_type": "rectangle"},
+        {"label": "Cell", "points": [[4, 4], [24, 24]], "shape_type": "circle"},
+        {"label": "Cell", "points": [[4, 4], [24, 24]], "shape_type": "line"},
+        {"label": "Cell", "points": [[4, 4]], "shape_type": "point"},
+    ]
+    (tmp_path / "lm" / "a.json").write_text(
+        json.dumps({"imagePath": "a.jpg", "shapes": shapes}), encoding="utf-8"
+    )
+    data = preview(client, pid, tmp_path / "lm", format="labelme").json()
+    assert data["format"] == "labelme" and data["images"] == 1
+    assert data["refused"] == {"shape_kind": 4}
+    body = {
+        "path": str(tmp_path / "lm"),
+        "format": "labelme",
+        "type": SEGMENTATION,
+        "choices": [{"name": "Cell", "action": "new"}],
+        "purpose": "teach_all",
+    }
+    job_id = client.post(f"/api/projects/{pid}/labeled-import/shapes", json=body).json()["id"]
+    client.app.state.scheduler.wait(job_id, WAIT)
+    job = client.get(f"/api/jobs/{job_id}").json()
+    assert job["state"] == "done" and job["result"]["labels"]["refused"] == {"shape_kind": 4}

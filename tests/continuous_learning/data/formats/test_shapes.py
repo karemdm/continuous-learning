@@ -102,7 +102,7 @@ def mask_file(tmp_path):
 
 
 def test_the_formats_of_shapes():
-    assert FORMATS == ("coco", "yolo", "cvat", "masks", "mask_classes")
+    assert FORMATS == ("coco", "yolo", "cvat", "masks", "mask_classes", "labelme")
 
 
 def test_a_polygon_gives_its_pixels_and_a_mask_its_file(mask_file):
@@ -284,7 +284,7 @@ def instances(stack, source):
     return pid
 
 
-@pytest.mark.parametrize("fmt", ["coco", "yolo"])
+@pytest.mark.parametrize("fmt", ["coco", "yolo", "labelme"])
 def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, instances, fmt):
     done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format=fmt)
     assert done.state == "done" and done.result["layout"] == fmt
@@ -304,7 +304,8 @@ def test_exporting_and_importing_again_gives_the_same_pixels(stack, tmp_path, in
     assert manifest["format"] == fmt and manifest["type"] == SEGMENTATION
     assert manifest["counts"]["shapes"] == 3 and "boxes" not in manifest["counts"]
     assert sum(item["shapes"] for item in manifest["classes"]) == 3
-    assert manifest["files"]["labels"] == ("annotations.json" if fmt == "coco" else "labels")
+    expected = {"coco": "annotations.json", "yolo": "labels", "labelme": "annotations"}
+    assert manifest["files"]["labels"] == expected[fmt]
 
 
 def test_the_coco_file_of_an_export_is_read_by_the_coco_api(stack, tmp_path, instances):
@@ -394,7 +395,7 @@ def test_an_instance_export_writes_object_ids_and_the_class_of_each(stack, tmp_p
     assert manifest["counts"]["overlapping"] == 1
 
 
-@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat", "mask_classes"])
+@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat", "mask_classes", "labelme"])
 def test_the_counts_of_a_format_that_keeps_everything_say_nothing_was_lost(stack, tmp_path, instances, fmt):
     output = "semantic" if fmt == "mask_classes" else "instance"
     done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format=fmt, output=output)

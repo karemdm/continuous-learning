@@ -30,7 +30,7 @@ from continuous_learning.data.export.plan import (
     Namer,
     safe_name,
 )
-from continuous_learning.data.formats import box_voc
+from continuous_learning.data.formats import box_voc, labelme
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.media.image_records import CHUNK
@@ -318,6 +318,12 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
             if document is not None:
                 write_text(written, root / box_voc.voc_path(picture), document)
         return
+    if plan.options.format == box_formats.LABELME:
+        for picture in box_images(copied):
+            document = labelme.labelme_boxes_text(picture, classes)
+            if document is not None:
+                write_text(written, root / labelme.labelme_path(picture), document)
+        return
     write_box_labels(plan, copied, written, root)
     if plan.options.format == box_formats.YOLO:
         write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
@@ -402,6 +408,13 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
         text = shape_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
         write_text(written, root / shape_formats.CVAT_FILE, text)
         return {}
+    if plan.options.format == shape_formats.LABELME:
+        for picture in pictures:
+            document = labelme.labelme_shapes_text(picture, classes)
+            if document is not None:
+                write_text(written, root / labelme.labelme_path(picture), document)
+        multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)
+        return {"multipart": multipart} if multipart else {}
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
         write_mask_pngs(plan, pictures, written, root)
         if plan.options.format == shape_formats.MASKS and plan.options.output == shape_formats.INSTANCE:

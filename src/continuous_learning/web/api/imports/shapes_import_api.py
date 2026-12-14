@@ -87,7 +87,7 @@ class ShapePreviewOut(BaseModel):
 class ShapeTarget(BoxTarget):
     """Which source to read: the file or folder, its format (required) and the folder of the images."""
 
-    format: Literal["coco", "yolo", "cvat", "masks"]  # type: ignore[assignment]
+    format: Literal["coco", "yolo", "cvat", "masks", "labelme"]  # type: ignore[assignment]
     type: str
 
 

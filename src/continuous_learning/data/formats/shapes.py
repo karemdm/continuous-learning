@@ -1,4 +1,4 @@
-"""The files of an export with polygons and masks: COCO, YOLO-seg, CVAT XML and mask PNG.
+"""The files of an export with polygons and masks: COCO, YOLO-seg, CVAT XML, LabelMe and mask PNG.
 
 Like ``box_formats.py``, every function takes the images already placed in the export (``ShapeImage``: the
 file name, its size and its shapes) and the classes of the annotation type, and returns the text of the
@@ -73,19 +73,23 @@ COCO = "coco"
 YOLO = "yolo"
 CVAT = "cvat"
 CVAT_FILE = "annotations.xml"
+LABELME = "labelme"
+LABELME_FOLDER = "annotations"
 MASKS = "masks"
 MASK_CLASSES = "mask_classes"
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, MASK_CLASSES)
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, MASK_CLASSES, LABELME)
 # The outputs of an export: each object, or the class of each pixel (the later object winning an overlap)
 INSTANCE = "instance"
 SEMANTIC = "semantic"
 OUTPUTS: tuple[str, ...] = (INSTANCE, SEMANTIC)
 # The formats that write each output (``masks`` writes the id of the object or the class of each pixel)
 OUTPUT_FORMATS: dict[str, tuple[str, ...]] = {
-    INSTANCE: (COCO, YOLO, CVAT, MASKS),
+    INSTANCE: (COCO, YOLO, CVAT, MASKS, LABELME),
     SEMANTIC: (MASKS, MASK_CLASSES),
 }
-STEM_FORMATS: frozenset[str] = frozenset({YOLO, MASKS, MASK_CLASSES})  # the files are named after the stem
+STEM_FORMATS: frozenset[str] = frozenset(
+    {YOLO, MASKS, MASK_CLASSES, LABELME}
+)  # the files are named after the stem
 COCO_FILE = "annotations.json"
 MASKS_FOLDER = "masks"
 CLASSES_FILE = "classes.txt"
@@ -265,6 +269,37 @@ def _seam(outer: Ring, hole: Ring) -> Ring:
     return (*outer[: at + 1], *hole[to:], *hole[:to], hole[to], *outer[at:])
 
 
+def outlines(item: ShapeItem, width: int, height: int) -> list[Ring]:
+    """Give the rings that draw a shape when filled with the even-odd rule.
+
+    Args:
+        item: the polygon or mask.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        One ring for a polygon, one per part for a mask (traced with ``mask_to_polygons`` without simplifying,
+        so the rings hold the edges of the pixels); the holes are joined to their outer ring by a seam.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    if item.kind == MASK:
+        parts = [
+            (polygon.points, polygon.holes)
+            for polygon in mask_to_polygons(shape_mask(item, width, height), 0.0)
+        ]
+    else:
+        parts = [(item.points, item.holes)]
+    found = []
+    for outer, holes in parts:
+        ring = outer
+        for hole in holes:
+            ring = _seam(ring, hole)
+        found.append(ring)
+    return found
+
+
 def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
     """Write the lines of a YOLO-seg label for one shape.
 
@@ -280,18 +315,8 @@ def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
     Raises:
         DamagedFile: if the file of a mask cannot be read.
     """
-    if item.kind == MASK:
-        rings = [
-            (polygon.points, polygon.holes)
-            for polygon in mask_to_polygons(shape_mask(item, width, height), 0.0)
-        ]
-    else:
-        rings = [(item.points, item.holes)]
     lines = []
-    for outer, holes in rings:
-        ring = outer
-        for hole in holes:
-            ring = _seam(ring, hole)
+    for ring in outlines(item, width, height):
         values = (number(value, RELATIVE_DIGITS) for point in ring for value in point)
         lines.append(" ".join([str(item.class_number), *values]))
     return lines

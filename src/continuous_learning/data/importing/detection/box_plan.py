@@ -19,10 +19,12 @@ from continuous_learning.data.importing.classification.labeled_names import (
 from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
 from continuous_learning.data.importing.detection.box_coco import scan_coco
 from continuous_learning.data.importing.detection.box_cvat import scan_cvat
+from continuous_learning.data.importing.detection.box_labelme import scan_labelme
 from continuous_learning.data.importing.detection.box_scan import (
     COCO,
     CVAT,
     FORMATS,
+    LABELME,
     UNLISTED_IMAGE,
     VOC,
     YOLO,
@@ -83,7 +85,7 @@ class BoxPreview:
     """The dry run of an import with boxes.
 
     Attributes:
-        format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
+        format: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``.
         groups: the names found, in the order of first appearance.
         images: images the source lists that were found.
         with_boxes: of those, the ones with at least one box inside the image.
@@ -268,24 +270,27 @@ def check_source(path: str) -> Path:
     return found.resolve()
 
 
-def _holds_xml_not_text(folder: Path) -> bool:
-    """Tell whether a folder has XML files and no text file (a VOC folder, not a YOLO one).
+def _folder_format(folder: Path) -> str:
+    """Tell the format of a folder: VOC when it has XML files, LabelMe when it has JSON files, else YOLO.
 
     Args:
         folder: the folder.
 
     Returns:
-        True when an ``.xml`` file is under it and no ``.txt`` one.
+        ``yolo`` as soon as a ``.txt`` file is under it; else ``voc`` when an ``.xml`` file is, else
+        ``labelme`` when a ``.json`` file is, else ``yolo``.
     """
-    found = False
+    kinds: set[str] = set()
     for _, subfolders, files in os.walk(folder):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         for name in files:
             suffix = Path(name).suffix.lower()
             if suffix == ".txt":
-                return False
-            found = found or suffix == ".xml"
-    return found
+                return YOLO
+            kinds.add(suffix)
+    if ".xml" in kinds:
+        return VOC
+    return LABELME if ".json" in kinds else YOLO
 
 
 def detect_format(path: Path, requested: str | None = None) -> str:
@@ -296,8 +301,9 @@ def detect_format(path: Path, requested: str | None = None) -> str:
         requested: the format the person chose, or None to tell it from the path.
 
     Returns:
-        ``coco`` (a ``.json`` file), ``cvat`` (a ``.xml`` file), ``voc`` (a folder with XML files and no
-        text file), ``yolo`` (any other folder) or ``requested``.
+        ``coco`` (a ``.json`` file), ``cvat`` (a ``.xml`` file), a folder as ``_folder_format`` says (``voc``,
+        ``labelme`` or ``yolo``) or ``requested`` (a LabelMe file must be asked for: a ``.json`` file is
+        COCO).
 
     Raises:
         BoxFormatUnknown: if it cannot be told.
@@ -305,7 +311,7 @@ def detect_format(path: Path, requested: str | None = None) -> str:
     if requested is not None:
         return requested
     if path.is_dir():
-        return VOC if _holds_xml_not_text(path) else YOLO
+        return _folder_format(path)
     found = SUFFIX_FORMATS.get(path.suffix.lower())
     if found is None:
         raise BoxFormatUnknown(str(path))
@@ -322,7 +328,7 @@ def scan_boxes(
 
     Args:
         path: the COCO JSON or CVAT XML file, the YOLO folder, or the VOC folder (or one VOC XML file).
-        annotation_format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
+        annotation_format: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``.
         images_folder: the folder of the images when they are not next to the file (not YOLO).
         polygons_as_boxes: read a YOLO-seg polygon as the box around it; COCO and CVAT ignore it.
 
@@ -338,13 +344,15 @@ def scan_boxes(
     """
     folder = path.is_dir()
     if annotation_format not in FORMATS or (
-        annotation_format != VOC and folder != (annotation_format == YOLO)
+        annotation_format not in (VOC, LABELME) and folder != (annotation_format == YOLO)
     ):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
         return scan_yolo(path, polygons_as_boxes)
     if annotation_format == VOC:
         return scan_voc(path, images_folder)
+    if annotation_format == LABELME:
+        return scan_labelme(path, images_folder)
     if annotation_format == COCO:
         return scan_coco(path, images_folder)
     return scan_cvat(path, images_folder)

@@ -10,13 +10,16 @@ Layout of an export (``images/`` holds the originals, flat, with the names they 
     yolo   labels/<stem>.txt           one line ``class cx cy w h`` (relative) per box; classes.txt, data.yaml
     cvat   annotations.xml             CVAT for images 1.1, one ``<box>`` per box (corners in pixels)
     voc    annotations/<stem>.xml      Pascal VOC, one file per labelled image (``box_voc.py``)
+    labelme annotations/<stem>.json    LabelMe, one file per labelled image, a ``rectangle`` per box
+    (``labelme.py``)
 
 The formats read back by the import (``importing/box_*.py``): exporting and importing again gives the same
 boxes (the coordinates are written with enough digits to come back to the same ``1e-6`` of the image). What a
 format cannot say is lost: ``complete`` and ``absent`` exist only as an empty YOLO label file (an image with
-no box that is ``complete``) and as an XML with no object in VOC; COCO and CVAT list such an image with no
+no box that is ``complete``) as an XML with no object in VOC and as a JSON with no shape in LabelMe; COCO and
+CVAT list such an image with no
 annotation and the import does not mark it complete. An image nobody labelled has no label file in YOLO, no
-annotation in COCO, no shape in CVAT and no XML in VOC.
+annotation in COCO, no shape in CVAT and no XML or JSON in VOC and LabelMe.
 Boxes kept as a reference to measure are never exported: they are not the labels of the project.
 """
 
@@ -33,10 +36,12 @@ COCO = "coco"
 YOLO = "yolo"
 CVAT = "cvat"
 VOC = "voc"
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC)
+LABELME = "labelme"
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
 COCO_FILE = "annotations.json"
 CVAT_FILE = "annotations.xml"
 VOC_FOLDER = "annotations"
+LABELME_FOLDER = "annotations"
 YOLO_LABELS = "labels"
 YOLO_CLASSES = "classes.txt"
 YOLO_YAML = "data.yaml"

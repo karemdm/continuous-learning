@@ -19,7 +19,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
     suggest_class,
 )
 from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
-from continuous_learning.data.importing.detection.box_scan import COCO, YOLO
+from continuous_learning.data.importing.detection.box_scan import COCO, LABELME, YOLO
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,
@@ -29,6 +29,7 @@ from continuous_learning.data.importing.reference_split import (
 from continuous_learning.data.importing.segmentation.mask_import import parts
 from continuous_learning.data.importing.segmentation.shape_coco import scan_coco_shapes
 from continuous_learning.data.importing.segmentation.shape_cvat import scan_cvat_shapes
+from continuous_learning.data.importing.segmentation.shape_labelme import scan_labelme_shapes
 from continuous_learning.data.importing.segmentation.shape_masks import scan_mask_folder
 from continuous_learning.data.importing.segmentation.shape_scan import (
     MASKS,
@@ -244,8 +245,8 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
     """Read a source of polygons and masks with the reader of its format.
 
     Args:
-        path: the COCO JSON or CVAT XML file, or the YOLO-seg or mask folder.
-        annotation_format: ``coco``, ``yolo``, ``cvat`` or ``masks``.
+        path: the COCO JSON or CVAT XML file, the YOLO-seg or mask folder, or the LabelMe folder or file.
+        annotation_format: ``coco``, ``yolo``, ``cvat``, ``masks`` or ``labelme``.
         images_folder: the folder of the images when they are not next to the file (COCO and CVAT).
 
     Returns:
@@ -259,12 +260,16 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
         BoxFileUnsupported: if the XML is not CVAT for images.
     """
     folder = path.is_dir()
-    if annotation_format not in SHAPE_FORMATS or folder != (annotation_format in (YOLO, MASKS)):
+    if annotation_format not in SHAPE_FORMATS or (
+        annotation_format != LABELME and folder != (annotation_format in (YOLO, MASKS))
+    ):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
         return scan_yolo_shapes(path)
     if annotation_format == MASKS:
         return scan_mask_folder(path)
+    if annotation_format == LABELME:
+        return scan_labelme_shapes(path, images_folder)
     if annotation_format == COCO:
         return scan_coco_shapes(path, images_folder)
     return scan_cvat_shapes(path, images_folder)
