@@ -10,6 +10,7 @@ import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { keyMatch } from "../shell/key-catalog.js";
 import { createFlagRow } from "./flag-row.js";
 import { applyFlagChange, flagTitle, sendFlag } from "./image-flags.js";
 
@@ -103,8 +104,7 @@ export function openFlag(s) {
  */
 export function flagKey(s) {
   return {
-    match: (event) => event.code === "KeyM" && event.shiftKey && s.queue.current() !== null,
-    label: "Shift + M",
+    ...keyMatch("label.flag", () => s.queue.current() !== null),
     description: () => t("ui.label.keys.flag"),
     handler: () => openFlag(s),
   };

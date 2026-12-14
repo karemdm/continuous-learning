@@ -5,14 +5,15 @@
 
 import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
+import { keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, reject, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
-import { AUTO_KEY, DIGIT } from "./label-config.js";
-import { isAcceptKey, isLetter } from "./label-helpers.js";
+import { AUTO_KEY } from "./label-config.js";
+import { isLetter } from "./label-helpers.js";
 import { openSearch, setQueueOpen } from "./label-nav.js";
 import { paintCurrent, paintQueue, paintSave, paintScope, paintZoom } from "./label-paint.js";
 import { chooseReview, refreshSummary } from "./label-review.js";
@@ -49,27 +50,27 @@ export function registerKeys(s) {
   // ---------- keys (listed in the shortcuts dialog, switched off by the Settings choice) ----------
   registerScopedHotkeys(
     [
-      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => t("ui.label.keys.pick"), handler: (...args) => registerKeysHandler(s, ...args) },
-      { match: (event) => DIGIT.test(event.code) && event.shiftKey, label: "Shift + 1–9", description: () => t("ui.label.keys.recent"), handler: (...args) => registerKeysHandler2(s, ...args) },
-      { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
-      { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
-      { codes: ["Home"], label: "Home", description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
-      { codes: ["End"], label: "End", description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
-      { codes: ["Backspace", "Delete"], label: "Backspace / Delete", description: () => t("ui.label.keys.clear"), handler: () => clearLabel(s) },
-      { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => undo(s) },
-      { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => openSearch(s) },
-      { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
-      { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
-      { codes: ["Digit0", "Numpad0"], label: "0", description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
+      { ...pageKey("label.pick"), description: () => t("ui.label.keys.pick"), handler: (...args) => registerKeysHandler(s, ...args) },
+      { ...pageKey("label.recent"), description: () => t("ui.label.keys.recent"), handler: (...args) => registerKeysHandler2(s, ...args) },
+      { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
+      { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
+      { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
+      { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
+      { ...pageKey("label.clear"), description: () => t("ui.label.keys.clear"), handler: () => clearLabel(s) },
+      { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => undo(s) },
+      { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => openSearch(s) },
+      { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
+      { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
+      { ...pageKey("label.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
       { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept(s) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
-      { match: isAcceptKey, label: "A", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
-      { match: (event) => event.code === "KeyX" && !event.shiftKey && s.filter.kind === "review", label: "X", description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
-      { match: (event) => event.code === "KeyU" && !event.shiftKey && s.filter.kind === "review", label: "U", description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
-      { match: (event) => event.code === "KeyN" && event.shiftKey && s.reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
-      { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },
-      ...(s.where ? [{ match: (event) => event.code === "KeyM" && !event.shiftKey, label: "M", description: () => t("ui.anomaly.where.key"), handler: () => s.where.toggle() }] : []),
-      ...(s.region ? [{ match: (event) => event.code === "KeyD" && !event.shiftKey, label: "D", description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
-      { match: (event) => event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C", description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
+      { ...pageKey("label.accept"), description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
+      { ...keyMatch("label.reject", () => s.filter.kind === "review"), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
+      { ...keyMatch("label.undo_answer", () => s.filter.kind === "review"), description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
+      { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
+      { ...pageKey("label.open_review"), description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },
+      ...(s.where ? [{ ...pageKey("label.where"), description: () => t("ui.anomaly.where.key"), handler: () => s.where.toggle() }] : []),
+      ...(s.region ? [{ ...pageKey("label.region"), description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
+      { ...keyMatch("label.confirm", () => isChecking(s)), description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
       flagKey(s),  // Shift + M, before the letters that start the class search
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(s, event.key) },
     ],
