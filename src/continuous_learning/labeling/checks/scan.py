@@ -4,7 +4,8 @@ Reading only: no check writes a label, and a mask that cannot be read is skipped
 says nothing about a file it cannot see).
 """
 
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.box_checks import box_issues
 from continuous_learning.labeling.checks.issues import Issue, Limits
+from continuous_learning.labeling.checks.settings import CheckSettings
 from continuous_learning.labeling.checks.shape_checks import mask_issues, polygon_issues
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
@@ -70,7 +72,11 @@ def image_issues(
 
 
 def project_issues(
-    labels: Labels, project_id: str, annotation_type: str, limits: Limits
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    limits: Limits,
+    only: Collection[str] | None = None,
 ) -> dict[str, list[Issue]]:
     """Find the issues of every labelled image of an annotation type.
 
@@ -79,6 +85,7 @@ def project_issues(
         project_id: the project id.
         annotation_type: the annotation type.
         limits: the thresholds.
+        only: the images to look at (None for every image).
 
     Returns:
         The issues by image id, for the images that have any, in import order.
@@ -93,7 +100,7 @@ def project_issues(
     folder = labels.projects.path_of(project_id)
     found: dict[str, list[Issue]] = {}
     for image_id, record in records.items():
-        if image_id not in labelled:
+        if image_id not in labelled or (only is not None and image_id not in only):
             continue
         objects = labels.get(project_id, image_id, annotation_type=annotation_type).objects
         reader = partial(read_mask, folder, image_id, record.width, record.height)
@@ -101,3 +108,22 @@ def project_issues(
         if issues:
             found[image_id] = issues
     return found
+
+
+def issue_counts(labels: Labels, project_id: str, annotation_type: str, only: Collection[str]) -> JsonObject:
+    """Count the issues of some images with the thresholds of the project Settings, for an import report.
+
+    Args:
+        labels: the label store.
+        project_id: the project id.
+        annotation_type: the annotation type.
+        only: the images to look at (the images of the import).
+
+    Returns:
+        ``{"images": n, "issues": n, "kinds": {kind: n}}``: the images with issues, the issues and the issues
+        by kind.
+    """
+    limits = CheckSettings(labels.projects).limits(project_id)
+    found = project_issues(labels, project_id, annotation_type, limits, frozenset(only))
+    kinds = Counter(item.kind for issues in found.values() for item in issues)
+    return {"images": len(found), "issues": sum(kinds.values()), "kinds": dict(kinds)}

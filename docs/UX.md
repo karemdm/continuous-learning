@@ -240,7 +240,12 @@ way, labeled images out of the images a person can label, that is all the images
 description, dates, and **Edit name and description**), **Annotation types** (two parts: **In this project**, a table with
 classes, labeled and a bar, and apart, under **Types you can add**, a quiet list of dashed rows with a short hint and
 **Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
-added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes** and, last, the
+added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes**, **Geometry checks** (only when the project has a boxes or masks type: the thresholds of
+the checks of 4.1 that its types read, each with its default written under it, "Very small object, under this % of
+the image" 0.05 %, then for boxes "Duplicate boxes of one class, overlap (IoU) above" 0.9 and "Cut by the edge, within
+this many pixels" 0, and for masks "Tiny bit of a mask, under this many pixels" 16 and "Mask in tiny bits, from this
+many bits" 5; **Save** and **Back to the defaults**;
+the Label strip, the Data chip and the import reports read them) and, last, the
 **Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**
 below). Nothing on these pages is a card inside a card. Annotation types, Classes and the danger zone appear together, once the page has read what the types need, so nothing moves under the pointer after it is shown.
 
@@ -398,7 +403,9 @@ right; there is no Close button (the X and Esc close). Number columns are right 
 and boxes that teach, the ones kept to measure, the images marked complete, the refused boxes (each listed with its image
 and why: no area, outside the image, polygon...), the ones that kept their boxes and the images not found. Nothing is
 checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when
-the import runs and is listed in the report.
+the import runs and is listed in the report. The report of a boxes or masks import (COCO, YOLO, CVAT) also counts the
+**Geometry issues** of the imported objects (the checks of 4.1, with the thresholds of Settings), by kind, with **Show
+the n images** (Data with the Geometry issues chip on); the objects are imported as they are.
 
 **Import images with polygons or masks** (the same button in a segmentation project): the same two dialogs, with a fourth
 format, **Mask PNG files** (a folder: each image with its mask of the same name, a `_mask` or `_gt` ending, or `images/` and
@@ -769,7 +776,10 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   the note in its tooltip, "Flagged: box cut off"). The row of the class filter ends with three chips, **Flagged
   (n)**, **Checked (n)** and **Not checked (n)** (counts of the type worked on; Checked and Not checked take each
   other's place, Flagged adds to them); they count in "Filters (n)", compose (AND) with the other filters and are
-  cleared by **Show everything**; an empty result offers **Clear the flagged and checked filter**. The selection bar
+  cleared by **Show everything**; an empty result offers **Clear the flagged and checked filter**. On a boxes or
+  masks type a fourth chip, **Geometry issues (n)** with a warning icon, keeps the images with an object that fails a
+  geometry check and was not ignored (see **Geometry checks** below; `geometry_issues=true`); its empty result offers
+  **Clear the geometry issues filter**. The selection bar
   has **Flag** (icon only on phones) before Remove: a dialog with what a flag is, the note box (filled with the note
   the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the note flags.
   The viewer shows, above the tags, the note box with **Flag**, or "Flagged: note" with **Unflag**. A change shows on
@@ -808,6 +818,18 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   image; at 375 px both links go under the name, 44 px each), and **Flagged** with "Show flagged" (Data: the chip Flagged). Evaluate
   says above the measure "3 images kept to measure are flagged. A flag does not change the measure." with "Show
   flagged images". On a boxes or masks type the card shows only these two rows (it has no review segments).
+- **Geometry checks** (built on boxes and masks, issue #1322): six checks read the shapes and nothing else, a
+  very small object, two boxes of one class almost the same, a box inside another of its class, an object cut by
+  the edge of the image, an outline that crosses itself and a mask in tiny loose bits (thresholds in Settings). An
+  image with an issue shows a quiet strip under the editor, one line per issue with the warning icon ("Bolt: very
+  small, 0.02% of the image (limit 0.05%)."), "1 of 3" with the next arrow when there are several, **Fix** (selects
+  the object with the Select tool, ready to move, resize or delete), **Ignore this** (remembered per object, with
+  **Undo** in a toast) and an X that hides the strip for this image. The object is outlined on the image in the
+  warning color, `--warn-on-canvas` (the other box of a pair dashed). Nothing blocks saving and no label changes by itself; a save reads
+  the checks again. The row of the review segments ends with **Issues (n)**, a toggle that lists only the images
+  with an issue (it lets the segments go, pressed again it goes back to Labeled); an empty list says "No geometry
+  issue here" with **Show the labeled images**. At 375 px the strip sits under the image and its toolbar, the actions take their own row and Fix,
+  Ignore this and the X are 44 px.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
   each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a
@@ -1934,8 +1956,8 @@ arrive.
   now (built for boxes, kept per project in the browser); a slider from 0 to 100 in steps of 5 and a "Show outline
   only" option come with the Layers popover. The outline is always on, so a mask never disappears on a grey image.
 - **Lines on the image stage** use plain tokens, the same in both themes, because the stage is dark in both:
-  `--selected-on-canvas` `#7aa2ff`, `--suggest-on-canvas` `#f592cc`, `--reference-on-canvas` `#5fd0bf` (the theme
-  tokens give 2.4 to 2.7:1 on the light value of `--canvas`); chips and rows around the image keep the theme tokens.
+  `--selected-on-canvas` `#7aa2ff`, `--suggest-on-canvas` `#f592cc`, `--reference-on-canvas` `#5fd0bf`, `--warn-on-canvas`
+  `#ffb02e` (the outline of the geometry checks; the theme tokens give 2.4 to 2.7:1 on the light value of `--canvas`); chips and rows around the image keep the theme tokens.
   Handles and chips use the black and white sandwich (`--handle-ring`, `--handle-fill`).
 - **Peek**: tap `H` to hide or show every overlay, or hold it to look at the raw pixels and release to bring them back (built for boxes).
 - **Label tag** (built for boxes): solid fill in the class colour, text colour by luminance (`onColor`), at least 12 px, with

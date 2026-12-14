@@ -205,9 +205,9 @@ function paintNoMatch(s) {
     return;
   }
   if (marksChosen(s.marks)) {  // no image is flagged or checked (with the other filters): the way out is to clear that filter
-    q("#library-nomatch-text").textContent = t("ui.flags.nomatch");
+    q("#library-nomatch-text").textContent = t(s.marks.issues ? "ui.checks.nomatch" : "ui.flags.nomatch");
     const clear = q("#library-nomatch-action");
-    clear.textContent = t("ui.flags.nomatch_clear");
+    clear.textContent = t(s.marks.issues ? "ui.checks.nomatch_clear" : "ui.flags.nomatch_clear");
     clear.onclick = () => clearMarks(s);
     return;
   }

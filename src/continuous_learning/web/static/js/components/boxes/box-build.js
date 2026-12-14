@@ -18,6 +18,8 @@ import { createDrawMode } from "../draw-mode.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label-canvas.js";
+import { paintIssuesFilter } from "../geometry-filter.js";
+import { paintGeometryWords } from "../geometry-strip.js";
 import { paintCheck, paintWhich } from "../label-check.js";
 import { wireGoto } from "../label-goto.js";
 import { labelFlagSection } from "../label-flags.js";
@@ -393,6 +395,8 @@ export function paintLanguage(s) {
   paintStrip(s);
   paintWhich(s);
   paintCheck(s);
+  paintGeometryWords(s);
+  paintIssuesFilter(s);
   if (!s.q("#label-note").hidden && s.q("#label-note").dataset.kind === HELP_NOTE) {
     paintHelp(s);
   }

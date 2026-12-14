@@ -1,16 +1,19 @@
 /**
  * The flags and checks of the Data page: the chips Flagged / Checked / Not checked (with their counts) after the
- * saved filters, the Flag button of the selection bar (a dialog with an optional one-line note, and Unflag), the
+ * saved filters and, on a type of boxes or of polygons and masks, the chip "Geometry issues (n)" (the images whose
+ * objects the geometry checks flag, less the ignored ones; `?issues=1` of an import report presses it), the Flag button of the selection bar (a dialog with an optional one-line note, and Unflag), the
  * flag row of the viewer and the badge on each tile. A change made in one place is written into the images already
  * on screen, so every tile shows it at once. A flag never changes what the model learns or how it is measured.
  * @module components/data/data-flags
  */
 
+import { api } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
+import { isObjectType, typePath } from "../../shell/types.js";
 import { createFlagRow, noteInput } from "../flag-row.js";
 import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, marksChosen, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
@@ -44,7 +47,9 @@ export function buildFlags(s) {
     button.addEventListener("click", () => toggleChip(s, chip));
     return { chip, button };
   });
-  const group = el("div", { class: "flag-filter", role: "group", "aria-label": t("ui.flags.filter") }, ...s.markChips.map((item) => item.button));
+  s.issuesChip = isObjectType(s.project.type) ? el("button", { type: "button", class: "chip flag-chip issues-chip", "data-marks": "issues", "aria-pressed": "false", title: t("ui.checks.chip_help") }, icon("warning"), el("span", { class: "flag-chip-text" })) : null;
+  s.issuesChip?.addEventListener("click", () => setMarks(s, { ...s.marks, issues: !s.marks.issues }));
+  const group = el("div", { class: "flag-filter", role: "group", "aria-label": t("ui.flags.filter") }, ...s.markChips.map((item) => item.button), s.issuesChip);
   q("#data-class-filters .data-filter-row").insertBefore(group, s.legend.element);
   const label = t("ui.flags.button");
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-flag", title: t("ui.flags.tooltip"), "aria-label": label }, icon("flag"), el("span", { class: "selection-flag-text", text: label }));
@@ -66,6 +71,14 @@ export async function readCounts(s) {
     s.markCounts = null;  // the chips keep their names without a count
   }
   paintChips(s);
+  if (s.issuesChip) {
+    try {
+      s.issueCount = (await api(`${typePath(s.project.id, s.project.type)}/geometry-issues`, { quiet: true })).image_count;
+    } catch {
+      s.issueCount = undefined;  // the chip keeps its name without a count
+    }
+    paintChips(s);
+  }
 }
 
 /**
@@ -79,6 +92,11 @@ function paintChips(s) {
     button.querySelector(".flag-chip-text").textContent = count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(count) });
     const pressed = chip.marks.flagged ? s.marks.flagged : s.marks.checked === chip.marks.checked;
     button.setAttribute("aria-pressed", String(pressed));
+  }
+  if (s.issuesChip) {
+    const name = t("ui.checks.chip");
+    s.issuesChip.querySelector(".flag-chip-text").textContent = s.issueCount === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(s.issueCount) });
+    s.issuesChip.setAttribute("aria-pressed", String(Boolean(s.marks.issues)));
   }
 }
 
@@ -98,10 +116,10 @@ function toggleChip(s, chip) {
 /**
  * Filter the list by flag and check.
  * @param {Object} s - the state of the page.
- * @param {{flagged: boolean, checked: boolean|null}} marks - the marks chosen.
+ * @param {{flagged: boolean, checked: boolean|null, issues?: boolean}} marks - the marks chosen.
  */
 export function setMarks(s, marks) {
-  s.marks = { flagged: Boolean(marks.flagged), checked: marks.checked ?? null };
+  s.marks = { flagged: Boolean(marks.flagged), checked: marks.checked ?? null, issues: Boolean(marks.issues) };
   paintChips(s);
   s.grid.setScope(gridScope(s, s.scope));
 }

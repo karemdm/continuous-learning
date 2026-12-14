@@ -10,6 +10,8 @@ import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
 import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { chooseType } from "../../shell/types.js";
+import { isIssues } from "../geometry-filter.js";
+import { readIssues } from "../geometry-strip.js";
 import { isChecking, showCheckEnd } from "../label-check.js";
 import { TOOLS } from "../label-tools.js";
 import { emptyList } from "../review-empty.js";
@@ -43,6 +45,7 @@ export function showImage(s, index, image) {
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
   s.selectedId = null;
   s.editor.setBoxes([]);
+  readIssues(s, image ? image.id : null);  // the strip of the geometry checks waits for the issues of this image
   s.review.clear();
   s.shapes.resetView();
   paintShapes(s);
@@ -211,6 +214,11 @@ export function showEmptyState(s, content) {
 export function showListEmpty(s) {
   if (isChecking(s)) {
     showCheckEnd(s);
+    return;
+  }
+  if (isIssues(s)) {
+    const back = () => chooseReview(s, { segment: "labeled", level: null });
+    showEmptyState(s, { title: t("ui.checks.empty.title"), text: t("ui.checks.empty.text"), action: { label: t("ui.checks.empty.action"), onClick: back }, link: null });
     return;
   }
   const names = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);

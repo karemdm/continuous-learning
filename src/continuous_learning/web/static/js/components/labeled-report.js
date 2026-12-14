@@ -2,12 +2,15 @@
  * The labelling part of the report of an import with classes: how many images got a class, which ones kept
  * another class (every conflict is listed, with the class it had and the class the file came with), the
  * classes that were created, and the files that were not imported. `import-report.js` draws the figures and
- * puts the details under them. An import with polygons and masks counts objects instead of boxes.
+ * puts the details under them. An import with polygons and masks counts objects instead of boxes. An import with boxes,
+ * polygons or masks also counts the geometry issues of its labels, with a link to them in Data.
  * @module components/labeled-report
  */
 
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { withQueryKey } from "../shell/routes.js";
 
 const BOX_REASON = {
   box_shape: "ui.boximport.report.reason.box_shape",
@@ -92,6 +95,19 @@ export function needsAttention(labels) {
 }
 
 /**
+ * Describe the geometry issues of the labels of an import (the same checks as the Label strip), with a link to the
+ * images in Data (the chip "Geometry issues" pressed).
+ * @param {{images: number, issues: number}|undefined} geometry - the `geometry` of the report (none before it was counted).
+ * @returns {{kind: string, value: number, label: string, hint: string, action: HTMLElement}} the figure (0 without issues).
+ */
+export function geometryFigure(geometry) {
+  const value = geometry?.issues ?? 0;
+  const images = geometry?.images ?? 0;
+  const action = el("a", { class: "btn btn-secondary btn-sm", href: withQueryKey(window.location.hash, "issues", "1"), text: t("ui.checks.report_show", { count: images, number: formatNumber(images) }) });
+  return { kind: "refused", value, label: t("ui.checks.report", { count: value }), hint: t("ui.checks.report_hint"), action };
+}
+
+/**
  * Describe the numbers of the labelling of an import with boxes, or with polygons and masks.
  * @param {Object} labels - the `labels` of the job result (it has `format`; `shapes` with polygons and masks).
  * @returns {Array<{kind: string, value: number, label: string, hint: string}>} the figures to show; the ones that are
@@ -124,6 +140,7 @@ function boxFigures(labels) {
     { kind: "ignored", value: labels.unlabeled, label: text("unlabeled", { count: labels.unlabeled }), hint: text("unlabeled_hint") },
     { kind: "ignored", value: labels.skipped, label: text("skipped", { count: labels.skipped }), hint: text("skipped_hint") },
     { kind: "refused", value: labels.missing_count, label: t("ui.boximport.report.missing", { count: labels.missing_count }), hint: t("ui.boximport.report.missing_hint") },
+    geometryFigure(labels.geometry),
   ];
   return all.filter((item, index) => item.value > 0 || index === 0);
 }

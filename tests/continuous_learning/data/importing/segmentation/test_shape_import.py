@@ -19,6 +19,8 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     scan_shapes,
 )
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.checks.issues import Limits
+from continuous_learning.labeling.checks.settings import CheckSettings
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_files import resolve
@@ -280,3 +282,16 @@ def test_an_ignored_name_and_a_label_kept_are_reported(stack, pid, pictures):
     done = run(stack, pid, "coco", source, SEGMENTATION)
     counts = done.result["labels"]
     assert counts["kept"] == 1 and counts["conflicts"][0]["kept"] and counts["skipped"] == 0
+
+
+@pytest.mark.parametrize("fmt", ["coco", "yolo", "cvat"])
+def test_the_report_counts_the_geometry_issues_with_the_thresholds_of_the_settings(stack, pid, pictures, fmt):
+    source = WRITERS[fmt](pictures)
+    CheckSettings(stack[0]).save(pid, Limits(min_area=0.9))  # every shape is under 90% of the image
+    done = run(stack, pid, fmt, source, SEGMENTATION)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    assert done.result["labels"]["geometry"] == {
+        "images": 1,
+        "issues": len(found),
+        "kinds": {"tiny": len(found)},
+    }

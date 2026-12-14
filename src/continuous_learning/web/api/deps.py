@@ -16,6 +16,7 @@ from continuous_learning.data.media.geometry_ignores import GeometryIgnores
 from continuous_learning.data.media.image_marks import ImageMarks
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
+from continuous_learning.labeling.checks.settings import CheckSettings
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -69,6 +70,19 @@ def get_geometry_ignores(request: Request) -> GeometryIgnores:
     """
     ignores: GeometryIgnores = request.app.state.geometry_ignores
     return ignores
+
+
+def get_check_settings(request: Request) -> CheckSettings:
+    """Give the thresholds of the geometry checks of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``CheckSettings`` kept in the application state.
+    """
+    settings: CheckSettings = request.app.state.check_settings
+    return settings
 
 
 def get_marks(request: Request) -> ImageMarks:
@@ -258,6 +272,7 @@ ImagesDep = Annotated[Images, Depends(get_images)]
 TagsDep = Annotated[Tags, Depends(get_tags)]
 MarksDep = Annotated[ImageMarks, Depends(get_marks)]
 GeometryIgnoresDep = Annotated[GeometryIgnores, Depends(get_geometry_ignores)]
+CheckSettingsDep = Annotated[CheckSettings, Depends(get_check_settings)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
 ImageTrashDep = Annotated[ImageTrash, Depends(get_image_trash)]

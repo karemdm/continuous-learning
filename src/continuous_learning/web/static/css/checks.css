@@ -1,0 +1,63 @@
+/* ---------- geometry checks: the strip under the Label editor, the outline, the Issues chip and the Settings ---------- */
+
+/* the strip under the editor: one quiet line (an icon, the sentence, then the count and the actions); never a dialog */
+.geo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.geo-strip[hidden] { display: none; }
+.geo-strip > .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); color: var(--warn); }
+.geo-text { flex: 1 1 16rem; min-inline-size: 0; margin: 0; }
+.geo-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
+.geo-count { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.geo-count[hidden], .geo-next[hidden] { display: none; }
+.geo-actions .btn-sm { white-space: nowrap; }
+
+/* the outline of the objects of the issue on the image: solid for the object, dashed for the other one of a pair;
+   a tiny object still shows a ring you can see */
+.geo-box {
+  position: absolute;
+  box-sizing: border-box;
+  min-inline-size: calc(var(--k) * 10);
+  min-block-size: calc(var(--k) * 10);
+  border: calc(var(--k) * 3) solid var(--warn-on-canvas);
+  outline: calc(var(--k) * 1) solid rgb(0 0 0 / 0.7);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 calc(var(--k) * 1) rgb(0 0 0 / 0.7);
+}
+.geo-box-other { border-style: dashed; }
+
+/* the chip "Issues" beside "Check labels", and the chip "Geometry issues" of Data */
+.label-issues-open .icon, .issues-chip .icon { color: var(--warn); }
+.issues-chip { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Settings > Geometry checks: the fields side by side on a wide screen, each with its default under it */
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 var(--space-4); }
+.check-input { max-inline-size: 12rem; }
+.check-field .field-hint { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
+.check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-start: var(--space-4); }
+.check-status { margin: 0; }
+
+@media (min-width: 1280px) {
+  .label-issues-open { order: 2; }  /* the review row is one line: the chip sits beside "Check labels" */
+}
+
+@media (max-width: 767px) {
+  .label-stage > .geo-strip { grid-row: 8; margin-block-start: var(--space-2); padding: var(--space-1) var(--space-2); }  /* under the image and its toolbar, never above it */
+  .geo-text { flex: 1 1 0; }  /* the icon and the sentence share the first row, the actions take the next one */
+  .geo-actions { flex: 1 1 100%; margin-inline-start: 0; }
+  .geo-actions .btn-sm { flex: 1 1 auto; justify-content: center; min-block-size: 44px; }
+  .geo-actions .btn-icon { flex: none; inline-size: 44px; block-size: 44px; }
+  .label-issues-open, .flag-filter .flag-chip { min-block-size: 44px; }  /* the chips of Flagged, Checked and Geometry issues too */
+  .check-input { max-inline-size: none; min-block-size: 44px; }
+  .check-actions .btn { flex: 1 1 auto; min-block-size: 44px; }
+}

@@ -26,6 +26,12 @@ export const CHECK = "check";
  */
 export const CHECKING = "checking";
 
+/**
+ * The kind of filter of the chip "Issues" on the Label screen of boxes, polygons and masks: the images whose objects
+ * the geometry checks flag, less the ignored ones (`geometry_issues=true`), of the classes of the filter.
+ */
+export const ISSUES = "issues";
+
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
 const CLASS_KEY = "class";
 
@@ -37,9 +43,9 @@ const ROUTE_SEGMENTS = ["to_label", "review", "labeled"];
 
 /**
  * @typedef {Object} ImageFilter
- * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"|"checking"} kind - what to
+ * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"|"checking"|"issues"} kind - what to
  *   show; `status` is a type of boxes and lists the images in the states of `status`; `checking` the labels still to
- *   check (see `CHECKING`).
+ *   check (see `CHECKING`); `issues` the images with geometry issues (see `ISSUES`).
  * @property {boolean} [flagged] - for `checking`: only the flagged images.
  * @property {string[]} [status] - for `status`: the states to show (`to_label`, `in_progress`, `complete`, `no_object`).
  * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
@@ -112,6 +118,9 @@ export function filterQuery(filter) {
   }
   if (filter.kind === CHECKING) {
     return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;
+  }
+  if (filter.kind === ISSUES) {
+    return `state=all&geometry_issues=true${classes}`;
   }
   return `state=${filter.kind === "class" || filter.kind === "status" ? "all" : filter.kind}${classes}`;
 }

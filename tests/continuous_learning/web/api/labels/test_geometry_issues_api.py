@@ -150,3 +150,40 @@ def test_polygons_and_masks_of_a_segmentation_label_are_checked(client, pid, ids
     ]
     assert image["issues"][1]["values"]["tiny"] == 6
     assert issues(client, pid, "segmentation", island_count=7)["issue_count"] == 1
+
+
+def test_the_thresholds_of_the_settings_are_used_unless_a_query_gives_one(client, pid, ids):
+    put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.2, 0.2, 0.1, 0.1]}])
+    assert issues(client, pid)["issue_count"] == 0
+    limits = {
+        "min_area": 0.05,
+        "duplicate_iou": 0.9,
+        "edge_margin_px": 0.0,
+        "island_pixels": 16,
+        "island_count": 5,
+    }
+    client.put(f"/api/projects/{pid}/geometry-checks", json=limits)
+    answer = issues(client, pid)
+    assert answer["issue_count"] == 1 and answer["limits"]["min_area"] == 0.05
+    assert issues(client, pid, min_area=0.001)["issue_count"] == 0
+
+
+def test_one_image_lists_its_issues_with_the_ignored_ones_marked(client, pid, ids):
+    put_boxes(
+        client,
+        pid,
+        ids[0],
+        [
+            {"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]},
+            {"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]},
+        ],
+    )
+    url = f"{boxes_url(pid)}/geometry-issues"
+    client.post(f"{url}/ignore", json={"image_id": ids[0], "object_id": "o2"})
+    answer = client.get(f"{url}/{ids[0]}").json()
+    assert answer["image_id"] == ids[0]
+    assert [(item["object_id"], item["kind"], item["ignored"]) for item in answer["issues"]] == [
+        ("o2", "duplicate", True)
+    ]
+    assert client.get(f"{url}/{ids[1]}").json() == {"image_id": ids[1], "issues": []}
+    assert client.get(f"{url}/i9999").status_code == 404

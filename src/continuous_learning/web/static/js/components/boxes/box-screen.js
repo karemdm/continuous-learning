@@ -20,6 +20,10 @@
  * state is shown with an icon and a word: Unknown, Has boxes, Complete.
  * Changes are drawn at once and saved in the background (`box-session.js`).
  *
+ * The geometry checks (issue #1322) show under the editor as a quiet strip (`geometry-strip.js`): the object is
+ * outlined, Fix selects it, "Ignore this" remembers it and the strip can be closed; it never blocks saving and never
+ * changes a label. The "Issues" button of the queue (`geometry-filter.js`) lists only the images with issues.
+ *
  * The screen is one state object (`box-state.js`) that module-level functions read and write: `box-open.js` reads the
  * scope, `box-build.js` builds the widgets, and `box-paint.js`, `box-strip.js`, `box-marks.js`, `box-answers.js`,
  * `box-data.js`, `box-nav.js` and `box-shortcuts.js` hold what the screen does.
@@ -27,9 +31,11 @@
  */
 
 import { t } from "../../shell/i18n.js";
+import { buildIssuesFilter, countLater } from "../geometry-filter.js";
+import { buildGeometryStrip } from "../geometry-strip.js";
 import { buildCheck } from "../label-check.js";
 import { chooseReview, refreshSummary } from "./box-data.js";
-import { showEmptyState, showImage } from "./box-nav.js";
+import { setTool, showEmptyState, showImage } from "./box-nav.js";
 import { initReview, openScope } from "./box-open.js";
 import { createState, isLabeled } from "./box-state.js";
 import { buildBar, buildEditor, buildHeader, buildPanels, buildRail, buildReview, buildScope, buildStage, finishMount, paintLanguage, wireButtons } from "./box-build.js";
@@ -66,6 +72,18 @@ const CHECK_SCREEN = {
 };
 
 /**
+ * Fix of the strip of the geometry checks: take the Select tool and select the object, so it can be moved, resized
+ * or deleted at once (the editor shows its handles; the Shapes tab its row).
+ * @param {Object} s - the state of the screen.
+ * @param {string} id - the object id.
+ */
+function fixObject(s, id) {
+  setTool(s, "select");
+  s.editor.select(id);
+  s.canvas.element.focus({ preventScroll: true });
+}
+
+/**
  * Mount the Label screen of a box type.
  * @param {HTMLElement} root - the page (the cloned `view-label` template).
  * @param {Object} project - the project with `type`, `typeList` and `classes` of that type (see `withTypes`).
@@ -92,6 +110,10 @@ export async function mountBoxes(root, project, signal, scope, restart) {
   registerHeld(s);
   buildScope(s);
   buildCheck(s, CHECK_SCREEN);
+  buildGeometryStrip(s);
+  buildIssuesFilter(s);
+  s.onGeometryFix = (id) => fixObject(s, id);
+  s.onGeometryChange = () => countLater(s);
   document.addEventListener("cl:language", () => paintLanguage(s), { signal });
   await finishMount(s);
 }

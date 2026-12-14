@@ -187,7 +187,7 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         'id="data-picker"' not in page and 'id="label-picker"' not in page
     )  # every project page has its project
     # Overview and Settings share one template; each marks the panels that are its own
-    assert page.count("only-overview") == 5 and page.count("only-settings") == 4
+    assert page.count("only-overview") == 5 and page.count("only-settings") == 5
 
 
 def test_the_scripts_build_every_address_with_the_route_helpers():
@@ -6772,7 +6772,7 @@ def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filter
     assert "buildFlags(s);" in read_static("js", "components", "data-library.js")
     assert "clearMarks(s, false);" in read_static("js", "components", "data", "data-review.js")
     paint = read_static("js", "components", "data", "data-paint.js")
-    assert "|| marksChosen(s.marks);" in paint and 't("ui.flags.nomatch")' in paint
+    assert "|| marksChosen(s.marks);" in paint and '"ui.flags.nomatch"' in paint
     assert 'flag: "M5 21V4' in read_static("js", "shell", "icons.js")
     css = read_static("css", "flags.css")
     assert ".thumb-flag {" in css and ".selection-flag-text { display: none; }" in css
@@ -6914,7 +6914,7 @@ def test_overview_and_evaluate_link_the_flags_and_checks_to_the_grid():
     assert "readMarks(project.id, project.type)" in summary
     assert "drawFlaggedReference(flagLine, project);" in read_static("js", "pages", "evaluate.js")
     state = read_static("js", "components", "data", "data-state.js")
-    assert "marks: asked?.marks ? { ...NO_MARKS, ...asked.marks } : NO_MARKS," in state
+    assert 'marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1") },' in state
     build = read_static("js", "components", "data", "data-build.js")
     assert "...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) }," in build
 
@@ -7979,3 +7979,35 @@ def test_settings_lists_the_templates_with_a_confirmed_delete_that_keeps_the_pro
     listing = read_static("js", "components", "template-list.js")
     assert 'api("/api/templates"' in listing and 'method: "DELETE"' in listing
     assert "confirmDelete(template, reload)" in listing and 'kind: "danger"' in listing
+
+
+def test_the_geometry_checks_show_a_strip_in_label_a_chip_in_data_and_thresholds_in_settings():
+    strip = read_static("js", "components", "geometry-strip.js")
+    assert 's.q("#label-work").after(g.element);' in strip  # under the editor
+    assert "s.onGeometryFix?.(issue.object_id);" in strip and "/geometry-issues/${kind}" in strip
+    assert 'actionLabel: t("ui.label.undo")' in strip  # Ignore this has Undo
+    assert "PUT" not in strip and "/boxes" not in strip  # it never writes a label
+    screen = read_static("js", "components", "boxes", "box-screen.js")
+    assert "buildGeometryStrip(s);" in screen and "buildIssuesFilter(s);" in screen
+    assert 'setTool(s, "select");' in screen and "s.editor.select(id);" in screen
+    assert "readIssues(s, imageId);" in read_static("js", "components", "boxes", "box-marks.js")
+    assert "state=all&geometry_issues=true" in read_static("js", "shell", "image-filter.js")
+    assert '"ui.checks.filter"' in read_static("js", "components", "geometry-filter.js")
+    flags = read_static("js", "components", "data", "data-flags.js")
+    assert "isObjectType(s.project.type)" in flags and '"ui.checks.chip"' in flags
+    assert '{ geometry_issues: "true" }' in read_static("js", "components", "image-flags.js")
+    report = read_static("js", "components", "labeled-report.js")
+    assert (
+        'withQueryKey(window.location.hash, "issues", "1")' in report
+        and "geometryFigure(labels.geometry)" in report
+    )
+    settings = read_static("js", "components", "check-settings.js")
+    assert "/geometry-checks" in settings and "row.field.hint" in settings
+    assert (
+        "for: [BOX_TYPES]" in settings and "for: [SHAPE_TYPES]" in settings
+    )  # each type shows its own fields
+    assert "readCounts(s);" in read_static(
+        "js", "components", "data", "data-import.js"
+    )  # the chip counts an import
+    assert 'mountCheckSettings(q("#project-checks"), project);' in read_static("js", "pages", "project.js")
+    assert ".geo-strip {" in read_static("css", "checks.css")

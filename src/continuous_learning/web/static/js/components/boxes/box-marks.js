@@ -8,6 +8,8 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "../box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
+import { countLater } from "../geometry-filter.js";
+import { readIssues } from "../geometry-strip.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { refreshSummary } from "./box-data.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
@@ -275,6 +277,10 @@ export function saved(s, imageId, state) {
   }
   s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
   leftMeasure(s, imageId, state.boxes.length);
+  if (s.queue.current()?.id === imageId) {
+    readIssues(s, imageId);  // the geometry checks read the label as saved
+  }
+  countLater(s);
   window.clearTimeout(s.summaryTimer);
   s.summaryTimer = window.setTimeout(() => refreshSummary(s), SUMMARY_DELAY_MS);
 }

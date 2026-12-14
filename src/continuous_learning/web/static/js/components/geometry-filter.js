@@ -1,0 +1,105 @@
+/**
+ * The **Issues** filter of the Label screen of boxes, polygons and masks: a chip beside "Check labels" with the number
+ * of images whose objects the geometry checks flag ("Issues (4)", the ignored objects left out). Pressed, the queue
+ * lists only those images (`geometry_issues=true`, with the classes of the filter) and the review segments let go;
+ * pressed again, or a segment chosen, it goes back to the labeled images. An image stays in the list while it is
+ * fixed, so the person sees the strip go; the count is read again a moment after each save or ignore.
+ * @module components/geometry-filter
+ */
+
+import { ApiError, api } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { ISSUES } from "../shell/image-filter.js";
+
+/** How long after a save the count is read again (quick changes read it once). */
+const COUNT_DELAY_MS = 800;
+
+/**
+ * Tell whether the queue lists the images with geometry issues.
+ * @param {Object} s - the state of the screen (`filter`).
+ * @returns {boolean} true while the Issues filter is on.
+ */
+export function isIssues(s) {
+  return s.filter?.kind === ISSUES;
+}
+
+/**
+ * Build the chip beside "Check labels" (the end of the upper row of the review filter).
+ * @param {Object} s - the state of the screen (`reviewFilter`, `queue`, `filters` and `check` are built).
+ */
+export function buildIssuesFilter(s) {
+  const f = { count: undefined, timer: null, text: el("span") };
+  f.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-issues-open", "aria-pressed": "false", onclick: () => toggleIssues(s) }, icon("warning"), f.text);
+  s.issuesFilter = f;
+  s.reviewFilter.element.querySelector(".review-row-upper")?.append(f.button);
+  paintIssuesFilter(s);
+  readIssueCount(s);
+}
+
+/**
+ * Write the chip: its name with the count, its help and whether it is pressed.
+ * @param {Object} s - the state of the screen.
+ */
+export function paintIssuesFilter(s) {
+  const f = s.issuesFilter;
+  if (!f) {
+    return;
+  }
+  const name = t("ui.checks.filter");
+  f.text.textContent = f.count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(f.count) });
+  f.button.title = t("ui.checks.filter_help");
+  f.button.setAttribute("aria-pressed", String(isIssues(s)));
+}
+
+/**
+ * Read how many images have a geometry issue not ignored, now.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<void>} resolves when the count is drawn (a failed read keeps the chip without it).
+ */
+export async function readIssueCount(s) {
+  try {
+    s.issuesFilter.count = (await api(`${s.base}/geometry-issues`, { quiet: true })).image_count;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
+  if (!s.signal.aborted) {
+    paintIssuesFilter(s);
+  }
+}
+
+/**
+ * Read the count again a moment after a change (a save, an ignore).
+ * @param {Object} s - the state of the screen.
+ */
+export function countLater(s) {
+  const f = s.issuesFilter;
+  if (!f) {
+    return;
+  }
+  window.clearTimeout(f.timer);
+  f.timer = window.setTimeout(() => readIssueCount(s), COUNT_DELAY_MS);
+}
+
+/**
+ * Press or release the chip.
+ * @param {Object} s - the state of the screen.
+ */
+function toggleIssues(s) {
+  if (isIssues(s)) {
+    s.check.screen.chooseReview(s, { segment: "labeled", level: null });
+    paintIssuesFilter(s);
+    return;
+  }
+  s.filter = { kind: ISSUES, classIds: s.filter?.classIds ?? [] };
+  s.classIds = s.filter.classIds;
+  s.reviewFilter.set({ segment: null, level: null });
+  s.filters.set(s.filter);
+  paintIssuesFilter(s);
+  s.queue.reload(s.filter);
+  s.check.screen.refreshSummary(s);
+}

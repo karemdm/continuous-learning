@@ -268,3 +268,26 @@ def test_an_imported_in_progress_image_never_reaches_the_detection_dataset(stack
     view = {line["image_id"]: line for line in stack[2].box_dataset(pid)}
     # a (Complete) and c (No object) teach; b, with a refused line, stays In progress
     assert sorted(len(line["objects"]) for line in view.values()) == [0, 1]
+
+
+@pytest.mark.parametrize("source", ["coco", "yolo", "cvat"])
+def test_the_report_counts_the_geometry_issues_of_the_imported_boxes(
+    stack, pid, tmp_path, make_image, source
+):
+    one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
+    two = make_image(tmp_path / "two.jpg", seed=2, size=SIZE)
+    box = RawBox("Crack", (0.2, 0.2, 0.3, 0.3))
+    edge = RawBox("Crack", (0.0, 0.5, 0.2, 0.2))
+    scan = BoxScan(
+        source,
+        [
+            ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [box, box, edge]),
+            ImageBoxes(Candidate(two, "two.jpg", str(tmp_path)), [RawBox("Crack", (0.4, 0.4, 0.2, 0.2))]),
+        ],
+    )
+    result = run(stack, pid, scan, new_choices(), purpose="teach_all")
+    assert result.result["labels"]["geometry"] == {
+        "images": 1,
+        "issues": 2,
+        "kinds": {"duplicate": 1, "cut": 1},
+    }

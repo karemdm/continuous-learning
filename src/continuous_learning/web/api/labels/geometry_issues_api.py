@@ -1,26 +1,21 @@
 """Routes of the geometry checks: list the issues per image, ignore an object's issues or take it back.
 
 The checks read the geometry of the labels and nothing else; they never change a label and never block saving.
-"Ignore this" is remembered per object (``data/media/geometry_ignores.py``). Neither route writes a label, so
-both are allowed while a job uses the project. See ``labeling/checks``.
+"Ignore this" is remembered per object (``data/media/geometry_ignores.py``). The thresholds are the ones
+saved in the project Settings (``labeling/checks/settings.py``) unless a query gives its own. Neither route
+writes a label, so both are allowed while a job uses the project. See ``labeling/checks``.
 """
 
+from dataclasses import asdict, replace
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.labeling.checks.issues import (
-    DUPLICATE_IOU,
-    EDGE_MARGIN_PX,
-    ISLAND_COUNT,
-    ISLAND_PIXELS,
-    MIN_AREA_SHARE,
-    Limits,
-)
-from continuous_learning.labeling.checks.scan import project_issues
-from continuous_learning.web.api.deps import GeometryIgnoresDep, LabelsDep
+from continuous_learning.labeling.checks.issues import Limits
+from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep
+from continuous_learning.web.api.labels.geometry_view import ShownIssue, shown_issues
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -78,17 +73,46 @@ class ChangedOut(BaseModel):
     changed: bool
 
 
+def chosen_limits(saved: Limits, asked: dict[str, float | int | None]) -> Limits:
+    """Give the thresholds of a request: each one asked for, else the one saved in Settings.
+
+    Args:
+        saved: the thresholds of the project.
+        asked: the thresholds of the query, None for the ones not given.
+
+    Returns:
+        The thresholds to use.
+    """
+    return replace(saved, **{name: value for name, value in asked.items() if value is not None})
+
+
+def issues_out(item: ShownIssue) -> IssueOut:
+    """Write one finding for the answer.
+
+    Args:
+        item: the finding as a screen shows it.
+
+    Returns:
+        The finding.
+    """
+    issue = item.issue
+    return IssueOut(
+        object_id=issue.object_id, kind=issue.kind, values=dict(issue.values), ignored=item.ignored
+    )
+
+
 @router.get(TYPE_PATH + "/geometry-issues")
 def list_geometry_issues(
     project_id: str,
     annotation_type: str,
     labels: LabelsDep,
     ignores: GeometryIgnoresDep,
-    min_area: Annotated[float, Query(ge=0, le=1)] = MIN_AREA_SHARE,
-    duplicate_iou: Annotated[float, Query(ge=0, le=1)] = DUPLICATE_IOU,
-    edge_margin_px: Annotated[float, Query(ge=0, le=1000)] = EDGE_MARGIN_PX,
-    island_pixels: Annotated[int, Query(ge=1, le=PIXELS_MAX)] = ISLAND_PIXELS,
-    island_count: Annotated[int, Query(ge=1, le=100_000)] = ISLAND_COUNT,
+    settings: CheckSettingsDep,
+    min_area: Annotated[float | None, Query(ge=0, le=1)] = None,
+    duplicate_iou: Annotated[float | None, Query(ge=0, le=1)] = None,
+    edge_margin_px: Annotated[float | None, Query(ge=0, le=1000)] = None,
+    island_pixels: Annotated[int | None, Query(ge=1, le=PIXELS_MAX)] = None,
+    island_count: Annotated[int | None, Query(ge=1, le=100_000)] = None,
     include_ignored: bool = False,
 ) -> GeometryIssuesOut:
     """List the geometry issues of the labelled images of an annotation type.
@@ -98,6 +122,7 @@ def list_geometry_issues(
         annotation_type: the annotation type.
         labels: the label store.
         ignores: the ignored issues.
+        settings: the thresholds saved in the project Settings (the ones a query leaves out).
         min_area: the share of the image (0 to 1) under which a box, polygon or mask is tiny.
         duplicate_iou: the IoU above which two boxes of one class are duplicates.
         edge_margin_px: how many pixels from an edge a box still touches it.
@@ -109,35 +134,54 @@ def list_geometry_issues(
         The images with issues, in import order, with the thresholds used and the counts; 404
         ``project_not_found`` or ``type_not_found``; 422 for a threshold out of range.
     """
-    limits = Limits(min_area, duplicate_iou, edge_margin_px, island_pixels, island_count)
-    skipped = ignores.ignored(project_id, annotation_type)
-    images: list[ImageIssuesOut] = []
-    for image_id, issues in project_issues(labels, project_id, annotation_type, limits).items():
-        quiet = skipped.get(image_id, frozenset())
-        shown = [
-            IssueOut(
-                object_id=item.object_id,
-                kind=item.kind,
-                values=dict(item.values),
-                ignored=item.object_id in quiet,
-            )
-            for item in issues
-            if include_ignored or item.object_id not in quiet
-        ]
-        if shown:
-            images.append(ImageIssuesOut(image_id=image_id, issues=shown))
+    asked = {
+        "min_area": min_area,
+        "duplicate_iou": duplicate_iou,
+        "edge_margin_px": edge_margin_px,
+        "island_pixels": island_pixels,
+        "island_count": island_count,
+    }
+    limits = chosen_limits(settings.limits(project_id), asked)
+    found = shown_issues(labels, ignores, (project_id, annotation_type), limits, include_ignored)
+    images = [
+        ImageIssuesOut(image_id=image_id, issues=[issues_out(item) for item in items])
+        for image_id, items in found.items()
+    ]
     return GeometryIssuesOut(
-        limits=LimitsOut(
-            min_area=min_area,
-            duplicate_iou=duplicate_iou,
-            edge_margin_px=edge_margin_px,
-            island_pixels=island_pixels,
-            island_count=island_count,
-        ),
+        limits=LimitsOut(**asdict(limits)),
         images=images,
         image_count=len(images),
         issue_count=sum(len(item.issues) for item in images),
     )
+
+
+@router.get(TYPE_PATH + "/geometry-issues/{image_id}")
+def image_geometry_issues(
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    labels: LabelsDep,
+    ignores: GeometryIgnoresDep,
+    settings: CheckSettingsDep,
+) -> ImageIssuesOut:
+    """List the geometry issues of one image (the strip of the Label screen), the ignored ones marked.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type.
+        image_id: the image id.
+        labels: the label store.
+        ignores: the ignored issues.
+        settings: the thresholds saved in the project Settings.
+
+    Returns:
+        The issues of the image with the thresholds of the project, in the order of the label; 404
+        ``project_not_found``, ``type_not_found`` or ``image_not_found``.
+    """
+    labels.get(project_id, image_id, annotation_type=annotation_type)
+    limits = settings.limits(project_id)
+    found = shown_issues(labels, ignores, (project_id, annotation_type), limits, True, {image_id})
+    return ImageIssuesOut(image_id=image_id, issues=[issues_out(item) for item in found.get(image_id, [])])
 
 
 @router.post(TYPE_PATH + "/geometry-issues/ignore")
