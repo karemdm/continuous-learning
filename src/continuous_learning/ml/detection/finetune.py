@@ -56,11 +56,10 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, start_log
+from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, load_groups_by_image, start_log
 from continuous_learning.ml.detection.finetune_card import train_card, train_result
 from continuous_learning.ml.detection.finetune_choice import (
     DEFAULT_FAMILY,
@@ -147,8 +146,7 @@ def read_examples(run: ClassifyRun) -> None:
     run.classes = sorted(set(run.support.values()))
     if len(run.classes) < MIN_CLASSES:
         raise NotEnoughExamples(len(run.classes), MIN_CLASSES, minimum)
-    groups = load_groups(run.project_dir)
-    run.groups = {} if groups is None else groups.by_image
+    run.groups = load_groups_by_image(run.project_dir)
     params = run.choice.params
     run.split = split_support(run.support, run.groups, float(params["validation_share"]), int(params["seed"]))
     run.log = start_log(

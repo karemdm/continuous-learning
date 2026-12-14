@@ -63,13 +63,12 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import Split, split_support
-from continuous_learning.ml.core.train_run import TRAIN, start_log
+from continuous_learning.ml.core.train_run import TRAIN, lines_by_image, load_groups_by_image, start_log
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -160,9 +159,8 @@ def read_examples(run: SegmentRun) -> None:
     run.source = read_source(images, project_id, run.annotation_type) if derives(family) else None
     run.support = mask_support(run.labels, project_id, run.annotation_type, family, run.source)
     run.reading = reading_of(run.choice, run.support.classes)
-    run.by_image = {str(line["image_id"]): line for line in run.support.lines}
-    found_groups = load_groups(run.project_dir)
-    run.groups = {} if found_groups is None else found_groups.by_image
+    run.by_image = lines_by_image(run.support.lines)
+    run.groups = load_groups_by_image(run.project_dir)
     run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
     seed = int(run.choice.params.get("seed", 0))
     if run.source is None:
