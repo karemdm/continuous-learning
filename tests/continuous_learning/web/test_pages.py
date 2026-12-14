@@ -8507,8 +8507,8 @@ const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, s
 const out = {{}};
 out.conflict = hot.setKey("go.data", "KeyM");            // g m is Models: refused
 out.reserved = hot.setKey("go.data", "Escape");          // reserved: nothing changes
-out.free = hot.setKey("go.data", "Semicolon");                // free: g ; now goes to Data, at once
-press("KeyG"); press("Semicolon"); press("KeyG"); press("KeyD");   // the old key does nothing now
+out.free = hot.setKey("go.data", "KeyJ");                // free: g j now goes to Data, at once
+press("KeyG"); press("KeyJ"); press("KeyG"); press("KeyD");   // the old key does nothing now
 out.shiftFree = hot.findConflict("label.copy", "KeyD");  // Shift + D and plain "g d" never clash
 hot.setKey("label.copy", "Quote");
 press("Quote", {{ shiftKey: true }});
@@ -8529,8 +8529,8 @@ console.log(JSON.stringify(out));
     assert out["reserved"] is None and out["free"] is None
     # a letter is refused, whatever Shift says, as the class search takes it
     assert out["shiftFree"]["id"] == "label.type"
-    assert out["labels"] == ["Shift + '", "g ;", "g m"]
-    assert json.loads(out["stored"]) == {"go.data": "Semicolon", "label.copy": "Quote"}
+    assert out["labels"] == ["Shift + '", "g j", "g m"]
+    assert json.loads(out["stored"]) == {"go.data": "KeyJ", "label.copy": "Quote"}
     assert out["afterReset"] == ["data", "copy", "data"]
     assert out["all"] == [
         ["go.data", "g d", False],
@@ -8561,11 +8561,11 @@ globalThis.HTMLElement = class {{}};
 globalThis.document = {{ addEventListener() {{}}, querySelector: () => null }};
 const {{ declareHotkeys, findConflict }} = await import("{(STATIC_DIR / "js" / "shell" / "hotkeys.js").as_uri()}");
 const mine = (id, extra = {{}}) => ({{ id, codes: ["KeyQ"], label: "Q", description: () => id, ...extra }});
-declareHotkeys([mine("go.a"), mine("go.shift", {{ shift: true }}), mine("go.mod", {{ mod: true }})]);
+declareHotkeys([mine("go.seq", {{ after: "KeyG" }}), mine("go.a"), mine("go.shift", {{ shift: true }}), mine("go.mod", {{ mod: true }})]);
 const named = (id, code) => findConflict(id, code)?.ids ?? null;
 console.log(JSON.stringify({{
   sam: named("go.a", "KeyS"), digit: named("go.a", "Digit4"), pad: named("go.a", "Numpad4"), shift_digit: named("go.shift", "Digit1"),
-  plain_digit_for_shift: named("go.shift", "Digit9"), undo: named("go.mod", "KeyZ"), letter: named("go.a", "KeyJ"), shift_letter: named("go.shift", "KeyJ"), mod_letter: named("go.mod", "KeyJ"), free: named("go.a", "Quote"), page: findConflict("go.a", "KeyS").page,
+  plain_digit_for_shift: named("go.shift", "Digit9"), undo: named("go.mod", "KeyZ"), letter: named("go.a", "KeyJ"), shift_letter: named("go.shift", "KeyJ"), mod_letter: named("go.mod", "KeyJ"), free: named("go.a", "Quote"), sequence: findConflict("go.seq", "KeyJ"), page: findConflict("go.a", "KeyS").page,
   shift_s_free: named("go.shift", "KeyS"),
 }}));
 """  # noqa: E501 (JavaScript lines)
@@ -8580,6 +8580,7 @@ console.log(JSON.stringify({{
         "shift_letter": ["label.type"],
         "mod_letter": None,
         "free": None,
+        "sequence": None,
         "page": True,
         "shift_s_free": ["label.type"],
     }

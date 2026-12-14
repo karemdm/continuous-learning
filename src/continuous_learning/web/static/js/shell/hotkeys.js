@@ -368,7 +368,7 @@ export function findConflict(id, code) {
   if (other) {
     return { id: other.id, title: (other.title ?? other.description)(), page: false };
   }
-  const fixed = findPageKey(code, mine.shift, mine.mod);
+  const fixed = findPageKey(code, mine.shift, mine.mod, !mine.after);
   return fixed ? { ...fixed, page: true } : null;
 }
 
