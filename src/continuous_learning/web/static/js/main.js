@@ -25,6 +25,8 @@ import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell
 import { startLoading } from "./shell/loading.js";
 import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
 import { initSidebar, updateSidebar } from "./shell/sidebar.js";
+import { showHelp } from "./shell/help-dialog.js";
+import { showPalette } from "./shell/palette.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
@@ -217,10 +219,22 @@ function goTo(section) {
 }
 
 /**
- * Register the shortcuts: `?` lists them, `g` then `o`, `d`, `l`, `m` or `e` opens a section of the project.
+ * Register the commands of the application (each has an `id`, so the shortcuts list, the command palette and the
+ * keys share one registry): Ctrl or Command + K opens the palette, `?` lists the shortcuts, `g` then `o`, `d`, `l`,
+ * `m` or `e` opens a section of the project, and some commands have no key (Projects, Settings, Help).
  */
 function registerShortcuts() {
   registerHotkey({
+    id: "palette.open",
+    codes: ["KeyK"],
+    mod: true,
+    label: "Ctrl / ⌘ + K",
+    description: () => t("ui.palette.open"),
+    handler: () => showPalette(),
+  });
+  registerHotkey({
+    id: "shortcuts.show",
+    title: () => t("ui.hotkeys.title"),
     codes: ["Slash"],
     shift: true,
     byKey: true,
@@ -230,12 +244,22 @@ function registerShortcuts() {
   });
   for (const [section, code] of Object.entries(GO_KEYS)) {
     registerHotkey({
+      id: `go.${section}`,
       after: "KeyG",
       codes: [code],
       label: `g ${code.slice(-1).toLowerCase()}`,
       description: () => t("ui.hotkeys.goto", { area: t(`area.${section}`) }),
       handler: () => goTo(section),
     });
+  }
+  const keyless = [
+    ["go.projects", () => t("ui.hotkeys.goto", { area: t("area.projects") }), () => { window.location.hash = "#/projects"; }],
+    ["go.project_settings", () => t("ui.hotkeys.goto", { area: t("area.settings") }), () => goTo("settings")],
+    ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
+    ["help.open", () => t("ui.help.title"), showHelp],
+  ];
+  for (const [id, description, handler] of keyless) {
+    registerHotkey({ id, label: "", description, handler });
   }
 }
 

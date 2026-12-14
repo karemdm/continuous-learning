@@ -158,9 +158,10 @@ function paintCopyNote(s) {
  */
 export function copyKey(s) {
   return {
+    id: "label.copy_previous",
     match: (event) => event.code === "KeyD" && event.shiftKey,
     label: "Shift + D",
-    description: () => t("ui.boxes.keys.copy"),
+    description: () => s.say("ui.boxes.keys.copy"),
     handler: () => copyPrevious(s),
   };
 }

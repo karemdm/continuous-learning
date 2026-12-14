@@ -135,6 +135,17 @@ closed. The texts are `ui.help.*`; the help names screens and buttons, never int
 `?` lists the shortcuts. They never fire in a text field or dialog, are matched by the physical key and are switched off in
 App settings. On Label the letters search the classes, so the sequences do not work there: use the sidebar.
 
+**Command palette**: `Ctrl + K` (`Command + K` on a Mac), or the search button of the top bar (the way in on a phone and
+when the one-key shortcuts are off), opens a dialog with one search box over the **commands** of the screen on display
+and the **projects**. A command is a shortcut or a keyless action of the registry (`shell/hotkeys.js`, one list for the
+`?` dialog, the palette and the handlers): Go to Overview, Data, Label, Models, Evaluate, Projects, Settings, App
+settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Copy some** (`Shift + S`). Each
+result shows its kind (Command or Project) and its keys (not on a phone). Typing filters by name (case and accents
+ignored, best matches first, at most 40 shown), the arrows move, Enter or a click runs the result, and a line says how
+many results there are. It is a dialog like the others: a visible Close, Esc, a click on the backdrop and Back close it,
+the focus returns to where it was, and it leaves the page when it closes. It never opens from a text field or over
+another dialog. The texts are `ui.palette.*`.
+
 **Current project**: the project of the address is the current one, and the last one opened is remembered in the browser
 (only its id; the name is read again from the API, so a rename is never stale). The old addresses use it.
 
@@ -2049,7 +2060,7 @@ arrive.
 **Accessibility (WCAG 2.2 AA)**
 - [ ] Text contrast at least 4.5:1, components/icons/focus at least 3:1, in light and dark (every pair, including soft fills, in CI).
 - [ ] Nothing depends on colour alone: uncertainty, verdict, and state carry an icon or shape plus text, and a class carries its name next to the colour.
-- [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`.
+- [ ] Fully keyboard-operable: logical focus order, visible 2 to 3 px focus ring, no traps; one-key shortcuts can be turned off or remapped (2.1.4) and are listed under `?`; every command is also reachable by name in the command palette (`Ctrl + K` or the top bar button), a listbox driven from its search box.
 - [ ] Drawing tools have keyboard and no-drag alternatives (2.5.7).
 - [ ] Targets at least 44 px on touch (24 px AA minimum), spaced.
 - [ ] Dialogs: `role=dialog`, `aria-modal`, title, **visible Close button**, Esc, focus trapped and restored.
