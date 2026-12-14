@@ -314,7 +314,7 @@ class Namer:
         return candidate
 
 
-def _folder_of(class_id: str | None, project: Project, namer: Namer, cache: dict[str | None, str]) -> str:
+def class_folder(class_id: str | None, project: Project, namer: Namer, cache: dict[str | None, str]) -> str:
     """Give the folder name of a class.
 
     Args:
@@ -430,7 +430,7 @@ def plan_export(
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
     for record, class_id, source, reference in chosen:
-        sub = _folder_of(class_id, project, namer, folders) if options.layout == FOLDERS else ""
+        sub = class_folder(class_id, project, namer, folders) if options.layout == FOLDERS else ""
         name = namer.unique(f"{IMAGES_FOLDER}/{sub}", image_file_name(record))
         image = ExportFile(
             images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, sub, name)

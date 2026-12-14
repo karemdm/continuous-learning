@@ -1,8 +1,9 @@
-"""Routes of the export: queue the export of a project to a folder, and preview a training set split.
+"""Routes of the export: queue the export of a project to a folder, and preview and export a training set.
 
-The export route checks the folder (new or empty, outside the workspace) and the selection, then queues an
-``export_dataset`` job and answers 202; the interface polls ``/api/jobs/{id}`` and can cancel it. The preview
-of a split (train, validation and test) reads the labels and writes nothing.
+The export routes check the folder (new or empty, outside the workspace) and the selection, then queue an
+``export_dataset`` job and answer 202; the interface polls ``/api/jobs/{id}`` and can cancel it. The preview
+of a split (train, validation and test) reads the labels and writes nothing; the training set export writes
+the parts to the folder chosen on this computer, and nothing is sent anywhere.
 """
 
 from typing import Literal
@@ -17,6 +18,7 @@ from continuous_learning.data.export.files import check_export_folder
 from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
 from continuous_learning.data.export.split_preview import preview_split
+from continuous_learning.data.export.training_set import submit_training_export
 from continuous_learning.data.importing.reference_split import default_seed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.project_models import default_type
@@ -149,3 +151,49 @@ def preview_training_split(
     seed = default_seed(project_id) if body.seed is None else body.seed
     options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
     return preview_split(labels, project_id, body.type or default_type(project), options)
+
+
+class TrainingSetBody(SplitPreviewBody):
+    """Body of ``POST /api/projects/{id}/export/training-set``."""
+
+    folder: str = Field(min_length=1)
+    confirmed: bool = False
+
+
+@router.post("/projects/{project_id}/export/training-set", status_code=status.HTTP_202_ACCEPTED)
+def export_training_set(
+    project_id: str,
+    body: TrainingSetBody,
+    projects: ProjectsDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Queue the export of a training set: the labelled images of a type split into train, val and test.
+
+    Args:
+        project_id: the project id.
+        body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``confirmed``
+            (True after the person was warned that the folder is a system folder or the root of a drive) and
+            the split, as the preview takes it: ``type``, ``train``, ``val``, ``test``, ``seed`` (the seed of
+            the project when none), ``stratify``, ``group`` and ``measure``.
+        projects: the project store.
+        images: the image store.
+        labels: the label store.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``export_dataset`` job (202, ``layout`` ``training_set``); its result has the folder and
+        the images of each part. 422 ``split_shares``, ``nothing_to_export``, ``type_not_available``,
+        ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
+        ``project_not_found`` or ``type_not_found``.
+    """
+    project = projects.get(project_id)
+    ensure_confirmed(body.folder, body.confirmed)
+    folder = check_export_folder(body.folder, projects.workspace.root)
+    seed = default_seed(project_id) if body.seed is None else body.seed
+    options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
+    annotation_type = body.type or default_type(project)
+    return job_out(
+        submit_training_export(scheduler, images, labels, project_id, folder, annotation_type, options)
+    )

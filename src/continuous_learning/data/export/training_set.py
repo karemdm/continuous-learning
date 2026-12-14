@@ -1,0 +1,285 @@
+"""Export a frozen training set: the labelled images of a type split into ``train``, ``val`` and ``test``.
+
+The split is ``split.split_images`` over the images ``split_preview.collect_images`` takes (the images the
+preview counts). Each part is a folder of the export, written the way the export of class folders writes
+``images/`` (the same file names, the same rollback, nothing ever overwritten)::
+
+    <out>/train/<class name>/<file>     the images of each part, one folder per class (``_unlabeled`` for an
+    <out>/val/<class name>/<file>       image with no class); an image kept to measure is in the folder of the
+    <out>/test/<class name>/<file>      class it is kept with, in ``test`` only
+    <out>/manifest.json                 the seed, shares, classes, counts, app version and a sha256 of the
+                                        file list of each part (``training_manifest.py``)
+
+The same seed and the same labels give the same files, byte for byte: the images of a part are named in the
+order of their ids, the class folders in the order of the classes of the type, and the manifest has no time.
+"""
+
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path, PurePosixPath
+
+from continuous_learning.core.errors_data import ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.data.export.files import Written, copy_all, roll_back, write_error
+from continuous_learning.data.export.plan import (
+    BUSY_REASON,
+    EXPORT_DATASET,
+    FAILED_KEPT,
+    MANIFEST_FILE,
+    ExportFile,
+    ExportItem,
+    ExportOptions,
+    ExportPlan,
+    Namer,
+    class_folder,
+    image_file_name,
+)
+from continuous_learning.data.export.split import PARTS, Split, SplitImage, SplitOptions, split_images
+from continuous_learning.data.export.split_preview import collect_images
+from continuous_learning.data.export.training_manifest import build_training_manifest, part_of
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
+
+TRAINING_SET = "training_set"
+TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION,)
+
+
+@dataclass(frozen=True)
+class TrainingPlan:
+    """Everything a training set export will do, decided before anything is written.
+
+    Attributes:
+        export: the images to copy, each with its class and a target under the folder of its part.
+        split: the split options (shares, seed, stratification, grouping, images kept to measure).
+        parts: the image ids of each part.
+    """
+
+    export: ExportPlan
+    split: SplitOptions
+    parts: dict[str, tuple[str, ...]]
+
+    @property
+    def project(self) -> Project:
+        """Give the project exported.
+
+        Returns:
+            The project of the plan.
+        """
+        return self.export.project
+
+
+def plan_training_set(
+    images: Images, labels: Labels, project_id: str, annotation_type: str, options: SplitOptions
+) -> TrainingPlan:
+    """Split the labelled images of a type and decide where each one goes, without writing anything.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        annotation_type: the annotation type exported (``TRAINING_TYPES``).
+        options: the shares, seed, stratification, grouping and whether the images kept to measure go in.
+
+    Returns:
+        The plan.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the type is not one a training set can be exported for yet.
+        SplitShares: if the shares are not valid.
+        NothingToExport: if the type has no labelled image.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    if annotation_type not in TRAINING_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(TRAINING_TYPES))
+    found = collect_images(labels, project_id, annotation_type)
+    split = split_images(found, options)
+    if not any(split.parts.values()):
+        raise NothingToExport
+    items = class_items(images, project, annotation_type, found, split)
+    export = ExportPlan(project, ExportOptions(annotation_type=annotation_type), items)
+    return TrainingPlan(export, options, split.parts)
+
+
+def class_items(
+    images: Images, project: Project, annotation_type: str, found: list[SplitImage], split: Split
+) -> list[ExportItem]:
+    """Place the images of a split in the class folders of their parts.
+
+    Args:
+        images: the image store.
+        project: the project.
+        annotation_type: the annotation type.
+        found: the images that were split, with their classes.
+        split: the split.
+
+    Returns:
+        The items, part by part and by image id inside a part; ``class_id`` is the class of the image (the one
+        it is kept with, for an image kept to measure), and the target is ``<part>/<class folder>/<file>``.
+    """
+    records = images.load(project.id)
+    by_id = {item.image_id: item for item in found}
+    namer = Namer()
+    folders: dict[str | None, str] = {}
+    for entry in project.classes_of(annotation_type):  # the folder names never depend on the images
+        class_folder(entry.id, project, namer, folders)
+    items: list[ExportItem] = []
+    for part in PARTS:
+        for image_id in split.parts[part]:
+            record = records[image_id]
+            classes = by_id[image_id].classes
+            class_id = classes[0] if classes else None
+            sub = class_folder(class_id, project, namer, folders)
+            name = namer.unique(f"{part}/{sub}", image_file_name(record))
+            source = images.original_path(record.id, record.extension)
+            items.append(
+                ExportItem(record, class_id, None, ExportFile(source, PurePosixPath(part, sub, name)))
+            )
+    return items
+
+
+def run_training_export(images: Images, plan: TrainingPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Copy the images of a training set to a folder and write ``manifest.json``.
+
+    The project is marked busy meanwhile. A cancel, a full disk or a failed write removes everything the job
+    created.
+
+    Args:
+        images: the image store (it marks the project busy).
+        plan: what to export.
+        folder: the export folder, as returned by ``check_export_folder``.
+        context: the context of the job.
+
+    Returns:
+        The result: ``folder``, ``layout`` (``training_set``), ``counts`` (``images``, the images of each part
+        and ``failed``), ``failed`` (up to 200 images that could not be copied, with the code of the reason),
+        ``failed_omitted`` and ``cancelled`` (then nothing was left in the folder).
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
+        WriteFailed: if a file cannot be written.
+    """
+    projects = images.projects
+    projects.mark_busy(plan.project.id, BUSY_REASON)
+    try:
+        return write_training_set(plan, folder, context)
+    finally:
+        projects.clear_busy(plan.project.id, BUSY_REASON)
+
+
+def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) -> JsonObject:
+    """Do the export of ``run_training_export``: create the folder, copy, write the manifest.
+
+    Args:
+        plan: what to export.
+        folder: the export folder.
+        context: the context of the job.
+
+    Returns:
+        The result of the job (see ``run_training_export``).
+
+    Raises:
+        ExportFolderNotEmpty: if the folder got files after it was checked.
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write in the folder.
+        WriteFailed: if a file or the folder cannot be written.
+    """
+    if folder.exists() and any(folder.iterdir()):
+        raise ExportFolderNotEmpty(str(folder))
+    written = Written(folder, not folder.exists())
+    try:
+        if written.root_is_new:
+            try:
+                folder.mkdir()
+            except OSError as error:
+                raise write_error(folder, error) from error
+        copied, _, failed, stopped = copy_all(plan.export, written, context)
+        if stopped:
+            roll_back(written)
+            return training_result(folder, [], failed, True)
+        written.files.append(folder / MANIFEST_FILE)
+        write_json(
+            folder / MANIFEST_FILE,
+            build_training_manifest(plan.project, plan.export.options.annotation_type, plan.split, copied),
+        )
+    except BaseException:
+        roll_back(written)
+        raise
+    return training_result(folder, copied, failed, False)
+
+
+def training_result(
+    folder: Path, copied: list[ExportItem], failed: list[JsonObject], cancelled: bool
+) -> JsonObject:
+    """Build the result of a training set export.
+
+    Args:
+        folder: the export folder.
+        copied: the items copied (none after a cancel).
+        failed: the images that could not be copied.
+        cancelled: True when the job was cancelled.
+
+    Returns:
+        The JSON result (see ``run_training_export``).
+    """
+    counts: JsonObject = {"images": len(copied), "failed": len(failed)}
+    for part in PARTS:
+        counts[part] = sum(1 for item in copied if part_of(item) == part)
+    return {
+        "folder": str(folder),
+        "layout": TRAINING_SET,
+        "counts": counts,
+        "failed": list(failed[:FAILED_KEPT]),
+        "failed_omitted": max(0, len(failed) - FAILED_KEPT),
+        "cancelled": cancelled,
+    }
+
+
+def submit_training_export(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    folder: Path,
+    annotation_type: str,
+    options: SplitOptions,
+) -> Job:
+    """Plan a training set export and queue it.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        folder: the export folder, as returned by ``check_export_folder``.
+        annotation_type: the annotation type exported.
+        options: the split options.
+
+    Returns:
+        The queued ``export_dataset`` job (its ``layout`` parameter is ``training_set``).
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the type is not one a training set can be exported for yet.
+        SplitShares: if the shares are not valid.
+        NothingToExport: if the type has no labelled image.
+    """
+    plan = plan_training_set(images, labels, project_id, annotation_type, options)
+    run = partial(run_training_export, images, plan, folder)
+    params: dict[str, str | int] = {
+        "folder": str(folder),
+        "layout": TRAINING_SET,
+        "type": annotation_type,
+        "seed": options.seed,
+        "shares": "/".join(str(share) for share in options.shares),
+        "images": len(plan.export.items),
+    }
+    return scheduler.submit(EXPORT_DATASET, run, project_id, params)

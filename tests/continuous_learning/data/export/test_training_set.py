@@ -1,0 +1,157 @@
+"""Tests of export.training_set."""
+
+import hashlib
+import json
+
+import pytest
+
+from continuous_learning.core.errors_data import ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.export.split import TEST, SplitOptions
+from continuous_learning.data.export.training_manifest import part_of
+from continuous_learning.data.export.training_set import (
+    plan_training_set,
+    submit_training_export,
+    write_training_set,
+)
+from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_names import NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.reference_split import TEACH_SOME
+from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+WAIT = 20
+CLASSIFICATION = "classification"
+
+
+@pytest.fixture
+def stack(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        labels = Labels(projects, images)
+        classes = Classes(projects, labels.count_class)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        yield projects, images, labels, classes, scheduler
+        scheduler.shutdown()
+
+
+def import_folders(stack, root, name="Tiles", per_class=None):
+    """Import class folders; with ``per_class``, the rest of each class is kept to measure."""
+    projects, images, labels, classes, scheduler = stack
+    project = projects.create(name)
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice(key, NEW) for key in sorted({key for key in found.scan.keys if key})]
+    extra = {} if per_class is None else {"purpose": TEACH_SOME, "per_class": per_class, "seed": 1}
+    job = submit_import_labeled(
+        scheduler, images, labels, classes, project.id, found.scan, choices, False, False, {}, **extra
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    return project.id
+
+
+def export(stack, pid, out, options):
+    _, images, labels, _, scheduler = stack
+    job = submit_training_export(scheduler, images, labels, pid, out, CLASSIFICATION, options)
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "done", done.error
+    return done.result
+
+
+def files_of(root):
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()
+    }
+
+
+def test_each_part_is_a_folder_of_class_folders_with_a_manifest(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 10, "Free": 10}))
+    out = tmp_path / "out"
+    result = export(stack, pid, out, SplitOptions(seed=4))
+    assert result["layout"] == "training_set" and result["counts"]["images"] == 20
+    assert [result["counts"][part] for part in ("train", "val", "test")] == [14, 3, 3]
+    assert sorted(path.name for path in out.iterdir()) == ["manifest.json", "test", "train", "val"]
+    for part in ("train", "val", "test"):
+        assert sorted(path.name for path in (out / part).iterdir()) == ["Crack", "Free"]
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["split"]["seed"] == 4 and manifest["kind"] == "training_set"
+    assert [entry["folder"] for entry in manifest["classes"]] == ["Crack", "Free"]
+
+
+def test_the_manifest_hash_is_checked_without_the_app(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 6, "Free": 6}))
+    out = tmp_path / "out"
+    export(stack, pid, out, SplitOptions(seed=2))
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    for part, entry in manifest["parts"].items():
+        paths = sorted(p.relative_to(out).as_posix() for p in (out / part).rglob("*") if p.is_file())
+        assert entry["files"] == len(paths)
+        assert entry["sha256"] == hashlib.sha256("".join(f"{path}\n" for path in paths).encode()).hexdigest()
+    per_class = {entry["name"]: sum(entry["images"].values()) for entry in manifest["classes"]}
+    assert per_class == {"Crack": 6, "Free": 6}
+
+
+def test_the_same_seed_and_labels_give_the_same_bytes(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 7, "Free": 5}))
+    export(stack, pid, tmp_path / "one", SplitOptions(seed=9))
+    export(stack, pid, tmp_path / "two", SplitOptions(seed=9))
+    assert files_of(tmp_path / "one") == files_of(tmp_path / "two")
+    export(stack, pid, tmp_path / "three", SplitOptions(seed=10))
+    assert files_of(tmp_path / "one").keys() != files_of(tmp_path / "three").keys()
+
+
+def test_a_part_imports_back_with_its_classes(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 6, "Free": 4}))
+    out = tmp_path / "out"
+    export(stack, pid, out, SplitOptions(seed=1))
+    back = import_folders(stack, out / "train", name="Back")
+    projects, _, labels, _, _ = stack
+    names = {entry.id: entry.name for entry in projects.get(back).classes}
+    _, page = labels.list_images(back, "all", 0, 100, annotation_type=CLASSIFICATION)
+    found = sorted((names[entry.class_id], record.name) for record, entry in page if entry is not None)
+    expected = sorted((path.parent.name, path.name) for path in (out / "train").rglob("*.jpg"))
+    assert [(name, file.rsplit("/", 1)[-1]) for name, file in found] == expected
+
+
+def test_the_images_kept_to_measure_go_to_test_with_their_class(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 8, "Free": 8}), per_class=6)
+    _, images, labels, _, _ = stack
+    left = plan_training_set(images, labels, pid, CLASSIFICATION, SplitOptions(seed=3))
+    assert sum(len(ids) for ids in left.parts.values()) == 12
+    kept = plan_training_set(images, labels, pid, CLASSIFICATION, SplitOptions(seed=3, measure=True))
+    assert sum(len(ids) for ids in kept.parts.values()) == 16
+    held = set(kept.parts[TEST]) - set(left.parts[TEST])
+    for item in kept.export.items:
+        if item.record.id in held:
+            assert item.class_id is not None and part_of(item) == TEST
+    assert all(item.image.target.parts[1] != "_unlabeled" for item in kept.export.items)
+
+
+def test_a_type_without_labels_or_not_a_class_type_is_refused(stack, tmp_path, dataset):
+    projects, images, labels, _, _ = stack
+    empty = projects.create("Empty").id
+    with pytest.raises(NothingToExport):
+        plan_training_set(images, labels, empty, CLASSIFICATION, SplitOptions())
+    boxes = projects.create("Boxes", annotation_type="detection").id
+    with pytest.raises(TypeNotAvailable):
+        plan_training_set(images, labels, boxes, "detection", SplitOptions())
+
+
+def test_a_folder_that_got_files_is_left_alone(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 3}))
+    _, images, labels, _, _ = stack
+    plan = plan_training_set(images, labels, pid, CLASSIFICATION, SplitOptions(shares=(100, 0, 0)))
+    taken = tmp_path / "taken"
+    taken.mkdir()
+    (taken / "mine.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(ExportFolderNotEmpty):
+        write_training_set(plan, taken, None)
+    assert [path.name for path in taken.iterdir()] == ["mine.txt"]
