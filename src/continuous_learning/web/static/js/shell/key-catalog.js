@@ -41,6 +41,7 @@ function fixed(id, label, text, { codes = [], shift = false, mod = false, chars 
 }
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`Digit${n}`, `Numpad${n}`]);
+const LETTERS = Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(65 + i)}`);
 const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 /** Label: the keys the screens use that cannot be remapped. */
@@ -57,6 +58,8 @@ export const LABEL_PAGE_KEYS = [
   fixed("label.zoom_in", "+", "ui.label.keys.zoom_in", { codes: ["Equal", "NumpadAdd"], shift: null, chars: ["+", "="] }),
   fixed("label.zoom_out", "−", "ui.label.keys.zoom_out", { codes: ["Minus", "NumpadSubtract"], shift: null, chars: ["-", "_"] }),
   fixed("label.fit", "0", "ui.label.keys.fit", { codes: ["Digit0", "Numpad0"] }),
+  // Any letter starts the class search on classification Label, so Settings refuses a single letter (with or without Shift).
+  fixed("label.type", "A–Z", "ui.label.keys.type_letters", { codes: LETTERS, shift: null }),
   fixed("label.accept", "A", "ui.label.keys.accept", { codes: ["KeyA"] }),
   fixed("label.reject", "X", "ui.review.keys.reject", { codes: ["KeyX"] }),
   fixed("label.undo_answer", "U", "ui.review.keys.undo", { codes: ["KeyU"] }),

@@ -72,7 +72,7 @@ export function registerKeys(s) {
       ...(s.region ? [{ ...pageKey("label.region"), description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
       { ...keyMatch("label.confirm", () => isChecking(s)), description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
       flagKey(s),  // Shift + M, before the letters that start the class search
-      { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(s, event.key) },
+      { ...keyMatch("label.type", () => true), match: isLetter, description: () => t("ui.label.keys.type"), handler: (event) => openSearch(s, event.key) },
     ],
     s.signal,
   );
