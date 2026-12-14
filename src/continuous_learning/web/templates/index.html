@@ -12,6 +12,9 @@
       <p class="muted" id="projects-count"></p>
     </div>
     <div class="page-head-buttons">
+      <button type="button" class="btn btn-secondary btn-lg" id="import-archive">
+        {{ icon("upload") }}<span class="import-archive-text" data-i18n="ui.projects.import_archive">{{ t["ui.projects.import_archive"] }}</span>
+      </button>
       <button type="button" class="btn btn-secondary btn-lg" id="example-project-top" hidden>
         <span data-i18n="ui.example.button">{{ t["ui.example.button"] }}</span>
       </button>
@@ -20,6 +23,9 @@
       </button>
     </div>
   </header>
+
+  {#- the export or import of a whole project: progress with Cancel, then the report (archive-card.js) -#}
+  <div class="archive-slot" id="archive-slot"></div>
 
   <p class="muted" id="projects-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
   <section class="notice notice-danger" id="projects-error" hidden>
