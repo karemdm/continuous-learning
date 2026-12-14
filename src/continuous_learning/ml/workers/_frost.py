@@ -25,6 +25,7 @@ image leaving it out; the whitener and the bandwidth stay those of the whole sup
 import math
 from dataclasses import dataclass, replace
 
+import _common
 import numpy as np
 
 RANK_SHARE = 0.25  # the positional subspace is this share of the token length
@@ -68,8 +69,7 @@ def normalise(rows: np.ndarray) -> np.ndarray:
     Returns:
         float32 ``(N, D)``; a zero row stays zero.
     """
-    norm = np.linalg.norm(rows, axis=1, keepdims=True)
-    result: np.ndarray = (rows / np.maximum(norm, EPSILON)).astype(np.float32)
+    result: np.ndarray = _common.normalise(rows, EPSILON)
     return result
 
 

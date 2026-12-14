@@ -1,6 +1,5 @@
 import numpy as np
 
-from continuous_learning.ml.anomaly import scores
 from continuous_learning.ml.workers import _common
 from continuous_learning.ml.workers._common import (
     PART,
@@ -60,7 +59,8 @@ def test_only_whole_files_of_the_images_asked_for_are_kept(tmp_path):
     assert kept_outputs(tmp_path / "new", ["i1"]) == set() and (tmp_path / "new").is_dir()
 
 
-def test_the_anomaly_file_names_are_the_ones_the_server_reads():
-    assert _common.BANK_FILE == scores.BANK_FILE
-    assert _common.VECTORS_FILE == scores.VECTORS_FILE
-    assert _common.NORMAL_VECTORS_FILE == scores.NORMAL_VECTORS_FILE
+def test_normalise_keeps_a_zero_row_and_takes_the_epsilon_of_the_caller():
+    rows = np.array([[3.0, 4.0], [0.0, 0.0], [3e-7, 4e-7]])
+    assert np.allclose(_common.normalise(rows)[0], [0.6, 0.8]) and _common.normalise(rows).dtype == np.float32
+    assert not _common.normalise(rows)[1].any()
+    assert np.linalg.norm(_common.normalise(rows, 1e-6)[2]) < 0.6

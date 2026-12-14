@@ -19,15 +19,7 @@ from continuous_learning.ml.anomaly.order import anomaly_order
 from continuous_learning.ml.embeddings.heads import UNCERTAIN, wilson_lower
 from continuous_learning.ml.embeddings.ranking import pool_of
 from continuous_learning.ml.measure.measure import MEASURED
-
-BANK_FILE = "bank.npz"
-
-
-VECTORS_FILE = "vectors.npy"  # the global embeddings the worker writes with the scores (``predict``)
-
-
-NORMAL_VECTORS_FILE = "normal_vectors.npy"  # the same for the Normal images of the bank (``fit``)
-
+from continuous_learning.ml.workers._common import BANK_FILE
 
 # The most useful order is kept only when it saves labels against random order; the replay of
 # tools/eval/anomaly/order.py did not, so the version keeps none (docs/models/anomaly.md)

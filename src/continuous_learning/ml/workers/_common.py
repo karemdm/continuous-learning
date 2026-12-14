@@ -63,17 +63,18 @@ def counts_in_levels(line: dict[str, Any]) -> bool:
     return bool(line.get("complete")) or bool(line.get("absent"))
 
 
-def normalise(vectors: np.ndarray) -> np.ndarray:
+def normalise(vectors: np.ndarray, epsilon: float = 1e-12) -> np.ndarray:
     """Scale every row to length 1.
 
     Args:
         vectors: ``(n, dim)``.
+        epsilon: the smallest norm a row is divided by.
 
     Returns:
         float32 rows of norm 1 (a zero row stays zero).
     """
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    result: np.ndarray = (vectors / np.maximum(norms, 1e-12)).astype(np.float32)
+    result: np.ndarray = (vectors / np.maximum(norms, epsilon)).astype(np.float32)
     return result
 
 
