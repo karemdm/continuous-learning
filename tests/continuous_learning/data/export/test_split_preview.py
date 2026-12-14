@@ -100,7 +100,12 @@ def test_wrong_shares_are_refused(stack):
         preview_split(labels, pid, CLASSIFICATION, SplitOptions(shares=(50, 30, 30)))
 
 
-def test_the_preview_lists_the_classes_a_part_holds_none_of(stack):
-    projects, images, labels, classes, scheduler = stack
-    project = projects.create("Empty")
-    assert preview_split(labels, project.id, CLASSIFICATION, SplitOptions())["empty"] == []
+def test_the_preview_lists_the_classes_a_part_holds_none_of(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 6}), per_class=6)
+    projects, _, labels, _, _ = stack
+    assert preview_split(labels, pid, CLASSIFICATION, SplitOptions())["empty"] == []
+    ids = sorted(item.image_id for item in collect_images(labels, pid, CLASSIFICATION))
+    save_groups(projects.path_of(pid), "fp", 0.95, {image_id: ids[0] for image_id in ids})
+    empty = preview_split(labels, pid, CLASSIFICATION, SplitOptions())["empty"]
+    assert len(empty) == 2 and {item["class"] for item in empty} == {item["class"] for item in empty[:1]}
+    assert {item["part"] for item in empty} <= {"train", "val", "test"}
