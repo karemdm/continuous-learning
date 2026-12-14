@@ -26,6 +26,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.versions.models import list_cards, read_support, version_dir, write_card
 from continuous_learning.ml.versions.versions import read_answers
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.evaluate_options import write_leave_out_difficult
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60
@@ -240,3 +241,35 @@ def test_a_version_without_artefact_does_not_measure_again(kit):
         detect_measure.submit_measure(
             kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1
         )
+
+
+def test_measuring_again_leaves_difficult_reference_boxes_out_only_when_the_project_says_so(kit):
+    kit.populate(teach=6, references=0, unlabelled=0)
+    hard = BoxInput(None, kit.class_ids[0], SHAPES[0], HUMAN, None, frozenset({"difficult"}))
+    for number, image_id in enumerate(kit.add_images(12)):
+        first = [hard] if number < 3 else kit.boxes(0)
+        kit.labels.import_box_reference(kit.pid, image_id, [*first, *kit.boxes(1)], True, "measure_all")
+    kit.scheduler.wait(kit.train().id, WAIT)
+
+    def measure_again():
+        job = detect_measure.submit_measure(
+            kit.scheduler,
+            kit.images,
+            kit.labels,
+            kit.families,
+            kit.devices,
+            kit.pid,
+            "detection",
+            1,
+            "cpu",
+            FAST,
+        )
+        assert kit.scheduler.wait(job.id, WAIT).state == "done"
+        return list_cards(kit.project_dir)[0]["measure"]
+
+    off = measure_again()
+    assert off["left_out"] == 0 and off["leave_out_difficult"] is False
+    write_leave_out_difficult(kit.project_dir, "detection", True)
+    on = measure_again()
+    assert on["left_out"] == 3 and on["leave_out_difficult"] is True
+    assert on["n"]["instances"] == off["n"]["instances"] - 3

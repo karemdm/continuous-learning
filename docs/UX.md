@@ -1665,6 +1665,20 @@ threshold: recall 0.58, precision 0.47" and a table. When images left the refere
 "Measured on 1,214 images when this version was made; 1,198 are left." and the numbers carry **As measured**. The
 learning curve shows mAP50 against boxes per class.
 
+**Leave out difficult objects** (boxes; pt "Deixar de fora objetos difíceis"): a check box under the head of the
+measure, off by default and remembered per project and type (`evaluate.json` in the project folder; the choice is
+saved at once, with a line of help under it). When it is on, a reference box flagged Difficult is not counted: not
+as a miss when a version does not find it, and a box a version draws on it (reaching IoU 0.5 or more with it, and
+no other free box) is not a wrong box either, as in the VOC evaluation. The boxes left out are never counted in the
+n of the tiles or of a class. The measure says how many were left out in a chip ("3 difficult boxes left out"), and
+the errors view lists neither those misses nor those boxes. A measure is made when a version is measured, so a
+version measured with the other choice shows a strip ("This version was measured with the difficult boxes counted.
+Measure again to leave them out.") with **Measure again**; the numbers of the card stay as measured until then.
+**Compare** and **By group** use the saved choice as they are asked (a changed choice makes a new comparison) and
+Compare says how many difficult boxes it left out of both versions. The check box is one line on a phone, with a
+44 px target. The option is not offered for polygons and masks: the measure of regions keeps the matches it made,
+and the flag is not read there yet.
+
 **Show errors** opens the errors view, read only. A sentence says that missed boxes cost the most and extra boxes cost
 one key; a strip, until it is dismissed, says that looking at the reference is recorded and changes no label. The
 filters are the five kinds with their counts (Extra box, Duplicate, Wrong class, Poor fit, Missed: each an icon and a

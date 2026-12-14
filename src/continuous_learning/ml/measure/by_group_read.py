@@ -96,7 +96,7 @@ def box_sizes(images: Sequence[ImageBoxes], matches: Sequence[ClassMatches]) -> 
         table = np.zeros((len(images), len(SIZES) + 1), dtype=np.int64)
         for position, image in enumerate(images):
             for item in image.references:
-                if item.label == match.label:
+                if item.label == match.label and not item.difficult:
                     table[position, size_of(float(item.bbox[2]) * float(item.bbox[3]))] += 1
         found.append(SizedMatches(match, sizes, table))
     return found

@@ -15,7 +15,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { classesBelowFloor, differenceScale, measureStatus, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
+import { classesBelowFloor, differenceScale, leftOutText, measureStatus, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createCompareGroups, hideCompareGroups, showCompareGroups } from "./compare-groups.js";
@@ -97,6 +97,16 @@ function pValueText(value) {
  */
 function similarLine(result) {
   const text = similarText(result, "ui.models.compare.similar");
+  return text ? el("p", { class: "muted compare-line", text }) : null;
+}
+
+/**
+ * Make the line that says how many difficult reference boxes the comparison of boxes left out of both versions.
+ * @param {Object} result - the answer of `GET .../models/compare` (`left_out`).
+ * @returns {HTMLElement|null} the line, or null when none was left out.
+ */
+function leftOutLine(result) {
+  const text = leftOutText(result, "ui.models.compare.left_out");
   return text ? el("p", { class: "muted compare-line", text }) : null;
 }
 
@@ -328,7 +338,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
   const side = (item) => tile(`m${item.model} · ${words.metric ? t(words.metric) : "mAP50"}`, item[words.side] === null ? "–" : formatDecimal(item[words.side]), versionName(cardOf(item.model), families));
   const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t(words.note, { count: formatNumber(result.n[words.count]), groups: formatNumber(result.groups) })));
   parts.push(el("div", { class: "compare-columns" }, tiles, differenceCard(result, scale)));
-  parts.push(similarLine(result));
+  parts.push(similarLine(result), leftOutLine(result));
   parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
   parts.push(boxClassTable(result, names, scale));
   return el("div", { class: "compare-result compare-boxes", role: "status" }, ...parts);

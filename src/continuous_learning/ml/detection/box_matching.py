@@ -8,6 +8,10 @@ those of the COCO evaluation, so the numbers can be compared with any other tool
   provided the IoU reaches the threshold. A reference box is matched at most once, so a crowd of duplicate
   predictions on one object gives one true positive and the rest false positives. At most
   ``MAX_DETECTIONS`` predictions per image and class are kept (the best ones).
+- **Left-out boxes** (a reference box with ``difficult`` on, when the measure leaves them out, as the VOC
+  evaluation does): a prediction is matched to the other boxes first; one that matches none of them but
+  reaches the IoU threshold with a left-out box is *ignored* (not a true positive, not a false positive), and
+  a left-out box is never counted as a reference box, so a miss of it is not a miss.
 - **Average precision** of a class is the mean precision at 101 recall points (0, 0.01 ... 1), taken from
   the precision envelope (the best precision at that recall or higher) of the predictions of all images
   sorted by score. A class without reference boxes has no AP (NaN) and is left out of the means.
@@ -19,8 +23,9 @@ Boxes are ``[x, y, width, height]`` in any unit (IoU does not change with the sc
 exactly a point is never missed by rounding.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -28,6 +33,8 @@ IOU_THRESHOLDS: tuple[float, ...] = tuple(round(0.5 + 0.05 * step, 2) for step i
 RECALL_POINTS = np.arange(101) / 100.0
 MAX_DETECTIONS = 100
 UNMATCHED = -1
+# a prediction that matched a left-out (difficult) reference box: neither a hit nor a false alarm
+IGNORED = -2
 
 
 @dataclass(frozen=True)
@@ -37,10 +44,25 @@ class Reference:
     Attributes:
         label: the class.
         bbox: ``[x, y, width, height]``.
+        difficult: the box is left out of the measure (a miss is not counted, a prediction on it is ignored).
     """
 
     label: str
     bbox: Sequence[float]
+    difficult: bool = False
+
+
+def reference_from(item: Mapping[str, Any], leave_out_difficult: bool = False) -> Reference:
+    """Make the reference box of a stored box.
+
+    Args:
+        item: the stored box (``class``, ``bbox`` and, when on, ``difficult``).
+        leave_out_difficult: leave the box out of the measure when it is flagged difficult.
+
+    Returns:
+        The reference box.
+    """
+    return Reference(str(item["class"]), item["bbox"], leave_out_difficult and bool(item.get("difficult")))
 
 
 @dataclass(frozen=True)
@@ -89,7 +111,7 @@ class ClassMatches:
         score: ``(N,)`` the scores.
         reference: ``(T, N)`` for each IoU threshold, the position (in the references of its image) of the
             reference box matched to each prediction, or ``UNMATCHED``.
-        references: ``(I,)`` how many reference boxes of the class each image has.
+        references: ``(I,)`` how many reference boxes of the class each image has (left-out ones not counted).
     """
 
     label: str
@@ -106,7 +128,17 @@ class ClassMatches:
         Returns:
             True where the prediction was matched to a reference box at that IoU threshold.
         """
-        flags: np.ndarray = self.reference != UNMATCHED
+        flags: np.ndarray = self.reference >= 0
+        return flags
+
+    @property
+    def ignored(self) -> np.ndarray:
+        """Tell which predictions matched a left-out reference box, ``(T, N)``.
+
+        Returns:
+            True where the prediction is neither a true positive nor a false positive at that IoU threshold.
+        """
+        flags: np.ndarray = self.reference == IGNORED
         return flags
 
 
@@ -165,30 +197,38 @@ def iou_matrix(predicted: np.ndarray, reference: np.ndarray) -> np.ndarray:
     return overlap
 
 
-def match_boxes(iou: np.ndarray, thresholds: Sequence[float] = IOU_THRESHOLDS) -> np.ndarray:
+def match_boxes(
+    iou: np.ndarray, thresholds: Sequence[float] = IOU_THRESHOLDS, left_out: np.ndarray | None = None
+) -> np.ndarray:
     """Match predictions (rows, best score first) to reference boxes (columns), greedily as COCO does.
 
     Args:
         iou: ``(P, R)`` IoU of each prediction with each reference box, the rows in order of score.
         thresholds: the IoU thresholds.
+        left_out: ``(R,)`` True for a reference box that is left out of the measure (None for none). A
+            prediction is matched to the other boxes first; failing that, one that reaches the threshold with
+            a left-out box (which may be reached by many predictions) is ``IGNORED``.
 
     Returns:
-        ``(T, P)`` position of the reference box matched to each prediction, or ``UNMATCHED``. Among boxes
-        with the same IoU the last one wins, as in the COCO code.
+        ``(T, P)`` position of the reference box matched to each prediction, ``UNMATCHED`` or ``IGNORED``.
+        Among boxes with the same IoU the last one wins, as in the COCO code.
     """
     count, size = iou.shape
     matched = np.full((len(thresholds), count), UNMATCHED, dtype=np.int64)
     if not count or not size:
         return matched
+    skipped = np.zeros(size, dtype=bool) if left_out is None else np.asarray(left_out, dtype=bool)
     for step, threshold in enumerate(thresholds):
         limit = min(threshold, 1.0 - 1e-10)
-        taken = np.zeros(size, dtype=bool)
+        taken = skipped.copy()
         for row in range(count):
             free = np.where(taken, -1.0, iou[row])
             best = size - 1 - int(np.argmax(free[::-1]))
             if free[best] >= limit:
                 matched[step, row] = best
                 taken[best] = True
+            elif skipped.any() and np.max(iou[row][skipped]) >= limit:
+                matched[step, row] = IGNORED
     return matched
 
 
@@ -205,7 +245,8 @@ def match_image_class(
 
     Returns:
         The positions of the kept predictions in the image (best score first), their scores, the matched
-        reference positions ``(T, P)`` (``UNMATCHED`` for none) and how many reference boxes the class has.
+        reference positions ``(T, P)`` (``UNMATCHED`` for none, ``IGNORED`` for a left-out box) and how many
+        reference boxes the class has (the left-out ones not counted).
     """
     own = [index for index, item in enumerate(image.references) if item.label == label]
     found = [index for index, item in enumerate(image.predictions) if item.label == label]
@@ -214,9 +255,11 @@ def match_image_class(
     kept = np.array([found[index] for index in order], dtype=np.int64)
     predicted = np.array([image.predictions[index].bbox for index in kept], dtype=np.float64).reshape(-1, 4)
     truth = np.array([image.references[index].bbox for index in own], dtype=np.float64).reshape(-1, 4)
-    partner = match_boxes(iou_matrix(predicted, truth), thresholds)
+    left_out = np.array([image.references[index].difficult for index in own], dtype=bool)
+    partner = match_boxes(iou_matrix(predicted, truth), thresholds, left_out)
     sentinel = np.array([*own, UNMATCHED], dtype=np.int64)  # index -1 reads the last item: UNMATCHED
-    return kept, scores[order], sentinel[partner], len(own)
+    mapped = np.where(partner == IGNORED, IGNORED, sentinel[partner])
+    return kept, scores[order], mapped, len(own) - int(left_out.sum())
 
 
 def gather_class(
@@ -284,13 +327,14 @@ def match_dataset(
     ]
 
 
-def interpolated_ap(matched: np.ndarray, n_reference: int) -> np.ndarray:
+def interpolated_ap(matched: np.ndarray, n_reference: int, ignored: np.ndarray | None = None) -> np.ndarray:
     """Compute the 101-point interpolated average precision at each IoU threshold.
 
     Args:
         matched: ``(T, N)`` True where a prediction is a true positive, the columns in order of score
             (best first).
         n_reference: how many reference boxes the class has.
+        ignored: ``(T, N)`` True for a prediction that is neither a hit nor a false positive (None for none).
 
     Returns:
         ``(T,)`` AP per threshold, or NaN for all when the class has no reference box.
@@ -299,7 +343,7 @@ def interpolated_ap(matched: np.ndarray, n_reference: int) -> np.ndarray:
     if n_reference == 0:
         return np.full(steps, np.nan)
     true_positive = np.cumsum(matched, axis=1)
-    false_positive = np.cumsum(~matched, axis=1)
+    false_positive = np.cumsum(~matched if ignored is None else ~matched & ~ignored, axis=1)
     recall = true_positive / n_reference
     precision = true_positive / np.maximum(true_positive + false_positive, 1)
     envelope = np.maximum.accumulate(precision[:, ::-1], axis=1)[:, ::-1]
@@ -325,7 +369,7 @@ def summarize(matches: Sequence[ClassMatches]) -> ApSummary:
         total = int(item.references.sum())
         if not total:
             continue
-        ap = interpolated_ap(item.matched, total)
+        ap = interpolated_ap(item.matched, total, item.ignored)
         rows.append(
             ClassAp(
                 label=item.label,

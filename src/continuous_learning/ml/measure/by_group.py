@@ -298,6 +298,7 @@ def object_wrong(
         kept = (match.score >= threshold) & np.isin(sized.prediction_size, list(part.sizes))
         kept &= part.images[match.image]
         found = match.reference[0] >= 0
+        kept &= ~match.ignored[0]  # on a left-out box: neither found nor wrong
         bad[match.image[kept & ~found]] = True
         hits = np.bincount(match.image[kept & found], minlength=len(used))
         wanted = sized.reference_sizes[:, list(part.sizes)].sum(axis=1)

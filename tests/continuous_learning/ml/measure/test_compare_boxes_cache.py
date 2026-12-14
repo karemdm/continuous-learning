@@ -9,6 +9,7 @@ from continuous_learning.ml.measure.compare_boxes_cache import (
 )
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
+from continuous_learning.projects.evaluate_options import write_leave_out_difficult
 
 
 def two_versions(project):
@@ -29,6 +30,10 @@ def test_a_kept_comparison_is_given_back_only_while_its_key_holds(tmp_path):
     assert read_cached(tmp_path, 2, 1, key) is None  # the pair has an order
     assert compare_key(tmp_path, "detection", 1, 2, {"i1": (2, 10)}) != key  # a label changed
     assert compare_key(tmp_path, "detection", 1, 2, stamps, resamples=10) != key
+    write_leave_out_difficult(tmp_path, "detection", True)
+    assert compare_key(tmp_path, "detection", 1, 2, stamps) != key  # the Evaluate option changed
+    write_leave_out_difficult(tmp_path, "detection", False)
+    assert compare_key(tmp_path, "detection", 1, 2, stamps) == key
     write_answers(tmp_path, 2, {"i1": {"boxes": []}, "i2": {"boxes": []}})
     assert read_cached(tmp_path, 1, 2, compare_key(tmp_path, "detection", 1, 2, stamps)) is None
 

@@ -11,6 +11,7 @@
  */
 
 import { createBoxErrors } from "../components/box-errors.js";
+import { createEvaluateOptions, readLeaveOut } from "../components/evaluate-options.js";
 import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { createGroups, showGroups } from "../components/evaluate-groups.js";
@@ -41,13 +42,15 @@ const FLOOR = 10;
  * Read what the page shows.
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{base, families, info, current, reference, labeled}` (`labeled`: the images a person labeled).
+ * @returns {Promise<Object>} `{base, families, info, current, reference, labeled, leaveOut}` (`labeled`: the images a
+ *   person labeled; `leaveOut`: the saved choice to leave difficult boxes out, false for the other types).
  */
 async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
-  return { base, families, info, current: current.current, reference: summary.reference, labeled: summary.labeled ?? 0 };
+  const leaveOut = BOX_TYPES.has(project.type) ? await readLeaveOut(base) : false;
+  return { base, families, info, current: current.current, reference: summary.reference, labeled: summary.labeled ?? 0, leaveOut };
 }
 
 /**
@@ -156,6 +159,11 @@ function mountEvaluate(root, project, data, signal) {
   const nextHost = el("div", { class: "evaluate-next-host" });
   const flagLine = el("p", { class: "muted mark-line", role: "note", hidden: true });  // images kept to measure that are flagged
   const groups = createGroups(project, data.base);
+  const options = boxes ? createEvaluateOptions(data.base, data.leaveOut, (value) => {
+    data.leaveOut = value;
+    groups.cache.clear();  // the groups follow the choice
+    paintMeasure();
+  }) : null;
   const likely = objects ? null : createLikely(project, data.base);  // the Likely level of classification and anomaly
   drawFlaggedReference(flagLine, project);
 
@@ -207,7 +215,7 @@ function mountEvaluate(root, project, data, signal) {
       };
       errorsButton.onclick = () => onErrors();
       errorsButton.hidden = measureStatus(card.measure ?? { status: "none" }) === "none";
-      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors, onMeasure }));
+      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors, onMeasure, leaveOut: data.leaveOut }));
       return;
     }
     subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
@@ -217,7 +225,7 @@ function mountEvaluate(root, project, data, signal) {
 
   const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(objects ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
-  const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), flagLine, measure);
+  const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
   const points = shapes ? [] : curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
   body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, groups.element, ...(likely ? [likely.element] : []), ...(shapes ? [] : [curveSection]), nextHost);

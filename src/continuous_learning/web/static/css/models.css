@@ -294,6 +294,9 @@
 .compare-help { margin: 0; max-inline-size: var(--measure); }
 .eval-body { display: grid; gap: var(--space-6); }
 .eval-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-5); margin-block-end: var(--space-3); }
+.evaluate-options { margin-block-end: var(--space-3); }
+.evaluate-options .check { min-block-size: 44px; }
+.evaluate-options .muted { margin: 0; }
 .eval-pick { min-inline-size: min(100%, 18rem); }
 .eval-measure { display: grid; gap: var(--space-3); }
 .eval-measure h3 { margin-block-start: var(--space-2); }
