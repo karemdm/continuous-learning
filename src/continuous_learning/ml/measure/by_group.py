@@ -1,0 +1,357 @@
+"""Measure a version by group: of images (a tag, an import batch) or of objects (their size) (NumPy only).
+
+An average over the images kept to measure hides where a model fails: on one supplier, at night, on small
+defects. This module splits the measure of one version into groups and gives, for each, the metric of the
+type with its interval, by the code of the whole measure and with its floor:
+
+- **classification**: the macro-F1 of ``measure.measure`` on the images of the group, so its floor
+  (``FLOOR_PER_CLASS`` images of every class the group shows) holds per group;
+- **boxes and separate objects (masks)**: the mAP50 (IoU 0.5) over the classes of the group, from the matches
+  of the whole measure (``ClassMatches``), with the group bootstrap of ``ml/measure/boxes.py`` and its floor
+  (``FLOOR_PER_CLASS`` reference objects of every class the group shows).
+
+Below the floor a group says ``not_enough_data`` and gives no number; ``n`` always goes with it.
+
+**Much worse.** A group is ``much_worse`` when its interval lies wholly below the interval of the rest
+(the measured images, or objects, that are not in the group): the two do not overlap. With no number for the
+group or for the rest, it is never set.
+
+**Object size.** An object is ``small``, ``medium`` or ``large`` by the share of the image its area covers:
+below ``SMALL_BELOW``, from ``LARGE_FROM``, medium between. The cut-offs are the COCO ones (32 and 96 pixels
+squared) as shares of a 640 x 480 image [Estimate]. The predictions are matched once on all objects; a group
+of one size then keeps the reference objects of that size, the predictions matched to them and the unmatched
+predictions of that size; a prediction matched to an object of another size is left out of both, as COCO
+ignores it. An unmatched prediction whose area is not known (``UNKNOWN``) is in no size group.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.detection.box_matching import ClassMatches, summarize
+from continuous_learning.ml.measure.boxes import Grouped, bootstrap_weights, groups_in, resampled_ap
+from continuous_learning.ml.measure.measure import (
+    FLOOR_PER_CLASS,
+    MEASURED,
+    NO_REFERENCE,
+    NOT_ENOUGH_DATA,
+    RESAMPLES,
+    SEED,
+    measure,
+    steady_estimate,
+)
+
+TAG = "tag"
+BATCH = "batch"
+SIZE = "size"
+GROUPINGS = (TAG, BATCH, SIZE)
+SIZES = ("small", "medium", "large")
+SMALL_BELOW = 0.0033  # [Estimate] COCO small (32 x 32 pixels) as a share of a 640 x 480 image
+LARGE_FROM = 0.03  # [Estimate] COCO large (96 x 96 pixels) as a share of a 640 x 480 image
+UNKNOWN = len(SIZES)  # the size column of an object whose area was not read
+EVERY_SIZE = (*range(len(SIZES)), UNKNOWN)
+UNUSED = "uncertain"  # the level given to ``measure`` (the levels do not change the macro-F1)
+
+
+@dataclass(frozen=True)
+class Measured:
+    """The measure of one group.
+
+    Attributes:
+        n: the images (classification) or the reference objects (boxes, masks) it is counted on.
+        images: the images it is counted on.
+        status: ``measured``, ``not_enough_data`` (below the floor) or ``none`` (nothing to measure).
+        value: the metric ``{value, low, high}`` when measured, else None.
+    """
+
+    n: int
+    images: int
+    status: str
+    value: JsonObject | None = None
+
+
+@dataclass(frozen=True)
+class Answered:
+    """An image kept to measure with the class of its reference and the class a version answered.
+
+    Attributes:
+        image_id: the image.
+        truth: the reference class.
+        answer: the class the version gave.
+        group: its near-duplicate group (None: its own group).
+    """
+
+    image_id: str
+    truth: str
+    answer: str
+    group: str | None = None
+
+
+@dataclass(frozen=True)
+class MeasuredImage:
+    """An image of a measure of objects, for the bootstrap.
+
+    Attributes:
+        image_id: the image.
+        group: its near-duplicate group (None: its own group).
+    """
+
+    image_id: str
+    group: str | None = None
+
+
+@dataclass(frozen=True)
+class SizedMatches:
+    """The matched predictions of one class at IoU 0.5 with the size of every object.
+
+    Attributes:
+        match: the predictions of the class over the measured images (best score first).
+        prediction_size: ``(N,)`` the size of each prediction: of its matched reference object, else its own
+            (``UNKNOWN`` when not read).
+        reference_sizes: ``(I, len(SIZES) + 1)`` the reference objects of the class in each image by size,
+            ``UNKNOWN`` in the last column.
+    """
+
+    match: ClassMatches
+    prediction_size: np.ndarray
+    reference_sizes: np.ndarray
+
+
+@dataclass(frozen=True)
+class ObjectPart:
+    """A group of a measure of objects: some images and some sizes.
+
+    Attributes:
+        images: ``(I,)`` true for the measured images in the group.
+        sizes: the size columns kept (``EVERY_SIZE`` for a group of images).
+    """
+
+    images: np.ndarray
+    sizes: tuple[int, ...] = EVERY_SIZE
+
+
+def size_of(share: float | None) -> int:
+    """Give the size of an object from the share of the image its area covers.
+
+    Args:
+        share: the area of the object divided by the area of the image; None when not known.
+
+    Returns:
+        The position in ``SIZES``, or ``UNKNOWN``.
+    """
+    if share is None:
+        return UNKNOWN
+    if share < SMALL_BELOW:
+        return 0
+    return 2 if share >= LARGE_FROM else 1
+
+
+def much_worse(group: Measured, rest: Measured) -> bool:
+    """Tell whether a group is clearly worse than the rest: its interval lies below the other one.
+
+    Args:
+        group: the measure of the group.
+        rest: the measure of the rest.
+
+    Returns:
+        True when both have a number and the upper bound of the group is below the lower bound of the rest.
+    """
+    if group.value is None or rest.value is None:
+        return False
+    high, low = group.value.get("high"), rest.value.get("low")
+    return high is not None and low is not None and float(high) < float(low)
+
+
+def group_rows[Part](
+    parts: Sequence[tuple[str | None, Part, Part]], score: Callable[[Part], Measured], metric: str
+) -> list[JsonObject]:
+    """Measure every group and the rest of it.
+
+    Args:
+        parts: ``(key, group, rest)`` of each group, in the order they are shown.
+        score: measures a group.
+        metric: the name of the metric in a row (``macro_f1``, ``map50``, ``mask_map50``).
+
+    Returns:
+        One row per group: ``{group, n, images, status, much_worse}`` and the metric ``{value, low, high}``
+        when measured. The rest is measured only for a group with a number.
+    """
+    rows: list[JsonObject] = []
+    for key, part, rest in parts:
+        found = score(part)
+        row: JsonObject = {
+            "group": key,
+            "n": found.n,
+            "images": found.images,
+            "status": found.status,
+            "much_worse": False,
+        }
+        if found.value is not None:
+            row[metric] = found.value
+            row["much_worse"] = much_worse(found, score(rest))
+        rows.append(row)
+    return rows
+
+
+def class_measured(
+    images: Sequence[Answered], chosen: Sequence[int], resamples: int = RESAMPLES, seed: int = SEED
+) -> Measured:
+    """Measure the answers of a classifier on some images, as the whole measure does.
+
+    Args:
+        images: the measured images.
+        chosen: the positions of the images of the group.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        The macro-F1 with its interval (``measure.measure``); ``not_enough_data`` when a class of the group
+        has fewer than ``FLOOR_PER_CLASS`` images.
+    """
+    picked = [images[position] for position in chosen]
+    found = measure(
+        [image.truth for image in picked],
+        [image.answer for image in picked],
+        [UNUSED] * len(picked),
+        [image.group or image.image_id for image in picked],
+        resamples,
+        seed,
+    )
+    status = str(found["status"])
+    value = found.get("macro_f1") if status == MEASURED else None
+    return Measured(len(picked), len(picked), status, value)
+
+
+def selected(sized: SizedMatches, part: ObjectPart) -> ClassMatches:
+    """Keep the predictions and the reference objects of a class that belong to a group.
+
+    Args:
+        sized: the class.
+        part: the group.
+
+    Returns:
+        The matches of the class on the images of the group only (positions renumbered), with the reference
+        objects and the predictions of its sizes.
+    """
+    match, columns = sized.match, list(part.sizes)
+    keep = part.images[match.image] & np.isin(sized.prediction_size, columns)
+    renumbered = np.cumsum(part.images) - 1
+    return ClassMatches(
+        match.label,
+        renumbered[match.image[keep]],
+        match.prediction[keep],
+        match.score[keep],
+        match.reference[:1, keep],
+        sized.reference_sizes[:, columns].sum(axis=1)[part.images].astype(np.int64),
+    )
+
+
+def map50(
+    matches: Sequence[ClassMatches], images: Sequence[Grouped], resamples: int = RESAMPLES, seed: int = SEED
+) -> Measured:
+    """Give the mAP50 of some matches with its group-bootstrap interval, as the whole measure does.
+
+    Args:
+        matches: the matches of every class on the images (positions into ``images``).
+        images: the images, for the near-duplicate groups.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        ``n`` reference objects; ``none`` without any, ``not_enough_data`` when a class shown has fewer than
+        ``FLOOR_PER_CLASS``, else the mAP50 with its interval (the Wilson one when the draws never vary).
+    """
+    shown = [match for match in matches if int(match.references.sum()) > 0]
+    total = sum(int(match.references.sum()) for match in shown)
+    if not total:
+        return Measured(0, len(images), NO_REFERENCE)
+    if any(int(match.references.sum()) < FLOOR_PER_CLASS for match in shown):
+        return Measured(total, len(images), NOT_ENOUGH_DATA)
+    weights, _ = bootstrap_weights(images, resamples, seed)
+    drawn = np.stack([resampled_ap(match, weights)[:, 0] for match in shown], axis=1)
+    present = np.sum([match.references for match in shown], axis=0) > 0
+    value = steady_estimate(np.nanmean(drawn, axis=1), summarize(shown).map50, groups_in(images, present))
+    return Measured(total, len(images), MEASURED, value)
+
+
+def objects_measured(
+    classes: Sequence[SizedMatches],
+    images: Sequence[Grouped],
+    part: ObjectPart,
+    resamples: int = RESAMPLES,
+    seed: int = SEED,
+) -> Measured:
+    """Measure the objects of a group.
+
+    Args:
+        classes: the matches of every class on the measured images, with the sizes.
+        images: the measured images.
+        part: the group.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        The mAP50 of the group (``map50``).
+    """
+    inside = [image for image, here in zip(images, part.images, strict=True) if here]
+    return map50([selected(sized, part) for sized in classes], inside, resamples, seed)
+
+
+def image_parts(
+    keys: Sequence[Sequence[str]], untagged: bool
+) -> list[tuple[str | None, list[int], list[int]]]:
+    """Split the measured images into groups by their keys (tags, or one import batch each).
+
+    Args:
+        keys: the keys of each measured image (an image with several tags is in several groups).
+        untagged: add a group (key None) for the images without any key, after the others.
+
+    Returns:
+        ``(key, positions, rest)`` per group, by key without regard to case; ``rest`` is every other image.
+    """
+    found: dict[str, list[int]] = {}
+    for position, names in enumerate(keys):
+        for name in names:
+            found.setdefault(name, []).append(position)
+    every = range(len(keys))
+    parts: list[tuple[str | None, list[int], list[int]]] = []
+    for name in sorted(found, key=lambda text: (text.casefold(), text)):
+        inside = set(found[name])
+        parts.append((name, found[name], [p for p in every if p not in inside]))
+    bare = [position for position, names in enumerate(keys) if not names]
+    if untagged and bare:
+        parts.append((None, bare, [p for p in every if keys[p]]))
+    return parts
+
+
+def object_parts(
+    keys: Sequence[Sequence[str]] | None, count: int, untagged: bool
+) -> list[tuple[str | None, ObjectPart, ObjectPart]]:
+    """Give the groups of a measure of objects: by size (``keys`` None) or by the keys of the images.
+
+    Args:
+        keys: the keys of each measured image, or None to group by object size.
+        count: how many images were measured.
+        untagged: add a group for the images without any key (``image_parts``).
+
+    Returns:
+        ``(key, group, rest)`` per group.
+    """
+    every = np.ones(count, dtype=bool)
+    if keys is None:
+        return [
+            (
+                name,
+                ObjectPart(every, (size,)),
+                ObjectPart(every, tuple(s for s in range(len(SIZES)) if s != size)),
+            )
+            for size, name in enumerate(SIZES)
+        ]
+    parts: list[tuple[str | None, ObjectPart, ObjectPart]] = []
+    for key, inside, _ in image_parts(keys, untagged):
+        here = np.zeros(count, dtype=bool)
+        here[inside] = True
+        parts.append((key, ObjectPart(here), ObjectPart(~here)))
+    return parts

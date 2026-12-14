@@ -1,7 +1,8 @@
 """Image tags: free words a person puts on images ("bad lighting", "supplier B") to find them again.
 
-A tag is not a label: it never changes what a model learns or measures, and no reader that learns, measures or
-counts reads it. Tags are per project, free text up to ``NAME_MAX`` characters, and case-insensitive: "Night"
+A tag is not a label: it never changes what a model learns or measures, and no reader that learns or counts
+reads it; the measure by group (``ml/measure/by_group_read.py``) only splits a measure by tag. Tags are per
+project, free text up to ``NAME_MAX`` characters, and case-insensitive: "Night"
 and "night" are one tag, written as it was first typed. A tag exists while some image has it. They are stored
 in ``<project>/tags.json``::
 

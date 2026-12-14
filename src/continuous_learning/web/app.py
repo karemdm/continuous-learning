@@ -73,6 +73,7 @@ from continuous_learning.web.api.models import (
     maps_api,
     model_compare_api,
     model_errors_api,
+    model_groups_api,
     models_api,
     sam_api,
     segment_measure_api,
@@ -285,6 +286,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(auto_learn_api.router)
     # the static ``models/compare`` goes before ``models/{number}``
     app.include_router(model_compare_api.router)
+    app.include_router(model_groups_api.router)
     app.include_router(models_api.router)
     app.include_router(model_errors_api.router)
     app.include_router(segment_measure_api.router)
