@@ -209,6 +209,22 @@ def yolo_yaml(classes: Sequence[ProjectClass]) -> str:
     return f"path: .\ntrain: images\nval: images\nnames:\n{names}"
 
 
+def yolo_split_yaml(classes: Sequence[ProjectClass], parts: Sequence[str]) -> str:
+    """Build the ``data.yaml`` of a training set split into parts (``<part>/images`` and ``<part>/labels``).
+
+    Args:
+        classes: the classes of the annotation type.
+        parts: the parts that have images (``train``, ``val``, ``test``), in that order.
+
+    Returns:
+        The YAML: the folder (``.``), ``<part>: <part>/images`` for each part and ``names`` as a map of number
+        to name (the trainer finds the labels by replacing ``images`` with ``labels`` in each path).
+    """
+    names = "".join(f"  {position}: {yaml_text(item.name)}\n" for position, item in enumerate(classes))
+    folders = "".join(f"{part}: {part}/images\n" for part in parts)
+    return f"path: .\n{folders}names:\n{names}"
+
+
 def cvat_document(
     images: Sequence[object], classes: Sequence[ProjectClass], project: str, stamp: str, label_type: str
 ) -> ElementTree.Element:

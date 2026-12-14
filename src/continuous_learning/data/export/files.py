@@ -247,7 +247,7 @@ def copy_all(
     return copied, masks, failed, False
 
 
-def _write_text(written: Written, target: Path, content: str) -> None:
+def write_text(written: Written, target: Path, content: str) -> None:
     """Write a text file of the export (UTF-8, never over an existing file) and remember it.
 
     Args:
@@ -269,7 +269,7 @@ def _write_text(written: Written, target: Path, content: str) -> None:
         raise write_error(target, error) from error
 
 
-def _write_bytes(written: Written, target: Path, content: bytes) -> None:
+def write_bytes(written: Written, target: Path, content: bytes) -> None:
     """Write a binary file of the export (never over an existing file) and remember it.
 
     Args:
@@ -305,7 +305,28 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         WriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
-    pictures = [
+    root = written.root
+    if plan.options.format == box_formats.CVAT:
+        pictures = box_images(copied)
+        text = box_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
+        write_text(written, root / box_formats.CVAT_FILE, text)
+        return
+    write_box_labels(plan, copied, written, root)
+    if plan.options.format == box_formats.YOLO:
+        write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
+        write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+
+
+def box_images(copied: Sequence[ExportItem]) -> list[box_formats.BoxImage]:
+    """Describe the copied images of an export of boxes for the format files.
+
+    Args:
+        copied: the items that were copied.
+
+    Returns:
+        One ``BoxImage`` per item, named by the file name of its image.
+    """
+    return [
         box_formats.BoxImage(
             item.image.target.name,
             item.record.width,
@@ -316,21 +337,33 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         )
         for item in copied
     ]
-    root = written.root
+
+
+def write_box_labels(plan: ExportPlan, copied: Sequence[ExportItem], written: Written, root: Path) -> None:
+    """Write the labels of the images of an export of boxes in COCO or YOLO, in one folder.
+
+    Args:
+        plan: the plan (its options say the format, ``coco`` or ``yolo``).
+        copied: the items that were copied (the images left out are not listed).
+        written: what the job has created.
+        root: the folder their ``images/`` is in; ``annotations.json`` (COCO) or ``labels/`` (YOLO) goes
+            there.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if a file cannot be written.
+    """
+    classes = plan.project.classes_of(plan.options.annotation_type)
+    pictures = box_images(copied)
     if plan.options.format == box_formats.COCO:
-        _write_text(
-            written, root / box_formats.COCO_FILE, box_formats.coco_text(pictures, classes, plan.project.name)
-        )
-    elif plan.options.format == box_formats.CVAT:
-        text = box_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
-        _write_text(written, root / box_formats.CVAT_FILE, text)
-    else:
-        for picture in pictures:
-            label = box_formats.yolo_label(picture)
-            if label is not None:
-                _write_text(written, root / box_formats.label_path(picture), label)
-        _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
-        _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+        text = box_formats.coco_text(pictures, classes, plan.project.name)
+        write_text(written, root / box_formats.COCO_FILE, text)
+        return
+    for picture in pictures:
+        label = box_formats.yolo_label(picture)
+        if label is not None:
+            write_text(written, root / box_formats.label_path(picture), label)
 
 
 def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written) -> JsonObject:
@@ -366,11 +399,11 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     root = written.root
     if plan.options.format == shape_formats.COCO:
         text = shape_formats.coco_text(pictures, classes, plan.project.name)
-        _write_text(written, root / shape_formats.COCO_FILE, text)
+        write_text(written, root / shape_formats.COCO_FILE, text)
         return {}
     if plan.options.format == shape_formats.CVAT:
         text = shape_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
-        _write_text(written, root / shape_formats.CVAT_FILE, text)
+        write_text(written, root / shape_formats.CVAT_FILE, text)
         return {}
     if plan.options.format in (shape_formats.MASKS, shape_formats.MASK_CLASSES):
         _write_mask_pngs(plan, pictures, written)
@@ -381,9 +414,9 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     for picture in pictures:
         label = shape_formats.yolo_label(picture)
         if label is not None:
-            _write_text(written, root / box_formats.label_path(picture), label)
-    _write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
-    _write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+            write_text(written, root / box_formats.label_path(picture), label)
+    write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
+    write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
     multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)
     return {"multipart": multipart} if multipart else {}
 
@@ -412,19 +445,19 @@ def _write_mask_pngs(
     for picture in pictures:
         if plan.options.format == shape_formats.MASK_CLASSES:
             for path, data in shape_formats.binary_pngs(picture, folders):
-                _write_bytes(written, root / path, data)
+                write_bytes(written, root / path, data)
         elif plan.options.output == shape_formats.SEMANTIC:
             found = shape_formats.class_png(picture)
             if found is not None:
-                _write_bytes(written, root / found[0], found[1])
+                write_bytes(written, root / found[0], found[1])
         else:
             made = shape_formats.instance_png(picture)
             if made is not None:
-                _write_bytes(written, root / made[0], made[1])
+                write_bytes(written, root / made[0], made[1])
                 instances[made[0].as_posix()] = [classes[number].name for number in made[2]]
-    _write_text(written, root / shape_formats.CLASSES_FILE, shape_formats.classes_text(classes))
+    write_text(written, root / shape_formats.CLASSES_FILE, shape_formats.classes_text(classes))
     if instances:
-        _write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
+        write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
 
 
 def label_cells(

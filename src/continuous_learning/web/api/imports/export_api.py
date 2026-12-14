@@ -158,6 +158,7 @@ class TrainingSetBody(SplitPreviewBody):
 
     folder: str = Field(min_length=1)
     confirmed: bool = False
+    format: Literal["coco", "yolo"] | None = None
 
 
 @router.post("/projects/{project_id}/export/training-set", status_code=status.HTTP_202_ACCEPTED)
@@ -176,7 +177,8 @@ def export_training_set(
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             the split, as the preview takes it: ``type``, ``train``, ``val``, ``test``, ``seed`` (the seed of
-            the project when none), ``stratify``, ``group`` and ``measure``.
+            the project when none), ``stratify``, ``group`` and ``measure``; ``format`` for a ``type`` of
+            boxes: ``coco`` (the default) or ``yolo`` (ignored for class folders).
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -195,5 +197,7 @@ def export_training_set(
     options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
     annotation_type = body.type or default_type(project)
     return job_out(
-        submit_training_export(scheduler, images, labels, project_id, folder, annotation_type, options)
+        submit_training_export(
+            scheduler, images, labels, project_id, folder, annotation_type, options, body.format or ""
+        )
     )

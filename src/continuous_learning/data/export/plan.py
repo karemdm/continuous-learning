@@ -423,7 +423,7 @@ def plan_export(
     if not chosen:
         raise NothingToExport
     if boxes or shapes:
-        return _plan_objects(images, labels, project, options, chosen, tasks)
+        return plan_objects(images, labels, project, options, chosen, tasks)
     member = {} if tasks is None else tasks.membership(project_id)
     tagged = {} if tags is None else tags.of_images(project_id)
     namer = Namer()
@@ -478,7 +478,7 @@ def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> s
     return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes)
 
 
-def _plan_objects(
+def plan_objects(
     images: Images,
     labels: Labels,
     project: Project,

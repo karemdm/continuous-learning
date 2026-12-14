@@ -337,15 +337,30 @@ def test_the_training_set_export_writes_the_parts_and_the_manifest(client, pid, 
     }
 
 
-def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_boxes(
-    client, pid, boxes_pid, tmp_path
-):
+def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_masks(client, pid, tmp_path):
     response = training(client, pid, tmp_path / "bad", train=50, val=10, test=10)
     assert response.status_code == 422 and response.json()["code"] == "split_shares"
     taken = tmp_path / "taken"
     taken.mkdir()
     (taken / "mine.txt").write_text("keep", encoding="utf-8")
     assert training(client, pid, taken).json()["code"] == "export_folder_not_empty"
-    refused = training(client, boxes_pid, tmp_path / "boxes", type="detection")
+    shapes = client.post("/api/projects", json={"name": "Shapes", "types": ["segmentation"]}).json()["id"]
+    refused = training(client, shapes, tmp_path / "shapes", type="segmentation")
     assert refused.status_code == 422 and refused.json()["code"] == "type_not_available"
-    assert not (tmp_path / "boxes").exists()
+    assert not (tmp_path / "shapes").exists()
+
+
+def test_the_training_set_of_boxes_takes_coco_or_yolo(client, boxes_pid, tmp_path):
+    response = training(
+        client, boxes_pid, tmp_path / "yolo", type="detection", format="yolo", train=100, val=0, test=0
+    )
+    assert response.status_code == 202 and response.json()["params"]["format"] == "yolo"
+    assert wait_for(client, response.json()["id"])["state"] == "done"
+    assert (tmp_path / "yolo" / "data.yaml").is_file() and (tmp_path / "yolo" / "train" / "labels").is_dir()
+    coco = wait_for(client, training(client, boxes_pid, tmp_path / "out_coco", type="detection").json()["id"])
+    assert (
+        coco["params"]["format"] == "coco"
+        and (tmp_path / "out_coco" / "train" / "annotations.json").is_file()
+    )
+    wrong = training(client, boxes_pid, tmp_path / "cvat", type="detection", format="cvat")
+    assert wrong.status_code == 422
