@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.labeling.shapes.mask_pixels import iou as shape_iou
-from continuous_learning.ml.detection.box_matching import UNMATCHED, summarize
+from continuous_learning.ml.detection.box_matching import IGNORED, UNMATCHED, summarize
 from continuous_learning.ml.segmentation.mask_matching import (
     CHUNK,
     ImageMasks,
@@ -286,3 +286,35 @@ def test_golden_against_the_coco_api() -> None:
     ours = summarize(match_masks(images).classes).classes[0].ap50
     assert ours == pytest.approx(coco_ap50(images, "a"), abs=1e-9)
     assert coco_ap50(worked_images(), "a") == pytest.approx(56 / 101)
+
+
+def test_a_difficult_reference_mask_is_not_a_miss_and_a_prediction_on_it_is_ignored() -> None:
+    near = rect(0, 0, 5, 5)
+    images = [
+        ImageMasks(
+            "a",
+            [MaskReference("c", near), MaskReference("c", rect(6, 6, 4, 4), difficult=True)],
+            [
+                MaskPrediction("c", near, 0.9),  # the object
+                MaskPrediction("c", rect(6, 6, 4, 4), 0.8),  # only the difficult one: ignored
+                MaskPrediction("c", rect(0, 5, 3, 3), 0.7),  # nothing: a false positive
+            ],
+        ),
+        ImageMasks("b", [MaskReference("c", rect(2, 2, 3, 3), difficult=True)], []),  # no miss, no count
+    ]
+    found = match_masks(images)
+    (match,) = found.classes
+    assert match.references.tolist() == [1, 0]
+    assert match.reference[0].tolist() == [0, IGNORED, UNMATCHED]
+    assert match.ignored[0].tolist() == [False, True, False]
+    assert [row[1] for row in found.pairs[0]] == [0, 2]  # the ignored prediction is not listed
+    assert found.misses == [[], []] and found.left_out == [1, 1]
+    assert found.best[0] == [pytest.approx(1.0)] and found.best[1] == []
+    assert summarize(found.classes).classes[0].instances == 1
+
+
+def test_a_reference_mask_flagged_difficult_counts_as_usual_when_not_left_out() -> None:
+    mask = rect(0, 0, 5, 5)
+    image = ImageMasks("a", [MaskReference("c", mask)], [])
+    found = match_masks([image])
+    assert found.misses == [[("c", 0)]] and found.left_out == [0]

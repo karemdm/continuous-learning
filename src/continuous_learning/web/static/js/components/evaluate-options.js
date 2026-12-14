@@ -1,7 +1,7 @@
 /**
- * The options of Evaluate for a type of boxes, kept per project and type: "Leave out difficult objects" (off by
- * default). When it is on, a reference box flagged Difficult is not counted as a miss when a version does not find
- * it, and a box a version draws on it is not counted as a wrong box (the usual VOC rule). The choice is saved at
+ * The options of Evaluate for a type of boxes, polygons and masks, kept per project and type: "Leave out difficult
+ * objects" (off by default). When it is on, a reference box or polygon flagged Difficult is not counted as a miss when
+ * a version does not find it, and a box or mask a version draws on it is not counted as wrong (the usual VOC rule). The choice is saved at
  * once; the measure of a version follows it the next time the version is measured, and the comparison and the groups
  * follow it when they are asked.
  * @module components/evaluate-options
@@ -51,12 +51,13 @@ async function saveChoice(base, input, status, onChange) {
  * @param {string} base - the address of the type in the API.
  * @param {boolean} leaveOut - the saved choice.
  * @param {Function} onChange - called with the new choice after it was saved.
+ * @param {boolean} shapes - true for polygons and masks (the help line speaks of objects), false for boxes.
  * @returns {{element: HTMLElement}} the block to place in the page.
  */
-export function createEvaluateOptions(base, leaveOut, onChange) {
+export function createEvaluateOptions(base, leaveOut, onChange, shapes = false) {
   const status = el("p", { class: "notice-inline", role: "status", hidden: true });
   const input = el("input", { type: "checkbox", id: "evaluate-leave-out", "aria-describedby": "evaluate-leave-out-help", checked: leaveOut });
   input.addEventListener("change", () => saveChoice(base, input, status, onChange));
-  const element = el("div", { class: "evaluate-options" }, el("label", { class: "check", for: "evaluate-leave-out" }, input, el("span", { text: t("ui.evaluate.options.leave_out") })), el("p", { class: "muted", id: "evaluate-leave-out-help", text: t("ui.evaluate.options.leave_out_help") }), status);
+  const element = el("div", { class: "evaluate-options" }, el("label", { class: "check", for: "evaluate-leave-out" }, input, el("span", { text: t("ui.evaluate.options.leave_out") })), el("p", { class: "muted", id: "evaluate-leave-out-help", text: t(shapes ? "ui.evaluate.options.leave_out_help_shapes" : "ui.evaluate.options.leave_out_help") }), status);
   return { element };
 }

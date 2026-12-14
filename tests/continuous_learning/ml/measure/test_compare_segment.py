@@ -54,6 +54,15 @@ def test_the_golden_pair_gives_the_known_difference_and_better():
     assert (result["iou"], result["only_in"], result["worse_on"]) == (0.5, {"a": [], "b": []}, [])
 
 
+def test_the_comparison_says_how_many_difficult_masks_both_measures_left_out():
+    first, second = half_and_all()
+    plain = cs.compare_instances(card(1), card(2), first, second, entries(40), {}, False)
+    assert plain["left_out"] == 0
+    first = KeptMatches(first.references, first.predictions, {"i000": 1, "i001": 2})
+    result = cs.compare_instances(card(1), card(2), first, second, entries(40), {}, False)
+    assert result["left_out"] == 3
+
+
 def test_the_comparison_is_deterministic_and_swapping_the_versions_says_worse():
     first, second = half_and_all()
     one = cs.compare_instances(card(1), card(2), first, second, entries(40), {}, True)

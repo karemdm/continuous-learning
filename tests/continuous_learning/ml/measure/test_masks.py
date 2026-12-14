@@ -146,3 +146,23 @@ def test_a_subset_chosen_before_predicting_gives_the_same_measure() -> None:
 def test_unknown_source_is_refused() -> None:
     with pytest.raises(ValueError, match="source"):
         measure_instance_masks([], lambda name: ImageMasks(name, [], []), source="guess")
+
+
+def test_difficult_masks_are_left_out_of_n_the_misses_and_the_views() -> None:
+    index, loaded = fixture()
+    extra = rect(6, 6, 3, 3)
+    loaded["a0"] = ImageMasks(
+        "a0",
+        [MaskReference("a", TRUTH), MaskReference("a", extra, True)],
+        [MaskPrediction("a", TRUTH, 0.9), MaskPrediction("a", extra, 0.8)],
+    )
+    loaded["a11"] = ImageMasks("a11", [MaskReference("a", TRUTH, difficult=True)], [])  # a miss, left out
+    result = measure_instance_masks(index, lambda name: loaded[name])
+    assert result.summary["left_out"] == 2
+    assert result.summary["n"] == {
+        "images": 15,
+        "instances": 14,
+    }  # a11's only mask is left out; a0's extra one never counted
+    views = {view["image_id"]: view for view in result.images}
+    assert views["a0"]["unmatched_predictions"] == [] and views["a0"]["unmatched_references"] == []
+    assert views["a11"]["unmatched_references"] == [] and views["a11"]["iou"] is None

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION, WAIT, SegmentKit
@@ -17,6 +19,7 @@ from continuous_learning.ml.segmentation.measure import (
     write_views,
 )
 from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.projects.evaluate_options import write_leave_out_difficult
 
 
 @pytest.fixture
@@ -118,3 +121,55 @@ def test_the_views_of_a_measure_are_replaced_by_the_next_one(kit):
     assert read_map(kit.project_dir, 1, "a").shape == (4, 5)
     write_views(kit.project_dir, 1, [], {})
     assert read_views(kit.project_dir, 1) == [] and read_map(kit.project_dir, 1, "a") is None
+
+
+def flagged_reference(kit, count: int) -> list[str]:
+    """Add reference images whose polygon (the triangle) is flagged Difficult."""
+    ids = kit.add_images(count)
+    for image_id in ids:
+        shapes = [
+            replace(item, flags=frozenset({"difficult"})) if item.kind == "polygon" else item
+            for item in kit.shapes()
+        ]
+        kit.labels.import_shape_reference(
+            kit.pid, image_id, shapes, True, "measure_all", annotation_type=SEGMENTATION
+        )
+    return ids
+
+
+@pytest.mark.parametrize("chosen", [False, True])
+def test_the_measure_of_objects_reads_the_saved_choice_about_difficult_polygons(kit, chosen):
+    kit.populate(teach=12, unlabelled=0)
+    held = flagged_reference(kit, 12)
+    write_leave_out_difficult(kit.project_dir, SEGMENTATION, chosen)
+    done = kit.scheduler.wait(kit.train().id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    measure = list_cards(kit.project_dir)[0]["measure"]
+    assert measure["leave_out_difficult"] is chosen
+    assert measure["n"] == {"images": 12, "instances": 12 if chosen else 24}
+    assert measure["left_out"] == (12 if chosen else 0)
+    kept = read_matches(kit.project_dir, 1)
+    assert kept is not None and kept.left_out == ({image_id: 1 for image_id in held} if chosen else {})
+    assert all(kit.class_ids[1] not in counts for counts in kept.references.values()) is chosen
+    views = read_views(kit.project_dir, 1)
+    assert views is not None and all(
+        {item["class"] for item in view["unmatched_references"]}
+        <= ({kit.class_ids[0]} if chosen else set(kit.class_ids))
+        for view in views
+    )
+
+
+@pytest.mark.parametrize("chosen", [False, True])
+def test_the_measure_of_regions_does_not_count_the_pixels_of_difficult_polygons(kit, chosen):
+    kit.populate(teach=12, unlabelled=0)
+    flagged_reference(kit, 12)
+    write_leave_out_difficult(kit.project_dir, SEGMENTATION, chosen)
+    done = kit.scheduler.wait(kit.train(family_id="fake-semantic").id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    measure = list_cards(kit.project_dir)[0]["measure"]
+    assert (measure["leave_out_difficult"], measure["left_out"]) == (chosen, 12 if chosen else 0)
+    classes = {row["class"]: row for row in measure["classes"]}
+    assert (classes[kit.class_ids[1]]["pixels"] == 0) is chosen and (
+        classes[kit.class_ids[1]]["images"] == 0
+    ) is chosen
+    assert classes[kit.class_ids[0]]["pixels"] > 0
