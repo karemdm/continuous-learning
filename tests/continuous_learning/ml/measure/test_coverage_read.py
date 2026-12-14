@@ -98,3 +98,25 @@ def test_an_anomaly_version_with_no_level_has_no_current_level(tmp_path):
     number, entries = anomaly(tmp_path, likely_abnormal=None)
     found = reader.version_coverage(tmp_path, "anomaly", number, entries, {}, {}, "n")
     assert found["current"]["level"] is None and found["current"]["n"] == 0
+
+
+def test_the_points_and_the_floors_are_read_from_answers_in_memory():
+    reference = {"i0": "a", "i1": "b", "i2": "a"}
+    answers = {
+        "i0": {"class": "a", "margin": 0.4, "level": "likely"},
+        "i1": {"class": "a", "level": "dont_know"},
+    }
+    scores, right, groups, truth = reader.classification_points(answers, reference, {"i0": "g"})
+    assert (
+        scores == [0.4, float("-inf")]
+        and right == [True, False]
+        and groups == ["g", "i1"]
+        and truth == ["a", "b"]
+    )
+    kept = {"i0": 0.9, "i1": 0.2, "i2": 0.7}
+    points = reader.anomaly_points(kept, reference, {}, "a", 0.5)
+    assert points[0] == [0.9, float("-inf"), 0.7] and points[1] == [False, True, False]
+    assert reader.classes_enough(["a"] * 10 + ["b"] * 10) and not reader.classes_enough(
+        ["a"] * 10 + ["b"] * 9
+    )
+    assert reader.sides_enough([True] * 10 + [False] * 10) and not reader.sides_enough([True] * 20)

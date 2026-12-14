@@ -218,7 +218,7 @@ export function drawLikelyChart(found) {
     new ResizeObserver((entries) => paintChart(c, entries[0].contentRect.width)).observe(chart);
   }
   const table = likelyTable(found);
-  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": "false", text: t("ui.models.chart.table") });
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table") });
   toggle.addEventListener("click", () => toggleTable(toggle, table));
   const caption = el("figcaption", { class: "chart-title" }, el("span", { text: t("ui.likely.chart.title") }), el("span", { class: "muted", text: t("ui.likely.chart.axis") }));
   return el("div", { class: "curves" }, el("figure", { class: "chart-figure curve-figure" }, caption, chart), toggle, table);

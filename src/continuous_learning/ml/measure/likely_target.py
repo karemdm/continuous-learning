@@ -1,0 +1,229 @@
+"""The Likely level of a new version, from the target share right a person chose on an earlier one.
+
+A person chooses a level on the coverage curve of a version in Evaluate (``likely_choice.py``). The choice is
+kept as a **target share right** ("95% right"), never as a raw margin or score: a margin of one version means
+nothing for the next one. When the next version is made, before its suggestions are written, the target is
+turned into its **own** level with the coverage code (``coverage.py``), on its own images kept to measure: the
+lowest level whose interval surely reaches the target (``coverage.lowest_reaching``). Likely, Uncertain and
+Don't know are then sorted with that level, the measure and the counts of the card follow it, and the card
+keeps what it used (``likely_level``):
+
+- ``source`` ``target``: the level that reaches the target, with how many images kept to measure it answers
+  as Likely and how many of them are right;
+- ``source`` ``own``: the level the version calibrated on its examples, with ``reason`` ``unreachable`` when
+  no level reaches the target, ``not_enough_data`` below the floor of the measure, or no reason without a
+  target.
+
+The choice made last (``chosen_at``) among the versions of the type is the one used. Only the images kept to
+measure count, as in Measure: an image nearly the same as an example of the version is left out.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+
+from continuous_learning.core.errors_ml import ModelNotFound
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.ml.anomaly.anomaly import Levels
+from continuous_learning.ml.core.groups import kept_apart
+from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, UNCERTAIN, Model, Predictions
+from continuous_learning.ml.measure.coverage import coverage_curve
+from continuous_learning.ml.measure.coverage_read import (
+    anomaly_points,
+    classes_enough,
+    classification_points,
+    measured_entries,
+    sides_enough,
+)
+from continuous_learning.ml.measure.likely_choice import TOLERANCE, target_of
+from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
+from continuous_learning.ml.versions.models import LIKELY_FILE, numbers, version_card, version_dir
+
+TARGET = "target"  # the level reaches the target chosen
+OWN = "own"  # the level the version calibrated on its examples
+UNREACHABLE = "unreachable"  # no level of the version surely reaches the target
+MARGIN_DIGITS = 4  # a suggestion keeps its margin with 4 decimals; the curve is drawn on those
+
+Points = tuple[list[float], list[bool], list[str], list[str]]
+
+
+def saved_target(project_dir: Path, annotation_type: str) -> JsonObject | None:
+    """Find the target share right chosen last on a version of the type.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+
+    Returns:
+        ``{target, model}`` of the choice made last, or None when no version of the type has one.
+    """
+    found: JsonObject | None = None
+    for number in numbers(project_dir):
+        if not (version_dir(project_dir, number) / LIKELY_FILE).is_file():
+            continue
+        try:
+            choice = version_card(project_dir, annotation_type, number).get("likely_choice")
+        except ModelNotFound:
+            continue
+        if not isinstance(choice, dict) or not isinstance(choice.get("accuracy"), dict):
+            continue
+        if found is None or str(choice.get("chosen_at")) >= str(found["chosen_at"]):
+            target = target_of(choice, choice.get("target"))
+            found = {"target": target, "model": number, "chosen_at": str(choice.get("chosen_at"))}
+    return None if found is None else {"target": found["target"], "model": found["model"]}
+
+
+def exact_cut(scores: Sequence[float], level: float) -> float:
+    """Give the confidence a level of the curve stands for (the curve keeps its levels rounded).
+
+    Args:
+        scores: the confidence of each measured image.
+        level: a level of the curve.
+
+    Returns:
+        The lowest confidence at the level or above it.
+    """
+    values = np.asarray(scores, dtype=np.float64)
+    return float(values[values >= level - TOLERANCE].min())
+
+
+def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject | None) -> JsonObject:
+    """Decide the Likely level of a version: the one that reaches the target, or its own.
+
+    Args:
+        points: the confidence, the correctness, the group and the reference class of each measured image.
+        enough: whether the measured images reach the floor of the measure.
+        own: the level the version calibrated on its examples (None: no answer is Likely).
+        saved: ``saved_target``, or None.
+
+    Returns:
+        ``{source, target, from_model, reason, level, own}``; with ``source`` ``target`` also ``n``,
+        ``coverage``, ``measured`` and ``accuracy`` (the row of the curve at that level).
+    """
+    used: JsonObject = {
+        "source": OWN,
+        "target": None,
+        "from_model": None,
+        "reason": None,
+        "level": own,
+        "own": own,
+    }
+    if saved is None:
+        return used
+    used.update(target=saved["target"], from_model=saved["model"])
+    scores, right, groups, _ = points
+    found = coverage_curve(scores, right, groups, enough, own, float(saved["target"]))
+    if found["status"] != MEASURED:
+        used["reason"] = NOT_ENOUGH_DATA
+        return used
+    reached = found["target"]
+    if not reached["reachable"]:
+        used["reason"] = UNREACHABLE
+        return used
+    row = reached["level"]
+    used.update(
+        source=TARGET,
+        level=exact_cut(scores, float(row["level"])),
+        n=row["n"],
+        coverage=row["coverage"],
+        measured=found["n"],
+        accuracy=row["accuracy"],
+    )
+    return used
+
+
+def relevel(levels: Sequence[str], margins: np.ndarray, cut: float) -> list[str]:
+    """Sort the answers of a classifier with a new Likely level.
+
+    Args:
+        levels: the level of each answer; Don't know stays Don't know.
+        margins: the margin of each answer.
+        cut: the margin from which an answer is Likely.
+
+    Returns:
+        The levels: Likely from the cut (on the margin a suggestion keeps), else Uncertain.
+    """
+    return [
+        level if level == DONT_KNOW else LIKELY if round(float(margin), MARGIN_DIGITS) >= cut else UNCERTAIN
+        for level, margin in zip(levels, margins, strict=True)
+    ]
+
+
+def classification_level(
+    project_dir: Path,
+    annotation_type: str,
+    found: tuple[Model, Predictions, list[str]],
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+    examples: Sequence[str],
+) -> tuple[Model, Predictions, JsonObject]:
+    """Give a new classifier the Likely level of the target chosen last, or keep its own.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        found: the head, its answers and the image id of each answer.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+        examples: the images the version learned from.
+
+    Returns:
+        The head and the answers with the level used (unchanged with its own level) and ``level_for``.
+    """
+    model, predictions, ids = found
+    own = float(model.margin_threshold) if np.isfinite(model.margin_threshold) else None
+    saved = saved_target(project_dir, annotation_type)
+    if saved is None:
+        return model, predictions, level_for(([], [], [], []), False, own, None)
+    kept, _ = kept_apart(entries, examples, groups)
+    answers = {
+        image_id: {
+            "class": predictions.classes[int(predictions.top[row])],
+            "level": predictions.level[row],
+            "margin": round(float(predictions.margin[row]), MARGIN_DIGITS),
+        }
+        for row, image_id in enumerate(ids)
+    }
+    points = classification_points(answers, measured_entries(kept), groups)
+    used = level_for(points, classes_enough(points[3]), own, saved)
+    if used["source"] != TARGET:
+        return model, predictions, used
+    cut = float(used["level"])
+    levels = relevel(predictions.level, predictions.margin, cut)
+    return replace(model, margin_threshold=cut), replace(predictions, level=levels), used
+
+
+def anomaly_level(
+    project_dir: Path,
+    annotation_type: str,
+    levels: Levels,
+    kept: tuple[Mapping[str, float], Mapping[str, str]],
+    parts: Mapping[str, str],
+    normal: str,
+) -> tuple[Levels, JsonObject]:
+    """Give a new anomaly version the Likely abnormal level of the target chosen last, or keep its own.
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        levels: the levels the version calibrated.
+        kept: the score of each measured image and its reference class.
+        parts: image id to physical part (resampled whole).
+        normal: the id of the reserved Normal class.
+
+    Returns:
+        The levels with the Likely abnormal level used, and ``level_for``.
+    """
+    own = levels.likely_abnormal if np.isfinite(levels.likely_abnormal) else None
+    saved = saved_target(project_dir, annotation_type)
+    if saved is None:
+        return levels, level_for(([], [], [], []), False, own, None)
+    scores, reference = kept
+    points = anomaly_points(scores, reference, parts, normal, levels.threshold.value)
+    used = level_for(points, sides_enough(points[1]), own, saved)
+    if used["source"] != TARGET:
+        return levels, used
+    return replace(levels, likely_abnormal=float(used["level"])), used

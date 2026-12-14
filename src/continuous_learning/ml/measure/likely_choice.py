@@ -3,7 +3,8 @@
 Evaluate draws the coverage curve (``coverage.py``) and a person picks a level on it ("Use this level for
 the next round"). The choice is written next to the card (``likely_level.json``), and ``models.read_card``
 shows it as ``likely_choice``; Train and Label review show it. Choosing creates nothing by itself: no job,
-no version, no suggestion is written and no version becomes current.
+no version, no suggestion is written and no version becomes current. The choice is kept as a target share
+right; the next version turns it into its own level when its suggestions are written (``likely_target.py``).
 
 A choice is always one of the levels of the curve with enough answers (``enough``), so what it says (how many
 images are Likely and how many of them are right, with the interval) was measured, never extrapolated.
@@ -46,13 +47,32 @@ def choice_row(found: JsonObject, level: float, number: int) -> JsonObject:
     raise CoverageNotAvailable(number, "level")
 
 
+def target_of(row: JsonObject, target: float | None) -> float:
+    """Give the share of right answers a choice keeps, the one the next version is sorted with.
+
+    Args:
+        row: the row chosen (it has enough answers, so an accuracy).
+        target: the share that was asked for, or None.
+
+    Returns:
+        The share asked for or, without one, the low end of the interval of the row, rounded down to a tenth
+        of a percent (the row itself still reaches it).
+    """
+    if target is not None:
+        return target
+    return math.floor(float(row["accuracy"]["low"]) * 1000) / 1000
+
+
 def make_choice(found: JsonObject, row: JsonObject, target: float | None) -> JsonObject:
     """Describe a choice as it is kept.
+
+    The level is kept as a target share right (``target``), not as a raw margin or score: the next version
+    turns it into its own level on its own images kept to measure (``likely_target.py``).
 
     Args:
         found: the coverage the row comes from.
         row: the row chosen.
-        target: the share of right answers that was asked for, or None.
+        target: the share of right answers that was asked for, or None (``target_of``).
 
     Returns:
         ``{level, target, n, coverage, accuracy, measured, chosen_at}``: ``measured`` is the number of images
@@ -60,7 +80,7 @@ def make_choice(found: JsonObject, row: JsonObject, target: float | None) -> Jso
     """
     return {
         "level": row["level"],
-        "target": target,
+        "target": target_of(row, target),
         "n": row["n"],
         "coverage": row["coverage"],
         "accuracy": row["accuracy"],

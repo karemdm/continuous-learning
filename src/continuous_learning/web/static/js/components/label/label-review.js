@@ -134,7 +134,8 @@ export async function refreshSummary(s) {
 }
 
 /**
- * Show the Likely level chosen in Evaluate for the version whose suggestions are on screen (read once per version).
+ * Show the Likely level chosen in Evaluate for the version whose suggestions are on screen and, when it was made with
+ * a target, the level it used or that it kept its own (read once per version).
  * @param {Object} s - the state of the editor.
  */
 export async function showChosenLevel(s) {
@@ -150,7 +151,7 @@ export async function showChosenLevel(s) {
   try {
     const card = await api(`${s.base}/models/${model}`, { quiet: true });
     if (s.likelyModel === model) {
-      s.likelyNote.show(model, card.likely_choice ?? null);
+      s.likelyNote.show(model, card.likely_choice ?? null, card.likely_level ?? null);
     }
   } catch (error) {
     s.likelyNote.show(null);  // the line is only a reminder: without the card it stays hidden

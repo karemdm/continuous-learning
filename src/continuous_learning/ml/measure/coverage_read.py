@@ -12,7 +12,7 @@ Only the images kept to measure count, as in Measure: an image nearly the same a
 left out (``similar_to_example``). The answer says on how many images it was drawn (``n``).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable
@@ -58,27 +58,20 @@ def finite_or_none(value: object) -> float | None:
     return float(value) if isinstance(value, int | float) else None
 
 
-def classification_inputs(
-    project_dir: Path, number: int, reference: Mapping[str, str], groups: Mapping[str, str]
+def classification_points(
+    answers: Mapping[str, Mapping[str, object]], reference: Mapping[str, str], groups: Mapping[str, str]
 ) -> tuple[list[float], list[bool], list[str], list[str]]:
-    """Take the confidence and the correctness of what a classifier answered for the measured images.
+    """Take the confidence and the correctness of the answers of a classifier for the measured images.
 
     Args:
-        project_dir: the project folder.
-        number: the version.
+        answers: image id to answer (``class``, ``level`` and ``margin``, as a suggestion keeps them).
         reference: image id to reference class.
         groups: image id to near-duplicate group.
 
     Returns:
         The margins (``NEVER`` for Don't know), whether each answer is right, the groups and the reference
-        classes, for the images the version answered.
-
-    Raises:
-        CoverageNotAvailable: ``answers_not_kept`` if the version kept no answers.
+        classes, for the images that have an answer.
     """
-    answers = read_answers(project_dir, number)
-    if answers is None:
-        raise CoverageNotAvailable(number, "answers_not_kept")
     scores: list[float] = []
     right: list[bool] = []
     group_ids: list[str] = []
@@ -96,9 +89,56 @@ def classification_inputs(
     return scores, right, group_ids, truth
 
 
-def anomaly_inputs(
-    project_dir: Path,
-    number: int,
+def classification_inputs(
+    project_dir: Path, number: int, reference: Mapping[str, str], groups: Mapping[str, str]
+) -> tuple[list[float], list[bool], list[str], list[str]]:
+    """Take the confidence and the correctness of what a classifier kept for the measured images.
+
+    Args:
+        project_dir: the project folder.
+        number: the version.
+        reference: image id to reference class.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        ``classification_points`` of the answers the version kept.
+
+    Raises:
+        CoverageNotAvailable: ``answers_not_kept`` if the version kept no answers.
+    """
+    answers = read_answers(project_dir, number)
+    if answers is None:
+        raise CoverageNotAvailable(number, "answers_not_kept")
+    return classification_points(answers, reference, groups)
+
+
+def classes_enough(truth: Sequence[str]) -> bool:
+    """Say whether the measured images of a classifier reach the floor of the measure.
+
+    Args:
+        truth: the reference class of each measured image.
+
+    Returns:
+        Whether every class has ``FLOOR_PER_CLASS`` images.
+    """
+    return all(truth.count(name) >= FLOOR_PER_CLASS for name in set(truth))
+
+
+def sides_enough(right: Sequence[bool]) -> bool:
+    """Say whether the measured images of the anomaly type reach the floor of the measure.
+
+    Args:
+        right: whether each measured image is a defect image.
+
+    Returns:
+        Whether each side, Normal and defect, has ``FLOOR_PER_SIDE`` images.
+    """
+    defect = sum(right)
+    return min(defect, len(right) - defect) >= FLOOR_PER_SIDE
+
+
+def anomaly_points(
+    kept: Mapping[str, float],
     reference: Mapping[str, str],
     parts: Mapping[str, str],
     normal: str,
@@ -107,8 +147,7 @@ def anomaly_inputs(
     """Take the image score and the correctness of a "defect" answer for the measured images.
 
     Args:
-        project_dir: the project folder.
-        number: the version.
+        kept: image id to image score.
         reference: image id to reference class.
         parts: image id to physical part (resampled whole).
         normal: the id of the reserved Normal class.
@@ -116,14 +155,8 @@ def anomaly_inputs(
 
     Returns:
         The scores (``NEVER`` on the normal side), whether each image is a defect image, the parts and the
-        reference classes, for the images the version scored.
-
-    Raises:
-        CoverageNotAvailable: ``answers_not_kept`` if the version kept no scores.
+        reference classes, for the images that have a score.
     """
-    kept = read_reference_scores(project_dir, number)
-    if kept is None:
-        raise CoverageNotAvailable(number, "answers_not_kept")
     scores: list[float] = []
     right: list[bool] = []
     group_ids: list[str] = []
@@ -137,6 +170,36 @@ def anomaly_inputs(
         group_ids.append(parts.get(image_id, image_id))
         truth.append(name)
     return scores, right, group_ids, truth
+
+
+def anomaly_inputs(
+    project_dir: Path,
+    number: int,
+    reference: Mapping[str, str],
+    parts: Mapping[str, str],
+    normal: str,
+    threshold: float | None,
+) -> tuple[list[float], list[bool], list[str], list[str]]:
+    """Take the image score and the correctness of a "defect" answer from the scores a version kept.
+
+    Args:
+        project_dir: the project folder.
+        number: the version.
+        reference: image id to reference class.
+        parts: image id to physical part (resampled whole).
+        normal: the id of the reserved Normal class.
+        threshold: the score above which an answer is abnormal (None: no threshold, nothing is abnormal).
+
+    Returns:
+        ``anomaly_points`` of the scores the version kept.
+
+    Raises:
+        CoverageNotAvailable: ``answers_not_kept`` if the version kept no scores.
+    """
+    kept = read_reference_scores(project_dir, number)
+    if kept is None:
+        raise CoverageNotAvailable(number, "answers_not_kept")
+    return anomaly_points(kept, reference, parts, normal, threshold)
 
 
 def version_coverage(
@@ -183,7 +246,7 @@ def version_coverage(
         current = finite_or_none(head.get("margin_threshold") if isinstance(head, dict) else None)
         scores, right, group_ids, truth = classification_inputs(project_dir, number, reference, groups)
         floor = FLOOR_PER_CLASS
-        enough = all(truth.count(name) >= floor for name in set(truth))
+        enough = classes_enough(truth)
     else:
         levels = card.get("levels")
         levels = levels if isinstance(levels, dict) else {}
@@ -192,7 +255,6 @@ def version_coverage(
             project_dir, number, reference, parts or {}, normal, finite_or_none(levels.get("threshold"))
         )
         floor = FLOOR_PER_SIDE
-        defect = sum(right)
-        enough = min(defect, len(right) - defect) >= floor
+        enough = sides_enough(right)
     found = coverage_curve(scores, right, group_ids, enough, current, target, resamples, seed)
     return {**found, "model": number, "type": annotation_type, "floor": floor, "similar_to_example": left_out}

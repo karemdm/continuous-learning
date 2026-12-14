@@ -615,4 +615,6 @@
 .likely-goal { fill: none; stroke: var(--brand); stroke-width: 2; }
 .likely-hit { fill: transparent; cursor: default; }
 .likely-note { margin: 0; }
-@media (max-width: 639px) { .likely-actions .btn { inline-size: 100%; } }
+.likely-used { margin: 0; }
+/* "View as a table" of the Likely level card and of the learning curve: a 44 px target on a phone */
+@media (max-width: 639px) { .likely-actions .btn { inline-size: 100%; } .chart-table-toggle { min-block-size: 44px; } }
