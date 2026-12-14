@@ -175,7 +175,7 @@ function refusedList(report) {
     el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.name }), el("span", { text: codeText(item.code, item.params) })),
   );
   if (report.refusedOmitted > 0) {
-    items.push(el("li", { class: "muted", text: t("ui.data.report.refused_more", { count: report.refusedOmitted }) }));
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: report.refusedOmitted }) }));
   }
   return el(
     "details",

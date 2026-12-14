@@ -110,12 +110,8 @@ def test_fit_with_one_group_trains_on_all_and_leaves_none_out(python, tmp_path):
     assert np.load(tmp_path / "out" / "normal_scores.npy").shape == (0,)
 
 
-def test_fit_without_a_readable_image_fails(python, tmp_path):
-    code, lines = run(
-        python, tmp_path, spec("fit", {"images": [{"id": "x", "path": str(tmp_path / "no.png")}]})
-    )
-    assert code != 0
-    assert lines[-1]["type"] == "error"
+def test_fit_without_a_readable_image_fails(anomaly_checks):
+    anomaly_checks(run, spec).unreadable_fit_fails()
 
 
 def test_predict_writes_a_map_a_score_and_an_embedding_per_image(python, tmp_path):
@@ -147,22 +143,9 @@ def test_predict_writes_a_map_a_score_and_an_embedding_per_image(python, tmp_pat
     assert np.load(predict_dir / "out" / "vectors.npy").shape == (2, 384)
 
 
-def test_predict_with_no_image_writes_empty_results(python, tmp_path):
-    code, _ = run(python, tmp_path, spec("fit", {"images": images(tmp_path, 3)}))
-    assert code == 0
-    predict_dir = tmp_path / "predict"
-    predict_dir.mkdir()
-    code, lines = run(
-        python, predict_dir, spec("predict", {"images": [], "bank": str(tmp_path / "out" / "bank.npz")})
-    )
-    assert code == 0, lines
-    assert lines[-1]["result"]["scored"] == 0
-    assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
-    assert np.load(predict_dir / "out" / "vectors.npy").shape == (0, 384)
+def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
+    anomaly_checks(run, spec).empty_predict({"images": images(tmp_path, 3)}, 384)
 
 
-def test_self_check(python, tmp_path):
-    code, lines = run(python, tmp_path, spec("self_check", {}))
-    assert code == 0, lines
-    result = lines[-1]["result"]
-    assert result["ok"] is True and result["checks"] == ["teacher", "student", "autoencoder"]
+def test_self_check(anomaly_checks):
+    anomaly_checks(run, spec).self_check(["teacher", "student", "autoencoder"])

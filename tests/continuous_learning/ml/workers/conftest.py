@@ -5,10 +5,12 @@ A test that imports a worker module as part of the package has no such path, so 
 that ask for them. ``bpe_model`` writes a tiny SentencePiece BPE model (the format of the tokenizer of TIPS).
 """
 
+import json
 import struct
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
@@ -80,3 +82,127 @@ def bpe_model(tmp_path):
 @pytest.fixture
 def unigram_model(tmp_path):
     return write_bpe_model(tmp_path / "unigram.model", model_type=1)
+
+
+class AnomalyChecks:
+    """The checks the anomaly workers repeat, run through the ``run`` and ``spec`` of one test file."""
+
+    def __init__(self, python, folder: Path, run, spec) -> None:
+        self.python = python
+        self.folder = folder
+        self.run = run
+        self.spec = spec
+
+    def self_check(self, checks: list[str] | None = None) -> None:
+        """The self check ends well; with ``checks`` it also names the checks it ran, in order."""
+        code, lines = self.run(self.python, self.folder, self.spec("self_check", {}))
+        assert code == 0, lines
+        result = lines[-1]["result"]
+        assert result["ok"] is True
+        if checks is not None:
+            assert result["checks"] == checks
+
+    def unreadable_fit_fails(self) -> None:
+        """A fit whose only image cannot be read ends with an error line and a non-zero code."""
+        missing = {"images": [{"id": "x", "path": str(self.folder / "no.png")}]}
+        code, lines = self.run(self.python, self.folder, self.spec("fit", missing))
+        assert code != 0
+        assert lines[-1]["type"] == "error"
+
+    def empty_predict(self, fit_inputs: dict, features: int, **fit_options) -> None:
+        """Predicting no image writes empty results of ``features`` columns after a fit of ``fit_inputs``."""
+        code, _ = self.run(self.python, self.folder, self.spec("fit", fit_inputs, **fit_options))
+        assert code == 0
+        predict_dir = self.folder / "predict"
+        predict_dir.mkdir()
+        inputs = {"images": [], "bank": str(self.folder / "out" / "bank.npz")}
+        code, lines = self.run(self.python, predict_dir, self.spec("predict", inputs))
+        assert code == 0, lines
+        assert lines[-1]["result"]["scored"] == 0
+        assert np.load(predict_dir / "out" / "vectors.npy").shape == (0, features)
+        assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
+        assert json.loads((predict_dir / "out" / "ids.json").read_text()) == []
+
+
+@pytest.fixture
+def anomaly_checks(python, tmp_path):
+    """``anomaly_checks(run, spec)``: the shared checks of an anomaly worker, in this test's folder."""
+
+    def make(run, spec) -> AnomalyChecks:
+        return AnomalyChecks(python, tmp_path, run, spec)
+
+    return make
+
+
+class FinetuneChecks:
+    """The fine-tuning tests the four workers repeat, on one file's ``worker``, ``spec_of``, ``session``."""
+
+    def __init__(self, worker, spec_of, session, folder: Path) -> None:
+        self.worker = worker
+        self.spec_of = spec_of
+        self.session = session
+        self.folder = folder
+
+    def without_validation_keeps_the_last_epoch(self) -> None:
+        spec = self.spec_of(self.folder)
+        del spec["inputs"]["validation_dataset"]
+        result = self.worker.Family(spec).fit(self.session()[0])
+        assert result["trained"] is True and result["best_epoch"] == 3
+
+    def patience_stops_without_improvement(self) -> None:
+        result = self.worker.Family(self.spec_of(self.folder, epochs=10, patience=1)).fit(self.session()[0])
+        assert result["epochs_run"] < 10
+
+    def unreadable_image_is_warned_and_skipped(self, delete_files: bool = False) -> None:
+        """One training image is unreadable: a deleted file (and a prediction one), or a wrong path."""
+        spec = self.spec_of(self.folder)
+        path = Path(spec["inputs"]["dataset"])
+        lines = [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines()]
+        if delete_files:
+            Path(spec["inputs"]["predict"][0]["path"]).unlink()
+            Path(lines[0]["path"]).unlink()
+        else:
+            lines[0]["path"] = str(self.folder / "gone.png")
+            path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+        live, out = self.session()
+        assert self.worker.Family(spec).fit(live)["trained"] is True
+        assert out.getvalue().count('"bad_image"') >= (2 if delete_files else 1)
+
+    def warm_start_begins_from_the_earlier_version(self, weights: str) -> None:
+        """A second fit starts from the weights of a first; ``weights`` names the engine array to compare."""
+        self.worker.Family(self.spec_of(self.folder / "a")).fit(self.session()[0])
+        earlier = self.folder / "a" / "out" / "weights" / "model.npz"
+        spec = self.spec_of(self.folder / "b", epochs=1)
+        spec["inputs"]["start_weights"] = str(earlier)
+        family = self.worker.Family(spec)
+        assert family.start_weights(self.session()[0]) == earlier
+        family.engine.build(family.classes, pretrained=True, start=earlier)
+        with np.load(earlier) as stored:
+            assert np.allclose(getattr(family.engine, weights), stored[weights])
+        assert family.fit(self.session()[0])["trained"] is True
+
+    def warm_start_is_skipped_for_other_classes_or_lost_weights(self) -> None:
+        self.worker.Family(self.spec_of(self.folder / "one")).fit(self.session()[0])
+        second = self.spec_of(self.folder / "two")
+        second["inputs"]["start_weights"] = str(self.folder / "one" / "out" / "weights" / "model.npz")
+        live, out = self.session()
+        assert self.worker.Family(second).fit(live)["trained"] is True
+        assert "warm_start_skipped" not in out.getvalue()
+        second["inputs"]["classes"] = ["c001"]
+        live, out = self.session()
+        self.worker.Family(second).fit(live)
+        assert "warm_start_skipped" in out.getvalue()
+        second["inputs"]["start_weights"] = str(self.folder / "nowhere" / "model.npz")
+        live, out = self.session()
+        self.worker.Family(second).fit(live)
+        assert "unreadable" in out.getvalue()
+
+
+@pytest.fixture
+def finetune_checks(tmp_path):
+    """``finetune_checks(worker, spec_of, session)``: the shared fine-tuning checks, in this test's folder."""
+
+    def make(worker, spec_of, session) -> FinetuneChecks:
+        return FinetuneChecks(worker, spec_of, session, tmp_path)
+
+    return make

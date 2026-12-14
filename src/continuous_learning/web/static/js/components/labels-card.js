@@ -74,7 +74,7 @@ function reviewRows(review, projectId) {
     ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
     labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) }),
     el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
-    labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData(projectId, "to_label") }),
+    labelsRow("none", t("ui.status.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData(projectId, "to_label") }),
   ];
 }
 

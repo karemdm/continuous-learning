@@ -75,7 +75,7 @@ export async function showProject(root, id, section) {
     }
   } catch (error) {
     stopLoading();
-    root.querySelector("#project-title").textContent = t("ui.project.not_found");
+    root.querySelector("#project-title").textContent = t("ui.notfound.title");
     root.querySelector("#project-error-text").textContent = errorText(error);
     root.querySelector("#project-error").hidden = false;
     return;
