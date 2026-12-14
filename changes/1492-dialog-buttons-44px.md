@@ -1,0 +1,1 @@
+- Every button in a dialog is at least 44 px high on phones (under 768 px); the desktop size is unchanged (#1492).

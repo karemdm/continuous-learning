@@ -8396,3 +8396,10 @@ def test_the_shape_copy_texts_mirror_the_box_ones_in_both_languages():
                 "ui.shapes.", "ui.boxes."
             )  # read through `s.say`, which asks for the shape text first
             assert f'"{twin}"' in sources, key
+
+
+def test_every_dialog_button_is_44_px_high_on_phones():
+    # issue #1492: the shared dialog style kept the 40 px desktop size on phones
+    app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
+    phone = app.split("@media (max-width: 767px) {", 1)[1].split("\n}", 1)[0]
+    assert ".dialog .btn:not(.btn-link) { min-block-size: var(--hit-min); }" in phone

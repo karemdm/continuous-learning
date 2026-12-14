@@ -330,6 +330,7 @@ span.chip, .badge {
 @media (max-width: 767px) {
   .dialog { inline-size: 100%; max-inline-size: 100%; max-block-size: 90dvh; margin: auto 0 0; border-end-start-radius: 0; border-end-end-radius: 0; }
   .dialog-head { position: relative; padding-block-start: var(--space-4); }
+  .dialog .btn:not(.btn-link) { min-block-size: var(--hit-min); }  /* every dialog button: 44 px on phones */
   .dialog-head::before { content: ""; position: absolute; inset-block-start: var(--space-1_5); inset-inline: 0; margin-inline: auto; inline-size: 2.5rem; block-size: 4px; border-radius: var(--radius-pill); background: var(--border-strong); }
 }
 
