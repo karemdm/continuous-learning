@@ -5,7 +5,16 @@
 
 /* ---------- the right panel: tabs ---------- */
 
-.label-classes { padding: var(--space-1) var(--space-3) var(--space-3); }
+.label-classes { position: relative; padding: var(--space-1) var(--space-3) var(--space-3); }
+@media (min-width: 1100px) {
+  .label-classes { contain: size; }  /* the side panel takes the height of the stage, not of its list (which scrolls inside it) */
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
+}
+@media (max-width: 767px) {
+  .label-classes { order: 2; block-size: auto; padding-inline: var(--space-2); }  /* the classes right under the image: one tap per photo */
+}
 .label-tabs-host, .label-tabs { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
 .label-tabs { gap: var(--space-2); }
 /* underline tabs: 36 px, muted; the selected one is darker and heavier with a 2 px blue underline */
@@ -176,7 +185,6 @@
 /* ---------- the class filter: "+ Class", a chip per class with its "x", "+N" and "Clear" ---------- */
 
 .class-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
-.class-filter .class-add { flex: none; margin: 0; align-items: center; justify-content: center; }  /* the Classes page form shares the class name (projects.css): its margins and its end alignment do not belong here */
 .class-filter .class-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-inline-size: 0; }
 .class-chip-item {
   display: inline-flex;
@@ -209,7 +217,7 @@
 .class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
 .class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .class-tail { display: flex; align-items: center; gap: var(--space-1); }
-.class-more, .class-clear, .class-add { flex: none; white-space: nowrap; }
+.class-more, .class-clear { flex: none; white-space: nowrap; }
 .class-multi-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-block-size: min(22rem, 45dvh); overflow-y: auto; }
 .class-multi-row { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-md); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
 .class-multi-row:hover { background: var(--surface-2); }
@@ -225,7 +233,7 @@
   .class-chip-item { flex: none; }
   .class-chip-remove { inline-size: 40px; block-size: 40px; }
   .class-chip-item { min-block-size: 36px; }
-  .class-clear, .class-more, .class-add { min-block-size: 40px; }
+  .class-clear, .class-more { min-block-size: 40px; }
   .class-multi-row { min-block-size: 44px; }
 }
 

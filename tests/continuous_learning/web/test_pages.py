@@ -349,10 +349,14 @@ def test_every_control_of_a_grid_toolbar_row_shares_one_height_token():
         ".segmented.review-segments { min-block-size: var(--control-row); }",
         ".review-row .btn-sm { min-block-size: var(--control-row); }",
         ".review-statuses .chip-status { min-block-size: var(--control-row); }",
+    ):
+        assert rule in learn, rule
+    side = read_static("css", "label-side.css")
+    for rule in (
         ".review-levels .chip-level { min-block-size: var(--control-row); }",
         ".review-order-select { min-block-size: var(--control-row);",
     ):
-        assert rule in learn, rule
+        assert rule in side, rule
     assert "min-block-size: 44px" not in learn[learn.index("@media (pointer: coarse) {") :].split("}\n}")[0]
     data = read_static("css", "data.css")
     for rule in (
@@ -364,7 +368,7 @@ def test_every_control_of_a_grid_toolbar_row_shares_one_height_token():
     ):
         assert rule in data, rule
     # the Classes page form shares the class name: its margins moved the "+ Class" button off the row centre
-    assert ".class-filter .class-add { flex: none; margin: 0;" in read_static("css", "label-panel.css")
+    assert ".class-filter .class-add { flex: none; margin: 0;" in read_static("css", "projects.css")
 
 
 def test_the_chosen_grid_segment_keeps_the_weight_of_the_others():

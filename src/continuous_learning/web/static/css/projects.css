@@ -328,15 +328,17 @@ textarea.input { resize: vertical; }
 .class-summary-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; font-weight: var(--weight-medium); }
 .class-summary-list .num { font-variant-numeric: tabular-nums; color: var(--text-2); }
 
-/* Settings: the facts, the classes as a dense table and the danger zone */
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1_5) var(--space-6); margin: 0; font-size: var(--text-base); }
-.facts dt { color: var(--text-2); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
+/* Settings: the classes as a dense table and the danger zone */
 .danger-zone { padding-block-start: var(--space-4); border-block-start: 1px solid var(--border); }
 .danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: var(--radius-md); }
 .danger-row p { margin: 0; flex: 1 1 24rem; max-inline-size: var(--measure); color: var(--text-2); font-size: var(--text-base); }
 
-.class-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); margin-block: var(--space-2) var(--space-3); }
+.class-add { display: flex; flex: none; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); margin-block: var(--space-2) var(--space-3); white-space: nowrap; }
+/* the "+ Class" button of the class filter on Label shares the class name: its margins and its end alignment do not belong there */
+.class-filter .class-add { flex: none; margin: 0; align-items: center; justify-content: center; }
+@media (max-width: 767px) {
+  .class-add { min-block-size: 40px; }
+}
 .class-add .field { margin: 0; }
 .class-add .field .field-label { margin-block: 0 var(--space-1); }
 .class-add-name { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
@@ -399,8 +401,6 @@ textarea.input { resize: vertical; }
   .class-list-head-name { grid-column: 2; }
   .class-list-head .class-images { grid-column: 3; }
   .cell-progress .mini-bar { inline-size: 4rem; }
-  .facts { grid-template-columns: 1fr; gap: 0; }
-  .facts dd { margin-block-end: var(--space-2); }
 }
 
 /* ---------- Overview: the card "Labels" (a person's labels and the model suggestions, never added together) ---------- */

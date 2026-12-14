@@ -16,11 +16,10 @@
   body[data-workspace] .page > div, body[data-workspace] .view-page { flex: 1 0 auto; display: flex; flex-direction: column; }
   body[data-workspace] .label-app { flex: 1 0 auto; display: flex; flex-direction: column; }
   body[data-workspace] .label-layout { flex: 1 0 auto; }
-  .label-work { min-block-size: var(--picture-min); }
 }
 @media (min-width: 1100px) {
   /* the side panels take the height of the stage, not of their lists (which scroll inside them) */
-  .label-queue, .label-classes { contain: size; }
+  .label-queue { contain: size; }
   /* the rows around the picture are 6 px apart: with the floor of the picture, a segmentation image with suggestions to
      review fits a 1440 x 900 window (#1358) */
   .label-stage { gap: var(--space-1_5); }
@@ -34,7 +33,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
   .label-queue { grid-column: 1; grid-row: 2; }
   .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
-  .queue-item { flex: none; inline-size: 5.5rem; }
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
 }
 
@@ -46,7 +44,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   body[data-workspace] .page > div:has(.label-app), body[data-workspace] .label-app, body[data-workspace] .label-layout { flex: none; }
   .label-layout, .label-layout[data-queue="open"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .label-stage { grid-column: 1; grid-row: 1; }
-  .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
   .label-classes .picker-list { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
 }
 
@@ -69,7 +66,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 @media (max-width: 767px) {
   .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
   .label-stage { position: sticky; inset-block-start: 0; z-index: 5; order: 1; padding: var(--space-2); gap: var(--space-2); }
-  .label-classes { order: 2; block-size: auto; } /* the classes right under the image: one tap per photo */
   .label-queue { order: 3; position: relative; z-index: 6; }  /* the queue slides over the sticky image, so its filter row is always in reach */
   .label-queue .tag-filter-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; }  /* the queue ends the page: its Tags panel opens up, above the bottom bar, from the right edge of the chip */
   .label-head { flex-wrap: wrap; margin-block-end: var(--space-2); }
@@ -96,11 +92,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
      under it, so it scrolls away with the page and the Classes, Shapes and Info tabs stay in reach */
   .label-stage:has(> .poly-options) { position: static; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
-  .label-work { grid-row: 4; min-block-size: 10rem; }
   .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
   .label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }  /* the state strip is a row above the image, never over it */
-  .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); }
-  .label-name { display: none; }  /* the file name is in the Info tab */
   .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
   .tool-button { inline-size: var(--hit-min); min-block-size: var(--hit-min); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
   .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
@@ -114,7 +107,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
      width, row 2 the view (zoom out, zoom in, fit, fill), row 3 acts on the image (undo, redo, more, the errors
      toggle) with Mark complete at the right end. The errors toggle is 44 px and fits in row 3 at 375 px, so it never
      stands alone on a row */
-  .label-toolbar { flex-wrap: wrap; justify-content: flex-start; }
   .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
   .label-toolbar > * { order: 1; }
   .label-toolbar > .label-goto-cluster { order: 0; flex: 1 0 100%; justify-content: space-between; }
@@ -127,7 +119,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
   .tab { min-block-size: 2.25rem; }
   body[data-workspace] .topbar { padding-block: var(--space-1); }
-  .label-classes { padding-inline: var(--space-2); }
   .label-classes .picker-search { position: static; }  /* a sticky search box would slide under the sticky image */
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
