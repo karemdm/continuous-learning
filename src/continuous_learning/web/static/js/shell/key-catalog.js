@@ -2,6 +2,11 @@
  * The keys of the shortcuts of a page that Settings must know before the page is opened (so they can be remapped and
  * checked for conflicts). The page registers its shortcut with the same `id` and takes the keys from here, so a
  * default is written once.
+ *
+ * `LABEL_PAGE_KEYS` lists the fixed keys of the Label screens (classes, tools, flags, review): they cannot be
+ * remapped, but Settings refuses to give one of them to another command. The handlers of Label take their keys from
+ * here too (`pageKey` for a plain key, `keyMatch` when the key also depends on the state of the screen, `keyIs` inside
+ * a `match` function), so the list and the keyboard cannot drift apart.
  * @module shell/key-catalog
  */
 
@@ -21,4 +26,142 @@ export const LABEL_KEYS = [
 export function keysOf(id) {
   const { codes, shift, label } = LABEL_KEYS.find((item) => item.id === id);
   return { id, codes, shift, label };
+}
+
+/**
+ * Write one fixed key of a Label screen.
+ * @param {string} id - the name of the key.
+ * @param {string} label - what to show as the key.
+ * @param {string} text - the translation key of what it does (also names it when Settings refuses a clash).
+ * @param {Object} [keys] - `codes` (`event.code`), `shift` (true, false or null for either), `mod`, `chars` (typed characters that also count).
+ * @returns {Object} the entry.
+ */
+function fixed(id, label, text, { codes = [], shift = false, mod = false, chars = [] } = {}) {
+  return { id, codes, shift, mod, chars, label, text };
+}
+
+const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`Digit${n}`, `Numpad${n}`]);
+const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+
+/** Label: the keys the screens use that cannot be remapped. */
+export const LABEL_PAGE_KEYS = [
+  fixed("label.pick", "1–9", "ui.label.keys.pick", { codes: DIGITS }),
+  fixed("label.recent", "Shift + 1–9", "ui.label.keys.recent", { codes: DIGITS, shift: true }),
+  fixed("label.previous", "←", "ui.label.keys.previous", { codes: ["ArrowLeft"] }),
+  fixed("label.next", "→", "ui.label.keys.next", { codes: ["ArrowRight"] }),
+  fixed("label.first", "Home", "ui.label.keys.first", { codes: ["Home"] }),
+  fixed("label.last", "End", "ui.label.keys.last", { codes: ["End"] }),
+  fixed("label.clear", "Backspace / Delete", "ui.label.keys.clear", { codes: ["Backspace", "Delete"] }),
+  fixed("label.undo", "Ctrl / ⌘ + Z", "ui.label.keys.undo", { codes: ["KeyZ"], mod: true }),
+  fixed("label.search", "/", "ui.label.keys.search", { codes: ["Slash"], chars: ["/"] }),
+  fixed("label.zoom_in", "+", "ui.label.keys.zoom_in", { codes: ["Equal", "NumpadAdd"], shift: null, chars: ["+", "="] }),
+  fixed("label.zoom_out", "−", "ui.label.keys.zoom_out", { codes: ["Minus", "NumpadSubtract"], shift: null, chars: ["-", "_"] }),
+  fixed("label.fit", "0", "ui.label.keys.fit", { codes: ["Digit0", "Numpad0"] }),
+  fixed("label.accept", "A", "ui.label.keys.accept", { codes: ["KeyA"] }),
+  fixed("label.reject", "X", "ui.review.keys.reject", { codes: ["KeyX"] }),
+  fixed("label.undo_answer", "U", "ui.review.keys.undo", { codes: ["KeyU"] }),
+  fixed("label.newer", "Shift + N", "ui.review.keys.newer", { codes: ["KeyN"], shift: true }),
+  fixed("label.open_review", "Shift + R", "ui.review.keys.open", { codes: ["KeyR"], shift: true }),
+  fixed("label.where", "M", "ui.anomaly.where.key", { codes: ["KeyM"] }),
+  fixed("label.region", "D", "ui.anomaly.region.key", { codes: ["KeyD"] }),
+  fixed("label.confirm", "C", "ui.label.keys.confirm", { codes: ["KeyC"] }),
+  fixed("label.flag", "Shift + M", "ui.label.keys.flag", { codes: ["KeyM"], shift: true }),
+  fixed("box.fit", "0 / F", "ui.label.keys.fit", { codes: ["Digit0", "Numpad0", "KeyF"] }),
+  fixed("box.sam", "S", "ui.sam.keys.tool", { codes: ["KeyS"] }),
+  fixed("box.candidates", ", / .", "ui.sam.keys.candidates", { codes: ["Comma", "Period"] }),
+  fixed("box.sam_remove_last", "Backspace", "ui.sam.keys.remove_last", { codes: ["Backspace"], shift: null }),
+  fixed("box.draw_remove_last", "Backspace", "ui.shapes.keys.remove_last", { codes: ["Backspace"], shift: null }),
+  fixed("box.brush", "R", "ui.brush.keys.brush", { codes: ["KeyR"] }),
+  fixed("box.errors", "E", "ui.boxes.keys.errors", { codes: ["KeyE"] }),
+  fixed("box.eraser", "E", "ui.brush.keys.eraser", { codes: ["KeyE"] }),
+  fixed("box.brush_size", "[ / ]", "ui.brush.keys.size", { codes: ["BracketLeft", "BracketRight"], shift: null, chars: ["[", "]", "{", "}"] }),
+  fixed("box.holes", "Shift + F", "ui.brush.keys.holes", { codes: ["KeyF"], shift: true }),
+  fixed("box.move", "← ↑ → ↓", "ui.brush.keys.move", { codes: ARROWS, shift: null }),
+  fixed("box.fix_eraser", "Shift + E", "ui.maskreview.keys.fix_eraser", { codes: ["KeyE"], shift: true }),
+  fixed("box.undo_stroke", "Ctrl / ⌘ + Z", "ui.maskreview.keys.fix_undo", { codes: ["KeyZ"], mod: true }),
+  fixed("box.polygon", "P", "ui.shapes.keys.polygon", { codes: ["KeyP"] }),
+  fixed("box.mode", "M", "ui.shapes.keys.mode", { codes: ["KeyM"] }),
+  fixed("box.points", ", / .", "ui.shapes.keys.points", { codes: ["Comma", "Period"] }),
+  fixed("box.box", "B", "ui.boxes.keys.box", { codes: ["KeyB"] }),
+  fixed("box.select", "V", "ui.boxes.keys.select", { codes: ["KeyV"] }),
+  fixed("box.hide", "H", "ui.boxes.keys.hide_all", { codes: ["KeyH"] }),
+  fixed("box.class", "1–9", "ui.boxes.keys.class", { codes: DIGITS }),
+  fixed("box.accept_all", "Shift + A", "ui.boxes.keys.review_accept_all", { codes: ["KeyA"], shift: true }),
+  fixed("box.threshold_less", "[", "ui.boxes.keys.threshold", { codes: ["BracketLeft"] }),
+  fixed("box.threshold_more", "]", "ui.boxes.keys.threshold_more", { codes: ["BracketRight"] }),
+  fixed("box.correct", "E", "ui.boxes.keys.review_correct", { codes: ["KeyE"], shift: null }),
+  fixed("box.reject", "X", "ui.boxes.keys.review_reject", { codes: ["KeyX"], shift: null }),
+  fixed("box.nudge", "← ↑ → ↓", "ui.boxes.keys.nudge", { codes: ARROWS, shift: null }),
+  fixed("box.resize", "Ctrl / ⌘ + ← ↑ → ↓", "ui.boxes.keys.resize", { codes: ARROWS, shift: null, mod: true }),
+  fixed("box.delete", "Delete", "ui.boxes.keys.delete", { codes: ["Delete", "Backspace"] }),
+  fixed("box.redo", "Ctrl / ⌘ + Shift + Z", "ui.boxes.keys.redo", { codes: ["KeyZ"], shift: true, mod: true }),
+  fixed("box.redo_y", "Ctrl / ⌘ + Y", "ui.boxes.keys.redo", { codes: ["KeyY"], shift: null, mod: true }),
+  fixed("box.fill", "O", "ui.boxes.keys.fill", { codes: ["KeyO"] }),
+  fixed("box.not_here", "N", "ui.boxes.keys.not_here", { codes: ["KeyN"] }),
+  fixed("box.type", "T", "ui.boxes.keys.type", { codes: ["KeyT"] }),
+  fixed("box.flag_occluded", "Shift + 1", "ui.boxes.keys.flag_occluded", { codes: ["Digit1"], shift: true }),
+  fixed("box.flag_truncated", "Shift + 2", "ui.boxes.keys.flag_truncated", { codes: ["Digit2"], shift: true }),
+  fixed("box.flag_difficult", "Shift + 3", "ui.boxes.keys.flag_difficult", { codes: ["Digit3"], shift: true }),
+];
+
+/**
+ * Find a fixed key of a Label screen.
+ * @param {string} id - the name of the key, for example "box.sam".
+ * @returns {Object} the entry.
+ * @throws {Error} when there is no such key.
+ */
+function pageEntry(id) {
+  const entry = LABEL_PAGE_KEYS.find((item) => item.id === id);
+  if (entry === undefined) {
+    throw new Error(`unknown page key ${id}`);
+  }
+  return entry;
+}
+
+/**
+ * Tell whether a key press is a fixed key of a Label screen (the physical key, or the typed character for the keys
+ * that have `chars`: those are found by the character on every layout, and their `codes` only serve the conflict check).
+ * @param {string} id - the name of the key.
+ * @param {KeyboardEvent} event - the key press.
+ * @returns {boolean} true when the press is that key (Ctrl and Command are checked by the shortcut itself).
+ */
+export function keyIs(id, event) {
+  const { codes, shift, chars } = pageEntry(id);
+  if (shift !== null && shift !== event.shiftKey) {
+    return false;
+  }
+  return chars.length > 0 ? chars.includes(event.key) : codes.includes(event.code);
+}
+
+/**
+ * Give the keys of a fixed key of a Label screen for a shortcut that has no other condition.
+ * @param {string} id - the name of the key.
+ * @returns {{match: Function, mod: boolean, label: string}} to spread into the shortcut.
+ */
+export function pageKey(id) {
+  return keyMatch(id, () => true);
+}
+
+/**
+ * Give the keys of a fixed key of a Label screen for a shortcut that also depends on the state of the screen.
+ * @param {string} id - the name of the key.
+ * @param {Function} when - gets the key press and says whether the shortcut applies now.
+ * @returns {{match: Function, mod: boolean, label: string}} to spread into the shortcut.
+ */
+export function keyMatch(id, when) {
+  const { mod, label } = pageEntry(id);
+  return { match: (event) => keyIs(id, event) && when(event), mod, label };
+}
+
+/**
+ * Find the fixed key of a Label screen that a key would clash with.
+ * @param {string} code - the `event.code` a command would take.
+ * @param {boolean} shift - whether the command needs Shift.
+ * @param {boolean} mod - whether the command needs Ctrl or Command.
+ * @returns {{id: string, ids: string[], title: string}|null} the keys in the way (`id`: the first) and the names of
+ *   what they do, joined (a digit labels on one screen and sets a flag on another), or null when the key is free.
+ */
+export function findPageKey(code, shift, mod) {
+  const hits = LABEL_PAGE_KEYS.filter((item) => item.mod === mod && item.codes.includes(code) && (item.shift === null || item.shift === shift));
+  return hits.length === 0 ? null : { id: hits[0].id, ids: hits.map((item) => item.id), title: [...new Set(hits.map((item) => t(item.text)))].join(" / ") };
 }

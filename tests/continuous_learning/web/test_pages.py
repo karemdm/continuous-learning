@@ -3515,10 +3515,12 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         "threshold_more",
         "confirm",
     }
-    for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ", "Escape"):
-        assert f'"{code}"' in screen, code
+    catalog = read_static("js", "shell", "key-catalog.js")
+    for code in ("KeyV", "KeyB", "KeyO", "KeyT", "KeyN", "Delete", "KeyZ"):
+        assert f'"{code}"' in catalog, code
+    assert '"Escape"' in screen
     # held keys: Space pans and H hides the boxes while they are down
-    assert 'event.code === "Space"' in screen and 'event.code === "KeyH"' in screen
+    assert 'event.code === "Space"' in screen and 'keyIs("box.hide", event)' in screen
     assert "registerScopedHotkeys(" in screen
 
 
@@ -3613,7 +3615,7 @@ def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with
     assert "stroke.erase ? 0 : 1" in pad and "remember(item.history, item.set)" in pad
     screen = read_box_screen()
     assert "s.shaped && editing ? [fixTools(s)] : []" in screen and "function fixKeys(s)" in screen
-    assert '"KeyR"' in screen and "ui.maskreview.keys.fix_undo" in screen
+    assert '"box.undo_stroke"' in screen and "ui.maskreview.keys.fix_undo" in screen
     css = read_static("css", "overlays.css")
     assert ".sg-paint { position: absolute; inset: 0;" in css and "touch-action: none" in css
 
@@ -3893,8 +3895,8 @@ def test_the_image_navigation_is_one_cluster_with_first_last_and_a_position_fiel
         assert f'data-i18n-aria-label="{key}"' in cluster and f'data-i18n-title="{key}"' in cluster
     assert 'inputmode="numeric"' in cluster
     for screen in (read_label_screen(), read_box_screen()):
-        assert 'codes: ["Home"]' in screen and "s.queue.goTo(0)" in screen
-        assert 'codes: ["End"]' in screen and "s.queue.goTo(Infinity)" in screen
+        assert 'pageKey("label.first")' in screen and "s.queue.goTo(0)" in screen
+        assert 'pageKey("label.last")' in screen and "s.queue.goTo(Infinity)" in screen
         assert "wireGoto(" in screen and "paintGoto(" in screen
     queue = read_static("js", "components", "label-queue.js")
     assert "goTo: (index) => goTo(s, index)," in queue
@@ -4100,8 +4102,8 @@ def test_the_accept_key_never_starts_a_class_search_even_before_the_suggestion_i
     ]
     script = read_label_screen()
     # A matches whatever the suggestion is doing and comes before the letters that open the search
-    assert '{ match: isAcceptKey, label: "A"' in script
-    assert script.index("match: isAcceptKey") < script.index("match: isLetter")
+    assert '{ ...pageKey("label.accept"), description' in script
+    assert script.index('pageKey("label.accept")') < script.index("match: isLetter")
 
 
 def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_state():
@@ -4545,7 +4547,7 @@ def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it(
     """E corrects a suggestion in review; only outside review does it toggle the error layer."""
     screen = read_box_screen()
     # in a segmentation type E is the eraser (issue #226): the error layer keeps it in the types of boxes
-    key_e = 'event.code === "KeyE" && !s.shaped && !event.repeat && !s.review.active()'
+    key_e = 'keyIs("box.errors", event) && !s.shaped && !event.repeat && !s.review.active()'
     assert key_e + " && !s.errorLayer.button.hidden" in screen
 
 
@@ -5194,7 +5196,10 @@ def test_enter_accepts_the_selected_suggestion_whatever_the_tool_and_adds_a_box_
     assert shown == ["accept", "accept", "add", "add", None]
     screen = read_box_screen()
     # the Correct state keeps the suggestion active, so Enter accepts the moved box as corrected
-    assert '(isEnter(event) && enter(s) === "accept")' in screen and 'enter(s) === "add"' in screen
+    assert (
+        '(isEnter(event) && !event.shiftKey && enter(s) === "accept")' in screen
+        and 'enter(s) === "add"' in screen
+    )
     assert 's.editor.tool() !== "box"' not in screen
 
 
@@ -5386,7 +5391,7 @@ def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_pol
     assert 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in screen
     assert "s.editor = s.shaped ? createPolygonEditor({" in screen and "shapes: s.shaped" in screen
     # P, M and the walk of the points only in a segmentation type; B only in a type of boxes
-    assert '...(s.shaped ? polygonKeys(s) : [{ codes: ["KeyB"]' in screen
+    assert '...(s.shaped ? polygonKeys(s) : [{ ...pageKey("box.box")' in screen
     assert "...(s.shaped ? [...segmentKeys(s), ...brushKeys(s), ...drawingKeys(s)] : [])," in screen
     assert "say(known.key)" in screen and 't("ui.boxes.' not in screen
     assert "polygon:" in read_static("js", "shell", "icons.js")
@@ -5774,8 +5779,8 @@ def test_the_brush_size_steps_presets_and_ring_follow_the_design():
 def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
     screen = read_box_screen()
     assert "...(s.shaped ? [...segmentKeys(s), ...brushKeys(s), ...drawingKeys(s)] : [])" in screen
-    assert 'codes: ["KeyR"]' in screen and "brush.penToggle()" in screen and "brush.penMove(" in screen
-    assert 'event.code === "KeyE" && !s.shaped' in screen  # E is the eraser there, not the error layer
+    assert 'pageKey("box.brush")' in screen and "brush.penToggle()" in screen and "brush.penMove(" in screen
+    assert 'keyIs("box.errors", event) && !s.shaped' in screen  # E is the eraser there, not the error layer
     assert "semantic:" not in screen  # one segmentation type: the brush paints each object
     assert "maskPng: (imageId, item, before) => s.editor.maskPng(" in screen
     editor = read_polygon_editor()
@@ -6101,7 +6106,7 @@ def test_show_where_is_off_by_default_remembered_and_says_why_it_is_disabled():
     for reason in ("kept_to_measure", "no_version", "no_map"):
         assert f"ui.anomaly.where.{reason}" in code
     screen = read_label_screen()
-    assert 'event.code === "KeyM"' in screen and 'canvas.layer("heatmap")' in screen
+    assert 'pageKey("label.where")' in screen and 'canvas.layer("heatmap")' in screen
     assert "rail.setDisabled" in screen
 
 
@@ -6115,7 +6120,7 @@ def test_show_where_does_not_toggle_without_a_map_and_the_defect_region_says_why
     screen = read_label_screen()
     assert 'rail.setPressed("where", on && reason === null)' in screen
     assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
-    assert 'event.code === "KeyD"' in screen
+    assert 'pageKey("label.region")' in screen
     css = read_label_css()
     assert ".canvas-layer .anomaly-region" in css
 
@@ -6804,7 +6809,7 @@ def test_label_flags_the_image_on_screen_with_a_badge_the_info_tab_and_shift_m()
     flags = read_static("js", "components", "label-flags.js")
     assert 'createFlagRow({ id: "flag-note-label", describe: flagState' in flags
     assert "applyFlagChange(images, change)" in flags and '"ui.flags.flagged_at_note"' in flags
-    assert 'event.code === "KeyM" && event.shiftKey' in flags and 's.tabs.show("info")' in flags
+    assert 'keyMatch("label.flag"' in flags and 's.tabs.show("info")' in flags
     info = read_static("js", "components", "label-info.js")
     assert "s.flag?.show(image);" in info
     assert '"ui.flags.info_checked", formatDate(facts.image.checked_at)' in info
@@ -6833,9 +6838,9 @@ def test_shift_m_is_free_on_every_label_screen():
     label = read_static("js", "components", "label", "label-wire.js")
     boxes = read_static("js", "components", "boxes", "box-shortcuts.js")
     for keys in (label, boxes):
-        assert keys.count('event.code === "KeyM" && event.shiftKey') == 0
-    assert 'event.code === "KeyM" && !event.shiftKey' in label
-    assert '{ codes: ["KeyM"], label: "M"' in boxes  # `codes` needs Shift up
+        assert keys.count('keyMatch("label.flag"') == 0
+    assert 'pageKey("label.where")' in label
+    assert '{ ...pageKey("box.mode")' in boxes  # `codes` needs Shift up
 
 
 def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
@@ -6855,7 +6860,7 @@ def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
     assert "enterCheck(s, ALL_LABELED)" in check and '"ui.check.check_all"' in check
     assert '"ui.check.empty"' in check
     wire = read_static("js", "components", "label", "label-wire.js")
-    key = 'event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C"'
+    key = '...keyMatch("label.confirm", () => isChecking(s))'
     assert key in wire and wire.index(key) < wire.index("flagKey(s),") < wire.index("match: isLetter")
     answer = read_static("js", "components", "label", "label-answer.js")
     assert "checkChanged(s, image);" in answer and "confirmCheck(s);  // " in answer
@@ -6873,13 +6878,17 @@ def test_c_is_free_on_every_label_screen():
     # (Ctrl + C stays copy): C is used once per screen, only while checking
     label = read_static("js", "components", "label", "label-wire.js")
     boxes = read_static("js", "components", "boxes", "box-shortcuts.js")
-    key = 'event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C"'
-    assert label.count('"KeyC"') == 1 and key in label
-    assert boxes.count('"KeyC"') == 1 and key in boxes
+    key = '...keyMatch("label.confirm", () => isChecking(s))'
+    assert label.count('"label.confirm"') == 1 and key in label
+    assert boxes.count('"label.confirm"') == 1 and key in boxes
     assert boxes.index(key) < boxes.index("flagKey(s),")
     scripts = (STATIC_DIR / "js").rglob("*.js")
-    users = {path.name for path in scripts if '"KeyC"' in path.read_text(encoding="utf-8")}
-    assert users == {"label-wire.js", "box-shortcuts.js"}  # nor the polygon, brush and app keys
+    users = {path.name for path in scripts if '"label.confirm"' in path.read_text(encoding="utf-8")}
+    assert users == {
+        "label-wire.js",
+        "box-shortcuts.js",
+        "key-catalog.js",
+    }  # nor the polygon, brush and app keys
 
 
 def test_check_labels_is_one_module_that_every_label_screen_uses():
@@ -8498,8 +8507,8 @@ const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, s
 const out = {{}};
 out.conflict = hot.setKey("go.data", "KeyM");            // g m is Models: refused
 out.reserved = hot.setKey("go.data", "Escape");          // reserved: nothing changes
-out.free = hot.setKey("go.data", "KeyX");                // free: g x now goes to Data, at once
-press("KeyG"); press("KeyX"); press("KeyG"); press("KeyD");   // the old key does nothing now
+out.free = hot.setKey("go.data", "KeyJ");                // free: g j now goes to Data, at once
+press("KeyG"); press("KeyJ"); press("KeyG"); press("KeyD");   // the old key does nothing now
 out.shiftFree = hot.findConflict("label.copy", "KeyD");  // Shift + D and plain "g d" never clash
 hot.setKey("label.copy", "KeyY");
 press("KeyY", {{ shiftKey: true }});
@@ -8516,13 +8525,78 @@ console.log(JSON.stringify(out));
         [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
     )
     out = json.loads(done.stdout)
-    assert out["conflict"] == {"id": "go.models", "title": "Models"}
+    assert out["conflict"] == {"id": "go.models", "title": "Models", "page": False}
     assert out["reserved"] is None and out["free"] is None and out["shiftFree"] is None
-    assert out["labels"] == ["Shift + Y", "g x", "g m"]
-    assert json.loads(out["stored"]) == {"go.data": "KeyX", "label.copy": "KeyY"}
+    assert out["labels"] == ["Shift + Y", "g j", "g m"]
+    assert json.loads(out["stored"]) == {"go.data": "KeyJ", "label.copy": "KeyY"}
     assert out["afterReset"] == ["data", "copy", "data"]
     assert out["all"] == [
         ["go.data", "g d", False],
         ["go.models", "g m", False],
         ["label.copy", "Shift + D", False],
     ]
+
+
+CATALOG_FILE = STATIC_DIR / "js" / "shell" / "key-catalog.js"
+
+
+def run_node(script: str):
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    return json.loads(done.stdout)
+
+
+@needs_node
+def test_a_remap_to_a_key_of_the_label_page_is_refused_with_the_name_of_that_command():
+    script = f"""
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener() {{}}, querySelector: () => null }};
+const {{ declareHotkeys, findConflict }} = await import("{(STATIC_DIR / "js" / "shell" / "hotkeys.js").as_uri()}");
+const mine = (id, extra = {{}}) => ({{ id, codes: ["KeyQ"], label: "Q", description: () => id, ...extra }});
+declareHotkeys([mine("go.a"), mine("go.shift", {{ shift: true }}), mine("go.mod", {{ mod: true }})]);
+const named = (id, code) => findConflict(id, code)?.ids ?? null;
+console.log(JSON.stringify({{
+  sam: named("go.a", "KeyS"), digit: named("go.a", "Digit4"), pad: named("go.a", "Numpad4"), shift_digit: named("go.shift", "Digit1"),
+  plain_digit_for_shift: named("go.shift", "Digit9"), undo: named("go.mod", "KeyZ"), free: named("go.a", "KeyJ"), page: findConflict("go.a", "KeyS").page,
+  shift_s_free: named("go.shift", "KeyS"),
+}}));
+"""  # noqa: E501 (JavaScript lines)
+    assert run_node(script) == {
+        "sam": ["box.sam"],
+        "digit": ["label.pick", "box.class"],
+        "pad": ["label.pick", "box.class"],
+        "shift_digit": ["label.recent", "box.flag_occluded"],
+        "plain_digit_for_shift": ["label.recent"],
+        "undo": ["label.undo", "box.undo_stroke"],
+        "free": None,
+        "page": True,
+        "shift_s_free": None,
+    }
+
+
+def test_the_handlers_take_their_keys_from_the_catalog_and_every_key_is_used_and_named():
+    catalog = CATALOG_FILE.read_text(encoding="utf-8")
+    ids = re.findall(r'fixed\("([\w.]+)"', catalog)
+    texts = re.findall(r'fixed\("[\w.]+", "[^"]*", "([\w.]+)"', catalog)
+    assert len(ids) == len(set(ids)) and len(ids) == len(texts)
+    sources = "".join(
+        path.read_text(encoding="utf-8") for path in (STATIC_DIR / "js").rglob("*.js") if path != CATALOG_FILE
+    )
+    for name in ids:
+        used = f'"{name}"' in sources or (name.startswith("box.flag_") and "`box.flag_${name}`" in sources)
+        assert used, f"{name} is not used by any handler"
+    for name in set(re.findall(r'(?:pageKey|keyMatch|keyIs)\("([\w.]+)"', sources)):
+        assert name in ids, f"{name} is not in the catalog"
+    for lang in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert all(key in words for key in texts), lang
+    # no handler of the Label screens writes a key of the catalog again
+    for name in ("boxes/box-shortcuts.js", "label/label-wire.js"):
+        body = (STATIC_DIR / "js" / "components" / name).read_text(encoding="utf-8")
+        assert not re.search(r'event\.code === "Key', body), name

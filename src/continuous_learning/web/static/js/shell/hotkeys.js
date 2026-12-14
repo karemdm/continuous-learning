@@ -18,6 +18,7 @@
  * @module shell/hotkeys
  */
 
+import { findPageKey } from "./key-catalog.js";
 import { readSetting, writeSetting } from "./store.js";
 
 const STORAGE_KEY = "hotkeys";
@@ -354,22 +355,28 @@ export function listRemappable() {
 }
 
 /**
- * Find the other shortcut that already has a key (same key, Shift, Ctrl and first key of a sequence).
+ * Find the other shortcut that already has a key (same key, Shift, Ctrl and first key of a sequence), or the fixed key
+ * of the Label screens that has it (those are checked with any first key: on the page they win over the sequence).
  * @param {string} id - the shortcut that would take the key.
  * @param {string} code - the `event.code` it would take.
- * @returns {{id: string, title: string}|null} the shortcut in the way, or null when the key is free.
+ * @returns {{id: string, title: string, page: boolean, ids?: string[]}|null} the shortcut or page keys in the way (`page`
+ *   is true for keys of Label, `title` then names all of them), or null when the key is free.
  */
 export function findConflict(id, code) {
   const mine = known.get(id);
   const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && item.shift === mine.shift && item.mod === mine.mod && item.after === mine.after);
-  return other ? { id: other.id, title: (other.title ?? other.description)() } : null;
+  if (other) {
+    return { id: other.id, title: (other.title ?? other.description)(), page: false };
+  }
+  const fixed = findPageKey(code, mine.shift, mine.mod);
+  return fixed ? { ...fixed, page: true } : null;
 }
 
 /**
  * Give a shortcut another key, unless the key is reserved or another shortcut has it. It works at once.
  * @param {string} id - the shortcut.
  * @param {string} code - the `event.code` of the new key.
- * @returns {{id: string, title: string}|null} the shortcut in the way (then nothing changed), else null.
+ * @returns {{id: string, title: string, page: boolean}|null} the shortcut in the way (then nothing changed), else null.
  */
 export function setKey(id, code) {
   if (!known.has(id) || RESERVED_CODES.has(code)) {

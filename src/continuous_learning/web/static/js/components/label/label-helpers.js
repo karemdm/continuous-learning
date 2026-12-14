@@ -4,6 +4,7 @@
  */
 
 import { api, ApiError } from "../../shell/api.js";
+import { keyIs } from "../../shell/key-catalog.js";
 
 /**
  * Tell whether a key press is a letter (the start of a class name typed without opening the search first).
@@ -22,7 +23,7 @@ export function isLetter(event) {
  * @returns {boolean} true for A without Shift.
  */
 export function isAcceptKey(event) {
-  return event.code === "KeyA" && !event.shiftKey;
+  return keyIs("label.accept", event);
 }
 
 /**

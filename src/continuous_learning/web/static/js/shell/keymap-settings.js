@@ -1,7 +1,7 @@
 /**
  * Settings > Shortcuts: change the key of a command, see when another command has the key, and reset one key or all.
  * A person picks Change, presses the key they want (the physical key, so it works on every layout) and the new key
- * works at once (`setKey` in `hotkeys.js`). Esc or Tab cancels; a key another command has, or a reserved one, is
+ * works at once (`setKey` in `hotkeys.js`). Esc or Tab cancels; a key another command has (also a fixed key of the Label page), or a reserved one, is
  * refused with a line that names the command. The keys are kept in the browser.
  * @module shell/keymap-settings
  */
@@ -58,7 +58,7 @@ function takeKey(k, event) {
     const conflict = findConflict(id, event.code);
     setKey(id, event.code);
     const now = k.items().find((entry) => entry.id === id);
-    say(k, conflict ? t("ui.keymap.conflict", { key: event.code.replace(/^(Key|Digit)/, ""), command: conflict.title }) : t("ui.keymap.saved", { command: item.title, key: now.keys }));
+    say(k, conflict ? t(conflict.page ? "ui.keymap.conflict_page" : "ui.keymap.conflict", { key: event.code.replace(/^(Key|Digit)/, ""), command: conflict.title }) : t("ui.keymap.saved", { command: item.title, key: now.keys }));
   }
   draw(k);
   k.list.querySelector(`[data-change="${id}"]`)?.focus();

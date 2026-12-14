@@ -19,8 +19,6 @@ export const SUMMARY_DELAY_MS = 400;
 
 export const PRELOAD_AHEAD = 2;
 
-export const DIGIT = /^(Digit|Numpad)([1-9])$/;
-
 /** A pointer that moves less than this between press and release is a click, not a drag (boxes, polygons, review). */
 export const CLICK_PX = 4;
 

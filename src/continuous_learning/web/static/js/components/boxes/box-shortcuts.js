@@ -6,6 +6,7 @@
 import { formatNumber } from "../../shell/format.js";
 import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
+import { keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { enterAction } from "../box-keys.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
@@ -17,11 +18,8 @@ import { toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { chooseClass, cycleFill, nextType, setTool, visible } from "./box-nav.js";
 import { announce } from "./box-paint.js";
 
-const DIGIT = /^(Digit|Numpad)([1-9])$/;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
-/** The characters that size the brush (`{` and `}` are the same keys with Shift on a US keyboard). */
-const BRACKETS = new Set(["[", "]", "{", "}"]);
 const HOLD_MS = 350;  // H held longer than this only peeks; a shorter tap toggles
 
 /**
@@ -186,7 +184,7 @@ export function enter(s) {
 export function drawingKeys(s) {
   return [
     { match: (event) => isEnter(event) && !event.shiftKey && s.editor.drawing(), label: "Enter", description: () => t("ui.shapes.keys.close"), handler: () => s.editor.closeDraft() },
-    { match: (event) => event.code === "Backspace" && s.editor.drawing(), label: "Backspace", description: () => t("ui.shapes.keys.remove_last"), handler: () => s.editor.removeLastPoint() },
+    { ...keyMatch("box.draw_remove_last", () => s.editor.drawing()), description: () => t("ui.shapes.keys.remove_last"), handler: () => s.editor.removeLastPoint() },
     { match: (event) => isEnter(event) && !event.shiftKey && !s.editor.drawing() && s.editor.pickedPoints() === 1 && !s.review.active(), label: "Enter", description: () => t("ui.shapes.keys.insert"), handler: () => insertPoint(s) },
   ];
 }
@@ -200,10 +198,10 @@ export function drawingKeys(s) {
 export function segmentKeys(s) {
   const sam = s.editor.sam;
   return [
-    { match: (event) => event.code === "KeyS" && !event.shiftKey, label: "S", description: () => t("ui.sam.keys.tool"), handler: () => setTool(s, "segment") },
+    { ...pageKey("box.sam"), description: () => t("ui.sam.keys.tool"), handler: () => setTool(s, "segment") },
     { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: "Enter", description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
-    { match: (event) => event.code === "Backspace" && sam.busy(), label: "Backspace", description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
-    { match: (event) => (event.code === "Comma" || event.code === "Period") && !event.shiftKey && sam.active(), label: ", / .", description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
+    { ...keyMatch("box.sam_remove_last", () => sam.busy()), description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
+    { ...keyMatch("box.candidates", () => sam.active()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
   ];
 }
 
@@ -216,13 +214,13 @@ export function segmentKeys(s) {
 export function brushKeys(s) {
   const brush = s.editor.brush;
   return [
-    { codes: ["KeyR"], label: "R", description: () => t("ui.brush.keys.brush"), handler: () => setTool(s, "brush") },
-    { match: (event) => event.code === "KeyE" && !event.shiftKey && !s.review.active(), label: "E", description: () => t("ui.brush.keys.eraser"), handler: () => setTool(s, s.editor.tool() === "eraser" ? "brush" : "eraser") },
+    { ...pageKey("box.brush"), description: () => t("ui.brush.keys.brush"), handler: () => setTool(s, "brush") },
+    { ...keyMatch("box.eraser", () => !s.review.active()), description: () => t("ui.brush.keys.eraser"), handler: () => setTool(s, s.editor.tool() === "eraser" ? "brush" : "eraser") },
     // by the character typed: on a Brazilian keyboard `[` and `]` are not where the US keys are
-    { match: (event) => BRACKETS.has(event.key) && brush.active(), label: "[ / ]", description: () => t("ui.brush.keys.size"), handler: (event) => brush.resize(event.key === "]" || event.key === "}", event.shiftKey) },
-    { match: (event) => event.code === "KeyF" && event.shiftKey, label: "Shift + F", description: () => t("ui.brush.keys.holes"), handler: () => brush.fillHoles() },
+    { ...keyMatch("box.brush_size", () => brush.active()), description: () => t("ui.brush.keys.size"), handler: (event) => brush.resize(event.key === "]" || event.key === "}", event.shiftKey) },
+    { ...pageKey("box.holes"), description: () => t("ui.brush.keys.holes"), handler: () => brush.fillHoles() },
     { match: (event) => isEnter(event) && !event.shiftKey && brush.active() && onImage(s, event.target), label: "Enter", description: () => t("ui.brush.keys.pen"), handler: () => brush.penToggle() },
-    { match: (event) => event.code in ARROWS && !event.ctrlKey && brush.active() && onImage(s, event.target), label: "← ↑ → ↓", description: () => t("ui.brush.keys.move"), handler: (event) => movePen(s, event) },
+    { ...keyMatch("box.move", (event) => !event.ctrlKey && brush.active() && onImage(s, event.target)), description: () => t("ui.brush.keys.move"), handler: (event) => movePen(s, event) },
   ];
 }
 
@@ -235,10 +233,10 @@ export function brushKeys(s) {
  */
 export function fixKeys(s) {
   return [
-    { match: (event) => fixing(s) && event.code === "KeyR" && !event.shiftKey, label: "R", description: () => t("ui.maskreview.keys.fix_brush"), handler: () => s.review.brush().setTool("brush") },
-    { match: (event) => fixing(s) && event.code === "KeyE" && event.shiftKey, label: "Shift + E", description: () => t("ui.maskreview.keys.fix_eraser"), handler: () => s.review.brush().setTool("eraser") },
-    { match: (event) => fixing(s) && BRACKETS.has(event.key), label: "[ / ]", description: () => t("ui.maskreview.keys.fix_size"), handler: (event) => s.review.brush().resize(event.key === "]" || event.key === "}", event.shiftKey) },
-    { match: (event) => fixing(s) && event.code === "KeyZ" && !event.shiftKey && s.review.brush().touched(), mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.maskreview.keys.fix_undo"), handler: () => s.review.brush().undoStroke() },
+    { ...keyMatch("box.brush", () => fixing(s)), description: () => t("ui.maskreview.keys.fix_brush"), handler: () => s.review.brush().setTool("brush") },
+    { ...keyMatch("box.fix_eraser", () => fixing(s)), description: () => t("ui.maskreview.keys.fix_eraser"), handler: () => s.review.brush().setTool("eraser") },
+    { ...keyMatch("box.brush_size", () => fixing(s)), description: () => t("ui.maskreview.keys.fix_size"), handler: (event) => s.review.brush().resize(event.key === "]" || event.key === "}", event.shiftKey) },
+    { ...keyMatch("box.undo_stroke", () => fixing(s) && s.review.brush().touched()), description: () => t("ui.maskreview.keys.fix_undo"), handler: () => s.review.brush().undoStroke() },
   ];
 }
 
@@ -250,9 +248,9 @@ export function fixKeys(s) {
  */
 export function polygonKeys(s) {
   return [
-    { codes: ["KeyP"], label: "P", description: () => t("ui.shapes.keys.polygon"), handler: () => setTool(s, "polygon") },
-    { codes: ["KeyM"], label: "M", description: () => t("ui.shapes.keys.mode"), handler: () => toggleMode(s) },
-    { match: (event) => (event.code === "Comma" || event.code === "Period") && !event.shiftKey, label: ", / .", description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
+    { ...pageKey("box.polygon"), description: () => t("ui.shapes.keys.polygon"), handler: () => setTool(s, "polygon") },
+    { ...pageKey("box.mode"), description: () => t("ui.shapes.keys.mode"), handler: () => toggleMode(s) },
+    { ...pageKey("box.points"), description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
   ];
 }
 
@@ -284,43 +282,43 @@ export function registerKeys(s) {
     [
       ...(s.shaped ? fixKeys(s) : []),
       ...(s.shaped ? [...segmentKeys(s), ...brushKeys(s), ...drawingKeys(s)] : []),
-      { match: (event) => s.review.acceptable() > 0 && event.shiftKey && event.code === "KeyA", label: "Shift + A", description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
-      { codes: ["BracketLeft"], label: "[", description: () => s.say("ui.boxes.keys.threshold"), handler: () => s.threshold.step(-1) },
-      { codes: ["BracketRight"], label: "]", description: () => s.say("ui.boxes.keys.threshold_more"), handler: () => s.threshold.step(1) },
-      { match: (event) => s.review.active() && !event.shiftKey && (event.code === "KeyA" || (isEnter(event) && enter(s) === "accept")), label: "A / Enter", description: () => s.say("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(s, false) },
-      { match: (event) => s.review.active() && event.code === "KeyE", label: "E", description: () => s.say("ui.boxes.keys.review_correct"), handler: () => s.review.setEditing(!s.review.editing()) },
-      { match: (event) => s.review.active() && event.code === "KeyX", label: "X", description: () => s.say("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(s, true) },
-      { codes: ["KeyV"], label: "V", description: () => s.say("ui.boxes.keys.select"), handler: () => setTool(s, "select") },
-      ...(s.shaped ? polygonKeys(s) : [{ codes: ["KeyB"], label: "B", description: () => s.say("ui.boxes.keys.box"), handler: () => setTool(s, "box") }]),
+      { ...keyMatch("box.accept_all", () => s.review.acceptable() > 0), description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
+      { ...pageKey("box.threshold_less"), description: () => s.say("ui.boxes.keys.threshold"), handler: () => s.threshold.step(-1) },
+      { ...pageKey("box.threshold_more"), description: () => s.say("ui.boxes.keys.threshold_more"), handler: () => s.threshold.step(1) },
+      { match: (event) => s.review.active() && (keyIs("label.accept", event) || (isEnter(event) && !event.shiftKey && enter(s) === "accept")), label: "A / Enter", description: () => s.say("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(s, false) },
+      { ...keyMatch("box.correct", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_correct"), handler: () => s.review.setEditing(!s.review.editing()) },
+      { ...keyMatch("box.reject", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(s, true) },
+      { ...pageKey("box.select"), description: () => s.say("ui.boxes.keys.select"), handler: () => setTool(s, "select") },
+      ...(s.shaped ? polygonKeys(s) : [{ ...pageKey("box.box"), description: () => s.say("ui.boxes.keys.box"), handler: () => setTool(s, "box") }]),
       // the behaviour of H (tap to hide or show every shape, hold to peek) is in the key listeners below; this row only lists it
-      { codes: ["KeyH"], label: "H", description: () => s.say("ui.boxes.keys.hide_all"), handler: listedOnly },
-      { match: (event) => DIGIT.test(event.code) && !event.shiftKey, label: "1–9", description: () => s.say("ui.boxes.keys.class"), handler: (event) => pickClassKey(s, event) },
-      { match: (event) => event.key === "/" && !event.shiftKey, label: "/", description: () => t("ui.label.keys.search"), handler: () => s.picker.focusSearch() },
+      { ...pageKey("box.hide"), description: () => s.say("ui.boxes.keys.hide_all"), handler: listedOnly },
+      { ...pageKey("box.class"), description: () => s.say("ui.boxes.keys.class"), handler: (event) => pickClassKey(s, event) },
+      { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => s.picker.focusSearch() },
       { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: "Enter", description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
-      { match: (event) => event.code in ARROWS && !event.ctrlKey && (s.editor.selected() !== null || s.review.editing()), label: "← ↑ → ↓", description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
-      { match: (event) => !s.shaped && event.code in ARROWS && (s.editor.selected() !== null || s.review.editing()), mod: true, label: "Ctrl / ⌘ + ← ↑ → ↓", description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) },
-      { codes: ["ArrowLeft"], label: "←", description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
-      { codes: ["ArrowRight"], label: "→", description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
-      { codes: ["Home"], label: "Home", description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
-      { codes: ["End"], label: "End", description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
+      { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
+      { ...keyMatch("box.resize", () => !s.shaped && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) },
+      { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
+      { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
+      { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
+      { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
       { match: (event) => event.code === "Tab" && onImage(s, event.target), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
-      { codes: ["Delete", "Backspace"], label: "Delete", description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
-      { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
-      { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
+      { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
+      { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
+      { ...pageKey("box.redo"), match: (event) => keyIs("box.redo", event) || keyIs("box.redo_y", event), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
       { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
-      { match: (event) => event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C", description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
+      { ...keyMatch("label.confirm", () => isChecking(s)), description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
       copyKey(s),
       copyPickKey(s),
       flagKey(s),
-      ...FLAG_NAMES.map((name, place) => flagToggle(s, name, place)),
-      { codes: ["KeyO"], label: "O", description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
-      { match: (event) => event.code === "KeyN" && event.shiftKey && s.reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
-      { codes: ["KeyN"], label: "N", description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
+      ...FLAG_NAMES.map((name) => flagToggle(s, name)),
+      { ...pageKey("box.fill"), description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
+      { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
+      { ...pageKey("box.not_here"), description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
       { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
-      { codes: ["KeyT"], label: "T", description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
-      { match: (event) => event.key === "+" || event.key === "=", label: "+", description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
-      { match: (event) => event.key === "-" || event.key === "_", label: "−", description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
-      { codes: ["Digit0", "Numpad0", "KeyF"], label: "0 / F", description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
+      { ...pageKey("box.type"), description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
+      { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
+      { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
+      { ...pageKey("box.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
     ],
     s.signal,
   );
@@ -341,13 +339,11 @@ function toggleFlag(s, name) {
 /**
  * Shift + 1, 2 and 3 set or clear Occluded, Truncated and Difficult on the selected box or polygon.
  * @param {Object} s - the state of the screen (`createState`).
- * @param {string} name - the flag (`FLAG_NAMES`).
- * @param {number} place - its place in `FLAG_NAMES`, from 0.
+ * @param {string} name - the flag (`FLAG_NAMES`; its keys are `box.flag_<name>` in the key catalog).
  * @returns {Object} the shortcut.
  */
-function flagToggle(s, name, place) {
-  const code = `Digit${place + 1}`;
-  return { codes: [code], shift: true, label: `Shift + ${place + 1}`, description: () => s.say(`ui.boxes.keys.flag_${name}`), handler: () => toggleFlag(s, name) };
+function flagToggle(s, name) {
+  return { ...pageKey(`box.flag_${name}`), description: () => s.say(`ui.boxes.keys.flag_${name}`), handler: () => toggleFlag(s, name) };
 }
 
 /**
@@ -365,9 +361,9 @@ export function keydownHeld(s, event) {
       s.toolBeforeSpace = s.editor.tool();
       setTool(s, "pan");
     }
-  } else if (event.code === "KeyE" && !s.shaped && !event.repeat && !s.review.active() && !s.errorLayer.button.hidden) {
+  } else if (keyIs("box.errors", event) && !s.shaped && !event.repeat && !s.review.active() && !s.errorLayer.button.hidden) {
     s.errorLayer.toggle();
-  } else if (event.code === "KeyH" && !event.repeat) {
+  } else if (keyIs("box.hide", event) && !event.repeat) {
     s.hideKey = { was: s.shapes.allHidden(), at: Date.now() };
     s.shapes.setAllHidden(!s.hideKey.was);
   }
@@ -382,7 +378,7 @@ export function keyupHeld(s, event) {
   if (event.code === "Space" && s.toolBeforeSpace !== null) {
     setTool(s, s.toolBeforeSpace);
     s.toolBeforeSpace = null;
-  } else if (event.code === "KeyH" && s.hideKey !== null) {
+  } else if (keyIs("box.hide", event) && s.hideKey !== null) {
     if (Date.now() - s.hideKey.at > HOLD_MS) {
       s.shapes.setAllHidden(s.hideKey.was);
     }
