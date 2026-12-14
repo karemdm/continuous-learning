@@ -1,0 +1,65 @@
+import json
+
+from continuous_learning.data.archive.scrub import Scrubber, is_path, last_part, user_names
+
+
+def test_a_whole_path_keeps_only_its_last_part():
+    scrubber = Scrubber(users=())
+    assert scrubber.text(r"C:\Users\ana\Pictures\1.png") == "1.png"
+    assert scrubber.text("C:/Users/ana/Pictures/1.png") == "1.png"
+    assert scrubber.text("/home/ana/pictures/2.jpg") == "2.jpg"
+    assert scrubber.text(r"\\server\share\3.png") == "3.png"
+    assert scrubber.text("~/pictures/4.png") == "4.png"
+
+
+def test_a_path_inside_a_text_keeps_only_its_last_part():
+    scrubber = Scrubber(users=())
+    text = scrubber.text(r"cannot read C:\Users\ana\data\x.png now; /home/ana/y.png too")
+    assert text == "cannot read x.png now; y.png too"
+
+
+def test_names_urls_and_plain_words_stay():
+    scrubber = Scrubber(users=())
+    for value in ("1.png", "Rose", "https://huggingface.co/org/repo/resolve/x.bin", "a/b", "2026-12-14", ""):
+        assert scrubber.text(value) == value
+
+
+def test_groups_become_neutral_names_kept_apart_and_stable():
+    scrubber = Scrubber(users=())
+    first = scrubber.text(r"C:\Users\ana\photos\good", key="group")
+    second = scrubber.text("/home/ana/photos/bad", key="group")
+    assert (first, second) == ("folder-1", "folder-2")
+    assert scrubber.text(r"C:\Users\ana\photos\good", key="group") == "folder-1"
+    assert scrubber.text("near:0123456789abcdef", key="group") == "near:0123456789abcdef"
+
+
+def test_the_user_name_is_replaced_in_any_case():
+    scrubber = Scrubber(users=("Ana-Test",))
+    assert scrubber.text("made by ana-test on ANA-TEST's machine") == "made by user on user's machine"
+
+
+def test_values_inside_objects_lists_and_keys_are_cleaned():
+    scrubber = Scrubber(users=())
+    data = {
+        "images": {"abc": {"source": "/home/ana/a/1.png", "group": "/home/ana/a", "n": 3}},
+        "x": [None, True],
+    }
+    assert scrubber.object(data) == {
+        "images": {"abc": {"source": "1.png", "group": "folder-1", "n": 3}},
+        "x": [None, True],
+    }
+
+
+def test_json_and_json_lines_bytes_are_rewritten_clean():
+    scrubber = Scrubber(users=())
+    raw = json.dumps({"source": "/home/ana/a/1.png", "name": "Ação"}).encode()
+    assert json.loads(scrubber.json_bytes(raw)) == {"source": "1.png", "name": "Ação"}
+    lines = b'{"p": "/tmp/x/y.png"}\n\n{"p": 2}\n'
+    assert scrubber.jsonl_bytes(lines) == b'{"p": "y.png"}\n{"p": 2}\n'
+
+
+def test_helpers():
+    assert last_part("C:\\a\\b\\") == "b"
+    assert last_part("/") == ""
+    assert is_path("D:\\x") and not is_path("x\\y")
+    assert all(len(name) >= 3 for name in user_names())

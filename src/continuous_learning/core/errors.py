@@ -312,6 +312,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "export_folder_not_writable",
         "export_parent_not_found",
         "nothing_to_export",
+        "archive_exists",
         "tag_name_empty",
         "tag_name_too_long",
         "tag_name_separator",
