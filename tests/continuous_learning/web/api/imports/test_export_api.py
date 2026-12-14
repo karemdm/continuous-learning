@@ -314,3 +314,38 @@ def test_the_split_preview_refuses_wrong_shares_and_unknown_fields(client, pid):
     assert refused.json()["params"] == {"train": 50, "val": 30, "test": 30}
     assert preview(client, pid, shares=[1]).status_code == 422
     assert preview(client, "nope").status_code == 404
+
+
+def training(client, pid, folder, **body):
+    return client.post(f"/api/projects/{pid}/export/training-set", json={"folder": str(folder), **body})
+
+
+def test_the_training_set_export_writes_the_parts_and_the_manifest(client, pid, tmp_path):
+    out = tmp_path / "set"
+    response = training(client, pid, out, seed=3, train=60, val=20, test=20)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["kind"] == "export_dataset" and job["params"]["layout"] == "training_set"
+    assert job["params"]["seed"] == 3 and job["params"]["shares"] == "60/20/20"
+    done = wait_for(client, job["id"])
+    assert done["state"] == "done" and done["result"]["counts"]["images"] == 5
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["split"]["shares"] == {"train": 60, "val": 20, "test": 20}
+    counted = preview(client, pid, seed=3, train=60, val=20, test=20).json()["parts"]
+    assert {part: entry["images"] for part, entry in manifest["parts"].items()} == {
+        part: entry["images"] for part, entry in counted.items()
+    }
+
+
+def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_boxes(
+    client, pid, boxes_pid, tmp_path
+):
+    response = training(client, pid, tmp_path / "bad", train=50, val=10, test=10)
+    assert response.status_code == 422 and response.json()["code"] == "split_shares"
+    taken = tmp_path / "taken"
+    taken.mkdir()
+    (taken / "mine.txt").write_text("keep", encoding="utf-8")
+    assert training(client, pid, taken).json()["code"] == "export_folder_not_empty"
+    refused = training(client, boxes_pid, tmp_path / "boxes", type="detection")
+    assert refused.status_code == 422 and refused.json()["code"] == "type_not_available"
+    assert not (tmp_path / "boxes").exists()

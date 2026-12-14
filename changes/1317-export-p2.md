@@ -1,0 +1,1 @@
+- Data export: a classification training set written as train, val and test class folders with a manifest.json (seed, classes, counts, app version and a sha256 of each part's file list); the same seed and labels give the same files.
