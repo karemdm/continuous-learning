@@ -56,6 +56,7 @@ function labeledText(project) {
  * @param {Function} actions.describe - open the dialog to edit the description.
  * @param {Function} actions.changeType - open the dialog to change an annotation type.
  * @param {Function} actions.exportArchive - open the dialog to export the whole project into one file.
+ * @param {Function} actions.saveTemplate - open the dialog to save its classes and settings as a template.
  * @param {Function} actions.remove - open the confirmation to delete it.
  * @returns {HTMLElement} the menu.
  */
@@ -67,6 +68,7 @@ function projectMenu(project, actions) {
       { label: t("ui.project.menu.rename"), icon: "edit", onSelect: () => actions.rename(project) },
       { label: t("ui.project.menu.describe"), icon: "tasks", onSelect: () => actions.describe(project) },
       { label: t("ui.project.menu.change_type"), icon: "sliders", onSelect: () => actions.changeType(project) },
+      { label: t("ui.project.menu.save_template"), icon: "layers", onSelect: () => actions.saveTemplate(project) },
       { label: t("ui.project.menu.export_archive"), icon: "download", onSelect: () => actions.exportArchive(project) },
       { label: t("ui.project.menu.delete"), icon: "trash", danger: true, onSelect: () => actions.remove(project) },
     ],

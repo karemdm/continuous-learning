@@ -194,3 +194,17 @@ class ClassReserved(AppError):
 
     def __init__(self, name: str) -> None:
         super().__init__("class_reserved", {"name": name})
+
+
+class TemplateNotFound(AppError):
+    """There is no saved template with the id."""
+
+    def __init__(self, template_id: str) -> None:
+        super().__init__("template_not_found", {"template": template_id})
+
+
+class TemplateNameTaken(AppError):
+    """Another saved template already has the name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("template_name_taken", {"name": name})

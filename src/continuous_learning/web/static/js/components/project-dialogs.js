@@ -17,6 +17,7 @@ import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
 import { busyText, impactList, readImpact } from "./delete-impact.js";
+import { startFromField } from "./template-start.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
  *  cannot be read; the server's catalogue says which ones can be chosen). */
@@ -32,7 +33,7 @@ const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", "anomaly"];
  * @returns {{row: HTMLElement, input: HTMLElement, error: HTMLElement}} the row to add, the control and the
  *   element that receives the error text.
  */
-function makeField({ id, label, value, multiline = false }) {
+export function makeField({ id, label, value, multiline = false }) {
   const error = el("p", { id: `${id}-error`, class: "field-error", role: "alert" });
   const props = { id, class: "input", "aria-describedby": error.id, autocomplete: "off" };
   const input = multiline
@@ -52,7 +53,7 @@ function makeField({ id, label, value, multiline = false }) {
  * @param {Function} form.submit - returns the main button of the dialog (it exists once the dialog is open).
  * @returns {() => boolean} the check; it returns true when both fields can be sent.
  */
-function watchFields({ name, description, submit }) {
+export function watchFields({ name, description, submit }) {
   const rules = [[name, nameProblem]];
   if (description) {
     rules.push([description, descriptionProblem]);
@@ -85,7 +86,7 @@ function watchFields({ name, description, submit }) {
  * @param {{input: HTMLElement, error: HTMLElement}} field - the field.
  * @param {string} message - the translated text; empty clears the error.
  */
-function setFieldError(field, message) {
+export function setFieldError(field, message) {
   field.error.textContent = message;
   if (message) {
     field.input.setAttribute("aria-invalid", "true");
@@ -99,7 +100,7 @@ function setFieldError(field, message) {
  * @param {HTMLElement} body - the body of the dialog.
  * @param {Function} [ready] - false keeps the dialog as it is (it moved the focus to what is missing).
  */
-function submitOnEnter(body, ready = () => true) {
+export function submitOnEnter(body, ready = () => true) {
   body.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "button") {
       event.preventDefault();
@@ -133,7 +134,7 @@ function typeChosen(body, general) {
  * @param {{input: HTMLElement, error: HTMLElement}} [places.description] - the description field.
  * @param {HTMLElement} places.general - the line for errors that belong to no field.
  */
-function placeError(error, { name, description, general }) {
+export function placeError(error, { name, description, general }) {
   const text = errorText(error);
   const lengths = { name: name.input.value.trim().length, description: description?.input.value.trim().length };
   if (error.code === "name_empty" || error.code === "name_taken") {
@@ -204,9 +205,14 @@ export async function newProjectDialog(onCreated) {
   const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
   const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
   const general = el("p", { class: "field-error", role: "alert" });
+  const cards = typeCards(catalogue);
+  const start = await startFromField((chosen) => {
+    cards.hidden = chosen;  // a template or another project brings its own types
+    general.textContent = "";
+  });
 
-  const body = el("div", { class: "form" }, name.row, description.row, typeCards(catalogue), general);
-  submitOnEnter(body, () => typeChosen(body, general));  // Enter with no type goes to the types, it creates nothing
+  const body = el("div", { class: "form" }, name.row, description.row, ...(start ? [start.row] : []), cards, general);
+  submitOnEnter(body, () => cards.hidden || typeChosen(body, general));  // Enter with no type goes to the types, it creates nothing
   // choosing a type answers the "choose at least one type" error
   body.addEventListener("change", (event) => {
     if (event.target.name === "np-type") {
@@ -226,15 +232,15 @@ export async function newProjectDialog(onCreated) {
     if (!check()) {
       return false;
     }
-    if (!typeChosen(body, general)) {
+    if (!cards.hidden && !typeChosen(body, general)) {
       return false;
     }
-    const types = [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
+    const types = cards.hidden ? undefined : [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
     try {
       const project = await api("/api/projects", {
         method: "POST",
         quiet: true,
-        body: { name: name.input.value, description: description.input.value, types },
+        body: { name: name.input.value, description: description.input.value, ...(types ? { types } : start.source()) },
       });
       window.setTimeout(() => onCreated(project), 0);
       return undefined;

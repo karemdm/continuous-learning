@@ -1564,12 +1564,12 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
     # issue #1367: Enter in the name created a classification project without the type ever being chosen
     dialogs = read_static("js", "components", "project-dialogs.js")
     assert "checked: first" not in dialogs
-    assert "submitOnEnter(body, () => typeChosen(body, general));" in dialogs
+    assert "submitOnEnter(body, () => cards.hidden || typeChosen(body, general));" in dialogs
     chosen = dialogs[dialogs.index("function typeChosen(") : dialogs.index("function placeError(")]
     assert 'general.textContent = codeText("type_required");' in chosen
     assert "body.querySelector('input[name=\"np-type\"]:not(:disabled)')?.focus();" in chosen
     create = dialogs[dialogs.index("async function create()") : dialogs.index("const dialog = openDialog(")]
-    assert "if (!typeChosen(body, general)) {" in create
+    assert "if (!cards.hidden && !typeChosen(body, general)) {" in create
 
 
 @needs_node

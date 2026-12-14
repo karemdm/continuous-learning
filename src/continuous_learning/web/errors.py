@@ -26,6 +26,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "origin_not_allowed": HTTPStatus.FORBIDDEN,
     "not_found": HTTPStatus.NOT_FOUND,
     "project_not_found": HTTPStatus.NOT_FOUND,
+    "template_not_found": HTTPStatus.NOT_FOUND,
+    "template_name_taken": HTTPStatus.CONFLICT,
     "class_not_found": HTTPStatus.NOT_FOUND,
     "type_not_found": HTTPStatus.NOT_FOUND,
     "image_not_found": HTTPStatus.NOT_FOUND,

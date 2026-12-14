@@ -9,13 +9,21 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
 from continuous_learning.ml.core import purge
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
-from continuous_learning.web.api.deps import ClassesDep, FamiliesDep, ImagesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.deps import (
+    ClassesDep,
+    FamiliesDep,
+    ImagesDep,
+    ProjectsDep,
+    SchedulerDep,
+    TemplatesDep,
+)
+from continuous_learning.web.api.projects.template_support import create_from, source_of
 from continuous_learning.web.errors import request_language
 
 router = APIRouter(prefix="/api")
@@ -72,11 +80,31 @@ class ProjectListOut(BaseModel):
 
 
 class ProjectCreate(Strict):
-    """Body of ``POST /api/projects``: ``types`` lists the annotation types (none: classification)."""
+    """Body of ``POST /api/projects``: ``types`` lists the annotation types (none: classification).
+
+    ``template`` (a saved template id) or ``classes_from`` (a project id) start the project with their types
+    and classes instead; ``template`` also brings the type settings.
+    """
 
     name: str
     description: str = ""
     types: list[str] | None = None
+    template: str | None = None
+    classes_from: str | None = None
+
+    @model_validator(mode="after")
+    def one_source(self) -> "ProjectCreate":
+        """Refuse a body that names a template and another project at once, or a template with ``types``.
+
+        Returns:
+            The body.
+
+        Raises:
+            ValueError: if more than one way to choose the types and the classes is given.
+        """
+        if sum(item is not None for item in (self.template, self.classes_from, self.types)) > 1:
+            raise ValueError("types, template and classes_from exclude one another")
+        return self
 
     def chosen_types(self) -> list[str]:
         """Give the annotation types asked for.
@@ -187,17 +215,23 @@ def defect_name_for(request: Request) -> str:
 
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
-def create_project(body: ProjectCreate, projects: ProjectsDep, request: Request) -> ProjectOut:
-    """Create a project.
+def create_project(
+    body: ProjectCreate, projects: ProjectsDep, templates: TemplatesDep, request: Request
+) -> ProjectOut:
+    """Create a project, empty or from a template or the classes of another project.
 
     Args:
-        body: name, description and the annotation types.
+        body: name, description and the annotation types (or the template or the project to start from).
         projects: the project store.
+        templates: the template store.
         request: the request (its language names the first defect class of an anomaly type).
 
     Returns:
-        The new project.
+        The new project; 404 ``template_not_found`` or ``project_not_found`` for a source that is gone.
     """
+    source = source_of(templates, projects, body.template, body.classes_from)
+    if source is not None:
+        return project_out(create_from(projects, source, body.name, body.description))
     created = projects.create(
         body.name, body.description, types=body.chosen_types(), defect_name=defect_name_for(request)
     )

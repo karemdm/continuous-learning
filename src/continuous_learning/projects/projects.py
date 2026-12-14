@@ -54,6 +54,7 @@ from continuous_learning.projects.project_models import (
     TRASH_FOLDER,
     DamagedProject,
     Project,
+    ProjectClass,
     ProjectListing,
     clean_description,
     clean_name,
@@ -111,6 +112,8 @@ class Projects:
         *,
         types: Sequence[str] | None = None,
         defect_name: str = DEFECT_NAME,
+        classes: tuple[ProjectClass, ...] | None = None,
+        next_class: int = 1,
     ) -> Project:
         """Create a project.
 
@@ -120,6 +123,8 @@ class Projects:
             annotation_type: the one type of the project, used when ``types`` is None.
             types: the annotation types of the project, in display order; only ``AVAILABLE_TYPES``.
             defect_name: the name of the first defect class of an anomaly type.
+            classes: the classes it starts with, from a template (none: only what the types start with).
+            next_class: the number of the next class id when ``classes`` is given.
 
         Returns:
             The new project.
@@ -139,8 +144,11 @@ class Projects:
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
             stamp = utc_now()
             project = Project(project_id, clean, text, chosen, stamp, stamp)
-            for each in chosen:
-                project = seeded(project, each, defect_name)
+            if classes is None:
+                for each in chosen:
+                    project = seeded(project, each, defect_name)
+            else:
+                project = replace(project, classes=classes, next_class=next_class)
             self._write(project)
         return project
 

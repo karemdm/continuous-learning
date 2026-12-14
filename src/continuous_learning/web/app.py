@@ -42,6 +42,7 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
+from continuous_learning.projects.templates import Templates
 from continuous_learning.web import errors, pages
 from continuous_learning.web.api.curation import (
     curation_api,
@@ -86,7 +87,13 @@ from continuous_learning.web.api.models import (
     segment_measure_api,
     unknown_api,
 )
-from continuous_learning.web.api.projects import archive_api, projects_api, tasks_api, types_api
+from continuous_learning.web.api.projects import (
+    archive_api,
+    projects_api,
+    tasks_api,
+    templates_api,
+    types_api,
+)
 from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api
 from continuous_learning.web.guard import LocalOnly
 
@@ -181,6 +188,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         projects = Projects(workspace)
         app.state.workspace = workspace
         app.state.projects = projects
+        app.state.templates = Templates(workspace)
         images = Images(projects)
         images.clear_uploads()  # spooled files of jobs that a stopped run left behind
         app.state.images = images
@@ -265,6 +273,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     errors.install(app)
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
+    app.include_router(templates_api.router)
     app.include_router(images_api.router)
     app.include_router(images_import_api.router)
     app.include_router(images_trash_api.router)
