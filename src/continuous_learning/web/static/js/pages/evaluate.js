@@ -107,13 +107,13 @@ function drawNext(project, card, current, cards) {
   const target = {
     reserve: ["ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
-    label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.evaluate.next.open_label"],
+    label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
     compare: ["ui.evaluate.next.compare", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
   }[step];
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.next.title") }), el("p", { text: t(target[0], { model: card.number }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }

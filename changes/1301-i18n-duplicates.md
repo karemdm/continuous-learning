@@ -1,0 +1,1 @@
+- The retry button, the four verdict sentences, "Open Label" and "Next step" each have one text key instead of several copies, and the compare panel and the model picker share one verdict map (part of #1301).

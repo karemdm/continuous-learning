@@ -3388,7 +3388,7 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
         assert "if (isTypeSoon(error))" in source and 'drawTypeSoon(shown.id, "' in source
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert {"ui.type_soon.text", "ui.type_soon.label", "ui.type_soon.data"} <= set(texts)
+        assert {"ui.type_soon.text", "ui.next.open_label", "ui.type_soon.data"} <= set(texts)
         assert {"ui.type_soon.title.models", "ui.type_soon.title.evaluate"} <= set(texts)
         said = " ".join(value for key, value in texts.items() if key.startswith("ui.type_soon.")).lower()
         assert not {"future", "release", "versão", "futura", "yet", "ainda", "boxes", "caixas"} & set(
@@ -3455,7 +3455,7 @@ def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_fa
     assert "primary: true" in train and "compact: true" in train
     assert train.index("s.memoryHost, s.boxAuto.element, el(") < train.index("s.start, s.learn.button")
     assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
-    assert "ui.learn.failure.again" in panel and "ui.learn.failure.details" in panel
+    assert "ui.retry" in panel and "ui.learn.failure.details" in panel
     assert "notice notice-danger" in panel
 
 

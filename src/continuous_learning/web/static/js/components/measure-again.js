@@ -49,10 +49,10 @@ export async function measureAgain({ base, number, host, signal }) {
       host.replaceChildren();
       return true;
     }
-    const retry = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.errors.retry"), onclick: () => measureAgain({ base, number, host, signal }) });
+    const retry = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: () => measureAgain({ base, number, host, signal }) });
     host.replaceChildren(drawCard(ended.state === "failed" ? t("ui.evaluate.box.measure_failed") : t("ui.evaluate.box.measure_cancelled"), [retry]));
   } catch (error) {
-    const retry = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.errors.retry"), onclick: () => measureAgain({ base, number, host, signal }) });
+    const retry = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: () => measureAgain({ base, number, host, signal }) });
     host.replaceChildren(drawCard(errorText(error), [retry]));
   }
   return false;

@@ -22,13 +22,8 @@ import { createCompareGroups, hideCompareGroups, showCompareGroups } from "./com
 import { reserveLink } from "./reserve-link.js";
 import { versionName } from "./version-card.js";
 import { tile } from "./run-detail.js";
+import { VERDICT_TEXT } from "./verdict-text.js";
 
-const VERDICT_TEXT = {
-  better: "ui.models.compare.verdict.better",
-  no_clear_difference: "ui.models.compare.verdict.no_clear_difference",
-  worse: "ui.models.compare.verdict.worse",
-  not_enough_data: "ui.models.compare.verdict.not_enough_data",
-};
 const VERDICT_HELP = {
   better: "ui.models.compare.help.better",
   no_clear_difference: "ui.models.compare.help.no_clear_difference",
@@ -459,7 +454,7 @@ function retry(s) {
 function showFailure(s, error) {
   const reason = error instanceof ApiError ? errorText(error) : String(error);
   const final = error instanceof ApiError && error.code === "models_not_comparable";
-  const again = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => retry(s) });
+  const again = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => retry(s) });
   const fix = final && error.params?.reason === "no_common_reference" ? reserveLink() : null;  // images kept to measure fix it
   s.result.replaceChildren(el("div", { class: "compare-failed", role: "alert" }, el("p", { class: "pick-reason" }, final ? reason : `${t("ui.models.compare.failed")} ${reason}`, fix ? " " : null, fix), final ? null : again));
 }
@@ -470,7 +465,7 @@ function showFailure(s, error) {
  */
 function showCancelled(s) {
   s.asked = "";
-  s.result.replaceChildren(el("div", { class: "compare-failed", role: "status" }, el("p", { class: "muted", text: t("ui.models.compare.cancelled") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.models.compare.retry"), onclick: () => change(s) })));
+  s.result.replaceChildren(el("div", { class: "compare-failed", role: "status" }, el("p", { class: "muted", text: t("ui.models.compare.cancelled") }), el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => change(s) })));
 }
 
 /**

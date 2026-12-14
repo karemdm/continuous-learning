@@ -40,8 +40,8 @@ export function showLabelError(root, message, projectId, scoped) {
   if (scoped) {
     const link = root.querySelector("#label-error-link");
     link.href = projectHref(projectId, "label");
-    link.dataset.i18n = "ui.soon.go_label";
-    link.textContent = t("ui.soon.go_label");
+    link.dataset.i18n = "ui.next.open_label";
+    link.textContent = t("ui.next.open_label");
   }
 }
 
