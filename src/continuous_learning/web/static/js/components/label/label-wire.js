@@ -10,7 +10,7 @@ import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, reject, takeLabel, undo } from "./label-answer.js";
-import { confirmCheck, isChecking, paintCheck, paintWhich } from "./label-check.js";
+import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
 import { AUTO_KEY, DIGIT } from "./label-config.js";
 import { isAcceptKey, isLetter } from "./label-helpers.js";
 import { openSearch, setQueueOpen } from "./label-nav.js";

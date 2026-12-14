@@ -9,7 +9,7 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
-import { checkChanged, confirmCheck, isChecking } from "./label-check.js";
+import { checkChanged, confirmCheck, isChecking } from "../label-check.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";

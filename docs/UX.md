@@ -721,7 +721,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
-- **Flags and checks** (built in Data, Label and Overview; the check pass is built for classes): a **flag** (pt **Marcar para revisar**,
+- **Flags and checks** (built in Data, Label, Overview and Evaluate): a **flag** (pt **Marcar para revisar**,
   shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line note
   (200 characters at most); **Checked** (pt **Conferida**) says a second look confirmed the label of the type worked
   on, and a change to that label clears it. Neither ever changes what a model learns or how it is measured. In Data a
@@ -740,7 +740,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   when the label is checked. **Shift + M** shows the Info tab and puts the focus in the note box (Enter flags), or on
   Unflag when the image is flagged; plain M keeps its meaning (where the defect is, the polygon mode) and the letters
   still start the class search. At 375 px every control of the flag (dialog, viewer, Info tab) is 44 px tall.
-  **Check labels** (pt **Conferir rótulos**; classes; boxes, masks and anomaly follow) is a button at the end of
+  **Check labels** (pt **Conferir rótulos**; classes, anomaly, boxes and masks, one shared module) is a button at the end of
   the row of the review segments, with the count of labels not checked yet ("Check labels (80)"). Pressed, it walks
   the labeled images whose label is not checked (`state=labeled&checked=false`, the segments let go) and a bar above
   the work area shows the choice of images (**All labeled images**, **Flagged images**, or **Class: Rose**; "The
@@ -756,10 +756,18 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   Label screen nor the app (Ctrl + C stays copy), Shift + M is the Flag key, the digits stay the classes. At 375 px
   the title goes (the pressed button names the bar), the choice takes the row, Confirm, Flag and the close button
   (Stop checking, named) share one row and every control is 44 px; the keys and their line are hidden.
+  On boxes and masks the same bar stands above the work area: a box or a mask that is wrong is fixed first, then
+  **C** (or Confirm) checks the image once its last edit is written, so the check is never taken off by a save that
+  was still waiting; the line says "Fix the boxes if they are wrong, then C confirms them" ("the shapes" on masks). An
+  image counts as labeled with a box or when it is marked complete. A change to the label of a checked image (a box
+  moved, added or removed, an answer to a suggestion, an undo) clears Checked in the Info tab at once. C is free on
+  the box screen too (the tools keep their letters). Anomaly uses the bar of classes (the digit of Normal or Defect
+  changes the label and checks it).
   Overview adds two rows to the card "Labels" while they are not zero, **Not checked yet** with "Show not checked"
-  (Data: Labeled with the chip Not checked) and **Flagged** with "Show flagged" (Data: the chip Flagged). Evaluate
+  (Data: Labeled with the chip Not checked) and **Check labels** (Label opened in the check pass on every labeled
+  image; at 375 px both links go under the name, 44 px each), and **Flagged** with "Show flagged" (Data: the chip Flagged). Evaluate
   says above the measure "3 images kept to measure are flagged. A flag does not change the measure." with "Show
-  flagged images".
+  flagged images". On a boxes or masks type the card shows only these two rows (it has no review segments).
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
   each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a

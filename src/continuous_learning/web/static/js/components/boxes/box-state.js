@@ -137,5 +137,6 @@ export function createState({ root, project, signal, scope, restart }) {
     moreMenu: null,
     completeButton: null,
     scopeBar: null,
+    check: null,  // "Check labels" (`components/label-check.js`)
   };
 }

@@ -9,6 +9,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
+import { paintCheck } from "../label-check.js";
 import { paintGoto } from "../label-goto.js";
 import { createScopeStrip } from "../label-scope.js";
 import { saved } from "./box-marks.js";
@@ -117,6 +118,7 @@ export function paintNextReady(s, on) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function paintQueue(s) {
+  paintCheck(s);
   const { total, loading } = s.queue.state();
   const index = s.queue.index();
   // while the list is being read it is not empty yet: "Loading…" instead of "No image in this list"
@@ -151,6 +153,7 @@ export function paintZoom(s, zoom) {
 export function paintCurrent(s) {
   paintStrip(s);
   placeActions(s);
+  paintCheck(s);  // Confirm of "Check labels" waits while the image has no label
 }
 
 /**

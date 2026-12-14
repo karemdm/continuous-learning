@@ -41,7 +41,7 @@ import { clearOrphans } from "../review-orphans.js";
 import { askedFilter, reviewSegment, segmentFilter } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
-import { isChecking, paintWhich } from "./label-check.js";
+import { isChecking, paintWhich } from "../label-check.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
 import { readScope } from "./label-helpers.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";

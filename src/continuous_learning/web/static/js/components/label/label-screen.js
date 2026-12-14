@@ -18,6 +18,7 @@
  * @module components/label/label-screen
  */
 
+import { t } from "../../shell/i18n.js";
 import { askedImage } from "../review-scope.js";
 import { isAcceptKey, isLetter, readScope } from "./label-helpers.js";
 import {
@@ -33,9 +34,28 @@ import {
   loadTasks,
   restoreScope,
 } from "./label-init.js";
-import { buildCheck } from "./label-check.js";
+import { buildCheck } from "../label-check.js";
+import { showImage } from "./label-nav.js";
+import { showEmptyState } from "./label-paint.js";
+import { chooseReview, refreshSummary } from "./label-review.js";
 import { createState } from "./label-state.js";
 import { registerKeys, showScreen, wireButtons, wireEvents } from "./label-wire.js";
+
+/**
+ * What "Check labels" does on this screen (`components/label-check.js`): the label of an image is its class, and a
+ * check is said with the name of the class.
+ * @type {import("../label-check.js").CheckScreen}
+ */
+const CHECK_SCREEN = {
+  showImage,
+  showEmpty: showEmptyState,
+  chooseReview,
+  refreshSummary,
+  labeled: (s, image) => Boolean(image.label),
+  name: (s, image) => s.byId.get(image.label.class_id)?.name ?? image.label.class_id,
+  help: () => t("ui.check.open_help"),
+  hint: () => t("ui.check.hint"),
+};
 
 /**
  * Mount the Label screen.
@@ -63,7 +83,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   buildQueue(s);
   buildPanels(s);
   buildScopeBar(s);
-  buildCheck(s);
+  buildCheck(s, CHECK_SCREEN);
   wireButtons(s);
   registerKeys(s);
   wireEvents(s);

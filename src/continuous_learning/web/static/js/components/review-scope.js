@@ -7,6 +7,7 @@
 import { api } from "../shell/api.js";
 import { ALL, CHECKING, withClassIds } from "../shell/image-filter.js";
 import { writeSetting } from "../shell/store.js";
+import { checkFilter } from "./label-check.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /**
@@ -61,11 +62,15 @@ export function segmentFilter(s, segment, level = null, status = null) {
 /**
  * Give the filter a Label screen starts with when another page asked for it (`takeRequestedReview`).
  * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`).
- * @param {{segment: string|null, level: string|null}} asked - what was asked; a null segment is every image (the
- *   **Open in Label** of the image viewer of Data).
+ * @param {{segment: string|null, level: string|null, check?: string}} asked - what was asked; a null segment is
+ *   every image (the **Open in Label** of the image viewer of Data); `check` starts "Check labels" on that choice
+ *   of images (`all` or `flagged`, the link of Overview).
  * @returns {Object} the filter.
  */
 export function askedFilter(s, asked) {
+  if (asked.check) {
+    return checkFilter(asked.check, []);
+  }
   return asked.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, asked.segment, asked.level ?? null);
 }
 
