@@ -1,0 +1,1 @@
+- A project archive can also carry the original images (with their masks) and the weights of the versions, each by choice; the manifest lists the licences of the weights, and embedding caches are never included.

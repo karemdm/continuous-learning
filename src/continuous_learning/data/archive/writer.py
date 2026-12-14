@@ -1,11 +1,14 @@
 """Write a whole project into one archive (``.zip``): its files, cleaned of paths, and the manifest.
 
+On request the archive also carries the original images and the weights of the versions (``media.py``).
+
 The files of the project are read under the lock of the project, so labels, tags and versions are taken at one
 moment (a label written meanwhile waits for the lock). The archive is written to ``<name>.part`` and moved to
 its name only when it is complete, so a stop, a cancel or a failure never leaves a half archive under the
 name chosen; an existing file is never overwritten (``archive_exists``).
 """
 
+import hashlib
 import json
 import os
 import zipfile
@@ -24,16 +27,40 @@ from continuous_learning.data.archive.manifest import (
     has_label,
     has_reference,
 )
+from continuous_learning.data.archive.media import (
+    IMAGE_MISSING,
+    StoredFile,
+    read_records,
+    store_files,
+    version_weights,
+)
 from continuous_learning.data.archive.scrub import Scrubber
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
 
 PART_SUFFIX = ".part"
+CHUNK = 1024 * 1024  # bytes copied at a time, so a big image or weights file is never loaded whole
 
 # (done, total) after each file
 Progress = Callable[[int, int], None]
 
 # True when the export should stop (checked before each file)
 Cancelled = Callable[[], bool]
+
+
+@dataclass(frozen=True)
+class ExportOptions:
+    """What an archive carries besides the labels.
+
+    Attributes:
+        images: the original images and their masks (``images/``); without them the archive says they are
+            missing.
+        weights: the files of the model of each version, with their licences listed in the manifest.
+    """
+
+    images: bool = False
+    weights: bool = False
 
 
 @dataclass
@@ -161,20 +188,26 @@ def file_bytes(scrubber: Scrubber, planned: Planned) -> bytes | None:
 
 
 class ArchiveWriter:
-    """Fills one archive: the files of the project, then the manifest.
+    """Fills one archive: the files of the project, the images, then the manifest.
 
     Attributes:
         archive: the open ``.zip``.
         manifest: what was written so far.
         scrubber: the cleaner of the JSON files.
+        options: what the archive carries besides the labels.
         counter: the counts of the manifest.
+        weights: the files of the model written, per version folder (``m<N>``), relative to it.
     """
 
-    def __init__(self, archive: zipfile.ZipFile, manifest: Manifest, scrubber: Scrubber) -> None:
+    def __init__(
+        self, archive: zipfile.ZipFile, manifest: Manifest, scrubber: Scrubber, options: ExportOptions
+    ) -> None:
         self.archive = archive
         self.manifest = manifest
         self.scrubber = scrubber
+        self.options = options
         self.counter = Counter()
+        self.weights: dict[str, list[str]] = {}
 
     def put(self, name: str, data: bytes) -> None:
         """Write one file into the archive and list it in the manifest.
@@ -186,13 +219,53 @@ class ArchiveWriter:
         self.archive.writestr(name, data)
         self.manifest.files.append(ArchiveEntry.of(name, data))
 
-    def project_files(self, plan: Plan, progress: Progress, cancelled: Cancelled) -> bool:
-        """Write the files of the project folder (the weights of the versions stay out).
+    def put_file(self, name: str, path: Path) -> None:
+        """Copy a file into the archive a piece at a time (stored as it is: images and weights hardly shrink).
+
+        Args:
+            name: its name in the archive.
+            path: the file.
+        """
+        digest, size = hashlib.sha256(), 0
+        info = zipfile.ZipInfo(name)
+        info.compress_type = zipfile.ZIP_STORED
+        with path.open("rb") as source, self.archive.open(info, "w", force_zip64=True) as target:
+            while chunk := source.read(CHUNK):
+                digest.update(chunk)
+                size += len(chunk)
+                target.write(chunk)
+        self.manifest.files.append(ArchiveEntry(name, digest.hexdigest(), size))
+
+    def project_file(self, planned: Planned) -> None:
+        """Write one file of the project folder, or count why it stays out.
+
+        Args:
+            planned: the file.
+        """
+        name = PROJECT_PREFIX + planned.relative
+        if planned.role == WEIGHTS:
+            if not self.options.weights:
+                self.manifest.skip(WEIGHTS)
+                return
+            self.put_file(name, planned.path)
+            version, inside = planned.relative.split("/", 2)[1:]
+            self.weights.setdefault(version, []).append(inside)
+            return
+        data = file_bytes(self.scrubber, planned)
+        if data is None:
+            self.manifest.skip("damaged")
+            return
+        self.counter.see(planned.relative, data)
+        self.put(name, data)
+
+    def project_files(self, plan: Plan, progress: Progress, cancelled: Cancelled, total: int) -> bool:
+        """Write the files of the project folder.
 
         Args:
             plan: the files sorted for the archive.
             progress: called after each file.
             cancelled: checked before each file.
+            total: the files of the whole export, for the progress.
 
         Returns:
             False when the export was cancelled.
@@ -200,21 +273,49 @@ class ArchiveWriter:
         for done, planned in enumerate(plan.files, start=1):
             if cancelled():
                 return False
-            if planned.role == WEIGHTS:
-                self.manifest.skip(WEIGHTS)
-                continue
-            data = file_bytes(self.scrubber, planned)
-            if data is None:
-                self.manifest.skip("damaged")
-                continue
-            self.counter.see(planned.relative, data)
-            self.put(PROJECT_PREFIX + planned.relative, data)
-            progress(done, len(plan.files))
+            self.project_file(planned)
+            progress(done, total)
         return True
 
-    def finish(self) -> None:
-        """Write the manifest, the last file of the archive."""
+    def store_files(
+        self, files: list[StoredFile], progress: Progress, cancelled: Cancelled, total: int
+    ) -> bool:
+        """Copy the originals and masks of the images.
+
+        Args:
+            files: the files of the store.
+            progress: called after each file.
+            cancelled: checked before each file.
+            total: the files of the whole export, for the progress.
+
+        Returns:
+            False when the export was cancelled.
+        """
+        first = total - len(files)
+        for done, item in enumerate(files, start=first + 1):
+            if cancelled():
+                return False
+            try:
+                self.put_file(item.name, item.path)
+            except FileNotFoundError:  # removed from the store meanwhile
+                self.manifest.skip(IMAGE_MISSING)
+            progress(done, total)
+        return True
+
+    def finish(self, project_dir: Path, families: Families | None) -> None:
+        """Write the manifest, the last file of the archive.
+
+        Args:
+            project_dir: the project folder (the cards of the versions name their licences).
+            families: the catalogue, for a card without licences; the in-tree one when None.
+        """
         self.manifest.counts = dict(self.counter.counts)
+        if self.weights:
+            catalogue = families or Families()
+            self.manifest.weights = [
+                version_weights(project_dir / MODELS_FOLDER / version, files, catalogue)
+                for version, files in sorted(self.weights.items(), key=lambda item: int(item[0][1:]))
+            ]
         text = json.dumps(self.manifest.to_json(), ensure_ascii=False, indent=2) + "\n"
         self.archive.writestr(MANIFEST_NAME, text.encode("utf-8"))
 
@@ -237,12 +338,48 @@ def never_cancelled() -> bool:
     return False
 
 
+def fill(
+    writer: ArchiveWriter,
+    projects: Projects,
+    project_id: str,
+    progress: Progress,
+    cancelled: Cancelled,
+) -> bool:
+    """Write the project files under the lock of the project, then the images.
+
+    Args:
+        writer: the writer of the open archive.
+        projects: the projects of the workspace.
+        project_id: the project.
+        progress: called after each file.
+        cancelled: checked before each file.
+
+    Returns:
+        False when the export was cancelled.
+    """
+    project_dir = projects.path_of(project_id)
+    files: list[StoredFile] = []
+    with projects.lock(project_id):
+        plan = plan_project(project_dir)
+        for reason, count in plan.skipped.items():
+            writer.manifest.skip(reason, count)
+        if writer.options.images:
+            files, missing = store_files(read_records(project_dir), projects.workspace.root)
+            writer.manifest.skip(IMAGE_MISSING, missing)
+        total = len(plan.files) + len(files)
+        if not writer.project_files(plan, progress, cancelled, total):
+            return False
+    return writer.store_files(files, progress, cancelled, total)
+
+
 def write_archive(
     projects: Projects,
     project_id: str,
     target: Path,
+    options: ExportOptions | None = None,
     progress: Progress = no_progress,
     cancelled: Cancelled = never_cancelled,
+    families: Families | None = None,
 ) -> ExportReport | None:
     """Write a project into one archive.
 
@@ -250,8 +387,10 @@ def write_archive(
         projects: the projects of the workspace.
         project_id: the project to export.
         target: the ``.zip`` to write; it must not exist.
+        options: what the archive carries besides the labels; labels only when None.
         progress: called with (done, total) after each file.
         cancelled: checked before each file; when it says True nothing is left on disk.
+        families: the catalogue of families, for the licences of a version whose card lacks them.
 
     Returns:
         What was written, or None when the export was cancelled.
@@ -261,23 +400,20 @@ def write_archive(
         ArchiveExists: if the target already exists.
         OSError: if the archive cannot be written (it is then removed).
     """
+    chosen = options or ExportOptions()
     project_dir = projects.path_of(projects.get(project_id).id)
     if target.exists():
         raise ArchiveExists(str(target))
     part = target.with_name(target.name + PART_SUFFIX)
     scrubber = Scrubber()
     manifest = Manifest(project_summary(scrubber, project_dir))
-    manifest.content = {"images": False, "weights": False}
+    manifest.content = {"images": chosen.images, "weights": chosen.weights}
     try:
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
-            writer = ArchiveWriter(archive, manifest, scrubber)
-            with projects.lock(project_id):
-                plan = plan_project(project_dir)
-                for reason, count in plan.skipped.items():
-                    manifest.skip(reason, count)
-                finished = writer.project_files(plan, progress, cancelled)
+            writer = ArchiveWriter(archive, manifest, scrubber, chosen)
+            finished = fill(writer, projects, project_id, progress, cancelled)
             if finished:
-                writer.finish()
+                writer.finish(project_dir, families)
         if not finished:
             part.unlink(missing_ok=True)
             return None

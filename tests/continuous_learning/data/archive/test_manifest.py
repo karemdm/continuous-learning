@@ -37,6 +37,7 @@ def test_the_manifest_says_format_app_version_and_every_count():
     assert data["counts"]["labels"] == 4 and data["counts"]["images"] == 0
     assert data["skipped"] == {"cache": 3}
     assert data["files"][0]["path"] == "project/a.json"
+    assert data["weights"] == []
 
 
 def test_labels_and_references_are_found_in_every_annotation_type():
