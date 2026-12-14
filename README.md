@@ -125,9 +125,22 @@ open a workspace at a time. `--open` opens the browser on **Projects**. The inte
 The same server can be driven without the browser, for runs that repeat:
 
 ```
-continuous-learning projects create "Demo" --type detection
+continuous-learning projects create "Demo" --type classification
 continuous-learning projects list --json
 ```
+
+A repeatable experiment: import a labeled dataset, learn, export (every command takes `--project ID`, `--json`
+and `--port`; `learn` and `import` follow their job and write its progress to stderr):
+
+```
+continuous-learning import labeled --project p0001 ./flowers
+continuous-learning learn --project p0001 --download
+continuous-learning export --project p0001 ./flowers-export
+```
+
+`import` also takes `images` (no labels) and `boxes` (COCO, YOLO, CVAT XML, Pascal VOC, LabelMe); `measure
+--project ID --model N --type detection` measures a version of boxes or shapes again. `--help` on each command
+lists its options.
 
 If a server answers on the port the command talks to it; if none does, the command runs the app itself and
 stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`

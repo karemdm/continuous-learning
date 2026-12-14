@@ -116,7 +116,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one folder per area: `images`, `imports`, `labels`, `models`, `projects`, `system`), `templates/`, `static/` |
 | `i18n/` | the pt and en texts |
-| `cli_api/` | the commands that call the API from the terminal (7.1) |
+| `cli_api/` | the commands that call the API from the terminal (7.1): `transport`, `runner`, `jobs` and one module per command |
 | top level | `cli.py`, `paths.py` and `__main__.py` |
 
 A module inside a package does not repeat the name of the package (`ml/anomaly/learn.py`, not
@@ -1431,9 +1431,21 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 
 ### 7.1 Command line (`cli_api/`)
 
-`continuous-learning projects list|create` drives the API from the terminal; later commands (import, learn,
-measure, export) use the same pieces. A command never has code of its own for what a route already does: it
-asks the route.
+The commands drive the API from the terminal; none has code of its own for what a route already does, each asks
+the route.
+
+| Command | Route it asks |
+|---|---|
+| `projects list`, `projects create NAME [--type T]...` | `GET/POST /projects` |
+| `import images\|labeled\|boxes --project ID PATH` | `POST .../images/import-folder`; for `labeled` and `boxes` first the `preview` of `.../labeled-import/folder` or `.../boxes`, then the apply with the mapping the preview proposes for each name (a label that differs is kept, never replaced) |
+| `learn --project ID [--type T] [--download]` | `POST .../types/{type}/learn` (adds a version, never makes one current); `--download` is the `consent` to download weights |
+| `measure --project ID --model N [--type T]` | `POST .../types/{type}/models/{n}/measure` (detection and segmentation) |
+| `export --project ID FOLDER [--scope] [--layout] [--format]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
+
+A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/{id}` and writes each change of the
+progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and
+prints the job that ended; `--no-wait` prints the queued job and stops. A job that fails or is cancelled exits with
+1 and its `error_code`. No command deletes data.
 
 - **Transport** (`cli_api/transport.py`): if a server answers `GET /api/health` on the port (default 8095,
   `--port` or `CONTINUOUS_LEARNING_PORT`), the command is its client over HTTP on the loopback address. If none
@@ -1445,7 +1457,6 @@ asks the route.
   code. `--json` prints the answer of the API as it is; without it the command prints short lines.
 - **Exit codes**: 0 it worked; 1 the API or the settings refused (the text goes to stderr; with `--json` stderr holds
   `{"error": {"code", "detail", "params"}}`); 2 a wrong option.
-- A command never deletes data and never makes a version current.
 
 ES modules without a build step: `main.js` loads the shell and the pages, a page builds its screen from the
 `components/` it needs, and both use the shared modules of `shell/` (`api.js` is the only place that talks to the
