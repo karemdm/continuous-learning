@@ -36,8 +36,10 @@ def model_groups(
 
     Returns:
         ``ml/measure/by_group_read.group_metrics``: per group ``n``, ``images``, ``status``, the metric with
-        its interval when measured and ``much_worse``, with ``measured`` (the images the version was measured
-        on) and, by size, the cut-offs; 404 ``model_not_found``; 409 ``groups_not_available``.
+        its interval when measured and ``much_worse`` (then ``rest`` and the ids of its images with an error,
+        ``errors`` and ``error_ids``), with ``measured`` (the images the version was measured on) and, by
+        size, the cut-offs; 404 ``model_not_found``; 409 ``groups_not_available`` (``reason``:
+        ``answers_not_kept``, ``output`` for regions, ``size`` for a type without objects).
     """
     require_type(images.projects.get(project_id), annotation_type)
     found = load_groups(images.projects.path_of(project_id))

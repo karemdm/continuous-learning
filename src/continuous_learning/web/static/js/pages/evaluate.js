@@ -2,7 +2,8 @@
  * The Evaluate page of a project (`#/p/<id>/evaluate`): the reference set (how many images per class the models are
  * measured on), what a version measured on it (accuracy, macro-F1 and balanced accuracy with intervals, the recall of
  * each class, the confusion matrix; for a type of boxes mAP50, mAP50-95, recall and precision, the table per class
- * and the precision-recall curve) and the learning curve across the versions. The version shown is the current one,
+ * and the precision-recall curve), the same measure by group (tag, import batch, object size) and the learning curve
+ * across the versions. The version shown is the current one,
  * or the newest while none is current, and any other can be picked. It says "Not enough data" instead of a number
  * when the reference is too small, and never promotes a version: that is done in Models.
  * The markup is `<template id="view-evaluate">` in `index.html`.
@@ -12,6 +13,7 @@
 import { createBoxErrors } from "../components/box-errors.js";
 import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
+import { createGroups, showGroups } from "../components/evaluate-groups.js";
 import { drawMaskMeasure } from "../components/evaluate-masks.js";
 import { ANOMALY_CURVE, BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet, evaluateNext } from "../components/evaluate-measure.js";
@@ -152,6 +154,7 @@ function mountEvaluate(root, project, data, signal) {
   const dataHref = reserveHref();
   const nextHost = el("div", { class: "evaluate-next-host" });
   const flagLine = el("p", { class: "muted mark-line", role: "note", hidden: true });  // images kept to measure that are flagged
+  const groups = createGroups(project, data.base);
   drawFlaggedReference(flagLine, project);
 
   /**
@@ -165,6 +168,7 @@ function mountEvaluate(root, project, data, signal) {
       measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
       return;
     }
+    showGroups(groups, card);
     if (shapes) {
       const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
       subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
@@ -174,6 +178,7 @@ function mountEvaluate(root, project, data, signal) {
         if (made) {
           const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
           cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
+          groups.cache.clear();  // a new measure changes the groups too
           paintMeasure();
         }
       };
@@ -194,6 +199,7 @@ function mountEvaluate(root, project, data, signal) {
         if (made) {
           const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
           cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
+          groups.cache.clear();  // a new measure changes the groups too
           paintMeasure();
         }
       };
@@ -211,7 +217,7 @@ function mountEvaluate(root, project, data, signal) {
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), flagLine, measure);
   const points = shapes ? [] : curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, ...(shapes ? [] : [curveSection]), nextHost);
+  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, groups.element, ...(shapes ? [] : [curveSection]), nextHost);
   paintMeasure();
 }
 

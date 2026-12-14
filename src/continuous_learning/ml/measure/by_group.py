@@ -16,6 +16,11 @@ Below the floor a group says ``not_enough_data`` and gives no number; ``n`` alwa
 (the measured images, or objects, that are not in the group): the two do not overlap. With no number for the
 group or for the rest, it is never set.
 
+**Show the errors.** A much worse group also gives the ids of its images with an error (``errors``, and
+``error_ids`` up to ``ERRORS_SHOWN``, the most the Data filter of ids takes): for classification a wrong
+answer; for objects, at the saved score threshold, a reference object of the group no prediction found or a
+prediction of the group that found none.
+
 **Object size.** An object is ``small``, ``medium`` or ``large`` by the share of the image its area covers:
 below ``SMALL_BELOW``, from ``LARGE_FROM``, medium between. The cut-offs are the COCO ones (32 and 96 pixels
 squared) as shares of a 640 x 480 image [Estimate]. The predictions are matched once on all objects; a group
@@ -52,6 +57,7 @@ SMALL_BELOW = 0.0033  # [Estimate] COCO small (32 x 32 pixels) as a share of a 6
 LARGE_FROM = 0.03  # [Estimate] COCO large (96 x 96 pixels) as a share of a 640 x 480 image
 UNKNOWN = len(SIZES)  # the size column of an object whose area was not read
 EVERY_SIZE = (*range(len(SIZES)), UNKNOWN)
+ERRORS_SHOWN = 500  # the most ids the Data filter of ids takes (``components/ids-chip.js``)
 UNUSED = "uncertain"  # the level given to ``measure`` (the levels do not change the macro-F1)
 
 
@@ -165,18 +171,23 @@ def much_worse(group: Measured, rest: Measured) -> bool:
 
 
 def group_rows[Part](
-    parts: Sequence[tuple[str | None, Part, Part]], score: Callable[[Part], Measured], metric: str
+    parts: Sequence[tuple[str | None, Part, Part]],
+    score: Callable[[Part], Measured],
+    metric: str,
+    wrong: Callable[[Part], list[str]] | None = None,
 ) -> list[JsonObject]:
     """Measure every group and the rest of it.
 
     Args:
         parts: ``(key, group, rest)`` of each group, in the order they are shown.
         score: measures a group.
-        metric: the name of the metric in a row (``macro_f1``, ``map50``, ``mask_map50``).
+        metric: the name of the metric in a row (``macro_f1``, ``map50``, ``mask_map50``, ``auroc``).
+        wrong: gives the ids of the images of a group with an error (None: no ids).
 
     Returns:
         One row per group: ``{group, n, images, status, much_worse}`` and the metric ``{value, low, high}``
-        when measured. The rest is measured only for a group with a number.
+        when measured. The rest is measured only for a group with a number; a much worse group adds ``rest``
+        (the metric of the rest) and, with ``wrong``, ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most).
     """
     rows: list[JsonObject] = []
     for key, part, rest in parts:
@@ -190,9 +201,57 @@ def group_rows[Part](
         }
         if found.value is not None:
             row[metric] = found.value
-            row["much_worse"] = much_worse(found, score(rest))
+            other = score(rest)
+            row["much_worse"] = much_worse(found, other)
+            if row["much_worse"]:
+                row["rest"] = other.value
+            if row["much_worse"] and wrong is not None:
+                ids = wrong(part)
+                row["errors"] = len(ids)
+                row["error_ids"] = ids[:ERRORS_SHOWN]
         rows.append(row)
     return rows
+
+
+def class_wrong(images: Sequence[Answered], chosen: Sequence[int]) -> list[str]:
+    """Give the images of a group a classifier answered wrong.
+
+    Args:
+        images: the measured images.
+        chosen: the positions of the images of the group.
+
+    Returns:
+        Their ids, sorted.
+    """
+    return sorted(images[p].image_id for p in chosen if images[p].truth != images[p].answer)
+
+
+def object_wrong(
+    classes: Sequence[SizedMatches], used: Sequence[str], threshold: float, part: ObjectPart
+) -> list[str]:
+    """Give the images of a group of objects with an error at the saved score threshold.
+
+    Args:
+        classes: the matches of every class on the measured images, with the sizes.
+        used: the ids of the measured images, in the order of the matches.
+        threshold: the saved score threshold: a weaker prediction does not count.
+        part: the group.
+
+    Returns:
+        The ids, sorted, of the images of the group where a reference object of its sizes was not found by a
+        prediction at the threshold, or a prediction of its sizes at the threshold found none.
+    """
+    bad = np.zeros(len(used), dtype=bool)
+    for sized in classes:
+        match = sized.match
+        kept = (match.score >= threshold) & np.isin(sized.prediction_size, list(part.sizes))
+        kept &= part.images[match.image]
+        found = match.reference[0] >= 0
+        bad[match.image[kept & ~found]] = True
+        hits = np.bincount(match.image[kept & found], minlength=len(used))
+        wanted = sized.reference_sizes[:, list(part.sizes)].sum(axis=1)
+        bad |= part.images & (wanted > hits)
+    return sorted(used[position] for position in np.flatnonzero(bad))
 
 
 def class_measured(

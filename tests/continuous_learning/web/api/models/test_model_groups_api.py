@@ -2,6 +2,8 @@
 
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
+from continuous_learning.ml.anomaly.learn import normal_class
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
 
@@ -61,6 +63,8 @@ def test_a_classifier_is_measured_by_tag_and_by_import_batch(client, tmp_path, c
     assert night["group"] == "Night" and night["n"] == 20 and night["status"] == "measured"
     assert untagged["group"] is None and untagged["n"] == 20 and untagged["macro_f1"]["value"] == 1.0
     assert night["much_worse"] and not untagged["much_worse"]
+    wrong = sorted(image_id for image_id, answer in answers.items() if answer["class"] != truth[image_id][0])
+    assert night["rest"]["value"] == 1.0 and night["error_ids"] == wrong and night["errors"] == len(wrong)
     by_batch = client.get(base, params={"by": "batch"}).json()
     assert [row["group"] for row in by_batch["groups"]] == ["day", "night"]  # the folder, never the path
     assert [row["much_worse"] for row in by_batch["groups"]] == [False, True]
@@ -110,6 +114,7 @@ def test_boxes_are_measured_by_object_size_with_the_cut_offs_written(client, tmp
     assert 0 < result["sizes"]["small_below"] < result["sizes"]["large_from"] < 1
     small_row, medium_row, large_row = result["groups"]
     assert small_row["n"] == 12 and small_row["map50"]["value"] == 0.0 and small_row["much_worse"]
+    assert small_row["errors"] == 12 and sorted(small_row["error_ids"]) == sorted(state.images.load(pid))
     assert medium_row["n"] == 0 and medium_row["status"] == "none"
     assert large_row["map50"]["value"] == 1.0
     by_tag = client.get(f"/api/projects/{pid}{BOXES}/models/{number}/groups", params={"by": "tag"}).json()
@@ -123,3 +128,39 @@ def test_a_version_of_regions_has_no_groups_yet(client):
         f"/api/projects/{pid}/types/segmentation/models/{number}/groups", params={"by": "tag"}
     )
     assert refused.status_code == 409 and refused.json()["params"]["reason"] == "output"
+
+
+def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(client, tmp_path, colour_image):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
+    state.projects.add_type(pid, "anomaly")
+    normal = normal_class(state.projects.get(pid))
+    defect = next(item.id for item in state.projects.get(pid).classes_of("anomaly") if not item.reserved)
+    paths = [colour_image(tmp_path / "src" / f"{n}.png", n % 2, n) for n in range(48)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    ids = sorted(state.images.load(pid))
+    for index, image_id in enumerate(ids):
+        state.labels.import_reference(
+            pid, image_id, defect if index % 2 else normal, "measure_some", annotation_type="anomaly"
+        )
+    glare = ids[24:]
+    state.tags.add(pid, glare, "Glare")
+    project_dir = state.projects.path_of(pid)
+    number = version(client, pid, None, "anomaly", {"levels": {"threshold": 0.5}})
+    # ranked right on the first half, backwards on the images with glare
+    scores = {i: (0.8 if (n % 2) != (i in glare) else 0.2) + n / 1000 for n, i in enumerate(ids)}
+    write_reference_scores(project_dir, number, scores)
+    base = f"/api/projects/{pid}/types/anomaly/models/{number}/groups"
+    result = client.get(base, params={"by": "tag"}).json()
+    assert result["metric"] == "auroc" and result["unit"] == "images" and result["measured"] == 48
+    assert result["floor"] == 10
+    tagged, untagged = result["groups"]
+    assert tagged["group"] == "Glare" and tagged["much_worse"] and tagged["auroc"]["value"] == 0.0
+    assert tagged["errors"] == 24 and sorted(tagged["error_ids"]) == glare
+    assert untagged["group"] is None and untagged["auroc"]["value"] == 1.0 and not untagged["much_worse"]
+    by_batch = client.get(base, params={"by": "batch"}).json()
+    assert [row["group"] for row in by_batch["groups"]] == ["src"]
+    by_size = client.get(base, params={"by": "size"})
+    assert by_size.status_code == 409 and by_size.json()["params"]["reason"] == "size"

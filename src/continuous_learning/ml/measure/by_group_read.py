@@ -5,7 +5,8 @@ No model runs: the groups come from what the version kept when it was measured.
 - **classification**: the answers it kept (``answers.json``) on the images kept to measure;
 - **boxes**: the boxes it answered for those images, matched again to the reference boxes at IoU 0.5;
 - **separate objects (masks)**: the matches it kept (``measure_matches.json``); for the sizes the reference
-  masks are read (an object's area) and an unmatched prediction takes the area of its answer.
+  masks are read (an object's area) and an unmatched prediction takes the area of its answer;
+- **anomaly**: the image scores it kept (``reference_scores.json``), by ``by_group_anomaly.py``.
 
 Only the images kept to measure count, as in Measure: an image a person labelled has left the evaluation, and
 an image nearly the same as an example of the version is left out (``similar_to_example``). The answer says
@@ -13,7 +14,7 @@ on how many images the version was measured (``measured``).
 
 A tag group has the images with that tag (an image with two tags is in both) and one more group, key None,
 has the measured images without any tag. An import batch is named by its folder, never by its path. Regions
-(one class per pixel) and the anomaly type have no grouping yet: ``groups_not_available``.
+(one class per pixel) have no grouping yet, and the anomaly type has no object size: ``groups_not_available``.
 """
 
 from collections.abc import Mapping, Sequence
@@ -28,6 +29,9 @@ from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
+from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
 from continuous_learning.ml.detection.finetune_data import open_entries
@@ -43,21 +47,29 @@ from continuous_learning.ml.measure.by_group import (
     MeasuredImage,
     SizedMatches,
     class_measured,
+    class_wrong,
     group_rows,
     image_parts,
     object_parts,
+    object_wrong,
     objects_measured,
     size_of,
 )
+from continuous_learning.ml.measure.by_group_anomaly import (
+    anomaly_measured,
+    anomaly_threshold,
+    anomaly_wrong,
+    scored_images,
+)
 from continuous_learning.ml.measure.compare import examples_of
-from continuous_learning.ml.measure.compare_boxes import with_answers
+from continuous_learning.ml.measure.compare_boxes import saved_threshold, with_answers
 from continuous_learning.ml.measure.compare_boxes_cache import reference_images
 from continuous_learning.ml.measure.compare_segment import class_matches, eligible
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED
 from continuous_learning.ml.segmentation.measure import INSTANCES, KeptMatches, Loader, Reading, read_matches
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers
-from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION
 
 IOU = 0.5
 NMS_IOU = 0.5  # not used to read a reference; ``Reading`` needs one
@@ -218,10 +230,59 @@ def classification_rows(
         seed: the seed.
 
     Returns:
-        The rows of ``group_rows`` with ``macro_f1``.
+        The rows of ``group_rows`` with ``macro_f1`` and, for a much worse group, its wrong images.
     """
     score = partial(class_measured, used, resamples=resamples, seed=seed)
-    return group_rows(image_parts(keys, untagged), score, "macro_f1")
+    return group_rows(image_parts(keys, untagged), score, "macro_f1", partial(class_wrong, used))
+
+
+def anomaly_rows(
+    labels: Labels,
+    records: Mapping[str, ImageRecord],
+    tags: Mapping[str, list[str]],
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    by: str,
+    kept: Mapping[str, LabelEntry | None],
+    near: Mapping[str, str],
+    resamples: int,
+    seed: int,
+) -> tuple[int, list[JsonObject]]:
+    """Measure a version of the anomaly type by group of images (``by_group_anomaly.py``).
+
+    Args:
+        labels: the label store.
+        records: image id to its record (its import folder).
+        tags: image id to its tags.
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        by: ``tag`` or ``batch``.
+        kept: image id to label index entry (images near an example already left out).
+        near: image id to near-duplicate group.
+        resamples: bootstrap resamples.
+        seed: the seed.
+
+    Returns:
+        How many images the version was measured on, and the rows of ``group_rows`` with ``auroc``.
+
+    Raises:
+        GroupsNotAvailable: ``answers_not_kept`` if the version kept no scores.
+    """
+    project_dir = labels.projects.path_of(project_id)
+    folders = {image_id: record.group for image_id, record in records.items()}
+    by_part = parts_were_used(project_dir, annotation_type, [number])
+    parts = part_groups(list(kept), folders, near, by_part)
+    normal = normal_class(labels.projects.get(project_id), annotation_type)
+    scored = scored_images(project_dir, number, kept, normal, parts)
+    if not scored:
+        return 0, []
+    named = image_keys(by, [image.image_id for image in scored], records, tags)
+    threshold = anomaly_threshold(version_card(project_dir, annotation_type, number))
+    score = partial(anomaly_measured, scored, resamples=resamples, seed=seed)
+    wrong = partial(anomaly_wrong, scored, threshold)
+    return len(scored), group_rows(image_parts(named, by == TAG), score, "auroc", wrong)
 
 
 def answered_images(
@@ -325,10 +386,13 @@ def group_metrics(
         seed: the seed.
 
     Returns:
-        ``{model, by, metric, unit, measured, similar_to_example, floor, groups, resamples, seed}`` and, by
-        size, ``sizes`` (``{names, small_below, large_from}``, the cut-offs as shares of the image).
+        ``{model, by, metric, unit, measured, similar_to_example, floor, groups, resamples, seed}`` (``floor``
+        per class, or per side for anomaly) and, by size, ``sizes`` (``{names, small_below, large_from}``,
+        the cut-offs as shares of the image).
         ``groups`` are the rows of ``by_group.group_rows`` (``group`` the tag, folder or size; None for the
-        images without a tag); ``measured`` the images the version was measured on.
+        images without a tag; a much worse group with ``rest``, ``errors`` and ``error_ids``); ``measured``
+        the images the version was measured on. The metric is ``macro_f1`` (classification), ``map50``
+        (boxes), ``mask_map50`` (separate objects) or ``auroc`` (anomaly).
 
     Raises:
         ModelNotFound: if the version does not exist.
@@ -336,9 +400,9 @@ def group_metrics(
             without a grouping, and the reasons of ``object_matches`` and ``answered_images``.
     """
     project_dir = labels.projects.path_of(project_id)
-    version_card(project_dir, annotation_type, number)
+    card = version_card(project_dir, annotation_type, number)
     is_objects = annotation_type in BOX_TYPES or annotation_type in SHAPE_TYPES
-    if annotation_type != CLASSIFICATION and not is_objects:
+    if annotation_type not in (CLASSIFICATION, ANOMALY) and not is_objects:
         raise GroupsNotAvailable(number, "type")
     if by == SIZE and not is_objects:
         raise GroupsNotAvailable(number, "size")
@@ -355,6 +419,12 @@ def group_metrics(
     }
     if by == SIZE:
         result["sizes"] = {"names": list(SIZES), "small_below": SMALL_BELOW, "large_from": LARGE_FROM}
+    if annotation_type == ANOMALY:
+        count, rows = anomaly_rows(
+            labels, records, tags, project_id, annotation_type, number, by, entries, groups, resamples, seed
+        )
+        found = {"metric": "auroc", "unit": "images", "measured": count, "groups": rows}
+        return {**result, **found, "floor": FLOOR_PER_SIDE}
     if not is_objects:
         answered = answered_images(project_dir, number, entries, groups)
         named = image_keys(by, [image.image_id for image in answered], records, tags)
@@ -367,5 +437,6 @@ def group_metrics(
     images = [MeasuredImage(image_id, groups.get(image_id)) for image_id in used]
     score = partial(objects_measured, classes, images, resamples=resamples, seed=seed)
     metric = "map50" if annotation_type in BOX_TYPES else "mask_map50"
-    rows = group_rows(object_parts(keys, len(used), by == TAG), score, metric) if used else []
+    wrong = partial(object_wrong, classes, used, saved_threshold(card))
+    rows = group_rows(object_parts(keys, len(used), by == TAG), score, metric, wrong) if used else []
     return {**result, "metric": metric, "unit": "objects", "measured": len(used), "groups": rows}

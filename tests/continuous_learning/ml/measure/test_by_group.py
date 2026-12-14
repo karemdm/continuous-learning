@@ -163,3 +163,48 @@ def test_the_map50_of_a_group_is_seeded_and_counts_near_duplicates_together():
     together = bg.objects_measured(classes, grouped, part, RESAMPLES)
     assert together.value is not None and together.value["bound"] == "wilson"  # the draws never vary
     assert together.value["high"] - together.value["low"] > first.value["high"] - first.value["low"]
+
+
+def test_a_much_worse_group_gives_the_rest_and_its_wrong_images():
+    good, bad = answered(15, prefix="d"), answered(15, wrong_every=2, prefix="n")
+    images = good + bad
+    keys = [["day"]] * len(good) + [["night"]] * len(bad)
+    rows = bg.group_rows(
+        bg.image_parts(keys, untagged=True),
+        lambda chosen: bg.class_measured(images, chosen, RESAMPLES),
+        "macro_f1",
+        lambda chosen: bg.class_wrong(images, chosen),
+    )
+    day, night = rows
+    assert "rest" not in day and "errors" not in day and "error_ids" not in day
+    assert night["rest"]["value"] == 1.0 and night["errors"] == 16 == len(night["error_ids"])
+    assert night["error_ids"] == sorted(night["error_ids"]) and all(
+        i.startswith("n") for i in night["error_ids"]
+    )
+
+
+def test_the_wrong_images_of_a_much_worse_group_are_capped_for_the_data_filter(monkeypatch):
+    monkeypatch.setattr(bg, "ERRORS_SHOWN", 3)
+    images = answered(15, prefix="d") + answered(15, wrong_every=2, prefix="n")
+    keys = [["day"]] * 30 + [["night"]] * 30
+    rows = bg.group_rows(
+        bg.image_parts(keys, untagged=False),
+        lambda chosen: bg.class_measured(images, chosen, RESAMPLES),
+        "macro_f1",
+        lambda chosen: bg.class_wrong(images, chosen),
+    )
+    assert rows[1]["errors"] == 16 and len(rows[1]["error_ids"]) == 3
+
+
+def test_the_wrong_images_of_a_group_of_objects_follow_its_sizes_and_the_threshold():
+    images = boxes(4, small_found=False)
+    images.append(ImageBoxes("i99", [], [Detection("cat", [0.3, 0.3, 0.5, 0.5], 0.2)], None, True))
+    classes = sized(images)
+    ids = [image.image_id for image in images]
+    every = np.ones(len(images), dtype=bool)
+    small = bg.object_wrong(classes, ids, 0.5, bg.ObjectPart(every, (0,)))
+    large = bg.object_wrong(classes, ids, 0.5, bg.ObjectPart(every, (2,)))
+    assert small == ["i00", "i01", "i02", "i03"] and large == []  # the weak extra box is under the threshold
+    assert bg.object_wrong(classes, ids, 0.1, bg.ObjectPart(every, (2,))) == ["i99"]
+    first_two = np.array([True, True, False, False, False])
+    assert bg.object_wrong(classes, ids, 0.5, bg.ObjectPart(first_two)) == ["i00", "i01"]
