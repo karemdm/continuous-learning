@@ -729,7 +729,7 @@ def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_c
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
-    assert ".label-classes { grid-column: 1; grid-row: 3;" in block
+    assert ".label-classes { grid-column: 1; grid-row: 3;" in css
     assert (
         "body[data-workspace] .page { overflow-y: auto; }" in block
     )  # the page scrolls, the image is not squeezed
@@ -4271,7 +4271,7 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert ".threshold-level-word { display: none; }" in narrow
     # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
     assert ".label-toolbar #label-first, .label-toolbar #label-last { display: none; }" in css
-    wide = css[css.index("@media (min-width: 1100px) {") :].split("\n}\n")[0]
+    wide = css[css.index(".label-queue { contain: size; }") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
@@ -6809,7 +6809,7 @@ def test_the_tag_filter_shares_the_line_of_the_class_filter_and_add_class_is_cen
     css = read_label_css()
     assert ".label-queue .class-filter { flex: 1 1 0; min-inline-size: 0; }" in css
     centred = ".class-add { flex: none; margin: 0; align-items: center; justify-content: center; }"
-    assert centred in css
+    assert centred in read_static("css", "projects.css")
 
 
 def test_the_portuguese_texts_call_a_tag_a_tag():
@@ -6927,7 +6927,7 @@ def css_rules(css: str, selector: str) -> list[str]:
     Returns:
         The declarations of each rule, in the order of the stylesheet.
     """
-    pattern = r"(?:^|[},])\s*([^{}]*?" + re.escape(selector) + r"(?![\w-])[^{}]*)\{([^{}]*)\}"
+    pattern = r"(?:^|[{},])\s*([^{}]*?" + re.escape(selector) + r"(?![\w-])[^{}]*)\{([^{}]*)\}"
     return [body for _, body in re.findall(pattern, css)]
 
 
@@ -6960,9 +6960,8 @@ def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     assert all("min-block-size: 0" not in body for body in css_rules(wide, ".label-work"))
     # the blocks around the picture grow with it, so the page scrolls instead of squeezing it
     assert "body[data-workspace] .label-layout { flex: 1 0 auto; }" in css
-    assert (
-        ".label-queue, .label-classes { contain: size; }" in css
-    )  # the side lists scroll inside the stage height
+    assert ".label-queue { contain: size; }" in css  # the side lists scroll inside the stage height
+    assert ".label-classes { contain: size; }" in css
     page = [body for body in css_rules(css, "body[data-workspace] .page") if "overflow" in body]
     assert page and all("overflow-y: auto" in body for body in page)
 
