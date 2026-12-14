@@ -1,0 +1,288 @@
+"""How a command reaches the API: the running server, or the same app run inside the command.
+
+A command asks for ``connect`` and calls ``Transport.call``; it never knows which one answers. When a server
+answers on the port, the command is a client of it. When none does, the app starts in the process of the
+command (its lifespan opens the workspace, so only one instance holds it, as with ``serve``) and stops at the
+end. Either way the routes, the errors and the jobs are the ones of the interface.
+"""
+
+import asyncio
+import json
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Protocol
+
+from fastapi import FastAPI
+
+from continuous_learning.core.config import Settings
+from continuous_learning.core.errors import Params
+from continuous_learning.web.app import create_app
+
+PROBE_SECONDS = 1.0  # how long to wait for a server that may not run
+CALL_SECONDS = 600.0  # a route that works (an import) may take a while
+HEALTH = "/api/health"
+
+JsonValue = Any
+
+
+class ApiError(Exception):
+    """An error answered by the API: the status, the stable code, its parameters and the translated text."""
+
+    def __init__(self, status: int, code: str, detail: str, params: Params | None = None) -> None:
+        """Keep what the API answered.
+
+        Args:
+            status: the HTTP status.
+            code: the stable error code (``{detail, code, params}`` of the API).
+            detail: the text in the language of the request.
+            params: the values of the error.
+        """
+        super().__init__(detail)
+        self.status = status
+        self.code = code
+        self.detail = detail
+        self.params = params or {}
+
+
+class Exchange:
+    """One request seen from the app side of ASGI: it gives the body to read and keeps the answer.
+
+    Attributes:
+        status: the HTTP status of the answer.
+        chunks: the pieces of the body of the answer.
+    """
+
+    def __init__(self, data: bytes) -> None:
+        """Prepare the request body.
+
+        Args:
+            data: the body of the request.
+        """
+        self.pending = [{"type": "http.request", "body": data, "more_body": False}]
+        self.status = 200
+        self.chunks: list[bytes] = []
+
+    async def receive(self) -> dict[str, Any]:
+        """Give the next event of the request (the body, then a disconnect).
+
+        Returns:
+            The ASGI event.
+        """
+        return self.pending.pop(0) if self.pending else {"type": "http.disconnect"}
+
+    async def send(self, message: dict[str, Any]) -> None:
+        """Take one event of the answer.
+
+        Args:
+            message: the ASGI event (start with the status, or a piece of the body).
+        """
+        if message["type"] == "http.response.start":
+            self.status = message["status"]
+        elif message["type"] == "http.response.body":
+            self.chunks.append(message.get("body", b""))
+
+
+class Transport(Protocol):
+    """Something that sends a request to the API and gives back its answer."""
+
+    def call(self, method: str, path: str, body: JsonValue = None) -> JsonValue:
+        """Send one request.
+
+        Args:
+            method: ``GET``, ``POST``...
+            path: the path under the host, such as ``/api/projects``.
+            body: a JSON value for the body, or None.
+
+        Returns:
+            The decoded JSON of the answer (None when it has none).
+
+        Raises:
+            ApiError: if the API answers with an error status.
+        """
+
+
+def reply_or_error(status: int, raw: bytes) -> JsonValue:
+    """Turn the status and the bytes of an answer into its JSON, or into an ``ApiError``.
+
+    Args:
+        status: the HTTP status.
+        raw: the body of the answer.
+
+    Returns:
+        The decoded JSON (None for an empty body).
+
+    Raises:
+        ApiError: if the status is 400 or more.
+    """
+    try:
+        data = json.loads(raw) if raw else None
+    except ValueError:
+        data = None
+    if status < 400:
+        return data
+    fields = data if isinstance(data, dict) else {}
+    detail = fields.get("detail")
+    raise ApiError(
+        status,
+        str(fields.get("code", "unknown")),
+        detail if isinstance(detail, str) else f"HTTP {status}",
+        fields.get("params") or {},
+    )
+
+
+class HttpTransport:
+    """Calls a server that is already running on the loopback address."""
+
+    def __init__(self, settings: Settings) -> None:
+        """Keep where the server is.
+
+        Args:
+            settings: the host, the port and the language of the requests.
+        """
+        self.base = f"http://{settings.host}:{settings.port}"
+        self.language = settings.language
+
+    def call(self, method: str, path: str, body: JsonValue = None) -> JsonValue:
+        """Send one request to the server.
+
+        Args:
+            method: the HTTP method.
+            path: the path under the host.
+            body: a JSON value for the body, or None.
+
+        Returns:
+            The decoded JSON of the answer.
+
+        Raises:
+            ApiError: if the server answers with an error status.
+        """
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(
+            self.base + path,
+            data=data,
+            method=method,
+            headers={"Content-Type": "application/json", "Accept-Language": self.language},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=CALL_SECONDS) as answer:
+                return reply_or_error(answer.status, answer.read())
+        except urllib.error.HTTPError as error:
+            return reply_or_error(error.code, error.read())
+
+
+class InProcessTransport:
+    """Calls the app run inside this process, through ASGI, with no socket."""
+
+    def __init__(self, app: FastAPI, settings: Settings, loop: asyncio.AbstractEventLoop) -> None:
+        """Keep the app, which the caller started with its lifespan.
+
+        Args:
+            app: the running application.
+            settings: the port (for the ``Host`` the guard accepts) and the language.
+            loop: the event loop that runs the requests.
+        """
+        self.app = app
+        self.host = f"{settings.host}:{settings.port}"
+        self.language = settings.language
+        self.loop = loop
+
+    def call(self, method: str, path: str, body: JsonValue = None) -> JsonValue:
+        """Send one request to the app.
+
+        Args:
+            method: the HTTP method.
+            path: the path under the host.
+            body: a JSON value for the body, or None.
+
+        Returns:
+            The decoded JSON of the answer.
+
+        Raises:
+            ApiError: if the app answers with an error status.
+        """
+        data = b"" if body is None else json.dumps(body).encode()
+        done = self.loop.run_until_complete(self.asgi(method, path, data))
+        return reply_or_error(done.status, b"".join(done.chunks))
+
+    async def asgi(self, method: str, path: str, data: bytes) -> Exchange:
+        """Run one request through the ASGI interface of the app.
+
+        Args:
+            method: the HTTP method.
+            path: the path, with an optional query.
+            data: the body.
+
+        Returns:
+            The exchange, which holds the status and the body of the answer.
+        """
+        route, _, query = path.partition("?")
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "http",
+            "path": route,
+            "raw_path": route.encode(),
+            "query_string": query.encode(),
+            "headers": [
+                (b"host", self.host.encode()),
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(data)).encode()),
+                (b"accept-language", self.language.encode()),
+            ],
+            "server": (self.host.split(":")[0], int(self.host.split(":")[1])),
+            "client": ("127.0.0.1", 0),
+        }
+        exchange = Exchange(data)
+        await self.app(scope, exchange.receive, exchange.send)
+        return exchange
+
+
+def server_runs(settings: Settings) -> bool:
+    """Tell whether this application answers on the port of the settings.
+
+    Args:
+        settings: the host and the port.
+
+    Returns:
+        True if ``/api/health`` answers ``ok``.
+    """
+    try:
+        with urllib.request.urlopen(
+            f"http://{settings.host}:{settings.port}{HEALTH}", timeout=PROBE_SECONDS
+        ) as answer:
+            return bool(json.loads(answer.read()).get("status") == "ok")
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+@contextmanager
+def connect(settings: Settings) -> Iterator[Transport]:
+    """Give a transport to the API: the running server, or the app started for the length of the block.
+
+    Args:
+        settings: the process settings; the port tells where to look for the server.
+
+    Yields:
+        The transport.
+
+    Raises:
+        AppError: ``WorkspaceInUse`` (from the lifespan) if no server answers and the workspace is held.
+    """
+    if server_runs(settings):
+        yield HttpTransport(settings)
+        return
+    app = create_app(settings)
+    loop = asyncio.new_event_loop()
+    context = app.router.lifespan_context(app)
+    try:
+        loop.run_until_complete(context.__aenter__())
+        try:
+            yield InProcessTransport(app, settings, loop)
+        finally:
+            loop.run_until_complete(context.__aexit__(None, None, None))
+    finally:
+        loop.close()

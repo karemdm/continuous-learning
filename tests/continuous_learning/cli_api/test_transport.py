@@ -1,0 +1,96 @@
+import json
+import socket
+import threading
+import time
+
+import pytest
+import uvicorn
+
+from continuous_learning.cli_api.transport import (
+    ApiError,
+    HttpTransport,
+    connect,
+    reply_or_error,
+    server_runs,
+)
+from continuous_learning.core.config import Settings
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.web.app import create_app
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(workspace=tmp_path / "home", port=free_port())
+
+
+def test_an_error_status_becomes_an_api_error():
+    raw = json.dumps({"detail": "Not here", "code": "project_not_found", "params": {"id": "x"}}).encode()
+    with pytest.raises(ApiError) as info:
+        reply_or_error(404, raw)
+    assert (info.value.status, info.value.code, info.value.detail) == (404, "project_not_found", "Not here")
+    assert info.value.params == {"id": "x"}
+
+
+def test_an_error_status_without_json_still_raises():
+    with pytest.raises(ApiError) as info:
+        reply_or_error(500, b"<html>")
+    assert (info.value.code, info.value.detail) == ("unknown", "HTTP 500")
+
+
+def test_a_good_status_gives_the_json_or_none():
+    assert reply_or_error(200, b'{"a": 1}') == {"a": 1}
+    assert reply_or_error(204, b"") is None
+
+
+def test_no_server_means_not_running(settings):
+    assert server_runs(settings) is False
+
+
+def test_without_a_server_the_app_runs_inside_the_command(settings):
+    with connect(settings) as api:
+        created = api.call("POST", "/api/projects", {"name": "Demo"})
+        listing = api.call("GET", "/api/projects")
+        with pytest.raises(ApiError) as info:
+            api.call("GET", "/api/projects/nope")
+    assert [project["id"] for project in listing["projects"]] == [created["id"]]
+    assert info.value.status == 404
+    assert info.value.code
+
+
+def test_only_one_instance_holds_the_workspace(settings):
+    held = Workspace.open(settings.workspace)
+    try:
+        with pytest.raises(AppError) as info, connect(settings):
+            pass
+    finally:
+        held.close()
+    assert info.value.code == "workspace_in_use"
+
+
+def test_with_a_server_the_command_is_its_client(settings):
+    config = uvicorn.Config(create_app(settings), host=settings.host, port=settings.port, log_level="error")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        for _ in range(100):
+            if server_runs(settings):
+                break
+            time.sleep(0.1)
+        with connect(settings) as api:
+            assert isinstance(api, HttpTransport)
+            api.call("POST", "/api/projects", {"name": "Remote"})
+            assert api.call("GET", "/api/projects")["projects"][0]["name"] == "Remote"
+            with pytest.raises(ApiError) as info:
+                api.call("GET", "/api/projects/nope")
+            assert info.value.status == 404
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)

@@ -120,6 +120,20 @@ keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNIN
 open a workspace at a time. `--open` opens the browser on **Projects**. The interface is in Portuguese or English
 (`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in the top bar).
 
+### From the terminal
+
+The same server can be driven without the browser, for runs that repeat:
+
+```
+continuous-learning projects create "Demo" --type detection
+continuous-learning projects list --json
+```
+
+If a server answers on the port the command talks to it; if none does, the command runs the app itself and
+stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`
+says where to look, and the exit code is 0 when it worked, 1 when it was refused and 2 for a wrong option. The
+address of the API is in **Settings**. A command never deletes data.
+
 ## Quick start
 
 1. **Create a project** (name, description and the annotation type: image classification, detection with boxes, segmentation, or anomaly).

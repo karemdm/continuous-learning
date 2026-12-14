@@ -11,6 +11,7 @@ from pathlib import Path
 import uvicorn
 
 from continuous_learning import __version__
+from continuous_learning.cli_api import projects_cmd
 from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
@@ -88,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument(
         "--download", action="store_true", help="agree to download the weights when they are not cached"
     )
+    projects_cmd.add_parser(commands)
     return parser
 
 
@@ -248,5 +250,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return serve(args.port, args.open_browser)
     if args.command == "bench":
         return bench(args)
+    if args.command == "projects":
+        return projects_cmd.run(args)
     parser.print_help()
     return 0
