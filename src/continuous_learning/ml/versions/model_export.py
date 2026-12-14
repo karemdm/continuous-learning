@@ -36,7 +36,7 @@ threshold of each class), so the file gives the probabilities the app stretches 
     <folder>/model.json     classes, preprocessing, the head, how the app stretches and thresholds the planes,
                             the check and the model card
 
-A **fine-tuned** version of regions (``sem-finetune-unet``) runs the ``export`` of its worker on the weights
+A **fine-tuned** version of regions (``sem-finetune-*``) runs the ``export`` of its worker on the weights
 of the version (``models/m<N>/weights/``): the network as it predicts, with the softmax::
 
     <folder>/model.onnx     input "image" float32 (N, 3, size, size); output "probs" (N, classes + 1, size,

@@ -82,6 +82,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | finetune | D-FINE Nano to X-Large (`det-finetune-dfine`) | Apache-2.0 (COCO weights only) | Nano, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Detection | finetune | DEIMv2 Atto to N, 0.5 to 3.6 M parameters (`det-finetune-deimv2`) | DEIMv2 License (research only), weights not gated | N, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
+| Segmentation | finetune | SegFormer B0 to B2, ADE20K weights (`sem-finetune-segformer`) | NVIDIA Source Code License (research only) | B0, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Segmentation (objects) | finetune | Mask R-CNN ResNet-50 FPN with new heads (`ins-finetune-maskrcnn`) | BSD-3-Clause code, weights terms not stated [Verify] | no export | GPU and CPU once there are enough objects | available (experimental) |
 | Segmentation (objects) | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style; `ins-matching-ntt`) | Apache-2.0 | batch only | GPU, few masks | available |
 | Segmentation (objects) | derived | one SAM 2.1 box prompt per box of the current detection version (`ins-derived-boxsam`) | Apache-2.0 plus the licence of the detector | batch only | from 30 instances per class on top of a detector; on CPU as a background job with SAM 2.1 tiny | available |
@@ -146,10 +147,13 @@ src/continuous_learning/ml/
   workers/det_finetune.py    worker of the det-finetune-* families (the loop, the validation mAP50, the files): fit, predict, export, self_check
   workers/ins_finetune_rfdetr.py  worker of ins-finetune-rfdetr (the same loop on masks, the validation mask mAP50, instances/): fit, predict, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
-  workers/sem_finetune.py    worker of sem-finetune-unet (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
+  workers/sem_finetune.py    worker of sem-finetune-unet and sem-finetune-segformer (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
   workers/ins_finetune.py    worker of ins-finetune-maskrcnn (the loop, the validation mask AP50, the files): fit, predict, self_check
   workers/_maskrcnn.py       its network: Mask R-CNN of torchvision, COCO weights, new heads, optimiser
   workers/_unet.py           its network: the U-Net of segmentation_models_pytorch over a timm encoder, optimiser, ONNX export
+  workers/_segformer.py      the SegFormer network of transformers: the ADE20K checkpoint with a new class head, optimiser, ONNX export
+  workers/_segformer_onnx.py its ONNX wrapper (the logits stretched to the input side, the softmax)
+  workers/_seg_engine.py     what the loop needs from a network, and which one runs (U-Net or SegFormer)
   workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate
   workers/_deimv2.py         the DEIMv2 network, over the RF-DETR engine: the vendored model code, its loss and weights
   workers/deimv2/            the model code of DEIMv2 (HGNetv2 variants), vendored with its licence and notice
@@ -248,7 +252,7 @@ src/continuous_learning/ml/
 | `id` | `<functionality prefix>-<approach>-<network>`, lower case, stable forever, equal to the folder name. Prefixes: `cls`, `det`, `ins`, `sem`, `ano`, `int`; `fake` is reserved for test families |
 | `name`, `summary` | Texts in pt and en carried by the manifest, so a family brings its own texts |
 | `family_version` | Integer bumped when the family's behaviour changes for the same parameters (new preprocessing, fixed bug). Part of `config_fp`, so a new version never compares as "the same model" |
-| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `deimv2`, `owl`, `anomalib`, `segtrain`, `samhq`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
+| `extra` | The pip extra that installs its dependencies (`ml`, `sam`, `rfdetr`, `dfine`, `deimv2`, `owl`, `anomalib`, `segtrain`, `segformer`, `samhq`); empty when the core install is enough. Families with conflicting pins may name a separate ML Python (section 2.5) |
 | `requires` | Import names the probe checks in the ML Python. Missing = "not installed", with the install command shown |
 | `components` | Shared networks it uses (by id); their weights and preprocessing live in `components/<id>.json` |
 | `licence.kind` | `permissive`, `custom`, `research_only` or `copyleft`. `copyleft` is refused by the manifest validator. `gated: true` needs a recorded licence acceptance and a keyring token |

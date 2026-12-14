@@ -1,5 +1,6 @@
-"""The worker of ``sem-finetune-unet`` with the NumPy engine and the real U-Net (marked ``ml``): random
-weights on a few small images, and the pretrained encoder when its weights file is in the cache."""
+"""The worker of ``sem-finetune-unet`` and ``sem-finetune-segformer`` with the NumPy engine and the real U-Net
+(marked ``ml``): random weights on a few small images, and the pretrained encoder when its weights file is in
+the cache."""
 
 import importlib.util
 import io
@@ -105,6 +106,20 @@ def test_the_manifest_declares_a_finetune_segmenter_on_two_timm_components():
         for pair in variant["component_variants"]:
             name, part = pair.split(":")
             assert Components().get(name).variant(part).weights is not None
+
+
+def test_the_segformer_sibling_passes_the_contract(mask_contract, tmp_path, monkeypatch):
+    mask_contract.check_family("sem-finetune-segformer", tmp_path, monkeypatch, extra=FAKE, params=FAST)
+
+
+def test_the_segformer_manifest_names_its_component_its_extra_and_its_licence():
+    family = Families().get("sem-finetune-segformer")
+    assert (family.approach, family.artefact, family.extra) == ("finetune", "weights", "segformer")
+    assert family.components == ("segformer",) and family.licence["research_only"] is True
+    component = Components().get("segformer")
+    for variant in family.variants:
+        part = component.variant(variant["component_variants"][0].split(":")[1])
+        assert part.weights is not None and set(component.variant_config(part)) >= {"hidden_sizes", "depths"}
 
 
 def test_fit_reports_every_epoch_keeps_the_best_and_writes_the_regions(tmp_path):

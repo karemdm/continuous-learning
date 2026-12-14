@@ -205,6 +205,7 @@ def test_list_get_and_requires():
         "ins-finetune-maskrcnn",
         "ins-finetune-rfdetr",
         "ins-matching-ntt",
+        "sem-finetune-segformer",
         "sem-finetune-unet",
         "sem-matching-frost",
         "sem-matching-gfsam",

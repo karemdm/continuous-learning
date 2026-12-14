@@ -61,6 +61,8 @@ rfdetr = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
 maskrcnn = ["torch>=2.2", "torchvision>=0.17", "safetensors>=0.4"]
 # U-Net fine-tuning (regions): segmentation_models_pytorch over a timm encoder
 segtrain = ["torch>=2.2", "timm>=1.0", "segmentation-models-pytorch>=0.5", "safetensors>=0.4"]
+# SegFormer fine-tuning (regions): the network of transformers
+segformer = ["torch>=2.2", "transformers>=5.9,<6", "safetensors>=0.4"]
 dfine = ["torch>=2.2", "transformers>=5.9,<6", "scipy>=1.11"]
 # DEIMv2 (detector component): the model code is vendored (ml/workers/deimv2), so no transformers
 deimv2 = ["torch>=2.2", "torchvision>=0.17", "scipy>=1.11", "safetensors>=0.4"]

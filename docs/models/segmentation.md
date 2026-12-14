@@ -111,12 +111,14 @@ Data.
 | `sem-matching-sansa` | SANSA: SAM 2 Large with small trained adapters reads the support images with their masks as the memory frames of a video and follows the same kind of region on the new image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-sansa/README.md)) | MIT code and adapters, Apache-2.0 SAM 2 | SAM 2 Hiera-L (`facebook/sam2-hiera-large`, 0.9 GB) + the universal adapters (105 MB) | no / good | 640 squashed, 1024 inside SAM 2 | no | experimental | available |
 | `sem-matching-seggpt` | SegGPT, a network that paints the region of an example on a new image: the support images with their masks are the prompt, one pass of the network per class, shot and image; nothing is trained ([card](../../src/continuous_learning/ml/families/sem-matching-seggpt/README.md)) | MIT code, Apache-2.0 weights | SegGPT ViT-L/16 (`BAAI/seggpt-vit-large`, 1.5 GB) | slow / good | 448 squashed; the prompt is the whole image and mask | no | practical | available |
 | `sem-finetune-unet` | U-Net (`segmentation_models_pytorch`) fine-tuned on all your masks, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-unet/README.md)) | MIT code, Apache-2.0 encoder weights | ResNet-18, ResNet-34, EfficientNet-B0 | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | yes (`model.onnx` + `model.json`, the background plane first) | experimental | available |
+| `sem-finetune-segformer` | SegFormer (`transformers`), a Mix Transformer encoder with an MLP decoder pretrained on ADE20K, fine-tuned on all your masks with a new class head, cross entropy plus Dice ([card](../../src/continuous_learning/ml/families/sem-finetune-segformer/README.md)) | NVIDIA Source Code License (research only), code and weights | SegFormer-B0, B1, B2 (`nvidia/segformer-b*-finetuned-ade-512-512`) | slow / good | 256 to 640 stretched, or tiles of 256 to 512 at the scale of the image | yes (`model.onnx` + `model.json`, the background plane first) | experimental | available |
 
 Parameters: `variant`, `resolution` (448 default, 672 on GPU for small findings), `head` (`logistic`, `mlp`),
-`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; `sem-matching-matcher`: the variant, `shots` (1 to 5), `merge`, `merge_threshold`, `region_threshold`; fine-tune (`sem-finetune-unet`): `variant` (the encoder), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
+`patch_label_threshold`, `refine_edges`; `sem-matching-patchknn`: `k`, `bank_size` instead of `head`; `sem-matching-insid3`: no `head`; `sem-matching-sansa`: `shots` (1 to 5); `sem-matching-seggpt`: `shots` (1 to 4), `ensemble`; `sem-matching-frost`: `anchor_size` instead of `head`, no `refine_edges`; `sem-matching-gfsam`: the variant, `shots` (1 to 5), `max_points`, `region_threshold`; `sem-matching-matcher`: the variant, `shots` (1 to 5), `merge`, `merge_threshold`, `region_threshold`; fine-tune (`sem-finetune-unet`, `sem-finetune-segformer`): `variant` (the encoder, or the SegFormer size), `epochs`, `learning_rate`, `batch_size`, `resolution`, `tile_size`, `patience`.
 
 **Recommended**: GPU `sem-memory-dense` ViT-B/14 at 448 px (672 for small findings); CPU `sem-memory-dense` ViT-S/14
-at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks.
+at 448 px. Fine-tuning (`sem-finetune-unet`) recommended on GPU from about 50 images with masks;
+`sem-finetune-segformer` is its alternative for compact regions (see [U-Net or SegFormer](#u-net-or-segformer)).
 
 **Continual learning**: patches of new masks join the training set and the head is refitted; patch grids
 are cached (fp16, opt-in with `keep_patches`, with a disk ceiling).
@@ -146,8 +148,8 @@ pixel centres aligned) and gives each pixel a class (`region_threshold`, `class_
 The edge refinement of `refine_edges` is not in the graph. A test compares the output of the file with the NumPy head
 of the worker on random weights.
 
-A version of `sem-finetune-unet` exports the same way (the same button, folder and check): its worker writes the
-fine-tuned U-Net of the version (`models/m<N>/weights/`) with the softmax as one ONNX graph (opset 17). `model.onnx`
+A version of `sem-finetune-unet` or `sem-finetune-segformer` exports the same way (the same button, folder and check): its worker writes the
+fine-tuned U-Net or SegFormer of the version (`models/m<N>/weights/`; the SegFormer with the stretch of its quarter-side logits to the input) with the softmax as one ONNX graph (opset 17). `model.onnx`
 takes `image`, float32 `(N, 3, size, size)` after the mean and std of the encoder, and gives `probs`, float32
 `(N, classes + 1, size, size)`: plane 0 is the background and plane `i + 1` the class `i` of `model.json`, on the
 pixels of the input. With `tile_size` 0 the image is squashed to `resolution` (bilinear); with a tile size `size` is
@@ -155,7 +157,7 @@ the tile and the image keeps its scale: `model.json` gives, under `tiles`, how t
 (their step, the padding of a small image, the average where they overlap, and the longest side an image is brought
 down to). Its `postprocessing` says that the application leaves the background plane out and reads the planes of the
 classes as it reads those of a dense head (stretched to the image, `region_threshold`). When ONNX Runtime is
-installed the worker compares the file with PyTorch; a test does it on a small U-Net with random weights. The other
+installed the worker compares the file with PyTorch; a test does it on a small U-Net and a tiny SegFormer with random weights. The other
 families of regions (those that find by example) and the families of separate objects answer `model_not_exportable`,
 and Models > Versions does not offer them the button.
 
@@ -434,7 +436,7 @@ declares `provides_scores: true`. Both ask for polygons as mask files (`needs.ra
 
 ## Networks not included
 
-**Coverage.** Semantic regions use nine families (DINOv2 dense head and k-NN, INSID3 and FROST on DINOv3, GF-SAM, Matcher, SANSA, SegGPT and a fine-tuned U-Net) and separate objects use four (SAM 2.1 matching, boxes to SAM 2.1 masks, RF-DETR segmentation and Mask R-CNN). Left out: gated or cloud-only weights, academic-only licences, click or box helpers that belong to [interactive](interactive.md), and universal segmenters that duplicate the fine-tuned families. Panoptic output is not offered; see Possible future tasks in [README.md](README.md#6-possible-future-tasks).
+**Coverage.** Semantic regions use ten families (DINOv2 dense head and k-NN, INSID3 and FROST on DINOv3, GF-SAM, Matcher, SANSA, SegGPT, a fine-tuned U-Net and a fine-tuned SegFormer) and separate objects use four (SAM 2.1 matching, boxes to SAM 2.1 masks, RF-DETR segmentation and Mask R-CNN). Left out: gated or cloud-only weights, academic-only licences, click or box helpers that belong to [interactive](interactive.md), and universal segmenters that duplicate the fine-tuned families. Panoptic output is not offered; see Possible future tasks in [README.md](README.md#6-possible-future-tasks).
 
 Checked and left out. A network can return if its reason changes.
 
@@ -467,7 +469,6 @@ Checked and left out. A network can return if its reason changes.
 | DETR panoptic | [facebook/detr-resnet-50-panoptic](https://huggingface.co/facebook/detr-resnet-50-panoptic) | Apache-2.0, ungated [Fact]; superseded by EoMT and Mask2Former-class models, no new capability |
 | EoMT (DINOv2 or DINOv3 ViT as segmenter) | [tue-mps/eomt](https://github.com/tue-mps/eomt) | MIT code [Fact, repository page]; semantic, instance and panoptic output on one backbone [Fact]; the checkpoint card of `tue-mps/coco_panoptic_eomt_large_640` lists MIT, and the cards of other checkpoints were not read [Fact]. Overlaps the fine-tuned segmenters kept (`sem-finetune-unet`, `ins-finetune-maskrcnn`, `ins-finetune-rfdetr`); first candidate if panoptic output is added (see Possible future tasks in [README.md](README.md)) |
 | BiRefNet | [ZhengPeng7/BiRefNet](https://github.com/ZhengPeng7/BiRefNet) | MIT code; the README states no separate weights licence [Fact]. A thin-structure foreground segmenter with one fixed task, so no new capability over `sem-finetune-unet` [Estimate] |
-| SegFormer | [NVlabs/SegFormer](https://github.com/NVlabs/SegFormer) | NVIDIA Source Code License (research or evaluation use; recorded, not a reason) [Fact, licence text]; the Hugging Face cards list the licence `other` [Fact]. Evaluated, worth adding: `nvidia/segformer-b0` to `b5` are ungated and supported natively by `transformers`, B0 has 3.7 M parameters and B1 13.7 M, and a fine-tuned transformer segmenter with its own pretrained decoder is a different architecture from `sem-finetune-unet` [Fact, model cards; Estimate for the gain] |
 | nnU-Net | [MIC-DKFZ/nnUNet](https://github.com/MIC-DKFZ/nnUNet) | Apache-2.0 code; no pretrained weights licence stated [Fact]. Self-configuring medical and microscopy segmenter, trained from scratch per dataset; overlaps `sem-finetune-unet` |
 | CLIPSeg | [CIDAS/clipseg-rd64-refined](https://huggingface.co/CIDAS/clipseg-rd64-refined) | Apache-2.0 on the model card [Fact]. Needs a text or one-shot prompt, and the concepts this app learns have no common name; `sem-matching-seggpt` and `sem-matching-sansa` learn from masks instead |
 | SEEM / X-Decoder | [UX-Decoder/Segment-Everything-Everywhere-All-At-Once](https://github.com/UX-Decoder/Segment-Everything-Everywhere-All-At-Once) | Apache-2.0 code; checkpoints on Hugging Face with no terms stated on the repository page [Fact]. Open-vocabulary and prompt-driven; same reason as CLIPSeg |
@@ -497,6 +498,31 @@ this replay.
 ## Evaluation
 
 Measured by the core from standard prediction files, with the primary metric above, on the reference labels or the check set. See [evaluation.md](evaluation.md) and [the family contract](README.md#2-family-contract).
+
+## U-Net or SegFormer
+
+`sem-finetune-segformer` was compared with `sem-finetune-unet` before it was added: the same masks, the same
+schedule (15 epochs, at least 60 optimiser steps, batch 4, learning rate 5e-4 for the decoder and 0.2 times that
+for the encoder, random mirror), 256 px squashed, the weights of the last epoch, on CPU. The measure is the mIoU
+of the classes over the pixels of the held-out images (the background left out). Magnetic tile defects: 5
+classes (blowhole, break, crack, fray, uneven), 60 held-out images (12 per class). KolektorSDD: 1 class (a
+crack a few pixels wide on a long image), 40 held-out images (20 with a defect).
+
+| Data | Images to learn | U-Net ResNet-18 (14.3 M) | SegFormer-B0 (3.7 M) | SegFormer-B1 (13.7 M) |
+|---|---|---|---|---|
+| Magnetic tile | 10 | 0.021 | 0.034 | 0.046 |
+| Magnetic tile | 25 | 0.016 | 0.049 | 0.049 |
+| Magnetic tile | 50 | 0.088 | 0.139 | 0.154 |
+| KolektorSDD | 10 | 0.223 | 0.000 | 0.000 |
+| KolektorSDD | 25 | 0.379 | 0.000 | 0.319 |
+| KolektorSDD | 50 | 0.513 | 0.348 | 0.364 |
+
+The training of B0 took about 0.7 times that of the U-Net, and B1 about the same. On the compact defects of
+several classes SegFormer is ahead at every size (B1 0.154 against 0.088 with 50 images); on the thin crack the
+U-Net is ahead, and SegFormer finds nothing with 10 images: its decoder answers at a quarter of the input side, so
+a region a few pixels wide at 256 px is almost gone. Both are low on magnetic tile with these few images. The
+two are kept: SegFormer for regions with some area, the U-Net (or `tile_size`) for thin structures. One run per
+cell, with one seed; the differences on magnetic tile at 10 and 25 images are small.
 
 ## Measured through the application (#1084)
 

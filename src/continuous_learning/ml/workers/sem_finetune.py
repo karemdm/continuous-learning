@@ -1,8 +1,10 @@
-"""The worker of ``sem-finetune-unet``: a U-Net fine-tuned on the masks of a project (torch + smp).
+"""The worker of ``sem-finetune-unet`` and ``sem-finetune-segformer``: a network fine-tuned on the masks.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec holds ``component.dino`` (the
-``timm`` encoder of the variant, its preprocessing and the cached weights file the server downloaded with the
-person's consent; the worker never downloads anything). The network is ``_unet.UnetEngine``;
+``timm`` encoder, or the SegFormer ``config``, of the variant, its preprocessing and the cached weights
+file the server downloaded with the person's consent; the worker never downloads anything). The network is
+``_unet.UnetEngine``, or ``_segformer.SegformerEngine`` for ``sem-finetune-segformer``
+(``_seg_engine.network`` picks it);
 ``spec["test"]["fake"]`` (tests only) swaps it for ``FakeEngine``, a tiny NumPy colour classifier with the
 same contract, so the loop, the files and the protocol are tested without PyTorch.
 
@@ -40,16 +42,19 @@ import importlib.util
 import json
 import time
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import _checkpoint
 import _common
 import _embedding
 import _mask_view
 import _memory
+import _seg_engine
+import _segformer
 import _unet
 import numpy as np
 from _common import ONNX_TOLERANCE
+from _seg_engine import Engine
 from PIL import Image
 
 MODEL_JSON = "weights/model.json"
@@ -124,49 +129,6 @@ def miou_dice(inter: np.ndarray, truth: np.ndarray, found: np.ndarray) -> tuple[
     iou = inter[1:][present] / union[1:][present]
     dice = 2 * inter[1:][present] / (truth[1:][present] + found[1:][present])
     return float(iou.mean()), float(dice.mean())
-
-
-class Engine(Protocol):
-    """What the loop needs from a network (``_unet.UnetEngine`` or ``FakeEngine``)."""
-
-    size: int
-    mirror: bool
-    mean: list[float]
-    std: list[float]
-    interpolation: str
-
-    def plan(self, epochs: int) -> None:
-        """Set the epochs of the schedule, before ``build``."""
-
-    def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
-        """Build the network for the classes (from ``start`` on a warm start)."""
-
-    def train_step(self, pixels: np.ndarray, masks: np.ndarray) -> float:
-        """Learn from one batch and give its loss."""
-
-    def end_epoch(self) -> None:
-        """Close an epoch."""
-
-    def predict(self, pixels: np.ndarray) -> np.ndarray:
-        """Give the class probabilities (with the background plane first) of each image of a batch."""
-
-    def state(self) -> Any:
-        """Copy the weights."""
-
-    def load_state(self, state: Any) -> None:
-        """Put back the weights ``state`` copied."""
-
-    def save(self, folder: Path) -> str:
-        """Write the weights in the folder and give the file name."""
-
-    def load(self, folder: Path, classes: list[str], file: str) -> None:
-        """Build the network of a version and load its weights."""
-
-    def export(self, target: Path, example: np.ndarray) -> np.ndarray:
-        """Write the ONNX file and give what the network answers to the example."""
-
-    def versions(self) -> dict[str, str]:
-        """Give the versions of the libraries."""
 
 
 class FakeEngine:
@@ -328,7 +290,7 @@ class Family:
         self.batches = _memory.Batches(self.batch_size, str(spec.get("device") or "cpu"))
         self.tile = int(params.get("tile_size") or 0)
         fake = bool((spec.get("test") or {}).get("fake"))
-        self.engine: Engine = FakeEngine(spec) if fake else _unet.UnetEngine(spec)
+        self.engine: Engine = FakeEngine(spec) if fake else _seg_engine.network(spec)
         self.min_steps = int((spec.get("test") or {}).get("min_steps", 0 if fake else MIN_STEPS))
 
     def normalise(self, image: Image.Image) -> np.ndarray:
@@ -777,7 +739,7 @@ class Family:
         Returns:
             ``{ok, checks}``.
         """
-        if isinstance(self.engine, _unet.UnetEngine):
+        if isinstance(self.engine, (_unet.UnetEngine, _segformer.SegformerEngine)):
             self.engine.random_weights = True
             self.engine.size = self.engine.check_size()
         self.engine.build(["a", "b"], pretrained=False)
