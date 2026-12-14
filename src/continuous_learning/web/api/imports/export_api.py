@@ -51,7 +51,7 @@ class ExportBody(Strict):
     layout: Literal["folders", "csv"] = "folders"
     masks: bool = False
     reference: bool = False
-    format: Literal["coco", "yolo", "cvat", "masks", "mask_classes"] | None = None
+    format: Literal["coco", "yolo", "cvat", "voc", "masks", "mask_classes"] | None = None
     output: Literal["instance", "semantic"] = "instance"
     confirmed: bool = False
     type: str | None = None
@@ -77,7 +77,7 @@ def export_project(
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
             ``masks`` (also copy the segmentation masks), ``reference`` (for a ``type`` of boxes: also
             export the boxes an import kept to measure), ``format`` (for a ``type`` of boxes: ``coco``,
-            ``yolo`` or ``cvat``; for polygons and masks: ``coco``, ``yolo``, ``cvat``, ``masks`` or
+            ``yolo``, ``cvat`` or ``voc``; for polygons and masks: ``coco``, ``yolo``, ``cvat``, ``masks`` or
             ``mask_classes``; ``coco`` when none; ``layout``
             and ``masks`` do not apply), ``output`` (for polygons and masks: ``instance``, each object, the
             default, with ``coco``, ``yolo``, ``cvat`` or ``masks``; or ``semantic``, the class of each pixel,

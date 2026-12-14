@@ -1,4 +1,4 @@
-"""The files of an export with boxes: COCO, YOLO and CVAT XML, built from the boxes of each image.
+"""The files of an export with boxes: COCO, YOLO, CVAT XML and Pascal VOC, built from the boxes of each image.
 
 Every function takes the images already placed in the export (``BoxImage``: the file name, its size and its
 boxes) and the classes of the annotation type, and returns the text of the file (or the files) to write. The
@@ -9,12 +9,14 @@ Layout of an export (``images/`` holds the originals, flat, with the names they 
     coco   annotations.json            images, annotations (``bbox`` in pixels), categories (ids from 1)
     yolo   labels/<stem>.txt           one line ``class cx cy w h`` (relative) per box; classes.txt, data.yaml
     cvat   annotations.xml             CVAT for images 1.1, one ``<box>`` per box (corners in pixels)
+    voc    annotations/<stem>.xml      Pascal VOC, one file per labelled image (``box_voc.py``)
 
 The formats read back by the import (``importing/box_*.py``): exporting and importing again gives the same
 boxes (the coordinates are written with enough digits to come back to the same ``1e-6`` of the image). What a
 format cannot say is lost: ``complete`` and ``absent`` exist only as an empty YOLO label file (an image with
-no box that is ``complete``); COCO and CVAT list such an image with no annotation and the import does not mark
-it complete. An image nobody labelled has no label file in YOLO, no annotation in COCO and no shape in CVAT.
+no box that is ``complete``) and as an XML with no object in VOC; COCO and CVAT list such an image with no
+annotation and the import does not mark it complete. An image nobody labelled has no label file in YOLO, no
+annotation in COCO, no shape in CVAT and no XML in VOC.
 Boxes kept as a reference to measure are never exported: they are not the labels of the project.
 """
 
@@ -30,9 +32,11 @@ from continuous_learning.projects.project_models import ProjectClass
 COCO = "coco"
 YOLO = "yolo"
 CVAT = "cvat"
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT)
+VOC = "voc"
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC)
 COCO_FILE = "annotations.json"
 CVAT_FILE = "annotations.xml"
+VOC_FOLDER = "annotations"
 YOLO_LABELS = "labels"
 YOLO_CLASSES = "classes.txt"
 YOLO_YAML = "data.yaml"

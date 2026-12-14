@@ -1,10 +1,10 @@
 """What a reader of boxes found: the images an annotation file lists, the boxes of each and what was left out.
 
-Three formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``) and CVAT XML
-for images (``box_cvat.py``). All turn their source into a ``BoxScan``: for each image of the dataset that was
-found, the boxes with the *name* of their class and ``bbox`` already relative to the image
-(``[x, y, width, height]``, 0 to 1), as in the label store. The rest of the import is shared
-(``box_import.py``).
+Four formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``), CVAT XML
+for images (``box_cvat.py``) and Pascal VOC (``box_voc.py``: one XML per image). All turn their source into a
+``BoxScan``: for each image of the dataset that was found, the boxes with the *name* of their class and
+``bbox`` already relative to the image (``[x, y, width, height]``, 0 to 1), as in the label store. The rest of
+the import is shared (``box_import.py``).
 
 The size an image has is the one the app shows (EXIF orientation applied), read from its header; the size an
 annotation file states is never trusted for the conversion. Coordinates are not clamped here: clamping and the
@@ -35,7 +35,8 @@ from continuous_learning.data.media.thumbnails import read_image
 COCO = "coco"
 YOLO = "yolo"
 CVAT = "cvat"
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT)
+VOC = "voc"
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC)
 SHAPE = "box_shape"
 CROWD = "box_crowd"
 INVALID = "box_invalid"
@@ -79,7 +80,7 @@ class BoxScan:
     """An annotation source read: the images found, their boxes and what was left out.
 
     Attributes:
-        format: ``coco``, ``yolo`` or ``cvat``.
+        format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
         images: the images listed by the file that exist, in a stable order.
         names: the class names the source declares (may include a class with no box).
         missing: the images the file lists whose file was not found (or is not an image), by name.
@@ -92,6 +93,8 @@ class BoxScan:
         unreadable: the label files of a YOLO folder that are not text or too large (name relative to the
             folder); their images are imported with no box, counted as refused (``box_unreadable``).
         unlisted_boxes: annotations of a COCO file that name an image the file does not list (left out).
+        ignored: what the source says about a box that the app does not keep, by name, with the boxes it
+            concerns (a VOC ``difficult`` or ``truncated`` mark); the boxes are imported all the same.
     """
 
     format: str
@@ -105,6 +108,7 @@ class BoxScan:
     polygons: int = 0
     unreadable: list[str] = field(default_factory=list)
     unlisted_boxes: int = 0
+    ignored: dict[str, int] = field(default_factory=dict)
 
 
 def image_size(path: Path) -> Size | None:

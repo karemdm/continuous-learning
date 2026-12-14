@@ -30,6 +30,7 @@ from continuous_learning.data.export.plan import (
     Namer,
     safe_name,
 )
+from continuous_learning.data.formats import box_voc
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.media.image_records import CHUNK
@@ -310,6 +311,12 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         pictures = box_images(copied)
         text = box_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
         write_text(written, root / box_formats.CVAT_FILE, text)
+        return
+    if plan.options.format == box_formats.VOC:
+        for picture in box_images(copied):
+            document = box_voc.voc_text(picture, classes)
+            if document is not None:
+                write_text(written, root / box_voc.voc_path(picture), document)
         return
     write_box_labels(plan, copied, written, root)
     if plan.options.format == box_formats.YOLO:

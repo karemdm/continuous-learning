@@ -1,8 +1,8 @@
 """Import images together with their boxes: the preview, the mapping of names to classes and the apply.
 
-An annotation file (COCO, YOLO, CVAT XML) lists images and, for each, boxes with the *name* of a class. The
-readers (``box_coco.py``, ``box_yolo.py``, ``box_cvat.py``) turn them into a ``BoxScan``; the rest is shared,
-and follows the import with classes (``labeled_import.py``):
+An annotation file (COCO, YOLO, CVAT XML, Pascal VOC XML) lists images and, for each, boxes with the *name* of
+a class. The readers (``box_coco.py``, ``box_yolo.py``, ``box_cvat.py``, ``box_voc.py``) turn them into a
+``BoxScan``; the rest is shared, and follows the import with classes (``labeled_import.py``):
 
 1. **Preview** (``build_box_preview``, a dry run: no file is copied or hashed): the names found with their box
    and image counts, the images with boxes, without and marked complete, the boxes the reader refused with
@@ -41,7 +41,9 @@ name, its box count and the boxes it added),
 ``taught`` and ``reference`` (images), ``boxes`` and ``reference_boxes``, ``complete``, ``refused`` (a count
 per reason), ``refused_items`` (up to 200, each ``{image, reason}``) and ``refused_omitted``, ``skipped``
 (boxes of an ignored name), ``classes_created``, ``conflicts`` (up to 200, each ``{image, from, to, kept}``
-with box counts), ``missing``, ``missing_count``, ``unlisted`` and the split: ``purpose``, ``per_class``,
+with box counts), ``missing``, ``missing_count``, ``unlisted``, ``ignored`` (what the source says about boxes
+that the app does not keep, by name, with the boxes each concerns: the VOC ``difficult`` and ``truncated``)
+and the split: ``purpose``, ``per_class``,
 ``seed``.
 """
 
@@ -326,6 +328,7 @@ def run_import_boxes(
         "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
         "missing_count": len(plan.missing),
         "unlisted": plan.unlisted,
+        "ignored": dict(plan.ignored),
     }
     return result
 

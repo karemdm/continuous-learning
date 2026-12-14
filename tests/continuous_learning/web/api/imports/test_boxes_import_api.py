@@ -222,3 +222,43 @@ def test_a_label_file_that_is_not_text_is_named_in_the_preview_and_the_rest_is_p
     data = preview(client, pid, yolo_seg, format="yolo").json()
     assert data["unreadable"] == ["a.txt"] and data["unreadable_count"] == 1
     assert data["images"] == 2 and data["refused"]["box_unreadable"] == 1
+
+
+@pytest.fixture
+def voc(tmp_path, make_image):
+    root = tmp_path / "voc"
+    for number, name in enumerate(("a", "b"), start=1):
+        make_image(root / "images" / f"{name}.jpg", seed=number, size=SIZE)
+    corners = "<bndbox><xmin>10</xmin><ymin>5</ymin><xmax>30</xmax><ymax>15</ymax></bndbox>"
+    objects = f"<object><name>Crack</name><difficult>1</difficult><truncated>1</truncated>{corners}</object>"
+    objects += f"<object><name>Free</name><difficult>0</difficult>{corners}</object>"
+    objects += "<object><name>Crack</name><polygon><x1>1</x1></polygon></object>"
+    (root / "annotations").mkdir()
+    for name, body in (("a", objects), ("b", "")):
+        (root / "annotations" / f"{name}.xml").write_text(
+            f"<annotation><filename>{name}.jpg</filename>{body}</annotation>", encoding="utf-8"
+        )
+    return root
+
+
+def test_a_voc_folder_is_previewed_with_what_is_ignored_and_refused(client, pid, voc):
+    data = preview(client, pid, voc).json()  # the format is told from the folder
+    assert (data["format"], data["images"], data["boxes"]) == ("voc", 2, 2)
+    assert data["ignored"] == {"difficult": 1, "truncated": 1} and data["refused"] == {"box_shape": 1}
+    assert preview(client, pid, voc, format="voc").json()["format"] == "voc"
+    assert preview(client, pid, voc / "annotations" / "a.xml", format="voc").json()["images"] == 1
+
+
+def test_a_voc_apply_reports_the_ignored_marks_and_can_keep_the_boxes_to_measure(client, pid, voc):
+    choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
+    body = {"path": str(voc), "choices": choices, "purpose": "teach_all"}
+    job = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"])
+    report = job["result"]["labels"]
+    assert job["state"] == "done" and report["format"] == "voc" and report["boxes"] == 2
+    assert report["ignored"] == {"difficult": 1, "truncated": 1} and report["refused"] == {"box_shape": 1}
+    measured = client.post("/api/projects", json={"name": "Measure", "types": ["detection"]}).json()["id"]
+    body = {"path": str(voc), "choices": choices, "purpose": "measure_all"}
+    job = wait_for(
+        client, client.post(f"/api/projects/{measured}/labeled-import/boxes", json=body).json()["id"]
+    )
+    assert job["result"]["labels"]["reference"] == 2 and job["result"]["labels"]["taught"] == 0
