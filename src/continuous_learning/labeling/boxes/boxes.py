@@ -5,6 +5,10 @@ A box is an item of ``objects`` (see ``labels.py``)::
     {"id": "o1", "kind": "box", "class": "c003", "bbox": [0.12, 0.30, 0.25, 0.18], "source": "human",
      "at": "2026-12-01T10:00:00+00:00"}
 
+A box may carry the flags ``occluded``, ``truncated`` and ``difficult`` (``"occluded": true``); a flag that
+is off is not stored, so a label without them reads as all off and is never migrated. A flag only describes
+the object: it changes neither the provenance nor what a family learns.
+
 ``bbox`` is ``[x, y, width, height]`` relative to the image (0 to 1, origin at the top left), so it does not
 depend on the size the image is shown at. ``class`` is the stable class id, never a name.
 
@@ -33,7 +37,7 @@ class is absent.
 """
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
@@ -47,7 +51,38 @@ DIGITS = 6  # coordinates are rounded to 1e-6, as in the label hash
 FROM_MODEL: frozenset[str] = frozenset({"confirmed", "accepted_batch"})
 CORRECTED = "corrected"
 
+FLAGS: tuple[str, ...] = ("occluded", "truncated", "difficult")  # the flags of a box or a polygon
+
 BBox = tuple[float, float, float, float]
+
+
+def flags_of(item: Mapping[str, object]) -> frozenset[str]:
+    """Read the flags that are on in a stored box or polygon.
+
+    Args:
+        item: a stored object (a missing flag is off).
+
+    Returns:
+        The names among ``FLAGS`` whose value is true.
+    """
+    return frozenset(name for name in FLAGS if item.get(name) is True)
+
+
+def with_flags(data: JsonObject, flags: Iterable[str]) -> JsonObject:
+    """Give an object the flags that are on and none of the others.
+
+    Args:
+        data: a stored object.
+        flags: the flags that are on (names outside ``FLAGS`` are ignored).
+
+    Returns:
+        A copy of ``data`` with ``occluded``, ``truncated`` and ``difficult`` set to true for those on and
+        absent for those off.
+    """
+    on = set(flags)
+    out = {key: value for key, value in data.items() if key not in FLAGS}
+    out.update({name: True for name in FLAGS if name in on})
+    return out
 
 
 @dataclass(frozen=True)
@@ -60,6 +95,7 @@ class BoxInput:
         bbox: ``x, y, width, height`` relative to the image.
         source: the provenance of a new box (ignored for a box the label already has).
         via: where a new box came from when it is not drawn (``import``), else None.
+        flags: the flags that are on (names among ``FLAGS``); None keeps those the stored box has.
     """
 
     box_id: str | None
@@ -67,6 +103,7 @@ class BoxInput:
     bbox: Sequence[float]
     source: str = "human"
     via: str | None = None
+    flags: frozenset[str] | None = None
 
 
 def clean_bbox(bbox: Sequence[float], index: int, width: int, height: int) -> BBox:
@@ -120,7 +157,13 @@ def next_id(taken: set[str]) -> str:
 
 
 def box_json(
-    box_id: str, class_id: str, bbox: BBox, source: str, at: str, via: str | None = None
+    box_id: str,
+    class_id: str,
+    bbox: BBox,
+    source: str,
+    at: str,
+    via: str | None = None,
+    flags: Iterable[str] = (),
 ) -> JsonObject:
     """Build the stored shape of a box.
 
@@ -131,9 +174,10 @@ def box_json(
         source: the provenance.
         at: when it was drawn or last changed, ISO 8601 UTC.
         via: ``import`` for a box that came with an imported dataset, else None (nothing is stored).
+        flags: the flags that are on (only those are stored).
 
     Returns:
-        The JSON object (``via`` only when set).
+        The JSON object (``via`` and the flags only when set).
     """
     data: JsonObject = {
         "id": box_id,
@@ -145,7 +189,7 @@ def box_json(
     }
     if via is not None:
         data["via"] = via
-    return data
+    return with_flags(data, flags)
 
 
 def merge_boxes(
@@ -183,14 +227,23 @@ def merge_boxes(
         if old is None:
             box_id = item.box_id if item.box_id is not None else next_id(taken)
             taken.add(box_id)
-            boxes.append(box_json(box_id, item.class_id, bbox, item.source, stamp, item.via))
+            boxes.append(
+                box_json(box_id, item.class_id, bbox, item.source, stamp, item.via, item.flags or ())
+            )
             continue
         if old.get("class") == item.class_id and [float(v) for v in old.get("bbox", [])] == list(bbox):
-            boxes.append(dict(old))
+            # Only a flag may differ: it describes the box, so the provenance and the time stay.
+            flags = flags_of(old) if item.flags is None else item.flags
+            boxes.append(with_flags(old, flags) if flags_of(old) != flags else dict(old))
             continue
         source = str(old.get("source"))
         changed = box_json(
-            str(old["id"]), item.class_id, bbox, CORRECTED if source in FROM_MODEL else source, stamp
+            str(old["id"]),
+            item.class_id,
+            bbox,
+            CORRECTED if source in FROM_MODEL else source,
+            stamp,
+            flags=flags_of(old) if item.flags is None else item.flags,
         )
         if "from" in old:
             changed["from"] = old["from"]
@@ -255,6 +308,7 @@ def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tup
     """Build the boxes of a reference label: ``{id, kind, class, bbox}`` with ids ``r1``, ``r2``...
 
     A reference box has no provenance and no time: it is what the dataset says, kept to measure.
+    Its flags stay.
 
     Args:
         items: the boxes, ``bbox`` relative to the image.
@@ -270,12 +324,15 @@ def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tup
         BoxOutside: if a box is outside the image.
     """
     return tuple(
-        {
-            "id": f"{REFERENCE_PREFIX}{index + 1}",
-            "kind": BOX,
-            "class": item.class_id,
-            "bbox": list(clean_bbox(item.bbox, index, width, height)),
-        }
+        with_flags(
+            {
+                "id": f"{REFERENCE_PREFIX}{index + 1}",
+                "kind": BOX,
+                "class": item.class_id,
+                "bbox": list(clean_bbox(item.bbox, index, width, height)),
+            },
+            item.flags or (),
+        )
         for index, item in enumerate(items)
     )
 

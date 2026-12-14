@@ -65,7 +65,7 @@ function bind(s, table) {
  * @param {Function} [options.pickSuggestion] - selects the suggested box a click at a point takes.
  * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
  *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
- *   `deleteBox`, `setClassOfSelected`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
+ *   `deleteBox`, `setClassOfSelected`, `setFlag`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */
 export function createBoxEditor({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, suggestionAt = () => false, pickSuggestion = () => undefined }) {
   const s = createEditorState({ host, onCommit, onSelect, onHover, currentClass, classOf, digitOf, suggestionAt, pickSuggestion });

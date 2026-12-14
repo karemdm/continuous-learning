@@ -9,6 +9,7 @@ from continuous_learning.labeling.boxes.boxes import (
     clean_bbox,
     clean_import,
     dataset_item,
+    flags_of,
     merge_boxes,
     next_id,
     object_signature,
@@ -228,3 +229,45 @@ def test_a_bulk_accepted_box_is_an_example_only_with_its_explicit_flag():
     assert dataset_item("a" * 16, objects[1:2], True, [], frozenset({"human"}))["complete"] is True
     other = {**objects[0], "source": "human", "use_as_example": False}
     assert dataset_item("a" * 16, (other,), True, [], frozenset({"human"}))["complete"] is True
+
+
+def test_flags_are_stored_only_when_on_and_a_flag_change_keeps_the_provenance():
+    made = merge_boxes(
+        (), [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], flags=frozenset({"difficult"}))], 100, 100, STAMP
+    )
+    assert made[0]["difficult"] is True
+    assert "occluded" not in made[0]
+    stored = [{**made[0], "source": "confirmed"}]
+    same = BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], "confirmed", flags=frozenset({"occluded"}))
+    changed = merge_boxes(stored, [same], 100, 100, LATER)[0]
+    assert changed["occluded"] is True
+    assert "difficult" not in changed
+    assert (changed["source"], changed["at"]) == ("confirmed", STAMP)
+    moved = BoxInput("o1", "c001", [0.2, 0.1, 0.2, 0.2], flags=frozenset({"occluded"}))
+    assert merge_boxes(stored, [moved], 100, 100, LATER)[0]["source"] == "corrected"
+
+
+def test_a_client_that_sends_no_flags_keeps_the_stored_ones_and_old_labels_read_as_off():
+    old = {
+        "id": "o1",
+        "kind": "box",
+        "class": "c001",
+        "bbox": [0.1, 0.1, 0.2, 0.2],
+        "source": "human",
+        "at": STAMP,
+    }
+    assert flags_of(old) == frozenset()
+    flagged = {**old, "truncated": True}
+    kept = merge_boxes([flagged], [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2])], 100, 100, LATER)
+    assert kept == (flagged,)
+    cleared = merge_boxes(
+        [flagged], [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], flags=frozenset())], 100, 100, LATER
+    )
+    assert cleared == (old,)
+
+
+def test_reference_boxes_keep_their_flags():
+    items = [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], flags=frozenset({"occluded", "difficult"}))]
+    made = reference_objects(items, 100, 100)[0]
+    assert (made["occluded"], made["difficult"]) == (True, True)
+    assert flags_of(made) == frozenset({"occluded", "difficult"})

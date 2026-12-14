@@ -54,6 +54,7 @@ def put_type_shapes(
             holes=item.holes,
             mask=shape_pixels(item, index, record.width, record.height),
             source=item.source,
+            flags=item.flag_names(),
         )
         for index, item in enumerate(body.shapes)
     ]

@@ -10,6 +10,7 @@ from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
     dataset_item,
+    flags_of,
     merge_boxes,
     object_signature,
     reference_objects,
@@ -354,7 +355,7 @@ class BoxLabels(LabelStore):
         record = self.images.load(project_id)[stored.image_id]
         stamp = utc_now()
         incoming = [
-            BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT)
+            BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT, flags_of(item))
             for item in reference.objects
             if item.get("kind") == BOX
         ]

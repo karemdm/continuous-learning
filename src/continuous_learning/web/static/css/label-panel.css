@@ -305,3 +305,9 @@ button.chip-reference[aria-pressed="true"]::before { content: "\2713"; inline-si
 .thumb.is-labeled .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.is-labeled:hover .thumb-name, .thumb.is-labeled:focus-visible .thumb-name { transform: none; }
 .thumb-check, .thumb-new { z-index: 2; }
+/* the flags of the selected box or polygon (components/object-flags.js): three check boxes under the rows */
+.flag-box { margin: 0; padding: var(--space-2) 0 0; border: 0; border-block-start: 1px solid var(--border); display: grid; gap: 0; }
+.flag-box[hidden] { display: none; }
+.flag-title { padding: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.flag-check { min-block-size: var(--control-sm); }
+@media (pointer: coarse) { .flag-check { min-block-size: var(--hit-min); } }
