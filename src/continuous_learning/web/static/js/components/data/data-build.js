@@ -10,7 +10,7 @@ import { el } from "../../shell/dom.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
-import { createIdsChip } from "../ids-chip.js";
+import { createIdsChip, idsQuery } from "../ids-chip.js";
 import { createImageSearch } from "../image-search.js";
 import { createTextSearch } from "../text-search.js";
 import { createExportCard } from "../export-card.js";
@@ -44,7 +44,7 @@ export function buildTop(s) {
   q("#data-progress").append(s.progress.element);
   s.grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type, ...referenceQuery(s), ...markQuery(s.marks) },  // a count of Overview may ask for a mark
+    scope: { type: project.type, ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),

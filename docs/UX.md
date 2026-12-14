@@ -1478,6 +1478,23 @@ so a fine-tuned version and a memory version are never joined; versions that lea
 sit side by side; the drawing takes the full width of its container; a table with the same numbers has the family
 column. A note says that all
 versions share the images kept to measure, so overlapping bands do not tell two of them apart (Compare does). With one number of examples only (one version, or versions that learned from as many) the axis runs from 0 to twice that number, with round ticks.
+**By group** (under Measure, every type): the measure of the version shown split by **Tag**, **Import batch** or,
+for boxes and masks, **Object size** (a segmented selector; Import batch first). It reads what the version kept (its
+answers, matches or image scores), so no model runs. The line "Measured on N images kept to measure." comes first;
+by size the cut-offs are written ("Small: under 0.33% of the image area. Medium: from 0.33% to under 3%. Large: 3% or
+more."). The table is styled like the table per class: group, images (by size, the objects only), the objects for
+boxes and masks, the metric of the type with its interval (macro-F1, mAP50, mask mAP50 or image AUROC) and a note: a
+dashed ring and "Not enough data (each class needs 10)" ("each side" for anomaly) below the floor, with no number, or
+a down triangle and **Much worse** in the danger colour. On a phone the note sits under the name of the group. A
+much worse group (its interval wholly below the one of the rest) gets one plain sentence ("Image AUROC on glare is
+0.38 (0.14–0.66), against 1.00 (0.72–1.00) on the rest...") and **Show the errors (N images)**, which opens Data on
+the images of that group kept to measure the version got wrong (`?ids=`, the first 500; the chip says "N images from
+a link"): a wrong answer for classification, a missed or extra object at the saved threshold for boxes and masks, a
+defect image at or under the threshold or a Normal image above it for anomaly. By tag an image with two tags counts
+in both groups and the images without a tag are one more group, **No tag**. When no group is much worse it says so;
+when no group reaches the floor it says so with **Reserve some**. A version of regions, or one that kept no answers,
+says why it cannot be split.
+
 The share of Likely answers that are right is a count with its share rounded down ("58 of them (100%) are right"). The page
 ends with one **Next step**, by a fixed rule: a version without numbers asks for more images kept to measure (Open Data);
 a version that is not the current one asks whether to make it current (Open Versions); with one measured version, label
@@ -1587,6 +1604,9 @@ some]"). Review: a summary in the header. Evaluate (top to bottom):
 2. **Metric cards** with interval and n ("0.78 (0.61 to 0.90), 24 images"); "Not enough data" below the floors (in the anomaly type, which has no classes to list, the sentence gives the Normal and abnormal counts and the floor of each side).
 3. **Per-class table**: class, n, metric with interval, trend, **Show errors** (opens the grid filtered to the wrong
    images with the reference visible). Cards on phones.
+   **By group** follows with the same columns per tag, import batch or object size, "Not enough data" below the
+   floor, **Much worse** when the intervals do not overlap and **Show the errors** for that group (opens Data on its
+   wrong images kept to measure).
 4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
    marker shape (family colours never reuse the class palette), with a table alternative.
 5. **Comparison of families** on the same teaching set and the same reference set: one row per family and size with

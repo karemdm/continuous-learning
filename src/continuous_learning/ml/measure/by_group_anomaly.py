@@ -1,0 +1,125 @@
+"""Measure a version of the anomaly type by group of images: a tag or an import batch (NumPy only).
+
+Every learning of the anomaly type keeps the image score of each image kept to measure it scored
+(``ml/anomaly/compare_anomaly.py``). A group is measured by the metric of the whole measure: the image AUROC
+(Normal against every defect class) with its group-bootstrap interval over the physical parts and its floor
+(``FLOOR_PER_SIDE`` images on each side), by ``ml/anomaly/anomaly.measure_auroc``. An image of a group is
+wrong when the version is wrong at its threshold: a defect image at or below it, or a Normal image above it.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from continuous_learning.core.errors_ml import GroupsNotAvailable
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.ml.anomaly.anomaly import measure_auroc
+from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
+from continuous_learning.ml.measure.by_group import Measured
+from continuous_learning.ml.measure.measure import MEASURED, RESAMPLES, SEED
+
+
+@dataclass(frozen=True)
+class Scored:
+    """An image kept to measure with the score a version of the anomaly type gave it.
+
+    Attributes:
+        image_id: the image.
+        score: its image score.
+        abnormal: whether its reference is a defect class.
+        part: its physical part (``ml/anomaly/parts.part_groups``).
+    """
+
+    image_id: str
+    score: float
+    abnormal: bool
+    part: str
+
+
+def scored_images(
+    project_dir: Path,
+    number: int,
+    kept: Mapping[str, LabelEntry | None],
+    normal: str,
+    parts: Mapping[str, str],
+) -> list[Scored]:
+    """List the images kept to measure a version of the anomaly type scored.
+
+    Args:
+        project_dir: the project folder.
+        number: the version.
+        kept: image id to label index entry (images near an example already left out).
+        normal: the id of the reserved Normal class.
+        parts: image id to its physical part.
+
+    Returns:
+        The images with their score and side, by id.
+
+    Raises:
+        GroupsNotAvailable: ``answers_not_kept`` if the version kept no scores.
+    """
+    scores = read_reference_scores(project_dir, number)
+    if scores is None:
+        raise GroupsNotAvailable(number, "answers_not_kept")
+    return [
+        Scored(image_id, scores[image_id], entry.reference != normal, parts.get(image_id, image_id))
+        for image_id, entry in sorted(kept.items())
+        if entry is not None and entry.in_evaluation and entry.reference is not None and image_id in scores
+    ]
+
+
+def anomaly_measured(
+    images: Sequence[Scored], chosen: Sequence[int], resamples: int = RESAMPLES, seed: int = SEED
+) -> Measured:
+    """Measure the scores of a version of the anomaly type on some images, as the whole measure does.
+
+    Args:
+        images: the measured images.
+        chosen: the positions of the images of the group.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        The image AUROC with its interval; ``not_enough_data`` when a side has fewer than ``FLOOR_PER_SIDE``.
+    """
+    picked = [images[position] for position in chosen]
+    found = measure_auroc(
+        [image.score for image in picked],
+        [image.abnormal for image in picked],
+        [image.part for image in picked],
+        resamples,
+        seed,
+    )
+    status = str(found["status"])
+    value = found.get("auroc") if status == MEASURED else None
+    return Measured(len(picked), len(picked), status, value)
+
+
+def anomaly_threshold(card: JsonObject) -> float | None:
+    """Give the threshold a version of the anomaly type was saved with.
+
+    Args:
+        card: the card of the version.
+
+    Returns:
+        The threshold of its levels, or None when it has none (too few Normal images).
+    """
+    value = card.get("levels", {}).get("threshold")
+    return None if value is None else float(value)
+
+
+def anomaly_wrong(images: Sequence[Scored], threshold: float | None, chosen: Sequence[int]) -> list[str]:
+    """Give the images of a group a version of the anomaly type got wrong at its threshold.
+
+    Args:
+        images: the measured images.
+        threshold: the threshold of the version (None: no image is wrong, there is no answer to judge).
+        chosen: the positions of the images of the group.
+
+    Returns:
+        The ids, sorted, of the defect images at or below the threshold and the Normal images above it.
+    """
+    if threshold is None:
+        return []
+    return sorted(images[p].image_id for p in chosen if images[p].abnormal != (images[p].score > threshold))

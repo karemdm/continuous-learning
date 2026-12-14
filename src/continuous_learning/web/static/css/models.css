@@ -381,6 +381,20 @@
 .ring-dashed { display: inline-block; inline-size: 16px; block-size: 16px; border: 2px dashed var(--muted); border-radius: 50%; flex: none; }
 .ring-lg { inline-size: 32px; block-size: 32px; }
 .short-cell { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--text-2); }
+/* Evaluate > By group: a much worse group is named with a word and a down triangle, never with colour alone */
+.groups-body { display: grid; gap: var(--space-3); }
+.groups-body > p { margin: 0; }
+.group-worse { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--danger); font-weight: var(--weight-medium); }
+.group-worse-mark { inline-size: 0; block-size: 0; border-inline: 6px solid transparent; border-block-start: 9px solid currentColor; flex: none; }
+.groups-worse { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-inline-start: 4px solid var(--danger); border-radius: var(--radius-md); background: var(--surface); }
+.groups-worse p { margin: 0; }
+.group-value { white-space: nowrap; }
+.group-note-under { display: none; }
+@media (max-width: 639px) {  /* a phone: the note goes under the name of the group, the numbers keep their width */
+  .groups-table .group-note { display: none; }
+  .group-note-under { display: block; margin-block-start: var(--space-1); font-weight: var(--weight-regular); }
+}
+.groups-worse-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .box-classes { display: grid; gap: var(--space-4); align-items: start; }
 @media (min-width: 1200px) { .box-classes { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .box-classes-table { display: grid; gap: var(--space-2); min-inline-size: 0; }

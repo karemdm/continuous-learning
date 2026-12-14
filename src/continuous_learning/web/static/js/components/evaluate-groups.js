@@ -1,0 +1,263 @@
+/**
+ * The "By group" section of Evaluate: the measure of the version shown split by tag, by import batch or, for boxes
+ * and masks, by object size (small, medium, large, with the cut-offs written), from what the version kept (no model
+ * runs). Each group says its n and the metric of the type with its interval, styled like the table per class: "Not
+ * enough data" below the floor and no number, and a mark on a group much worse than the rest (the two intervals do
+ * not overlap). A much worse group gets one plain sentence and a "Show the errors" link that opens Data on the images
+ * of that group, kept to measure, the version got wrong (`?ids=`). A version of regions, or one that kept no
+ * answers, says why it cannot be split.
+ * @module components/evaluate-groups
+ */
+
+import { api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { currentLocale, t } from "../shell/i18n.js";
+import { measureStatus, rangeText } from "../shell/measure.js";
+import { projectHref } from "../shell/routes.js";
+import { isObjectType } from "../shell/types.js";
+import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
+import { reserveLink } from "./reserve-link.js";
+
+/** The name of the metric of each type, as the groups answer names it. */
+const METRICS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", mask_map50: "ui.evaluate.mask.map", auroc: "ui.models.compare.auroc" };
+
+/** The name of each grouping in the selector. */
+const GROUPINGS = { tag: "ui.evaluate.groups.by.tag", batch: "ui.evaluate.groups.by.batch", size: "ui.evaluate.groups.by.size" };
+
+/** The name of each object size. */
+const SIZES = { small: "ui.evaluate.groups.size.small", medium: "ui.evaluate.groups.size.medium", large: "ui.evaluate.groups.size.large" };
+
+/** The reasons a measure cannot be split, each with its sentence. */
+const REASONS = { output: "ui.evaluate.groups.unavailable.output", answers_not_kept: "ui.evaluate.groups.unavailable.answers", type: "ui.evaluate.groups.unavailable.type", size: "ui.evaluate.groups.unavailable.size" };
+
+/**
+ * Give the groupings a type offers, in the order of the selector.
+ * @param {string} type - the annotation type.
+ * @returns {string[]} `tag` and `batch`, and `size` for boxes and masks.
+ */
+export function groupingsOf(type) {
+  return isObjectType(type) ? ["tag", "batch", "size"] : ["tag", "batch"];
+}
+
+/**
+ * Name a group.
+ * @param {string|null} group - the tag, the folder of the import or the size; null for the images without a tag.
+ * @param {string} by - `tag`, `batch` or `size`.
+ * @returns {string} the name shown.
+ */
+export function groupName(group, by) {
+  if (by === "size") {
+    return SIZES[group] ? t(SIZES[group]) : String(group);
+  }
+  if (group === null || group === "") {
+    return t(by === "tag" ? "ui.evaluate.groups.untagged" : "ui.evaluate.groups.no_batch");
+  }
+  return group;
+}
+
+/**
+ * Write a share of the image as a percentage that keeps its small digits (0.33%, never 0%).
+ * @param {number} share - the share, from 0 to 1.
+ * @returns {string} for example "0.33%".
+ */
+export function shareText(share) {
+  return `${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 }).format(share * 100)}%`;
+}
+
+/**
+ * Write the cut-offs of the object sizes.
+ * @param {{small_below: number, large_from: number}} sizes - the cut-offs as shares of the image.
+ * @returns {string} the sentence.
+ */
+export function cutsText(sizes) {
+  return t("ui.evaluate.groups.cuts", { small: shareText(sizes.small_below), large: shareText(sizes.large_from) });
+}
+
+/**
+ * Choose the note of a row: why it has no number, or that it is much worse than the rest.
+ * @param {Object} row - a group (`status`, `much_worse`).
+ * @param {string} metric - the metric of the answer (`auroc` has a floor per side, the others per class).
+ * @returns {string|null} the key of the note, or null for a plain row.
+ */
+export function noteKey(row, metric) {
+  if (row.status === "not_enough_data") {
+    return metric === "auroc" ? "ui.evaluate.groups.short_side" : "ui.evaluate.groups.short";
+  }
+  if (row.status === "none") {
+    return "ui.evaluate.groups.nothing";
+  }
+  return row.much_worse ? "ui.evaluate.groups.much_worse" : null;
+}
+
+/**
+ * Give the address of Data on the images of a group the version got wrong.
+ * @param {string} projectId - the project.
+ * @param {Object} row - a much worse group (`error_ids`).
+ * @returns {string|null} the address, or null when no image of the group is wrong.
+ */
+export function errorsHref(projectId, row) {
+  const ids = (row.error_ids ?? []).slice(0, IDS_MAX);
+  return ids.length === 0 ? null : projectHref(projectId, "data", null, null, { [IDS_KEY]: ids.join(",") });
+}
+
+/**
+ * Say why the measure could not be split.
+ * @param {Object} error - the error of the call.
+ * @returns {string} the sentence.
+ */
+export function groupsErrorText(error) {
+  if (error?.code === "groups_not_available") {
+    return t(REASONS[error.params?.reason] ?? REASONS.type);
+  }
+  return errorText(error);
+}
+
+/**
+ * Draw the note of a row: "Not enough data" with a dashed ring, or "Much worse" with a down triangle.
+ * @param {Object} row - a group.
+ * @param {Object} answer - the groups answer (`metric`, `floor`).
+ * @returns {HTMLElement|null} the note, or null for a plain row.
+ */
+function groupNote(row, answer) {
+  const key = noteKey(row, answer.metric);
+  const short = row.status !== "measured";
+  return key === null ? null : el("span", { class: short ? "short-cell" : "group-worse" }, el("span", { class: short ? "ring-dashed" : "group-worse-mark", "aria-hidden": "true" }), el("span", { text: t(key, { floor: answer.floor }) }));
+}
+
+/**
+ * Draw one row of the table. The note has its own column from 640 px and sits under the name of the group on a phone
+ * (CSS shows one of the two).
+ * @param {Object} row - a group.
+ * @param {Object} answer - the groups answer (`by`, `metric`, `unit`, `floor`).
+ * @returns {HTMLElement} the row.
+ */
+function groupRow(row, answer) {
+  const value = row[answer.metric];
+  const name = el("span", { class: "group-name", text: groupName(row.group, answer.by) });
+  const below = groupNote(row, answer);
+  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: value ? rangeText(value) : "–" }), el("td", { class: "group-note" }, groupNote(row, answer)));
+}
+
+/**
+ * Draw the table of the groups.
+ * @param {Object} answer - the groups answer.
+ * @returns {HTMLElement} the table in its frame.
+ */
+function groupTable(answer) {
+  // every size is counted on all the images measured, so a size group shows its objects only
+  const head = ["ui.evaluate.groups.group", ...(answer.by === "size" ? [] : ["ui.evaluate.images"]), ...(answer.unit === "objects" ? ["ui.evaluate.groups.objects"] : []), METRICS[answer.metric]];
+  const cells = head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) }));
+  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.groups.caption") }), el("thead", {}, el("tr", {}, ...cells, el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") })))), el("tbody", {}, ...answer.groups.map((row) => groupRow(row, answer)))));
+}
+
+/**
+ * Draw the sentence of a much worse group, with its link to the errors.
+ * @param {Object} row - a much worse group.
+ * @param {Object} answer - the groups answer.
+ * @param {string} projectId - the project.
+ * @returns {HTMLElement} the paragraph.
+ */
+function worseLine(row, answer, projectId) {
+  const words = { group: groupName(row.group, answer.by), metric: t(METRICS[answer.metric]), value: rangeText(row[answer.metric]), rest: rangeText(row.rest) };
+  const href = errorsHref(projectId, row);
+  const errors = row.errors ?? 0;
+  const more = errors > IDS_MAX ? el("span", { class: "muted", text: t("ui.evaluate.groups.first", { shown: formatNumber(IDS_MAX) }) }) : null;
+  const link = href ? el("a", { class: "btn btn-secondary btn-sm groups-errors", href, text: t("ui.evaluate.groups.errors", { count: errors, shown: formatNumber(errors) }) }) : el("span", { class: "muted", text: t("ui.evaluate.groups.no_errors") });
+  return el("div", { class: "groups-worse", role: "note" }, el("p", { text: t("ui.evaluate.groups.worse", words) }), el("div", { class: "groups-worse-actions" }, link, more));
+}
+
+/**
+ * Draw the groups of a version.
+ * @param {Object} answer - `GET .../models/{n}/groups`.
+ * @param {string} projectId - the project.
+ * @returns {Array<HTMLElement>} the line with n, the cut-offs, the table and the sentences of the much worse groups.
+ */
+export function drawGroups(answer, projectId) {
+  const measured = el("p", { class: "muted", text: t("ui.evaluate.groups.measured", { count: answer.measured, shown: formatNumber(answer.measured) }) });
+  if (answer.groups.length === 0) {
+    return [measured, el("p", { class: "muted", text: t("ui.evaluate.groups.none") })];
+  }
+  const cuts = answer.sizes ? el("p", { class: "muted", text: cutsText(answer.sizes) }) : null;
+  const overlap = answer.by === "tag" ? el("p", { class: "muted", text: t("ui.evaluate.groups.overlap") }) : null;
+  const worse = answer.groups.filter((row) => row.much_worse).map((row) => worseLine(row, answer, projectId));
+  const anyMeasured = answer.groups.some((row) => row.status === "measured");
+  const calm = worse.length === 0 && anyMeasured ? el("p", { class: "muted", text: t("ui.evaluate.groups.none_worse") }) : null;
+  const short = anyMeasured ? null : el("p", { class: "muted" }, t("ui.evaluate.groups.all_short"), " ", reserveLink());
+  return [measured, cuts, groupTable(answer), overlap, ...worse, calm, short].filter(Boolean);
+}
+
+/**
+ * Read and draw the groups of the version and grouping chosen; an answer is kept, so going back is instant.
+ * @param {Object} s - the state of the section.
+ */
+async function loadGroups(s) {
+  if (s.number === null) {
+    return;
+  }
+  if (s.status === "none") {
+    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.groups.not_measured") }));
+    return;
+  }
+  const key = `${s.number}:${s.by}`;
+  const token = ++s.token;
+  if (!s.cache.has(key)) {
+    s.body.setAttribute("aria-busy", "true");
+    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.loading") }));
+  }
+  try {
+    const answer = s.cache.get(key) ?? await api(`${s.base}/models/${s.number}/groups?by=${s.by}`, { quiet: true });
+    s.cache.set(key, answer);
+    if (token === s.token) {
+      s.body.replaceChildren(...drawGroups(answer, s.projectId));
+    }
+  } catch (error) {
+    if (token === s.token) {
+      s.body.replaceChildren(el("p", { class: "notice-inline", role: "status", text: groupsErrorText(error) }));
+    }
+  } finally {
+    if (token === s.token) {
+      s.body.removeAttribute("aria-busy");
+    }
+  }
+}
+
+/**
+ * Choose a grouping.
+ * @param {Object} s - the state of the section.
+ * @param {string} by - `tag`, `batch` or `size`.
+ */
+function pickGrouping(s, by) {
+  s.by = by;
+  for (const button of s.buttons) {
+    button.setAttribute("aria-pressed", String(button.dataset.by === by));
+  }
+  loadGroups(s);
+}
+
+/**
+ * Create the section; it draws nothing until `showGroups` names a version.
+ * @param {Object} project - the project with the annotation type worked on.
+ * @param {string} base - the address of the type in the API.
+ * @returns {Object} the state: `element` is the section.
+ */
+export function createGroups(project, base) {
+  const s = { projectId: project.id, base, by: "batch", number: null, status: "none", cache: new Map(), token: 0 };
+  s.buttons = groupingsOf(project.type).map((by) => el("button", { type: "button", "data-by": by, "aria-pressed": String(by === s.by), text: t(GROUPINGS[by]), onclick: () => pickGrouping(s, by) }));
+  s.body = el("div", { class: "groups-body", "aria-live": "polite" });
+  const picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "evaluate-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "evaluate-groups-by" }, ...s.buttons));
+  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-groups-title", text: t("ui.evaluate.groups.title") }), el("p", { class: "muted", text: t("ui.evaluate.groups.intro") })), picker);
+  s.element = el("section", { class: "models-section evaluate-groups", "aria-labelledby": "evaluate-groups-title" }, head, s.body);
+  return s;
+}
+
+/**
+ * Show the groups of a version.
+ * @param {Object} s - the state of the section.
+ * @param {Object} card - the version card.
+ */
+export function showGroups(s, card) {
+  s.number = card.number;
+  s.status = measureStatus(card.measure ?? { status: "none" });
+  loadGroups(s);
+}
