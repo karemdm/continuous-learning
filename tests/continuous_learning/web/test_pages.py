@@ -8254,3 +8254,14 @@ def test_the_copy_texts_exist_in_both_languages_with_the_same_placeholders_and_a
         base = key.removesuffix(".one").removesuffix(".other")
         assert f'"{base}"' in sources, key  # a text that no page uses is dead
         assert "exclu" not in pt[key].lower()
+
+
+def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
+    css = read_static("css", "app.css")
+    assert ".cards > .card { min-inline-size: 0; }" in css
+    assert ".storage-row { grid-template-columns: minmax(0, 1fr); }" in css, (
+        "1fr alone lets a long name widen the phone"
+    )
+    wrapped = re.search(r"([^{}]*\.storage-path[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
+    assert wrapped and ".cards code" in wrapped.group(1) and ".storage-row details p" in wrapped.group(1)
+    assert re.search(r"\.env-facts dd \{[^}]*overflow-wrap: anywhere", css)

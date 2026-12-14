@@ -162,6 +162,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 }
 .card h2 { font-size: var(--text-lg); margin-block-end: var(--space-3); }
 .card-wide { grid-column: 1 / -1; }
+.cards > .card { min-inline-size: 0; }  /* a card never grows past its track: long names and paths wrap inside it */
 .cards-column { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }  /* app settings: the cards share the whole width (the empty tracks collapse), one column on a phone */
 
 /* ---------- storage (Settings): caches that can be cleared ---------- */
@@ -181,9 +182,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .env-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .env-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; }
 .env-facts dt { color: var(--text-2); }
-.env-facts dd { margin: 0; }
+.env-facts dd { margin: 0; overflow-wrap: anywhere; }
+.storage-path, .storage-block p, .storage-row details p, .cards code { overflow-wrap: anywhere; }  /* long paths, ids and the API address break instead of pushing the page sideways */
+.storage-name > *, .storage-detail { min-inline-size: 0; }
 @media (max-width: 40rem) {
-  .storage-row { grid-template-columns: 1fr; }
+  .storage-row { grid-template-columns: minmax(0, 1fr); }
   .storage-head .btn, .storage-row .btn, .env-actions .btn { inline-size: 100%; min-block-size: 2.75rem; }
   .env-actions { inline-size: 100%; }
 }
