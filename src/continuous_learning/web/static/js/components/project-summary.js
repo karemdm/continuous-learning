@@ -24,6 +24,8 @@ import { requestFilter, requestReview, requestTask } from "../shell/image-filter
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
+import { readMarks } from "./image-flags.js";
+import { markRows } from "./mark-links.js";
 import { createMenu } from "./menu.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { labelJob, progressBar } from "./task-list.js";
@@ -186,8 +188,9 @@ function labelsRow(kind, name, count, link) {
  * @param {HTMLElement} host - the element to fill.
  * @param {Object|null} review - the `suggestions` block of the summary (null hides the card).
  * @param {string} projectId - the project (for the links).
+ * @param {HTMLElement[]} [marks] - the rows of the flags and checks (`markRows`), after the others.
  */
-function drawLabels(host, review, projectId) {
+function drawLabels(host, review, projectId, marks = []) {
   host.hidden = !review;
   if (!review) {
     return;
@@ -216,6 +219,7 @@ function drawLabels(host, review, projectId) {
         labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: toReview }),
         el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
         labelsRow("none", t("ui.project.labels.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData("to_label") }),
+        ...marks,
       ),
       ...(review.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
     ),
@@ -484,12 +488,14 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   let catalogue = [];
   let summary = { per_class: {}, reference: { total: 0 } };
   let versions = { models: [], current: null };
+  let marks = null;
   try {
-    [{ tasks: list }, catalogue, summary, versions] = await Promise.all([
+    [{ tasks: list }, catalogue, summary, versions, marks] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
       readVersions(project),
+      readMarks(project.id, project.type).catch(() => null),
     ]);
   } catch (error) {
     report(error);
@@ -505,7 +511,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, types, ta
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
-    drawLabels(labels, waiting, project.id);
+    drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
   }
   drawTypes(types, {
     project,

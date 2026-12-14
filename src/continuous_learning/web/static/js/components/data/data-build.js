@@ -26,6 +26,7 @@ import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
 import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
 import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
+import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
 import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
@@ -41,7 +42,7 @@ export function buildTop(s) {
   q("#data-progress").append(s.progress.element);
   s.grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type, ...referenceQuery(s) },
+    scope: { type: project.type, ...referenceQuery(s), ...markQuery(s.marks) },  // a count of Overview may ask for a mark
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),

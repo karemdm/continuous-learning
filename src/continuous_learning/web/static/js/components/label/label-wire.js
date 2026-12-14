@@ -10,6 +10,7 @@ import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, reject, takeLabel, undo } from "./label-answer.js";
+import { confirmCheck, isChecking, paintCheck, paintWhich } from "./label-check.js";
 import { AUTO_KEY, DIGIT } from "./label-config.js";
 import { isAcceptKey, isLetter } from "./label-helpers.js";
 import { openSearch, setQueueOpen } from "./label-nav.js";
@@ -68,6 +69,7 @@ export function registerKeys(s) {
       { match: (event) => event.code === "KeyR" && event.shiftKey, label: "Shift + R", description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },
       ...(s.where ? [{ match: (event) => event.code === "KeyM" && !event.shiftKey, label: "M", description: () => t("ui.anomaly.where.key"), handler: () => s.where.toggle() }] : []),
       ...(s.region ? [{ match: (event) => event.code === "KeyD" && !event.shiftKey, label: "D", description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
+      { match: (event) => event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C", description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
       flagKey(s),  // Shift + M, before the letters that start the class search
       { match: isLetter, label: "A–Z", description: () => t("ui.label.keys.type"), handler: (event) => openSearch(s, event.key) },
     ],
@@ -138,6 +140,8 @@ function onLanguage(s) {
     paintSave(s, q(s, "#label-save").dataset.state ?? "saved");
     paintCurrent(s);
     s.learn.refreshTexts();
+    paintWhich(s);
+    paintCheck(s);
   }
 
 /**

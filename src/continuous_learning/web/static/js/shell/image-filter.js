@@ -20,6 +20,12 @@ export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
  */
 export const CHECK = "check";
 
+/**
+ * The kind of filter of "Check labels" on the Label screen: the labeled images whose label is not checked yet
+ * (`state=labeled&checked=false`), of the classes of the filter, and only the flagged ones with `flagged`.
+ */
+export const CHECKING = "checking";
+
 /** The key of the route query that keeps the classes of the filter (`#/p/p0001/data?class=c001,c004`). */
 const CLASS_KEY = "class";
 
@@ -31,8 +37,10 @@ const ROUTE_SEGMENTS = ["to_label", "review", "labeled"];
 
 /**
  * @typedef {Object} ImageFilter
- * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"} kind - what to show;
- *   `status` is a type of boxes and lists the images in the states of `status`.
+ * @property {"all"|"unlabeled"|"labeled"|"class"|"reference"|"level"|"to_label"|"review"|"status"|"checking"} kind - what to
+ *   show; `status` is a type of boxes and lists the images in the states of `status`; `checking` the labels still to
+ *   check (see `CHECKING`).
+ * @property {boolean} [flagged] - for `checking`: only the flagged images.
  * @property {string[]} [status] - for `status`: the states to show (`to_label`, `in_progress`, `complete`, `no_object`).
  * @property {string[]} classIds - the classes to show (any of them); empty is no class filter. It combines with
  *   the other filters of the list (state, review segment, level, task, job) instead of replacing them, except
@@ -77,7 +85,8 @@ function classParams(filter) {
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
  * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference",
- *   "state=all&level=likely" or "suggested=false&sort=useful"; the classes are added to every kind but `reference`.
+ *   "state=all&level=likely", "suggested=false&sort=useful" or "state=labeled&checked=false"; the classes are added
+ *   to every kind but `reference`.
  */
 export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
@@ -100,6 +109,9 @@ export function filterQuery(filter) {
   }
   if (filter.kind === "reference") {
     return "role=reference";
+  }
+  if (filter.kind === CHECKING) {
+    return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;
   }
   return `state=${filter.kind === "class" || filter.kind === "status" ? "all" : filter.kind}${classes}`;
 }
@@ -259,7 +271,8 @@ let requested = null;
  * Ask the Data page to open with a filter (used by a link from another page, for example "Show these images" of
  * a class that is in use). The next Data page of that project takes it, once.
  * @param {string} projectId - the project the filter is for.
- * @param {ImageFilter} filter - the filter to start with.
+ * @param {ImageFilter & {marks?: {flagged?: boolean, checked?: boolean|null}}} filter - the filter to start with;
+ *   `marks` presses the chips Flagged, Checked or Not checked of Data (the counts of Overview and Evaluate).
  */
 export function requestFilter(projectId, filter) {
   requested = { projectId, filter };

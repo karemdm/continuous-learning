@@ -54,6 +54,7 @@ export function onLabelFlag(s, section, change) {
   }
   applyFlagChange(images, change);
   section.show(s.queue.current());
+  s.onFlagged?.(change);  // "Check labels" opens the next image
 }
 
 /**
@@ -89,7 +90,7 @@ export function labelFlagSection(s, badge) {
  * Show the Info tab and put the focus in the flag section.
  * @param {Object} s - the state of the screen (`tabs` and `flag`, the section).
  */
-function openFlag(s) {
+export function openFlag(s) {
   s.tabs.show("info");
   s.flag.focus();
 }

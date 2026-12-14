@@ -77,7 +77,7 @@ export function createState({ root, project, signal }) {
     scope: WHOLE,
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
-    marks: NO_MARKS,  // the flag and check the list is filtered by (`{flagged, checked}`)
+    marks: asked?.marks ? { ...NO_MARKS, ...asked.marks } : NO_MARKS,  // the flag and check the list is filtered by (`{flagged, checked}`); a count of Overview or Evaluate asks for one
     markCounts: null,  // how many images are flagged, checked and not checked, as last read
     markChips: null,
     nameText: "",  // what the file name search applies ("" is no search)

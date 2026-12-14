@@ -9,6 +9,7 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
+import { checkChanged, confirmCheck, isChecking } from "./label-check.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
@@ -215,6 +216,9 @@ async function commit(s, image, classId, moveOn = false, source = "human", how =
       sayChanged(s, outcome.before, classId);  // a class a person had given was replaced: say it, with Undo
     }
     paintCurrent(s);
+    if (classId !== null) {
+      checkChanged(s, image);  // "Check labels": the class the person changed is the one checked
+    }
   } else if (outcome.status === "conflict") {
     s.queue.setLabel(image.id, outcome.current.classId === null ? null : { class_id: outcome.current.classId, source: outcome.current.source, rev: outcome.current.rev });
     goTo(s, image.id);
@@ -243,6 +247,10 @@ export function assign(s, item, how = "click") {
   s.recent = pushRecent(s.project.id, item.id);
   s.picker.setRecent(s.recent);
   if (image.label?.class_id === item.id) {
+    if (isChecking(s)) {
+      confirmCheck(s);  // "Check labels": the same class again confirms it
+      return;
+    }
     if (s.autoAdvance) {
       advance(s);
     }
