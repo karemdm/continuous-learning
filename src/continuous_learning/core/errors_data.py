@@ -189,6 +189,13 @@ class TagNotFound(AppError):
         super().__init__("tag_not_found", {"tag": name})
 
 
+class FlagNoteTooLong(AppError):
+    """A flag note longer than the most allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("flag_note_too_long", {"length": length, "max": maximum})
+
+
 class ViewNameEmpty(AppError):
     """A view name with nothing in it but spaces."""
 

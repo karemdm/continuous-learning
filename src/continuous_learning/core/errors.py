@@ -316,6 +316,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "tag_name_too_long",
         "tag_name_separator",
         "tag_not_found",
+        "flag_note_too_long",
         "view_name_empty",
         "view_name_too_long",
         "view_name_taken",

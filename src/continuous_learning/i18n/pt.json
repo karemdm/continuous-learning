@@ -90,6 +90,7 @@
   "error.tag_name_separator": "Uma tag não pode conter o caractere {character}.",
   "error.tag_name_too_long": "A tag tem {length} caracteres; o máximo é {max}.",
   "error.tag_not_found": "Nenhuma imagem tem a tag “{tag}”. Ela pode ter sido renomeada ou removida.",
+  "error.flag_note_too_long": "A nota tem {length} caracteres; o máximo é {max}.",
   "error.view_name_empty": "Dê um nome ao filtro salvo.",
   "error.view_name_too_long": "O nome do filtro salvo tem {length} caracteres; o máximo é {max}.",
   "error.view_name_taken": "Já existe um filtro salvo chamado “{name}” neste projeto. Escolha outro nome.",

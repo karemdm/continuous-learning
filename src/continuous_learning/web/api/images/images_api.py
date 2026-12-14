@@ -16,6 +16,7 @@ from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
+from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
     IDS_QUERY_MAX,
@@ -30,7 +31,6 @@ from continuous_learning.web.api.images.images_schemas import (
     RemovedOut,
     StatusName,
 )
-from continuous_learning.web.api.images.images_tag_filter import TagFilterDep
 from continuous_learning.web.api.images.images_views import listed_items, listing_scope, useful_of
 
 router = APIRouter(prefix="/api")
@@ -99,7 +99,7 @@ def list_images(
     project_id: str,
     labels: LabelsDep,
     tasks: TasksDep,
-    tagged: TagFilterDep,
+    marked: MarkFilterDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
@@ -138,16 +138,15 @@ def list_images(
             the images (``classification`` when not given, or the first type of a project without it); 404
             ``type_not_found`` when the project does not have it.
         tasks: the task store.
-        tagged: ``tag`` (repeatable) and ``tag_mode`` (``any`` or ``all``): see ``images_tag_filter.py``.
+        marked: ``tag``, ``tag_mode``, ``flagged`` and ``checked``: see ``images_mark_filter.py``.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
-        job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``
-            (422 ``invalid_request``).
+        job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); needs ``task``
+            (422).
         role: only the images with this role: ``reference`` (has a reference label that no person has seen:
             it measures), ``support`` (has a class: it teaches) or ``unlabeled``; ``state`` and ``class_id``
             are then ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
-            ``dont_know``); repeat it for several levels (``level=likely&level=uncertain``); ``state`` is then
-            ignored.
+            ``dont_know``); repeat it for several (``level=likely&level=uncertain``); ``state`` is ignored.
         marks: deprecated alias, kept for one release (use ``status``): for a type of boxes, only the images
             marked ``complete``, with ``boxes`` or ``empty`` (no box and not complete); ``state``,
             ``class_id`` and ``status`` are then ignored.
@@ -173,8 +172,7 @@ def list_images(
             with its ``reason``; images it does not hold follow in import order and the images kept to measure
             come last in import order, without a reason. Without such an order (``order.ready`` false) the
             list keeps its default: import order, or the review order with ``suggested=true``.
-        check: with ``suggested=true``, only the images to check: marked as having no object, and a version
-            found a box there.
+        check: with ``suggested=true``, only images marked as having no object where a version found a box.
         image_state: ``active`` (default) or ``excluded`` (the excluded images are in no other list).
         q: only the images whose file name contains this text, ignoring case and surrounding spaces; blank
             is no filter; 422 above 200 characters. It composes (AND) with every other filter.
@@ -185,7 +183,7 @@ def list_images(
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
         (class and provenance) when it has one, its suggestion when nobody labelled it and its reference (see
-        ``show_reference``).
+        ``show_reference``), its tags, its flag and when its label was checked.
     """
     annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, ids)
     useful = sort == "useful" and suggested is not None
@@ -198,7 +196,7 @@ def list_images(
         limit,
         class_id,
         annotation_type=annotation_type,
-        only=tagged.narrow(project_id, only),
+        only=marked.narrow(project_id, annotation_type, only),
         role=role,
         level=level,
         marks=marks,
@@ -212,7 +210,7 @@ def list_images(
         excluded=image_state == IMAGE_EXCLUDED,
     )
     items = listed_items(tasks, project_id, page, show_reference, include_reference, reasons, image_state)
-    tagged.fill(project_id, items)
+    marked.fill(project_id, annotation_type, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
 

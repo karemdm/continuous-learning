@@ -60,6 +60,16 @@ def test_reference_ids_are_the_images_with_a_reference_nobody_labelled(labels, p
         labels.reference_ids(pid, "detection")
 
 
+def test_revisions_give_the_rev_of_each_labelled_image(labels, pid, ids):
+    assert labels.revisions(pid, "classification") == {}
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[0], "c002", 1)
+    labels.set_class(pid, ids[2], "c001", 0)
+    assert labels.revisions(pid, "classification") == {ids[0]: 2, ids[2]: 1}
+    with pytest.raises(TypeNotFound):
+        labels.revisions(pid, "detection")
+
+
 def test_the_list_can_be_limited_to_some_images_in_their_order(labels, pid, ids):
     labels.set_class(pid, ids[1], "c001", 0)
     labels.set_class(pid, ids[4], "c001", 0)

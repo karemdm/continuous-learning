@@ -318,6 +318,31 @@ class LabelQueries(BoxLabels):
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
+    def revisions(self, project_id: str, annotation_type: str) -> dict[str, int]:
+        """Give the ``rev`` of the label of every labelled image in an annotation type (from the index).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The revision, by id, of the images of the project with a label in the annotation type.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {
+                image_id: entry.rev
+                for image_id, entry in entries.items()
+                if entry.labeled and image_id in known
+            }
+
     def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:
         """Give the origin of every label a person made from a suggestion, one by one (the review of a round).
 
