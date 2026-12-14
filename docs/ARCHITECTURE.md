@@ -110,7 +110,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`) |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`) |
 | `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
@@ -715,6 +715,22 @@ shared (`data/importing/labeled_import.py`).
   `complete` and `absent` are not written: an image with no box comes back as No object when the import says the files
   list every object (the default), and an image that was In progress comes back Complete. Round trip (tested for the three): export, import into a new project and
   the boxes are the same (class name and every coordinate).
+- **Training set split** (`data/export/split.py`, `data/export/split_preview.py`): splits the labelled images of a
+  type (a label and no suggestion left to answer, as `scope: labeled`; excluded images never) into `train`, `val`
+  and `test` by share (default 70, 15, 15; they add up to 100 and train has one, else 422 `split_shares`).
+  Stratified by class by default (iterative stratification: units from the rarest class to the most common, each
+  to the part that still wants the most of its rarest class; an image of boxes, polygons or masks counts for each
+  of its classes, an image with no object in a stratum of its own). Grouped by default: a unit is the images
+  linked by a near-duplicate group (`groups.json`, `ml/core/groups.py`) or by an import batch (the import folder,
+  `ImageRecord.group`); a folder that holds every image of one of its classes (a class folder) or that is larger
+  than the smallest of `val` and `test` (a flat dataset folder) is no batch and is not kept together. The images
+  kept to measure are left out, or with `measure` go to `test` only, with every image grouped with them. The order
+  of the units is a hash of the seed and their smallest image id, so the same seed and labels give the same split
+  whatever the order of the images. `POST /projects/{id}/export/split-preview` (`type`, `train`, `val`, `test`,
+  `seed`: the seed of the project when none, `stratify`, `group`, `measure`) writes nothing and answers `seed`,
+  `shares`, `units`, `parts` (per part `images`, `classes`: images per class id, `no_object`), `classes` (`id`,
+  `name`) and `few`: `{class, part, images}` for each class with fewer than `minimum` (3) images in a part with a
+  share. An empty type gives zeros and no warning.
 
 #### Boxes: import from COCO, YOLO and CVAT XML
 

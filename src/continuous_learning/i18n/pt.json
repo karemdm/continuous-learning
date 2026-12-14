@@ -80,6 +80,7 @@
   "error.export_parent_not_found": "A pasta seria nova, mas a pasta que a conteria não existe. Crie essa primeiro ou escolha uma pasta nova dentro de uma que exista.",
   "error.nothing_to_export": "Nenhuma imagem do projeto corresponde ao que você pediu para exportar.",
   "error.export_output_format": "Este formato não grava a saída escolhida. Para objetos separados escolha COCO, YOLO, CVAT ou PNG de máscara; para a classe de cada pixel, máscaras PNG ou máscaras PNG por classe.",
+  "error.split_shares": "As partes de treinamento, validação e teste precisam somar 100, e o treinamento precisa de uma parte. Você escolheu {train}, {val} e {test}.",
   "error.job_not_found": "Este job não existe. Ele pode ser antigo e já ter saído do histórico.",
   "error.job_finished": "Este job já terminou e não pode ser cancelado.",
   "error.task_not_found": "Esta task não existe. Ela pode ter sido apagada.",
