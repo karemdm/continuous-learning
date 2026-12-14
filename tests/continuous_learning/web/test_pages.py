@@ -7970,3 +7970,12 @@ def test_the_table_toggles_of_the_likely_card_and_the_learning_curve_are_44_px_o
         assert "btn btn-secondary btn-sm chart-table-toggle" in read_static("js", "components", name)
     css = read_static("css", "models.css")
     assert ".chart-table-toggle { min-block-size: 44px; }" in css
+
+
+def test_settings_lists_the_templates_with_a_confirmed_delete_that_keeps_the_projects_made_from_them():
+    html = read_static("..", "templates", "index.html")
+    assert 'id="templates-card"' in html and "data-templates-body" in html
+    assert 'showTemplates(page.querySelector("#templates-card"))' in read_static("js", "main.js")
+    listing = read_static("js", "components", "template-list.js")
+    assert 'api("/api/templates"' in listing and 'method: "DELETE"' in listing
+    assert "confirmDelete(template, reload)" in listing and 'kind: "danger"' in listing

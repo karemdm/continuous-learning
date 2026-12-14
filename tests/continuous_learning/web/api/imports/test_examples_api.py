@@ -102,3 +102,18 @@ def test_the_probe_header_never_hides_a_real_error(client, kit):
         "/api/examples/nope/download", json={"consent": True}, headers={"X-Consent-Probe": "1"}
     )
     assert answer.status_code == 404 and "X-Consent-Needed" not in answer.headers
+
+
+def test_a_sample_keeps_a_few_images_of_each_class_half_to_teach_and_half_to_measure(client, example_kit):
+    client.app.state.examples = example_kit.build(
+        counts={"cracked": 6, "healthy": 6}, images=8, sample_per_class=4
+    )
+    client.app.state.examples_url = example_kit.url
+    wait_for(client, download(client).json()["id"])
+    made = client.post("/api/examples/tiles/project", json={}).json()
+    done = wait_for(client, made["job"]["id"])
+    assert done["state"] == "done"
+    labels = done["result"]["labels"]
+    assert (labels["taught"], labels["reference"]) == (4, 4)
+    listing = client.get(f"/api/projects/{made['project']['id']}/images?limit=1&type=classification").json()
+    assert listing["total"] == 8

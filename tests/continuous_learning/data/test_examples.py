@@ -37,7 +37,11 @@ def test_the_catalogue_entry_of_the_package_is_valid_and_pins_what_it_downloads(
     example = examples.get("concrete-surface")
     assert example.licence == "CC BY 4.0" and example.type == "classification"
     assert example.url.startswith("https://") and len(example.sha256) == 64 and example.bytes > 0
-    assert sorted(example.classes) == ["cracked", "healthy"] and example.images == 300
+    assert (
+        sorted(example.classes) == ["cracked", "healthy"]
+        and example.images == 40
+        and example.sample_per_class == 20
+    )
     assert [path.name for path in EXAMPLES_DIR.glob("*.json")] == ["concrete-surface.json"]
 
 
@@ -193,3 +197,13 @@ def test_a_download_job_cancelled_before_it_starts_ends_cancelled_with_nothing_k
     finally:
         scheduler.shutdown()
         workspace.close()
+
+
+def test_a_sample_size_must_be_an_even_whole_number_and_half_of_it_teaches(example_kit, tmp_path):
+    entry = json.loads(next(example_kit.build().roots[0].glob("*.json")).read_text(encoding="utf-8"))
+    path = tmp_path / "tiles.json"
+    assert validate_example(entry, path).teach_per_class is None
+    assert validate_example({**entry, "sample_per_class": 20}, path).teach_per_class == 10
+    for bad in (3, -2, 102, True, "4"):
+        with pytest.raises(ExampleError):
+            validate_example({**entry, "sample_per_class": bad}, path)

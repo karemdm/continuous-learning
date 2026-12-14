@@ -18,6 +18,7 @@ from continuous_learning.data.examples import Example, folder_of, is_ready, subm
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS, TEACH_ALL, TEACH_SOME
 from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.web.api.deps import (
     ClassesDep,
@@ -35,6 +36,7 @@ from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 router = APIRouter(prefix="/api")
 
 NAME_TRIES = 50
+SAMPLE_SEED = 1  # the same sample teaches and measures the same images every time
 
 
 class ExampleOut(BaseModel):
@@ -223,5 +225,8 @@ def create_example_project(
         False,
         CLASSIFICATION,
         tasks.target(project.id, None, None),
+        TEACH_SOME if example.teach_per_class else TEACH_ALL,
+        example.teach_per_class or DEFAULT_PER_CLASS,
+        SAMPLE_SEED,
     )
     return ExampleProjectOut(project=project_out(project), job=job_out(job))

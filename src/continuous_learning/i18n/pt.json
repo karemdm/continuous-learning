@@ -3329,7 +3329,7 @@
   "error.example_invalid": "O arquivo baixado não é o esperado, então foi apagado. Nada foi mantido.",
   "ui.example.button": "Projeto de exemplo",
   "ui.example.title": "Projeto de exemplo",
-  "ui.example.intro": "Experimente o app com um dataset público pequeno. Ele só é baixado se você concordar e vira um projeto de classificação com as classes já definidas.",
+  "ui.example.intro": "Experimente o app com um dataset público pequeno. Ele só é baixado se você concordar e vira um projeto de classificação com as classes já definidas. Só algumas dezenas de imagens são mantidas: cerca de metade vem rotulada para ensinar e metade fica guardada para medir.",
   "ui.example.facts": "Imagens: {images}. Classes: {names}.",
   "ui.example.author": "Autoria: {author}.",
   "ui.example.source": "Fonte",
@@ -3881,5 +3881,16 @@
   "ui.template.save.body": "Um template guarda os tipos de anotação, as classes com suas cores e ordem, e as configurações de cada tipo. Nunca guarda imagens, rótulos nem versões.",
   "ui.template.save.name": "Nome do template",
   "ui.template.save.confirm": "Salvar template",
-  "ui.template.save.done": "Template “{name}” salvo."
+  "ui.template.save.done": "Template “{name}” salvo.",
+  "ui.settings.templates": "Templates",
+  "ui.settings.templates_intro": "Salvos no menu de ações de um projeto e usados em Novo projeto. Um template guarda os tipos de anotação, as classes e as configurações de cada tipo, nunca imagens nem rótulos.",
+  "ui.settings.templates_empty": "Nenhum template ainda. Salve um no menu de ações de um projeto.",
+  "ui.settings.template.classes.one": "{count} classe",
+  "ui.settings.template.classes.other": "{count} classes",
+  "ui.settings.template.delete": "Apagar o template {name}",
+  "ui.settings.template.delete_short": "Apagar",
+  "ui.settings.template.delete_title": "Apagar o template “{name}”?",
+  "ui.settings.template.delete_body": "Os projetos já feitos a partir dele continuam como estão. Não é possível desfazer.",
+  "ui.settings.template.delete_confirm": "Apagar template",
+  "ui.settings.template.deleted": "Template “{name}” apagado."
 }
