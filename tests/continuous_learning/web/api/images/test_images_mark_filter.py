@@ -1,0 +1,55 @@
+"""Tests of the flag and check filters of the images list."""
+
+import pytest
+
+WAIT = 10
+
+
+@pytest.fixture
+def pid(client):
+    project = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+    client.post(f"/api/projects/{project}/types/classification/classes", json={"name": "Rose"})
+    return project
+
+
+@pytest.fixture
+def ids(client, pid, tmp_path, make_image):
+    folder = tmp_path / "photos"
+    for number in range(3):
+        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+
+
+def listed(client, pid, query):
+    answer = client.get(f"/api/projects/{pid}/images?{query}").json()
+    return [item["id"] for item in answer["items"]], answer["total"]
+
+
+def test_the_list_filters_by_flag_and_carries_it(client, pid, ids):
+    client.post(f"/api/projects/{pid}/flags/add", json={"ids": [ids[1]], "note": "blurry"})
+    assert listed(client, pid, "flagged=true") == ([ids[1]], 1)
+    assert listed(client, pid, "flagged=false") == ([ids[0], ids[2]], 2)
+    items = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert [item["flag"] and item["flag"]["note"] for item in items] == [None, "blurry", None]
+    assert items[1]["flag"]["at"]
+
+
+def test_the_list_filters_by_check_and_carries_its_time(client, pid, ids):
+    for image_id in ids[:2]:
+        url = f"/api/projects/{pid}/types/classification/labels/{image_id}"
+        client.put(url, json={"class_id": "c001", "rev": 0})
+    client.post(f"/api/projects/{pid}/types/classification/checked/add", json={"ids": [ids[0]]})
+    assert listed(client, pid, "checked=true") == ([ids[0]], 1)
+    assert listed(client, pid, "checked=false&state=labeled") == ([ids[1]], 1)
+    items = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert items[0]["checked_at"] and items[1]["checked_at"] is None
+
+
+def test_the_marks_compose_with_the_other_filters(client, pid, ids):
+    client.post(f"/api/projects/{pid}/flags/add", json={"ids": ids[:2]})
+    client.post(f"/api/projects/{pid}/tags/add", json={"ids": ids[1:], "tag": "night"})
+    assert listed(client, pid, "flagged=true&tag=night") == ([ids[1]], 1)
+    assert listed(client, pid, f"flagged=true&ids={ids[2]},{ids[0]}") == ([ids[0]], 1)
+    assert client.get(f"/api/projects/{pid}/images?flagged=maybe").status_code == 422

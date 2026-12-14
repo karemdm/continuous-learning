@@ -63,6 +63,13 @@ class ImageSuggestionOut(BaseModel):
     rejected: list[str] = []
 
 
+class FlagOut(BaseModel):
+    """The flag of an image: its note ("" when none) and when it was flagged."""
+
+    note: str
+    at: str
+
+
 class ImageOut(BaseModel):
     """An image of a project.
 
@@ -71,6 +78,8 @@ class ImageOut(BaseModel):
     image whose reference nobody has seen a list never gives the class or the level of the suggestion: with
     ``include_reference`` it gives an empty ``suggestion`` (no class, no level) to say that there is one.
     ``tags`` are the image tags (``data/media/tags.py``), sorted without regard to case.
+    ``flag`` is null while the image is not flagged and ``checked_at`` while its label in the annotation type
+    of the list is not checked (``data/media/image_marks.py``).
     """
 
     id: str
@@ -92,6 +101,8 @@ class ImageOut(BaseModel):
     suggestion: ImageSuggestionOut | None = None
     reason: ReasonName | None = None
     tags: list[str] = []
+    flag: FlagOut | None = None
+    checked_at: str | None = None
 
 
 class OrderOut(BaseModel):

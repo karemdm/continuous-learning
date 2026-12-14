@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.examples import Examples
+from continuous_learning.data.media.image_marks import ImageMarks
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
@@ -53,6 +54,19 @@ def get_images(request: Request) -> Images:
     """
     images: Images = request.app.state.images
     return images
+
+
+def get_marks(request: Request) -> ImageMarks:
+    """Give the image flags and checks of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``ImageMarks`` kept in the application state.
+    """
+    marks: ImageMarks = request.app.state.marks
+    return marks
 
 
 def get_tags(request: Request) -> Tags:
@@ -214,6 +228,7 @@ def get_sam_helpers(request: Request) -> SamHelpers:
 LabelsDep = Annotated[Labels, Depends(get_labels)]
 ImagesDep = Annotated[Images, Depends(get_images)]
 TagsDep = Annotated[Tags, Depends(get_tags)]
+MarksDep = Annotated[ImageMarks, Depends(get_marks)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
 ClassesDep = Annotated[Classes, Depends(get_classes)]
 ImageTrashDep = Annotated[ImageTrash, Depends(get_image_trash)]
