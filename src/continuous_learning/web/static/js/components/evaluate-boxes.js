@@ -12,7 +12,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { measureStatus } from "../shell/measure.js";
+import { leftOutText, measureStatus } from "../shell/measure.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
@@ -207,7 +207,7 @@ function drawSource(measure) {
   const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
   const source = subset.used < subset.total ? t("ui.evaluate.box.source_sample", { total: formatNumber(subset.total), used: formatNumber(subset.used), boxes: formatNumber(measure.n.instances) }) : t("ui.evaluate.box.source", { total: formatNumber(subset.total), boxes: formatNumber(measure.n.instances) });
   const word = completeWord(measure.complete);
-  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(`ui.evaluate.box.complete.${word}`) }), measure.small_sample ? el("span", { class: "badge badge-warn", title: t("ui.evaluate.box.few_tip"), tabindex: "0" }, icon("warning"), el("span", { text: t("ui.evaluate.box.few") }), el("span", { class: "sr-only", text: t("ui.evaluate.box.few_tip") })) : null);
+  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(`ui.evaluate.box.complete.${word}`) }), measure.left_out > 0 ? el("span", { class: "badge", text: leftOutText(measure, "ui.evaluate.left_out") }) : null, measure.small_sample ? el("span", { class: "badge badge-warn", title: t("ui.evaluate.box.few_tip"), tabindex: "0" }, icon("warning"), el("span", { text: t("ui.evaluate.box.few") }), el("span", { class: "sr-only", text: t("ui.evaluate.box.few_tip") })) : null);
   const notice = el("div", { class: "box-caption" }, el("p", { text: word === "all" ? t("ui.evaluate.box.range_help") : `${t("ui.evaluate.box.range_help")} ${t("ui.evaluate.box.incomplete")}` }), el("details", {}, el("summary", { text: t("ui.evaluate.box.more") }), intervalHow(measure), measure.small_sample ? el("p", { text: t("ui.evaluate.box.few_tip") }) : null));
   return el("div", { class: "box-source" }, chips, notice);
 }
@@ -216,20 +216,21 @@ function drawSource(measure) {
  * Draw the measure of a version of boxes.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
- * @param {{reference: number|null, dataHref: string, onErrors: Function|null, onMeasure: Function|null}} options - the
- *   reference images now, where they are reserved, what "See errors" does (called with a class id, or with nothing for all) and what "Measure again" does (null: no
- *   button).
+ * @param {{reference: number|null, dataHref: string, onErrors: Function|null, onMeasure: Function|null, leaveOut: boolean}} options - the
+ *   reference images now, where they are reserved, what "See errors" does (called with a class id, or with nothing for all), what "Measure again" does (null: no
+ *   button) and the saved choice to leave difficult boxes out (a measure made with the other choice says so).
  * @returns {HTMLElement} the measure, or the honest sentence when there is none.
  */
-export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = null, onMeasure = null }) {
+export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = null, onMeasure = null, leaveOut = false }) {
   const measure = card.measure ?? { status: "none" };
   if (measureStatus(measure) === "none") {
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
+  const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on" : "ui.evaluate.options.stale_off") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
   const tiles = drawTiles(measure, classes, dataHref);
   const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
   const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors)), drawCurve(measure));
-  return el("div", { class: "eval-measure" }, drawSource(measure), changed, similarNote(measure), tiles, threshold, body);
+  return el("div", { class: "eval-measure" }, drawSource(measure), changed, stale, similarNote(measure), tiles, threshold, body);
 }

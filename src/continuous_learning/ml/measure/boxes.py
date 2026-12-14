@@ -39,6 +39,7 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.detection.box_matching import (
+    IGNORED,
     MAX_DETECTIONS,
     ClassMatches,
     ImageBoxes,
@@ -334,7 +335,7 @@ def counts_at(match: ClassMatches, score_threshold: float) -> tuple[np.ndarray, 
     """
     kept = match.score >= score_threshold
     hit = match.matched[0] & kept
-    miss = ~match.matched[0] & kept
+    miss = ~match.matched[0] & ~match.ignored[0] & kept
     size = len(match.references)
     return (
         np.bincount(match.image[hit], minlength=size).astype(np.float64),
@@ -409,11 +410,13 @@ def resampled_ap(match: ClassMatches, weights: np.ndarray) -> np.ndarray:
         ``(resamples, thresholds)`` AP (NaN when a resample has no reference box of the class). A prediction
         is repeated as many times as its image is drawn, in place, so the score order is kept.
     """
-    matched = match.matched
+    matched, ignored = match.matched, match.ignored
     result = np.empty((len(weights), matched.shape[0]))
     for number_, draw in enumerate(weights):
         result[number_] = interpolated_ap(
-            np.repeat(matched, draw[match.image], axis=1), int(draw @ match.references)
+            np.repeat(matched, draw[match.image], axis=1),
+            int(draw @ match.references),
+            np.repeat(ignored, draw[match.image], axis=1),
         )
     return result
 
@@ -447,6 +450,8 @@ def image_matches(
             index = int(match.image[position])
             prediction = int(match.prediction[position])
             partner = int(match.reference[0, position])
+            if partner == IGNORED:
+                continue  # on a left-out box: not a hit, not a false positive
             entry: JsonObject = {
                 "class": match.label,
                 "prediction": prediction,
@@ -466,7 +471,7 @@ def image_matches(
         misses: list[JsonObject] = [
             {"class": item.label, "reference": position}
             for position, item in enumerate(image.references)
-            if position not in taken[index]
+            if position not in taken[index] and not item.difficult
         ]
         result.append(
             {
@@ -501,10 +506,11 @@ def precision_recall_curve(
         return None
     scores = np.concatenate([match.score[keep[match.image]] for match in matches])
     hits = np.concatenate([match.matched[0][keep[match.image]] for match in matches])
+    ignored = np.concatenate([match.ignored[0][keep[match.image]] for match in matches])
     order = np.argsort(-scores, kind="mergesort")
     true_positive = np.cumsum(hits[order])
     recall = true_positive / references
-    precision = true_positive / np.arange(1, len(order) + 1)
+    precision = true_positive / np.maximum(np.cumsum(~ignored[order]), 1)
     envelope = np.maximum.accumulate(precision[::-1])[::-1] if len(order) else precision
     grid = np.linspace(0.0, 1.0, points)
     spot = np.searchsorted(recall, grid, side="left")
@@ -537,7 +543,9 @@ def measure_boxes(
 
     Returns:
         A ``BoxMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, ...}``: ``n`` is
-        ``{images, instances}`` of the images evaluated, ``status`` is ``none`` without any reference box,
+        ``{images, instances}`` of the images evaluated (the left-out reference boxes not counted),
+        ``left_out`` is how many reference boxes were left out as difficult (0 unless the caller marked them),
+        ``status`` is ``none`` without any reference box,
         ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference boxes (only the counts
         are then given) and ``measured`` otherwise, with ``map50`` and ``map50_95`` (each ``{value, low,
         high}``), ``recall`` and ``precision`` (the same, at ``score_threshold`` and IoU 0.5, all boxes
@@ -566,6 +574,7 @@ def measure_boxes(
     result: JsonObject = {
         "source": source,
         "n": {"images": len(used), "instances": total},
+        "left_out": sum(item.difficult for image in used for item in image.references),
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not total else MEASURED,
         "subset": subset,

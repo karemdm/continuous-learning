@@ -12,6 +12,7 @@ from continuous_learning.ml.measure.boxes import (
     SUBSET_CAP,
     choose_subset,
     evaluation_subset,
+    image_matches,
     measure_boxes,
     precision_recall_curve,
     quotas,
@@ -302,3 +303,26 @@ def test_the_precision_recall_curve_is_an_envelope_from_zero_to_full_recall():
     assert curve["precision"][-1] == 0.0  # full recall is never reached
     assert all(a >= b for a, b in zip(curve["precision"], curve["precision"][1:], strict=False))
     assert precision_recall_curve(match_dataset(images), np.zeros(len(images), dtype=bool)) is None
+
+
+def test_difficult_reference_boxes_are_left_out_and_counted():
+    images = two_classes(found_a=10)
+    hard = Reference("a", [200.0, 0.0, 20.0, 10.0], difficult=True)
+    images.append(ImageBoxes("hard1", [hard], []))  # a miss that is not counted
+    images.append(ImageBoxes("hard2", [hard], [Detection("a", hard.bbox, 0.9)]))  # not a false alarm
+    summary = measure_boxes(images).summary
+    assert summary["left_out"] == 2
+    assert summary["n"] == {"images": 22, "instances": 20}
+    classes = {item["class"]: item for item in summary["classes"]}
+    assert classes["a"]["instances"] == 10 and classes["a"]["recall"]["value"] == 1.0
+    assert classes["a"]["precision"]["value"] == 1.0
+    assert summary["precision"]["value"] == 1.0 and summary["recall"]["value"] == 1.0
+    assert measure_boxes(two_classes(found_a=10)).summary["left_out"] == 0
+
+
+def test_the_errors_of_an_image_do_not_show_a_difficult_box_as_a_miss_nor_its_prediction_as_a_false_alarm():
+    hard = Reference("a", BOX, difficult=True)
+    images = [ImageBoxes("x", [hard, Reference("a", [100.0, 0.0, 20.0, 10.0])], [Detection("a", BOX, 0.9)])]
+    [entry] = image_matches(images, match_dataset(images))
+    assert entry["matches"] == [] and entry["unmatched_predictions"] == []
+    assert entry["unmatched_references"] == [{"class": "a", "reference": 1}]

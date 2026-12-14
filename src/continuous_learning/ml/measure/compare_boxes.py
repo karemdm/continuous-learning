@@ -235,7 +235,7 @@ def point_ap(match: ClassMatches) -> float:
     Returns:
         The AP (NaN without a reference box).
     """
-    return float(interpolated_ap(match.matched[:1], int(match.references.sum()))[0])
+    return float(interpolated_ap(match.matched[:1], int(match.references.sum()), match.ignored[:1])[0])
 
 
 def paired(value: float, sampled_a: np.ndarray, sampled_b: np.ndarray) -> JsonObject:
@@ -476,7 +476,7 @@ def compare_boxes(
         seed: the seed of the subset and of the resampling.
 
     Returns:
-        ``{a, b, primary, n, subset, groups, groups_computed, approximate, small_sample, floor,
+        ``{a, b, primary, n, left_out, subset, groups, groups_computed, approximate, small_sample, floor,
         classes, only_in, worse_on, recall, discordant, blocked, verdict, iou, resamples, seed, method}``;
         ``difference`` (mAP50 of B minus A, ``{value, low, high}``) unless the verdict is ``not_enough_data``;
         ``a`` and ``b`` give their ``map50`` only then too. ``classes`` lists every compared class with
@@ -493,7 +493,8 @@ def compare_boxes(
         raise ModelsNotComparable(first.number, second.number, "no_common_classes")
     common = common_images(references, first.answers, second.answers)
     used = evaluation_subset(only_classes(common, shared), SUBSET_CAP, seed)
-    sizes = Counter(item.label for image in used for item in image.references)
+    sizes = Counter(item.label for image in used for item in image.references if not item.difficult)
+    left_out = sum(item.difficult for image in used for item in image.references)
     if not sizes:
         raise ModelsNotComparable(first.number, second.number, "no_common_reference")
     images_a = only_classes(with_answers(used, first.answers), shared)
@@ -525,6 +526,7 @@ def compare_boxes(
         (recall_a, recall_b, recall_a_b, recall_b_b),
         discordant,
     )
+    result["left_out"] = left_out
     if any(not row["enough"] for row in rows):
         return {
             **result,

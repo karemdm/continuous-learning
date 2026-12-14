@@ -24,13 +24,14 @@ from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.groups import GROUPS_FILE, kept_apart
-from continuous_learning.ml.detection.box_matching import ImageBoxes, Reference
+from continuous_learning.ml.detection.box_matching import ImageBoxes, reference_from
 from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
 from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_card, version_dir
 from continuous_learning.ml.versions.versions import ANSWERS_FILE, read_answers
+from continuous_learning.projects.evaluate_options import read_leave_out_difficult
 
 COMPARE_JOB = "ml_compare"
 COMPARE_FOLDER = "compare"
@@ -88,10 +89,12 @@ def compare_key(
         seed: the seed.
 
     Returns:
-        A hex digest that changes when any of them changes.
+        A hex digest that changes when any of them changes (the Evaluate option to leave out difficult
+        objects included).
     """
     parts: list[object] = [METHOD, annotation_type, a, b, resamples, seed, sorted(stamps.items())]
     parts.append(stamp_of(project_dir / GROUPS_FILE))
+    parts.append(read_leave_out_difficult(project_dir, annotation_type))
     for number in (a, b):
         parts.extend(stamp_of(version_dir(project_dir, number) / name) for name in (CARD_FILE, ANSWERS_FILE))
     return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -144,6 +147,8 @@ def reference_images(
 ) -> list[ImageBoxes]:
     """Read the reference boxes of the images still in the evaluation.
 
+    The boxes flagged difficult are marked as left out when the project says so (Evaluate option).
+
     Args:
         labels: the label store.
         project_id: the project.
@@ -155,13 +160,14 @@ def reference_images(
         One image per reference (without predictions), in the order of the ids.
     """
     found: list[ImageBoxes] = []
+    leave_out = read_leave_out_difficult(labels.projects.path_of(project_id), annotation_type)
     for image_id, entry in sorted(entries.items()):
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
         reference = labels.get(project_id, image_id, annotation_type=annotation_type).reference
         if reference is None:
             continue
-        truth = [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+        truth = [reference_from(item, leave_out) for item in reference.objects]
         found.append(ImageBoxes(image_id, truth, [], groups.get(image_id), reference.complete))
     return found
 

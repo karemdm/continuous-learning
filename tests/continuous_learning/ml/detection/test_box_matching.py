@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.ml.detection.box_matching import (
+    IGNORED,
     IOU_THRESHOLDS,
     UNMATCHED,
     Detection,
@@ -281,3 +282,47 @@ def test_the_order_of_the_input_does_not_change_ap():
         ImageBoxes(item.image_id, item.references[::-1], item.predictions[::-1]) for item in reversed(images)
     ]
     assert average_precision(reordered).map50 == pytest.approx(average_precision(images).map50)
+
+
+def test_a_prediction_on_a_difficult_box_is_ignored_and_the_box_is_not_a_miss():
+    refs = [Reference("a", square(0)), Reference("a", square(1), difficult=True)]
+    guesses = [Detection("a", square(0), 0.9), Detection("a", square(1), 0.8), Detection("a", square(2), 0.7)]
+    [found] = match_dataset([image("i", refs, guesses)], thresholds=(0.5,))
+    assert found.reference[0].tolist() == [0, IGNORED, UNMATCHED]
+    assert found.references.tolist() == [1]  # the difficult box is not counted
+    assert found.matched[0].tolist() == [True, False, False]
+    assert found.ignored[0].tolist() == [False, True, False]
+
+
+def test_many_predictions_may_fall_on_one_difficult_box_and_none_is_a_false_positive():
+    refs = [Reference("a", square(0), difficult=True)]
+    guesses = [Detection("a", square(0), 0.9), Detection("a", square(0), 0.8)]
+    [found] = match_dataset([image("i", refs, guesses)])
+    assert (found.reference == IGNORED).all() and found.references.tolist() == [0]
+
+
+def test_a_difficult_box_is_only_a_second_choice_for_a_prediction():
+    refs = [Reference("a", square(0), difficult=True), Reference("a", square(0))]
+    [found] = match_dataset([image("i", refs, [Detection("a", square(0), 0.9)])], thresholds=(0.5,))
+    assert found.reference[0].tolist() == [1] and found.references.tolist() == [1]
+
+
+def test_leaving_difficult_boxes_out_raises_ap_exactly_by_dropping_their_effect():
+    kept = [Reference("a", square(slot)) for slot in range(2)]
+    guesses = [Detection("a", square(0), 0.9), Detection("a", square(1), 0.8), Detection("a", square(2), 0.7)]
+    counted = average_precision([image("i", [*kept, Reference("a", square(2))], guesses)])
+    left_out = average_precision([image("i", [*kept, Reference("a", square(2), difficult=True)], guesses)])
+    without = average_precision([image("i", kept, guesses[:2])])
+    assert counted.map50 == pytest.approx(1.0)
+    assert left_out.map50 == pytest.approx(without.map50) == pytest.approx(1.0)
+    assert left_out.classes[0].instances == 2
+
+
+def test_a_missed_difficult_box_does_not_lower_ap_and_a_false_alarm_still_does():
+    refs = [Reference("a", square(0)), Reference("a", square(1), difficult=True)]
+    only_first = average_precision([image("i", refs, [Detection("a", square(0), 0.9)])])
+    assert only_first.map50 == pytest.approx(1.0)
+    alarm = average_precision(
+        [image("i", refs, [Detection("a", square(5), 0.95), Detection("a", square(0), 0.9)])]
+    )
+    assert alarm.map50 < 1.0

@@ -40,7 +40,7 @@ from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.box_errors import errors_page
-from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference
+from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference, reference_from
 from continuous_learning.ml.detection.box_predictions import (
     BOXES_FILE,
     PredictedBox,
@@ -83,6 +83,7 @@ from continuous_learning.ml.versions.versions import (
     read_answers,
     write_answers,
 )
+from continuous_learning.projects.evaluate_options import read_leave_out_difficult
 from continuous_learning.projects.project_models import require_type
 
 RESUME_MEASURE = "detection.measure"  # how ``submit_measure`` is named in the ``Resume`` of its job
@@ -94,6 +95,7 @@ def reference_truth(
     annotation_type: str,
     entries: Mapping[str, LabelEntry | None],
     only: Sequence[str] | None = None,
+    leave_out_difficult: bool = False,
 ) -> list[ImageBoxes]:
     """Read the reference boxes of the images still in the evaluation, without predictions or group.
 
@@ -103,6 +105,7 @@ def reference_truth(
         annotation_type: the annotation type of boxes.
         entries: image id to label index entry.
         only: when given, only these images are read (the others are left out).
+        leave_out_difficult: mark the boxes flagged difficult as left out of the measure.
 
     Returns:
         One item per reference image, in the order of ``entries`` (no box when its label file has none).
@@ -118,7 +121,7 @@ def reference_truth(
         truth = (
             []
             if reference is None
-            else [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+            else [reference_from(item, leave_out_difficult) for item in reference.objects]
         )
         found.append(ImageBoxes(image_id, truth, [], None, reference is not None and reference.complete))
     return found
@@ -186,8 +189,9 @@ def measure_reference(
         and ``similar_to_example``: reference images left out as nearly the same as an example.
     """
     kept, left_out = kept_apart(entries, examples, groups)
+    leave_out = read_leave_out_difficult(labels.projects.path_of(project_id), annotation_type)
     references = reference_truth(
-        labels, project_id, annotation_type, kept, None if subset is None else subset.ids
+        labels, project_id, annotation_type, kept, None if subset is None else subset.ids, leave_out
     )
     evaluated = [
         replace(
@@ -200,7 +204,12 @@ def measure_reference(
     ]
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
     summary = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total).summary
-    return {**summary, "without_answer": len(references) - len(evaluated), "similar_to_example": left_out}
+    return {
+        **summary,
+        "leave_out_difficult": leave_out,
+        "without_answer": len(references) - len(evaluated),
+        "similar_to_example": left_out,
+    }
 
 
 def reference_boxes(
@@ -223,12 +232,14 @@ def reference_boxes(
             measure.
 
     Returns:
+        (The difficult boxes are left out when the project says so, as in the measure.)
         The frozen subset of the evaluation (the same images the measure used, when they are still there) and,
         per image, the level of each predicted box in order.
     """
     evaluated: list[ImageBoxes] = []
     levels: dict[str, list[str]] = {}
     kept, _ = kept_apart(open_entries(labels, project_id, annotation_type), examples, groups)
+    leave_out = read_leave_out_difficult(labels.projects.path_of(project_id), annotation_type)
     for image_id, entry in kept.items():
         if entry is None or not entry.in_evaluation or entry.reference is None:
             continue
@@ -236,7 +247,7 @@ def reference_boxes(
         if reference is None:
             continue
         boxes = list(answers.get(image_id, {}).get("boxes", []))
-        truth = [Reference(str(item["class"]), item["bbox"]) for item in reference.objects]
+        truth = [reference_from(item, leave_out) for item in reference.objects]
         guesses = [Detection(str(item["class"]), item["bbox"], float(item["score"])) for item in boxes]
         evaluated.append(ImageBoxes(image_id, truth, guesses, groups.get(image_id), reference.complete))
         levels[image_id] = [str(item.get("level", UNCERTAIN)) for item in boxes]

@@ -186,6 +186,17 @@ export function similarText(measure, key = "ui.evaluate.similar") {
 }
 
 /**
+ * Say how many difficult reference boxes a measure (or a comparison) of boxes left out.
+ * @param {{left_out?: number}|null|undefined} measure - a measure of a card, or a comparison.
+ * @param {string} key - the text, with `.one` and `.other` forms.
+ * @returns {string} the sentence, or "" when none was left out (or the measure was made before the choice existed).
+ */
+export function leftOutText(measure, key) {
+  const count = measure?.left_out ?? 0;
+  return count > 0 ? t(key, { count, shown: formatNumber(count) }) : "";
+}
+
+/**
  * Tell whether an interval of a measure is the Wilson interval: every draw of the bootstrap gave the same number
  * (every answer right, for example), so the range comes from the number of groups instead (`bound` of an estimate,
  * `steady_interval` of `ml/measure/measure.py`).
