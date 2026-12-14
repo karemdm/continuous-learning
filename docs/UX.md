@@ -1427,6 +1427,12 @@ Three levels plus one state, each with icon, word and position:
   under "Advanced".
 - Thresholds are fixed and documented and are active from 5 examples per class; below that only Likely and
   Uncertain exist.
+- **Likely level, chosen on purpose** (classification and anomaly, in Evaluate): the level a version calibrated can be
+  replaced by one a person picks on the coverage curve of the images kept to measure, saying what it costs ("139 of
+  150 images (92%) answered as Likely, 98% right (96 to 100%)"). The shares are rounded down and always follow their
+  count; a level backed by fewer than 10 answers has no percentage. The raw level never shows. The choice is a setting
+  of the version that Train and Label review show in one line with "Change in Evaluate"; it creates nothing by itself
+  and never makes a version current.
 
 ### 4.5 Evolve
 
@@ -1637,6 +1643,16 @@ some]"). Review: a summary in the header. Evaluate (top to bottom):
    floor, **Much worse** when the intervals do not overlap and **Show the errors** for that group (opens Data on its
    wrong images kept to measure). Compare in Models has the same groups for two versions: **Better in**, **Worse
    in** or **No clear difference** per group, on the images both answered.
+   **Likely level** (classification and anomaly) follows: "Now: 123 of 150 images (82%) are answered as Likely, 100%
+   right (96 to 100%)."; a target field "I want [95] % right" (50 to 99.9) answers with the level that surely reaches
+   it (the low end of its interval does) or "95% right is not reachable with the images kept to measure"; **Use this
+   level for the next round** (disabled while the target is not reachable) keeps it with the version and says that it
+   creates nothing and makes no version current; once kept, a line names it with "Go back to the version's own level".
+   The chart puts the share answered as Likely on x (0 to 100%) and the share right on y (from a tenth under the
+   lowest interval to 100%), one line with its 95% band, a dashed line at the share wanted, a diamond "Now" and a ring
+   "Target level"; each level has a tooltip with its count; "View as a table" lists every level with the level now in
+   its place. Below the floor (10 per class, or per side for anomaly) the card says "Not enough data" with the floor
+   and a link to keep more images to measure, and draws no curve.
 4. **Learning curve**: x = number of teaching examples, one point per version, one line per family told apart by
    marker shape (family colours never reuse the class palette), with a table alternative.
 5. **Comparison of families** on the same teaching set and the same reference set: one row per family and size with

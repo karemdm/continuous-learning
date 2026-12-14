@@ -596,3 +596,23 @@
 @media (max-width: 479px) { .trainset-shares { gap: var(--space-2); } }
 .trainset summary { padding-block: 12px; line-height: 20px; }  /* a 44 px target that keeps the disclosure marker */
 @media (pointer: coarse) { .trainset .input, .trainset-folder-field .input { min-block-size: 44px; } }
+
+/* Evaluate > Likely level: the target field, the level kept and the coverage chart (one series, markers named) */
+.likely-body { display: grid; gap: var(--space-3); }
+.likely-body > p { margin: 0; }
+.likely-target { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.likely-target p, .likely-field .field-error:empty { margin: 0; }
+.likely-target-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.likely-target-input { inline-size: 6rem; min-block-size: var(--hit-min); font-variant-numeric: tabular-nums; }
+.likely-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.likely-actions .btn { min-block-size: 44px; }
+.likely-actions .field-help { margin: 0; flex: 1 1 18rem; }
+.likely-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-4); border-inline-start: 4px solid var(--brand); background: var(--surface-2); border-radius: var(--radius-md); }
+.likely-chosen p { margin: 0; }
+.likely-chosen .btn, .likely-note-link { min-block-size: 44px; }
+.likely-target-line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 4 3; }
+.likely-now { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.likely-goal { fill: none; stroke: var(--brand); stroke-width: 2; }
+.likely-hit { fill: transparent; cursor: default; }
+.likely-note { margin: 0; }
+@media (max-width: 639px) { .likely-actions .btn { inline-size: 100%; } }

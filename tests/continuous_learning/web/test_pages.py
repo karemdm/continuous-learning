@@ -7843,3 +7843,90 @@ def test_compare_by_group_notes_the_change_of_each_group_and_follows_the_pair():
         words = texts(language)
         assert "{version}" in words["ui.models.compare.groups.better"]
         assert "{version}" in words["ui.models.compare.groups.worse"]
+
+
+def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lists_the_level_now():
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "readTarget, likelyErrorText, nowText, targetText, TARGET_DEFAULT",
+        "[readTarget('95'), readTarget('99,5'), readTarget('40'), readTarget(''), readTarget('abc'),"
+        " TARGET_DEFAULT,"
+        " likelyErrorText({code: 'coverage_not_available', params: {reason: 'answers_not_kept'}}),"
+        " nowText({n: 100, current: {n: 0}}, 'classification'),"
+        " nowText({n: 100, current: {n: 4, coverage: 0.04, enough: false}}, 'classification'),"
+        " nowText({n: 100, current: {n: 60, coverage: 0.6, enough: true,"
+        " accuracy: {value: 0.9, low: 0.8, high: 0.95}}}, 'anomaly'),"
+        " targetText({n: 100, target: {target: 0.995, reachable: false, level: null}}),"
+        " targetText({n: 100, target: {target: 0.9, reachable: true,"
+        " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}})]",
+    )
+    assert found[:6] == [0.95, 0.995, None, None, None, 95]
+    assert found[6] == "ui.likely.unavailable.answers"
+    assert found[7] == "ui.likely.now_none" and found[8] == "ui.likely.now_short"
+    assert found[9] == "ui.likely.now_anomaly" and found[10] == "ui.likely.unreachable"
+    assert found[11] == "ui.likely.reached"
+    rows = (
+        "[{level: 0.9, n: 10, coverage: 0.1, enough: true, accuracy: {value: 1, low: 0.72, high: 1}},"
+        " {level: 0.5, n: 50, coverage: 0.5, enough: true, accuracy: {value: 0.9, low: 0.62, high: 0.97}},"
+        " {level: 0.1, n: 90, coverage: 0.9, enough: true, accuracy: {value: 0.8, low: 0.7, high: 0.88}}]"
+    )
+    box = "{width: 560, height: 240, left: 44, right: 16, top: 18, bottom: 30}"
+    found = node_json(
+        ("components", "likely-chart.js"),
+        "likelyLayout, axisFloor, tableRows, edgeAnchor",
+        f"(() => {{ const rows = {rows}; const box = {box}; const layout = likelyLayout(rows, box, 0.95);"
+        " return [layout.floor, layout.points.map((p) => [Math.round(p.px), Math.round(p.py)]),"
+        " layout.band.split(' ').length, layout.yTicks.map((tick) => tick.value),"
+        " axisFloor(rows, 0.5), tableRows(rows, {level: 0.3, n: 70, coverage: 0.7}).map((row) => row.level),"
+        " tableRows(rows, rows[1]).length, edgeAnchor(540, box), edgeAnchor(50, box),"
+        " edgeAnchor(300, box)]; })()",
+    )
+    floor, points, band, ticks, half, ordered, same, right, left, middle = found
+    assert floor == 0.6 and ticks == [0.6, 0.8, 1]  # a tenth under the lowest interval, never cut
+    assert points[0] == [94, 18] and points[-1][0] == 494 and all(18 <= y <= 210 for _, y in points)
+    assert band == 6 and half == 0.4
+    assert ordered == [0.9, 0.5, 0.3, 0.1] and same == 3
+    assert (right, left, middle) == ("end", "start", "middle")
+
+
+@needs_node
+def test_the_chosen_likely_level_is_the_last_one_written_with_its_shares_rounded_down():
+    cards = (
+        "[{number: 1, likely_choice: {chosen_at: '2026-12-01T10:00:00+00:00'}}, {number: 2},"
+        " {number: 3, likely_choice: {chosen_at: '2026-12-02T10:00:00+00:00'}}]"
+    )
+    found = node_json(
+        ("components", "likely-choice.js"),
+        "latestChoice, percentDown, targetPercent, choiceText",
+        f"[latestChoice({cards}).model, latestChoice([{{number: 1}}]), latestChoice(undefined),"
+        " percentDown(0.996),"
+        " percentDown(0.5), targetPercent(0.995), targetPercent(0.95),"
+        " choiceText(3, {accuracy: {value: 0.9, low: 0.8, high: 0.95}}, 'classification', true)]",
+    )
+    assert found[:3] == [3, None, None]
+    assert found[3] == "99%" and found[4] == "50%"  # 99.6% right never reads as 100%
+    assert found[5] == "99.5%" and found[6] == "95%" and found[7] == "ui.likely.chosen_short"
+
+
+def test_the_likely_card_is_on_evaluate_and_its_choice_in_train_and_label_review():
+    page = read_static("js", "pages", "evaluate.js")
+    assert "objects ? null : createLikely(project, data.base)" in page and "showLikely(likely, card)" in page
+    card = read_static("js", "components", "evaluate-likely.js")
+    assert "/likely-level" in card and 'method: "PUT"' in card and 'method: "DELETE"' in card
+    assert "/current" not in card  # the card never makes a version current
+    assert "disabled: !reachable" in card and "drawShort" in card
+    chart = read_static("js", "components", "likely-chart.js")
+    assert 'class: "table-frame chart-table", hidden: true' in chart and 'role: "img"' in chart
+    train = read_static("js", "components", "train-panel.js")
+    assert "latestChoice(s.ctx.info().models)" in train and "s.likely.element" in train
+    init = read_static("js", "components", "label", "label-init.js")
+    assert "createLikelyNote(s.project.id, s.project.type, true)" in init
+    assert "showChosenLevel(s);" in read_static("js", "components", "label", "label-review.js")
+    css = read_static("css", "models.css")
+    assert ".likely-actions .btn { min-block-size: 44px; }" in css
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert "{target}" in words["ui.likely.unreachable"] and "{model}" in words["ui.likely.use_help"]
+        assert "{right}" in words["ui.likely.chosen_short"]
+    assert texts("en")["ui.likely.use"] == "Use this level for the next round"
+    assert "not reachable with the images kept to measure" in texts("en")["ui.likely.unreachable"]

@@ -49,6 +49,9 @@ CHECK_FILE = "check.json"
 MEASURE_FILE = "measure.json"
 HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
+LIKELY_FILE = (
+    "likely_level.json"  # the Likely level a person chose for the next round (``measure/likely_choice.py``)
+)
 RESERVED_FILE = (
     "reserved.json"  # in the folder of a version whose card is not written yet: the job holding it
 )
@@ -420,7 +423,8 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
         number: the model number.
 
     Returns:
-        The card.
+        The card, with the newest measure and, when a person chose one, ``likely_choice`` (the Likely level
+        kept for the next round).
 
     Raises:
         DamagedFile: if the file is missing, cannot be read or has no ``number``.
@@ -439,6 +443,9 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
         newest = read_json(again, FORMAT_VERSION)
         card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
         recorded, basis = str(newest.get("exclusions", "")), str(newest["measured_at"])
+    chosen = path.with_name(LIKELY_FILE)
+    if chosen.is_file():
+        card = {**card, "likely_choice": read_json(chosen, FORMAT_VERSION)["choice"]}
     return {**card, **not_comparable(project_dir, recorded, basis)}
 
 

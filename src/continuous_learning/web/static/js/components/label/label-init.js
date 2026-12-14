@@ -36,6 +36,7 @@ import { createLabelTabs } from "../label-tabs.js";
 import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
+import { createLikelyNote } from "../likely-choice.js";
 import { createReviewFilter, SEGMENTS } from "../review-filter.js";
 import { clearOrphans } from "../review-orphans.js";
 import { askedFilter, reviewSegment, segmentFilter } from "../review-scope.js";
@@ -51,6 +52,7 @@ import {
   forget,
   refreshSummary,
   scheduleSummary,
+  showChosenLevel,
 } from "./label-review.js";
 import { q } from "./label-state.js";
 
@@ -197,6 +199,9 @@ export function buildFilters(s) {
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.review, s.loadedModel);
   q(s, "#label-layout").before(s.reviewFilter.element);
+  s.likelyNote = createLikelyNote(s.project.id, s.project.type, true);  // the Likely level chosen in Evaluate
+  s.reviewFilter.element.append(s.likelyNote.element);
+  showChosenLevel(s);
   s.heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
   q(s, "#label-current").before(s.heldStrip);
 }
