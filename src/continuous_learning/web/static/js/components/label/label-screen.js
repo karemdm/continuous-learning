@@ -33,6 +33,7 @@ import {
   loadTasks,
   restoreScope,
 } from "./label-init.js";
+import { buildCheck } from "./label-check.js";
 import { createState } from "./label-state.js";
 import { registerKeys, showScreen, wireButtons, wireEvents } from "./label-wire.js";
 
@@ -62,6 +63,7 @@ export async function mountLabel(root, project, signal, scope = null) {
   buildQueue(s);
   buildPanels(s);
   buildScopeBar(s);
+  buildCheck(s);
   wireButtons(s);
   registerKeys(s);
   wireEvents(s);

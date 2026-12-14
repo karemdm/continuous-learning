@@ -17,6 +17,7 @@ import { createScopeStrip } from "../label-scope.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
 import { accept, reject } from "./label-answer.js";
+import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
 import { checkVersion, chooseReview, readReview, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";
@@ -64,6 +65,7 @@ export function paintSave(s, state, error) {
  * @param {Object} s - the state of the editor.
  */
 export function paintQueue(s) {
+  paintCheck(s);
   const { total } = s.queue.state();
   const index = s.queue.index();
   q(s, "#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
@@ -394,6 +396,10 @@ function showAllClasses(s) {
  * @param {Object} s - the state of the editor.
  */
 export function showListEmpty(s) {
+  if (isChecking(s)) {
+    showCheckEnd(s);
+    return;
+  }
   const classNames = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
   const empty = emptyList({ kind: s.filter.kind, hasModel: s.hasModel, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.review, waiting: s.summary?.unlabeled ?? 0, classNames });
   showEmptyState(s, empty.text, { label: empty.label, onClick: () => (empty.next === null ? s.learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses(s) : chooseReview(s, empty.next)) });

@@ -721,7 +721,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
-- **Flags and checks** (built in Data and Label; the check pass follows): a **flag** (pt **Marcar para revisar**,
+- **Flags and checks** (built in Data, Label and Overview; the check pass is built for classes): a **flag** (pt **Marcar para revisar**,
   shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line note
   (200 characters at most); **Checked** (pt **Conferida**) says a second look confirmed the label of the type worked
   on, and a change to that label clears it. Neither ever changes what a model learns or how it is measured. In Data a
@@ -740,6 +740,26 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   when the label is checked. **Shift + M** shows the Info tab and puts the focus in the note box (Enter flags), or on
   Unflag when the image is flagged; plain M keeps its meaning (where the defect is, the polygon mode) and the letters
   still start the class search. At 375 px every control of the flag (dialog, viewer, Info tab) is 44 px tall.
+  **Check labels** (pt **Conferir rótulos**; classes; boxes, masks and anomaly follow) is a button at the end of
+  the row of the review segments, with the count of labels not checked yet ("Check labels (80)"). Pressed, it walks
+  the labeled images whose label is not checked (`state=labeled&checked=false`, the segments let go) and a bar above
+  the work area shows the choice of images (**All labeled images**, **Flagged images**, or **Class: Rose**; "The
+  classes of the filter" when the class filter has several), the progress of this walk ("12 of 80 checked", a thin
+  bar), **Confirm** (C), **Flag** (Shift + M) and **Stop checking** (back to Labeled), with one line on the keys and
+  on what checks never change. **C** (or Confirm, or the class the image already has) marks the label checked: the
+  write goes first, then the image leaves the walk and the next one opens, with "Checked: Rose." and **Undo**, which
+  takes the check off and puts the image back. A class (a digit, Shift + digit or the picker) changes the label and
+  checks the new one. Shift + M opens the flag note in the Info tab; once flagged, the next image opens with the focus
+  back on the image (the image stays not checked). The class filter of the queue narrows the walk. The end of the
+  walk says "Done: 12 labels checked here." (or "No label waits for a check here.") with **Check all labels (n)**
+  when labels outside the choice still wait, else **Stop checking**. The keys were chosen free: C is used by no
+  Label screen nor the app (Ctrl + C stays copy), Shift + M is the Flag key, the digits stay the classes. At 375 px
+  the title goes (the pressed button names the bar), the choice takes the row, Confirm, Flag and the close button
+  (Stop checking, named) share one row and every control is 44 px; the keys and their line are hidden.
+  Overview adds two rows to the card "Labels" while they are not zero, **Not checked yet** with "Show not checked"
+  (Data: Labeled with the chip Not checked) and **Flagged** with "Show flagged" (Data: the chip Flagged). Evaluate
+  says above the measure "3 images kept to measure are flagged. A flag does not change the measure." with "Show
+  flagged images".
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
   each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a
