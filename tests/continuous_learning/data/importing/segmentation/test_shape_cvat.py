@@ -57,3 +57,14 @@ def test_a_file_that_is_not_cvat_for_images_is_refused(tmp_path):
         scan_cvat_shapes(other)
     with pytest.raises(BoxFileUnsupported):
         scan_cvat_shapes(write(tmp_path / "video.xml", '<track id="0"/>'))
+
+
+def test_a_polygon_keeps_occluded_and_the_attributes_named_like_a_flag(tmp_path, make_image):
+    make_image(tmp_path / "a.jpg", size=SIZE)
+    body = (
+        '<image id="0" name="a.jpg" width="100" height="50">'
+        '<polygon label="Cell" occluded="1" points="10,10;30,10;30,30">'
+        '<attribute name="difficult">true</attribute></polygon></image>'
+    )
+    scan = scan_cvat_shapes(write(tmp_path / "a.xml", body))
+    assert scan.images[0].shapes[0].flags == {"occluded", "difficult"}

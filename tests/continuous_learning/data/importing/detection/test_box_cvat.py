@@ -85,3 +85,16 @@ def test_a_file_that_is_not_cvat_for_images_is_refused(folder):
         scan_cvat(folder / "broken.xml")
     with pytest.raises(BoxFileNotReadable):
         scan_cvat(folder / "missing.xml")
+
+
+def test_occluded_and_the_attributes_named_like_a_flag_are_the_flags_of_a_box(folder):
+    file = write_xml(
+        folder / "annotations.xml",
+        '<image id="0" name="a.jpg" width="1" height="1">'
+        '<box label="Crack" occluded="1" xtl="10" ytl="5" xbr="30" ybr="15"/>'
+        '<box label="Crack" occluded="0" xtl="10" ytl="5" xbr="30" ybr="15">'
+        '<attribute name="truncated">true</attribute><attribute name="difficult">false</attribute>'
+        '<attribute name="other">true</attribute></box></image>',
+    )
+    scan = scan_cvat(file)
+    assert [box.flags for box in scan.images[0].boxes] == [{"occluded"}, {"truncated"}]

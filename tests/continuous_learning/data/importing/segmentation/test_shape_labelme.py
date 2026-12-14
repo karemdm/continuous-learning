@@ -49,3 +49,12 @@ def test_one_file_is_a_source_and_a_bad_one_is_refused(folder):
     path.write_text("[]", encoding="utf-8")
     with pytest.raises(BoxFileNotReadable):
         scan_labelme_shapes(path)
+
+
+def test_the_flags_of_a_polygon_come_from_the_flags_object_of_the_shape(folder):
+    marked = {**entry("Cell", [[10, 5], [30, 5], [30, 25]]), "flags": {"truncated": True}}
+    (folder / "a.json").write_text(
+        json.dumps({"imagePath": "a.jpg", "imageData": None, "shapes": [marked]}), encoding="utf-8"
+    )
+    scan = scan_labelme_shapes(folder)
+    assert scan.images[0].shapes[0].flags == {"truncated"}

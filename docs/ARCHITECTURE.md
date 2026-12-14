@@ -711,15 +711,15 @@ shared (`data/importing/labeled_import.py`).
 - **Export of boxes** (`type: detection`, `format`: `coco`, `yolo` or `cvat`; `coco` when none; `layout` and `masks`
   do not apply). The same job, scopes, task limit, naming, busy mark and rollback as above; `data/formats/boxes.py` builds
   the files. `images/<file>` flat, and: **COCO** `annotations.json` (`images` with the real size, `annotations` with
-  `bbox` in pixels, `area`, `iscrowd: 0`, `categories` with ids from 1 in the order of the classes; every image of the
+  `bbox` in pixels, `area`, `iscrowd: 0`, `attributes` (`{"occluded": true, ...}`, only for a box with flags), `categories` with ids from 1 in the order of the classes; every image of the
   export is listed); **YOLO** `labels/<stem>.txt` (`class cx cy w h`, relative, classes from 0), `classes.txt` and
   `data.yaml` (the stems of the images are unique so a label never belongs to two images; an image nobody labelled has no
   label file; an image marked `complete` with no box has an empty one); **CVAT** `annotations.xml` (CVAT for images 1.1:
   the labels with the colours of the classes, one `<image>` per image and one `<box>` per box with the corners in
-  pixels); **VOC** `annotations/<stem>.xml` (Pascal VOC, one file per labelled image with its `<filename>`, `<size>` and an
+  pixels, `occluded` and an `<attribute>` for `truncated` and `difficult`); **VOC** `annotations/<stem>.xml` (Pascal VOC, one file per labelled image with its `<filename>`, `<size>` and an
   `<object>` with `name` and `bndbox` in pixels per box, `data/formats/box_voc.py`; an image nobody labelled has no file,
-  one marked `complete` with no box has a file with no object; every object is written with `difficult` and `truncated`
-  at 0); **LabelMe** `annotations/<stem>.json` (`data/formats/labelme.py`: `imagePath` `../images/<name>`, `imageData` null,
+  one marked `complete` with no box has a file with no object; `truncated` and `difficult` are 1 for a flagged box
+  and 0 otherwise, `occluded` is written when on); **LabelMe** `annotations/<stem>.json` (`data/formats/labelme.py`: `imagePath` `../images/<name>`, `imageData` null,
   one `rectangle` of two corners in pixels per box; for polygons one `polygon` per object, a hole joined by a seam as
   YOLO-seg does and a mask traced into a polygon per part, counted in `multipart`; no file for an unlabelled image, an
   empty `shapes` for a complete image with nothing). `manifest.json` adds `format` and the boxes per class (`classes[].boxes`, `counts.boxes`); `labels.csv` is not
@@ -791,7 +791,7 @@ Images with boxes follow the same steps as the labelled import, for a project wi
 (`data/importing/box_import.py`; the readers are `box_coco.py`, `box_yolo.py`, `box_cvat.py`, `box_voc.py` and `box_labelme.py`, which turn a source into
 a `BoxScan`: the images the file lists that exist, with the boxes of each, already relative).
 
-- **Sources.** COCO: a `.json` (`images`, `annotations`, `categories`; `bbox` in pixels, `iscrowd` refused). YOLO: a
+- **Sources.** COCO: a `.json` (`images`, `annotations`, `categories`; `bbox` in pixels; `iscrowd` reads as the flag `difficult`, and `occluded`, `truncated`, `difficult` are read from the annotation or its `attributes`). YOLO: a
   folder (labels next to the images or in a mirrored `labels` folder; names from `classes.txt`, `obj.names` or the
   `names` of a `data.yaml`; without them the class number is the name; a polygon line is refused as `box_shape`, unless `polygons_as_boxes` (preview and import body, YOLO only) reads it as the smallest box that holds its points; an image with no label
   file is not imported and is counted, `unlisted`). CVAT XML: "CVAT for images 1.1" with `<box>` (other shapes refused;
@@ -802,8 +802,10 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   `images` or `JPEGImages` folder next to the XML folder. The XML is read by the parser of the CVAT import
   (`parse_xml`), so a DOCTYPE or an entity in any file refuses the source (`box_file_unsafe`); a file that is not XML
   or not an `<annotation>` is named in `unreadable` and skipped (alone it is refused). An object drawn as a `<polygon>`
-  is `box_shape`. The app keeps no attribute of a box, so `<difficult>` and `<truncated>` set to 1 are not kept: the box
-  is imported and counted in `ignored` (`{difficult, truncated}`) in the preview and in the report of the job.
+  is `box_shape`. `<difficult>`, `<truncated>` and `<occluded>` set to 1 are flags of the box. In every format the flags
+  go with the box (`BoxInput.flags`; `PlannedImage.boxes` are `(class, bbox, flags)`) and are counted by flag in `flags` in the preview and
+  in the report of the job. CVAT reads `occluded` and `<attribute>`s named like a flag; LabelMe reads the `flags` object of a
+  shape; a polygon (segmentation import) keeps them the same way.
   LabelMe (`format: labelme`): a folder of JSON files (told from YOLO and VOC when it has JSON and no `.txt` or `.xml`; a
   single file must name the format, because a `.json` file is COCO) or one file; the files are read by
   `labelme_read.py` for boxes and polygons alike. A `rectangle` (two opposite corners in pixels) is a box; a `polygon`,
@@ -814,7 +816,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   `images_folder` and, when exactly one image has the file name, anywhere under those folders; never outside them.
   Coordinates are converted with the size the app shows for the image (header only, EXIF orientation applied), then
   clamped when applied; a box with no area or entirely outside is refused (`box_degenerate`, `box_outside`), a polygon or
-  mask `box_shape`, a COCO crowd `box_crowd`, a malformed one `box_invalid`, a YOLO label file that is not text (or too large) `box_unreadable` (its image is imported with no box and the preview names the file in `unreadable`), a box whose category (COCO) or class number (YOLO) is not among the names the source declares `box_category_unknown` (no class is made from the number; a source with no names at all still names classes by number) and a COCO annotation of an image the file does not list `box_image_unlisted`. None of them stops the import: they are
+  mask `box_shape`, a malformed one `box_invalid`, a YOLO label file that is not text (or too large) `box_unreadable` (its image is imported with no box and the preview names the file in `unreadable`), a box whose category (COCO) or class number (YOLO) is not among the names the source declares `box_category_unknown` (no class is made from the number; a source with no names at all still names classes by number) and a COCO annotation of an image the file does not list `box_image_unlisted`. None of them stops the import: they are
   counted by reason and the first 200 are listed with their image.
 - **`complete`.** The option `all_listed` (body field, on by default; in the preview "These files list every object in
   each image") says that the files are exhaustive, as COCO, YOLO and CVAT annotations are by convention. When it is on,

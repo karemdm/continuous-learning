@@ -115,8 +115,7 @@ class BoxPreview:
             ``box_image_unlisted``.
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
-        ignored: what the source says about boxes that the app does not keep, by name, with the boxes each
-            concerns (VOC ``difficult`` and ``truncated``); the boxes are imported.
+        flags: the boxes the source marks with each flag (``occluded``, ``truncated``, ``difficult``).
     """
 
     format: str
@@ -143,7 +142,7 @@ class BoxPreview:
     unreadable_count: int = 0
     unlisted_boxes: int = 0
     sets: list[NameSet] = field(default_factory=list)
-    ignored: dict[str, int] = field(default_factory=dict)
+    flags: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -152,7 +151,7 @@ class PlannedImage:
 
     Attributes:
         candidate: the image file.
-        boxes: ``(class id, bbox)`` of each box kept, ``bbox`` relative and not yet clamped.
+        boxes: ``(class id, bbox, flags)`` of each box kept, ``bbox`` relative and not yet clamped.
         complete: True when the image is marked complete (Complete, or No object with no box).
         refused: the reasons the reader refused boxes of the image.
     """
@@ -181,8 +180,7 @@ class BoxPlan:
         annotation_type: the annotation type the classes and labels belong to.
         all_listed: True when the files list every object of each image (the images are marked complete).
         unlisted_boxes: COCO annotations of an image the file does not list (refused, ``box_image_unlisted``).
-        ignored: what the source says about boxes that the app does not keep, by name, with the boxes each
-            concerns (see ``BoxPreview``).
+        flags: the boxes the source marks with each flag (see ``BoxPreview``).
     """
 
     images: list[PlannedImage]
@@ -198,7 +196,7 @@ class BoxPlan:
     annotation_type: str = DETECTION
     all_listed: bool = True
     unlisted_boxes: int = 0
-    ignored: dict[str, int] = field(default_factory=dict)
+    flags: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -506,7 +504,7 @@ def build_box_preview(
         unreadable_count=len(scan.unreadable),
         unlisted_boxes=scan.unlisted_boxes,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
-        ignored=dict(scan.ignored),
+        flags=scan.flags,
     )
 
 
@@ -539,11 +537,11 @@ def build_box_plan(
     skipped = 0
     planned: list[PlannedImage] = []
     for entry in scan.images:
-        kept: list[tuple[str, tuple[float, float, float, float]]] = []
+        kept: list[tuple[str, tuple[float, float, float, float], frozenset[str]]] = []
         for box in entry.boxes:
             class_id = by_name.get(normalize_name(box.name))
             if class_id:
-                kept.append((class_id, box.bbox))
+                kept.append((class_id, box.bbox, box.flags))
             else:
                 skipped += 1
         complete = all_listed and _lists_all(entry, bool(kept))
@@ -561,5 +559,5 @@ def build_box_plan(
         seed,
         all_listed=all_listed,
         unlisted_boxes=scan.unlisted_boxes,
-        ignored=dict(scan.ignored),
+        flags=scan.flags,
     )

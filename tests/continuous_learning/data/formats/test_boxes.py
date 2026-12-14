@@ -84,3 +84,26 @@ def test_cvat_writes_the_labels_and_the_boxes_in_pixels():
     )
     assert boxes[1].attrib["ytl"] == "25" and boxes[1].attrib["ybr"] == "50"
     assert pictures[1].findall("box") == [] and pictures[2].attrib["width"] == "100"
+
+
+def test_flags_go_to_coco_as_attributes_and_to_cvat_as_occluded_and_attributes():
+    image = BoxImage(
+        "a.jpg",
+        100,
+        50,
+        [(0, (0.1, 0.2, 0.3, 0.4)), (1, (0.5, 0.5, 0.25, 0.5))],
+        True,
+        False,
+        [frozenset({"occluded", "difficult"}), frozenset()],
+    )
+    first, second = json.loads(coco_text([image], CLASSES, "Tiles"))["annotations"]
+    assert first["attributes"] == {"occluded": True, "difficult": True} and first["iscrowd"] == 0
+    assert "attributes" not in second
+    boxes = ElementTree.fromstring(cvat_text([image], CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")).findall(
+        "image/box"
+    )
+    assert [box.get("occluded") for box in boxes] == ["1", "0"]
+    assert [(item.get("name"), item.text) for item in boxes[0].findall("attribute")] == [
+        ("difficult", "true")
+    ]
+    assert boxes[1].findall("attribute") == []

@@ -106,7 +106,6 @@ const SHAPE_TEXT = {
 export const CONFLICTS = ["keep", "replace"];
 const REASON_TEXT = {
   box_shape: "ui.boximport.reason.box_shape",
-  box_crowd: "ui.boximport.reason.box_crowd",
   box_invalid: "ui.boximport.reason.box_invalid",
   box_unreadable: "ui.boximport.reason.box_unreadable",
   box_category_unknown: "ui.boximport.reason.box_category_unknown",
@@ -139,16 +138,20 @@ export function reasonText(reason, count) {
   return t(REASON_TEXT[reason] ?? REASON_TEXT.box_invalid, { count });
 }
 
-/** The marks a source can say about boxes it does not keep (Pascal VOC), by the name the API gives. */
-const MARK_TEXT = { difficult: "ui.boximport.ignored_mark.difficult", truncated: "ui.boximport.ignored_mark.truncated" };
+/** The flags a source can put on a box, by the name the API gives. */
+const MARK_TEXT = {
+  occluded: "ui.boximport.flag_mark.occluded",
+  truncated: "ui.boximport.flag_mark.truncated",
+  difficult: "ui.boximport.flag_mark.difficult",
+};
 
 /**
- * Write the marks of the boxes a source says the app does not keep, as "2 difficult, 1 truncated".
- * @param {Object<string, number>|undefined} ignored - the `ignored` of a preview or of the labels of a job result.
- * @returns {string} the marks with their counts, or "" when there is none.
+ * Write the flags the boxes of a source have, as "2 difficult, 1 truncated".
+ * @param {Object<string, number>|undefined} flags - the `flags` of a preview or of the labels of a job result.
+ * @returns {string} the flags with their counts, or "" when there is none.
  */
-export function ignoredMarks(ignored) {
-  return Object.entries(ignored ?? {})
+export function flagMarks(flags) {
+  return Object.entries(flags ?? {})
     .filter(([mark, count]) => count > 0 && MARK_TEXT[mark])
     .map(([mark, count]) => t(MARK_TEXT[mark], { count }))
     .join(", ");
@@ -296,9 +299,9 @@ export function notes(data, listed) {
   if (data.unlisted > 0) {
     found.push(el("p", { class: "muted", role: "status", text: text("unlisted", { count: data.unlisted }) }));
   }
-  const marks = ignoredMarks(data.ignored);
+  const marks = flagMarks(data.flags);
   if (marks !== "") {
-    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.ignored", { marks }) }));
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.flagged", { marks }) }));
   }
   if (data.clipped > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.clipped", { count: data.clipped }) }));

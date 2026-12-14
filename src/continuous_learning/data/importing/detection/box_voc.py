@@ -11,9 +11,8 @@ mirrored under ``images`` or ``JPEGImages`` beside it) and in the folder of imag
 imported once even when two XML files name the same one: their objects are joined.
 
 An ``<object>`` with no ``<bndbox>`` but a ``<polygon>`` or a ``<segmentation>`` is refused as ``box_shape``;
-one with a missing or non-numeric corner, or no name, as ``box_invalid``. The app keeps no attribute of a box,
-so a ``<difficult>`` or ``<truncated>`` set to 1 is not kept: the boxes are imported and counted in
-``BoxScan.ignored`` (``difficult``, ``truncated``) for the report.
+one with a missing or non-numeric corner, or no name, as ``box_invalid``. A ``<difficult>``,
+``<truncated>`` or ``<occluded>`` set to 1 is a flag of the box.
 
 The XML is read by the parser of the CVAT import (``parse_xml``), which refuses a DOCTYPE and any entity. A
 file with one is refused for the whole source. A file that is too large, is not XML or is not a VOC
@@ -22,7 +21,7 @@ skipped; a source that is one such file is refused.
 """
 
 import os
-from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -38,14 +37,14 @@ from continuous_learning.data.importing.detection.box_scan import (
     ImageIndex,
     RawBox,
     image_size,
+    read_flags,
     relative_box,
 )
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
+from continuous_learning.labeling.boxes.boxes import FLAGS
 
 FILE_MAX = 64 * 1024 * 1024  # an XML larger than this is not read
 ROOT_TAG = "annotation"
-ATTRIBUTES: tuple[str, ...] = ("difficult", "truncated")
-SET_VALUES: frozenset[str] = frozenset({"1", "true"})
 POLYGON_TAGS: frozenset[str] = frozenset({"polygon", "segmentation"})
 SIBLING_FOLDERS: tuple[str, ...] = ("images", "JPEGImages")
 
@@ -83,13 +82,12 @@ def _corners(element: ElementTree.Element, size: tuple[int, int], name: str) -> 
     return RawBox(name, relative_box(left, top, right - left, bottom - top, size))
 
 
-def object_box(element: ElementTree.Element, size: tuple[int, int], ignored: Counter[str]) -> RawBox | str:
+def object_box(element: ElementTree.Element, size: tuple[int, int]) -> RawBox | str:
     """Turn an ``<object>`` into a box, or say why it is not one.
 
     Args:
         element: the ``<object>``.
         size: the size of the image in pixels.
-        ignored: counts the attributes of the box that are not kept; a box that is read adds to it.
 
     Returns:
         The box, ``box_shape`` for an object drawn as a polygon, or ``box_invalid``.
@@ -101,10 +99,7 @@ def object_box(element: ElementTree.Element, size: tuple[int, int], ignored: Cou
     made = _corners(corners, size, name)
     if isinstance(made, str) or not name:
         return INVALID
-    for attribute in ATTRIBUTES:
-        if _text(element, attribute).lower() in SET_VALUES:
-            ignored[attribute] += 1
-    return made
+    return replace(made, flags=read_flags({flag: _text(element, flag) for flag in FLAGS}))
 
 
 def source_files(path: Path, suffix: str) -> tuple[Path, list[Path]]:
@@ -221,7 +216,6 @@ def scan_voc(path: Path, images_folder: Path | None = None) -> BoxScan:
     missing: list[str] = []
     ambiguous: list[str] = []
     unreadable: list[str] = []
-    ignored: Counter[str] = Counter()
     for xml in files:
         try:
             element = _read(xml)
@@ -238,12 +232,10 @@ def scan_voc(path: Path, images_folder: Path | None = None) -> BoxScan:
             continue
         entry = by_file.setdefault(found, ImageBoxes(Candidate(found, found.name, str(found.parent))))
         for item in element.findall("object"):
-            made = object_box(item, size, ignored)
+            made = object_box(item, size)
             if isinstance(made, str):
                 entry.refused.append(made)
             else:
                 entry.boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
-    return BoxScan(
-        VOC, ordered, [], missing, ambiguous=ambiguous, unreadable=unreadable, ignored=dict(ignored)
-    )
+    return BoxScan(VOC, ordered, [], missing, ambiguous=ambiguous, unreadable=unreadable)

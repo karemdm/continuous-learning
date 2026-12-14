@@ -347,6 +347,7 @@ def box_images(copied: Sequence[ExportItem]) -> list[box_formats.BoxImage]:
             item.boxes,
             item.labeled,
             item.complete,
+            item.box_flags,
         )
         for item in copied
     ]

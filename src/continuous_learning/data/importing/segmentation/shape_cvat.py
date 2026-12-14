@@ -18,7 +18,12 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsupported
-from continuous_learning.data.importing.detection.box_cvat import FILE_MAX, declared_labels, parse_xml
+from continuous_learning.data.importing.detection.box_cvat import (
+    FILE_MAX,
+    cvat_flags,
+    declared_labels,
+    parse_xml,
+)
 from continuous_learning.data.importing.detection.box_scan import CVAT, ImageIndex, annotation_roots
 from continuous_learning.data.importing.segmentation.shape_scan import (
     CVAT_MASK,
@@ -114,7 +119,7 @@ def cvat_shape(element: ElementTree.Element, size: tuple[int, int], position: in
     if not label or data is None:
         return SHAPE_INVALID
     kind = RINGS if element.tag == "polygon" else CVAT_MASK
-    return RawShape(label, kind, data, (_z_order(element), float(position)))
+    return RawShape(label, kind, data, (_z_order(element), float(position)), flags=cvat_flags(element))
 
 
 def scan_cvat_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan:

@@ -12,7 +12,7 @@ annotation file states is never trusted for the conversion. Coordinates are not 
 refusal of a degenerate box are done when the import is applied, with the size the project stored.
 
 A box a reader cannot use is not an error of the import but a refused box, counted with its reason:
-``box_shape`` (a polygon, a mask or another shape), ``box_crowd`` (a COCO ``iscrowd`` region), ``box_invalid``
+``box_shape`` (a polygon, a mask or another shape), ``box_invalid``
 (not four numbers, a class that is not a number), ``box_unreadable`` (a YOLO label file that is not
 text: all of it is refused, and its name is in ``unreadable``), ``box_category_unknown`` (a class id the
 source declares no name for, when it declares names at all: the box is left out, no class is made from the
@@ -25,13 +25,16 @@ with no shape): whether it is marked complete is the choice of the import (``all
 """
 
 import os
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.data.media.thumbnails import read_image
+from continuous_learning.labeling.boxes.boxes import FLAGS
 
 COCO = "coco"
 YOLO = "yolo"
@@ -40,7 +43,6 @@ VOC = "voc"
 LABELME = "labelme"
 FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
 SHAPE = "box_shape"
-CROWD = "box_crowd"
 INVALID = "box_invalid"
 UNREADABLE = "box_unreadable"
 UNKNOWN_CATEGORY = "box_category_unknown"
@@ -56,10 +58,12 @@ class RawBox:
     Attributes:
         name: the class name found (a COCO category name, a CVAT label, a YOLO class id or its name).
         bbox: ``x, y, width, height`` relative to the image, not clamped.
+        flags: the flags the source says are on (``occluded``, ``truncated``, ``difficult``).
     """
 
     name: str
     bbox: tuple[float, float, float, float]
+    flags: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -95,8 +99,6 @@ class BoxScan:
         unreadable: the label files of a YOLO folder that are not text or too large (name relative to the
             folder); their images are imported with no box, counted as refused (``box_unreadable``).
         unlisted_boxes: annotations of a COCO file that name an image the file does not list (left out).
-        ignored: what the source says about a box that the app does not keep, by name, with the boxes it
-            concerns (a VOC ``difficult`` or ``truncated`` mark); the boxes are imported all the same.
     """
 
     format: str
@@ -110,7 +112,48 @@ class BoxScan:
     polygons: int = 0
     unreadable: list[str] = field(default_factory=list)
     unlisted_boxes: int = 0
-    ignored: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def flags(self) -> dict[str, int]:
+        """Count the boxes read with each flag on.
+
+        Returns:
+            The number of boxes by flag (``occluded``, ``truncated``, ``difficult``), only for those on
+            somewhere, in that order.
+        """
+        found: Counter[str] = Counter(
+            flag for image in self.images for box in image.boxes for flag in box.flags
+        )
+        return {name: found[name] for name in FLAGS if found[name]}
+
+
+def read_flags(*sources: Mapping[str, Any] | None) -> frozenset[str]:
+    """Read the flags a box says it has, from the mappings that may hold them.
+
+    A flag is on for ``true``, ``1``, ``"1"``, ``"true"`` or ``"yes"`` (any case); anything else is off.
+
+    Args:
+        sources: mappings with the keys ``occluded``, ``truncated`` and ``difficult`` (a COCO annotation, its
+            ``attributes``, the ``flags`` of a LabelMe shape...); None is skipped.
+
+    Returns:
+        The flags that are on in any of them.
+    """
+    return frozenset(name for source in sources if source for name in FLAGS if _is_on(source.get(name)))
+
+
+def _is_on(value: object) -> bool:
+    """Tell whether a value from a file says "yes".
+
+    Args:
+        value: any JSON or XML value.
+
+    Returns:
+        True for ``true``, 1, ``"1"``, ``"true"`` and ``"yes"`` (any case).
+    """
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes"}
+    return isinstance(value, bool | int | float) and value == 1
 
 
 def image_size(path: Path) -> Size | None:

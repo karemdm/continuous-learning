@@ -6,7 +6,9 @@ there and in the folder of images when the person names one (``ImageIndex``). Th
 
 A ``<polygon>``, ``<polyline>``, ``<points>``, ``<mask>``, ``<ellipse>``, ``<cuboid>`` or ``<skeleton>`` is
 refused (``box_shape``); a ``<tag>`` is a label of the whole image and is ignored; a box with a missing or
-non-numeric corner is refused (``box_invalid``). An image listed with no shape is imported with no boxes.
+non-numeric corner is refused (``box_invalid``). The ``occluded="1"`` of a box and its
+``<attribute name="truncated">`` or ``difficult`` set to true are flags of the box. An image listed with no
+shape is imported with no boxes.
 The video format (``<track>``) has no ``<image>`` and is refused as unsupported.
 
 A file is refused when it declares a DOCTYPE or an entity: the standard library expands entities, so the
@@ -29,12 +31,26 @@ from continuous_learning.data.importing.detection.box_scan import (
     RawBox,
     annotation_roots,
     image_size,
+    read_flags,
     relative_box,
 )
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 
 FILE_MAX = 1024 * 1024 * 1024
 SHAPES: frozenset[str] = frozenset({"polygon", "polyline", "points", "mask", "ellipse", "cuboid", "skeleton"})
+
+
+def cvat_flags(element: ElementTree.Element) -> frozenset[str]:
+    """Read the flags of a CVAT shape: its ``occluded`` and the attributes named like a flag.
+
+    Args:
+        element: a ``<box>`` or ``<polygon>``.
+
+    Returns:
+        The flags that are on.
+    """
+    marks = {item.attrib.get("name", ""): (item.text or "") for item in element.findall("attribute")}
+    return read_flags({"occluded": element.attrib.get("occluded")}, marks)
 
 
 def _corners(element: ElementTree.Element, size: tuple[int, int], label: str) -> RawBox | str:
@@ -54,7 +70,7 @@ def _corners(element: ElementTree.Element, size: tuple[int, int], label: str) ->
         return INVALID
     if any(value != value or abs(value) == float("inf") for value in (left, top, right, bottom)):
         return INVALID
-    return RawBox(label, relative_box(left, top, right - left, bottom - top, size))
+    return RawBox(label, relative_box(left, top, right - left, bottom - top, size), cvat_flags(element))
 
 
 def _refuse(path: Path, *_: object) -> None:

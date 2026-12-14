@@ -40,3 +40,18 @@ def test_a_complete_image_with_no_box_has_a_file_with_no_object_and_an_unlabelle
 
 def test_the_file_is_named_after_the_stem_in_the_annotations_folder():
     assert voc_path(BoxImage("a.b.jpg", 1, 1)).as_posix() == "annotations/a.b.xml"
+
+
+def test_flags_are_written_as_truncated_difficult_and_occluded():
+    image = BoxImage(
+        "a.jpg",
+        100,
+        50,
+        [(0, (0.1, 0.2, 0.3, 0.4)), (1, (0.5, 0.5, 0.25, 0.5))],
+        True,
+        False,
+        [frozenset({"truncated", "occluded"}), frozenset({"difficult"})],
+    )
+    first, second = ElementTree.fromstring(voc_text(image, CLASSES) or "").findall("object")
+    assert [first.findtext(tag) for tag in ("truncated", "difficult", "occluded")] == ["1", "0", "1"]
+    assert [second.findtext(tag) for tag in ("truncated", "difficult", "occluded")] == ["0", "1", None]

@@ -4243,8 +4243,8 @@ def test_the_dialogs_offer_pascal_voc_and_labelme_and_say_what_the_marks_and_unr
     parts = read_static("js", "components", "boxes", "boxes-dialog-parts.js")
     assert 'FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in parts
     assert 'SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks"]' in parts
-    assert "ignoredMarks(data.ignored)" in parts and "FILE_PER_IMAGE.has(data.format)" in parts
-    assert "ignoredMarks(labels.ignored)" in read_static("js", "components", "labeled-report.js")
+    assert "flagMarks(data.flags)" in parts and "FILE_PER_IMAGE.has(data.format)" in parts
+    assert "flagMarks(labels.flags)" in read_static("js", "components", "labeled-report.js")
     export = read_static("js", "components", "export-dialog.js")
     assert 'BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in export
     assert 'labelme: "ui.export.format.labelme_help_shapes"' in export
@@ -4252,7 +4252,7 @@ def test_the_dialogs_offer_pascal_voc_and_labelme_and_say_what_the_marks_and_unr
         words = texts(lang)
         for key in ("format", "path", "placeholder", "source_help", "empty", "nothing_why"):
             assert words[f"ui.boximport.{key}.voc"] and words[f"ui.boximport.{key}.labelme"]
-        assert words["ui.shapeimport.source_help.labelme"] and words["ui.boximport.ignored"]
+        assert words["ui.shapeimport.source_help.labelme"] and words["ui.boximport.flagged"]
 
 
 def test_the_order_menu_and_the_reasons_are_words_never_numbers():

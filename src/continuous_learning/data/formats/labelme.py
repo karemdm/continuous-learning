@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 
 from continuous_learning.data.formats.boxes import LABELME_FOLDER, PIXEL_DIGITS, BoxImage, pixels
 from continuous_learning.data.formats.shapes import ShapeImage, outlines
+from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.project_models import ProjectClass
 
 VERSION = "5.5.0"
@@ -41,13 +42,16 @@ def labelme_path(image: BoxImage | ShapeImage) -> PurePosixPath:
     return PurePosixPath(LABELME_FOLDER, f"{PurePosixPath(image.name).stem}.json")
 
 
-def _shape(label: str, kind: str, points: Sequence[tuple[float, float]]) -> dict[str, object]:
+def _shape(
+    label: str, kind: str, points: Sequence[tuple[float, float]], on: frozenset[str] = frozenset()
+) -> dict[str, object]:
     """Build one entry of ``shapes``.
 
     Args:
         label: the class name.
         kind: ``rectangle`` or ``polygon``.
         points: the points in pixels.
+        on: the flags that are on (written in the ``flags`` of the shape).
 
     Returns:
         The entry.
@@ -58,7 +62,7 @@ def _shape(label: str, kind: str, points: Sequence[tuple[float, float]]) -> dict
         "group_id": None,
         "description": "",
         "shape_type": kind,
-        "flags": {},
+        "flags": {name: True for name in FLAGS if name in on},
     }
 
 
@@ -97,10 +101,10 @@ def labelme_boxes_text(image: BoxImage, classes: Sequence[ProjectClass]) -> str 
     if not image.boxes and not image.complete:
         return None
     shapes = []
-    for class_number, (x, y, width, height) in image.boxes:
+    for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
         left, top = x * image.width, y * image.height
         corners = [(left, top), (left + width * image.width, top + height * image.height)]
-        shapes.append(_shape(classes[class_number].name, "rectangle", corners))
+        shapes.append(_shape(classes[class_number].name, "rectangle", corners, image.flags_at(index)))
     return _document(image, shapes)
 
 
@@ -123,5 +127,5 @@ def labelme_shapes_text(image: ShapeImage, classes: Sequence[ProjectClass]) -> s
     for item in image.shapes:
         for ring in outlines(item, image.width, image.height):
             points = [(pixels(x * image.width), pixels(y * image.height)) for x, y in ring]
-            shapes.append(_shape(classes[item.class_number].name, "polygon", points))
+            shapes.append(_shape(classes[item.class_number].name, "polygon", points, item.flags))
     return _document(image, shapes)

@@ -188,7 +188,7 @@ def coco_scan(tmp_path, make_image):
     annotations = [
         {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 5, 20, 10]},
         {"id": 2, "image_id": 2, "category_id": 1, "bbox": [10, 5, 20, 10]},
-        {"id": 3, "image_id": 2, "category_id": 1, "bbox": [50, 10, 20, 10], "iscrowd": 1},
+        {"id": 3, "image_id": 2, "category_id": 1, "segmentation": [[1, 1, 5, 1, 5, 5]]},
     ]
     categories = [{"id": 1, "name": "Crack"}]
     (tmp_path / "coco.json").write_text(

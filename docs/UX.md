@@ -408,13 +408,14 @@ the file came with), the classes created and, for a CSV, the files not found.
 image). A first dialog asks for the format (radio buttons), the path and, for every format but YOLO, the folder of the
 images when they are not next to the file; each format has a short hint under the path that says the layout it expects.
 A single `.json` file is read as COCO unless **LabelMe** is chosen, so the dialog never guesses it; a folder of only `.json` files is
-read as LabelMe when no format is asked for through the API. A VOC `<object>` marked `difficult` or `truncated` is imported
-like the others (the app keeps no such mark) and the preview and the report say how many ("Boxes marked in the files: 2
-difficult, 1 truncated"). A VOC or LabelMe file that cannot be read (not XML or JSON, or not an annotation, or too large) is
+read as LabelMe when no format is asked for through the API. A box the file marks `difficult`, `truncated` or `occluded` (VOC
+`<difficult>`, `<truncated>`, `<occluded>`; COCO `iscrowd`, `attributes` or the same keys; CVAT `occluded` and attributes; LabelMe `flags`)
+is imported with those flags as properties of the box, and the preview and the report say how many ("Boxes with marks in
+the files: 2 difficult, 1 truncated. Each box keeps its marks as properties."). A VOC or LabelMe file that cannot be read (not XML or JSON, or not an annotation, or too large) is
 listed under "Files that cannot be read" with a note that its image is left out. A LabelMe shape that is not a rectangle
 (circle, line, point, polygon) is refused and counted with its reason. **See the preview** reads it without copying anything.
 The second dialog (wide, sticky footer) says what was found ("13 images found (11 with boxes, 2 without) and 13 boxes of
-3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, crowd region, not
+3 class names"), then the notes that apply: the boxes that cannot be used with their reasons (polygon, not
 four numbers, entirely outside the image: they are not counted in the names), the images that would be marked complete (or, when the option "These files list every object in each image" under the
 table is unchecked, the note that none is: the images with boxes stay In progress and the ones without boxes stay
 unlabeled), the images of a YOLO folder with no label file, and, for a YOLO folder of polygons (YOLO-seg), the checkbox **Turn the polygons into their boxes** (the smallest box that holds each polygon; it goes back to off when the format changes) and, when the files hold only polygons and the option is off, a primary button that stays off,
@@ -460,7 +461,7 @@ failed export says nothing was left in the folder.
 image)*, *CVAT XML (for images)*, *Pascal VOC (XML per image)* and *LabelMe (JSON per image)*, all with the same download glyph): the format is chosen once, in the menu. The dialog
 is titled by it ("Export as COCO", "Export for CVAT (XML)", "Export as YOLO", "Export as Pascal VOC", "Export as LabelMe") and has no format radios; the link **Choose
 another format** shows a segmented control COCO | YOLO | CVAT XML | Pascal VOC | LabelMe that changes the title. Pascal VOC and LabelMe write
-`images/` and `annotations/` with one `.xml` or `.json` per labelled image (VOC writes `difficult` and `truncated` as 0, LabelMe writes no `imageData`). One quiet line says which files
+`images/` and `annotations/` with one `.xml` or `.json` per labelled image (VOC writes `truncated`, `difficult` and, when on, `occluded`; LabelMe writes the flags of each shape and no `imageData`; COCO writes `attributes` and keeps `iscrowd` 0; CVAT writes `occluded` and an attribute for `truncated` and `difficult`). One quiet line says which files
 are written and **What is written** (closed) holds the rest (an empty YOLO `.txt` is a No object image on import, `manifest.json` is
 always written, nothing is overwritten). A checkbox, **Also export the boxes kept to measure**, adds the reference boxes of the images kept to measure (an image whose label has boxes keeps its own); without it they are not exported. The primary button is always enabled; an
 empty folder is answered under the field ("Choose a folder for the export."), and the refusal of a folder that does not

@@ -83,6 +83,7 @@ class RawShape:
         order: the place of the shape in the source (CVAT z-order then document order, COCO annotation id,
             YOLO-seg line, mask value); the order of the objects of the image.
         crowd: True for a COCO ``iscrowd`` region.
+        flags: the flags the source says are on; only a polygon keeps them.
     """
 
     name: str
@@ -90,6 +91,7 @@ class RawShape:
     data: Geometry
     order: tuple[float, ...] = ()
     crowd: bool = False
+    flags: frozenset[str] = frozenset()
 
 
 @dataclass

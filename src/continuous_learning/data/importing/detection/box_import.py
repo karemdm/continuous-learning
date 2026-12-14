@@ -23,7 +23,7 @@ drawn apart. It is reproducible from the seed, and the preview counts it the sam
 **Geometry.** Each box is checked with the size the project stored for the image (``boxes.clean_import``): it
 is clamped to the image, and one with no area (a side of zero or under one pixel) or entirely outside is
 refused. A refused box is never an error of the import: it is counted with its reason (``box_shape``,
-``box_crowd``, ``box_invalid``, ``box_degenerate``, ``box_outside``) and the first ones are listed with their
+``box_invalid``, ``box_degenerate``, ``box_outside``) and the first ones are listed with their
 image.
 
 **complete.** An annotation file of these formats lists every object of an image it mentions, so by default
@@ -41,8 +41,8 @@ name, its box count and the boxes it added),
 ``taught`` and ``reference`` (images), ``boxes`` and ``reference_boxes``, ``complete``, ``refused`` (a count
 per reason), ``refused_items`` (up to 200, each ``{image, reason}``) and ``refused_omitted``, ``skipped``
 (boxes of an ignored name), ``classes_created``, ``conflicts`` (up to 200, each ``{image, from, to, kept}``
-with box counts), ``missing``, ``missing_count``, ``unlisted``, ``ignored`` (what the source says about boxes
-that the app does not keep, by name, with the boxes each concerns: the VOC ``difficult`` and ``truncated``),
+with box counts), ``missing``, ``missing_count``, ``unlisted``, ``flags`` (how many boxes the source marks
+with each of ``occluded``, ``truncated`` and ``difficult``; the boxes keep the flags),
 ``geometry`` (the geometry issues of the labels of the import, ``labeling/checks/scan.issue_counts``) and the
 split: ``purpose``, ``per_class``,
 ``seed``.
@@ -140,7 +140,7 @@ def _items(
             tally.refused[reason] += 1
             if len(tally.items) < REFUSED_KEPT:
                 tally.items.append({"image": planned.candidate.name, "reason": reason})
-        found = [BoxInput(None, name, bbox, via=IMPORT) for name, bbox in planned.boxes]
+        found = [BoxInput(None, name, bbox, via=IMPORT, flags=flags) for name, bbox, flags in planned.boxes]
         kept, refused = clean_import(found, record.width, record.height)
         for _, reason in refused:
             tally.refused[reason] += 1
@@ -330,7 +330,7 @@ def run_import_boxes(
         "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
         "missing_count": len(plan.missing),
         "unlisted": plan.unlisted,
-        "ignored": dict(plan.ignored),
+        "flags": dict(plan.flags),
         "geometry": issue_counts(labels, project_id, plan.annotation_type, report.resolved.values()),
     }
     return result

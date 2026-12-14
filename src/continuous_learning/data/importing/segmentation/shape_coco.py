@@ -17,7 +17,12 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.data.importing.detection.box_coco import coco_categories, finite_number, load_coco
-from continuous_learning.data.importing.detection.box_scan import COCO, ImageIndex, annotation_roots
+from continuous_learning.data.importing.detection.box_scan import (
+    COCO,
+    ImageIndex,
+    annotation_roots,
+    read_flags,
+)
 from continuous_learning.data.importing.segmentation.shape_scan import (
     COCO_RLE,
     RINGS,
@@ -73,7 +78,9 @@ def coco_shape(annotation: dict[str, Any], name: str, size: tuple[int, int], pos
         if ring is None:
             return SHAPE_INVALID
         rings.append(ring)
-    return RawShape(name, RINGS, tuple(rings), order, crowd)
+    attributes = annotation.get("attributes")
+    flags = read_flags(annotation, attributes if isinstance(attributes, dict) else None)
+    return RawShape(name, RINGS, tuple(rings), order, crowd, flags)
 
 
 def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan:

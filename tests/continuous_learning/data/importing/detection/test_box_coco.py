@@ -50,7 +50,6 @@ def test_what_is_not_a_box_is_refused_with_its_reason(folder):
         folder / "annotations.json",
         [{"id": 1, "file_name": "a.jpg"}],
         [
-            {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10], "iscrowd": 1},
             {"image_id": 1, "category_id": 1, "segmentation": [[0, 0, 5, 5, 0, 5]]},
             {"image_id": 1, "category_id": 1, "bbox": [0, 0, "x", 10]},
             {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10]},
@@ -68,7 +67,6 @@ def test_what_is_not_a_box_is_refused_with_its_reason(folder):
     scan = scan_coco(file)
     (entry,) = scan.images
     assert entry.refused == [
-        "box_crowd",
         "box_shape",
         "box_invalid",
         "box_invalid",
@@ -166,3 +164,20 @@ def test_a_name_that_matches_two_files_is_ambiguous_not_missing(tmp_path, make_i
     assert (scan.ambiguous, scan.missing, scan.images) == (["same.jpg"], ["gone.jpg"], [])
     pinned = scan_coco(write_coco(tmp_path / "b.json", images[:1], []), tmp_path / "one")
     assert pinned.ambiguous == [] and len(pinned.images) == 1  # the image folder picks the one
+
+
+def test_iscrowd_is_a_difficult_flag_and_occluded_truncated_difficult_are_read_from_the_annotation(folder):
+    file = write_coco(
+        folder / "annotations.json",
+        [{"id": 1, "file_name": "a.jpg"}],
+        [
+            {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10], "iscrowd": 1},
+            {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10], "attributes": {"occluded": True}},
+            {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10], "truncated": 1, "difficult": "false"},
+            {"image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10], "iscrowd": 0},
+        ],
+    )
+    scan = scan_coco(file)
+    assert scan.images[0].refused == []
+    assert [box.flags for box in scan.images[0].boxes] == [{"difficult"}, {"occluded"}, {"truncated"}, set()]
+    assert scan.flags == {"occluded": 1, "truncated": 1, "difficult": 1}

@@ -8,7 +8,8 @@ the annotation is refused (``box_category_unknown``), and a file with no categor
 its id.
 An annotation of an image the file does not list is counted (``unlisted_boxes``).
 
-An annotation with ``iscrowd`` set is a region, not an object: it is refused (``box_crowd``). One with no
+An annotation with ``iscrowd`` set is read as a box flagged ``difficult``; ``occluded``, ``truncated`` and
+``difficult`` (also inside ``attributes``) are the other flags. One with no
 ``bbox`` (a segmentation only) is refused (``box_shape``) and one whose ``bbox`` is not four numbers is
 refused (``box_invalid``). An image the file lists with no annotation is imported with no boxes.
 """
@@ -21,7 +22,6 @@ from typing import Any
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.importing.detection.box_scan import (
     COCO,
-    CROWD,
     INVALID,
     SHAPE,
     UNKNOWN_CATEGORY,
@@ -31,6 +31,7 @@ from continuous_learning.data.importing.detection.box_scan import (
     RawBox,
     annotation_roots,
     image_size,
+    read_flags,
     relative_box,
 )
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
@@ -103,10 +104,8 @@ def _box(annotation: dict[str, Any], name: str, size: tuple[int, int]) -> RawBox
         size: the size of the image in pixels.
 
     Returns:
-        The box, or the reason it was refused (``box_crowd``, ``box_shape`` or ``box_invalid``).
+        The box, or the reason it was refused (``box_shape`` or ``box_invalid``).
     """
-    if annotation.get("iscrowd") in (1, True):
-        return CROWD
     raw = annotation.get("bbox")
     if raw is None:
         return SHAPE
@@ -116,7 +115,11 @@ def _box(annotation: dict[str, Any], name: str, size: tuple[int, int]) -> RawBox
     if any(item is None for item in values):
         return INVALID
     x, y, width, height = (float(item) for item in values if item is not None)
-    return RawBox(name, relative_box(x, y, width, height, size))
+    attributes = annotation.get("attributes")
+    flags = read_flags(annotation, attributes if isinstance(attributes, dict) else None)
+    if annotation.get("iscrowd") in (1, True):
+        flags |= {"difficult"}
+    return RawBox(name, relative_box(x, y, width, height, size), flags)
 
 
 def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
