@@ -7,8 +7,8 @@ pixels of the image (any two; the box is the one they span); the class is its ``
 refused
 (``box_shape``); a rectangle with no label or with points that are not two pairs of numbers is
 ``box_invalid``.
-An image whose file has no shape is imported with no box. LabelMe keeps no ``difficult`` or ``truncated``: its
-``flags`` and ``group_id`` are not read.
+An image whose file has no shape is imported with no box. The ``flags`` object of a shape (``occluded``,
+``truncated`` and ``difficult`` set to true) gives the flags of the box; ``group_id`` is not read.
 """
 
 from pathlib import Path
@@ -47,7 +47,7 @@ def labelme_box(shape: LabelmeShape, size: tuple[int, int]) -> RawBox | str:
         return INVALID
     (x1, y1), (x2, y2) = shape.points
     left, top = min(x1, x2), min(y1, y2)
-    return RawBox(shape.label, relative_box(left, top, abs(x2 - x1), abs(y2 - y1), size))
+    return RawBox(shape.label, relative_box(left, top, abs(x2 - x1), abs(y2 - y1), size), shape.flags)
 
 
 def scan_labelme(path: Path, images_folder: Path | None = None) -> BoxScan:

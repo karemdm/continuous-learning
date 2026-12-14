@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
-from continuous_learning.data.importing.detection.box_scan import ImageIndex, Size, image_size
+from continuous_learning.data.importing.detection.box_scan import ImageIndex, Size, image_size, read_flags
 from continuous_learning.data.importing.detection.box_voc import find_image, image_index, source_files
 from continuous_learning.data.media.image_records import Candidate
 
@@ -42,11 +42,13 @@ class LabelmeShape:
         ``circle``,
             ``line``, ``point``, ``linestrip``, ``mask``...
         points: the points in pixels, or None when they are not a list of pairs of finite numbers.
+        flags: the flags the shape says are on (its ``flags`` object).
     """
 
     label: str
     kind: str
     points: tuple[Point, ...] | None
+    flags: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -122,6 +124,7 @@ def _shape(raw: Any) -> LabelmeShape:
         label.strip() if isinstance(label, str) else "",
         kind.strip().lower() if isinstance(kind, str) and kind.strip() else POLYGON,
         _points(raw.get("points")),
+        read_flags(raw.get("flags") if isinstance(raw.get("flags"), dict) else None),
     )
 
 

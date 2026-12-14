@@ -241,21 +241,28 @@ def voc(tmp_path, make_image):
     return root
 
 
-def test_a_voc_folder_is_previewed_with_what_is_ignored_and_refused(client, pid, voc):
+def test_a_voc_folder_is_previewed_with_its_flags_and_what_is_refused(client, pid, voc):
     data = preview(client, pid, voc).json()  # the format is told from the folder
     assert (data["format"], data["images"], data["boxes"]) == ("voc", 2, 2)
-    assert data["ignored"] == {"difficult": 1, "truncated": 1} and data["refused"] == {"box_shape": 1}
+    assert data["flags"] == {"truncated": 1, "difficult": 1} and data["refused"] == {"box_shape": 1}
     assert preview(client, pid, voc, format="voc").json()["format"] == "voc"
     assert preview(client, pid, voc / "annotations" / "a.xml", format="voc").json()["images"] == 1
 
 
-def test_a_voc_apply_reports_the_ignored_marks_and_can_keep_the_boxes_to_measure(client, pid, voc):
+def test_a_voc_apply_keeps_the_flags_and_can_keep_the_boxes_to_measure(client, pid, voc):
     choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
     body = {"path": str(voc), "choices": choices, "purpose": "teach_all"}
     job = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"])
     report = job["result"]["labels"]
     assert job["state"] == "done" and report["format"] == "voc" and report["boxes"] == 2
-    assert report["ignored"] == {"difficult": 1, "truncated": 1} and report["refused"] == {"box_shape": 1}
+    assert report["flags"] == {"truncated": 1, "difficult": 1} and report["refused"] == {"box_shape": 1}
+    images = client.get(f"/api/projects/{pid}/images").json()["items"]
+    stored = [
+        client.get(f"/api/projects/{pid}/types/detection/labels/{item['id']}").json()["objects"]
+        for item in images
+    ]
+    (marked,) = (box for objects in stored for box in objects if box["class"] == "c001")
+    assert marked["difficult"] is True and marked["truncated"] is True and "occluded" not in marked
     measured = client.post("/api/projects", json={"name": "Measure", "types": ["detection"]}).json()["id"]
     body = {"path": str(voc), "choices": choices, "purpose": "measure_all"}
     job = wait_for(

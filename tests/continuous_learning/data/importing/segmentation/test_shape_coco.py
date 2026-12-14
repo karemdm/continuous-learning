@@ -68,3 +68,11 @@ def test_the_images_are_found_in_an_images_folder_beside_the_annotations_folder(
     scan = scan_coco_shapes(path)
     found = [entry.candidate.path for entry in scan.images]
     assert scan.missing == [] and found == [tmp_path / "images" / "a.jpg"]
+
+
+def test_a_polygon_annotation_keeps_the_flags_it_says_are_on():
+    plain = coco_shape({"segmentation": [SQUARE]}, "Cell", SIZE, 0)
+    marked = coco_shape(
+        {"segmentation": [SQUARE], "attributes": {"occluded": True}, "difficult": 1}, "Cell", SIZE, 0
+    )
+    assert plain.flags == frozenset() and marked.flags == {"occluded", "difficult"}

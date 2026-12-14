@@ -59,11 +59,13 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.formats.boxes import (
     PIXEL_DIGITS,
     RELATIVE_DIGITS,
+    cvat_attributes,
     cvat_document,
     cvat_xml,
     number,
     pixels,
 )
+from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.labeling.shapes.geometry import Mask, Ring, mask_to_polygons, rasterize, ring_area
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, class_map
@@ -110,6 +112,7 @@ class ShapeItem:
         points: the outer ring of a polygon, relative to the image.
         holes: the rings cut out of a polygon, relative to the image.
         png: the file of a mask (None for a polygon, or for a mask whose path was not valid).
+        flags: the flags that are on (a polygon only).
     """
 
     class_number: int
@@ -117,6 +120,7 @@ class ShapeItem:
     points: Ring = ()
     holes: tuple[Ring, ...] = ()
     png: Path | None = None
+    flags: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -222,7 +226,8 @@ def coco_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClass], pro
         project: the name of the project (for the ``info`` block).
 
     Returns:
-        The JSON text (UTF-8, indented). Every image is listed; an annotation is ``iscrowd: 0``.
+        The JSON text (UTF-8, indented). Every image is listed; an annotation is ``iscrowd: 0``,
+        with ``attributes`` for a polygon that has flags.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -232,15 +237,16 @@ def coco_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClass], pro
     for position, image in enumerate(images, 1):
         listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
         for item in image.shapes:
-            annotations.append(
-                {
-                    "id": len(annotations) + 1,
-                    "image_id": position,
-                    "category_id": item.class_number + 1,
-                    **_coco_annotation(item, image.width, image.height),
-                    "iscrowd": 0,
-                }
-            )
+            annotation: dict[str, object] = {
+                "id": len(annotations) + 1,
+                "image_id": position,
+                "category_id": item.class_number + 1,
+                **_coco_annotation(item, image.width, image.height),
+                "iscrowd": 0,
+            }
+            if item.flags:
+                annotation["attributes"] = {name: True for name in FLAGS if name in item.flags}
+            annotations.append(annotation)
     data = {
         "info": {"description": project},
         "images": listed,
@@ -558,13 +564,20 @@ def cvat_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClass], pro
             {"id": str(position), "name": image.name, "width": str(image.width), "height": str(image.height)},
         )
         for item in image.shapes:
-            common = {"label": classes[item.class_number].name, "source": "manual", "occluded": "0"}
+            common = {
+                "label": classes[item.class_number].name,
+                "source": "manual",
+                "occluded": "1" if "occluded" in item.flags else "0",
+            }
             if item.kind != MASK and not item.holes:
                 points = ";".join(
                     f"{number(x * image.width, PIXEL_DIGITS)},{number(y * image.height, PIXEL_DIGITS)}"
                     for x, y in item.points
                 )
-                ElementTree.SubElement(element, "polygon", {**common, "points": points, "z_order": "0"})
+                polygon = ElementTree.SubElement(
+                    element, "polygon", {**common, "points": points, "z_order": "0"}
+                )
+                cvat_attributes(polygon, item.flags)
                 continue
             counts, (left, top, width, height) = _runs(shape_mask(item, image.width, image.height))
             attributes = {

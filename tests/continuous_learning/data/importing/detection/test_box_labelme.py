@@ -90,3 +90,11 @@ def test_a_file_that_is_not_labelme_is_named_in_a_folder_and_refused_alone(folde
     for name in ("broken.json", "coco.json", "missing.json"):
         with pytest.raises(BoxFileNotReadable):
             scan_labelme(folder / name)
+
+
+def test_the_flags_object_of_a_rectangle_gives_the_flags_of_the_box(folder):
+    marked = {**shape(), "flags": {"occluded": True, "difficult": False, "truncated": True, "other": True}}
+    write_labelme(folder / "a.json", "a.jpg", [marked, shape(), {**shape(), "flags": "junk"}])
+    scan = scan_labelme(folder)
+    assert [box.flags for box in scan.images[0].boxes] == [{"occluded", "truncated"}, set(), set()]
+    assert scan.flags == {"occluded": 1, "truncated": 1}

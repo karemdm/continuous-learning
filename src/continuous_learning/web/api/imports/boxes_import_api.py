@@ -108,7 +108,7 @@ class BoxPreviewOut(BaseModel):
     polygons: int = 0
     unreadable: list[str] = Field(default_factory=list)
     unreadable_count: int = 0
-    ignored: dict[str, int] = Field(default_factory=dict)
+    flags: dict[str, int] = Field(default_factory=dict)
     sets: list[NameSetOut] = Field(default_factory=list)
 
 
@@ -188,7 +188,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         polygons=preview.polygons,
         unreadable=preview.unreadable,
         unreadable_count=preview.unreadable_count,
-        ignored=preview.ignored,
+        flags=preview.flags,
         sets=sets_out(preview.sets),
     )
 

@@ -521,3 +521,23 @@ def test_exporting_cvat_and_importing_again_gives_the_same_pixels(stack, tmp_pat
             assert (first == second).all()
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["files"]["labels"] == "annotations.xml"
+
+
+def test_a_polygon_with_flags_writes_them_to_coco_and_cvat_and_one_without_writes_none():
+    ring = ((0.1, 0.1), (0.5, 0.1), (0.3, 0.6))
+    image = ShapeImage(
+        "a.jpg",
+        WIDTH,
+        HEIGHT,
+        [
+            ShapeItem(0, POLYGON, ring, flags=frozenset({"occluded", "truncated"})),
+            ShapeItem(0, POLYGON, ring),
+        ],
+    )
+    first, second = json.loads(coco_text([image], CLASSES, "x"))["annotations"]
+    assert first["attributes"] == {"occluded": True, "truncated": True} and "attributes" not in second
+    polygons = ElementTree.fromstring(cvat_text([image], CLASSES, "x", "2026-12-01T10:00:00+00:00")).findall(
+        "image/polygon"
+    )
+    assert [item.get("occluded") for item in polygons] == ["1", "0"]
+    assert [(a.get("name"), a.text) for a in polygons[0].findall("attribute")] == [("truncated", "true")]

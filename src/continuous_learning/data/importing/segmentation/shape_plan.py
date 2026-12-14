@@ -321,7 +321,16 @@ def _instance(
         except ShapeInvalid:
             pass  # more vertices than a polygon keeps: stored as a mask
         else:
-            return [ShapeInput(None, class_id, POLYGON, points=[list(point) for point in ring], via=IMPORT)]
+            return [
+                ShapeInput(
+                    None,
+                    class_id,
+                    POLYGON,
+                    points=[list(point) for point in ring],
+                    via=IMPORT,
+                    flags=shape.flags,
+                )
+            ]
     mask = shape_mask(shape, width, height, files)
     if not mask.any():
         return SHAPE_EMPTY

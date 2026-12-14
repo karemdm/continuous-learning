@@ -14,6 +14,7 @@ from continuous_learning.data.importing.classification.labeled_names import UNLA
 from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
+from continuous_learning.labeling.boxes.boxes import flags_of
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
@@ -208,6 +209,7 @@ class ExportItem:
         complete: True when every object of the image is drawn (boxes and shapes only).
         shapes: its polygons and masks (annotation types of segmentation only).
         tags: its tags, sorted without regard to case (only ``labels.csv`` writes them).
+        box_flags: the flags that are on for each box of ``boxes``, in the same order.
     """
 
     record: ImageRecord
@@ -222,6 +224,7 @@ class ExportItem:
     shapes: tuple[shape_formats.ShapeItem, ...] = ()
     reference: str | None = None
     tags: tuple[str, ...] = ()
+    box_flags: tuple[frozenset[str], ...] = ()
 
     @property
     def class_numbers(self) -> list[int]:
@@ -481,7 +484,7 @@ def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> s
     if item.get("kind") == MASK:
         return shape_formats.ShapeItem(number, MASK, png=resolve(folder, image_id, str(item.get("png", ""))))
     polygon = polygon_of(item)
-    return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes)
+    return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes, flags=flags_of(item))
 
 
 def plan_objects(
@@ -513,6 +516,7 @@ def plan_objects(
     for record, _, _, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
         found: tuple[box_formats.Box, ...] = ()
+        found_flags: tuple[frozenset[str], ...] = ()
         drawn: tuple[shape_formats.ShapeItem, ...] = ()
         label_boxes = label.objects
         complete = label.complete
@@ -528,11 +532,14 @@ def plan_objects(
                 if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
             )
         else:
+            kept = [
+                box for box in label_boxes if box.get("kind") == "box" and str(box.get("class")) in numbers
+            ]
             found = tuple(
                 (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
-                for box in label_boxes
-                if box.get("kind") == "box" and str(box.get("class")) in numbers
+                for box in kept
             )
+            found_flags = tuple(flags_of(box) for box in kept)
         name = image_file_name(record)
         if options.format in (box_formats.YOLO, *shape_formats.STEM_FORMATS):  # named after the stem
             path = PurePosixPath(name)
@@ -544,7 +551,19 @@ def plan_objects(
         )
         labeled = bool(found or drawn) or complete or bool(label.absent)
         items.append(
-            ExportItem(record, None, None, image, (), member.get(record.id), found, labeled, complete, drawn)
+            ExportItem(
+                record,
+                None,
+                None,
+                image,
+                (),
+                member.get(record.id),
+                found,
+                labeled,
+                complete,
+                drawn,
+                box_flags=found_flags,
+            )
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)

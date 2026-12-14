@@ -32,7 +32,7 @@ from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.image_records import Candidate, ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
-from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.boxes.boxes import BoxInput, flags_of
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
@@ -622,6 +622,46 @@ def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
     assert stored["counts"]["boxes"] == sum(map(len, expected.values()))
     assert [item["name"] for item in stored["classes"]] == [item.name for item in stack[0].get(pid).classes]
     assert sum(item["boxes"] for item in stored["classes"]) == stored["counts"]["boxes"]
+
+
+def flagged_boxes(stack, pid):
+    """``{file name: sorted [(class name, bbox, flags)]}`` of the labelled images."""
+    projects, images, labels, _, _ = stack
+    names = {item.id: item.name for item in projects.get(pid).classes_of("detection")}
+    found = {}
+    for image_id, record in images.load(pid).items():
+        label = labels.get(pid, image_id, annotation_type="detection")
+        found[record.name] = sorted(
+            (names[item["class"]], tuple(item["bbox"]), tuple(sorted(flags_of(item))))
+            for item in label.objects
+        )
+    return found
+
+
+@pytest.mark.parametrize("annotation_format", ["coco", "cvat", "voc", "labelme"])
+def test_the_flags_of_the_boxes_come_back_after_an_export_and_an_import(
+    stack, tmp_path, boxes_source, annotation_format
+):
+    pid, _ = boxes_source
+    _, images, labels, _, _ = stack
+    marks = [{"occluded"}, {"truncated", "difficult"}, set()]
+    for image_id in images.load(pid):
+        label = labels.get(pid, image_id, annotation_type="detection")
+        if not label.objects:
+            continue
+        boxes = [
+            BoxInput(item["id"], item["class"], item["bbox"], flags=frozenset(marks[number % 3]))
+            for number, item in enumerate(label.objects)
+        ]
+        labels.set_boxes(
+            pid, image_id, boxes, label.rev, complete=label.complete, annotation_type="detection"
+        )
+    export(stack, pid, tmp_path / "out", annotation_type="detection", format=annotation_format)
+    again = new_project(stack, "Again")
+    import_boxes(stack, again, tmp_path / "out", annotation_format)
+    before = flagged_boxes(stack, pid)
+    assert any(flags for boxes in before.values() for _, _, flags in boxes)
+    assert flagged_boxes(stack, again) == before
 
 
 def test_the_files_of_each_format_are_where_the_import_looks_for_them(stack, tmp_path, boxes_source):

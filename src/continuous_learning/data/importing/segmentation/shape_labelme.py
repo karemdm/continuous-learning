@@ -40,7 +40,7 @@ def labelme_polygon(shape: LabelmeShape, size: tuple[int, int], position: int) -
     ring = relative_ring(flat, size) if shape.points is not None else None
     if not shape.label or ring is None:
         return SHAPE_INVALID
-    return RawShape(shape.label, RINGS, (ring,), (float(position),))
+    return RawShape(shape.label, RINGS, (ring,), (float(position),), flags=shape.flags)
 
 
 def scan_labelme_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan:

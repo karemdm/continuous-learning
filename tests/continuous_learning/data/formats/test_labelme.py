@@ -44,3 +44,24 @@ def test_a_polygon_with_a_hole_is_one_polygon_with_a_seam():
     assert shape["shape_type"] == "polygon" and shape["label"] == 'Say "hi"'
     assert len(shape["points"]) == len(outer) + len(hole) + 2  # the seam goes and comes back
     assert labelme_shapes_text(ShapeImage("c.jpg", 10, 10, [], False, False), CLASSES) is None
+
+
+def test_flags_are_written_in_the_flags_object_of_the_shape():
+    image = BoxImage(
+        "a.jpg",
+        100,
+        50,
+        [(0, (0.1, 0.2, 0.3, 0.4)), (1, (0.5, 0.5, 0.25, 0.5))],
+        True,
+        False,
+        [frozenset({"occluded"}), frozenset()],
+    )
+    first, second = json.loads(labelme_boxes_text(image, CLASSES) or "")["shapes"]
+    assert first["flags"] == {"occluded": True} and second["flags"] == {}
+    shaped = ShapeImage(
+        "a.jpg",
+        100,
+        50,
+        [ShapeItem(0, "polygon", ((0.1, 0.1), (0.5, 0.1), (0.3, 0.6)), flags=frozenset({"difficult"}))],
+    )
+    assert json.loads(labelme_shapes_text(shaped, CLASSES) or "")["shapes"][0]["flags"] == {"difficult": True}

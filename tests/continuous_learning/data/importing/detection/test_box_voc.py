@@ -59,20 +59,24 @@ def test_a_folder_gives_the_boxes_the_objects_it_refuses_and_the_images_not_foun
     assert second.boxes == [] and second.refused == []  # listed with no object
 
 
-def test_difficult_and_truncated_are_not_kept_and_are_counted_in_the_scan(folder):
+def test_difficult_truncated_and_occluded_are_flags_of_the_box_and_counted_in_the_scan(folder):
     write_voc(
         folder / "a.xml",
         "a.jpg",
         box_object(extra="<difficult>1</difficult><truncated>0</truncated>")
         + box_object(extra="<difficult>1</difficult><truncated>1</truncated>")
-        + box_object(extra="<difficult>0</difficult>")
+        + box_object(extra="<difficult>0</difficult><occluded>1</occluded>")
         + box_object(corners=(1, 1, "x", 5), extra="<difficult>1</difficult>"),  # refused: not counted
     )
     scan = scan_voc(folder)
-    assert len(scan.images[0].boxes) == 3
-    assert scan.ignored == {"difficult": 2, "truncated": 1}
+    assert [box.flags for box in scan.images[0].boxes] == [
+        {"difficult"},
+        {"difficult", "truncated"},
+        {"occluded"},
+    ]
+    assert scan.flags == {"occluded": 1, "truncated": 1, "difficult": 2}
     write_voc(folder / "a.xml", "a.jpg", box_object())
-    assert scan_voc(folder).ignored == {}
+    assert scan_voc(folder).flags == {}
 
 
 def test_the_image_is_found_by_its_stem_when_the_file_names_another_one(folder):

@@ -8,9 +8,9 @@ Layout (the images are in ``images/``, written by the export)::
 An image nobody labelled has no XML file; one marked complete with no box has a file with no ``<object>``
 (the import marks it complete again, as with an empty YOLO label file). The corners are written in pixels of
 the image with the digits that come back to the same ``1e-6`` of the image, with no offset: ``xmin`` is the
-left edge and ``xmax`` the right edge of the box. The app keeps no ``difficult`` or ``truncated`` mark, so
-every object is written with both at 0; the depth is written as 3 (the app does not keep it). The reader is
-``importing/detection/box_voc.py``.
+left edge and ``xmax`` the right edge of the box. ``truncated`` and ``difficult`` are 1 for a box with that
+flag and 0 otherwise, and ``occluded`` is written (as 1) only for an occluded box; the depth is written as 3
+(the app does not keep it). The reader is ``importing/detection/box_voc.py``.
 """
 
 from collections.abc import Sequence
@@ -61,13 +61,15 @@ def voc_text(image: BoxImage, classes: Sequence[ProjectClass]) -> str | None:
     for tag, text in (("width", str(image.width)), ("height", str(image.height)), ("depth", DEPTH)):
         ElementTree.SubElement(size, tag).text = text
     ElementTree.SubElement(root, "segmented").text = "0"
-    for class_number, (x, y, width, height) in image.boxes:
+    for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
         item = ElementTree.SubElement(root, "object")
+        on = image.flags_at(index)
         for tag, text in (
             ("name", classes[class_number].name),
             ("pose", "Unspecified"),
-            ("truncated", "0"),
-            ("difficult", "0"),
+            ("truncated", "1" if "truncated" in on else "0"),
+            ("difficult", "1" if "difficult" in on else "0"),
+            *((("occluded", "1"),) if "occluded" in on else ()),
         ):
             ElementTree.SubElement(item, tag).text = text
         corners = ElementTree.SubElement(item, "bndbox")

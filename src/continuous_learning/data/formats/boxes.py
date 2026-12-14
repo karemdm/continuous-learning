@@ -30,6 +30,7 @@ from pathlib import PurePosixPath
 from typing import Protocol
 from xml.etree import ElementTree
 
+from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.project_models import ProjectClass
 
 COCO = "coco"
@@ -48,6 +49,7 @@ YOLO_YAML = "data.yaml"
 PIXEL_DIGITS = 6  # a pixel coordinate keeps 1e-6 px, so dividing by the size comes back to 1e-6 of the image
 RELATIVE_DIGITS = 8  # a YOLO value: the centre of a box with 1e-6 sides is exact to 5e-7
 CVAT_VERSION = "1.1"
+CVAT_ATTRIBUTES: tuple[str, ...] = ("truncated", "difficult")  # the flags CVAT keeps as attributes
 
 Box = tuple[int, tuple[float, float, float, float]]
 
@@ -72,6 +74,7 @@ class BoxImage:
             (from 0) and ``bbox`` relative ``x, y, width, height``.
         labeled: True when the image has a label (a box, ``complete`` or ``absent``).
         complete: True when every object of the image is drawn.
+        flags: the flags that are on for each box, in the order of ``boxes`` (empty: none has any).
     """
 
     name: str
@@ -80,6 +83,18 @@ class BoxImage:
     boxes: Sequence[Box] = field(default_factory=tuple)
     labeled: bool = False
     complete: bool = False
+    flags: Sequence[frozenset[str]] = field(default_factory=tuple)
+
+    def flags_at(self, index: int) -> frozenset[str]:
+        """Give the flags of one box.
+
+        Args:
+            index: the position of the box in ``boxes``.
+
+        Returns:
+            The flags that are on (``occluded``, ``truncated``, ``difficult``); none when the image has none.
+        """
+        return self.flags[index] if index < len(self.flags) else frozenset()
 
 
 def pixels(value: float) -> float:
@@ -118,29 +133,31 @@ def coco_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
 
     Returns:
         The JSON text (UTF-8, indented). Every image is listed; an annotation is ``iscrowd: 0`` with its
-        ``area``.
+        ``area`` and, for a box with flags, ``attributes`` (``{"occluded": true, ...}``).
     """
     listed: list[dict[str, object]] = []
     annotations: list[dict[str, object]] = []
     for position, image in enumerate(images, 1):
         listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
-        for class_number, (x, y, width, height) in image.boxes:
+        for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
             box = [
                 pixels(x * image.width),
                 pixels(y * image.height),
                 pixels(width * image.width),
                 pixels(height * image.height),
             ]
-            annotations.append(
-                {
-                    "id": len(annotations) + 1,
-                    "image_id": position,
-                    "category_id": class_number + 1,
-                    "bbox": box,
-                    "area": pixels(box[2] * box[3]),
-                    "iscrowd": 0,
-                }
-            )
+            annotation: dict[str, object] = {
+                "id": len(annotations) + 1,
+                "image_id": position,
+                "category_id": class_number + 1,
+                "bbox": box,
+                "area": pixels(box[2] * box[3]),
+                "iscrowd": 0,
+            }
+            on = image.flags_at(index)
+            if on:
+                annotation["attributes"] = {name: True for name in FLAGS if name in on}
+            annotations.append(annotation)
     data = {
         "info": {"description": project},
         "images": listed,
@@ -269,9 +286,31 @@ def cvat_document(
         ElementTree.SubElement(label, "name").text = item.name
         ElementTree.SubElement(label, "color").text = item.color
         ElementTree.SubElement(label, "type").text = label_type
-        ElementTree.SubElement(label, "attributes")
+        declared = ElementTree.SubElement(label, "attributes")
+        for name in CVAT_ATTRIBUTES:  # the flags CVAT keeps as attributes, so it reads them back
+            attribute = ElementTree.SubElement(declared, "attribute")
+            for tag, text in (
+                ("name", name),
+                ("mutable", "False"),
+                ("input_type", "checkbox"),
+                ("default_value", "false"),
+                ("values", "false"),
+            ):
+                ElementTree.SubElement(attribute, tag).text = text
     ElementTree.SubElement(meta, "dumped").text = stamp
     return root
+
+
+def cvat_attributes(shape: ElementTree.Element, on: frozenset[str]) -> None:
+    """Write the flags of a CVAT shape that CVAT keeps as attributes (``occluded`` is on the shape itself).
+
+    Args:
+        shape: the ``<box>`` or ``<polygon>``.
+        on: the flags that are on.
+    """
+    for name in CVAT_ATTRIBUTES:
+        if name in on:
+            ElementTree.SubElement(shape, "attribute", {"name": name}).text = "true"
 
 
 def cvat_xml(root: ElementTree.Element) -> str:
@@ -298,7 +337,8 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
 
     Returns:
         The XML text (UTF-8 declaration, indented). Every image is an ``<image>``; its boxes are ``<box>``
-        with ``label``, the corners in pixels, ``occluded`` 0 and ``source`` ``manual``.
+        with ``label``, the corners in pixels, ``occluded`` (1 when flagged), ``source`` ``manual`` and an
+        ``<attribute>`` for each of ``truncated`` and ``difficult`` that is on.
     """
     root = cvat_document(images, classes, project, stamp, "rectangle")
     for position, image in enumerate(images):
@@ -307,15 +347,16 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
             "image",
             {"id": str(position), "name": image.name, "width": str(image.width), "height": str(image.height)},
         )
-        for class_number, (x, y, width, height) in image.boxes:
+        for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
             left, top = x * image.width, y * image.height
-            ElementTree.SubElement(
+            on = image.flags_at(index)
+            box = ElementTree.SubElement(
                 element,
                 "box",
                 {
                     "label": classes[class_number].name,
                     "source": "manual",
-                    "occluded": "0",
+                    "occluded": "1" if "occluded" in on else "0",
                     "xtl": number(left, PIXEL_DIGITS),
                     "ytl": number(top, PIXEL_DIGITS),
                     "xbr": number(left + width * image.width, PIXEL_DIGITS),
@@ -323,6 +364,7 @@ def cvat_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], proje
                     "z_order": "0",
                 },
             )
+            cvat_attributes(box, on)
     return cvat_xml(root)
 
 

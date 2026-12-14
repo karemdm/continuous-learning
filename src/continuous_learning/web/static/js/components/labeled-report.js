@@ -11,11 +11,10 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { withQueryKey } from "../shell/routes.js";
-import { ignoredMarks } from "./boxes/boxes-dialog-parts.js";
+import { flagMarks } from "./boxes/boxes-dialog-parts.js";
 
 const BOX_REASON = {
   box_shape: "ui.boximport.report.reason.box_shape",
-  box_crowd: "ui.boximport.report.reason.box_crowd",
   box_invalid: "ui.boximport.report.reason.box_invalid",
   box_unreadable: "ui.boximport.report.reason.box_unreadable",
   box_category_unknown: "ui.boximport.report.reason.box_category_unknown",
@@ -201,8 +200,8 @@ export function labelDetails(labels) {
     nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.empty_classes", { count: labels.classes_empty.length, names: labels.classes_empty.join(", ") }) }));
   }
   const boxes = Boolean(labels.format);
-  if (ignoredMarks(labels.ignored) !== "") {
-    nodes.push(el("p", { class: "report-note", text: t("ui.boximport.report.ignored", { marks: ignoredMarks(labels.ignored) }) }));
+  if (flagMarks(labels.flags) !== "") {
+    nodes.push(el("p", { class: "report-note", text: t("ui.boximport.report.flagged", { marks: flagMarks(labels.flags) }) }));
   }
   const total = labels.conflicts.length + labels.conflicts_omitted;
   if (total > 0) {
