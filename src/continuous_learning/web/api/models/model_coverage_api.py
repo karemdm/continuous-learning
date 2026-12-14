@@ -1,0 +1,58 @@
+"""The coverage of the Likely level of a version: how many answers are Likely and how many are right."""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query
+
+from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.detection.finetune_data import open_entries
+from continuous_learning.ml.measure.coverage_read import version_coverage
+from continuous_learning.projects.project_models import ANOMALY, require_type
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+
+router = APIRouter(prefix="/api")
+
+
+@router.get(TYPE_PATH + "/models/{number}/coverage")
+def model_coverage(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    images: ImagesDep,
+    labels: LabelsDep,
+    target: Annotated[float | None, Query(gt=0, le=1)] = None,
+) -> dict[str, Any]:
+    """Draw the coverage of the Likely level of a version from what it kept (no model runs, nothing written).
+
+    Args:
+        project_id: the project.
+        annotation_type: ``classification`` or ``anomaly``.
+        number: the version.
+        images: the image store.
+        labels: the label store.
+        target: the share of right answers wanted, in (0, 1] (0.95: "I want 95% right"), or none.
+
+    Returns:
+        ``ml/measure/coverage_read.version_coverage``: ``status`` (``measured``, ``not_enough_data`` without a
+        curve, or ``none``), the ``curve`` (per candidate level: ``level``, ``n``, ``coverage``, the
+        ``accuracy`` with its interval when ``enough``), the ``current`` level and, with ``target``, the
+        lowest level that surely reaches it (``reachable`` false when none does); 404 ``model_not_found``;
+        409 ``coverage_not_available``.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    project_dir = images.projects.path_of(project_id)
+    found = load_groups(project_dir)
+    near = {} if found is None else found.by_image
+    entries = open_entries(labels, project_id, annotation_type)
+    parts: dict[str, str] = {}
+    normal = ""
+    if annotation_type == ANOMALY:
+        normal = normal_class(project, annotation_type)
+        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
+        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
+        parts = part_groups(ids, folders, near, parts_were_used(project_dir, annotation_type, [number]))
+    return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)

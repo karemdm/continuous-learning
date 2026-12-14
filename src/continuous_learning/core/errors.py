@@ -361,6 +361,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "models_not_comparable",
         "errors_not_available",
         "groups_not_available",
+        "coverage_not_available",
         "run_not_found",
         "example_not_found",
         "example_consent_required",
