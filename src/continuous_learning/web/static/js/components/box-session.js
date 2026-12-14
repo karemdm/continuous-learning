@@ -137,7 +137,7 @@ function read(s, out) {
 function record(s, imageId, state) {
   let found = s.images.get(imageId);
   if (!found) {
-    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null };
+    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null, held: false };
     s.images.set(imageId, found);
   }
   return found;
@@ -227,6 +227,9 @@ async function write(s, imageId) {
   if (item.writing) {
     await item.writing;
   }
+  if (item.held) {
+    return;  // a copy that waits for the person is never written (see `stage`)
+  }
   if (sameState(item.current, item.saved)) {
     s.onSave("saved");
     return;
@@ -260,6 +263,7 @@ function schedule(s, imageId) {
 function move(s, imageId, next, keepFuture = false) {
   const item = s.images.get(imageId);
   item.current = { ...rounded(next), rev: item.current.rev };
+  item.held = false;
   for (const box of next.boxes) {
     item.seen.add(box.id);
   }
@@ -302,6 +306,67 @@ function change(s, imageId, next) {
 }
 
 /**
+ * Put a state on screen and in the history as one step, without saving it: the objects copied from the previous
+ * image wait until the person edits them or keeps them (`keep`); one Undo (`discard`) takes the whole copy back.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image (already loaded).
+ * @param {Object} next - the new boxes and marks.
+ * @returns {boolean} true when the state was staged (false when it equals the one on screen).
+ */
+function stage(s, imageId, next) {
+  const item = s.images.get(imageId);
+  if (!item || sameState(item.current, next)) {
+    return false;
+  }
+  item.past.push(item.current);
+  if (item.past.length > HISTORY_MAX) {
+    item.past.shift();
+  }
+  item.current = { ...rounded(next), rev: item.current.rev };
+  for (const box of next.boxes) {
+    item.seen.add(box.id);
+  }
+  item.future = [];
+  item.held = true;
+  return true;
+}
+
+/**
+ * Let a staged state be saved (the person confirmed it).
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {boolean} true when a staged state was waiting.
+ */
+function keep(s, imageId) {
+  const item = s.images.get(imageId);
+  if (!item?.held) {
+    return false;
+  }
+  item.held = false;
+  schedule(s, imageId);
+  return true;
+}
+
+/**
+ * Take back a staged state: the image goes back to what it was before, and nothing was written.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Object|null} the state now, or null when nothing was staged.
+ */
+function discard(s, imageId) {
+  const item = s.images.get(imageId);
+  if (!item?.held) {
+    return null;
+  }
+  item.current = item.past.pop();
+  item.held = false;
+  if (!sameState(item.current, item.saved)) {
+    schedule(s, imageId);  // a change made before the copy may still wait for its write
+  }
+  return item.current;
+}
+
+/**
  * Start the history of an image again from a state the server has.
  * @param {Object} item - the record of the image.
  * @param {Object} state - the state.
@@ -309,6 +374,7 @@ function change(s, imageId, next) {
 function restart(item, state) {
   item.saved = state;
   item.current = state;
+  item.held = false;
   item.past = [];
   item.future = [];
   for (const box of state.boxes) {
@@ -400,7 +466,8 @@ async function flush(s) {
  * @param {Function} [options.maskPng] - gives the PNG (base64) a save sends for a mask, `(imageId, mask, before)`,
  *   or null when its stored pixels stay (the brush, issue #226).
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
- * @returns {Object} the session: `load`, `state`, `seen`, `change`, `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
+ * @returns {Object} the session: `load`, `state`, `seen`, `change`, `stage`, `keep`, `discard`, `isStaged`
+ *   (a staged state is on screen and in the history but never written until `keep` or a `change`), `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
  *   `keepMine`, `keepTheirs`, `flush`, `settle` (saves one image now and resolves when the server has it) and
  *   `pending`.
  */
@@ -412,6 +479,10 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     state: (imageId) => s.images.get(imageId)?.current ?? null,
     seen: (imageId) => s.images.get(imageId)?.seen ?? new Set(),
     change: (imageId, next) => change(s, imageId, next),
+    stage: (imageId, next) => stage(s, imageId, next),
+    keep: (imageId) => keep(s, imageId),
+    discard: (imageId) => discard(s, imageId),
+    isStaged: (imageId) => s.images.get(imageId)?.held === true,
     adopt: (imageId, out) => adopt(s, imageId, out),
     undo: (imageId) => undo(s, imageId),
     redo: (imageId) => redo(s, imageId),
@@ -420,7 +491,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
     keepTheirs: (imageId, theirs) => restart(s.images.get(imageId), theirs),
     flush: () => flush(s),
-    settle: (imageId) => (s.images.has(imageId) ? write(s, imageId) : Promise.resolve()),
+    settle: (imageId) => (s.images.has(imageId) ? (keep(s, imageId), write(s, imageId)) : Promise.resolve()),
     pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),
   };
 }

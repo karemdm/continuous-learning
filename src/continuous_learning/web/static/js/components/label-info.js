@@ -89,6 +89,9 @@ function paint(s) {
   } else {
     row(s, "ui.label.info.class", facts.item ? personChip(facts.item, { source: facts.source, via: facts.via }) : t("ui.label.queue.unlabeled"));
   }
+  if (facts.copied) {
+    row(s, "ui.boxes.copy.info_term", facts.copied);
+  }
   if (facts.how) {
     row(s, "ui.label.info.how", facts.how);
   }
@@ -216,6 +219,7 @@ function paintSuggestion(s, suggestion) {
  *   screen. `boxes` (the number of boxes, as text) replaces the class row on a screen of boxes.
  *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.
  *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
+ *   `copied` is the sentence that says boxes were copied onto the image from the previous one (and are not saved yet).
  *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
  *   `rejected` is the classes a person rejected on the image (see `paintRejected`).
  *   `image` is the image on screen (its `id`, `tags`, `flag` and `checked_at`), for the flag and tag sections and

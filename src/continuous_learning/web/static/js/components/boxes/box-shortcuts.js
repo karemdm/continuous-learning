@@ -10,6 +10,7 @@ import { enterAction } from "../box-keys.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
 import { answerSuggestion, deleteSelection } from "./box-answers.js";
+import { copyKey } from "./box-copy.js";
 import { toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { chooseClass, cycleFill, nextType, setTool, visible } from "./box-nav.js";
 import { announce } from "./box-paint.js";
@@ -306,6 +307,7 @@ export function registerKeys(s) {
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
       { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
       { match: (event) => event.code === "KeyC" && !event.shiftKey && isChecking(s), label: "C", description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
+      ...(s.shaped ? [] : [copyKey(s)]),
       flagKey(s),
       { codes: ["KeyO"], label: "O", description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
       { match: (event) => event.code === "KeyN" && event.shiftKey && s.reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },

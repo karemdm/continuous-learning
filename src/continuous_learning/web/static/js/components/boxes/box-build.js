@@ -43,6 +43,7 @@ import { createShapeList } from "../shape-list.js";
 import { createBoxEditor } from "./box-editor.js";
 import { createBoxReview } from "./box-review.js";
 import { acceptAll, deleteSelection, forgetRejected, useRegionSuggestion } from "./box-answers.js";
+import { buildCopyButton } from "./box-copy.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, levelsChanged, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
@@ -318,6 +319,7 @@ export function buildPanels(s) {
 export function buildBar(s) {
   s.redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
   s.q("#label-undo").after(s.redo);
+  s.redo.after(buildCopyButton(s));  // "Copy previous" (`box-copy.js`)
   s.fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
   s.q("#label-fit").after(s.fillButton);
   s.fillButton.after(s.errorLayer.button);

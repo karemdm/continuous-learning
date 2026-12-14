@@ -936,6 +936,16 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px and
   the word "Complete" on a phone, where Delete box leaves the bar for the Shapes row). Toasts of this screen stay
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
+  **Copy previous** (issue #1325, boxes; key `Shift + D`, listed in `?`) sits after Redo: an image of a fixed camera has its
+  objects nearly where the previous one had them, so the button places the boxes of the nearest earlier image of the
+  list that has some on this one, as the person's own (`source` human, never a model's), the first one selected, and
+  the Info tab says `Copied: 2 boxes from img1.jpg. Not saved yet.` The copy is staged, not saved: a line under the
+  image says so with **Keep copy**, and nothing is written until the person edits a box, marks the image (Mark complete,
+  Not here) or presses Keep copy; one **Undo** (`Ctrl+Z`, also after the copy was kept) takes the whole copy back, and
+  opening another image drops a copy nobody kept. The button is never offered on an image kept to measure (copying would
+  take it out of the measure), is off (focusable, a click and its tooltip say why) when no earlier image of the list has
+  boxes or when this image already has some, and is 44 px with an icon only on a phone, in the row of Undo and Redo.
+  The shortcut never fires in a text field. Polygons and masks come next.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
