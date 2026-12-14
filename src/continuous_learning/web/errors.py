@@ -71,6 +71,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "export_output_format": HTTPStatus.UNPROCESSABLE_ENTITY,
     "split_shares": HTTPStatus.UNPROCESSABLE_ENTITY,
     "training_set_format": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "version_data_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
     "method_not_allowed": HTTPStatus.METHOD_NOT_ALLOWED,
     "project_busy": HTTPStatus.CONFLICT,
     "cache_busy": HTTPStatus.CONFLICT,

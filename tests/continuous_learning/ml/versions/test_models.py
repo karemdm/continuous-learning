@@ -7,10 +7,12 @@ import pytest
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.media.exclusions import Exclusions
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import record_role_change
 from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
     card_path,
+    check_ids,
     drop_unfinished,
     has_version,
     holder,
@@ -19,6 +21,7 @@ from continuous_learning.ml.versions.models import (
     next_number,
     numbers,
     read_card,
+    read_check,
     read_support,
     reserve_number,
     retire_number,
@@ -90,6 +93,26 @@ def test_the_images_a_version_learned_from_are_kept_next_to_its_card(tmp_path):
     assert read_support(tmp_path, 9) is None
     (version_dir(tmp_path, 1) / "support.json").write_text("{not json", encoding="utf-8")
     assert read_support(tmp_path, 1) is None
+
+
+def test_the_images_kept_to_measure_are_kept_next_to_the_card_to_export_its_data(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16], ["d" * 16, "c" * 16])
+    write_card(tmp_path, 2, {"type": "classification"}, ["a" * 16])
+    assert read_check(tmp_path, 1) == ["c" * 16, "d" * 16]
+    assert read_check(tmp_path, 2) is None  # made before the list was kept
+    (version_dir(tmp_path, 1) / "check.json").write_text("[]", encoding="utf-8")
+    assert read_check(tmp_path, 1) is None
+
+
+def test_the_check_images_are_the_entries_kept_to_measure():
+    entries = {
+        "b" * 16: LabelEntry("b" * 16, 0, None, None, reference="c001"),
+        "a" * 16: LabelEntry("a" * 16, 1, "c001", "human"),
+        "c" * 16: None,
+        "d" * 16: LabelEntry("d" * 16, 0, None, None, reference="c002"),
+        "e" * 16: LabelEntry("e" * 16, 1, "c002", "human", reference="c002", seen=True),
+    }
+    assert check_ids(entries) == ["b" * 16, "d" * 16]
 
 
 def test_a_version_card_is_read_only_for_its_type(tmp_path):

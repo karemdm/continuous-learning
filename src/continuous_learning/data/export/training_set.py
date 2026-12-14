@@ -80,11 +80,14 @@ class TrainingPlan:
         export: the images to copy, each with its class and a target under the folder of its part.
         split: the split options (shares, seed, stratification, grouping, images kept to measure).
         parts: the image ids of each part.
+        source: for the data of a version, what the manifest says instead of the split options (the version,
+            and where its check images come from); None for a split.
     """
 
     export: ExportPlan
     split: SplitOptions
     parts: dict[str, tuple[str, ...]]
+    source: JsonObject | None = None
 
     @property
     def project(self) -> Project:
@@ -134,15 +137,44 @@ def plan_training_set(
         raise TypeNotAvailable(annotation_type, ", ".join(TRAINING_TYPES))
     export_options = training_options(annotation_type, export_format, output, options.measure)
     found = collect_images(labels, project_id, annotation_type)
-    split = split_images(found, options)
+    return plan_parts(images, labels, project, export_options, found, split_images(found, options), options)
+
+
+def plan_parts(
+    images: Images,
+    labels: Labels,
+    project: Project,
+    export_options: ExportOptions,
+    found: list[SplitImage],
+    split: Split,
+    options: SplitOptions,
+    source: JsonObject | None = None,
+) -> TrainingPlan:
+    """Decide where each image of the parts goes, once the parts are known.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project: the project.
+        export_options: the type and the format (``training_options``).
+        found: the images that can go in, with their classes (``collect_images``).
+        split: the image ids of each part (a split, or the images of a version).
+        options: the split options.
+        source: for the data of a version, what the manifest says instead of the split options.
+
+    Returns:
+        The plan.
+
+    Raises:
+        NothingToExport: if every part is empty.
+    """
     if not any(split.parts.values()):
         raise NothingToExport
     if export_options.format:
         items = object_items(images, labels, project, export_options, split)
     else:
-        items = class_items(images, project, annotation_type, found, split)
-    export = ExportPlan(project, export_options, items)
-    return TrainingPlan(export, options, split.parts)
+        items = class_items(images, project, export_options.annotation_type, found, split)
+    return TrainingPlan(ExportPlan(project, export_options, items), options, split.parts, source)
 
 
 def training_options(annotation_type: str, export_format: str, output: str, measure: bool) -> ExportOptions:
@@ -316,7 +348,9 @@ def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) ->
             write_box_parts(plan.export, copied, written)
         files = [path.relative_to(folder).as_posix() for path in written.files]
         written.files.append(folder / MANIFEST_FILE)
-        manifest = build_training_manifest(plan.project, plan.export.options, plan.split, copied, files)
+        manifest = build_training_manifest(
+            plan.project, plan.export.options, plan.split, copied, files, plan.source
+        )
         write_json(folder / MANIFEST_FILE, manifest)
     except BaseException:
         roll_back(written)
@@ -389,17 +423,37 @@ def submit_training_export(
         NothingToExport: if the type has no labelled image.
     """
     plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format, output)
-    run = partial(run_training_export, images, plan, folder)
+    return queue_training_plan(scheduler, images, plan, folder)
+
+
+def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan, folder: Path) -> Job:
+    """Queue the export of a training set that was planned.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        plan: what to export.
+        folder: the export folder, as returned by ``check_export_folder``.
+
+    Returns:
+        The queued ``export_dataset`` job: ``layout`` ``training_set``, the ``type``, and the ``seed`` and
+        ``shares`` of a split or the ``version`` whose data it is; ``format`` and ``output`` when they apply.
+    """
+    options = plan.split
     params: dict[str, str | int] = {
         "folder": str(folder),
         "layout": TRAINING_SET,
-        "type": annotation_type,
-        "seed": options.seed,
-        "shares": "/".join(str(share) for share in options.shares),
+        "type": plan.export.options.annotation_type,
         "images": len(plan.export.items),
     }
+    if plan.source is None:
+        params["seed"] = options.seed
+        params["shares"] = "/".join(str(share) for share in options.shares)
+    else:
+        params["version"] = int(plan.source["version"])
     if plan.export.options.format:
         params["format"] = plan.export.options.format
     if plan.export.options.format == shape_formats.MASKS:
         params["output"] = plan.export.options.output
-    return scheduler.submit(EXPORT_DATASET, run, project_id, params)
+    run = partial(run_training_export, images, plan, folder)
+    return scheduler.submit(EXPORT_DATASET, run, plan.project.id, params)

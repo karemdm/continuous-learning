@@ -548,3 +548,22 @@
 .mask-legend-missed .mask-swatch { background: var(--hatch-missed), var(--surface-2); }
 .mask-legend-wrong .mask-swatch { background: color-mix(in srgb, var(--suggest-on-canvas) 45%, var(--surface-2)); }
 .field-inline { display: flex; align-items: center; gap: var(--space-2); }
+
+/* ---------- the training set dialog (Data > Export) and the data of a version ---------- */
+.trainset-section { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.trainset-shares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.trainset-share .input { inline-size: 100%; }
+.trainset-seed { max-inline-size: 16rem; }
+.trainset-preview { display: grid; gap: var(--space-2); min-block-size: 3rem; }
+.trainset-preview[aria-busy="true"] { opacity: 0.6; }
+.trainset-table th[scope="row"] { font-weight: var(--weight-regular); overflow-wrap: break-word; }
+.trainset-table .trainset-total > * { font-weight: var(--weight-strong); }
+.trainset-few { color: var(--warn); font-weight: var(--weight-strong); white-space: nowrap; }
+.trainset-few .icon { display: inline-block; inline-size: var(--icon-sm); block-size: var(--icon-sm); margin-inline-end: var(--space-1); vertical-align: -2px; }
+.trainset-warning { padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: var(--radius-sm); background: var(--warn-soft); }
+.trainset-warning p, .trainset-warning ul { margin: 0; }
+.trainset-warning ul { padding-inline-start: var(--space-5); }
+.version-data-link { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 44px; }
+@media (max-width: 479px) { .trainset-shares { gap: var(--space-2); } }
+.trainset summary { padding-block: 12px; line-height: 20px; }  /* a 44 px target that keeps the disclosure marker */
+@media (pointer: coarse) { .trainset .input, .trainset-folder-field .input { min-block-size: 44px; } }

@@ -175,6 +175,13 @@ class TrainingSetFormat(AppError):
         super().__init__("training_set_format", {"format": export_format, "type": annotation_type})
 
 
+class VersionDataMissing(AppError):
+    """A version made before the ids of the images it learned from were kept: its data cannot be exported."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("version_data_missing", {"model": model})
+
+
 class TagNameEmpty(AppError):
     """A tag with nothing in it but spaces."""
 

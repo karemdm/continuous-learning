@@ -324,6 +324,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "export_output_format",
         "split_shares",
         "training_set_format",
+        "version_data_missing",
         "job_not_found",
         "job_finished",
         "task_not_found",

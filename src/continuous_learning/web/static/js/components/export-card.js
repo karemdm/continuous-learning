@@ -16,8 +16,8 @@ import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
 const EXPORT_KIND = "export_dataset";
-const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes" };
-const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes" };
+const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes", training_set: "ui.export.card.format.training_set" };
+const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes", training_set: "ui.export.layout.training_set" };
 
 /**
  * Find the export of a project that should be on screen: one still running, else the newest that ended.
@@ -105,11 +105,15 @@ function figure(value, label) {
 
 /**
  * Build the figures of a finished export: the images, then the labeled and unlabeled images (a type of classes) or
- * the boxes or shapes with the labeled and unlabeled images, then the masks.
+ * the boxes or shapes with the labeled and unlabeled images, then the masks; for a training set, the images of each
+ * part.
  * @param {Object} counts - the `counts` of the job result.
  * @returns {HTMLElement[]} the list items.
  */
 function figuresOf(counts) {
+  if (counts.train !== undefined) {  // a training set: the images of each part
+    return [figure(counts.images ?? 0, t("ui.export.card.images", { count: counts.images ?? 0 })), ...["train", "val", "test"].map((part) => figure(counts[part] ?? 0, t(`ui.trainset.part.${part}`)))];
+  }
   const labeled = counts.labeled ?? 0;
   const unlabeled = counts.unlabeled ?? 0;
   const items = [figure(counts.images ?? 0, t("ui.export.card.images", { count: counts.images ?? 0 }))];
@@ -162,7 +166,7 @@ function endedHead(s, ended, more) {
     ? t("ui.export.card.failed")
     : cancelled
       ? t("ui.export.card.cancelled")
-      : t("ui.export.card.sum.done", { format: t(FORMAT_TEXT[layout] ?? FORMAT_TEXT.folders), parts: countsLine(result.counts ?? {}) });
+      : t("ui.export.card.sum.done", { format: formatName(layout, ended.params), parts: countsLine(result.counts ?? {}) });
   const hide = el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => s.onDismiss(ended.id) }, icon("close"), el("span", { class: "report-dismiss-text", text: t("ui.export.card.dismiss") }));
   const copy = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.export.card.copy"), onclick: () => copyFolder(folder) });
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(!more.hidden), "aria-controls": "export-more" }, el("span", { text: t("ui.data.report.details") }));
@@ -179,6 +183,17 @@ function endedHead(s, ended, more) {
     ),
     el("div", { class: "report-actions" }, plain ? copy : null, plain ? toggle : null, hide),
   );
+}
+
+/**
+ * Name the format of an export: a training set also says its format of objects (COCO, YOLO or mask PNG).
+ * @param {string} layout - the layout written.
+ * @param {Object} params - the parameters of the job.
+ * @returns {string} the name.
+ */
+function formatName(layout, params) {
+  const name = t(FORMAT_TEXT[layout] ?? FORMAT_TEXT.folders);
+  return layout === "training_set" && FORMAT_TEXT[params?.format] ? `${name} (${t(FORMAT_TEXT[params.format])})` : name;
 }
 
 /**

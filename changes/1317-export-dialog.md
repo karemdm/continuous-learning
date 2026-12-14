@@ -1,0 +1,2 @@
+- Data > Export: a "Training set" dialog with the shares, the seed, stratification, grouping and the images kept to measure, a live preview of images per part and per class that warns when a class has fewer than 3 images in a part, and the format of the type; the export runs in the queue.
+- Models > Versions: "Export the data of this version" writes the images a version learned from in train and the images it was measured on in test; new versions keep the ids of their check images for it.

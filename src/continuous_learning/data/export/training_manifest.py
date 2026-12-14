@@ -4,7 +4,9 @@ It is plain JSON that says how the set was made and lets anyone check that a cop
 
     format_version, kind ("training_set"), project (id, name), type (the annotation type), layout
     ("folders", "coco", "yolo" or "masks"), format (objects only), output (masks: "semantic" or "instance"),
-    split (seed, shares, stratify, group, measure),
+    split (seed, shares, stratify, group, measure; for the data of a version: version, teaching, check,
+           check_from ("version": the images it was measured on, or "now": the images kept to measure now,
+           for a version made before they were kept) and missing),
     classes   [{id, name, images: {train, val, test}, folder | boxes | shapes}] in the order of the classes of
               the type (for boxes, the YOLO class number is the position, the COCO category id the position
               + 1; in a semantic mask the value of a class is its position + 1, 0 being the background),
@@ -68,6 +70,7 @@ def build_training_manifest(
     options: SplitOptions,
     copied: Sequence[ExportItem],
     files: Sequence[str],
+    source: JsonObject | None = None,
 ) -> JsonObject:
     """Build the ``manifest.json`` of a training set.
 
@@ -78,6 +81,8 @@ def build_training_manifest(
         options: the split options.
         copied: the items that were copied (an image that could not be copied is not counted).
         files: every file written so far, from the export folder, with ``/``.
+        source: for the data of a version, the ``split`` of the manifest (the version and where its check
+            images come from) instead of the split options.
 
     Returns:
         The JSON object (see the module).
@@ -93,7 +98,9 @@ def build_training_manifest(
         "layout": export_format or LAYOUT,
         **({"format": export_format} if export_format else {}),
         **({"output": export.output} if annotation_type in SHAPE_TYPES else {}),
-        "split": {
+        "split": dict(source)
+        if source is not None
+        else {
             "seed": options.seed,
             "shares": dict(zip(PARTS, options.shares, strict=True)),
             "stratify": options.stratify,

@@ -412,6 +412,23 @@ the import report. Importing the folder again gives the same boxes.
 of the chosen output; changing the output moves to its first format when the current one does not write it. The
 choice is remembered for the next export.
 
+**Training set** (the last item of the **Export** menu, for every type: *Training set (train, validation, test)*) opens
+**Export a training set**, for people who train elsewhere. Top to bottom: **Split**, three fields of whole percents
+(*Train*, *Validation*, *Test*, 70, 15 and 15 by default; a total other than 100, or no share for Train, is said under
+the fields and the preview waits), the checkbox **Include the images kept to measure** (off; they go to Test only), and
+folded under *How the images are split* the **Seed** (filled with the seed of the project by the first preview), **Spread
+each class over the parts** and **Keep near-copies and import batches together** (both on). **Preview** is read again
+from the server a moment after each change (`POST .../export/split-preview`): a line with the images in the set and a
+table, one row per class (and *No object* when some image has none), one column per part with its share, and the
+images of each part at the bottom; a cell with fewer than 3 images in a part that has a share shows the warning icon,
+and a warning box under the table lists those classes, one line per class with its parts (past 4 classes the rest is
+folded). Then **Format**: COCO or YOLO for boxes (a segmented control), the output of the mask PNG for polygons and
+masks (*Class of each pixel* or *Separate objects*), one line for classes and anomaly (class folders, MVTec AD for
+anomaly); the choice is remembered. Then the destination folder, the same field and refusals as the other exports, and
+*What is written* (the parts, `manifest.json` and that nothing is overwritten). **Start exporting** queues the job
+and closes the dialog; the export card of Data follows it and ends with "Training set (YOLO) exported: 20 images."
+and, under Details, the images and those of Train, Validation and Test.
+
 **Grid**: boxes of a fixed square shape (`aspect-ratio`), `object-fit: contain`, `alt` = file name, the name appears on
 hover and focus, the thumbnail size is a small segmented control **S | M | L** (kept in the browser; 2 to 3 per row on phones, about 8 on a
 1440 px screen at M, more on wider ones). Pages of 120 images load as the end comes near (`IntersectionObserver`) with a
@@ -1300,6 +1317,11 @@ the parameters used, with the value used next to the one asked when the training
   a folder, new or empty and outside the workspace. A folder the
   server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
   says which package is missing and points to the install guide (README); the screen never gives a command to run.
+- **Export the data of this version** (a link under the facts of a version that kept the list of the images it learned
+  from; a version made before that list was kept has no link) opens **Export the data of m2**: three short lines say
+  that Train gets the images it learned from, Test the images it was measured on (Validation stays empty) and that the
+  images go with the labels they have now, then the format and the folder as in the training set dialog. The job runs
+  in the queue; a message says when it starts and, when it is done, the folder and the images of train and test.
 - **Compare with...** fills the comparison below; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).
 
 **Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group

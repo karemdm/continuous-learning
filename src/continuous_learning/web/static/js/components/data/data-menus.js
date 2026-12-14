@@ -10,6 +10,7 @@ import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../../shell/types.js";
 import { cancelExport, followExport } from "../export-card.js";
 import { openExportDialog } from "../export-dialog.js";
+import { openTrainingSetDialog } from "../training-set-dialog.js";
 import { createMenu } from "../menu.js";
 import { labeledEntry, showReport, startImport, startUpload } from "./data-import.js";
 import { DISMISSED_EXPORT_KEY } from "./data-state.js";
@@ -67,18 +68,20 @@ function exportItem(s, label, layout) {
 }
 
 /**
- * Give the items of the Export menu for the annotation type of the project.
+ * Give the items of the Export menu for the annotation type of the project, the training set last.
  * @param {Object} s - the state of the page.
  * @returns {Object[]} the menu items.
  */
 function exportItems(s) {
+  const trainingSet = { label: t("ui.export.menu.training_set"), icon: "download", onSelect: () => openTrainingSetDialog({ project: s.project, onStarted: (job) => startExport(s, job) }) };
   if (!BOX_TYPES.has(s.project.type) && !SHAPE_TYPES.has(s.project.type)) {
-    return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv")];
+    return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv"), trainingSet];
   }
   const items = [exportItem(s, "ui.export.menu.coco", "coco"), exportItem(s, "ui.export.menu.yolo", "yolo"), exportItem(s, "ui.export.menu.cvat", "cvat")];
   if (SHAPE_TYPES.has(s.project.type)) {
     items.push(exportItem(s, "ui.export.menu.masks", "masks"), exportItem(s, "ui.export.menu.mask_classes", "mask_classes"));
   }
+  items.push(trainingSet);
   return items;
 }
 

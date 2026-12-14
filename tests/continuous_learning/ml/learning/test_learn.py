@@ -37,7 +37,7 @@ from continuous_learning.ml.learning.learn import (
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
-from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, version_dir
+from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, read_check, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -150,6 +150,7 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
     assert card["head"]["head"] == result["head"] and card["extractor"]["component"] == "fakenet"
     assert card["approach"] == "memory" and card["artefact"]["files"] == [HEAD_FILE]
     folder = version_dir(stack.images.projects.path_of(stack.pid), 1)
+    assert len(read_check(stack.images.projects.path_of(stack.pid), 1)) == 96  # kept to measure
     with np.load(folder / HEAD_FILE) as kept:  # the head the export fuses with the backbone
         assert kept["support"].shape == (12, DIM) and str(kept["head"]) == result["head"]
         assert list(kept["classes"]) == sorted(stack.class_ids)

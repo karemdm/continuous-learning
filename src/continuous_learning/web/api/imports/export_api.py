@@ -3,7 +3,8 @@
 The export routes check the folder (new or empty, outside the workspace) and the selection, then queue an
 ``export_dataset`` job and answer 202; the interface polls ``/api/jobs/{id}`` and can cancel it. The preview
 of a split (train, validation and test) reads the labels and writes nothing; the training set export writes
-the parts to the folder chosen on this computer, and nothing is sent anywhere.
+the parts to the folder chosen on this computer, and nothing is sent anywhere. The data of a version (the
+images it learned from and the images it was measured on) is exported the same way.
 """
 
 from typing import Literal
@@ -19,6 +20,7 @@ from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
 from continuous_learning.data.export.split_preview import preview_split
 from continuous_learning.data.export.training_set import submit_training_export
+from continuous_learning.data.export.version_set import submit_version_export
 from continuous_learning.data.importing.reference_split import default_seed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.project_models import default_type
@@ -30,7 +32,7 @@ from continuous_learning.web.api.deps import (
     TagsDep,
     TasksDep,
 )
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -208,6 +210,64 @@ def export_training_set(
             folder,
             annotation_type,
             options,
+            body.format or "",
+            body.output,
+        )
+    )
+
+
+class VersionDataBody(Strict):
+    """Body of ``POST /api/projects/{id}/types/{type}/models/{number}/export-data``."""
+
+    folder: str = Field(min_length=1)
+    confirmed: bool = False
+    format: Literal["coco", "yolo", "masks"] | None = None
+    output: Literal["semantic", "instance"] = "semantic"
+
+
+@router.post(TYPE_PATH + "/models/{number}/export-data", status_code=status.HTTP_202_ACCEPTED)
+def export_version_data(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    body: VersionDataBody,
+    projects: ProjectsDep,
+    images: ImagesDep,
+    labels: LabelsDep,
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Queue the export of the data of a version: what it learned from in ``train``, its checks in ``test``.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type of the version.
+        number: the version.
+        body: ``folder`` (new or empty, outside the workspace), ``confirmed`` (True after the warning about
+            a system folder or the root of a drive), and ``format`` and ``output`` as a training set has them.
+        projects: the project store.
+        images: the image store.
+        labels: the label store.
+        scheduler: the job queue.
+
+    Returns:
+        The queued ``export_dataset`` job (202, ``layout`` ``training_set`` with the ``version``); the
+        ``split`` of its manifest has the version, ``teaching``, ``check``, ``check_from`` and ``missing``.
+        422 ``version_data_missing``, ``nothing_to_export``, ``training_set_format``, ``type_not_available``,
+        ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
+        ``project_not_found``, ``type_not_found`` or ``model_not_found``.
+    """
+    projects.get(project_id)
+    ensure_confirmed(body.folder, body.confirmed)
+    folder = check_export_folder(body.folder, projects.workspace.root)
+    return job_out(
+        submit_version_export(
+            scheduler,
+            images,
+            labels,
+            project_id,
+            folder,
+            annotation_type,
+            number,
             body.format or "",
             body.output,
         )
