@@ -727,7 +727,7 @@ def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
 
 def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
     css = read_label_css()
-    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* a bottom bar under 1000 px")]
+    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* under 768: one column")]
     assert "(min-width: 768px) and (max-width: 1099px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
@@ -8267,7 +8267,7 @@ def test_the_copy_is_the_persons_never_a_models_and_its_shortcut_is_listed():
 
 def test_the_bar_button_has_a_touch_target_and_sits_with_undo_and_redo_on_a_phone():
     responsive = read_static("css", "label-responsive.css")
-    assert ".label-toolbar > #label-copy" in responsive
+    assert ".label-toolbar > #label-copy" in read_static("css", "label.css")
     assert ".label-note .btn { min-block-size: var(--hit-min); }" in responsive
     build = read_static("js", "components", "boxes", "box-build.js")
     assert "s.redo.after(buildCopyButton(s), buildCopyPick(s));" in build
@@ -8392,8 +8392,7 @@ def test_copy_some_lists_the_objects_with_one_class_filter_and_never_copies_noth
     )  # the dialog stays open until something is ticked
     assert "view.reason === null" in pick  # offered only while the copy itself works
     assert "paintCopyPick(s);" in read_static("js", "components", "boxes", "box-strip.js")
-    responsive = read_static("css", "label-responsive.css")
-    assert ".label-toolbar > #label-copy-pick" in responsive
+    assert ".label-toolbar > #label-copy-pick" in read_static("css", "label.css")
     assert ".copy-pick-list .check { min-block-size: var(--hit-min); }" in read_static("css", "label.css")
 
 

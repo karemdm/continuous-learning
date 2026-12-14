@@ -138,6 +138,12 @@
 .queue-item:hover { border-color: var(--control-border); }
 .queue-item[aria-selected="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 .queue-item:focus-visible { z-index: 1; }
+/* the queue strip: a solid frame is a person, a dashed one a guess, none nothing yet; the selection (solid brand
+   ring) always wins. The Data grid has one solid frame on every tile: the tag at the bottom says the state */
+.queue-item.is-labeled:not([aria-selected="true"]) { border-color: var(--control-border); }
+.queue-item.is-suggested:not([aria-selected="true"]) { border-color: var(--suggest-line); border-style: dashed; }
+.queue-item.is-suggested .queue-mark { padding: 0; }
+.queue-item .queue-mark:has(.person-chip) { padding: 2px; background: transparent; }
 .queue-img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .queue-number {
   position: absolute;
@@ -342,7 +348,7 @@
 .copy-pick-list .check { min-block-size: var(--hit-min); }  /* one 44 px row on a phone */
 .label-toolbar { container-type: inline-size; }
 @media (max-width: 767px) {
-  /* three rows, no orphans (the order of the buttons is in label-responsive.css) */
+  /* three rows, no orphans (the order of the buttons is below) */
   .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); flex-wrap: wrap; justify-content: flex-start; }
 }
 @container (max-width: 760px) {  /* the bar is narrow (a tablet, a phone, the queue open): the short word */
@@ -354,6 +360,42 @@
 .label-toolbar > * { flex-shrink: 0; }
 .label-toolbar > .toolbar-gap { flex-shrink: 1; }
 .label-toolbar > .label-complete { margin-inline-start: auto; }
+
+/* a bottom bar under 1000 px (a narrow window, a wide side column) is narrower than its buttons with their text:
+   the secondary buttons show their icon only (the text stays for screen readers and the title), and Mark complete
+   keeps its text. The bar is the container, so the rule follows its own width, not the window's */
+@container (max-width: 999px) {
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+}
+/* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row (#1358): the first and last
+   image buttons give way, Home and End and the number box still reach them */
+@media (min-width: 768px) {
+  @container (max-width: 699px) {
+    .label-toolbar #label-first, .label-toolbar #label-last { display: none; }
+  }
+}
+
+@media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
+  /* a touch screen keeps the 44 px of a target: the icon-only squares of the bar grow with the other buttons of Label */
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
+}
+@media (max-width: 767px) {
+  /* three rows, no orphans: row 1 is the image navigation (first, previous, the position, next, last) across the
+     width, row 2 the view (zoom out, zoom in, fit, fill), row 3 acts on the image (undo, redo, more, the errors
+     toggle) with Mark complete at the right end. The errors toggle is 44 px and fits in row 3 at 375 px, so it never
+     stands alone on a row */
+  .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
+  .label-toolbar > * { order: 1; }
+  .label-toolbar > .label-goto-cluster { order: 0; flex: 1 0 100%; justify-content: space-between; }
+  .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
+  .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-copy, .label-toolbar > #label-copy-pick, .label-toolbar > #label-clear, .label-toolbar > .label-more { order: 3; }
+  .label-toolbar > #label-errors { order: 4; }
+  .label-toolbar > .label-complete { order: 5; margin-inline-start: auto; min-block-size: var(--control-lg); }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
+  .label-toolbar .btn { min-block-size: 44px; min-inline-size: 44px; }
+}
 /* the image navigation: |< < [3 / 15] > >| in one cluster, tighter than the rest of the bar */
 .label-goto-cluster { display: inline-flex; align-items: center; gap: var(--space-0_5); }
 .label-goto-box { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }

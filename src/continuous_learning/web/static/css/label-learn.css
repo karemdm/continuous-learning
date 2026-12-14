@@ -132,11 +132,6 @@
 .canvas.has-suggestion { outline: 3px dashed var(--suggest-on-canvas); outline-offset: -3px; box-shadow: inset 0 0 0 4px #000000; }
 .canvas.has-suggestion[data-level="dont_know"] { outline-style: dotted; }
 
-/* the queue strip: a solid frame is a person, a dashed one a guess, none nothing yet; the selection (solid brand
-   ring) always wins. The Data grid has one solid frame on every tile: the tag at the bottom says the state */
-.queue-item.is-labeled:not([aria-selected="true"]) { border-color: var(--control-border); }
-.queue-item.is-suggested:not([aria-selected="true"]) { border-color: var(--suggest-line); border-style: dashed; }
-.queue-item.is-suggested .queue-mark { padding: 0; }
 .queue-mark .suggest-chip { border: 0; border-radius: 0; background: transparent; inline-size: 100%; }
 .queue-mark .suggest-word { display: none; }
 .thumb-suggest { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: flex; max-inline-size: calc(100% - 8px); }
@@ -169,7 +164,6 @@
 .person-chip.is-batch .person-glyph { opacity: 0.7; }
 .person-tag { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); }
 .queue-mark .person-chip, .thumb-class .person-chip { max-inline-size: 100%; }
-.queue-item .queue-mark:has(.person-chip) { padding: 2px; background: transparent; }
 @container (max-width: 72px) { .queue-mark .person-name { display: none; } }
 
 /* the legend: a sample of each chip and its meaning, in one line */
@@ -195,8 +189,7 @@
 .review-learn-first[hidden] { display: none; }
 .review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
 .review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
-.review-levels[hidden], .review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
 .review-statuses { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
 .review-statuses .chip-status { min-block-size: var(--control-row); }
 .review-status-note { margin: 0; font-size: var(--text-sm); }
@@ -287,7 +280,6 @@
   .review-name-long { display: none; }
   .review-name-short { display: inline; }
   .review-segment .review-name-long:only-child { display: inline; }  /* the segments that have no short word */
-  .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   /* the answers are in the flow, in the row under the image (never over the photo): Accept 40 %, the others 30 % each */
   .label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5; align-self: stretch; justify-self: stretch; max-inline-size: none; margin: var(--space-2) 0 0; padding: var(--space-1) 0; border: 0; background: var(--surface); overflow: visible; position: sticky; inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); z-index: 4; }  /* sticky: Accept, Correct and Reject stay above the bottom bar until the row is in its place under the image */
   .label-current:has(.answer-buttons) > .current-state, .label-current:has(.answer-buttons) > .current-how { display: none; }
@@ -307,7 +299,6 @@
 
 /* the filter chips of the levels */
 .chip-group-label { padding-inline: var(--space-1); font-size: var(--text-base); }
-.chip-level { display: inline-flex; align-items: center; gap: 4px; border-style: dashed; }
 
 /* the note under a suggestion that skips classes the person rejected, and the Rejected list of the Info tab */
 .suggest-note { display: flex; align-items: flex-start; gap: var(--space-1); flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.3; }
