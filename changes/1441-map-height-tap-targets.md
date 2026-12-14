@@ -1,0 +1,2 @@
+- Curation: on a wide window the map fills the room left under the head, the checks and the toolbar, so the whole map and its zoom buttons show without scrolling (at least 480 px high).
+- Phone: the gallery size buttons (S, M, L) and the Import, Export, Trash and Learn buttons of Data are 44 px tap targets.

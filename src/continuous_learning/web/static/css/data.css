@@ -32,6 +32,7 @@
   .data-actions { inline-size: 100%; }
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
+  .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }  /* 44 px tap targets on a phone */
 }
 @media (max-width: 899px) {
   .add-buttons { display: none; }

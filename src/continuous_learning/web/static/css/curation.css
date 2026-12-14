@@ -224,7 +224,7 @@
   .cur-gallery-body { padding: var(--space-2) var(--space-3); }
   .cur-gallery .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cur-gallery .btn { min-block-size: var(--hit-min); }
-  .cur-gallery .btn-icon { min-inline-size: var(--hit-min); }
+  .cur-gallery .btn-icon, .cur-gallery-sizes .btn { min-inline-size: var(--hit-min); }
   .cur-scope select { inline-size: 100%; }
 }
 
