@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from continuous_learning.ml.versions.models import write_card
+
 WAIT = 20
 
 
@@ -366,3 +368,30 @@ def test_the_training_set_of_boxes_takes_coco_or_yolo(client, boxes_pid, tmp_pat
     )
     wrong = training(client, boxes_pid, tmp_path / "cvat", type="detection", format="cvat")
     assert wrong.status_code == 422
+
+
+def version_data(client, pid, number, folder, **body):
+    path = f"/api/projects/{pid}/types/classification/models/{number}/export-data"
+    return client.post(path, json={"folder": str(folder), **body})
+
+
+def test_the_data_of_a_version_is_exported_from_the_ids_it_kept(client, pid, tmp_path):
+    ids = sorted(item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"])
+    project_dir = client.app.state.projects.path_of(pid)
+    write_card(project_dir, 1, {"type": "classification"}, ids[:3], [])
+    response = version_data(client, pid, 1, tmp_path / "m1")
+    assert response.status_code == 202, response.text
+    assert response.json()["params"]["version"] == 1
+    done = wait_for(client, response.json()["id"])
+    assert done["state"] == "done" and done["result"]["counts"]["train"] == 3
+    manifest = json.loads((tmp_path / "m1" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["split"]["version"] == 1 and manifest["split"]["check_from"] == "version"
+
+
+def test_the_data_of_a_version_is_refused_when_it_cannot_be_rebuilt(client, pid, tmp_path):
+    missing = version_data(client, pid, 4, tmp_path / "none")
+    assert missing.status_code == 404 and missing.json()["code"] == "model_not_found"
+    write_card(client.app.state.projects.path_of(pid), 2, {"type": "classification"})
+    old = version_data(client, pid, 2, tmp_path / "old")
+    assert old.status_code == 422 and old.json()["code"] == "version_data_missing"
+    assert not (tmp_path / "old").exists()

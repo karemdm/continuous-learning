@@ -117,6 +117,7 @@ from continuous_learning.ml.detection.state import (
 from continuous_learning.ml.embeddings.heads import LIKELY_OK
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.versions.models import (
+    check_ids,
     reserve_number,
     version_card,
     version_dir,
@@ -403,7 +404,7 @@ def write_version(run: DetectRun) -> JsonObject:
         write_order(run.project_dir, run.number, order)
     run.levels = level_counts(run.answers, run.entries, "boxes")
     card = detect_card(run)
-    write_card(run.project_dir, run.number, card, list(run.by_image))
+    write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries))
     if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one
         announce(run.context, SUGGEST)
         pairs = iter(run.answers.items())

@@ -89,7 +89,13 @@ from continuous_learning.ml.embeddings.heads import (
     UNCERTAIN,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
-from continuous_learning.ml.versions.models import reserve_number, version_card, version_dir, write_card
+from continuous_learning.ml.versions.models import (
+    check_ids,
+    reserve_number,
+    version_card,
+    version_dir,
+    write_card,
+)
 from continuous_learning.ml.versions.versions import (
     TRAIN_ORIGIN,
     read_current,
@@ -263,7 +269,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         target=run.target,
         warnings=run.outcome.warnings,
     )
-    write_card(run.project_dir, run.number, card, list(run.support))
+    write_card(run.project_dir, run.number, card, list(run.support), check_ids(run.entries))
     shutil.rmtree(run.folder, ignore_errors=True)
     run.log.write(state="done", finished=utc_now(), model=run.number)
     return train_result(

@@ -79,6 +79,7 @@ from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_resu
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import measure
 from continuous_learning.ml.versions.models import (
+    check_ids,
     reserve_number,
     write_card,
     write_head,
@@ -495,7 +496,7 @@ def write_version(run: LearnRun) -> JsonObject:
         excluded_in(project_dir),
     )
     card = learn_card(run)
-    write_card(project_dir, number, card, run.support_ids)
+    write_card(project_dir, number, card, run.support_ids, check_ids(run.entries))
     write_answers(project_dir, number, dict(run.guesses))
     ordered = useful_order(
         run.ids, run.targets, run.vectors, run.predictions, run.entries, run.by_image, number

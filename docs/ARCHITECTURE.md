@@ -110,7 +110,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`) |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`) |
 | `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
@@ -762,6 +762,16 @@ shared (`data/importing/labeled_import.py`).
   class its own folder, and the masks kept with an image go to `<part>/ground_truth/<class folder>/<stem>_mask.png`
   (`_mask2`... for more), which the import of class folders pairs with the image again (tested). A format a type
   is not written in answers 422 `training_set_format`; a type with no labelled image 422 `nothing_to_export`.
+- **Data of a version** (`data/export/version_set.py`, `POST /projects/{id}/types/{type}/models/{n}/export-data`,
+  body `folder`, `confirmed`, `format`, `output` as for a training set; job `export_dataset` with `params.layout:
+  training_set` and `params.version`): a version keeps next to its card the ids of the images it learned from
+  (`support.json`) and, from now on, of the images kept to measure when it was made (`check.json`, written by
+  `write_card` from `models.check_ids(entries)` in each learner). The export writes the first in `train`, the second
+  in `test` and leaves `val` empty, with the labels they have now and the writer of the training set
+  (`training_set.plan_parts`, `queue_training_plan`). The `split` of its manifest is `version`, `teaching`, `check`,
+  `check_from` (`version`, or `now` for a version made before `check.json`: the images kept to measure now) and
+  `missing` (images of the version deleted or without a label since). A version without `support.json` answers 422
+  `version_data_missing`; a number the type does not have 404 `model_not_found`.
 
 #### Boxes: import from COCO, YOLO and CVAT XML
 

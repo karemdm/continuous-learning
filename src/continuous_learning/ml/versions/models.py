@@ -3,13 +3,15 @@
 On disk, inside the project folder::
 
     models/m<N>/card.json
-    models/m<N>/answers.json      what the version answered for every image it saw
-    (``ml/versions/versions.py``) models/m<N>/measure.json      the newest measure of a version of boxes,
-    made by "Measure again" models/m<N>/support.json      the ids of the images it learned from
-    (``{"format_version", "ids"}``) models/m<N>/head.npz          the head of a memory version, to export it
-    (``heads.head_arrays``) models/m<N>/weights/          the fine-tuned weights (family
-    ``cls-finetune-timm``) models/retired.json           {"format_version": 1, "highest": 3, "types":
-{"classification": 3}}: the largest number a deleted one had, overall and per annotation type
+    models/m<N>/answers.json      what the version answered for every image it saw (``versions.py``)
+    models/m<N>/measure.json      the newest measure of a version of boxes, made by "Measure again"
+    models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
+    models/m<N>/check.json        the ids of the images kept to measure when it was made (the same shape),
+                                  so that its data can be exported again (``data/export/version_set.py``)
+    models/m<N>/head.npz          the head of a memory version, to export it (``heads.head_arrays``)
+    models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
+    models/retired.json           {"format_version": 1, "highest": 3, "types": {"classification": 3}}: the
+                                  largest number a deleted one had, overall and per annotation type
 
 ``N`` counts from 1 in the project; ``reserve_number`` takes the next one atomically (creating the folder),
 so two jobs on different lanes never get the same number. Until its card is written the folder holds
@@ -26,7 +28,7 @@ measured), never the embeddings or the images.
 
 import re
 import shutil
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -36,12 +38,14 @@ from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import role_changed_at
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
 SUPPORT_FILE = "support.json"
+CHECK_FILE = "check.json"
 MEASURE_FILE = "measure.json"
 HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
@@ -313,7 +317,11 @@ def write_head(project_dir: Path, number: int, arrays: dict[str, np.ndarray]) ->
 
 
 def write_card(
-    project_dir: Path, number: int, card: JsonObject, support_ids: Sequence[str] | None = None
+    project_dir: Path,
+    number: int,
+    card: JsonObject,
+    support_ids: Sequence[str] | None = None,
+    check: Sequence[str] | None = None,
 ) -> None:
     """Write the card of a model, and the ids of the images it learned from. A card is never replaced.
 
@@ -323,6 +331,8 @@ def write_card(
         card: the card (``number`` and ``format_version`` are filled in).
         support_ids: the ids of the images the model learned from, kept next to the card so that it can say
             later how many of them no longer exist; None writes no list.
+        check: the ids of the images kept to measure when the model was made (``check_ids``), kept so that
+            its data can be exported again; None writes no list.
 
     Raises:
         FileExistsError: if the model already has a card.
@@ -342,6 +352,8 @@ def write_card(
         write_json(
             path.with_name(SUPPORT_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)}
         )
+    if check is not None:
+        write_json(path.with_name(CHECK_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(check)})
     path.with_name(RESERVED_FILE).unlink(missing_ok=True)  # the version is finished
 
 
@@ -355,7 +367,43 @@ def read_support(project_dir: Path, number: int) -> list[str] | None:
     Returns:
         The ids, or None when the model has no list (made before it was kept) or the file cannot be read.
     """
-    path = version_dir(project_dir, number) / SUPPORT_FILE
+    return read_ids(version_dir(project_dir, number) / SUPPORT_FILE)
+
+
+def read_check(project_dir: Path, number: int) -> list[str] | None:
+    """Read the ids of the images that were kept to measure when a model was made.
+
+    Args:
+        project_dir: the project folder.
+        number: the model number.
+
+    Returns:
+        The ids, or None when the model has no list (made before it was kept) or the file cannot be read.
+    """
+    return read_ids(version_dir(project_dir, number) / CHECK_FILE)
+
+
+def check_ids(entries: Mapping[str, LabelEntry | None]) -> list[str]:
+    """Give the images kept to measure among the entries a learning read.
+
+    Args:
+        entries: image id to its label index entry (None for an image without one).
+
+    Returns:
+        The ids of the images kept to measure, sorted.
+    """
+    return sorted(key for key, entry in entries.items() if entry is not None and entry.in_evaluation)
+
+
+def read_ids(path: Path) -> list[str] | None:
+    """Read a list of image ids kept next to a card.
+
+    Args:
+        path: the file (``support.json`` or ``check.json``).
+
+    Returns:
+        The ids, or None when there is no file or it cannot be read.
+    """
     if not path.is_file():
         return None
     try:

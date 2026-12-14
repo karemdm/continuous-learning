@@ -17,6 +17,7 @@ import { createUnknownPanel } from "./unknown-panel.js";
 import { createWeightsClear } from "./weights-clear.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
+import { openVersionData } from "./version-data.js";
 
 /**
  * Create the Versions tab.
@@ -38,6 +39,7 @@ export function createVersionList(ctx) {
     makeCurrent: (number) => ask(s, number),
     predict: (number) => predict(s, number),
     export: (number) => openModelExport(ctx, number),
+    exportData: (number) => openVersionData(ctx, number),
     openRun: (job) => ctx.openRun(job),
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => compareWith(s, number),

@@ -101,7 +101,13 @@ from continuous_learning.ml.learning.learn import (
     WRITING,
 )
 from continuous_learning.ml.learning.state import IMAGES_UNIT, LearnState
-from continuous_learning.ml.versions.models import list_cards, reserve_number, version_dir, write_card
+from continuous_learning.ml.versions.models import (
+    check_ids,
+    list_cards,
+    reserve_number,
+    version_dir,
+    write_card,
+)
 from continuous_learning.ml.versions.versions import (
     CANCELLED,
     DONE,
@@ -501,7 +507,7 @@ def write_version(run: AnomalyRun) -> JsonObject:
     """
     card = learn_card(run)
     project_dir, number, guesses = run.project_dir, run.number, dict(run.guesses)
-    write_card(project_dir, number, card, list(run.support))
+    write_card(project_dir, number, card, list(run.support), check_ids(run.entries))
     write_answers(project_dir, number, guesses)
     write_reference_scores(project_dir, number, {i: run.scores[i] for i in run.measured_ids})
     if WRITES_ORDER:
