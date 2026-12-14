@@ -286,7 +286,7 @@ async function save(s) {
     await api(`${s.base}/auto-learn`, { method: "PUT", body: { enabled, every }, quiet: true });
   } catch (failure) {
     if (!s.signal.aborted) {
-      s.status.replaceChildren(el("span", { text: t("ui.learn.auto.not_saved") }), " ", el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.auto.try_again"), onclick: () => save(s) }));
+      s.status.replaceChildren(el("span", { text: t("ui.learn.auto.not_saved") }), " ", el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: () => save(s) }));
       if (!(failure instanceof ApiError)) {
         s.status.title = errorText(failure);
       }

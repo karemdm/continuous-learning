@@ -14,6 +14,7 @@ import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { createInstallBox, createRemoveMenu } from "./install-extra.js";
 import { createParamForm } from "./param-form.js";
+import { VERDICT_TEXT } from "./verdict-text.js";
 
 const REASON_TEXT = {
   needs_extra: "ui.models.reason.needs_extra",
@@ -64,8 +65,6 @@ export function familyReason(family, state, readOnly = false) {
   return found === null ? null : t(REASON_TEXT[found.key], found.params);
 }
 
-const VERDICT_TEXT = { no_clear_difference: "ui.models.advice.verdict.no_clear_difference", better: "ui.models.advice.verdict.better", worse: "ui.models.advice.verdict.worse", not_enough_data: "ui.models.advice.verdict.not_enough_data", not_compared: "ui.models.advice.verdict.not_compared" };
-
 /**
  * Say, on the row of the family the rule names, whether fine-tuning is recommended now (about 50 examples in
  * every class and "No clear difference" between the last two memory versions) and how far the type is from it.
@@ -81,7 +80,8 @@ function adviceLine(item, state) {
   if (advice.recommended) {
     return el("span", { class: "pick-meta" }, el("span", { class: "badge badge-brand", text: t("ui.models.picker.recommended") }), " ", el("span", { text: t("ui.models.advice.met", { per_class: advice.examples_per_class }) }));
   }
-  const verdict = t(VERDICT_TEXT[advice.verdict] ?? VERDICT_TEXT.not_compared);
+  const sentence = t(VERDICT_TEXT[advice.verdict] ?? VERDICT_TEXT.not_compared, { a: t("ui.models.verdict.older"), b: t("ui.models.verdict.newer") });
+  const verdict = sentence.charAt(0).toLowerCase() + sentence.slice(1);
   return el("span", { class: "muted pick-meta", text: t("ui.models.advice.rule", { per_class: advice.examples_per_class, smallest: advice.smallest_class, verdict }) });
 }
 

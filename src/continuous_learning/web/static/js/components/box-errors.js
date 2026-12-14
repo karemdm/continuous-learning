@@ -321,7 +321,7 @@ function paintFailure(s, error, append) {
     s.status.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.errors.unavailable") }));
     return;
   }
-  s.status.replaceChildren(el("p", { class: "field-error", text: `${t("ui.evaluate.errors.failed")} ${errorText(error)}` }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.errors.retry"), onclick: () => load(s, append) }));
+  s.status.replaceChildren(el("p", { class: "field-error", text: `${t("ui.evaluate.errors.failed")} ${errorText(error)}` }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: () => load(s, append) }));
 }
 
 /**

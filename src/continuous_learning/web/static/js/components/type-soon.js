@@ -39,7 +39,7 @@ export function drawTypeSoon(projectId, page) {
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("box")),
     el("h2", { id: "type-soon-title", text: t(TITLE[page]) }),
     el("p", { text: t("ui.type_soon.text") }),
-    el("a", { class: "btn btn-primary", href: projectHref(projectId, "label"), text: t("ui.type_soon.label") }),
+    el("a", { class: "btn btn-primary", href: projectHref(projectId, "label"), text: t("ui.next.open_label") }),
     el("a", { class: "btn-link", href: projectHref(projectId, "data"), text: t("ui.type_soon.data") }),
   );
 }

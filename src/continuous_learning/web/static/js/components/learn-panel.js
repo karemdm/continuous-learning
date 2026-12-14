@@ -412,7 +412,7 @@ function paintFailure(s) {
     failed.replaceChildren();
     return;
   }
-  const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.learn.failure.again"), disabled: s.button.disabled, onclick: () => act(s) });
+  const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), disabled: s.button.disabled, onclick: () => act(s) });
   const close = el("button", { type: "button", class: "btn btn-ghost btn-sm learn-failure-close", "aria-label": t("ui.close"), title: t("ui.close"), onclick: () => dismissFailure(s) }, icon("close"));
   const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
   failed.replaceChildren(close, el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
