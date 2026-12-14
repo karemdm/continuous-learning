@@ -16,6 +16,7 @@ import { createBoxThreshold } from "../box-threshold.js";
 import { createClassPicker } from "../class-picker.js";
 import { createDrawMode } from "../draw-mode.js";
 import { createFilterBar } from "../filter-bar.js";
+import { createGoalLine } from "../goal-status.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label-canvas.js";
 import { paintIssuesFilter } from "../geometry-filter.js";
@@ -62,6 +63,9 @@ const MASK_SAVE_DELAY_MS = 800;
 export function buildHeader(s) {
   s.progress = createLabelProgress({ classes: s.classes, legend: false, words: s.say, hint: "ui.label.progress.hint" });
   s.q("#label-progress").append(s.progress.element);
+  s.goal = createGoalLine(s.project, { withPace: true, className: "label-goal-line" });
+  s.q("#label-goal").append(s.goal.element);
+  s.goal.refresh();
   s.queueScope = { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) };
   s.filters = createFilterBar({
     projectId: s.project.id,

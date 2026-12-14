@@ -315,7 +315,11 @@ class** and **Save goal** (1 to 10000, kept per project and type in `goal.json`,
 carries it). The first row, **Whole project**, adds what the classes reach (an image counts only up to the goal of its
 class); each class has "12 of 10", a thin bar with `role="progressbar"` and its words as value text, and either
 "Goal reached" or "6 missing" with the link **Label this class**. A goal is a plan: nothing waits for it and no
-label changes. The card is hidden while the type has no class. Under 640 px each class takes two lines, the field
+label changes. With at least 20 labels the card adds two quiet lines: "About 2.5 images a day over the last 7 days (an
+estimate)" and "About 3 days left at that pace to reach the goal (an estimate)". The pace is the labels a person made
+in the last 7 days (an import is left out) divided by 7, worked out from the time every label already stores
+(`updated.at`) when the page asks for it (`GET .../pace`); nothing about the person is recorded and nothing leaves the
+computer. Below 20 labels no number is shown. The card is hidden while the type has no class. Under 640 px each class takes two lines, the field
 and the buttons are 44 px high, and nothing scrolls sideways at 375 px.
 
 ### 3.3 Data
@@ -549,6 +553,10 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 
 **Label this class** (Overview > Progress) opens Label with `?class=<id>`, the same class view Data keeps in its address
 (see "Address" in Label); it changes no filter in Data and nothing is stored.
+The header of Label has one quiet line after the progress: "2 classes are under the goal of 10" (or that every class
+reached it) and, with at least 20 labels, the pace (an estimate); it is read again when the counts change. The note
+in Models > Train, in the column of the run, says the same sentence of the classes under the goal; it is only a
+note: it never disables or delays **Start**, and it never reads the pace.
 
 ### 3.3.1 Tasks and jobs in Data
 

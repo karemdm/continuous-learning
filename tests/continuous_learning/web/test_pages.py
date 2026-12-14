@@ -8029,3 +8029,28 @@ def test_overview_shows_the_goal_card_with_a_goal_that_never_blocks_anything():
         )
         for key in re.findall(r't\("(ui\.goal\.[a-z_]+)"', card):
             assert key in words, (language, key)
+
+
+def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an_estimate():
+    # issue #1327
+    html = read_static("..", "templates", "index.html")
+    assert 'id="label-goal"' in html
+    status = read_static("js", "components", "goal-status.js")
+    assert "/pace" in status and "class: `muted ${className}`" in status and "pace?.enough" in status
+    assert "createGoalLine(s.project, { withPace: true" in read_static(
+        "js", "components", "label", "label-init.js"
+    )
+    assert "createGoalLine(s.project, { withPace: true" in read_static(
+        "js", "components", "boxes", "box-build.js"
+    )
+    train = read_static("js", "components", "train-panel.js")
+    assert 'createGoalLine(project, { className: "train-goal" })' in train and "s.goal.element" in train
+    assert "disabled" not in status  # the note never blocks a button
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for key in ("ui.goal.pace", "ui.goal.met", "ui.goal.under.one", "ui.goal.under.other"):
+            assert key in words, (language, key)
+        for key in ("ui.goal.pace", "ui.goal.days_left.one", "ui.goal.days_left.other"):
+            assert "estim" in words[key], (language, key)

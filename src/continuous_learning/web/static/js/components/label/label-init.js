@@ -26,6 +26,7 @@ import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label-canvas.js";
 import { labelFlagSection } from "../label-flags.js";
 import { createLabelInfo } from "../label-info.js";
+import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
 import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
@@ -171,6 +172,9 @@ export function initView(s) {
   s.autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
   s.progress = createLabelProgress({ classes: s.classes, legend: false, hint: "ui.label.progress.hint_image" });
   q(s, "#label-progress").append(s.progress.element);
+  s.goal = createGoalLine(s.project, { withPace: true, className: "label-goal-line" });
+  q(s, "#label-goal").append(s.goal.element);
+  s.goal.refresh();
 }
 
 /**
