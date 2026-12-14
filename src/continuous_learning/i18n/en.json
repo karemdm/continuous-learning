@@ -1239,6 +1239,7 @@
   "ui.label.keys.fit": "Fit the image to the panel",
   "ui.label.keys.flag": "Flag this image to look at it again, with a note if you like (Info tab)",
   "ui.label.keys.type": "Start typing a class name to search",
+  "ui.label.keys.type_letters": "Search the classes by typing a letter",
   "ui.label.nav": "Previous, next, zoom and undo",
   "ui.label.panel": "Panel of the image",
   "ui.label.tab.info": "Info",

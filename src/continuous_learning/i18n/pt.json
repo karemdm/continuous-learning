@@ -1239,6 +1239,7 @@
   "ui.label.keys.fit": "Ajustar a imagem ao painel",
   "ui.label.keys.flag": "Marcar esta imagem para revisar, com uma nota se quiser (aba Informações)",
   "ui.label.keys.type": "Comece a digitar o nome de uma classe para buscar",
+  "ui.label.keys.type_letters": "Buscar classes digitando uma letra",
   "ui.label.nav": "Anterior, próxima, zoom e desfazer",
   "ui.label.panel": "Painel da imagem",
   "ui.label.tab.info": "Informações",
