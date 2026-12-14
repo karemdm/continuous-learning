@@ -8091,6 +8091,16 @@ COPY_KEYS = (
     "ui.boxes.copy.info.other",
     "ui.boxes.copy.pending",
     "ui.boxes.keys.copy",
+    "ui.boxes.copy.pick.label",
+    "ui.boxes.copy.pick.hint",
+    "ui.boxes.copy.pick.title",
+    "ui.boxes.copy.pick.intro",
+    "ui.boxes.copy.pick.class",
+    "ui.boxes.copy.pick.all_classes",
+    "ui.boxes.copy.pick.objects",
+    "ui.boxes.copy.pick.count",
+    "ui.boxes.copy.pick.go",
+    "ui.boxes.copy.pick.none",
 )
 
 
@@ -8139,6 +8149,7 @@ def test_the_control_is_hidden_on_an_image_kept_to_measure_and_off_with_its_reas
     script = """
     const make = ({ shaped = false, image, earlier = [], state = { boxes: [] } }) => ({
       shaped,
+      say: (key) => key,
       queue: { current: () => image, index: () => earlier.length, itemAt: (i) => earlier[i] ?? null },
       session: { state: () => state },
     });
@@ -8156,7 +8167,7 @@ def test_the_control_is_hidden_on_an_image_kept_to_measure_and_off_with_its_reas
     """
     assert node_run(("components", "boxes", "box-copy.js"), script) == [
         [True, None],  # kept to measure: never offered
-        [True, None],  # polygons and masks come in the next part
+        [False, None],  # polygons and masks are copied too
         [True, None],  # no image
         [False, "ui.boxes.copy.none"],
         [False, "ui.boxes.copy.none"],
@@ -8228,7 +8239,8 @@ def test_the_copy_is_the_persons_never_a_models_and_its_shortcut_is_listed():
     assert "{ ...box," not in copy  # the original's source is never carried over
     assert 'event.code === "KeyD" && event.shiftKey' in copy and 'label: "Shift + D"' in copy
     keys = read_static("js", "components", "boxes", "box-shortcuts.js")
-    assert "...(s.shaped ? [] : [copyKey(s)])," in keys
+    assert "      copyKey(s),\n" in keys.replace("\r\n", "\n")  # boxes and shapes both list it
+    assert "s.shaped ? [] : [copyKey(s)]" not in keys
     assert keys.index("copyKey(s)") < keys.index("flagKey(s),")
     assert '"KeyD"' not in keys  # a plain D belongs to no screen of boxes
     info = read_static("js", "components", "label-info.js")
@@ -8242,7 +8254,7 @@ def test_the_bar_button_has_a_touch_target_and_sits_with_undo_and_redo_on_a_phon
     assert ".label-toolbar > #label-copy" in responsive
     assert ".label-note .btn { min-block-size: var(--hit-min); }" in responsive
     build = read_static("js", "components", "boxes", "box-build.js")
-    assert "s.redo.after(buildCopyButton(s));" in build
+    assert "s.redo.after(buildCopyButton(s), buildCopyPick(s));" in build
 
 
 def test_the_copy_texts_exist_in_both_languages_with_the_same_placeholders_and_are_all_used():
@@ -8265,3 +8277,122 @@ def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
     wrapped = re.search(r"([^{}]*\.storage-path[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
     assert wrapped and ".cards code" in wrapped.group(1) and ".storage-row details p" in wrapped.group(1)
     assert re.search(r"\.env-facts dd \{[^}]*overflow-wrap: anywhere", css)
+
+
+# issue #1325, part 2: polygons and masks, and copying only some of the objects
+SHAPE_COPY_KEYS = (
+    "ui.shapes.copy.hint.one",
+    "ui.shapes.copy.hint.other",
+    "ui.shapes.copy.none",
+    "ui.shapes.copy.has_boxes",
+    "ui.shapes.copy.failed",
+    "ui.shapes.copy.note.one",
+    "ui.shapes.copy.note.other",
+    "ui.shapes.copy.info.one",
+    "ui.shapes.copy.info.other",
+    "ui.shapes.keys.copy",
+    "ui.shapes.copy.pick.hint",
+    "ui.shapes.copy.pick.intro",
+    "ui.shapes.copy.pick.kind.polygon",
+    "ui.shapes.copy.pick.kind.mask",
+)
+
+
+@needs_node
+def test_a_copied_polygon_and_box_are_fresh_objects_of_the_person_and_a_mask_is_read_from_its_png():
+    script = """
+    const urls = [];
+    const s = {
+      base: "/api/p/seg",
+      editor: {
+        readMask: async (url) => {
+          urls.push(url);
+          return url.includes("bad") ? null : { bits: { key: 1 }, bbox: [0, 0, 1, 1], area: 0.5 };
+        },
+      },
+    };
+    const points = [[0.1, 0.1], [0.4, 0.1], [0.2, 0.5]];
+    const holes = [[[0.15, 0.15], [0.2, 0.15], [0.17, 0.2]]];
+    const bbox = [0.1, 0.1, 0.3, 0.4];
+    const polygon = { id: "p1", kind: "polygon", class_id: "c1", points, holes, bbox, source: "model" };
+    const box = { id: "b1", class_id: "c2", bbox: [0.1, 0.2, 0.3, 0.4], source: "accepted" };
+    const mask = { id: "m1", kind: "mask", class_id: "c1", bbox: [0, 0, 1, 1], source: "model", png: "x" };
+    const bad = { id: "bad", kind: "mask", class_id: "c1", bbox: [0, 0, 1, 1], source: "human" };
+    const out = await mod.copiedItems(s, { id: "img 1" }, [polygon, box, mask, bad]);
+    out[0].points[0][0] = 9;
+    out[0].holes[0][0][0] = 9;
+    return { out, urls, sourceKept: [polygon.points[0][0], polygon.holes[0][0][0]] };
+    """
+    shown = node_run(("components", "boxes", "box-copy-items.js"), script)
+    polygon, box, mask = shown["out"]
+    assert shown["out"][0]["points"][0][0] == 9 and shown["sourceKept"] == [
+        0.1,
+        0.15,
+    ]  # the rings are not shared
+    assert all(item["source"] == "human" and "id" not in item for item in (polygon, box, mask))
+    assert (polygon["kind"], polygon["class_id"], polygon["bbox"]) == ("polygon", "c1", [0.1, 0.1, 0.3, 0.4])
+    assert "kind" not in box and box["class_id"] == "c2"
+    assert mask["kind"] == "mask" and mask["bits"] == {"key": 1} and "png" not in mask
+    assert len(shown["out"]) == 3  # the mask that cannot be read is left out
+    assert shown["urls"] == [
+        "/api/p/seg/labels/img%201/masks/m1.png",
+        "/api/p/seg/labels/img%201/masks/bad.png",
+    ]
+
+
+@needs_node
+def test_the_editor_reads_a_stored_mask_onto_the_grid_of_the_image_on_screen():
+    script = """
+    const grid = { width: 100, height: 50 };
+    const bits = { x: 10, y: 5, w: 20, h: 10, count: 100, grid };
+    const api = mod.masksApi({ layer: { decode: async (url) => (url === "ok" ? bits : null) } });
+    const found = await api.readMask("ok");
+    return [found.bits === bits, found.bbox, found.area, await api.readMask("gone")];
+    """
+    assert node_run(("components", "shapes", "mask-api.js"), script) == [
+        True,
+        [0.1, 0.1, 0.2, 0.2],
+        0.02,
+        None,
+    ]
+
+
+def test_the_copy_works_on_polygons_and_masks_and_filters_by_the_ids_the_person_ticked():
+    copy = read_static("js", "components", "boxes", "box-copy.js")
+    assert "s.shaped ||" not in copy  # the segmentation types are offered the copy too
+    assert "(ids === null || ids.has(item.id))" in copy
+    assert "export async function copyPrevious(s, ids = null)" in copy
+    editor = read_static("js", "components", "shapes", "polygon-editor.js")
+    assert 'import { masksApi } from "./mask-api.js";' in editor
+    assert "async readMask(url)" in read_static("js", "components", "shapes", "mask-api.js")
+
+
+def test_copy_some_lists_the_objects_with_one_class_filter_and_never_copies_nothing():
+    pick = read_static("js", "components", "boxes", "box-copy-pick.js")
+    assert 'id: "label-copy-pick"' in pick and "copyPrevious(s, ids);" in pick
+    assert "row.item.class_id === select.value" in pick  # one class ticks that class alone
+    assert (
+        "return false;" in pick and "if (ids.size === 0) {" in pick
+    )  # the dialog stays open until something is ticked
+    assert "view.reason === null" in pick  # offered only while the copy itself works
+    assert "paintCopyPick(s);" in read_static("js", "components", "boxes", "box-strip.js")
+    responsive = read_static("css", "label-responsive.css")
+    assert ".label-toolbar > #label-copy-pick" in responsive
+    assert ".copy-pick-list .check { min-block-size: var(--hit-min); }" in read_static("css", "label.css")
+
+
+def test_the_shape_copy_texts_mirror_the_box_ones_in_both_languages():
+    pt, en = texts("pt"), texts("en")
+    sources = "\n".join(path.read_text(encoding="utf-8") for path in (STATIC_DIR / "js").rglob("*.js"))
+    for key in SHAPE_COPY_KEYS:
+        assert key in pt and key in en, key
+        assert set(re.findall(r"\{(\w+)\}", pt[key])) == set(re.findall(r"\{(\w+)\}", en[key])), key
+        assert "exclu" not in pt[key].lower()
+        base = key.removesuffix(".one").removesuffix(".other")
+        if ".pick.kind." in base:
+            assert "ui.shapes.copy.pick.kind.${item.kind}" in sources, key
+        else:
+            twin = base.replace(
+                "ui.shapes.", "ui.boxes."
+            )  # read through `s.say`, which asks for the shape text first
+            assert f'"{twin}"' in sources, key

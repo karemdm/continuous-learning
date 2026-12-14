@@ -1,0 +1,1 @@
+- Label (polygons and masks): Copy previous works in the segmentation types too (a mask is read from its stored PNG and saved with the copy), and Copy some copies only the objects ticked in a list or only one class, for boxes and shapes.

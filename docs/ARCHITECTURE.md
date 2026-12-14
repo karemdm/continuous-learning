@@ -1505,7 +1505,7 @@ i18n/pt.json en.json   (in the package root, not under web/)
   segmentation type opens the same box screen with `shapes/polygon-editor.js` in place of `boxes/box-editor.js` (the same
   interface, plus drawing, holes and vertices; the editor is a state object `s` that the functions of
   `polygon-state.js`, `polygon-dom.js`, `polygon-view.js`, `polygon-edit.js`, `polygon-pointer.js` and `polygon-api.js`
-  share; pure geometry in `polygon-geometry.js`), the session in shapes mode
+  share, with the methods for masks in `mask-api.js`; pure geometry in `polygon-geometry.js`), the session in shapes mode
   (`PUT .../shapes`, a mask sent without its pixels keeps its file) and the words of `shape-words.js` ("shape"
   where boxes say "box"). The brush and the eraser live in the same editor: `shapes/mask-brush.js` (strokes, the ring,
   the keyboard pen, the option strip; its parts are the `brush-*.js` modules around one state object), `shapes/mask-layer.js` (the masks drawn on a canvas under the SVG, the stored PNGs
