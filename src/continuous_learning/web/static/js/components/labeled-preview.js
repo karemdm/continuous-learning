@@ -134,7 +134,7 @@ function missingList(data) {
   }
   const items = data.missing.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name })));
   if (data.missing_count > data.missing.length) {
-    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.missing_count - data.missing.length }) }));
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: data.missing_count - data.missing.length }) }));
   }
   return [
     el(

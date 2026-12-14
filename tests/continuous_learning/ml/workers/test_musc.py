@@ -162,22 +162,9 @@ def test_predict_rescores_the_bank_in_its_own_pool_for_the_threshold(python, tmp
     assert not np.allclose(scores, fit_scores)  # scored against 7 other images, not 2
 
 
-def test_predict_with_no_image_writes_empty_results(python, tmp_path):
-    code, _ = run(python, tmp_path, spec("fit", {"images": []}))
-    assert code == 0
-    predict_dir = tmp_path / "predict"
-    predict_dir.mkdir()
-    code, lines = run(
-        python, predict_dir, spec("predict", {"images": [], "bank": str(tmp_path / "out" / "bank.npz")})
-    )
-    assert code == 0, lines
-    assert lines[-1]["result"]["scored"] == 0
-    assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
-    assert np.load(predict_dir / "out" / "vectors.npy").shape == (0, 384)
+def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
+    anomaly_checks(run, spec).empty_predict({"images": []}, 384)
 
 
-def test_self_check(python, tmp_path):
-    code, lines = run(python, tmp_path, spec("self_check", {}))
-    assert code == 0, lines
-    result = lines[-1]["result"]
-    assert result["ok"] is True and result["checks"] == ["shape", "norm", "outlier"]
+def test_self_check(anomaly_checks):
+    anomaly_checks(run, spec).self_check(["shape", "norm", "outlier"])

@@ -111,12 +111,8 @@ def test_fit_with_one_group_has_no_leave_one_out(python, tmp_path):
     assert json.loads((tmp_path / "out" / "normal_ids.json").read_text()) == []
 
 
-def test_fit_without_a_readable_image_fails(python, tmp_path):
-    code, lines = run(
-        python, tmp_path, spec("fit", {"images": [{"id": "x", "path": str(tmp_path / "no.png")}]})
-    )
-    assert code != 0
-    assert lines[-1]["type"] == "error"
+def test_fit_without_a_readable_image_fails(anomaly_checks):
+    anomaly_checks(run, spec).unreadable_fit_fails()
 
 
 def test_predict_scores_a_normal_image_zero_and_others_above(python, tmp_path):
@@ -141,22 +137,9 @@ def test_predict_scores_a_normal_image_zero_and_others_above(python, tmp_path):
     assert heat.shape == (8, 8) and heat.dtype == np.float16
 
 
-def test_self_check(python, tmp_path):
-    code, lines = run(python, tmp_path, spec("self_check", {}))
-    assert code == 0, lines
-    assert lines[-1]["result"]["ok"] is True
+def test_self_check(anomaly_checks):
+    anomaly_checks(run, spec).self_check()
 
 
-def test_predict_with_no_image_writes_empty_results(python, tmp_path):
-    normal = images(tmp_path, 2)
-    code, _ = run(python, tmp_path, spec("fit", {"images": normal}))
-    assert code == 0
-    predict_dir = tmp_path / "predict"
-    predict_dir.mkdir()
-    bank = str(tmp_path / "out" / "bank.npz")
-    code, lines = run(python, predict_dir, spec("predict", {"images": [], "bank": bank}))
-    assert code == 0, lines
-    assert lines[-1]["result"]["scored"] == 0
-    assert np.load(predict_dir / "out" / "vectors.npy").shape == (0, 1536)
-    assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
-    assert json.loads((predict_dir / "out" / "ids.json").read_text()) == []
+def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
+    anomaly_checks(run, spec).empty_predict({"images": images(tmp_path, 2)}, 1536)

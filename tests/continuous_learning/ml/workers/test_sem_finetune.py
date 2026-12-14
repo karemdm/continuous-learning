@@ -148,17 +148,12 @@ def test_the_tile_mode_keeps_the_scale_of_the_image(tmp_path):
     assert region.probs.shape == (2, 24, 32)
 
 
-def test_without_validation_masks_the_last_epoch_is_kept(tmp_path):
-    spec = spec_of(tmp_path)
-    del spec["inputs"]["validation_dataset"]
-    result = worker.Family(spec).fit(session()[0])
-    assert result["trained"] is True and result["best_epoch"] == 3
+def test_without_validation_masks_the_last_epoch_is_kept(finetune_checks):
+    finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
 
 
-def test_patience_stops_when_the_validation_does_not_improve(tmp_path):
-    spec = spec_of(tmp_path, epochs=10, patience=1)
-    result = worker.Family(spec).fit(session()[0])
-    assert result["epochs_run"] < 10
+def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):
+    finetune_checks(worker, spec_of, session).patience_stops_without_improvement()
 
 
 class OutOfMemoryError(RuntimeError):
@@ -193,15 +188,8 @@ def test_a_batch_that_does_not_fit_the_memory_is_halved_and_the_training_goes_on
     assert progress[-1]["done"] == progress[-1]["total"] == 6  # 3 epochs of 2 batches of the asked size
 
 
-def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
-    spec = spec_of(tmp_path)
-    path = Path(spec["inputs"]["dataset"])
-    lines = [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines()]
-    lines[0]["path"] = str(tmp_path / "gone.png")
-    path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
-    live, out = session()
-    assert worker.Family(spec).fit(live)["trained"] is True
-    assert '"bad_image"' in out.getvalue()
+def test_an_unreadable_training_image_is_warned_and_skipped(finetune_checks):
+    finetune_checks(worker, spec_of, session).unreadable_image_is_warned_and_skipped()
 
 
 def test_the_scores_are_the_pixels_in_both_over_the_pixels_in_either():
@@ -220,21 +208,8 @@ def test_a_training_runs_more_epochs_than_asked_to_make_the_minimum_of_steps():
     assert worker.planned_epochs(50, 8, 2, 60) == (50, 15)
 
 
-def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(tmp_path):
-    worker.Family(spec_of(tmp_path / "one")).fit(session()[0])
-    second = spec_of(tmp_path / "two")
-    second["inputs"]["start_weights"] = str(tmp_path / "one" / "out" / "weights" / "model.npz")
-    live, out = session()
-    assert worker.Family(second).fit(live)["trained"] is True
-    assert "warm_start_skipped" not in out.getvalue()
-    second["inputs"]["classes"] = ["c001"]
-    live, out = session()
-    worker.Family(second).fit(live)
-    assert "warm_start_skipped" in out.getvalue()
-    second["inputs"]["start_weights"] = str(tmp_path / "nowhere" / "model.npz")
-    live, out = session()
-    worker.Family(second).fit(live)
-    assert "unreadable" in out.getvalue()
+def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(finetune_checks):
+    finetune_checks(worker, spec_of, session).warm_start_is_skipped_for_other_classes_or_lost_weights()
 
 
 def test_predict_and_export_use_the_version_the_fit_wrote(tmp_path):

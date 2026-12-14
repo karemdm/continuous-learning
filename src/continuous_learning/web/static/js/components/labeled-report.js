@@ -216,7 +216,7 @@ export function labelDetails(labels) {
       ),
     );
     if (labels.conflicts_omitted > 0) {
-      items.push(el("li", { class: "muted", text: t("ui.labeled.report.conflicts_more", { count: labels.conflicts_omitted }) }));
+      items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: labels.conflicts_omitted }) }));
     }
     nodes.push(details(t(boxes ? reportKey(labels, "conflicts_open") : "ui.labeled.report.conflicts_open", { count: total }), items));
   }
@@ -237,14 +237,14 @@ export function labelDetails(labels) {
       el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.image || "—" }), el("span", { text: t(BOX_REASON[item.reason] ?? BOX_REASON.box_invalid) })),
     );
     if (labels.refused_omitted > 0) {
-      items.push(el("li", { class: "muted", text: t("ui.boximport.report.refused_more", { count: labels.refused_omitted }) }));
+      items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: labels.refused_omitted }) }));
     }
     nodes.push(details(t(reportKey(labels, "refused_open"), { count: refused }), items));
   }
   if (labels.missing_count > 0) {
     const items = labels.missing.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
     if (labels.missing_omitted > 0) {
-      items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: labels.missing_omitted }) }));
+      items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: labels.missing_omitted }) }));
     }
     nodes.push(details(t(boxes ? "ui.boximport.missing" : "ui.labeled.missing", { count: labels.missing_count }), items));
   }

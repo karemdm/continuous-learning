@@ -215,7 +215,7 @@ export function missingList(data) {
   }
   const items = data.missing.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
   if (data.missing_count > data.missing.length) {
-    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.missing_count - data.missing.length }) }));
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: data.missing_count - data.missing.length }) }));
   }
   return [details(t("ui.boximport.missing", { count: data.missing_count }), items)];
 }
@@ -231,7 +231,7 @@ export function ambiguousList(data) {
   }
   const items = data.ambiguous.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name || "?" })));
   if (data.ambiguous_count > data.ambiguous.length) {
-    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.ambiguous_count - data.ambiguous.length }) }));
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: data.ambiguous_count - data.ambiguous.length }) }));
   }
   return [
     el("p", { class: "report-note", role: "status", text: t("ui.boximport.ambiguous_note", { count: data.ambiguous_count }) }),
@@ -251,7 +251,7 @@ export function unreadableList(data) {
   const files = FILE_PER_IMAGE.has(data.format);  // VOC and LabelMe: any file of the folder; YOLO: a label file
   const items = data.unreadable.map((name) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: name })));
   if (data.unreadable_count > data.unreadable.length) {
-    items.push(el("li", { class: "muted", text: t("ui.labeled.missing_more", { count: data.unreadable_count - data.unreadable.length }) }));
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: data.unreadable_count - data.unreadable.length }) }));
   }
   return [
     el("p", { class: "report-note", role: "status", text: t(files ? "ui.boximport.unreadable_files_note" : "ui.boximport.unreadable_note", { count: data.unreadable_count }) }),

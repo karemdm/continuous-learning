@@ -127,28 +127,16 @@ def test_fit_reports_every_epoch_keeps_the_best_and_finds_the_class_by_shade(tmp
     assert description["classes"] == ["c001", "c002"] and description["file"] == "model.npz"
 
 
-def test_without_validation_boxes_the_last_epoch_is_kept(tmp_path):
-    spec = spec_of(tmp_path)
-    del spec["inputs"]["validation_dataset"]
-    result = worker.Family(spec).fit(session()[0])
-    assert result["trained"] is True and result["best_epoch"] == 3
+def test_without_validation_boxes_the_last_epoch_is_kept(finetune_checks):
+    finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
 
 
-def test_patience_stops_when_the_validation_does_not_improve(tmp_path):
-    spec = spec_of(tmp_path, epochs=10, patience=1)
-    result = worker.Family(spec).fit(session()[0])
-    assert result["epochs_run"] < 10
+def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):
+    finetune_checks(worker, spec_of, session).patience_stops_without_improvement()
 
 
-def test_an_unreadable_training_image_is_warned_and_skipped(tmp_path):
-    spec = spec_of(tmp_path)
-    Path(spec["inputs"]["predict"][0]["path"]).unlink()
-    lines = Path(spec["inputs"]["dataset"]).read_text(encoding="utf-8").splitlines()
-    first = json.loads(lines[0])
-    Path(first["path"]).unlink()
-    live, out = session()
-    assert worker.Family(spec).fit(live)["trained"] is True
-    assert out.getvalue().count('"bad_image"') >= 2
+def test_an_unreadable_training_image_is_warned_and_skipped(finetune_checks):
+    finetune_checks(worker, spec_of, session).unreadable_image_is_warned_and_skipped(delete_files=True)
 
 
 class RecordingEngine(worker._det_engine.FakeEngine):
@@ -217,18 +205,8 @@ def test_the_pretrained_nano_learns_two_shades_on_a_few_epochs(tmp_path):
     }
 
 
-def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(tmp_path):
-    first = spec_of(tmp_path / "a")
-    worker.Family(first).fit(session()[0])
-    earlier = tmp_path / "a" / "out" / "weights" / "model.npz"
-    spec = spec_of(tmp_path / "b", epochs=1)
-    spec["inputs"]["start_weights"] = str(earlier)
-    family = worker.Family(spec)
-    assert family.start_weights(session()[0]) == earlier
-    family.engine.build(family.classes, pretrained=True, start=earlier)
-    with np.load(earlier) as stored:
-        assert np.allclose(family.engine.boxes, stored["boxes"])
-    assert family.fit(session()[0])["trained"] is True
+def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(finetune_checks):
+    finetune_checks(worker, spec_of, session).warm_start_begins_from_the_earlier_version("boxes")
 
 
 def test_a_warm_start_with_other_classes_or_no_description_is_skipped_with_a_warning(tmp_path):
