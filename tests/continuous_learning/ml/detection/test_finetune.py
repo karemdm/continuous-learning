@@ -16,7 +16,8 @@ from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.ml.core import train_run
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
-from continuous_learning.ml.versions.models import list_cards, write_card
+from continuous_learning.ml.measure.likely_choice import write_choice
+from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import list_runs, run_summary, write_current
 
@@ -123,6 +124,24 @@ def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     assert guess["model"] == 1 and guess["class"] == truth[ids[-1]] and guess["run"] == job.id
     with pytest.raises(ModelNotCurrent):
         predict(train_kit, model=2)
+
+
+def test_a_fine_tuned_version_keeps_the_likely_level_it_used_on_its_card(train_kit):
+    train_kit.populate(per_class=12, teach=6, references=0)
+    first = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    assert first.state == "done"
+    card = list_cards(train_kit.images.projects.path_of(train_kit.pid), "classification")[0]
+    assert card["likely_level"]["source"] == "own" and card["likely_level"]["target"] is None
+    choice = {"level": 0.3, "target": 0.9, "n": 20, "accuracy": {"value": 1, "low": 0.9, "high": 1}}
+    write_choice(
+        train_kit.images.projects.path_of(train_kit.pid),
+        1,
+        {**choice, "measured": 40, "chosen_at": "2026-12-01T00:00:00Z"},
+    )
+    second = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    assert second.state == "done"
+    used = version_card(train_kit.images.projects.path_of(train_kit.pid), "classification", 2)["likely_level"]
+    assert used["target"] == 0.9 and used["from_model"] == 1 and used["reason"] == "not_enough_data"
 
 
 def test_a_version_of_the_memory_family_is_not_run_again(train_kit):

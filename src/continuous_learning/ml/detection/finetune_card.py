@@ -28,6 +28,7 @@ def train_card(
     python: object,
     threshold: float,
     calibration: Mapping[str, object],
+    likely_level: JsonObject,
     answers: Mapping[str, JsonObject],
     levels: Mapping[str, int],
     measured: JsonObject,
@@ -50,6 +51,7 @@ def train_card(
         python: the Python the worker ran on.
         threshold: the margin from which an answer is Likely.
         calibration: how that threshold was calibrated.
+        likely_level: the Likely level used and where it comes from (``ml/measure/likely_target.py``).
         answers: the answers it wrote.
         levels: how many answers are in each level.
         measured: its measure on the images kept to measure.
@@ -97,6 +99,7 @@ def train_card(
         "best_epoch": result.get("best_epoch"),
         "validation": result.get("validation"),
         "head": {"margin_threshold": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
+        "likely_level": likely_level,
         "suggested": {"n": len(answers), **{level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}},
         "measure": measured,
         "artefact": {"kind": "weights", "file": WEIGHTS_FILE, "bytes": target.stat().st_size},

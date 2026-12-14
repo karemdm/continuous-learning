@@ -89,6 +89,7 @@ from continuous_learning.ml.embeddings.heads import (
     UNCERTAIN,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.measure.likely_target import finetune_level
 from continuous_learning.ml.versions.models import (
     check_ids,
     reserve_number,
@@ -120,6 +121,7 @@ class ClassifyRun(TrainRun[Choice, dict[str, str]]):
         weights: the pretrained weights of the component, or None when it needs none.
         target: the weights file of the version.
         levels: how many answers are in each level.
+        likely_level: the Likely level used and where it comes from (``ml/measure/likely_target.py``).
     """
 
     left_out: dict[str, int] = field(init=False)
@@ -127,6 +129,7 @@ class ClassifyRun(TrainRun[Choice, dict[str, str]]):
     weights: Path | None = field(init=False)
     target: Path = field(init=False)
     levels: dict[str, int] = field(init=False)
+    likely_level: JsonObject = field(init=False)
 
 
 def read_examples(run: ClassifyRun) -> None:
@@ -224,13 +227,23 @@ def measure_version(run: ClassifyRun) -> None:
     """Calibrate the levels on the validation answers, then answer and measure on the reference.
 
     Args:
-        run: the state; it gets ``threshold``, ``calibration``, ``number``, ``answers`` and ``measured``.
+        run: the state; it gets ``threshold`` (the level of the target chosen last when it reaches one),
+            ``calibration``, ``number``, ``answers``, ``likely_level`` and ``measured``.
     """
     announce(run.context, MEASURE)
     run.threshold, run.calibration = calibrate_margin(run.out, run.classes, run.support)
     ids, scores = read_scores(run.out, "scores", len(run.classes))
     run.number = reserve_number(run.project_dir, run.context.job_id)
     run.answers = guesses_from(ids, scores, run.classes, run.threshold, run.number, run.context.job_id)
+    run.threshold, run.likely_level = finetune_level(
+        run.project_dir,
+        run.annotation_type,
+        run.answers,
+        run.threshold,
+        run.entries,
+        run.groups,
+        list(run.support),
+    )
     run.measured = measure_answers(run.answers, run.entries, run.groups, list(run.support))
 
 
@@ -263,6 +276,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         python=run.outcome.hello.get("python"),
         threshold=run.threshold,
         calibration=run.calibration,
+        likely_level=run.likely_level,
         answers=run.answers,
         levels=run.levels,
         measured=run.measured,
