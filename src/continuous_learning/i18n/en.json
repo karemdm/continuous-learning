@@ -3641,6 +3641,7 @@
   "ui.trainset.few.title": "Some classes have fewer than {minimum} images in a part. A model cannot learn or be measured well on so few:",
   "ui.trainset.few.item": "{name}: {parts}",
   "ui.trainset.few.part": "{count} in {part}",
+  "ui.trainset.few.empty": "Some of these classes have 3 or more images but none in a part: their images stay together (near-copies or one folder) or are kept to measure, which go to test only. Classes: {classes}.",
   "ui.trainset.few.more.one": "{count} more class",
   "ui.trainset.few.more.other": "{count} more classes",
   "ui.trainset.format.title": "Format",

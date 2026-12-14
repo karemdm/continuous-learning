@@ -1,0 +1,1 @@
+- The training-set split now gives every part at least one image of each class that has 3 or more images, also on tiny sets and with the images kept to measure included, and the preview says plainly when a class cannot be spread.
