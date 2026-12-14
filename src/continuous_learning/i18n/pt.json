@@ -79,6 +79,7 @@
   "error.export_folder_not_writable": "O programa não tem permissão para gravar na pasta. Escolha outra pasta, por exemplo uma dentro de Documentos ou Imagens.",
   "error.export_parent_not_found": "A pasta seria nova, mas a pasta que a conteria não existe. Crie essa primeiro ou escolha uma pasta nova dentro de uma que exista.",
   "error.nothing_to_export": "Nenhuma imagem do projeto corresponde ao que você pediu para exportar.",
+  "error.archive_exists": "Já existe um arquivo com esse nome. Uma exportação nunca sobrescreve nada: escolha outro nome ou outra pasta.",
   "error.export_output_format": "Este formato não grava a saída escolhida. Para objetos separados escolha COCO, YOLO, CVAT ou PNG de máscara; para a classe de cada pixel, máscaras PNG ou máscaras PNG por classe.",
   "error.split_shares": "As partes de treinamento, validação e teste precisam somar 100, e o treinamento precisa de uma parte. Você escolheu {train}, {val} e {test}.",
   "error.training_set_format": "Um conjunto de treinamento deste tipo é gravado em outro formato: caixas em COCO ou YOLO, polígonos e máscaras em PNG de máscara.",

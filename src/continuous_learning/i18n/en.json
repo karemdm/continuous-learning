@@ -79,6 +79,7 @@
   "error.export_folder_not_writable": "The program is not allowed to write in the folder. Choose another folder, for example one inside Documents or Pictures.",
   "error.export_parent_not_found": "The folder would be new, but the folder that should hold it does not exist. Create that one first, or choose a new folder inside one that exists.",
   "error.nothing_to_export": "No image of the project matches what you asked to export.",
+  "error.archive_exists": "A file with this name already exists. An export never overwrites anything: choose another name or folder.",
   "error.export_output_format": "This format does not write the output you chose. For separate objects choose COCO, YOLO, CVAT or mask PNG; for the class of each pixel, mask PNG or mask PNG per class.",
   "error.split_shares": "The shares of train, validation and test must add up to 100, and train needs a share. You chose {train}, {val} and {test}.",
   "error.training_set_format": "A training set of this type is written in another format: boxes in COCO or YOLO, polygons and masks in mask PNG.",

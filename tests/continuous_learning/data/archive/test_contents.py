@@ -1,0 +1,86 @@
+import json
+
+from continuous_learning.data.archive.contents import (
+    CACHE,
+    DATA,
+    EMBEDDINGS,
+    LOG,
+    UNFINISHED,
+    UNKNOWN,
+    WEIGHTS,
+    file_reason,
+    plan_project,
+    version_of,
+    weight_files,
+)
+
+
+def write(path, text="{}"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def project_folder(root):
+    for name in (
+        "project.json",
+        "images.json",
+        "tags.json",
+        "labels/0000000000000001.json",
+        "masks/a/o1-x.png",
+    ):
+        write(root / name)
+    write(root / "labels.index.json")
+    write(root / "cache" / "thumbs" / "x.webp")
+    write(root / "project.log", "log")
+    write(root / "notes.xml", "<x/>")
+    card = {"format_version": 1, "number": 1, "artefact": {"files": ["head.npz"]}}
+    write(root / "models" / "m1" / "card.json", json.dumps(card))
+    for name in ("check.json", "head.npz", "weights/model.pt", "vectors.npy", "spec.json", "x.json.tmp"):
+        write(root / "models" / "m1" / name)
+    write(root / "models" / "m2" / "reserved.json")
+    write(root / "models" / "m2" / "answers.json")
+    write(root / "models" / "runs" / "j0001.json")
+    write(root / "models" / "current.json")
+    return root
+
+
+def test_the_plan_keeps_what_people_and_versions_made(tmp_path):
+    plan = plan_project(project_folder(tmp_path / "p0001"))
+    roles = {item.relative: item.role for item in plan.files}
+    assert roles == {
+        "images.json": DATA,
+        "labels/0000000000000001.json": DATA,
+        "masks/a/o1-x.png": DATA,
+        "models/current.json": DATA,
+        "models/m1/card.json": DATA,
+        "models/m1/check.json": DATA,
+        "models/m1/head.npz": WEIGHTS,
+        "models/m1/weights/model.pt": WEIGHTS,
+        "models/runs/j0001.json": DATA,
+        "project.json": DATA,
+        "tags.json": DATA,
+    }
+    assert [item.relative for item in plan.files] == sorted(roles, key=lambda name: tuple(name.split("/")))
+    assert plan.skipped == {CACHE: 2, LOG: 1, UNKNOWN: 1, EMBEDDINGS: 1, UNFINISHED: 4}
+
+
+def test_reasons_of_single_files(tmp_path):
+    assert file_reason(tmp_path / "labels.index.json") == CACHE
+    assert file_reason(tmp_path / "normal_vectors.npy") == EMBEDDINGS
+    assert file_reason(tmp_path / "cancel") == UNFINISHED
+    assert file_reason(tmp_path / ".hidden") == UNFINISHED
+    assert file_reason(tmp_path / "a.part") == UNFINISHED
+    assert file_reason(tmp_path / "worker.log") == LOG
+    assert file_reason(tmp_path / "card.json") is None
+
+
+def test_versions_and_their_weights(tmp_path):
+    assert version_of(("models", "m3", "card.json")) == "m3"
+    assert version_of(("models", "runs", "j1.json")) is None
+    assert version_of(("models", "m3")) is None
+    assert weight_files(tmp_path) == frozenset()
+    write(tmp_path / "card.json", "[1]")
+    assert weight_files(tmp_path) == frozenset()
+    write(tmp_path / "card.json", json.dumps({"artefact": {"files": ["a.bin", "weights/b.pt"]}}))
+    assert weight_files(tmp_path) == {"a.bin", "weights/b.pt"}
