@@ -19,7 +19,7 @@ import { buildFilters, buildLearn, buildTop } from "./data/data-build.js";
 import { paintLanguage, wireControls } from "./data/data-controls.js";
 import { wireDrop } from "./data/data-drop.js";
 import { rememberReport } from "./data/data-import.js";
-import { wireImportButtons } from "./data/data-menus.js";
+import { registerDataActions, wireImportButtons } from "./data/data-menus.js";
 import { openPage } from "./data/data-open.js";
 import { wireSelection } from "./data/data-selection.js";
 import { createState } from "./data/data-state.js";
@@ -40,6 +40,7 @@ export async function mountLibrary(root, project, signal) {
   rememberReport(s);
   buildTop(s);
   wireImportButtons(s);
+  registerDataActions(s);
   buildFilters(s);
   buildTags(s);
   buildViews(s);

@@ -1,0 +1,2 @@
+- Command palette: it also finds the classes of the open project (they open Data on that class), images by file name, and the actions of the page (Learn and suggest, Import, Export).
+- App settings > Shortcuts: change the key of a shortcut (by physical key), see which command already has a key, and reset one key or all; the changes work at once and stay in the browser.

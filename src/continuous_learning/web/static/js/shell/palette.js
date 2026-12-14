@@ -11,31 +11,44 @@
  */
 
 import { api, quietly } from "./api.js";
+import { currentProject } from "./current-project.js";
 import { openDialog } from "./dialog.js";
 import { el } from "./dom.js";
 import { listCommands } from "./hotkeys.js";
 import { t } from "./i18n.js";
 import { projectHref } from "./routes.js";
 import { searchByName } from "./search.js";
+import { chosenType, loadTypes } from "./types.js";
 
 /** At most this many results are drawn, so a long list of projects stays quick; typing narrows it. */
 const MAX_RESULTS = 40;
 
 /** The words for the kind of a result. */
-const KINDS = { command: "ui.palette.kind.command", project: "ui.palette.kind.project" };
+const KINDS = {
+  command: "ui.palette.kind.command",
+  project: "ui.palette.kind.project",
+  class: "ui.palette.kind.class",
+  image: "ui.palette.kind.image",
+};
+/** An image is searched by file name from this many characters, after this many milliseconds without typing. */
+const IMAGE_MIN = 2;
+const IMAGE_WAIT_MS = 250;
+const IMAGE_COUNT = 8;
 
 let counter = 0;
 /** @type {Object|null} the palette on screen (see `showPalette`), so a change of language can write it again */
 let open = null;
 
 /**
- * Turn the commands and the projects into one list of results.
- * @param {Array<{id: string, name: string}>} projects - the projects of the application.
+ * Turn the commands, the projects, the classes of the open project and the images found into one list of results.
+ * @param {{projects: Array<{id: string, name: string}>, classes: Array<{id: string, name: string}>, images: Array<{id: string, name: string}>, projectId: string|null}} found - what is known.
  * @param {Function} go - called with an address to open it.
  * @returns {Array<{id: string, name: string, kind: string, keys: string, run: Function}>} the commands first (without
- *   the palette itself), then the projects; `name` is what is searched and shown.
+ *   the palette itself), then the projects, the classes (they open the images of the class) and, last, the images
+ *   (they open Data on that image; already matched by the server, so the text is not matched again); `name` is what is
+ *   searched and shown.
  */
-export function buildResults(projects, go) {
+export function buildResults({ projects, classes, images, projectId }, go) {
   const commands = listCommands()
     .filter((item) => item.id !== "palette.open")
     .map((item) => ({ id: item.id, name: item.title, kind: "command", keys: item.keys, run: item.run }));
@@ -46,7 +59,10 @@ export function buildResults(projects, go) {
     keys: "",
     run: () => go(projectHref(project.id, "overview")),
   }));
-  return [...commands, ...opened];
+  const data = (query) => () => go(projectHref(projectId, "data", null, null, query));
+  const ofClasses = classes.map((item) => ({ id: `class.${item.id}`, name: item.name, kind: "class", keys: "", run: data({ class: item.id }) }));
+  const ofImages = images.map((item) => ({ id: `image.${item.id}`, name: item.name, kind: "image", keys: "", run: data({ ids: item.id }), matched: true }));
+  return [...commands, ...opened, ...ofClasses, ...ofImages];
 }
 
 /**
@@ -86,12 +102,49 @@ function mark(p) {
  * @param {Object} p - the state of the palette (see `showPalette`).
  */
 function draw(p) {
-  const found = searchByName(buildResults(p.projects, p.go), p.input.value);
+  const all = buildResults(p, p.go);
+  const found = [...searchByName(all.filter((item) => !item.matched), p.input.value), ...all.filter((item) => item.matched)];
   p.shown = found.slice(0, MAX_RESULTS);
   p.active = 0;
   p.list.replaceChildren(...p.shown.map((item, index) => optionFor(item, p.prefix, index)));
   p.status.textContent = p.shown.length === 0 ? t("ui.palette.none") : t("ui.palette.count", { count: p.shown.length });
   mark(p);
+}
+
+/**
+ * Look for images by file name a moment after the person stopped typing (an answer that arrives late is dropped).
+ * @param {Object} p - the state of the palette (see `showPalette`).
+ */
+function searchImages(p) {
+  window.clearTimeout(p.timer);
+  const text = p.input.value.trim();
+  if (p.projectId === null || text.length < IMAGE_MIN) {
+    if (p.images.length > 0) {
+      p.images = [];
+      draw(p);
+    }
+    return;
+  }
+  p.timer = window.setTimeout(async () => {
+    const path = `/api/projects/${p.projectId}/images?limit=${IMAGE_COUNT}&q=${encodeURIComponent(text)}`;
+    const answer = await quietly(api(path, { quiet: true }));
+    if (p.dialog.element.isConnected && p.input.value.trim() === text) {
+      p.images = (answer?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
+      draw(p);
+    }
+  }, IMAGE_WAIT_MS);
+}
+
+/**
+ * Read the classes of the open project (the type the person works on) for the palette.
+ * @param {Object} p - the state of the palette (see `showPalette`).
+ */
+async function loadClasses(p) {
+  const types = await quietly(loadTypes(p.projectId));
+  if (types && p.dialog.element.isConnected) {
+    p.classes = (types.find((item) => item.id === chosenType(p.projectId, types))?.classes ?? []).map((item) => ({ id: item.id, name: item.name }));
+    draw(p);
+  }
 }
 
 /**
@@ -168,8 +221,12 @@ export function showPalette({ go = openAddress } = {}) {
   const list = el("div", { class: "palette-list", role: "listbox", id: `${prefix}-list` });
   const status = el("p", { class: "muted palette-status", role: "status" });
   const dialog = openDialog({ title: t("ui.palette.title"), body: el("div", { class: "palette" }, input, list, status), initialFocus: ".palette-input" });
-  const p = { prefix, go, input, list, status, dialog, projects: [], shown: [], active: 0 };
-  input.addEventListener("input", () => draw(p));
+  const projectId = currentProject()?.id ?? null;
+  const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], timer: 0, shown: [], active: 0 };
+  input.addEventListener("input", () => {
+    draw(p);
+    searchImages(p);
+  });
   input.addEventListener("keydown", (event) => onKey(p, event));
   list.addEventListener("click", (event) => {
     const option = event.target.closest?.(".palette-option");
@@ -181,6 +238,9 @@ export function showPalette({ go = openAddress } = {}) {
   document.addEventListener("cl:language", onLanguage);
   writeTexts(p);
   draw(p);
+  if (projectId !== null) {
+    loadClasses(p);
+  }
   quietly(api("/api/projects", { quiet: true })).then((answer) => {
     if (dialog.element.isConnected && answer?.projects) {
       p.projects = answer.projects;
