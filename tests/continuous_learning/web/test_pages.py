@@ -5,6 +5,7 @@ import random
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -7359,3 +7360,25 @@ def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     assert 't("ui.curation.region.tag_hint")' in regions
     css = read_static("css", "tags.css")
     assert "#data-class-filters .data-views, #data-class-filters .tag-filter { position: static; }" in css
+
+
+DOCS = Path(__file__).resolve().parents[3] / "docs"
+
+
+def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
+    # issue #1421 (docs): the shortcuts of UX.md and the pt guide match the "?" of the Curation map
+    toolbar = read_static("js", "components", "curation", "map-toolbar.js")
+    body = toolbar[toolbar.index("export function mapShortcuts()") :]
+    body = body[: body.index("];")]
+    rows = re.findall(r'\[(?:"([^"]+)"|t\("([^"]+)"\)), t\("([^"]+)"\)\]', body)
+    assert len(rows) == 11
+    for doc, lang in (("UX.md", "en"), ("GUIA.pt-BR.md", "pt")):
+        words = texts(lang)
+        text = (DOCS / doc).read_text(encoding="utf-8")
+        for key, key_text, action in rows:
+            assert f"| `{key or words[key_text]}` | {words[action]} |" in text, (doc, key or key_text)
+    ux = (DOCS / "UX.md").read_text(encoding="utf-8")
+    assert '*saved filters* ("filtros salvos"' in ux and '*gallery* ("galeria")' in ux
+    assert '*Show clusters* ("Mostrar clusters"' in ux and "the tiles scroll sideways" not in ux
+    guide = (DOCS / "GUIA.pt-BR.md").read_text(encoding="utf-8")
+    assert "## A janela Curadoria" in guide and "**Filtros salvos**" in guide

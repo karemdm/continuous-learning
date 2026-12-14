@@ -28,7 +28,7 @@ com CPU, em qualquer sistema operacional.
 | Revisar | Aceitar, corrigir ou rejeitar sugestões; em caixas: caixas tracejadas com o nível em palavras, fila, controle de poucas e seguras a muitas e arriscadas, aceitar as prováveis a partir de uma amostra de 30 com o limite de erro dito, Desfazer, e caixas rejeitadas que não voltam a ser sugeridas | disponível |
 | Avaliar, Versões e Comparar | Versões do modelo, a medida nas imagens reservadas para medir com n e intervalo (mAP50 para caixas), medir uma versão de novo, os erros de uma versão sobre as imagens, comparar duas versões com bootstrap por grupos pareado, curva de aprendizado | disponível |
 | Imagens reservadas para medir | Reservar imagens (na importação ou em Dados) para que os rótulos só meçam o modelo; uma imagem reservada não mostra sugestões e sai da medida quando as caixas dela são salvas | disponível |
-| Curadoria | Uma aba de Dados que cuida das imagens: vazamentos (quase-cópias entre imagens de ensino e guardadas para medir), duplicatas, imagens parecidas, possíveis rótulos errados a partir dos embeddings, imagens inutilizáveis, de formato estranho, escuras, claras ou borradas com limites que você move, escolhas diversas do que rotular em seguida e um mapa de similaridade (UMAP ou PCA) com clusters e regiões salvas que viram tags; toda ação é sua: rotular, enviar para revisão, guardar para medir, ensinar com, ignorar (fora do aprendizado e da medida, recuperável) | disponível |
+| Curadoria | Uma aba de Dados que cuida das imagens: vazamentos (quase-cópias entre imagens de ensino e guardadas para medir), duplicatas, imagens parecidas, possíveis rótulos errados a partir dos embeddings, imagens inutilizáveis, de formato estranho, escuras, claras ou borradas com limites que você move, escolhas diversas do que rotular em seguida e um mapa de similaridade (UMAP ou PCA) com clusters e regiões salvas que viram tags; toda ação é sua: rotular, ver as imagens na galeria, usar para ensinar, guardar para medir, enviar para revisão, salvar como região, criar tag, ignorar (fora do ensino e da medida, recuperável) | disponível |
 | Lixeira de imagens | Apagar imagens oferece **Mover para a lixeira** (rótulos e sugestões ficam, restaure pela Lixeira em Dados) ou **Apagar de vez** | disponível |
 | Caixas | Desenhar, selecionar, mover, redimensionar e apagar caixas com o mouse ou só com o teclado; desfazer e refazer; salvamento automático; marcar a imagem como completa ou uma classe como "não está aqui" para o modelo aprender o que é fundo | disponível para detecção |
 | Polígonos e pincel | Editor próprio para os tipos de segmentação: desenhar polígonos com buracos e encaixe; pintar e apagar máscaras com pincel de tamanho ajustável, preencher buracos ou dentro de um contorno, caneta pelo teclado e anel no celular; desfazer e salvamento automático; máscaras salvas como PNG de 1 bit no tamanho da imagem | disponível para segmentação |
@@ -59,6 +59,54 @@ com CPU, em qualquer sistema operacional.
    versões com a medida e grava as sugestões da escolhida (os rótulos não mudam).
 
 Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta.
+
+## A janela Curadoria
+
+**Curadoria** é a terceira aba de Dados (**Tasks | Imagens | Curadoria**).
+
+- **Checagens**: no topo, um botão por checagem (Vazamentos, Duplicatas, Parecidas, Possíveis rótulos errados,
+  Inutilizáveis, Formato estranho, Escuras ou claras, Borradas, Escolhas diversas, Ignoradas), com o número e a
+  parte das imagens. Clique numa para ver o painel dela.
+- **Mapa**: cada ponto é uma imagem e as parecidas ficam perto. A barra do mapa tem três grupos: as ferramentas
+  (**Selecionar**, **Caixa**, **Laço**, **Mover**), a visão (**Colorir por** e a chave **Mostrar clusters**) e o
+  mapa (**Ajustar à tela** e **⋯ Opções do mapa**, com o layout, **Recalcular o mapa** e **Instalar layout UMAP…**).
+  Com **Mostrar clusters** desligada o mapa fica limpo: **Selecionar** pega só pontos e você desenha regiões
+  livremente. A escolha fica guardada por projeto.
+- **Coluna ao lado**: os botões dos clusters, as **Regiões** (áreas salvas do mapa; uma região vira tag para ser usada
+  nos filtros) e, em telas largas, a linha da seleção.
+- **Barra de ações** (embaixo, fixa): **×** limpa a seleção, **Rotular N**, **Ver imagens**, **Papel ▾** (**Usar
+  para ensinar**, **Guardar para medir**), **Mais ▾** (**Enviar para revisão**, **Mostrar em Imagens**, **Salvar
+  como região**, **Criar tag**) e **Ignorar N ▾**, em vermelho. Um item que não muda nada fica desligado e diz o
+  porquê; um que muda só parte diz quantas ("3 de 10 mudam").
+- **Galeria**: **Ver imagens**, um clique duplo num cluster, Enter no botão de um cluster ou de uma região ou
+  **Mostrar imagens** no menu de uma região abrem as imagens do grupo em tela cheia, com os papéis como filtros
+  (Ensinadas, Para medir, Sem rótulo), os tamanhos P M G e **Voltar ao mapa**; embaixo, a mesma barra de ações.
+- **Larguras**: a partir de 1440 px o mapa ocupa a largura e a altura da janela; no celular só há **Selecionar**, as
+  checagens quebram em linhas (a página nunca rola para o lado) e a barra mostra `[×] Rotular N · Ver · ⋯`, com o
+  resto em **Mais ações**.
+
+**Atalhos do mapa** (o botão **?** do mapa lista os mesmos; funcionam só com o mapa em foco):
+
+| Tecla | Ação |
+|---|---|
+| `V` | Selecionar |
+| `B` | Caixa |
+| `L` | Laço |
+| `H` | Mover |
+| `Espaço (segurar)` | Mover |
+| `0` | Ajustar à tela |
+| `+` | Aumentar zoom |
+| `−` | Diminuir zoom |
+| `C` | Mostrar clusters |
+| `?` | Atalhos do mapa |
+| `Esc` | Descartar a forma ou limpar a seleção |
+
+Na galeria: as setas, `Home`, `End`, `PgUp` e `PgDn` andam, `Espaço` marca uma imagem, `Enter` abre, `[` e `]` vão
+ao grupo anterior e ao próximo e `Esc` volta ao mapa.
+
+Em **Imagens**, duas ajudas para achar imagens, que nunca mudam o modelo: **Tags** (marque imagens com palavras
+suas, como noite ou lote 3) e **Filtros salvos** (guarde os filtros atuais com um nome e volte a eles com um
+clique).
 
 ## Como ler os resultados
 
