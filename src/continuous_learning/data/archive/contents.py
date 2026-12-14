@@ -9,8 +9,8 @@ snapshots (``snapshots/``) go too.
 
 Out stay, counted by reason in the manifest:
 
-- ``cache``: folders named ``cache``, ``tmp`` or ``checkpoint`` and the label index (``labels.index.json``),
-  which the app rebuilds;
+- ``cache``: folders named ``cache``, ``tmp`` or ``checkpoint`` and the label indexes (``labels.index.json``,
+  ``labels.<type>.index.json``), which the app rebuilds;
 - ``embeddings``: the vectors a worker left next to a version (``vectors.npy``, ...): embedding caches are
   never exported;
 - ``log``: text logs (``*.log``, ``*.txt``), which may quote paths of this computer;
@@ -124,7 +124,7 @@ def file_reason(path: Path) -> str | None:
     name = path.name
     lowered = name.lower()
     reason: str | None = None
-    if name in CACHE_FILES:
+    if name in CACHE_FILES or (name.startswith("labels.") and name.endswith(".index.json")):
         reason = CACHE
     elif name in EMBEDDING_FILES:
         reason = EMBEDDINGS

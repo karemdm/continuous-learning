@@ -1,0 +1,165 @@
+import json
+import zipfile
+
+import pytest
+
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.archive.importer import (
+    BUSY_REASON,
+    ArchiveImport,
+    free_name,
+    import_archive,
+    missing_images,
+    missing_weights,
+    write_bytes,
+)
+from continuous_learning.data.archive.writer import ExportOptions, write_archive
+from continuous_learning.projects.projects import Projects
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def no_progress(*_):
+    return None
+
+
+def never():
+    return False
+
+
+def labels_of(folder):
+    return {path.name: read(path) for path in sorted((folder / "labels").glob("*.json"))}
+
+
+def run_ids(folder):
+    return sorted(path.stem for path in (folder / "models" / "runs").glob("*.json"))
+
+
+def store_files(root):
+    return sorted(path.relative_to(root).as_posix() for path in (root / "store").rglob("*") if path.is_file())
+
+
+def test_round_trip_gives_the_same_labels_classes_check_set_and_measure(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(weights=True))
+    before = {project.id for project in kit.projects.list_projects()}
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    assert report.project not in before and report.name == "Flowers (2)"
+    old, new = kit.project_dir, kit.projects.path_of(report.project)
+    (old_job,), (new_job,) = run_ids(old), run_ids(new)
+    assert new_job != old_job  # the job counter of the workspace gave a new id: nothing collides
+    renamed = {
+        name: json.loads(json.dumps(label).replace(f'"{old_job}"', f'"{new_job}"'))
+        for name, label in labels_of(old).items()
+    }
+    assert labels_of(new) == renamed
+    original, imported = kit.projects.get(kit.pid), kit.projects.get(report.project)
+    assert imported.classes == original.classes and imported.types == original.types
+    for name in ("models/m1/check.json", "models/m1/support.json"):
+        assert read(new / name) == read(old / name)
+    answers = (old / "models/m1/answers.json").read_text(encoding="utf-8")
+    assert read(new / "models/m1/answers.json") == json.loads(answers.replace(f'"{old_job}"', f'"{new_job}"'))
+    card = read(new / "models/m1/card.json")
+    assert card["measure"] == read(old / "models/m1/card.json")["measure"] and card["job"] == new_job
+    assert read(new / "models/runs" / f"{new_job}.json")["job"] == new_job
+    assert (new / "models/m1/head.npz").read_bytes() == (old / "models/m1/head.npz").read_bytes()
+    assert report.restored["labels"] == 36 and report.restored["references"] == 2
+    assert report.restored["versions"] == 1 and report.restored["runs"] == 1 and report.restored["tags"] == 1
+    assert "weights_missing" not in report.skipped and "images_missing" not in report.skipped
+    assert kit.projects.busy_reason(report.project) is None
+
+
+def test_versions_and_retired_numbers_are_kept_so_no_number_is_given_again(kit, tmp_path):
+    retired = {"format_version": 1, "largest": 7}
+    (kit.project_dir / "models" / "retired.json").write_text(json.dumps(retired), encoding="utf-8")
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    new = kit.projects.path_of(report.project)
+    assert read(new / "models" / "retired.json") == retired
+    assert (new / "models" / "m1" / "card.json").is_file()
+    assert report.skipped["weights_missing"] == 1  # exported without weights
+
+
+def test_into_another_workspace_without_images_the_report_says_they_are_missing(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        report = import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert report.project == "p0001" and report.name == "Flowers"
+        assert report.restored["images"] == 0
+        assert report.skipped["images_missing"] == len(kit.images.load(kit.pid))
+
+
+def test_images_come_with_the_archive_into_another_store(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    with Workspace.open(tmp_path / "other") as workspace:
+        report = import_archive(Projects(workspace), tmp_path / "a.zip", no_progress, never)
+        assert report.restored["images"] == len(kit.images.load(kit.pid))
+        assert store_files(workspace.root) == store_files(kit.scheduler.workspace.root)
+
+
+def test_a_refused_archive_changes_nothing(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "bad.zip", "w") as target:
+        for info in source.infolist():
+            data = source.read(info)
+            target.writestr(info, data + b" " if info.filename.startswith("project/labels/") else data)
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(ArchiveDamaged):
+            import_archive(projects, tmp_path / "bad.zip", no_progress, never)
+        assert projects.list_projects() == [] and store_files(workspace.root) == []
+
+
+def test_a_newer_format_changes_nothing(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "new.zip", "w") as target:
+        for info in source.infolist():
+            data = source.read(info)
+            if info.filename == "manifest.json":
+                data = json.dumps({**json.loads(data), "format_version": 99}).encode()
+            target.writestr(info, data)
+    count = len(kit.projects.list_projects())
+    with pytest.raises(ArchiveNewerFormat):
+        import_archive(kit.projects, tmp_path / "new.zip", no_progress, never)
+    assert len(kit.projects.list_projects()) == count
+
+
+def test_a_cancel_leaves_no_project_and_no_new_image(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        phases = []
+        progress = lambda done, total, phase: phases.append(phase)  # noqa: E731
+        cancelled = lambda: phases.count("images") >= 3  # noqa: E731
+        assert import_archive(projects, tmp_path / "a.zip", progress, cancelled) is None
+        assert {"check", "project", "images"} <= set(phases)
+        assert projects.list_projects() == [] and store_files(workspace.root) == []
+        assert not projects.busy_reason("p0001")
+
+
+def broken(*_):
+    raise OSError("disk")
+
+
+def test_a_failure_removes_what_was_written(kit, tmp_path, monkeypatch):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        monkeypatch.setattr(ArchiveImport, "store_files", broken)
+        with pytest.raises(OSError):
+            import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert not any((workspace.root / "projects").iterdir())
+
+
+def test_helpers(kit, tmp_path):
+    assert free_name(kit.projects, "flowers") == "flowers (2)"
+    assert free_name(kit.projects, "  ") == "Project"
+    assert len(free_name(kit.projects, "x" * 200)) == 80
+    write_bytes(tmp_path / "a" / "b.json", b"{}")
+    assert (tmp_path / "a" / "b.json").read_bytes() == b"{}"
+    assert missing_weights(tmp_path) == 0
+    assert missing_images(tmp_path, tmp_path) == (0, 0)
+    assert BUSY_REASON == "import_project"
