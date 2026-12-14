@@ -30,8 +30,7 @@ import _embedding
 import numpy as np
 import timm
 import torch
-from _common import BANK_FILE
-from efficientad import PREDICT_PHASE
+from _common import BANK_FILE, PREDICT_PHASE
 from efficientad import Family as TrainedFamily
 
 DEFAULT_STEPS = 1500

@@ -1,0 +1,1 @@
+- The anomaly file names the server reads now come from `ml/workers/_common.py`, one `normalise` serves the workers and `dinomaly` takes its phase name from there too.

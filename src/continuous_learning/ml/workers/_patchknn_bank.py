@@ -22,6 +22,7 @@ the labelled patches of the support in a bank and gives each patch of a new imag
 
 from dataclasses import dataclass, replace
 
+import _common
 import _dense_head
 import numpy as np
 
@@ -78,9 +79,7 @@ def normalise(tokens: np.ndarray) -> np.ndarray:
     Returns:
         float32 ``(N, D)``; a zero row stays zero.
     """
-    flat = tokens.astype(np.float32, copy=False)
-    norms = np.linalg.norm(flat, axis=1, keepdims=True)
-    result: np.ndarray = flat / np.maximum(norms, 1e-12)
+    result: np.ndarray = _common.normalise(tokens.astype(np.float32, copy=False))
     return result
 
 

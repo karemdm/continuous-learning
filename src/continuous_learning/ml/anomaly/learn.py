@@ -68,11 +68,8 @@ from continuous_learning.ml.anomaly.compare_anomaly import write_reference_score
 from continuous_learning.ml.anomaly.parts import BY_PART, leave_out_groups, part_groups
 from continuous_learning.ml.anomaly.run import AnomalyRun, learn_card, learn_result
 from continuous_learning.ml.anomaly.scores import (
-    BANK_FILE,
     MAPS_FOLDER,
-    NORMAL_VECTORS_FILE,
     OUT,
-    VECTORS_FILE,
     WRITES_ORDER,
     bank_ids,
     defect_class_of,
@@ -122,6 +119,7 @@ from continuous_learning.ml.versions.versions import (
     write_order,
     writes_suggestions,
 )
+from continuous_learning.ml.workers._common import BANK_FILE, NORMAL_VECTORS_FILE, VECTORS_FILE
 from continuous_learning.projects.project_models import ANOMALY, Project, require_type
 
 RESUME_LEARN = "anomaly.learn"  # how ``submit_learn`` is named in the ``Resume`` of its job
