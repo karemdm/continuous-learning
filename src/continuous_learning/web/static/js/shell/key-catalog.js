@@ -161,10 +161,12 @@ export function keyMatch(id, when) {
  * @param {string} code - the `event.code` a command would take.
  * @param {boolean} shift - whether the command needs Shift.
  * @param {boolean} mod - whether the command needs Ctrl or Command.
+ * @param {boolean} [single] - whether the command fires on one key press; the second key of a sequence ("g d") never
+ *   starts the class search, so the letters of `label.type` only clash with a single key.
  * @returns {{id: string, ids: string[], title: string}|null} the keys in the way (`id`: the first) and the names of
  *   what they do, joined (a digit labels on one screen and sets a flag on another), or null when the key is free.
  */
-export function findPageKey(code, shift, mod) {
-  const hits = LABEL_PAGE_KEYS.filter((item) => item.mod === mod && item.codes.includes(code) && (item.shift === null || item.shift === shift));
+export function findPageKey(code, shift, mod, single = true) {
+  const hits = LABEL_PAGE_KEYS.filter((item) => (single || item.id !== "label.type") && item.mod === mod && item.codes.includes(code) && (item.shift === null || item.shift === shift));
   return hits.length === 0 ? null : { id: hits[0].id, ids: hits.map((item) => item.id), title: [...new Set(hits.map((item) => t(item.text)))].join(" / ") };
 }
