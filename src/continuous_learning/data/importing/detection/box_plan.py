@@ -1,6 +1,7 @@
 """Planning the import of a box dataset: what the files hold, a preview of it and the plan to apply."""
 
 import math
+import os
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -23,10 +24,12 @@ from continuous_learning.data.importing.detection.box_scan import (
     CVAT,
     FORMATS,
     UNLISTED_IMAGE,
+    VOC,
     YOLO,
     BoxScan,
     ImageBoxes,
 )
+from continuous_learning.data.importing.detection.box_voc import scan_voc
 from continuous_learning.data.importing.detection.box_yolo import scan_yolo
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
@@ -80,7 +83,7 @@ class BoxPreview:
     """The dry run of an import with boxes.
 
     Attributes:
-        format: ``coco``, ``yolo`` or ``cvat``.
+        format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
         groups: the names found, in the order of first appearance.
         images: images the source lists that were found.
         with_boxes: of those, the ones with at least one box inside the image.
@@ -110,6 +113,8 @@ class BoxPreview:
             ``box_image_unlisted``.
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
+        ignored: what the source says about boxes that the app does not keep, by name, with the boxes each
+            concerns (VOC ``difficult`` and ``truncated``); the boxes are imported.
     """
 
     format: str
@@ -136,6 +141,7 @@ class BoxPreview:
     unreadable_count: int = 0
     unlisted_boxes: int = 0
     sets: list[NameSet] = field(default_factory=list)
+    ignored: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -173,6 +179,8 @@ class BoxPlan:
         annotation_type: the annotation type the classes and labels belong to.
         all_listed: True when the files list every object of each image (the images are marked complete).
         unlisted_boxes: COCO annotations of an image the file does not list (refused, ``box_image_unlisted``).
+        ignored: what the source says about boxes that the app does not keep, by name, with the boxes each
+            concerns (see ``BoxPreview``).
     """
 
     images: list[PlannedImage]
@@ -188,6 +196,7 @@ class BoxPlan:
     annotation_type: str = DETECTION
     all_listed: bool = True
     unlisted_boxes: int = 0
+    ignored: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -236,7 +245,7 @@ def check_source(path: str) -> Path:
     """Validate the file or folder given for an import with boxes.
 
     Args:
-        path: as typed (``~`` is expanded): a COCO JSON, a CVAT XML or a YOLO folder.
+        path: as typed (``~`` is expanded): a COCO JSON, a CVAT XML, a VOC XML or a folder (YOLO or VOC).
 
     Returns:
         The absolute path.
@@ -259,6 +268,26 @@ def check_source(path: str) -> Path:
     return found.resolve()
 
 
+def _holds_xml_not_text(folder: Path) -> bool:
+    """Tell whether a folder has XML files and no text file (a VOC folder, not a YOLO one).
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        True when an ``.xml`` file is under it and no ``.txt`` one.
+    """
+    found = False
+    for _, subfolders, files in os.walk(folder):
+        subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+        for name in files:
+            suffix = Path(name).suffix.lower()
+            if suffix == ".txt":
+                return False
+            found = found or suffix == ".xml"
+    return found
+
+
 def detect_format(path: Path, requested: str | None = None) -> str:
     """Tell the format of a source of boxes.
 
@@ -267,7 +296,8 @@ def detect_format(path: Path, requested: str | None = None) -> str:
         requested: the format the person chose, or None to tell it from the path.
 
     Returns:
-        ``coco`` (a ``.json`` file), ``cvat`` (a ``.xml`` file), ``yolo`` (a folder) or ``requested``.
+        ``coco`` (a ``.json`` file), ``cvat`` (a ``.xml`` file), ``voc`` (a folder with XML files and no
+        text file), ``yolo`` (any other folder) or ``requested``.
 
     Raises:
         BoxFormatUnknown: if it cannot be told.
@@ -275,7 +305,7 @@ def detect_format(path: Path, requested: str | None = None) -> str:
     if requested is not None:
         return requested
     if path.is_dir():
-        return YOLO
+        return VOC if _holds_xml_not_text(path) else YOLO
     found = SUFFIX_FORMATS.get(path.suffix.lower())
     if found is None:
         raise BoxFormatUnknown(str(path))
@@ -291,9 +321,9 @@ def scan_boxes(
     """Read a source of boxes with the reader of its format.
 
     Args:
-        path: the COCO JSON or CVAT XML file, or the YOLO folder.
-        annotation_format: ``coco``, ``yolo`` or ``cvat``.
-        images_folder: the folder of the images when they are not next to the file (COCO and CVAT).
+        path: the COCO JSON or CVAT XML file, the YOLO folder, or the VOC folder (or one VOC XML file).
+        annotation_format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
+        images_folder: the folder of the images when they are not next to the file (not YOLO).
         polygons_as_boxes: read a YOLO-seg polygon as the box around it; COCO and CVAT ignore it.
 
     Returns:
@@ -303,14 +333,18 @@ def scan_boxes(
         BoxFormatUnknown: if the format is not one of ``FORMATS`` or does not fit the path (a file for YOLO, a
             folder for COCO or CVAT).
         BoxFileNotReadable: if the source is not in the format.
-        BoxFileUnsafe: if a CVAT XML declares a DOCTYPE or an entity.
+        BoxFileUnsafe: if a CVAT or VOC XML declares a DOCTYPE or an entity.
         BoxFileUnsupported: if the XML is not CVAT for images.
     """
     folder = path.is_dir()
-    if annotation_format not in FORMATS or folder != (annotation_format == YOLO):
+    if annotation_format not in FORMATS or (
+        annotation_format != VOC and folder != (annotation_format == YOLO)
+    ):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
         return scan_yolo(path, polygons_as_boxes)
+    if annotation_format == VOC:
+        return scan_voc(path, images_folder)
     if annotation_format == COCO:
         return scan_coco(path, images_folder)
     return scan_cvat(path, images_folder)
@@ -464,6 +498,7 @@ def build_box_preview(
         unreadable_count=len(scan.unreadable),
         unlisted_boxes=scan.unlisted_boxes,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
+        ignored=dict(scan.ignored),
     )
 
 
@@ -518,4 +553,5 @@ def build_box_plan(
         seed,
         all_listed=all_listed,
         unlisted_boxes=scan.unlisted_boxes,
+        ignored=dict(scan.ignored),
     )

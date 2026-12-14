@@ -73,6 +73,7 @@ BOX_FILES: dict[str, str] = {
     box_formats.COCO: box_formats.COCO_FILE,
     box_formats.YOLO: box_formats.YOLO_LABELS,
     box_formats.CVAT: box_formats.CVAT_FILE,
+    box_formats.VOC: box_formats.VOC_FOLDER,
 }
 
 
@@ -138,7 +139,8 @@ class ExportOptions:
         ids: the image ids of ``selected`` (ignored for the other scopes; ids the project lacks are skipped).
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
-        format: for a type of boxes, ``coco``, ``yolo`` or ``cvat`` (``box_formats.py``); empty for classes.
+        format: for a type of boxes, ``coco``, ``yolo``, ``cvat`` or ``voc`` (``box_formats.py``); empty for
+            classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).
         include_reference: also export the boxes, polygons and masks an import kept to measure (the reference

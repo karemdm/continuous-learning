@@ -340,6 +340,13 @@ def test_the_format_is_told_from_the_path_and_checked_against_it(tmp_path, yolo)
     cvat.write_text("<annotations/>", encoding="utf-8")
     assert (detect_format(coco), detect_format(cvat), detect_format(yolo)) == ("coco", "cvat", "yolo")
     assert detect_format(coco, "cvat") == "cvat"
+    voc = tmp_path / "voc"
+    (voc / "Annotations").mkdir(parents=True)
+    (voc / "Annotations" / "a.xml").write_text("<annotation/>", encoding="utf-8")
+    assert detect_format(voc) == "voc"  # XML and no text file
+    (voc / "Annotations" / "classes.txt").write_text("x", encoding="utf-8")
+    assert detect_format(voc) == "yolo"
+    assert scan_boxes(voc / "Annotations" / "a.xml", "voc").images == []  # one file is a source too
     odd = tmp_path / "a.txt"
     odd.write_text("x", encoding="utf-8")
     with pytest.raises(BoxFormatUnknown):

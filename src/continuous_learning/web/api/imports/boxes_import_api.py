@@ -1,4 +1,4 @@
-"""Routes of the import with boxes: a preview (dry run) and the apply, from COCO, YOLO or CVAT XML.
+"""Routes of the import with boxes: a preview (dry run) and the apply, from COCO, YOLO, CVAT or VOC XML.
 
 The preview (``/labeled-import/boxes/preview``) reads the source but copies nothing; the apply
 (``/labeled-import/boxes``) creates the new classes, queues an ``import_images`` job (``params.labeled``) and
@@ -108,6 +108,7 @@ class BoxPreviewOut(BaseModel):
     polygons: int = 0
     unreadable: list[str] = Field(default_factory=list)
     unreadable_count: int = 0
+    ignored: dict[str, int] = Field(default_factory=dict)
     sets: list[NameSetOut] = Field(default_factory=list)
 
 
@@ -115,7 +116,7 @@ class BoxTarget(Strict):
     """Which source to read and how: the file or folder, its format and the folder of the images."""
 
     path: str = Field(min_length=1)
-    format: Literal["coco", "yolo", "cvat"] | None = None
+    format: Literal["coco", "yolo", "cvat", "voc"] | None = None
     images_folder: str | None = None
     strip_prefix: bool = False
     confirmed: bool = False
@@ -187,13 +188,14 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         polygons=preview.polygons,
         unreadable=preview.unreadable,
         unreadable_count=preview.unreadable_count,
+        ignored=preview.ignored,
         sets=sets_out(preview.sets),
     )
 
 
 @router.post("/projects/{project_id}/labeled-import/boxes/preview")
 def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> BoxPreviewOut:
-    """Read a COCO file, a YOLO folder or a CVAT XML and tell what an import would do.
+    """Read a COCO file, a YOLO folder, a CVAT XML or Pascal VOC XML and tell what an import would do.
 
     Nothing is copied or hashed. The images are looked for next to the file (and under ``images`` there), or
     in ``images_folder``; the size of each is read from its header.
@@ -201,8 +203,9 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
     Args:
         project_id: the project id (its classes of the annotation type are matched with the names found).
         body: the path, the format (none tells it from the path: ``.json`` is COCO, ``.xml`` is CVAT, a folder
-            is YOLO), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the
-            suggestions), ``confirmed`` (after the person was warned that the path is in a system folder),
+            of XML files and no text file is VOC, any other folder is YOLO; a VOC source is a folder or one
+            XML), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the suggestions),
+            ``confirmed`` (after the person was warned that the path is in a system folder),
             ``all_listed`` (false: no image would be marked complete), ``polygons_as_boxes`` (read a YOLO-seg
             polygon as the smallest box that holds it, instead of refusing it) and ``type``.
         projects: the project store.

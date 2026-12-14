@@ -25,20 +25,22 @@ images exported are fixed when the export is queued (what the person saw when pr
 and labels are those of one annotation type of the project (``classification`` by default), which must label
 the class of the whole image. An export can be limited to one task of the project (``ExportOptions.task``).
 
-**Boxes.** An annotation type of boxes (``detection``) is exported as COCO, YOLO or CVAT XML
+**Boxes.** An annotation type of boxes (``detection``) is exported as COCO, YOLO, CVAT XML or Pascal VOC
 (``ExportOptions.format``, ``box_formats.py`` writes the files). The images go flat in ``images/`` (for YOLO
-their stems are unique, because the label file is named after the stem), the annotation files replace
-``labels.csv`` and ``manifest.json`` is written as always, with the format and the boxes per class::
+their stems are unique, because the label file is named after the stem; the same for VOC), the annotation
+files replace ``labels.csv`` and ``manifest.json`` is written as always, with the format and the boxes per
+class::
 
     <out>/images/<file>
     <out>/annotations.json                coco
     <out>/labels/<stem>.txt, classes.txt, data.yaml     yolo (an empty label file is an image marked complete)
     <out>/annotations.xml                 cvat
+    <out>/annotations/<stem>.xml          voc (an empty file is an image marked complete)
 
 Only the boxes of the label are exported, never the reference boxes kept to measure, unless
 ``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
 import gave them, so a dataset can leave the app whole (#692). The formats read back by the import give the
-same boxes (tested for the three).
+same boxes (tested for the four).
 
 **Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the
 output chosen: ``instance`` (each object) writes COCO, YOLO-seg, CVAT XML or mask PNG (``masks``:
