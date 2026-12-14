@@ -1,0 +1,100 @@
+"""Tests of export.split_preview."""
+
+import pytest
+
+from continuous_learning.core.errors_data import SplitShares
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.export.split import TEST, SplitOptions, split_images
+from continuous_learning.data.export.split_preview import classes_of, collect_images, preview_split
+from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
+from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_names import NEW
+from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.reference_split import TEACH_SOME
+from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.projects import Projects
+
+WAIT = 20
+CLASSIFICATION = "classification"
+
+
+@pytest.fixture
+def stack(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        labels = Labels(projects, images)
+        classes = Classes(projects, labels.count_class)
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        yield projects, images, labels, classes, scheduler
+        scheduler.shutdown()
+
+
+def import_folders(stack, root, per_class):
+    """Import class folders; ``per_class`` images of each class teach and the rest are kept to measure."""
+    projects, images, labels, classes, scheduler = stack
+    project = projects.create("Tiles")
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice(name, NEW) for name in sorted({key for key in found.scan.keys if key})]
+    job = submit_import_labeled(
+        scheduler, images, labels, classes, project.id, found.scan, choices, False, False, {},
+        purpose=TEACH_SOME, per_class=per_class, seed=1,
+    )  # fmt: skip
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    return project.id
+
+
+def test_the_classes_of_a_label_and_of_a_reference():
+    assert classes_of(LabelEntry("i", 1, "c1", "human")) == ("c1",)
+    assert classes_of(LabelEntry("i", 1, None, None, 2, boxes=(("c2", 1), ("c1", 1)))) == ("c1", "c2")
+    held = LabelEntry("i", 1, None, None, reference="c3")
+    assert classes_of(held) == ("c3",)
+    boxes = LabelEntry("i", 1, None, None, 1, reference=BOX_REFERENCE, reference_classes=("c2", "c1", "c2"))
+    assert classes_of(boxes) == ("c1", "c2")
+
+
+def test_the_preview_counts_parts_and_classes_and_warns_of_few(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 8, "Free": 4}), per_class=6)
+    labels = stack[2]
+    items = collect_images(labels, pid, CLASSIFICATION)
+    assert len(items) == 12 and sum(item.measure for item in items) == 2
+    preview = preview_split(labels, pid, CLASSIFICATION, SplitOptions(seed=5))
+    assert sum(part["images"] for part in preview["parts"].values()) == 10
+    assert [item["name"] for item in preview["classes"]] == ["Crack", "Free"]
+    assert preview["seed"] == 5 and preview["minimum"] == 3 and preview["shares"]["train"] == 70
+    assert {(item["part"], item["images"] < 3) for item in preview["few"]} >= {("val", True), ("test", True)}
+    included = preview_split(labels, pid, CLASSIFICATION, SplitOptions(seed=5, measure=True))
+    assert sum(part["images"] for part in included["parts"].values()) == 12
+    held = {item.image_id for item in items if item.measure}
+    assert held <= set(split_images(items, SplitOptions(seed=5, measure=True)).parts[TEST])
+
+
+def test_near_copies_from_the_groups_file_are_read(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 6}), per_class=6)
+    projects, _, labels, _, _ = stack
+    ids = sorted(item.image_id for item in collect_images(labels, pid, CLASSIFICATION))
+    save_groups(projects.path_of(pid), "fp", 0.95, {image_id: ids[0] for image_id in ids})
+    assert {item.near for item in collect_images(labels, pid, CLASSIFICATION)} == {ids[0]}
+    assert preview_split(labels, pid, CLASSIFICATION, SplitOptions())["units"] == 1
+
+
+def test_an_empty_type_gives_zeros_and_no_warning(stack):
+    projects, _, labels, _, _ = stack
+    pid = projects.create("Empty").id
+    preview = preview_split(labels, pid, CLASSIFICATION, SplitOptions())
+    assert [part["images"] for part in preview["parts"].values()] == [0, 0, 0]
+    assert preview["few"] == [] and preview["classes"] == [] and preview["units"] == 0
+
+
+def test_wrong_shares_are_refused(stack):
+    projects, _, labels, _, _ = stack
+    pid = projects.create("Empty").id
+    with pytest.raises(SplitShares):
+        preview_split(labels, pid, CLASSIFICATION, SplitOptions(shares=(50, 30, 30)))

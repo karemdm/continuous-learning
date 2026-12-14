@@ -285,3 +285,32 @@ def test_a_format_that_does_not_write_the_output_is_refused(
     assert refused.json()["params"] == {"format": annotation_format, "output": output}
     wrong = post(client, shapes_pid, tmp_path / "bad", type="segmentation", output="panoptic")
     assert wrong.status_code == 422
+
+
+def preview(client, pid, **body):
+    return client.post(f"/api/projects/{pid}/export/split-preview", json=body)
+
+
+def test_the_split_preview_counts_each_part_and_class(client, pid):
+    response = preview(client, pid, seed=3)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["seed"] == 3 and body["shares"] == {"train": 70, "val": 15, "test": 15}
+    assert sum(part["images"] for part in body["parts"].values()) == 5
+    assert [item["name"] for item in body["classes"]] == ["Crack", "Free"]
+    assert all(item["images"] < body["minimum"] for item in body["few"])
+    assert {item["part"] for item in body["few"]} >= {"val", "test"}
+    assert preview(client, pid, seed=3).json() == body
+
+
+def test_the_split_preview_takes_the_project_seed_by_default(client, pid):
+    first = preview(client, pid).json()
+    assert first["seed"] == preview(client, pid).json()["seed"]
+
+
+def test_the_split_preview_refuses_wrong_shares_and_unknown_fields(client, pid):
+    refused = preview(client, pid, train=50, val=30, test=30)
+    assert (refused.status_code, refused.json()["code"]) == (422, "split_shares")
+    assert refused.json()["params"] == {"train": 50, "val": 30, "test": 30}
+    assert preview(client, pid, shares=[1]).status_code == 422
+    assert preview(client, "nope").status_code == 404

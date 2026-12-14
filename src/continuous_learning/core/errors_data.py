@@ -161,6 +161,13 @@ class ExportOutputFormat(AppError):
         super().__init__("export_output_format", {"format": export_format, "output": output})
 
 
+class SplitShares(AppError):
+    """The shares of train, validation and test do not add up to 100, or train has none."""
+
+    def __init__(self, train: int, val: int, test: int) -> None:
+        super().__init__("split_shares", {"train": train, "val": val, "test": test})
+
+
 class TagNameEmpty(AppError):
     """A tag with nothing in it but spaces."""
 

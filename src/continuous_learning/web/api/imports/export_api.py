@@ -1,7 +1,8 @@
-"""Route of the export: queue the export of a project to a folder.
+"""Routes of the export: queue the export of a project to a folder, and preview a training set split.
 
-The route checks the folder (new or empty, outside the workspace) and the selection, then queues an
-``export_dataset`` job and answers 202; the interface polls ``/api/jobs/{id}`` and can cancel it.
+The export route checks the folder (new or empty, outside the workspace) and the selection, then queues an
+``export_dataset`` job and answers 202; the interface polls ``/api/jobs/{id}`` and can cancel it. The preview
+of a split (train, validation and test) reads the labels and writes nothing.
 """
 
 from typing import Literal
@@ -9,10 +10,14 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import Field
 
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.files import check_export_folder
 from continuous_learning.data.export.plan import ExportOptions
+from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
+from continuous_learning.data.export.split_preview import preview_split
+from continuous_learning.data.importing.reference_split import default_seed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import (
@@ -30,6 +35,7 @@ router = APIRouter(prefix="/api")
 
 IDS_MAX = 100_000
 DEFAULT_BOX_FORMAT = "coco"
+SEED_MAX = 2**32 - 1
 
 
 class ExportBody(Strict):
@@ -104,3 +110,42 @@ def export_project(
         include_reference=body.reference,
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks, tags))
+
+
+class SplitPreviewBody(Strict):
+    """Body of ``POST /api/projects/{id}/export/split-preview``."""
+
+    type: str | None = None
+    train: int = Field(default=DEFAULT_SHARES[0], ge=0, le=SHARE_TOTAL)
+    val: int = Field(default=DEFAULT_SHARES[1], ge=0, le=SHARE_TOTAL)
+    test: int = Field(default=DEFAULT_SHARES[2], ge=0, le=SHARE_TOTAL)
+    seed: int | None = Field(default=None, ge=0, le=SEED_MAX)
+    stratify: bool = True
+    group: bool = True
+    measure: bool = False
+
+
+@router.post("/projects/{project_id}/export/split-preview")
+def preview_training_split(
+    project_id: str, body: SplitPreviewBody, projects: ProjectsDep, labels: LabelsDep
+) -> JsonObject:
+    """Preview how the labelled images of a type would split into train, validation and test.
+
+    Args:
+        project_id: the project id.
+        body: ``type`` (``classification`` when not given, or the first type of a project that has none),
+            the shares ``train``, ``val`` and ``test`` (percent, adding up to 100; 70, 15 and 15 by default),
+            ``seed`` (none takes the seed of the project, the same as its imports), ``stratify`` (spread each
+            class by the shares), ``group`` (keep near-copies and the images of one import batch in one part)
+            and ``measure`` (include the images kept to measure, in test only).
+        projects: the project store.
+        labels: the label store.
+
+    Returns:
+        The preview (``split_preview.preview_split``): images per part and per class, and the classes with
+        fewer than 3 images in a part. 422 ``split_shares``; 404 ``project_not_found`` or ``type_not_found``.
+    """
+    project = projects.get(project_id)
+    seed = default_seed(project_id) if body.seed is None else body.seed
+    options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
+    return preview_split(labels, project_id, body.type or default_type(project), options)
