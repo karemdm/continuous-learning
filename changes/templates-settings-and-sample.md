@@ -1,0 +1,1 @@
+- App settings lists the saved project templates with a confirmed delete, and the example project is now a small sample: a few dozen images, about half labeled to teach and half kept to measure.

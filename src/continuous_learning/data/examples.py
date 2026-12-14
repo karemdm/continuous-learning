@@ -44,6 +44,7 @@ IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 MAX_FILES = 5_000
 MAX_UNPACKED = 200_000_000  # bytes the chosen entries may unpack to: a pinned archive never comes near it
 HEX64 = 64
+MAX_SAMPLE = 100
 
 
 class ExampleError(Exception):
@@ -78,8 +79,10 @@ class Example:
         sha256: the SHA-256 of the archive.
         bytes: the size of the archive.
         folder: the folder inside the archive whose sub-folders are the classes.
-        images: how many images that folder holds.
+        images: how many images the example keeps (``sample_per_class`` of each class when it is a sample).
         classes: the names of the class folders.
+        sample_per_class: keep only this many images of each class (the first by file name), 0 for all. A
+            sample is small and half of it is kept to measure the model.
     """
 
     id: str
@@ -97,6 +100,16 @@ class Example:
     folder: str
     images: int
     classes: tuple[str, ...]
+    sample_per_class: int = 0
+
+    @property
+    def teach_per_class(self) -> int | None:
+        """Give how many images of each class teach when the example is a sample (the rest measure).
+
+        Returns:
+            Half of ``sample_per_class``, or None when the whole folder teaches.
+        """
+        return self.sample_per_class // 2 or None
 
 
 def _text(data: dict[str, Any], key: str) -> str:
@@ -158,6 +171,24 @@ def _count(data: dict[str, Any], key: str) -> int:
     return value
 
 
+def _sample(data: dict[str, Any]) -> int:
+    """Read the optional size of the sample per class.
+
+    Args:
+        data: the JSON object.
+
+    Returns:
+        The number (0 when the example is not a sample).
+
+    Raises:
+        ExampleError: if it is not an even whole number from 0 to 100 (so half of it teaches).
+    """
+    value = data.get("sample_per_class", 0)
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_SAMPLE or value % 2:
+        raise ExampleError("sample_per_class", "must be an even whole number from 0 to 100")
+    return value
+
+
 def validate_example(data: Any, path: Path) -> Example:
     """Check an example file against the contract.
 
@@ -211,6 +242,7 @@ def validate_example(data: Any, path: Path) -> Example:
         folder=str(folder),
         images=_count(data, "images"),
         classes=tuple(str(item) for item in classes),
+        sample_per_class=_sample(data),
     )
 
 
@@ -325,6 +357,30 @@ def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
     return path if inside and path.suffix.lower() in IMAGE_SUFFIXES else None
 
 
+def _sampled(
+    chosen: list[tuple[zipfile.ZipInfo, PurePosixPath]], per_class: int
+) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
+    """Keep the first images of each class folder, by file name (all of them when ``per_class`` is 0).
+
+    Args:
+        chosen: the entries of the class folders.
+        per_class: how many to keep of each class.
+
+    Returns:
+        The kept entries.
+    """
+    if not per_class:
+        return chosen
+    kept: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
+    taken: dict[str, int] = {}
+    for info, path in sorted(chosen, key=lambda item: item[1].as_posix()):
+        folder = path.parent.as_posix()
+        if taken.get(folder, 0) < per_class:
+            taken[folder] = taken.get(folder, 0) + 1
+            kept.append((info, path))
+    return kept
+
+
 def unpack(archive: Path, target: Path, example: Example) -> int:
     """Unpack the images of the class folders of an archive.
 
@@ -342,6 +398,7 @@ def unpack(archive: Path, target: Path, example: Example) -> int:
     try:
         with zipfile.ZipFile(archive) as bundle:
             chosen = [(info, path) for info in bundle.infolist() if (path := _wanted(info, example.folder))]
+            chosen = _sampled(chosen, example.sample_per_class)
             if len(chosen) > MAX_FILES or sum(info.file_size for info, _ in chosen) > MAX_UNPACKED:
                 raise ExampleError("archive", "holds too much")
             for info, path in chosen:
