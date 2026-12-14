@@ -213,6 +213,57 @@ def group_rows[Part](
     return rows
 
 
+def change_of(first: Measured, second: Measured) -> str:
+    """Tell how a second version does on a group against a first one, by the rule of ``much_worse``.
+
+    Args:
+        first: the measure of the first version (A) on the group.
+        second: the measure of the second version (B) on the same images.
+
+    Returns:
+        ``better`` when the interval of B lies wholly above the one of A, ``worse`` when wholly below, else
+        ``no_clear_difference``.
+    """
+    if much_worse(second, first):
+        return "worse"
+    return "better" if much_worse(first, second) else "no_clear_difference"
+
+
+def compare_rows[Part](
+    parts: Sequence[tuple[str | None, Part, Part]],
+    first: Callable[[Part], Measured],
+    second: Callable[[Part], Measured],
+) -> list[JsonObject]:
+    """Measure two versions on every group of the images both answered.
+
+    Args:
+        parts: ``(key, group, rest)`` of each group, in the order they are shown (the rest is not used).
+        first: measures a group with version A.
+        second: measures a group with version B.
+
+    Returns:
+        One row per group: ``{group, n, images, status, change}`` and, when both have a number, ``a`` and
+        ``b`` (``{value, low, high}`` of the metric) with ``change`` (``change_of``); else ``change`` is
+        None. The status is the one of a side without a number (both sides count the same images and
+        references).
+    """
+    rows: list[JsonObject] = []
+    for key, part, _ in parts:
+        one, two = first(part), second(part)
+        status = one.status if one.value is None or two.value is not None else two.status
+        row: JsonObject = {
+            "group": key,
+            "n": one.n,
+            "images": one.images,
+            "status": status,
+            "change": None,
+        }
+        if one.value is not None and two.value is not None:
+            row.update(a=one.value, b=two.value, change=change_of(one, two))
+        rows.append(row)
+    return rows
+
+
 def class_wrong(images: Sequence[Answered], chosen: Sequence[int]) -> list[str]:
     """Give the images of a group a classifier answered wrong.
 

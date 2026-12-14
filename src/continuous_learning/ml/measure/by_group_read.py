@@ -17,7 +17,7 @@ has the measured images without any tag. An import batch is named by its folder,
 (one class per pixel) have no grouping yet, and the anomaly type has no object size: ``groups_not_available``.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -321,6 +321,7 @@ def object_matches(
     kept: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
     sized: bool,
+    only: Collection[str] | None = None,
 ) -> tuple[list[str], list[SizedMatches]]:
     """Read the matches of a version of boxes or of separate objects on the images kept to measure.
 
@@ -333,6 +334,7 @@ def object_matches(
         kept: image id to label index entry (images near an example already left out).
         groups: image id to near-duplicate group.
         sized: read the size of every object (masks only; boxes always have it).
+        only: keep these images only (the images two versions both answered); None keeps every one.
 
     Returns:
         The measured images and the matches of every class with sizes.
@@ -347,14 +349,15 @@ def object_matches(
         if answers is None:
             raise GroupsNotAvailable(number, "answers_not_kept")
         references = reference_images(labels, project_id, annotation_type, kept, groups)
-        images = with_answers([image for image in references if image.image_id in answers], answers)
+        answered = [i for i in references if i.image_id in answers and (only is None or i.image_id in only)]
+        images = with_answers(answered, answers)
         return [image.image_id for image in images], box_sizes(images, match_dataset(images, (IOU,)))
     if version_card(project_dir, annotation_type, number).get("output") != INSTANCES:
         raise GroupsNotAvailable(number, "output")
     matches = read_matches(project_dir, number)
     if matches is None:
         raise GroupsNotAvailable(number, "answers_not_kept")
-    used = [image_id for image_id in eligible(kept) if image_id in matches.references]
+    used = [i for i in eligible(kept) if i in matches.references and (only is None or i in only)]
     areas = reference_areas(labels, records, project_id, annotation_type, used) if sized else None
     return used, mask_sizes(matches, used, answers or {}, areas)
 
