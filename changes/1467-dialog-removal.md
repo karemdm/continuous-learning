@@ -1,0 +1,1 @@
+- A closed dialog is now removed from the page right away, also in browsers (like the built-in one of the desktop app) that do not fire the close event.

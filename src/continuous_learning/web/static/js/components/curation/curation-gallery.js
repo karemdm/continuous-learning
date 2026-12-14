@@ -8,6 +8,7 @@
  * @module components/curation/curation-gallery
  */
 
+import { closeAndClean } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
@@ -70,7 +71,7 @@ function buildHead(s, g) {
   g.chips = el("div", { class: "cur-gallery-chips", role: "group", "aria-label": t("ui.curation.gallery.roles") });
   const sizes = Object.entries(GALLERY_SIZES).map(([name, rem]) => el("button", { type: "button", class: "btn btn-secondary btn-sm", "data-size": name, text: t(SIZE_TEXTS[name][0]), "aria-label": t(SIZE_TEXTS[name][1]), "aria-pressed": String(name === "l"), onclick: () => setSize(g, name) }));
   g.sizes = el("div", { class: "cur-gallery-sizes", role: "group", "aria-label": t("ui.curation.gallery.size") }, ...sizes);
-  const back = el("button", { type: "button", class: "btn btn-secondary", onclick: () => g.dialog.close() }, icon("back"), el("span", { text: t("ui.curation.gallery.back") }));
+  const back = el("button", { type: "button", class: "btn btn-secondary", onclick: () => g.close() }, icon("back"), el("span", { text: t("ui.curation.gallery.back") }));
   g.head = el("div", { class: "cur-gallery-head" }, el("div", { class: "cur-gallery-name" }, g.previous, g.title, g.next), g.chips, g.sizes, back);
 }
 
@@ -193,7 +194,6 @@ function giveFocusBack(s, g) {
  */
 function closed(s, g) {
   g.controller.abort();
-  g.dialog.remove();
   s.gallery = null;
   g.hooks.closed();
   giveFocusBack(s, g);
@@ -208,7 +208,7 @@ function closed(s, g) {
 async function reloadGallery(s, g) {
   await g.hooks.reload();
   if (s.ids.length === 0) {
-    g.dialog.close();
+    g.close();
     return;
   }
   fillGrid(s, g);
@@ -220,7 +220,7 @@ async function reloadGallery(s, g) {
  * @param {Object} g - the state of the gallery.
  */
 function clearAndClose(g) {
-  g.dialog.close();
+  g.close();
   g.hooks.clear();
 }
 
@@ -242,7 +242,7 @@ export function openGallery(s, hooks, group) {
   g.bar = createActionBar(s, { ids: () => g.grid.selectedIds(), grid: g.grid, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g), view: () => viewImage(s, g.grid, 0), saveRegion: hooks.saveRegion });
   g.dialog = el("dialog", { class: "cur-gallery", "aria-labelledby": "cur-gallery-title" }, g.head, el("div", { class: "cur-gallery-body" }, g.grid.element), el("div", { class: "cur-gallery-bar" }, g.bar.element));
   g.dialog.addEventListener("keydown", (event) => onKey(s, g, event));
-  g.dialog.addEventListener("close", () => closed(s, g));
+  g.close = closeAndClean(g.dialog, () => closed(s, g));
   document.body.append(g.dialog);
   g.dialog.showModal();
   paintHead(s, g);

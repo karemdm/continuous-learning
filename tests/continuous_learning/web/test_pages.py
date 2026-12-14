@@ -1336,7 +1336,7 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_t
     assert image == {"id": "i1", "index": 0} and none is None
     lightbox = read_static("js", "components", "lightbox.js")
     assert 'hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label")' in lightbox
-    assert "dialog.close();\n    openInLabel(image);" in lightbox
+    assert "close();\n    openInLabel(image);" in lightbox
     data = read_static("js", "components", "data", "data-selection.js")
     assert (
         "requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id"
@@ -7799,3 +7799,17 @@ def test_the_archive_card_has_cancel_and_reports_what_was_restored_and_skipped()
         "archive_damaged",
     ):
         assert f"error.{code}" in texts
+
+
+def test_every_dialog_is_removed_without_waiting_for_the_close_event():
+    helper = read_static("js", "shell", "dialog.js")
+    assert "export function closeAndClean(dialog, onClosed)" in helper
+    assert helper.count('addEventListener("close"') == 1 and 'dialog.addEventListener("cancel"' in helper
+    for path in (
+        ("shell", "dialog.js"),
+        ("components", "lightbox.js"),
+        ("components", "curation", "curation-gallery.js"),
+    ):
+        assert "closeAndClean(" in read_static("js", *path)
+    for path in (("components", "lightbox.js"), ("components", "curation", "curation-gallery.js")):
+        assert 'addEventListener("close"' not in read_static("js", *path)
