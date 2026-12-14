@@ -1,0 +1,1 @@
+- Label flags the image on screen: a **Flagged** badge beside its name, a **Flag** section in the Info tab (optional one-line note, when it was flagged, **Unflag**), a **Checked** row with its time, and **Shift + M** to flag from the keyboard; the flag controls are 44 px tall on phones (#1316).

@@ -7,6 +7,7 @@ import { formatNumber } from "../../shell/format.js";
 import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { enterAction } from "../box-keys.js";
+import { flagKey } from "../label-flags.js";
 import { answerSuggestion, deleteSelection } from "./box-answers.js";
 import { toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { chooseClass, cycleFill, nextType, setTool, visible } from "./box-nav.js";
@@ -303,6 +304,7 @@ export function registerKeys(s) {
       { codes: ["KeyZ"], mod: true, label: "Ctrl / ⌘ + Z", description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
       { match: (event) => (event.code === "KeyZ" && event.shiftKey) || event.code === "KeyY", mod: true, label: "Ctrl / ⌘ + Shift + Z", description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
       { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
+      flagKey(s),
       { codes: ["KeyO"], label: "O", description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
       { match: (event) => event.code === "KeyN" && event.shiftKey && s.reviewFilter.newer() !== null, label: "Shift + N", description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
       { codes: ["KeyN"], label: "N", description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },

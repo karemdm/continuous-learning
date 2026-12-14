@@ -6752,9 +6752,12 @@ def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filter
     assert 'insertBefore(button, q("#selection-remove"))' in flags and 'id: "selection-flag"' in flags
     assert '"ui.flags.filter_flagged"' in flags and '"ui.flags.filter_not_checked"' in flags
     assert "readMarks(s.project.id, s.project.type)" in flags and "applyFlagChange(loaded, change)" in flags
-    assert "maxlength: String(FLAG_NOTE_MAX)" in flags and "errorText(error)" in flags
+    assert "noteInput(" in flags and 'createFlagRow({ id: "flag-note-viewer"' in flags
+    assert "sendFlag(s.project.id, change, failure" in flags
     shared = read_static("js", "components", "image-flags.js")
     assert "/flags/add" in shared and "/flags/remove" in shared and "FLAG_NOTE_MAX = 200" in shared
+    assert "errorText(error)" in shared and "export async function sendFlag(" in shared
+    assert "maxlength: String(FLAG_NOTE_MAX)" in read_static("js", "components", "flag-row.js")
     assert 'class: "thumb-flag", title' in shared
     assert "...markQuery(s.marks)" in read_static("js", "components", "data", "data-state.js")
     assert "buildFlags(s);" in read_static("js", "components", "data-library.js")
@@ -6764,6 +6767,45 @@ def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filter
     assert 'flag: "M5 21V4' in read_static("js", "shell", "icons.js")
     css = read_static("css", "flags.css")
     assert ".thumb-flag {" in css and ".selection-flag-text { display: none; }" in css
+
+
+def test_label_flags_the_image_on_screen_with_a_badge_the_info_tab_and_shift_m():
+    # issue #1316 part 3: the badge beside the name, the flag row and the Checked row of the Info tab, the key
+    flags = read_static("js", "components", "label-flags.js")
+    assert 'createFlagRow({ id: "flag-note-label", describe: flagState' in flags
+    assert "applyFlagChange(images, change)" in flags and '"ui.flags.flagged_at_note"' in flags
+    assert 'event.code === "KeyM" && event.shiftKey' in flags and 's.tabs.show("info")' in flags
+    info = read_static("js", "components", "label-info.js")
+    assert "s.flag?.show(image);" in info
+    assert '"ui.flags.info_checked", formatDate(facts.image.checked_at)' in info
+    for module, badge in (
+        (("label", "label-init.js"), 'labelFlagSection(s, q(s, "#label-flag-badge"))'),
+        (("boxes", "box-build.js"), 'labelFlagSection(s, s.q("#label-flag-badge"))'),
+    ):
+        built = read_static("js", "components", *module)
+        assert badge in built and "flag: s.flag });" in built
+    wire = read_static("js", "components", "label", "label-wire.js")
+    assert wire.index("flagKey(s),") < wire.index("match: isLetter")  # Shift + M before the class search
+    assert "flagKey(s)," in read_static("js", "components", "boxes", "box-shortcuts.js")
+    assert "image.checked_at = null;" in read_static("js", "components", "label", "label-answer.js")
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="label-flag-badge" role="img" hidden' in page
+    css = read_static("css", "flags.css")
+    assert ".label-flag-badge {" in css
+    phone = (
+        "dialog:has(.flag-note) .dialog-foot .btn, .lightbox-flag .btn, .flag-note { min-block-size: 44px; }"
+    )
+    assert phone in css
+
+
+def test_shift_m_is_free_on_every_label_screen():
+    # the Flag key never takes a key the Label screens already use (M alone, F and Shift + F keep it)
+    label = read_static("js", "components", "label", "label-wire.js")
+    boxes = read_static("js", "components", "boxes", "box-shortcuts.js")
+    for keys in (label, boxes):
+        assert keys.count('event.code === "KeyM" && event.shiftKey') == 0
+    assert 'event.code === "KeyM" && !event.shiftKey' in label
+    assert '{ codes: ["KeyM"], label: "M"' in boxes  # `codes` needs Shift up
 
 
 def test_the_grid_sends_a_list_of_the_scope_as_repeated_keys_and_decorates_its_tiles():
@@ -6849,11 +6891,11 @@ def test_both_label_screens_draw_the_tag_filter_after_the_class_filter_and_the_t
     for screen in (("label", "label-init.js"), ("boxes", "box-build.js")):
         code = read_static("js", "components", *screen)
         assert "after: queueTagFilter(s, s.queueScope)," in code
-        assert "tags: labelTagSection(s) });" in code
+        assert "tags: labelTagSection(s), flag: s.flag });" in code
     for paint in (("label", "label-paint.js"), ("boxes", "box-strip.js")):
         assert "    image,\n" in read_static("js", "components", *paint).replace("\r\n", "\n")
     info = read_static("js", "components", "label-info.js")
-    assert "s.list, tags?.element ?? null, s.rejectedBlock" in info
+    assert "s.list, flag?.element ?? null, tags?.element ?? null, s.rejectedBlock" in info
     assert "if (s.tags && image?.id !== s.tagged) {" in info
     queue = read_static("js", "components", "label-queue.js")
     assert "[value].flat().map((one) => [key, one])" in queue

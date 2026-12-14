@@ -38,8 +38,20 @@
 .lightbox-flag-add .input { flex: 1; min-inline-size: 0; }
 .lightbox-flag .field-error:empty { display: none; }
 
+/* Label: the badge beside the name of the image above it, and the flag section of the Info tab */
+.label-flag-badge { display: inline-flex; flex: none; align-items: center; gap: 2px; align-self: center; padding: 0 var(--space-1_5) 0 4px; border-radius: var(--radius-xs); background: var(--warn-soft); color: var(--warn); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.25rem; white-space: nowrap; }
+.label-flag-badge[hidden] { display: none; }
+.label-flag-badge .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
+.label-flag[hidden] { display: none; }
+.label-flag .lightbox-flag-add { flex-wrap: wrap; max-inline-size: none; }
+.label-flag .lightbox-flag-add .field-label { flex-basis: 100%; }
+.label-flag .lightbox-flag-state { align-items: flex-start; overflow-wrap: anywhere; }
+.label-flag .lightbox-flag-state .icon { margin-block-start: 0.2em; }
+
 @media (max-width: 767px) {
   .selection-flag-text { display: none; }  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
+  /* a finger reaches every control of the flag: the dialog, the viewer and the Info tab */
+  dialog:has(.flag-note) .dialog-foot .btn, .lightbox-flag .btn, .flag-note { min-block-size: 44px; }
   .lightbox-extra { flex-basis: 100%; }
   .lightbox-flag-add { flex-basis: 100%; flex-wrap: wrap; }
   .lightbox-flag-add .input { flex-basis: 100%; }

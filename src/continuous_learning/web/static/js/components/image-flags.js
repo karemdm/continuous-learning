@@ -6,10 +6,11 @@
  * @module components/image-flags
  */
 
-import { api } from "../shell/api.js";
+import { ApiError, api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { showToast } from "../shell/toast.js";
 
 /** The most characters of a note (the server says the same). */
 export const FLAG_NOTE_MAX = 200;
@@ -36,6 +37,35 @@ export async function addFlag(projectId, ids, note) {
  */
 export async function removeFlag(projectId, ids) {
   return (await api(`/api/projects/${projectId}/flags/remove`, { method: "POST", body: { ids }, quiet: true })).ids;
+}
+
+/**
+ * Flag images with a note, or take their flag off, and tell the page what changed.
+ * @param {string} projectId - the project id.
+ * @param {{kind: string, ids: string[], note?: string}} change - `add` (with the note) or `remove`.
+ * @param {HTMLElement|null} failure - where the reason goes when the API refuses (a toast when null).
+ * @param {Function} onSaved - gets the change saved (with `remove`, only the ids that had a flag).
+ * @returns {Promise<boolean>} true when the change was saved.
+ */
+export async function sendFlag(projectId, change, failure, onSaved) {
+  try {
+    const done = change.kind === "add" ? await addFlag(projectId, change.ids, change.note) : await removeFlag(projectId, change.ids);
+    if (failure) {
+      failure.textContent = "";
+    }
+    onSaved({ ...change, ids: change.kind === "add" ? change.ids : done });
+    return true;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    if (failure) {
+      failure.textContent = errorText(error);
+    } else {
+      showToast(errorText(error), { kind: "error" });
+    }
+    return false;
+  }
 }
 
 /**

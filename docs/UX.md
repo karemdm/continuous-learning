@@ -721,7 +721,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   label"), and the line of the images kept to measure. The rows sit on a four-column grid (marker 24 px, name, count
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
-- **Flags and checks** (built in Data; Label and the check pass follow): a **flag** (pt **Marcar para revisar**,
+- **Flags and checks** (built in Data and Label; the check pass follows): a **flag** (pt **Marcar para revisar**,
   shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line note
   (200 characters at most); **Checked** (pt **Conferida**) says a second look confirmed the label of the type worked
   on, and a change to that label clears it. Neither ever changes what a model learns or how it is measured. In Data a
@@ -734,6 +734,12 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the note flags.
   The viewer shows, above the tags, the note box with **Flag**, or "Flagged: note" with **Unflag**. A change shows on
   every tile already loaded at once and the counts follow.
+  On Label (classes, anomaly, boxes and masks) a flagged image shows the same warm badge, "Flagged", beside its name
+  above the image (the note in its tooltip). The Info tab has a **Flag** section under the facts: the note box with
+  **Flag**, or "Flagged 13 Dec 2026, 22:10: note" with **Unflag**; the facts gain a **Checked** row with its time
+  when the label is checked. **Shift + M** shows the Info tab and puts the focus in the note box (Enter flags), or on
+  Unflag when the image is flagged; plain M keeps its meaning (where the defect is, the polygon mode) and the letters
+  still start the class search. At 375 px every control of the flag (dialog, viewer, Info tab) is 44 px tall.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps
   each suggestion it read, but never an answer without one: an image first seen in To label shows the suggestion a
