@@ -9,6 +9,8 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
+import { paintIssuesFilter } from "../geometry-filter.js";
+import { paintGeometry } from "../geometry-strip.js";
 import { paintCheck } from "../label-check.js";
 import { paintGoto } from "../label-goto.js";
 import { createScopeStrip } from "../label-scope.js";
@@ -119,6 +121,7 @@ export function paintNextReady(s, on) {
  */
 export function paintQueue(s) {
   paintCheck(s);
+  paintIssuesFilter(s);
   const { total, loading } = s.queue.state();
   const index = s.queue.index();
   // while the list is being read it is not empty yet: "Loading…" instead of "No image in this list"
@@ -152,6 +155,7 @@ export function paintZoom(s, zoom) {
  */
 export function paintCurrent(s) {
   paintStrip(s);
+  paintGeometry(s);  // the outline follows the object while it is moved
   placeActions(s);
   paintCheck(s);  // Confirm of "Check labels" waits while the image has no label
 }

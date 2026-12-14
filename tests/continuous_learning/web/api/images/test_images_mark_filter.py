@@ -53,3 +53,21 @@ def test_the_marks_compose_with_the_other_filters(client, pid, ids):
     assert listed(client, pid, "flagged=true&tag=night") == ([ids[1]], 1)
     assert listed(client, pid, f"flagged=true&ids={ids[2]},{ids[0]}") == ([ids[0]], 1)
     assert client.get(f"/api/projects/{pid}/images?flagged=maybe").status_code == 422
+
+
+def test_the_list_filters_by_geometry_issues_without_the_ignored_ones(client, pid, ids):
+    client.post(f"/api/projects/{pid}/types", json={"type": "detection"})
+    bolt = client.post(f"/api/projects/{pid}/types/detection/classes", json={"name": "Bolt"}).json()["id"]
+    url = f"/api/projects/{pid}/types/detection"
+    for image_id, bbox in zip(
+        ids, ([0.0, 0.2, 0.3, 0.3], [0.2, 0.2, 0.3, 0.3], [0.5, 0.5, 0.5, 0.2]), strict=True
+    ):
+        client.put(
+            f"{url}/labels/{image_id}/boxes", json={"rev": 0, "boxes": [{"class_id": bolt, "bbox": bbox}]}
+        )
+    assert listed(client, pid, "type=detection&geometry_issues=true") == ([ids[0], ids[2]], 2)
+    assert listed(client, pid, "type=detection&geometry_issues=false") == ([ids[1]], 1)
+    client.post(f"{url}/geometry-issues/ignore", json={"image_id": ids[2], "object_id": "o1"})
+    assert listed(client, pid, "type=detection&geometry_issues=true") == ([ids[0]], 1)
+    client.post(f"/api/projects/{pid}/flags/add", json={"ids": [ids[1]]})
+    assert listed(client, pid, "type=detection&geometry_issues=true&flagged=true") == ([], 0)

@@ -15,6 +15,7 @@ import { createImportReport } from "../import-report.js";
 import { trackJob, uploadFiles } from "../import-session.js";
 import { openLabeledImport } from "../labeled-dialog.js";
 import { addFilesDialog } from "../task-dialogs.js";
+import { readCounts } from "./data-flags.js";
 import { paint, setBusy } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { DISMISSED_KEY } from "./data-state.js";
@@ -107,6 +108,7 @@ async function finishImport(s, report, skipped) {
   await s.grid.reload(s.filter);
   s.referenceBar.reload();
   readReview(s);  // the segments count the images just added
+  readCounts(s);  // and the chips, the geometry issues of the new labels among them
   s.learn.refresh();
   if (report.counts.added > 0 && s.info.total > report.counts.added) {  // all new = nothing to tell apart
     await s.grid.markNew(Math.max(0, s.info.total - report.counts.added), false);

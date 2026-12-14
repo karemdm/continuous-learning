@@ -2,7 +2,8 @@
  * The pages of one project that are about the project itself. Overview (`#/p/<id>/overview`) shows the name and
  * description, the next step with the buttons to open Data and Label, four numbers, the tasks and the classes. Settings
  * (`#/p/<id>/settings`) shows the general facts with the edit action, the annotation types, the panel to manage
- * the classes of the type worked on and, last, the danger zone with Delete.
+ * the classes of the type worked on, the thresholds of the geometry checks (with a type of shapes) and, last, the
+ * danger zone with Delete.
  *
  * The markup is `<template id="view-project">` in `index.html` (the `data-section` of the page picks the panels
  * that show); this module fills it.
@@ -10,6 +11,7 @@
  */
 
 import { mountCurationLink } from "../components/curation/curation-link.js";
+import { mountCheckSettings } from "../components/check-settings.js";
 import { mountClassPanel } from "../components/class-panel.js";
 import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectSummary } from "../components/project-summary.js";
@@ -137,6 +139,7 @@ export async function showProject(root, id, section) {
     q("#project-danger").hidden = false;
     panel.hidden = false;
     mountClassPanel(panel, project, () => showSummary());
+    mountCheckSettings(q("#project-checks"), project);  // the thresholds of the geometry checks, with a type of shapes
     if (first && readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
       window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
       focusClassField();

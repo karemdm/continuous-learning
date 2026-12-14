@@ -104,6 +104,7 @@
   --selected-on-canvas:  #7aa2ff;
   --suggest-on-canvas:   #f592cc;
   --reference-on-canvas: #5fd0bf;
+  --warn-on-canvas:      #ffb02e;
   /* the editor of shapes (design of issue #202, section 8): handles in a black and white sandwich, the chip on a
      shape, the fill of a shape being drawn and the opacity of a dimmed shape */
   --handle-size: 12px;

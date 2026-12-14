@@ -1,0 +1,319 @@
+/**
+ * The geometry checks on the Label screen of boxes, polygons and masks (docs/UX.md 4.1): a quiet strip under the
+ * editor that says, one at a time, what looks wrong with an object of the image on screen (very small, almost the
+ * same as another, inside another of its class, cut by the edge, an outline that crosses itself, a mask in many tiny
+ * bits), with the object outlined on the image. **Fix** selects the object in the editor, **Ignore this** stops the
+ * issues of that object for good (remembered per object, with Undo), and the close button hides the strip for this
+ * image. The strip only reads: it never blocks a save and never changes a label. The issues are read again after
+ * each save of the image (`GET .../geometry-issues/{image}`, with the thresholds of the project Settings).
+ *
+ * The **Issues** chip beside "Check labels" shows only the images with an issue not ignored
+ * (`geometry_issues=true` on the list; see `geometry-filter.js`).
+ * @module components/geometry-strip
+ */
+
+import { ApiError, api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
+import { showToast } from "../shell/toast.js";
+
+/** The sentence of each kind of issue, as the API names them (`labeling/checks/issues.py`). */
+export const KIND_TEXT = {
+  tiny: "ui.checks.kind.tiny",
+  duplicate: "ui.checks.kind.duplicate",
+  inside: "ui.checks.kind.inside",
+  cut: "ui.checks.kind.cut",
+  self_intersection: "ui.checks.kind.self_intersection",
+  islands: "ui.checks.kind.islands",
+};
+
+/** The word of each side of the image a cut box may touch, as the API names them. */
+const SIDE_TEXT = { left: "ui.checks.side.left", top: "ui.checks.side.top", right: "ui.checks.side.right", bottom: "ui.checks.side.bottom" };
+
+/** The toasts of an ignore replace each other. */
+const IGNORE_GROUP = "geometry-ignore";
+
+/**
+ * Write a share of the image as a percent that still shows a very small one ("0.004%").
+ * @param {number} share - the share, 0 to 1.
+ * @returns {string} the percent.
+ */
+export function shareText(share) {
+  const percent = share * 100;
+  return percent >= 1 ? formatPercent(share) : `${formatDecimal(percent, percent >= 0.01 ? 2 : 4)}%`;
+}
+
+/**
+ * Give the parameters of the sentence of an issue (the numbers behind it, in words).
+ * @param {{kind: string, values: Object}} issue - the issue.
+ * @param {Function} nameOf - gives "Bolt #3" for an object id.
+ * @returns {Object<string, string>} the parameters.
+ */
+export function issueParams(issue, nameOf) {
+  const values = issue.values ?? {};
+  const params = { name: nameOf(issue.object_id) };
+  if (issue.kind === "tiny") {
+    return { ...params, area: shareText(values.area ?? 0), limit: shareText(values.min_area ?? 0) };
+  }
+  if (issue.kind === "duplicate") {
+    return { ...params, other: nameOf(values.other), iou: formatDecimal(values.iou ?? 0, 2) };
+  }
+  if (issue.kind === "inside") {
+    return { ...params, other: nameOf(values.other) };
+  }
+  if (issue.kind === "cut") {
+    const sides = String(values.sides ?? "").split(",").filter((side) => side in SIDE_TEXT);
+    return { ...params, sides: sides.map((side) => t(SIDE_TEXT[side])).join(", ") };
+  }
+  if (issue.kind === "islands") {
+    return { ...params, tiny: formatNumber(values.tiny ?? 0), pixels: formatNumber(values.min_pixels ?? 0) };
+  }
+  return params;
+}
+
+/**
+ * Give the objects an issue is about: its object and, for a pair, the other one.
+ * @param {{object_id: string, values?: Object}} issue - the issue.
+ * @returns {string[]} the object ids.
+ */
+export function objectsOf(issue) {
+  const other = issue.values?.other;
+  return typeof other === "string" && other !== "" ? [issue.object_id, other] : [issue.object_id];
+}
+
+/**
+ * Build the strip under the editor and the layer that outlines the objects, and keep them on the screen.
+ * @param {Object} s - the state of the screen (`createState`; the canvas and the editor are built).
+ */
+export function buildGeometryStrip(s) {
+  const g = { imageId: null, issues: [], index: 0, hidden: new Set(), serial: 0, busy: false };
+  g.icon = icon("warning");
+  g.text = el("p", { class: "geo-text" });
+  g.count = el("span", { class: "geo-count num", "aria-live": "off" });
+  g.next = el("button", { type: "button", class: "btn btn-ghost btn-icon geo-next", onclick: () => step(s) }, icon("open"));
+  g.fix = el("button", { type: "button", class: "btn btn-secondary btn-sm geo-fix", onclick: () => fixIssue(s) });
+  g.ignore = el("button", { type: "button", class: "btn btn-ghost btn-sm geo-ignore", onclick: () => ignoreIssue(s) });
+  g.close = el("button", { type: "button", class: "btn btn-ghost btn-icon geo-close", onclick: () => hideForImage(s) }, icon("close"));
+  g.element = el(
+    "section",
+    { class: "geo-strip", role: "status", hidden: true },
+    g.icon,
+    g.text,
+    el("div", { class: "geo-actions" }, g.count, g.next, g.fix, g.ignore, g.close),
+  );
+  g.surface = el("div", { class: "er-surface geo-surface", "aria-hidden": "true" });
+  s.canvas.layer("errors").append(g.surface);
+  s.q("#label-work").after(g.element);
+  s.geometry = g;
+  paintGeometryWords(s);
+}
+
+/**
+ * Write the names of the buttons (after a change of language too).
+ * @param {Object} s - the state of the screen.
+ */
+export function paintGeometryWords(s) {
+  const g = s.geometry;
+  if (!g) {
+    return;
+  }
+  g.element.setAttribute("aria-label", t("ui.checks.strip"));
+  g.fix.textContent = t("ui.checks.fix");
+  g.fix.title = t("ui.checks.fix_hint");
+  g.ignore.textContent = t("ui.checks.ignore");
+  g.ignore.title = t("ui.checks.ignore_hint");
+  for (const [button, key] of [[g.next, "ui.checks.next"], [g.close, "ui.checks.hide"]]) {
+    button.title = t(key);
+    button.setAttribute("aria-label", t(key));
+  }
+  paintGeometry(s);
+}
+
+/**
+ * Read the issues of an image and show them (an image just opened, or saved again).
+ * @param {Object} s - the state of the screen.
+ * @param {string|null} imageId - the image on screen, or null for none.
+ * @returns {Promise<void>} resolves when they are drawn (a failed read shows nothing: the checks only help).
+ */
+export async function readIssues(s, imageId) {
+  const g = s.geometry;
+  if (!g) {
+    return;
+  }
+  const kept = g.imageId === imageId ? keyOf(g.issues[g.index]) : null;
+  g.imageId = imageId;
+  const mine = ++g.serial;
+  if (imageId === null) {
+    g.issues = [];
+    paintGeometry(s);
+    return;
+  }
+  let issues = [];
+  try {
+    issues = (await api(`${s.base}/geometry-issues/${encodeURIComponent(imageId)}`, { quiet: true })).issues;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
+  if (mine !== g.serial || s.signal.aborted) {
+    return;
+  }
+  g.issues = issues.filter((item) => !item.ignored);
+  g.index = Math.max(0, g.issues.findIndex((item) => keyOf(item) === kept));
+  paintGeometry(s);
+}
+
+/**
+ * Give a key that tells an issue apart from the others of its image.
+ * @param {{object_id: string, kind: string}|undefined} issue - the issue.
+ * @returns {string|null} the key.
+ */
+function keyOf(issue) {
+  return issue ? `${issue.object_id}:${issue.kind}` : null;
+}
+
+/**
+ * Name an object as the Shapes tab does: its class and its place in the list ("Bolt #3").
+ * @param {Object} s - the state of the screen (`editor`, `byId`).
+ * @param {string} id - the object id.
+ * @returns {string} the name.
+ */
+function nameOf(s, id) {
+  const boxes = s.editor.boxes();
+  const index = boxes.findIndex((box) => box.id === id);
+  if (index === -1) {
+    return t("ui.boxes.shapes.number", { number: "?" });
+  }
+  const name = s.byId.get(boxes[index].class_id)?.name ?? boxes[index].class_id;
+  return `${name} ${t("ui.boxes.shapes.number", { number: index + 1 })}`;
+}
+
+/**
+ * Draw the strip and the outline from the issues read: hidden with no issue, while the editor has not the objects
+ * yet, or once the person closed it for this image.
+ * @param {Object} s - the state of the screen.
+ */
+export function paintGeometry(s) {
+  const g = s.geometry;
+  if (!g) {
+    return;
+  }
+  const shown = g.issues.filter((item) => s.editor.boxes().some((box) => box.id === item.object_id));
+  g.index = Math.min(g.index, Math.max(shown.length - 1, 0));
+  const issue = shown[g.index];
+  g.element.hidden = !issue || !(issue.kind in KIND_TEXT) || g.hidden.has(g.imageId);
+  g.shown = shown;
+  if (g.element.hidden) {
+    g.surface.replaceChildren();
+    return;
+  }
+  g.text.textContent = t(KIND_TEXT[issue.kind], issueParams(issue, (id) => nameOf(s, id)));
+  g.count.textContent = t("ui.checks.count", { index: formatNumber(g.index + 1), total: formatNumber(shown.length) });
+  g.count.hidden = shown.length < 2;
+  g.next.hidden = shown.length < 2;
+  g.fix.disabled = g.busy;
+  g.ignore.disabled = g.busy;
+  outline(s, issue);
+}
+
+/**
+ * Outline the objects of an issue on the image (its object solid, the other one of a pair dashed).
+ * @param {Object} s - the state of the screen.
+ * @param {Object} issue - the issue.
+ */
+function outline(s, issue) {
+  const boxes = new Map(s.editor.boxes().map((box) => [box.id, box]));
+  s.geometry.surface.replaceChildren(...objectsOf(issue).filter((id) => boxes.has(id)).map((id, place) => {
+    const [x, y, w, h] = boxes.get(id).bbox;
+    return el("div", { class: `geo-box${place > 0 ? " geo-box-other" : ""}`, style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%` });
+  }));
+}
+
+/**
+ * Show the next issue of the image (after the last, the first).
+ * @param {Object} s - the state of the screen.
+ */
+function step(s) {
+  const g = s.geometry;
+  g.index = (g.index + 1) % Math.max(g.shown.length, 1);
+  paintGeometry(s);
+}
+
+/**
+ * Fix: select the object of the issue in the editor (with the Select tool), so it can be moved, resized or deleted.
+ * @param {Object} s - the state of the screen.
+ */
+function fixIssue(s) {
+  const issue = s.geometry.shown[s.geometry.index];
+  if (!issue) {
+    return;
+  }
+  s.onGeometryFix?.(issue.object_id);
+}
+
+/**
+ * Hide the strip for the image on screen (the next image shows its own issues).
+ * @param {Object} s - the state of the screen.
+ */
+function hideForImage(s) {
+  s.geometry.hidden.add(s.geometry.imageId);
+  paintGeometry(s);
+  s.canvas.element.focus({ preventScroll: true });
+}
+
+/**
+ * Ignore this: remember that the issues of the object are fine, with Undo on a toast. The label does not change.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<void>} resolves when the API has answered.
+ */
+async function ignoreIssue(s) {
+  const g = s.geometry;
+  const issue = g.shown[g.index];
+  if (!issue || g.busy) {
+    return;
+  }
+  const body = { image_id: g.imageId, object_id: issue.object_id };
+  const name = nameOf(s, issue.object_id);
+  if (!(await sendIgnore(s, "ignore", body))) {
+    return;
+  }
+  showToast(t("ui.checks.ignored", { name }), {
+    kind: "ok",
+    group: IGNORE_GROUP,
+    actionLabel: t("ui.label.undo"),
+    onAction: () => sendIgnore(s, "unignore", body),
+  });
+}
+
+/**
+ * Send an ignore (or take it back) and read the issues of the image again.
+ * @param {Object} s - the state of the screen.
+ * @param {"ignore"|"unignore"} kind - what to send.
+ * @param {{image_id: string, object_id: string}} body - the object.
+ * @returns {Promise<boolean>} true when the server kept it.
+ */
+async function sendIgnore(s, kind, body) {
+  const g = s.geometry;
+  g.busy = true;
+  paintGeometry(s);
+  try {
+    await api(`${s.base}/geometry-issues/${kind}`, { method: "POST", body, quiet: true });
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(`${t("ui.checks.not_saved")} ${errorText(error)}`, { kind: "error" });
+    return false;
+  } finally {
+    g.busy = false;
+    paintGeometry(s);
+  }
+  s.onGeometryChange?.();
+  if (g.imageId === body.image_id) {
+    await readIssues(s, body.image_id);
+  }
+  return true;
+}

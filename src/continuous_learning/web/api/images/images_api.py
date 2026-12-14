@@ -138,7 +138,8 @@ def list_images(
             the images (``classification`` when not given, or the first type of a project without it); 404
             ``type_not_found`` when the project does not have it.
         tasks: the task store.
-        marked: ``tag``, ``tag_mode``, ``flagged`` and ``checked``: see ``images_mark_filter.py``.
+        marked: ``tag``, ``tag_mode``, ``flagged``, ``checked`` and ``geometry_issues``: see
+            ``images_mark_filter.py``.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); needs ``task``
             (422).

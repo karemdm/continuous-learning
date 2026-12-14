@@ -42,8 +42,9 @@ name, its box count and the boxes it added),
 per reason), ``refused_items`` (up to 200, each ``{image, reason}``) and ``refused_omitted``, ``skipped``
 (boxes of an ignored name), ``classes_created``, ``conflicts`` (up to 200, each ``{image, from, to, kept}``
 with box counts), ``missing``, ``missing_count``, ``unlisted``, ``ignored`` (what the source says about boxes
-that the app does not keep, by name, with the boxes each concerns: the VOC ``difficult`` and ``truncated``)
-and the split: ``purpose``, ``per_class``,
+that the app does not keep, by name, with the boxes each concerns: the VOC ``difficult`` and ``truncated``),
+``geometry`` (the geometry issues of the labels of the import, ``labeling/checks/scan.issue_counts``) and the
+split: ``purpose``, ``per_class``,
 ``seed``.
 """
 
@@ -92,6 +93,7 @@ from continuous_learning.data.importing.reference_split import (
 )
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
+from continuous_learning.labeling.checks.scan import issue_counts
 from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
@@ -329,6 +331,7 @@ def run_import_boxes(
         "missing_count": len(plan.missing),
         "unlisted": plan.unlisted,
         "ignored": dict(plan.ignored),
+        "geometry": issue_counts(labels, project_id, plan.annotation_type, report.resolved.values()),
     }
     return result
 

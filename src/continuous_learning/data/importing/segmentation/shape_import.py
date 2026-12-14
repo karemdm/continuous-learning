@@ -24,7 +24,8 @@ ignored leaves it unmarked. Only an image marked complete teaches.
 The result of the job is the one of ``import_images`` plus ``labels``: the counts of the import with boxes
 (``set``, ``replaced``, ``kept``, ``same``, ``unlabeled``, ``in_import``, ``taught``, ``reference``,
 ``complete``, ``refused``, ``refused_items``, ``skipped``, ``classes_created``, ``conflicts``, ``missing``...)
-with ``objects`` and ``reference_objects`` for the shapes written and ``shapes: true``.
+with ``objects`` and ``reference_objects`` for the shapes written, ``geometry`` (the geometry issues of the
+labels of the import) and ``shapes: true``.
 """
 
 from collections.abc import Sequence
@@ -75,6 +76,7 @@ from continuous_learning.data.importing.segmentation.shape_scan import (
     ShapeScan,
 )
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.checks.scan import issue_counts
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
@@ -295,6 +297,7 @@ def run_import_shapes(
         "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
         "missing_count": len(plan.missing),
         "unlisted": plan.unlisted,
+        "geometry": issue_counts(labels, project_id, plan.annotation_type, report.resolved.values()),
     }
     return result
 
