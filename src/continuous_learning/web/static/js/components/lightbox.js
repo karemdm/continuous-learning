@@ -11,6 +11,7 @@
  * @module components/lightbox
  */
 
+import { closeAndClean } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -119,11 +120,12 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
 
   previous.addEventListener("click", () => move(-1));
   next.addEventListener("click", () => move(1));
-  closeX.addEventListener("click", () => dialog.close());
-  closeText.addEventListener("click", () => dialog.close());
+  const close = closeAndClean(dialog, () => onClose(current));
+  closeX.addEventListener("click", close);
+  closeText.addEventListener("click", close);
   toLabel.addEventListener("click", () => {
     const image = imageAt(current);
-    dialog.close();
+    close();
     openInLabel(image);
   });
   dialog.addEventListener("keydown", (event) => {
@@ -140,12 +142,8 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   });
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) {
-      dialog.close();
+      close();
     }
-  });
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    onClose(current);
   });
 
   document.body.append(dialog);

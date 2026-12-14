@@ -51,6 +51,35 @@ function trapTab(event, dialog) {
 }
 
 /**
+ * Remove a dialog and run its clean-up, the first time only.
+ * @param {{dialog: HTMLDialogElement, onClosed: Function, done: boolean}} state - the dialog and its clean-up.
+ */
+function finishClose(state) {
+  if (!state.done) {
+    state.done = true;
+    state.dialog.remove();
+    state.onClosed();
+  }
+}
+
+/**
+ * Close a dialog and run its clean-up once, whether or not the browser fires the `close` event (the built-in
+ * browser of the desktop app does not always fire it). The clean-up also runs when Esc cancels the dialog.
+ * @param {HTMLDialogElement} dialog - the dialog to watch.
+ * @param {Function} onClosed - the clean-up: remove the dialog, give the focus back, tell the caller.
+ * @returns {Function} a function that closes the dialog and runs the clean-up at once.
+ */
+export function closeAndClean(dialog, onClosed) {
+  const state = { dialog, onClosed, done: false };
+  dialog.addEventListener("close", () => finishClose(state));
+  dialog.addEventListener("cancel", () => setTimeout(() => !dialog.open && finishClose(state), 0));
+  return () => {
+    dialog.close();
+    finishClose(state);
+  };
+}
+
+/**
  * Close the dialog that is open, if any (the page changed under it, for example with the browser's Back button).
  */
 export function closeOpenDialog() {
@@ -101,7 +130,16 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
 
   const foot = document.createElement("div");
   foot.className = "dialog-foot";
-  const close = () => dialog.close();
+  const close = closeAndClean(dialog, () => {
+    if (active?.element === dialog) {
+      active = null;
+    }
+    if (opener instanceof HTMLElement && opener.isConnected) {
+      opener.focus();
+    }
+    onClose?.();
+  });
+
   const closeText = makeButton(t("ui.close"), "secondary");
   if (closeButton) {
     foot.append(closeText);  // Close first: the primary action is always the last button
@@ -132,17 +170,6 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
       close();
     }
   });
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    if (active?.element === dialog) {
-      active = null;
-    }
-    if (opener instanceof HTMLElement && opener.isConnected) {
-      opener.focus();
-    }
-    onClose?.();
-  });
-
   dialog.append(head, content, foot);
   document.body.append(dialog);
   dialog.showModal();
