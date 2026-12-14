@@ -227,6 +227,8 @@
   "ui.projects.no_match": "No project matches “{query}”.",
   "ui.projects.tile_meta.one": "{images} image \u00b7 {percent} labeled",
   "ui.projects.tile_meta.other": "{images} images \u00b7 {percent} labeled",
+  "ui.settings.api": "Command line",
+  "ui.settings.api_address": "API address",
   "ui.settings.appearance": "Appearance",
   "ui.settings.shortcuts": "Keyboard shortcuts",
   "ui.hotkeys.enabled": "Use one-key shortcuts",

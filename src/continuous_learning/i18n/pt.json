@@ -227,6 +227,8 @@
   "ui.projects.no_match": "Nenhum projeto corresponde a “{query}”.",
   "ui.projects.tile_meta.one": "{images} imagem \u00b7 {percent} rotulada",
   "ui.projects.tile_meta.other": "{images} imagens \u00b7 {percent} rotuladas",
+  "ui.settings.api": "Linha de comando",
+  "ui.settings.api_address": "Endereço da API",
   "ui.settings.appearance": "Aparência",
   "ui.settings.shortcuts": "Atalhos de teclado",
   "ui.hotkeys.enabled": "Usar atalhos de uma tecla",

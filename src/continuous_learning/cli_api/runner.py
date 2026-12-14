@@ -1,0 +1,105 @@
+"""Shared part of the API commands: the options, the connection, the output and the exit code.
+
+Exit codes: 0 when it worked, 1 when the API or the settings refused (the text goes to stderr; with ``--json``
+stderr holds ``{"error": {"code", "detail", "params"}}`` too), 2 for a wrong option (argparse).
+"""
+
+import argparse
+import json
+import sys
+from collections.abc import Callable
+from dataclasses import replace
+
+from continuous_learning.cli_api.transport import ApiError, Transport, connect
+from continuous_learning.core.config import load_settings, parse_port
+from continuous_learning.core.errors import AppError
+
+OK = 0
+FAILED = 1
+
+Action = Callable[[Transport, argparse.Namespace], object]
+Formatter = Callable[[object], str]
+
+
+def port_option(value: str) -> int:
+    """Validate ``--port``.
+
+    Args:
+        value: the text of the port.
+
+    Returns:
+        The port.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number from 1024 to 65535.
+    """
+    try:
+        return parse_port(value)
+    except AppError as error:
+        raise argparse.ArgumentTypeError(error.translate()) from error
+
+
+def common_options() -> argparse.ArgumentParser:
+    """Build the options every API command takes.
+
+    Returns:
+        A parser to pass as ``parents=``: ``--json`` and ``--port``.
+    """
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="print the answer as JSON")
+    common.add_argument(
+        "--port",
+        type=port_option,
+        default=None,
+        help="port of the server (default: 8095 or CONTINUOUS_LEARNING_PORT); with none there, it runs"
+        " the app itself",
+    )
+    return common
+
+
+def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
+    """Print an error and give the exit code.
+
+    Args:
+        error: what the API or the settings refused with.
+        language: the language of the text.
+        as_json: whether stderr gets JSON.
+
+    Returns:
+        ``FAILED``.
+    """
+    if isinstance(error, ApiError):
+        code, text, params = error.code, error.detail, error.params
+    else:
+        code, text, params = error.code, error.translate(language), {}
+    if as_json:
+        print(json.dumps({"error": {"code": code, "detail": text, "params": params}}), file=sys.stderr)
+    else:
+        print(text, file=sys.stderr)
+    return FAILED
+
+
+def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) -> int:
+    """Connect to the API, run the action and print its result.
+
+    Args:
+        args: the parsed options (``json``, ``port`` and the ones of the action).
+        action: what to ask of the API; it gets the transport and the options and returns JSON.
+        formatter: turns the JSON into the lines of the plain output.
+
+    Returns:
+        The exit code.
+    """
+    try:
+        settings = load_settings()
+    except AppError as error:
+        return fail(error, "en", args.json)
+    if args.port is not None:
+        settings = replace(settings, port=args.port)
+    try:
+        with connect(settings) as transport:
+            result = action(transport, args)
+    except (ApiError, AppError) as error:
+        return fail(error, settings.language, args.json)
+    print(json.dumps(result, indent=2) if args.json else formatter(result))
+    return OK
