@@ -1,0 +1,172 @@
+/**
+ * The card "Progress" of Overview: for each class the images labeled now, the goal (one number for every class,
+ * 10 until the person changes it), a bar and how many are missing; the classes under the goal link to Label on that
+ * class. A goal is a plan, never a rule: nothing waits for it.
+ * @module components/goal-card
+ */
+
+import { api, report } from "../shell/api.js";
+import { sectionHref } from "../shell/current-project.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { showToast } from "../shell/toast.js";
+import { typePath } from "../shell/types.js";
+import { classSwatch } from "./class-chip.js";
+
+export const GOAL_MIN = 1;
+export const GOAL_MAX = 10000;
+
+/**
+ * Work out the progress of every class and of the project.
+ * @param {Array<{id: string}>} classes - the classes of the type.
+ * @param {Object<string, number>} counts - the labeled images per class id.
+ * @param {number} goal - the images wanted per class.
+ * @returns {{rows: Array<{item: Object, count: number, missing: number}>, done: number, total: number, missing: number}}
+ *   the rows (an image counts only up to the goal), what the classes reach together, what they want together and
+ *   what is missing.
+ */
+export function goalProgress(classes, counts, goal) {
+  const rows = classes.map((item) => {
+    const count = counts[item.id] ?? 0;
+    return { item, count, missing: Math.max(0, goal - count) };
+  });
+  const done = rows.reduce((sum, row) => sum + Math.min(row.count, goal), 0);
+  return { rows, done, total: goal * classes.length, missing: rows.reduce((sum, row) => sum + row.missing, 0) };
+}
+
+/**
+ * Build a thin bar with its words.
+ * @param {number} done - what is reached.
+ * @param {number} total - what is wanted.
+ * @returns {HTMLElement} the bar (a `progressbar` with its words as value text).
+ */
+function goalBar(done, total) {
+  const fraction = total > 0 ? Math.min(1, done / total) : 0;
+  return el(
+    "span",
+    { class: `mini-bar goal-bar${total > 0 && done >= total ? " is-done" : ""}`, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(Math.min(done, total)), "aria-valuetext": t("ui.goal.of", { count: formatNumber(done), goal: formatNumber(total) }) },
+    el("span", { class: "mini-bar-fill", style: `inline-size: ${fraction * 100}%` }),
+  );
+}
+
+/**
+ * Open Label on the images of a class.
+ * @param {string} classId - the class.
+ */
+function toLabel(classId) {
+  window.location.hash = sectionHref("label", null, null, { class: classId });  // Label reads `?class=` as its class view
+}
+
+/**
+ * Build the row of one class.
+ * @param {{item: Object, count: number, missing: number}} row - the numbers of the class.
+ * @param {number} goal - the images wanted per class.
+ * @returns {HTMLElement} the list item.
+ */
+function classRow({ item, count, missing }, goal) {
+  const note = missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
+  const link = missing === 0 ? null : el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": `${t("ui.goal.label_class")}: ${item.name}`, text: t("ui.goal.label_class"), onclick: () => toLabel(item.id) });
+  return el(
+    "li",
+    { class: "goal-row" },
+    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: item.name })),
+    el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(goal) }) }),
+    goalBar(count, goal),
+    el("span", { class: "goal-note" }, note, link),
+  );
+}
+
+/**
+ * Build the form that changes the goal.
+ * @param {number} goal - the goal now.
+ * @param {Function} onSave - called with the new number.
+ * @returns {HTMLElement} the form.
+ */
+function goalForm(goal, onSave) {
+  const input = el("input", { type: "number", class: "input goal-input", id: "goal-per-class", min: String(GOAL_MIN), max: String(GOAL_MAX), step: "1", inputmode: "numeric", value: String(goal) });
+  const form = el(
+    "form",
+    { class: "goal-form", novalidate: true },
+    el("label", { for: "goal-per-class", text: t("ui.goal.field") }),
+    input,
+    el("button", { type: "submit", class: "btn btn-secondary btn-sm", text: t("ui.goal.save") }),
+  );
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = Number(input.value);
+    if (!Number.isInteger(value) || value < GOAL_MIN || value > GOAL_MAX) {
+      showToast(t("ui.goal.invalid", { min: formatNumber(GOAL_MIN), max: formatNumber(GOAL_MAX) }), { kind: "error" });
+      input.focus();
+      return;
+    }
+    onSave(value);
+  });
+  return form;
+}
+
+/**
+ * Save a new goal and draw the card again.
+ * @param {HTMLElement} host - the card.
+ * @param {Object} data - what the card shows (see `drawGoalCard`).
+ * @param {number} value - the new goal.
+ * @returns {Promise<void>} resolves when the card shows it.
+ */
+async function saveGoal(host, data, value) {
+  try {
+    const saved = await api(`${typePath(data.project.id, data.project.type)}/goal`, { method: "PUT", body: { per_class: value }, quiet: true });
+    showToast(t("ui.goal.saved"), { kind: "ok" });
+    drawGoalCard(host, { ...data, goal: saved.per_class });
+  } catch (error) {
+    report(error);
+  }
+}
+
+/**
+ * Draw the card "Progress".
+ * @param {HTMLElement} host - the element to fill (hidden when the type has no class).
+ * @param {Object} data - what the card needs.
+ * @param {Object} data.project - the project (`id` and `type`).
+ * @param {Array<{id: string, name: string, color: string}>} data.classes - the classes of the type.
+ * @param {Object<string, number>} data.counts - the labeled images per class id.
+ * @param {number} data.goal - the images wanted per class.
+ */
+export function drawGoalCard(host, data) {
+  const { project, classes, counts, goal } = data;
+  host.hidden = classes.length === 0;
+  if (host.hidden) {
+    host.replaceChildren();
+    return;
+  }
+  const progress = goalProgress(classes, counts, goal);
+  host.replaceChildren(
+    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.goal.title") }), goalForm(goal, (value) => saveGoal(host, data, value))),
+    el(
+      "div",
+      { class: "goal-card" },
+      el(
+        "div",
+        { class: "goal-project" },
+        el("span", { class: "goal-name-text", text: t("ui.goal.project") }),
+        el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(progress.done), goal: formatNumber(progress.total) }) }),
+        goalBar(progress.done, progress.total),
+        el("span", { class: "goal-note" }, progress.missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(progress.missing) }) })),
+      ),
+      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal))),
+    ),
+  );
+}
+
+/**
+ * Read the goal of the type worked on.
+ * @param {Object} project - the project (`id` and `type`).
+ * @returns {Promise<number>} the images wanted per class (10 when the read fails: the card still shows).
+ */
+export async function readGoal(project) {
+  try {
+    return (await api(`${typePath(project.id, project.type)}/goal`, { quiet: true })).per_class;
+  } catch (error) {
+    report(error);
+    return 10;
+  }
+}

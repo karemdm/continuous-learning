@@ -309,6 +309,15 @@ colour with the usual ring: a halo in the surface colour and a ring in the text 
 at least 3:1 in light and dark, checked in `tests/rules/test_contrast.py`), so it shows on any colour. Any
 `#rrggbb` is valid; the server accepts exactly that and nothing else.
 
+The Overview card **Progress** (title above the card, like **Labels** and **Classes**) shows a labeling goal: one
+number for every class of the annotation type worked on, 10 until the person changes it with the field **Goal per
+class** and **Save goal** (1 to 10000, kept per project and type in `goal.json`, so a template or an export never
+carries it). The first row, **Whole project**, adds what the classes reach (an image counts only up to the goal of its
+class); each class has "12 of 10", a thin bar with `role="progressbar"` and its words as value text, and either
+"Goal reached" or "6 missing" with the link **Label this class**. A goal is a plan: nothing waits for it and no
+label changes. The card is hidden while the type has no class. Under 640 px each class takes two lines, the field
+and the buttons are 44 px high, and nothing scrolls sideways at 375 px.
+
 ### 3.3 Data
 
 **Data** (`#/p/<id>/data`) works on the project of the address; a project deleted elsewhere shows "Project not found".
@@ -537,6 +546,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 **Search by text** finds images from a few words ("a red flower", "night photo") in Data, as a box in the Images toolbar (beside the file name search; behind **Filters** on a phone) and in the head of Curation (beside **Scope**). No language model is involved: the backbone (**SigLIP 2**, **Perception Encoder Core** or **TIPS**) reads the words and the images, and the images are ranked by how close they are, best first (the first 100). A select before the box picks the backbone when there is more than one (it starts on the one that has embedded the most images, and the choice is kept per project); choosing one that has not read the images yet says what its first search does ("The first search with TIPS computes the embeddings of 20 images, in the queue."). **Enter** (or **Search**) searches and **Esc** clears; Enter on an empty box asks for a few words. One line under the box says where the search stands: **Searching…**, then, when images lack an embedding or the words were never read, the queued job (**Waiting in the queue: another job runs first.**, then its step: downloading the weights, "Computing the embeddings of the images with SigLIP 2: 40 of 200" with a bar, reading the words); a search that is already running is followed, not started twice. When weights must be downloaded it asks first (the same dialog as Learn, with **Download and search**); refusing says nothing was downloaded. With results the line is the honest note "It finds what SigLIP 2 knows and works best on natural photos."; a project with no images says so. The results are never a screen of their own: in Images they are the ids filter, in rank order, with its chip ("Search “red flower”: 100 images, best first", cleared by its button, by Esc or by **Show everything**), composing with the other filters and kept in the address (`?ids=…&text=…`), so the grid, the selection bar (**Label N selected**, tags, **Open image**) and "Filters (n)" work on them; in Curation they are the selection ("Selection: Search “red flower”, best first (100 images)"), with the action bar (**Label N**, **View images**, **Create tag**…) and the grid, and the scope removes the images of other tasks (with none left the line says so). Picking a cluster, a region or a check replaces the selection and empties the box. On a phone the backbone takes its own row above the box and **Search**, each 44 px tall.
 
 **Overview points to Curation.** When the embeddings show groups of near-copies that hold images taught and images kept to measure (a leak the measure should not have), the Overview shows one line under the next step: "3 groups of near-copies hold images taught and kept to measure: Open Curation". The link opens Data on its Curation tab. The line is hidden while there is no leak or the images are not embedded yet, and it never changes an image.
+
+**Label this class** (Overview > Progress) opens Label with `?class=<id>`, the same class view Data keeps in its address
+(see "Address" in Label); it changes no filter in Data and nothing is stored.
 
 ### 3.3.1 Tasks and jobs in Data
 

@@ -8011,3 +8011,21 @@ def test_the_geometry_checks_show_a_strip_in_label_a_chip_in_data_and_thresholds
     )  # the chip counts an import
     assert 'mountCheckSettings(q("#project-checks"), project);' in read_static("js", "pages", "project.js")
     assert ".geo-strip {" in read_static("css", "checks.css")
+
+
+def test_overview_shows_the_goal_card_with_a_goal_that_never_blocks_anything():
+    # issue #1327
+    html = read_static("..", "templates", "index.html")
+    assert 'id="project-progress"' in html
+    card = read_static("js", "components", "goal-card.js")
+    assert "/goal" in card and 'method: "PUT"' in card
+    assert 'sectionHref("label", null, null, { class: classId })' in card
+    assert "drawGoalCard(progress" in read_static("js", "components", "project-summary.js")
+    css = read_static("css", "projects.css")
+    assert ".goal-note .btn-link { min-block-size: var(--hit-min); }" in css
+    for language in ("en", "pt"):
+        words = json.loads(
+            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )
+        for key in re.findall(r't\("(ui\.goal\.[a-z_]+)"', card):
+            assert key in words, (language, key)

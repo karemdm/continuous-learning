@@ -90,7 +90,7 @@ export async function showProject(root, id, section) {
     project = await withTypes(project);
     mountCurationLink(q("#curation-link"), project);  // one line, only when a leak is found
     await mountProjectSummary(
-      { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
+      { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
       project,
       {
         onAddClasses: () => {
