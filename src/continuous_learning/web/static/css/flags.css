@@ -1,0 +1,46 @@
+/* ---------- image flags: the badge on a tile, the chips of the filter, the dialog and the row of the viewer ---------- */
+
+/* the badge of a tile: a small flag with "Flagged" under the tags chip; the note is in its tooltip */
+.thumb-flag {
+  position: absolute;
+  inset-block-start: calc(6px + 1.5rem);
+  inset-inline-end: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-inline-size: 60%;
+  padding: 0 var(--space-1_5) 0 4px;
+  border-radius: var(--radius-xs);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.25rem;
+}
+.thumb:not(:has(.thumb-tags)) .thumb-flag { inset-block-start: 6px; }  /* no tags: the flag takes the corner */
+.thumb-flag .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
+.thumb-flag-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid.is-small .thumb-flag-text { display: none; }  /* small tiles keep the flag */
+
+/* the chips of the filter: Flagged, Checked, Not checked, after the saved filters */
+.flag-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.flag-chip { font-variant-numeric: tabular-nums; }
+
+/* the row of the viewer: above the tags, "Flagged: note" with Unflag, or the note box with Flag */
+.lightbox-extra { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+.lightbox-flag { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lightbox-flag-state { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 0; margin: 0; color: var(--warn); font-weight: var(--weight-medium); }
+.lightbox-flag-state[hidden], .lightbox-flag-add[hidden] { display: none; }
+.lightbox-flag-state .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+.lightbox-flag-add { display: flex; flex: 1; align-items: center; gap: var(--space-2); max-inline-size: 32rem; }
+.lightbox-flag-add .field-label { flex: none; margin: 0; }
+.lightbox-flag-add .input { flex: 1; min-inline-size: 0; }
+.lightbox-flag .field-error:empty { display: none; }
+
+@media (max-width: 767px) {
+  .selection-flag-text { display: none; }  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
+  .lightbox-extra { flex-basis: 100%; }
+  .lightbox-flag-add { flex-basis: 100%; flex-wrap: wrap; }
+  .lightbox-flag-add .input { flex-basis: 100%; }
+}

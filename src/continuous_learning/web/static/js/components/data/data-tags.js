@@ -14,9 +14,6 @@ import { createTagEditor } from "../tag-editor.js";
 import { NO_TAGS, createTagFilter, renameChosen } from "../tag-filter.js";
 import { gridScope } from "./data-state.js";
 
-/** Draws the chip of the tags on a tile of the grid (the `decorate` of the grid). */
-export const tagDecorate = paintTileTags;
-
 /**
  * Build the tag filter (in the row of "By class") and the Tags button of the selection bar.
  * @param {Object} s - the state of the page.

@@ -18,6 +18,7 @@ import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
+import { lightboxFlag, readCounts, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { allShownSelected } from "./data-paint.js";
 import { afterReserve, readReview } from "./data-review.js";
@@ -38,7 +39,7 @@ export function openAt(s, index) {
     loadMore: () => grid.loadMore(),
     onClose: (last) => grid.focusIndex(last),
     describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
-    extra: lightboxTags(s),
+    extra: stackParts(lightboxFlag(s), lightboxTags(s)),
     openInLabel: (image) => openInLabel(s, image),
     marks: createLabelOverlay({ projectId: project.id, type: project.type, classOf: (id) => s.classes.find((item) => item.id === id) ?? null }),
   });
@@ -85,6 +86,7 @@ async function removeImages(s, ids, failure, forGood) {
     readReview(s);  // the chips To label / To review / Labeled count the images that are left
     s.referenceBar.reload();  // a removed image leaves the images kept to measure
     s.learn.refresh();
+    readCounts(s);  // the counts of Flagged / Checked leave the removed images out
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
     showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: answer.removed.length }), { kind: "ok" });
     return undefined;
@@ -147,6 +149,7 @@ function afterLabeled(s, ids, classId) {
   readReview(s);
   s.referenceBar.reload();  // a labelled reference image leaves the evaluation
   s.learn.refresh();
+  readCounts(s);  // a new label is not checked yet
 }
 
 /**

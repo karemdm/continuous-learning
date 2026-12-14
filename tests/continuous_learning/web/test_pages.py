@@ -6704,12 +6704,66 @@ def test_the_data_page_shows_and_filters_the_tags_in_its_own_module():
     tags = read_static("js", "components", "data", "data-tags.js")
     assert 'insertBefore(button, q("#selection-remove"))' in tags
     assert "createTagFilter(" in tags and "createTagEditor(" in tags and "applyTagChange(" in tags
-    assert "decorate: tagDecorate" in read_static("js", "components", "data", "data-build.js")
-    assert "extra: lightboxTags(s)" in read_static("js", "components", "data", "data-selection.js")
+    assert "decorate: markDecorate" in read_static("js", "components", "data", "data-build.js")
+    selection = read_static("js", "components", "data", "data-selection.js")
+    assert "extra: stackParts(lightboxFlag(s), lightboxTags(s))" in selection
     assert "...tagQuery(s.tags)" in read_static("js", "components", "data", "data-state.js")
     assert "buildTags(s);" in read_static("js", "components", "data-library.js")
     paint = read_static("js", "components", "data", "data-paint.js")
     assert "|| tagged;" in paint and 'ui.tags.nomatch"' in paint
+
+
+@needs_node
+def test_mark_query_sends_the_flag_and_the_check_only_when_they_narrow_the_list():
+    # issue #1316: the chips Flagged / Checked / Not checked of Data
+    expression = """[markQuery(NO_MARKS), markQuery({flagged: true, checked: null}),
+        markQuery({flagged: false, checked: false}), markQuery({flagged: true, checked: true}),
+        marksChosen(NO_MARKS), marksChosen({flagged: false, checked: false})]"""
+    assert node_json(("components", "image-flags.js"), "markQuery, marksChosen, NO_MARKS", expression) == [
+        {},
+        {"flagged": "true"},
+        {"checked": "false"},
+        {"flagged": "true", "checked": "true"},
+        False,
+        True,
+    ]
+
+
+@needs_node
+def test_a_flag_change_is_written_into_the_images_on_screen_and_keeps_the_time_of_the_flag():
+    expression = """(() => {
+        const images = [{id: "a", flag: {note: "", at: "t0"}}, {id: "b", flag: null}, {id: "c"}];
+        const change = {kind: "add", ids: ["a", "b"], note: "blurry", at: "t1"};
+        const added = applyFlagChange(images, change).map((i) => i.id);
+        const removed = applyFlagChange(images, {kind: "remove", ids: ["b", "c"]}).map((i) => i.id);
+        return [added, removed, images.map((i) => i.flag ?? null)];
+    })()"""
+    assert node_json(("components", "image-flags.js"), "applyFlagChange", expression) == [
+        ["a", "b"],
+        ["b"],
+        [{"note": "blurry", "at": "t0"}, None, None],
+    ]
+
+
+def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filters_them_with_chips():
+    # issue #1316: the badge with the note in its tooltip, the chips, the Flag button of the selection bar
+    # and the viewer
+    flags = read_static("js", "components", "data", "data-flags.js")
+    assert 'insertBefore(button, q("#selection-remove"))' in flags and 'id: "selection-flag"' in flags
+    assert '"ui.flags.filter_flagged"' in flags and '"ui.flags.filter_not_checked"' in flags
+    assert "readMarks(s.project.id, s.project.type)" in flags and "applyFlagChange(loaded, change)" in flags
+    assert "maxlength: String(FLAG_NOTE_MAX)" in flags and "errorText(error)" in flags
+    shared = read_static("js", "components", "image-flags.js")
+    assert "/flags/add" in shared and "/flags/remove" in shared and "FLAG_NOTE_MAX = 200" in shared
+    assert 'class: "thumb-flag", title' in shared
+    assert "...markQuery(s.marks)" in read_static("js", "components", "data", "data-state.js")
+    assert "buildFlags(s);" in read_static("js", "components", "data-library.js")
+    assert "clearMarks(s, false);" in read_static("js", "components", "data", "data-review.js")
+    paint = read_static("js", "components", "data", "data-paint.js")
+    assert "|| marksChosen(s.marks);" in paint and 't("ui.flags.nomatch")' in paint
+    assert 'flag: "M5 21V4' in read_static("js", "shell", "icons.js")
+    css = read_static("css", "flags.css")
+    assert ".thumb-flag {" in css and ".selection-flag-text { display: none; }" in css
 
 
 def test_the_grid_sends_a_list_of_the_scope_as_repeated_keys_and_decorates_its_tiles():
