@@ -12,6 +12,7 @@ from continuous_learning.data.formats.boxes import (
     yolo_classes,
     yolo_label,
     yolo_line,
+    yolo_split_yaml,
     yolo_yaml,
 )
 from continuous_learning.projects.project_models import ProjectClass
@@ -59,6 +60,12 @@ def test_yolo_writes_relative_centres_and_an_empty_file_only_for_a_complete_imag
         == 'path: .\ntrain: images\nval: images\nnames:\n  0: "Crack"\n  1: "Say \\"hi\\""\n'
     )
     assert yaml_text("a\\b") == '"a\\\\b"'
+
+
+def test_the_yaml_of_a_split_points_each_part_at_its_images():
+    assert yolo_split_yaml(CLASSES[:1], ["train", "val"]) == (
+        'path: .\ntrain: train/images\nval: val/images\nnames:\n  0: "Crack"\n'
+    )
 
 
 def test_cvat_writes_the_labels_and_the_boxes_in_pixels():

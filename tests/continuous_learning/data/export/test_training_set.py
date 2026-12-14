@@ -62,7 +62,7 @@ def export(stack, pid, out, options):
     _, images, labels, _, scheduler = stack
     job = submit_training_export(scheduler, images, labels, pid, out, CLASSIFICATION, options)
     done = scheduler.wait(job.id, WAIT)
-    assert done.state == "done", done.error
+    assert done.state == "done", (done.error_code, done.error_params)
     return done.result
 
 
@@ -140,9 +140,9 @@ def test_a_type_without_labels_or_not_a_class_type_is_refused(stack, tmp_path, d
     empty = projects.create("Empty").id
     with pytest.raises(NothingToExport):
         plan_training_set(images, labels, empty, CLASSIFICATION, SplitOptions())
-    boxes = projects.create("Boxes", annotation_type="detection").id
+    shapes = projects.create("Shapes", annotation_type="segmentation").id
     with pytest.raises(TypeNotAvailable):
-        plan_training_set(images, labels, boxes, "detection", SplitOptions())
+        plan_training_set(images, labels, shapes, "segmentation", SplitOptions())
 
 
 def test_a_folder_that_got_files_is_left_alone(stack, tmp_path, dataset):

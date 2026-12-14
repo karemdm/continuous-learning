@@ -10,6 +10,9 @@ preview counts). Each part is a folder of the export, written the way the export
     <out>/manifest.json                 the seed, shares, classes, counts, app version and a sha256 of the
                                         file list of each part (``training_manifest.py``)
 
+A type of boxes (``detection``) writes each part as COCO or YOLO instead (``training_boxes.py``): the images
+of a part in ``<part>/images/`` and their labels next to them.
+
 The same seed and the same labels give the same files, byte for byte: the images of a part are named in the
 order of their ids, the class folders in the order of the classes of the type, and the manifest has no time.
 """
@@ -18,7 +21,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.errors_data import ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_data import BoxFormatUnknown, ExportFolderNotEmpty, NothingToExport
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
@@ -38,13 +41,15 @@ from continuous_learning.data.export.plan import (
 )
 from continuous_learning.data.export.split import PARTS, Split, SplitImage, SplitOptions, split_images
 from continuous_learning.data.export.split_preview import collect_images
+from continuous_learning.data.export.training_boxes import BOX_FORMATS, box_items, write_box_parts
 from continuous_learning.data.export.training_manifest import build_training_manifest, part_of
+from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION, Project, require_type
 
 TRAINING_SET = "training_set"
-TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION,)
+TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION)
 
 
 @dataclass(frozen=True)
@@ -72,7 +77,12 @@ class TrainingPlan:
 
 
 def plan_training_set(
-    images: Images, labels: Labels, project_id: str, annotation_type: str, options: SplitOptions
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    options: SplitOptions,
+    export_format: str = "",
 ) -> TrainingPlan:
     """Split the labelled images of a type and decide where each one goes, without writing anything.
 
@@ -82,6 +92,7 @@ def plan_training_set(
         project_id: the project id.
         annotation_type: the annotation type exported (``TRAINING_TYPES``).
         options: the shares, seed, stratification, grouping and whether the images kept to measure go in.
+        export_format: for a type of boxes, ``coco`` (when empty) or ``yolo``; ignored for class folders.
 
     Returns:
         The plan.
@@ -90,6 +101,7 @@ def plan_training_set(
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the type is not one a training set can be exported for yet.
+        BoxFormatUnknown: if a type of boxes is asked in a format other than ``coco`` or ``yolo``.
         SplitShares: if the shares are not valid.
         NothingToExport: if the type has no labelled image.
     """
@@ -97,12 +109,22 @@ def plan_training_set(
     require_type(project, annotation_type)
     if annotation_type not in TRAINING_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(TRAINING_TYPES))
+    boxes = annotation_type == DETECTION
+    chosen_format = (export_format or box_formats.COCO) if boxes else ""
+    if boxes and chosen_format not in BOX_FORMATS:
+        raise BoxFormatUnknown(export_format)
     found = collect_images(labels, project_id, annotation_type)
     split = split_images(found, options)
     if not any(split.parts.values()):
         raise NothingToExport
-    items = class_items(images, project, annotation_type, found, split)
-    export = ExportPlan(project, ExportOptions(annotation_type=annotation_type), items)
+    export_options = ExportOptions(
+        annotation_type=annotation_type, format=chosen_format, include_reference=options.measure
+    )
+    if boxes:
+        items = box_items(images, labels, project, export_options, split)
+    else:
+        items = class_items(images, project, annotation_type, found, split)
+    export = ExportPlan(project, export_options, items)
     return TrainingPlan(export, options, split.parts)
 
 
@@ -204,11 +226,15 @@ def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) ->
         if stopped:
             roll_back(written)
             return training_result(folder, [], failed, True)
+        if plan.export.options.format:
+            write_box_parts(plan.export, copied, written)
+        files = [path.relative_to(folder).as_posix() for path in written.files]
         written.files.append(folder / MANIFEST_FILE)
-        write_json(
-            folder / MANIFEST_FILE,
-            build_training_manifest(plan.project, plan.export.options.annotation_type, plan.split, copied),
+        export = plan.export.options
+        manifest = build_training_manifest(
+            plan.project, export.annotation_type, export.format, plan.split, copied, files
         )
+        write_json(folder / MANIFEST_FILE, manifest)
     except BaseException:
         roll_back(written)
         raise
@@ -250,6 +276,7 @@ def submit_training_export(
     folder: Path,
     annotation_type: str,
     options: SplitOptions,
+    export_format: str = "",
 ) -> Job:
     """Plan a training set export and queue it.
 
@@ -261,18 +288,21 @@ def submit_training_export(
         folder: the export folder, as returned by ``check_export_folder``.
         annotation_type: the annotation type exported.
         options: the split options.
+        export_format: for a type of boxes, ``coco`` (when empty) or ``yolo``.
 
     Returns:
-        The queued ``export_dataset`` job (its ``layout`` parameter is ``training_set``).
+        The queued ``export_dataset`` job (its ``layout`` parameter is ``training_set``, and ``format`` names
+        the format of boxes).
 
     Raises:
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the type is not one a training set can be exported for yet.
+        BoxFormatUnknown: if a type of boxes is asked in a format other than ``coco`` or ``yolo``.
         SplitShares: if the shares are not valid.
         NothingToExport: if the type has no labelled image.
     """
-    plan = plan_training_set(images, labels, project_id, annotation_type, options)
+    plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format)
     run = partial(run_training_export, images, plan, folder)
     params: dict[str, str | int] = {
         "folder": str(folder),
@@ -282,4 +312,6 @@ def submit_training_export(
         "shares": "/".join(str(share) for share in options.shares),
         "images": len(plan.export.items),
     }
+    if plan.export.options.format:
+        params["format"] = plan.export.options.format
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

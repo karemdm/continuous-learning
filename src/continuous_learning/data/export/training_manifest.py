@@ -2,9 +2,10 @@ r"""The ``manifest.json`` of a training set export, readable without this app.
 
 It is plain JSON that says how the set was made and lets anyone check that a copy of it is whole::
 
-    format_version, kind ("training_set"), project (id, name), type (the annotation type), layout,
-    split (seed, shares, stratify, group, measure),
-    classes   [{id, name, folder, images: {train, val, test}}] in the order of the classes of the type,
+    format_version, kind ("training_set"), project (id, name), type (the annotation type), layout
+    ("folders", "coco" or "yolo"), format (boxes only), split (seed, shares, stratify, group, measure),
+    classes   [{id, name, images: {train, val, test}, folder | boxes}] in the order of the classes of the
+              type (for boxes, the YOLO class number is the position, the COCO category id the position + 1),
     parts     {train|val|test: {folder, images, unlabeled, files, sha256}},
     file_list_hash (how ``sha256`` is computed), app_version
 
@@ -59,25 +60,34 @@ def part_of(item: ExportItem) -> str:
 
 
 def build_training_manifest(
-    project: Project, annotation_type: str, options: SplitOptions, copied: Sequence[ExportItem]
+    project: Project,
+    annotation_type: str,
+    export_format: str,
+    options: SplitOptions,
+    copied: Sequence[ExportItem],
+    files: Sequence[str],
 ) -> JsonObject:
     """Build the ``manifest.json`` of a training set.
 
     Args:
         project: the project.
         annotation_type: the annotation type exported.
+        export_format: ``coco`` or ``yolo`` for boxes; empty for class folders.
         options: the split options.
         copied: the items that were copied (an image that could not be copied is not counted).
+        files: every file written so far, from the export folder, with ``/``.
 
     Returns:
         The JSON object (see the module).
     """
+    classes = project.classes_of(annotation_type)
     return {
         "format_version": FORMAT_VERSION,
         "kind": KIND,
         "project": {"id": project.id, "name": project.name},
         "type": annotation_type,
-        "layout": LAYOUT,
+        "layout": export_format or LAYOUT,
+        **({"format": export_format} if export_format else {}),
         "split": {
             "seed": options.seed,
             "shares": dict(zip(PARTS, options.shares, strict=True)),
@@ -85,56 +95,84 @@ def build_training_manifest(
             "group": options.group,
             "measure": options.measure,
         },
-        "classes": manifest_classes(project.classes_of(annotation_type), copied),
-        "parts": {part: manifest_part(part, copied) for part in PARTS},
+        "classes": manifest_classes(classes, copied, bool(export_format)),
+        "parts": {part: manifest_part(part, copied, classes, files) for part in PARTS},
         "file_list_hash": FILE_LIST_HASH,
         "app_version": __version__,
     }
 
 
-def manifest_classes(classes: Sequence[ProjectClass], copied: Sequence[ExportItem]) -> list[JsonObject]:
-    """List the classes of the type with their folder and their images in each part.
+def classes_shown(item: ExportItem, classes: Sequence[ProjectClass]) -> set[str]:
+    """Give the classes an image of the export shows.
 
     Args:
-        classes: the classes of the type, in order.
-        copied: the items that were copied.
+        item: the image.
+        classes: the classes of the type, in order (the class numbers of its objects point into them).
 
     Returns:
-        ``id``, ``name``, ``folder`` (the class folder inside each part; empty when no image of the class was
-        exported) and ``images`` (by part) for each class of the type, in its order.
+        Its class, or the classes of its objects (empty for an image with neither).
     """
-    folders = {item.class_id: item.image.target.parts[1] for item in copied}
+    if item.class_id is not None:
+        return {item.class_id}
+    return {classes[number].id for number in item.class_numbers}
+
+
+def manifest_classes(
+    classes: Sequence[ProjectClass], copied: Sequence[ExportItem], objects: bool
+) -> list[JsonObject]:
+    """List the classes of the type with their images in each part.
+
+    Args:
+        classes: the classes of the type, in order (for boxes, the YOLO class number is the position and the
+            COCO category id the position plus one).
+        copied: the items that were copied.
+        objects: True for an export of boxes (each class counts its ``boxes``, and has no folder).
+
+    Returns:
+        ``id``, ``name`` and ``images`` (by part: the images that show the class) for each class of the type,
+        in its order; then ``folder`` (the class folder inside each part, empty when no image of the class was
+        exported) for class folders, or ``boxes`` (by part) for boxes.
+    """
+    folders = {item.class_id: item.image.target.parts[1] for item in copied if not objects}
     found: list[JsonObject] = []
-    for entry in classes:
+    for number, entry in enumerate(classes):
         images = {part: 0 for part in PARTS}
+        boxes = {part: 0 for part in PARTS}
         for item in copied:
-            if item.class_id == entry.id:
+            if entry.id in classes_shown(item, classes):
                 images[part_of(item)] += 1
-        found.append(
-            {"id": entry.id, "name": entry.name, "folder": folders.get(entry.id, ""), "images": images}
-        )
+            boxes[part_of(item)] += item.class_numbers.count(number)
+        data: JsonObject = {"id": entry.id, "name": entry.name, "images": images}
+        if objects:
+            data["boxes"] = boxes
+        else:
+            data["folder"] = folders.get(entry.id, "")
+        found.append(data)
     return found
 
 
-def manifest_part(part: str, copied: Sequence[ExportItem]) -> JsonObject:
+def manifest_part(
+    part: str, copied: Sequence[ExportItem], classes: Sequence[ProjectClass], files: Sequence[str]
+) -> JsonObject:
     """Describe one part of a training set.
 
     Args:
         part: the part.
         copied: the items that were copied.
+        classes: the classes of the type, in order.
+        files: every file written, from the export folder, with ``/``.
 
     Returns:
-        ``folder``, ``images``, ``unlabeled`` (images without a class), ``files`` (files in the folder) and
-        ``sha256`` (of its file list, ``FILE_LIST_HASH``).
+        ``folder``, ``images``, ``unlabeled`` (images without a class or an object), ``files`` (the files in
+        the folder of the part: images and, for boxes, their label files) and ``sha256`` (of that file list,
+        ``FILE_LIST_HASH``).
     """
     inside = [item for item in copied if part_of(item) == part]
-    paths = [
-        path.as_posix() for item in inside for path in (item.image.target, *(m.target for m in item.masks))
-    ]
+    paths = [path for path in files if path.split("/", 1)[0] == part]
     return {
         "folder": part,
         "images": len(inside),
-        "unlabeled": sum(1 for item in inside if item.class_id is None),
+        "unlabeled": sum(1 for item in inside if not classes_shown(item, classes)),
         "files": len(paths),
         "sha256": file_list_hash(paths),
     }
