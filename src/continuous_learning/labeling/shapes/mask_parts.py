@@ -44,15 +44,15 @@ def row_runs(mask: Mask) -> list[tuple[int, int, int]]:
     return list(zip(rows.tolist(), starts.tolist(), ends.tolist(), strict=True))
 
 
-def connected_parts(mask: Mask) -> Iterator[Mask]:
-    """Split a mask into its connected parts, one at a time (the parts are never all in memory together).
+def grouped_runs(mask: Mask) -> tuple[list[tuple[int, int, int]], dict[int, list[int]], dict[int, int]]:
+    """Group the runs of a mask into connected parts.
 
     Args:
         mask: ``(height, width)`` booleans.
 
-    Yields:
-        The pixels of each part as a mask of the same size, the largest part first (a tie goes to the one
-        nearer the top left). Nothing for a mask with no pixel set.
+    Returns:
+        The runs (``row_runs``), the numbers of the runs of each part by the root of the part, and the
+        pixels of each part by the same root.
     """
     runs = row_runs(mask)
     parents = list(range(len(runs)))
@@ -74,6 +74,32 @@ def connected_parts(mask: Mask) -> Iterator[Mask]:
     for number in range(len(runs)):
         parts.setdefault(find(parents, number), []).append(number)
     sizes = {root: sum(runs[item][2] - runs[item][1] for item in numbers) for root, numbers in parts.items()}
+    return runs, parts, sizes
+
+
+def part_sizes(mask: Mask) -> list[int]:
+    """Give the pixels of each connected part of a mask without building the parts.
+
+    Args:
+        mask: ``(height, width)`` booleans.
+
+    Returns:
+        The pixels of each part, the largest first; empty for a mask with no pixel set.
+    """
+    return sorted(grouped_runs(mask)[2].values(), reverse=True)
+
+
+def connected_parts(mask: Mask) -> Iterator[Mask]:
+    """Split a mask into its connected parts, one at a time (the parts are never all in memory together).
+
+    Args:
+        mask: ``(height, width)`` booleans.
+
+    Yields:
+        The pixels of each part as a mask of the same size, the largest part first (a tie goes to the one
+        nearer the top left). Nothing for a mask with no pixel set.
+    """
+    runs, parts, sizes = grouped_runs(mask)
     for root in sorted(parts, key=lambda key: (-sizes[key], parts[key][0])):
         painted = np.zeros(mask.shape, dtype=bool)
         for item in parts[root]:

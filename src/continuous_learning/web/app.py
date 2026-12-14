@@ -13,6 +13,7 @@ from continuous_learning.core.config import Settings
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
+from continuous_learning.data.media.geometry_ignores import GeometryIgnores
 from continuous_learning.data.media.image_marks import ImageMarks
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
@@ -65,7 +66,12 @@ from continuous_learning.web.api.imports import (
     masks_import_api,
     shapes_import_api,
 )
-from continuous_learning.web.api.labels import labels_api, shape_labels_api, suggestions_api
+from continuous_learning.web.api.labels import (
+    geometry_issues_api,
+    labels_api,
+    shape_labels_api,
+    suggestions_api,
+)
 from continuous_learning.web.api.models import (
     auto_learn_api,
     embeddings_api,
@@ -184,6 +190,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         marks = ImageMarks(projects)
         images.add_removal_listener(marks.discard)
         app.state.marks = marks
+        geometry_ignores = GeometryIgnores(projects)
+        images.add_removal_listener(geometry_ignores.discard)
+        app.state.geometry_ignores = geometry_ignores
         labels = Labels(projects, images)
         images.add_removal_listener(labels.discard)
         images.add_free_listener(partial(drop_everywhere, workspace.root))
@@ -270,6 +279,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)
+    app.include_router(geometry_issues_api.router)
     app.include_router(labeled_import_api.router)
     app.include_router(boxes_import_api.router)
     app.include_router(masks_import_api.router)

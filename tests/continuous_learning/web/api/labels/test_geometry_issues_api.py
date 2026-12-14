@@ -1,0 +1,152 @@
+"""Tests of the routes of the geometry checks."""
+
+import base64
+
+import numpy as np
+import pytest
+
+from continuous_learning.labeling.shapes.mask_pixels import encode_png
+
+WAIT = 10
+
+
+@pytest.fixture
+def pid(client):
+    project = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
+    client.post(f"/api/projects/{project}/types/classification/classes", json={"name": "Rose"})
+    client.post(f"/api/projects/{project}/types", json={"type": "detection"})
+    client.post(f"/api/projects/{project}/types", json={"type": "segmentation"})
+    for name in ("Bolt", "Nut"):
+        client.post(f"/api/projects/{project}/types/detection/classes", json={"name": name})
+    client.post(f"/api/projects/{project}/types/segmentation/classes", json={"name": "Cell"})
+    return project
+
+
+@pytest.fixture
+def ids(client, pid, tmp_path, make_image):
+    folder = tmp_path / "photos"
+    for number in range(3):
+        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    items = client.get(f"/api/projects/{pid}/images").json()["items"]
+    return [item["id"] for item in items]
+
+
+def boxes_url(pid):
+    return f"/api/projects/{pid}/types/detection"
+
+
+def put_boxes(client, pid, image_id, boxes):
+    saved = client.put(f"{boxes_url(pid)}/labels/{image_id}/boxes", json={"rev": 0, "boxes": boxes})
+    assert saved.status_code == 200, saved.json()
+    return saved.json()
+
+
+def issues(client, pid, annotation_type="detection", **params):
+    answer = client.get(f"/api/projects/{pid}/types/{annotation_type}/geometry-issues", params=params)
+    assert answer.status_code == 200
+    return answer.json()
+
+
+def test_the_boxes_of_an_image_give_their_issues_with_the_numbers(client, pid, ids):
+    put_boxes(
+        client,
+        pid,
+        ids[0],
+        [
+            {"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]},
+            {"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]},
+            {"class_id": "c002", "bbox": [0.0, 0.7, 0.02, 0.02]},
+        ],
+    )
+    put_boxes(client, pid, ids[1], [{"class_id": "c002", "bbox": [0.2, 0.2, 0.3, 0.3]}])
+    answer = issues(client, pid)
+    assert answer["image_count"] == 1 and answer["issue_count"] == 3
+    assert answer["limits"] == {
+        "min_area": 0.0005,
+        "duplicate_iou": 0.9,
+        "edge_margin_px": 0.0,
+        "island_pixels": 16,
+        "island_count": 5,
+    }
+    [image] = answer["images"]
+    assert image["image_id"] == ids[0]
+    found = [(item["object_id"], item["kind"], item["ignored"]) for item in image["issues"]]
+    assert found == [("o3", "tiny", False), ("o2", "duplicate", False), ("o3", "cut", False)]
+    assert image["issues"][1]["values"] == {"other": "o1", "iou": 1.0}
+
+
+def test_the_thresholds_are_parameters_and_a_wrong_one_is_refused(client, pid, ids):
+    put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.2, 0.2, 0.05, 0.05]}])
+    assert issues(client, pid)["issue_count"] == 0
+    answer = issues(client, pid, min_area=0.01)
+    assert answer["limits"]["min_area"] == 0.01 and answer["images"][0]["issues"][0]["kind"] == "tiny"
+    url = f"/api/projects/{pid}/types/detection/geometry-issues"
+    assert client.get(url, params={"min_area": 2}).status_code == 422
+    assert client.get(url, params={"island_count": 0}).status_code == 422
+
+
+def test_ignoring_an_object_hides_its_issues_and_it_can_be_taken_back(client, pid, ids):
+    put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.0, 0.7, 0.02, 0.02]}])
+    base = f"{boxes_url(pid)}/geometry-issues"
+    body = {"image_id": ids[0], "object_id": "o1"}
+    assert client.post(base + "/ignore", json=body).json() == {"changed": True}
+    assert client.post(base + "/ignore", json=body).json() == {"changed": False}
+    assert issues(client, pid)["images"] == []
+    shown = issues(client, pid, include_ignored="true")
+    assert shown["issue_count"] == 2 and {item["ignored"] for item in shown["images"][0]["issues"]} == {True}
+    assert client.post(base + "/unignore", json=body).json() == {"changed": True}
+    assert client.post(base + "/unignore", json=body).json() == {"changed": False}
+    assert issues(client, pid)["issue_count"] == 2
+
+
+def test_ignoring_never_changes_the_label(client, pid, ids):
+    before = put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.0, 0.7, 0.02, 0.02]}])
+    base = f"{boxes_url(pid)}/geometry-issues"
+    client.post(base + "/ignore", json={"image_id": ids[0], "object_id": "o1"})
+    assert client.get(f"{boxes_url(pid)}/labels/{ids[0]}").json() == before
+
+
+def test_ignore_refuses_an_unknown_image_type_or_object(client, pid, ids):
+    put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.1, 0.1, 0.3, 0.3]}])
+    base = f"{boxes_url(pid)}/geometry-issues"
+    assert client.post(base + "/ignore", json={"image_id": ids[0], "object_id": "o9"}).status_code == 422
+    assert client.post(base + "/ignore", json={"image_id": "nope", "object_id": "o1"}).status_code == 404
+    assert client.post(base + "/unignore", json={"image_id": "nope", "object_id": "o1"}).status_code == 404
+    assert client.post(base + "/ignore", json={"image_id": ids[0]}).status_code == 422
+    other = f"/api/projects/{pid}/types/nothing/geometry-issues"
+    assert client.get(other).status_code == 404
+    assert client.get("/api/projects/p9999/types/detection/geometry-issues").status_code == 404
+
+
+def test_an_ignore_belongs_to_its_type_and_goes_with_the_image(client, pid, ids):
+    put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.0, 0.7, 0.02, 0.02]}])
+    body = {"image_id": ids[0], "object_id": "o1"}
+    client.post(f"{boxes_url(pid)}/geometry-issues/ignore", json=body)
+    assert client.app.state.geometry_ignores.ignored(pid, "detection") == {ids[0]: frozenset({"o1"})}
+    assert client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0]]}).status_code == 200
+    assert client.app.state.geometry_ignores.ignored(pid, "detection") == {}
+
+
+def test_polygons_and_masks_of_a_segmentation_label_are_checked(client, pid, ids):
+    bits = np.zeros((60, 80), dtype=bool)
+    bits[5:30, 5:40] = True
+    for number in range(6):
+        bits[45, 2 + 3 * number] = True
+    png = base64.b64encode(encode_png(bits)).decode()
+    bow = [[0.1, 0.1], [0.9, 0.9], [0.9, 0.1], [0.1, 0.9]]
+    shapes = [
+        {"class_id": "c004", "kind": "polygon", "points": bow},
+        {"class_id": "c004", "kind": "mask", "png": png},
+    ]
+    url = f"/api/projects/{pid}/types/segmentation/labels/{ids[0]}/shapes"
+    saved = client.put(url, json={"rev": 0, "shapes": shapes})
+    assert saved.status_code == 200, saved.json()
+    [image] = issues(client, pid, "segmentation")["images"]
+    assert [(item["object_id"], item["kind"]) for item in image["issues"]] == [
+        ("o1", "self_intersection"),
+        ("o2", "islands"),
+    ]
+    assert image["issues"][1]["values"]["tiny"] == 6
+    assert issues(client, pid, "segmentation", island_count=7)["issue_count"] == 1
