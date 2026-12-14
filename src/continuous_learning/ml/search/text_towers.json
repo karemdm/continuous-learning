@@ -1,0 +1,88 @@
+{
+  "towers": [
+    {
+      "component": "siglip2",
+      "variant": "vitb16",
+      "loader": "open_clip",
+      "model": "ViT-B-16-SigLIP2",
+      "context": 64,
+      "requires": ["torch", "open_clip", "transformers"],
+      "extra": "openclip",
+      "weights": {"file": "open_clip_model.safetensors", "repo": "timm/ViT-B-16-SigLIP2", "revision": "eee10eff6dd8cabae2d7f379d4e8cfcd352030aa", "sha256": "d0a51069d2fa6c95b371b3bffd2a2c765c1815004798ee99f075290dbca73041", "bytes": 1500786832, "licence": "Apache-2.0"},
+      "tokenizer": {"file": "tokenizer.json", "repo": "timm/ViT-B-16-SigLIP2", "revision": "eee10eff6dd8cabae2d7f379d4e8cfcd352030aa", "sha256": "220c63d496e0c14e63eb656c91e0215e926202e4c74b1f089e09f1920d779b04", "bytes": 34362885, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "pe",
+      "variant": "vit-t384",
+      "loader": "open_clip",
+      "model": "PE-Core-T-16-384",
+      "context": 32,
+      "requires": ["torch", "open_clip"],
+      "extra": "openclip",
+      "weights": {"file": "open_clip_model.safetensors", "repo": "timm/PE-Core-T-16-384", "revision": "7fe539ed578ac49a1c2b4f946e4b0747704c825a", "sha256": "477b7507c79e3484195f4e389af6d044b5d56f42ce503d6b0eb7e99439b545e5", "bytes": 278219132, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "pe",
+      "variant": "vit-s384",
+      "loader": "open_clip",
+      "model": "PE-Core-S-16-384",
+      "context": 32,
+      "requires": ["torch", "open_clip"],
+      "extra": "openclip",
+      "weights": {"file": "open_clip_model.safetensors", "repo": "timm/PE-Core-S-16-384", "revision": "3249a38eb1c432ec19231c6fe1774acb6a4e4efe", "sha256": "440da04ea6f08f5ce07b2e7118735660c7a71f981bdf3edde8e8b15f28d660b0", "bytes": 348787644, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "pe",
+      "variant": "vit-b224",
+      "loader": "open_clip",
+      "model": "PE-Core-B-16",
+      "context": 32,
+      "requires": ["torch", "open_clip"],
+      "extra": "openclip",
+      "weights": {"file": "open_clip_model.safetensors", "repo": "timm/PE-Core-B-16", "revision": "0038414f37721c5eafc1a5e0da802d291c909de3", "sha256": "825ee22f574a250200c9f4a1ca02f2416643251b795f80c38ba1da61c1aa40df", "bytes": 1790694460, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "pe",
+      "variant": "vit-l336",
+      "loader": "open_clip",
+      "model": "PE-Core-L-14-336",
+      "context": 32,
+      "requires": ["torch", "open_clip"],
+      "extra": "openclip",
+      "weights": {"file": "open_clip_model.safetensors", "repo": "timm/PE-Core-L-14-336", "revision": "8eff41b3f687e50a323662c2dda5eb3588c6dd35", "sha256": "b1fff7093c32a01d98a2d82098f9adf788b30f0efee639916520b3e4302f786b", "bytes": 2684623612, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "tips",
+      "variant": "tipsv1-s14",
+      "loader": "tips",
+      "model": "S",
+      "context": 64,
+      "requires": ["torch"],
+      "extra": "ml",
+      "weights": {"file": "tips_oss_s14_highres_distilled_text.npz", "direct": "https://storage.googleapis.com/tips_data/v1_0/checkpoints/pytorch/tips_oss_s14_highres_distilled_text.npz", "sha256": "5e21739955ace426effcb73381c723b789af01b18408cde374892f3504203d9e", "bytes": 134374964, "licence": "Apache-2.0"},
+      "tokenizer": {"file": "tokenizer.model", "direct": "https://storage.googleapis.com/tips_data/v1_0/checkpoints/tokenizer.model", "sha256": "4c40e7723348d5d9a3d3c2bdcec5120d97fb29edfe1bf118b4494bce02fc7624", "bytes": 731655, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "tips",
+      "variant": "tipsv2-b14",
+      "loader": "tips",
+      "model": "B",
+      "context": 64,
+      "requires": ["torch"],
+      "extra": "ml",
+      "weights": {"file": "tips_v2_oss_b14_text.npz", "direct": "https://storage.googleapis.com/tips_data/v2_0/checkpoints/pytorch/tips_v2_oss_b14_text.npz", "sha256": "82ce7da478076e76e7c46f2912a0e20387a3b7c57d835ae373908f28a7347206", "bytes": 438573624, "licence": "Apache-2.0"},
+      "tokenizer": {"file": "tokenizer.model", "direct": "https://storage.googleapis.com/tips_data/v1_0/checkpoints/tokenizer.model", "sha256": "4c40e7723348d5d9a3d3c2bdcec5120d97fb29edfe1bf118b4494bce02fc7624", "bytes": 731655, "licence": "Apache-2.0"}
+    },
+    {
+      "component": "tips",
+      "variant": "tipsv2-l14",
+      "loader": "tips",
+      "model": "L",
+      "context": 64,
+      "requires": ["torch"],
+      "extra": "ml",
+      "weights": {"file": "tips_v2_oss_l14_text.npz", "direct": "https://storage.googleapis.com/tips_data/v2_0/checkpoints/pytorch/tips_v2_oss_l14_text.npz", "sha256": "1ea9599c02f7f23e11c2cf75404f167ee6216afa0affa80651712f5c2d7db5c3", "bytes": 735744568, "licence": "Apache-2.0"},
+      "tokenizer": {"file": "tokenizer.model", "direct": "https://storage.googleapis.com/tips_data/v1_0/checkpoints/tokenizer.model", "sha256": "4c40e7723348d5d9a3d3c2bdcec5120d97fb29edfe1bf118b4494bce02fc7624", "bytes": 731655, "licence": "Apache-2.0"}
+    }
+  ]
+}
