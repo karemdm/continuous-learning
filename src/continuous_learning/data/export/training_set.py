@@ -10,8 +10,11 @@ preview counts). Each part is a folder of the export, written the way the export
     <out>/manifest.json                 the seed, shares, classes, counts, app version and a sha256 of the
                                         file list of each part (``training_manifest.py``)
 
-A type of boxes (``detection``) writes each part as COCO or YOLO instead (``training_boxes.py``): the images
-of a part in ``<part>/images/`` and their labels next to them.
+A type of boxes (``detection``) writes each part as COCO or YOLO instead (``training_boxes.py``), and a type
+of polygons and masks (``segmentation``) as mask PNGs (``training_masks.py``): the images of a part in
+``<part>/images/`` and their labels next to them. Anomaly keeps class folders the way MVTec AD lays them out:
+the Normal images in ``good``, each defect class in its folder, and the masks kept with an image in
+``<part>/ground_truth/<class folder>/<stem>_mask.png``.
 
 The same seed and the same labels give the same files, byte for byte: the images of a part are named in the
 order of their ids, the class folders in the order of the classes of the type, and the manifest has no time.
@@ -21,7 +24,12 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_data import (
+    ExportFolderNotEmpty,
+    ExportOutputFormat,
+    NothingToExport,
+    TrainingSetFormat,
+)
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
@@ -41,15 +49,27 @@ from continuous_learning.data.export.plan import (
 )
 from continuous_learning.data.export.split import PARTS, Split, SplitImage, SplitOptions, split_images
 from continuous_learning.data.export.split_preview import collect_images
-from continuous_learning.data.export.training_boxes import BOX_FORMATS, box_items, write_box_parts
+from continuous_learning.data.export.training_boxes import BOX_FORMATS, object_items, write_box_parts
 from continuous_learning.data.export.training_manifest import build_training_manifest, part_of
+from continuous_learning.data.export.training_masks import MASK_OUTPUTS, write_mask_parts
 from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.masks import GROUND_TRUTH_FOLDER
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION, Project, require_type
+from continuous_learning.projects.project_models import (
+    ANOMALY,
+    CLASSIFICATION,
+    DETECTION,
+    SEGMENTATION,
+    Project,
+    require_type,
+)
 
 TRAINING_SET = "training_set"
-TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION)
+TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION, SEGMENTATION, ANOMALY)
+NORMAL_FOLDER = "good"  # the folder of the Normal images of anomaly, as in MVTec AD
 
 
 @dataclass(frozen=True)
@@ -83,6 +103,7 @@ def plan_training_set(
     annotation_type: str,
     options: SplitOptions,
     export_format: str = "",
+    output: str = shape_formats.SEMANTIC,
 ) -> TrainingPlan:
     """Split the labelled images of a type and decide where each one goes, without writing anything.
 
@@ -93,6 +114,7 @@ def plan_training_set(
         annotation_type: the annotation type exported (``TRAINING_TYPES``).
         options: the shares, seed, stratification, grouping and whether the images kept to measure go in.
         export_format: for a type of boxes, ``coco`` (when empty) or ``yolo``; ignored for class folders.
+        output: for polygons and masks, ``semantic`` (the class of each pixel) or ``instance`` (each object).
 
     Returns:
         The plan.
@@ -101,7 +123,8 @@ def plan_training_set(
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the type is not one a training set can be exported for yet.
-        BoxFormatUnknown: if a type of boxes is asked in a format other than ``coco`` or ``yolo``.
+        TrainingSetFormat: if a type of boxes or of masks is asked in a format it is not written in.
+        ExportOutputFormat: if polygons and masks are asked with an output other than the two above.
         SplitShares: if the shares are not valid.
         NothingToExport: if the type has no labelled image.
     """
@@ -109,23 +132,51 @@ def plan_training_set(
     require_type(project, annotation_type)
     if annotation_type not in TRAINING_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(TRAINING_TYPES))
-    boxes = annotation_type == DETECTION
-    chosen_format = (export_format or box_formats.COCO) if boxes else ""
-    if boxes and chosen_format not in BOX_FORMATS:
-        raise BoxFormatUnknown(export_format)
+    export_options = training_options(annotation_type, export_format, output, options.measure)
     found = collect_images(labels, project_id, annotation_type)
     split = split_images(found, options)
     if not any(split.parts.values()):
         raise NothingToExport
-    export_options = ExportOptions(
-        annotation_type=annotation_type, format=chosen_format, include_reference=options.measure
-    )
-    if boxes:
-        items = box_items(images, labels, project, export_options, split)
+    if export_options.format:
+        items = object_items(images, labels, project, export_options, split)
     else:
         items = class_items(images, project, annotation_type, found, split)
     export = ExportPlan(project, export_options, items)
     return TrainingPlan(export, options, split.parts)
+
+
+def training_options(annotation_type: str, export_format: str, output: str, measure: bool) -> ExportOptions:
+    """Choose the format of a training set.
+
+    Args:
+        annotation_type: the annotation type (one of ``TRAINING_TYPES``).
+        export_format: the format asked (empty takes the default).
+        output: for polygons and masks, ``semantic`` or ``instance``.
+        measure: True when the images kept to measure go in (they leave with their reference objects).
+
+    Returns:
+        The options of the export: ``coco`` or ``yolo`` for boxes, ``masks`` for polygons and masks, no format
+        for class folders (classification and anomaly).
+
+    Raises:
+        TrainingSetFormat: if a type of boxes or of masks is asked in a format it is not written in.
+        ExportOutputFormat: if polygons and masks are asked with an output other than ``semantic`` or
+            ``instance``.
+    """
+    chosen = ""
+    if annotation_type == DETECTION:
+        chosen = export_format or box_formats.COCO
+        if chosen not in BOX_FORMATS:
+            raise TrainingSetFormat(export_format, annotation_type)
+    elif annotation_type == SEGMENTATION:
+        chosen = export_format or shape_formats.MASKS
+        if chosen != shape_formats.MASKS:
+            raise TrainingSetFormat(export_format, annotation_type)
+        if output not in MASK_OUTPUTS:
+            raise ExportOutputFormat(chosen, output)
+    return ExportOptions(
+        annotation_type=annotation_type, format=chosen, output=output, include_reference=measure
+    )
 
 
 def class_items(
@@ -143,12 +194,18 @@ def class_items(
     Returns:
         The items, part by part and by image id inside a part; ``class_id`` is the class of the image (the one
         it is kept with, for an image kept to measure), and the target is ``<part>/<class folder>/<file>``.
+        For anomaly the Normal class is the folder ``good`` and the masks kept with an image go to
+        ``<part>/ground_truth/<class folder>/<stem>_mask.png`` (the layout of MVTec AD).
     """
     records = images.load(project.id)
     by_id = {item.image_id: item for item in found}
     namer = Namer()
     folders: dict[str | None, str] = {}
+    anomaly = annotation_type == ANOMALY
     for entry in project.classes_of(annotation_type):  # the folder names never depend on the images
+        if anomaly and entry.reserved:
+            folders[entry.id] = namer.unique("", NORMAL_FOLDER)
+    for entry in project.classes_of(annotation_type):
         class_folder(entry.id, project, namer, folders)
     items: list[ExportItem] = []
     for part in PARTS:
@@ -159,10 +216,37 @@ def class_items(
             sub = class_folder(class_id, project, namer, folders)
             name = namer.unique(f"{part}/{sub}", image_file_name(record))
             source = images.original_path(record.id, record.extension)
-            items.append(
-                ExportItem(record, class_id, None, ExportFile(source, PurePosixPath(part, sub, name)))
-            )
+            image = ExportFile(source, PurePosixPath(part, sub, name))
+            masks = ground_truth(images, record, image.target, namer) if anomaly else ()
+            items.append(ExportItem(record, class_id, None, image, masks))
     return items
+
+
+def ground_truth(
+    images: Images, record: ImageRecord, target: PurePosixPath, namer: Namer
+) -> tuple[ExportFile, ...]:
+    """Place the masks kept with an image of anomaly the way MVTec AD keeps them.
+
+    Args:
+        images: the image store.
+        record: the image.
+        target: where the image goes, ``<part>/<class folder>/<file>``.
+        namer: reserves the file names.
+
+    Returns:
+        One file per mask, ``<part>/ground_truth/<class folder>/<stem>_mask<ext>`` (``_mask2``... for the next
+        ones), which the import of class folders pairs with the image again.
+    """
+    part, sub, name = target.parts
+    folder = PurePosixPath(part, GROUND_TRUTH_FOLDER, sub)
+    stem = PurePosixPath(name).stem
+    found: list[ExportFile] = []
+    for number, mask in enumerate(record.masks, 1):
+        wanted = f"{stem}_mask{'' if number == 1 else number}{mask.ext}"
+        found.append(
+            ExportFile(images.mask_path(mask.id, mask.ext), folder / namer.unique(str(folder), wanted))
+        )
+    return tuple(found)
 
 
 def run_training_export(images: Images, plan: TrainingPlan, folder: Path, context: JobContext) -> JsonObject:
@@ -226,14 +310,13 @@ def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) ->
         if stopped:
             roll_back(written)
             return training_result(folder, [], failed, True)
-        if plan.export.options.format:
+        if plan.export.options.format == shape_formats.MASKS:
+            write_mask_parts(plan.export, copied, written)
+        elif plan.export.options.format:
             write_box_parts(plan.export, copied, written)
         files = [path.relative_to(folder).as_posix() for path in written.files]
         written.files.append(folder / MANIFEST_FILE)
-        export = plan.export.options
-        manifest = build_training_manifest(
-            plan.project, export.annotation_type, export.format, plan.split, copied, files
-        )
+        manifest = build_training_manifest(plan.project, plan.export.options, plan.split, copied, files)
         write_json(folder / MANIFEST_FILE, manifest)
     except BaseException:
         roll_back(written)
@@ -277,6 +360,7 @@ def submit_training_export(
     annotation_type: str,
     options: SplitOptions,
     export_format: str = "",
+    output: str = shape_formats.SEMANTIC,
 ) -> Job:
     """Plan a training set export and queue it.
 
@@ -289,6 +373,7 @@ def submit_training_export(
         annotation_type: the annotation type exported.
         options: the split options.
         export_format: for a type of boxes, ``coco`` (when empty) or ``yolo``.
+        output: for polygons and masks, ``semantic`` or ``instance``.
 
     Returns:
         The queued ``export_dataset`` job (its ``layout`` parameter is ``training_set``, and ``format`` names
@@ -298,11 +383,12 @@ def submit_training_export(
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the type is not one a training set can be exported for yet.
-        BoxFormatUnknown: if a type of boxes is asked in a format other than ``coco`` or ``yolo``.
+        TrainingSetFormat: if a type of boxes or of masks is asked in a format it is not written in.
+        ExportOutputFormat: if polygons and masks are asked with another output.
         SplitShares: if the shares are not valid.
         NothingToExport: if the type has no labelled image.
     """
-    plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format)
+    plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format, output)
     run = partial(run_training_export, images, plan, folder)
     params: dict[str, str | int] = {
         "folder": str(folder),
@@ -314,4 +400,6 @@ def submit_training_export(
     }
     if plan.export.options.format:
         params["format"] = plan.export.options.format
+    if plan.export.options.format == shape_formats.MASKS:
+        params["output"] = plan.export.options.output
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

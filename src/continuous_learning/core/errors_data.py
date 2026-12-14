@@ -168,6 +168,13 @@ class SplitShares(AppError):
         super().__init__("split_shares", {"train": train, "val": val, "test": test})
 
 
+class TrainingSetFormat(AppError):
+    """A training set asked in a format its annotation type is not written in."""
+
+    def __init__(self, export_format: str, annotation_type: str) -> None:
+        super().__init__("training_set_format", {"format": export_format, "type": annotation_type})
+
+
 class TagNameEmpty(AppError):
     """A tag with nothing in it but spaces."""
 

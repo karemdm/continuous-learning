@@ -110,7 +110,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_manifest`) |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`) |
 | `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
@@ -752,8 +752,16 @@ shared (`data/importing/labeled_import.py`).
   of the export of boxes, so it imports back on its own, and an image kept to measure leaves with the boxes it
   is kept with. For boxes the manifest has `format`, each class counts its `boxes` per part (no `folder`;
   the YOLO class number is its position, the COCO category id its position plus one), and a part's `sha256`
-  covers its label files too. Other types answer 422 `type_not_available` (`box_format_unknown` for another
-  format of boxes), a type with no labelled image 422 `nothing_to_export`.
+  covers its label files too. A type of polygons and masks (`segmentation`, `data/export/training_masks.py`)
+  takes `format: masks` (the default) and `output`: `semantic` (default; `<part>/masks/<stem>.png` with the
+  class of each pixel, 0 the background, and `<part>/classes.txt` starting with `background`) or `instance`
+  (the object of each pixel, plus `<part>/instances.json`); each part imports back on its own, polygons are drawn
+  into the PNG, the manifest has `output` and counts `shapes` per class and part, and an image kept to measure
+  leaves with its reference objects (`ExportOptions.include_reference` now covers polygons and masks too).
+  `anomaly` keeps class folders in the layout of MVTec AD: the Normal class is the folder `good`, each defect
+  class its own folder, and the masks kept with an image go to `<part>/ground_truth/<class folder>/<stem>_mask.png`
+  (`_mask2`... for more), which the import of class folders pairs with the image again (tested). A format a type
+  is not written in answers 422 `training_set_format`; a type with no labelled image 422 `nothing_to_export`.
 
 #### Boxes: import from COCO, YOLO and CVAT XML
 

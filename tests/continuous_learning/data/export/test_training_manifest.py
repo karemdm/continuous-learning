@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.data.export.plan import ExportFile, ExportItem
+from continuous_learning.data.export.plan import ExportFile, ExportItem, ExportOptions
 from continuous_learning.data.export.split import SplitOptions
 from continuous_learning.data.export.training_manifest import (
     build_training_manifest,
@@ -12,6 +12,7 @@ from continuous_learning.data.export.training_manifest import (
     file_list_hash,
     manifest_classes,
     manifest_part,
+    objects_key,
     part_of,
 )
 from continuous_learning.data.media.image_records import ImageRecord
@@ -50,14 +51,14 @@ def test_an_image_of_boxes_shows_the_classes_of_its_boxes():
     boxed = replace(item("train/images/1.jpg", None), boxes=((1, (0, 0, 1, 1)), (1, (0, 0, 1, 1))))
     assert classes_shown(boxed, classes()) == {"c2"}
     assert classes_shown(item("train/images/2.jpg", None), classes()) == set()
-    found = manifest_classes(classes(), [boxed], True)
+    found = manifest_classes(classes(), [boxed], "boxes")
     assert found[1]["images"]["train"] == 1 and found[1]["boxes"]["train"] == 2
     assert "folder" not in found[1] and found[0]["boxes"] == {"train": 0, "val": 0, "test": 0}
 
 
 def test_the_classes_keep_the_order_of_the_type_with_their_folder():
     copied = [item("train/Crack/1.jpg"), item("test/Crack/2.jpg")]
-    found = manifest_classes(classes(), copied, False)
+    found = manifest_classes(classes(), copied, "")
     assert [entry["name"] for entry in found] == ["Crack", "Free"]
     assert found[0]["folder"] == "Crack" and found[0]["images"] == {"train": 1, "val": 0, "test": 1}
     assert found[1]["folder"] == "" and sum(found[1]["images"].values()) == 0 and "boxes" not in found[1]
@@ -66,7 +67,7 @@ def test_the_classes_keep_the_order_of_the_type_with_their_folder():
 def test_the_manifest_has_the_split_and_no_time():
     project = Project("p1", "Tiles", "", ("classification",), "2026", "2026", classes())
     manifest = build_training_manifest(
-        project, "classification", "", SplitOptions(seed=7), [item("train/C/1.jpg")], ["train/C/1.jpg"]
+        project, ExportOptions(), SplitOptions(seed=7), [item("train/C/1.jpg")], ["train/C/1.jpg"]
     )
     assert manifest["split"] == {
         "seed": 7,
@@ -78,3 +79,11 @@ def test_the_manifest_has_the_split_and_no_time():
     assert manifest["format_version"] == 1 and "exported" not in manifest and manifest["app_version"]
     assert manifest["layout"] == "folders" and "format" not in manifest
     assert set(manifest["parts"]) == {"train", "val", "test"} and manifest["parts"]["train"]["files"] == 1
+
+
+def test_masks_count_shapes_and_name_their_output():
+    assert objects_key("segmentation") == "shapes" and objects_key("detection") == "boxes"
+    project = Project("p1", "Cells", "", ("segmentation",), "2026", "2026", classes())
+    options = ExportOptions(annotation_type="segmentation", format="masks", output="semantic")
+    manifest = build_training_manifest(project, options, SplitOptions(), [], [])
+    assert manifest["layout"] == "masks" and manifest["output"] == "semantic"

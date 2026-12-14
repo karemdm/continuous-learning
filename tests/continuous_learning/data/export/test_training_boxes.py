@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_data import TrainingSetFormat
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import SplitOptions
@@ -186,5 +186,5 @@ def test_an_item_moves_under_its_part_and_a_wrong_format_is_refused(stack, sourc
     moved = under_part(plan.export.items[0], "val")
     assert moved.image.target.parts[:2] == ("val", plan.export.items[0].image.target.parts[0])
     assert Path(moved.image.source) == Path(plan.export.items[0].image.source)
-    with pytest.raises(BoxFormatUnknown):
+    with pytest.raises(TrainingSetFormat):
         plan_training_set(images, labels, source, DETECTION, SplitOptions(), "cvat")

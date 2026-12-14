@@ -3,10 +3,16 @@
 import hashlib
 import json
 
+import numpy as np
 import pytest
+from PIL import Image
 
-from continuous_learning.core.errors_data import ExportFolderNotEmpty, NothingToExport
-from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.errors_data import (
+    ExportFolderNotEmpty,
+    ExportOutputFormat,
+    NothingToExport,
+    TrainingSetFormat,
+)
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, SplitOptions
@@ -14,6 +20,7 @@ from continuous_learning.data.export.training_manifest import part_of
 from continuous_learning.data.export.training_set import (
     plan_training_set,
     submit_training_export,
+    training_options,
     write_training_set,
 )
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
@@ -135,14 +142,25 @@ def test_the_images_kept_to_measure_go_to_test_with_their_class(stack, tmp_path,
     assert all(item.image.target.parts[1] != "_unlabeled" for item in kept.export.items)
 
 
-def test_a_type_without_labels_or_not_a_class_type_is_refused(stack, tmp_path, dataset):
+def test_a_type_without_labels_or_a_format_it_does_not_write_is_refused(stack):
     projects, images, labels, _, _ = stack
     empty = projects.create("Empty").id
     with pytest.raises(NothingToExport):
         plan_training_set(images, labels, empty, CLASSIFICATION, SplitOptions())
     shapes = projects.create("Shapes", annotation_type="segmentation").id
-    with pytest.raises(TypeNotAvailable):
-        plan_training_set(images, labels, shapes, "segmentation", SplitOptions())
+    with pytest.raises(TrainingSetFormat):
+        plan_training_set(images, labels, shapes, "segmentation", SplitOptions(), "coco")
+    with pytest.raises(ExportOutputFormat):
+        plan_training_set(images, labels, shapes, "segmentation", SplitOptions(), "", "both")
+
+
+def test_the_options_follow_the_type():
+    assert training_options(CLASSIFICATION, "yolo", "semantic", False).format == ""
+    assert training_options("detection", "", "semantic", True).format == "coco"
+    assert training_options("detection", "", "semantic", True).include_reference
+    masks = training_options("segmentation", "", "instance", False)
+    assert (masks.format, masks.output) == ("masks", "instance")
+    assert training_options("anomaly", "", "semantic", False).format == ""
 
 
 def test_a_folder_that_got_files_is_left_alone(stack, tmp_path, dataset):
@@ -155,3 +173,37 @@ def test_a_folder_that_got_files_is_left_alone(stack, tmp_path, dataset):
     with pytest.raises(ExportFolderNotEmpty):
         write_training_set(plan, taken, None)
     assert [path.name for path in taken.iterdir()] == ["mine.txt"]
+
+
+def import_anomaly(stack, root, name="Parts"):
+    """Import ``good`` and ``scratch`` folders with masks next to the photos into an anomaly project."""
+    projects, images, labels, classes, scheduler = stack
+    project = projects.create(name, annotation_type="anomaly")
+    normal = next(entry for entry in project.classes if entry.reserved)
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    choices = [ClassChoice("good", "existing", class_id=normal.id), ClassChoice("scratch", NEW)]
+    job = submit_import_labeled(
+        scheduler, images, labels, classes, project.id, found.scan, choices, False, True, {},
+        annotation_type="anomaly",
+    )  # fmt: skip
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    return project.id
+
+
+def test_anomaly_is_laid_out_as_mvtec_with_its_masks_in_ground_truth(stack, tmp_path, dataset):
+    pid = import_anomaly(stack, dataset.build(tmp_path / "src", {"good": 6, "scratch": 6}, masks=True))
+    _, images, labels, _, scheduler = stack
+    out = tmp_path / "out"
+    job = submit_training_export(scheduler, images, labels, pid, out, "anomaly", SplitOptions(seed=3))
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    for part in ("train", "val", "test"):
+        folders = {path.name for path in (out / part).iterdir()}
+        assert folders <= {"good", "scratch", "ground_truth"} and "good" in folders
+        for image in (out / part).glob("*/*.jpg"):
+            mask = out / part / "ground_truth" / image.parent.name / f"{image.stem}_mask.png"
+            assert mask.is_file() and set(np.unique(np.array(Image.open(mask)))) <= {0, 255}
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert [entry["folder"] for entry in manifest["classes"]] == ["good", "", "scratch"]  # Defect has none
+    back = import_anomaly(stack, out / "test", name="Back")
+    records = list(images.load(back).values())
+    assert len(records) == manifest["parts"]["test"]["images"] and all(record.masks for record in records)

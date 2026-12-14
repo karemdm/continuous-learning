@@ -41,7 +41,7 @@ def under_part(item: ExportItem, part: str) -> ExportItem:
     return replace(item, image=replace(item.image, target=target))
 
 
-def box_items(
+def object_items(
     images: Images, labels: Labels, project: Project, options: ExportOptions, split: Split
 ) -> list[ExportItem]:
     """Place the images of a split, with their boxes, in the folders of their parts.

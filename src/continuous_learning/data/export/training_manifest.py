@@ -3,9 +3,11 @@ r"""The ``manifest.json`` of a training set export, readable without this app.
 It is plain JSON that says how the set was made and lets anyone check that a copy of it is whole::
 
     format_version, kind ("training_set"), project (id, name), type (the annotation type), layout
-    ("folders", "coco" or "yolo"), format (boxes only), split (seed, shares, stratify, group, measure),
-    classes   [{id, name, images: {train, val, test}, folder | boxes}] in the order of the classes of the
-              type (for boxes, the YOLO class number is the position, the COCO category id the position + 1),
+    ("folders", "coco", "yolo" or "masks"), format (objects only), output (masks: "semantic" or "instance"),
+    split (seed, shares, stratify, group, measure),
+    classes   [{id, name, images: {train, val, test}, folder | boxes | shapes}] in the order of the classes of
+              the type (for boxes, the YOLO class number is the position, the COCO category id the position
+              + 1; in a semantic mask the value of a class is its position + 1, 0 being the background),
     parts     {train|val|test: {folder, images, unlabeled, files, sha256}},
     file_list_hash (how ``sha256`` is computed), app_version
 
@@ -23,8 +25,9 @@ from collections.abc import Iterable, Sequence
 
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.export.plan import FORMAT_VERSION, ExportItem
+from continuous_learning.data.export.plan import FORMAT_VERSION, ExportItem, ExportOptions
 from continuous_learning.data.export.split import PARTS, SplitOptions
+from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.projects.project_models import Project, ProjectClass
 
 KIND = "training_set"
@@ -61,8 +64,7 @@ def part_of(item: ExportItem) -> str:
 
 def build_training_manifest(
     project: Project,
-    annotation_type: str,
-    export_format: str,
+    export: ExportOptions,
     options: SplitOptions,
     copied: Sequence[ExportItem],
     files: Sequence[str],
@@ -71,8 +73,8 @@ def build_training_manifest(
 
     Args:
         project: the project.
-        annotation_type: the annotation type exported.
-        export_format: ``coco`` or ``yolo`` for boxes; empty for class folders.
+        export: the type and the format (``coco`` or ``yolo`` for boxes, ``masks`` with its ``output`` for
+            polygons and masks, empty for class folders).
         options: the split options.
         copied: the items that were copied (an image that could not be copied is not counted).
         files: every file written so far, from the export folder, with ``/``.
@@ -80,7 +82,9 @@ def build_training_manifest(
     Returns:
         The JSON object (see the module).
     """
+    annotation_type, export_format = export.annotation_type, export.format
     classes = project.classes_of(annotation_type)
+    counted = "" if not export_format else objects_key(annotation_type)
     return {
         "format_version": FORMAT_VERSION,
         "kind": KIND,
@@ -88,6 +92,7 @@ def build_training_manifest(
         "type": annotation_type,
         "layout": export_format or LAYOUT,
         **({"format": export_format} if export_format else {}),
+        **({"output": export.output} if annotation_type in SHAPE_TYPES else {}),
         "split": {
             "seed": options.seed,
             "shares": dict(zip(PARTS, options.shares, strict=True)),
@@ -95,7 +100,7 @@ def build_training_manifest(
             "group": options.group,
             "measure": options.measure,
         },
-        "classes": manifest_classes(classes, copied, bool(export_format)),
+        "classes": manifest_classes(classes, copied, counted),
         "parts": {part: manifest_part(part, copied, classes, files) for part in PARTS},
         "file_list_hash": FILE_LIST_HASH,
         "app_version": __version__,
@@ -117,8 +122,20 @@ def classes_shown(item: ExportItem, classes: Sequence[ProjectClass]) -> set[str]
     return {classes[number].id for number in item.class_numbers}
 
 
+def objects_key(annotation_type: str) -> str:
+    """Name what a class counts in a training set of objects.
+
+    Args:
+        annotation_type: the annotation type.
+
+    Returns:
+        ``shapes`` for polygons and masks, ``boxes`` for boxes.
+    """
+    return "shapes" if annotation_type in SHAPE_TYPES else "boxes"
+
+
 def manifest_classes(
-    classes: Sequence[ProjectClass], copied: Sequence[ExportItem], objects: bool
+    classes: Sequence[ProjectClass], copied: Sequence[ExportItem], counted: str
 ) -> list[JsonObject]:
     """List the classes of the type with their images in each part.
 
@@ -126,14 +143,15 @@ def manifest_classes(
         classes: the classes of the type, in order (for boxes, the YOLO class number is the position and the
             COCO category id the position plus one).
         copied: the items that were copied.
-        objects: True for an export of boxes (each class counts its ``boxes``, and has no folder).
+        counted: ``boxes`` or ``shapes`` for an export of objects (each class counts them, and has no
+            folder); empty for class folders.
 
     Returns:
         ``id``, ``name`` and ``images`` (by part: the images that show the class) for each class of the type,
         in its order; then ``folder`` (the class folder inside each part, empty when no image of the class was
-        exported) for class folders, or ``boxes`` (by part) for boxes.
+        exported) for class folders, or ``boxes`` or ``shapes`` (by part) for objects.
     """
-    folders = {item.class_id: item.image.target.parts[1] for item in copied if not objects}
+    folders = {item.class_id: item.image.target.parts[1] for item in copied if not counted}
     found: list[JsonObject] = []
     for number, entry in enumerate(classes):
         images = {part: 0 for part in PARTS}
@@ -143,8 +161,8 @@ def manifest_classes(
                 images[part_of(item)] += 1
             boxes[part_of(item)] += item.class_numbers.count(number)
         data: JsonObject = {"id": entry.id, "name": entry.name, "images": images}
-        if objects:
-            data["boxes"] = boxes
+        if counted:
+            data[counted] = boxes
         else:
             data["folder"] = folders.get(entry.id, "")
         found.append(data)

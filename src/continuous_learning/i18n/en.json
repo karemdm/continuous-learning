@@ -81,6 +81,7 @@
   "error.nothing_to_export": "No image of the project matches what you asked to export.",
   "error.export_output_format": "This format does not write the output you chose. For separate objects choose COCO, YOLO, CVAT or mask PNG; for the class of each pixel, mask PNG or mask PNG per class.",
   "error.split_shares": "The shares of train, validation and test must add up to 100, and train needs a share. You chose {train}, {val} and {test}.",
+  "error.training_set_format": "A training set of this type is written in another format: boxes in COCO or YOLO, polygons and masks in mask PNG.",
   "error.job_not_found": "This job does not exist. It may be too old and gone from the history.",
   "error.job_finished": "This job already finished, so it cannot be cancelled.",
   "error.task_not_found": "This task does not exist. It may have been deleted.",
