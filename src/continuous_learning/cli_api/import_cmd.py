@@ -1,0 +1,132 @@
+"""``continuous-learning import``: images, a folder of classes or boxes, through the routes of the app."""
+
+import argparse
+from pathlib import Path
+
+from continuous_learning.cli_api.jobs import job_text, wait_for_job
+from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.transport import Transport
+
+KINDS = {
+    "images": "/images/import-folder",
+    "labeled": "/labeled-import/folder",
+    "boxes": "/labeled-import/boxes",
+}
+
+
+def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Add ``import`` with ``images``, ``labeled`` and ``boxes``.
+
+    Args:
+        commands: the sub-parsers of the program.
+    """
+    imports = commands.add_parser("import", help="import images, a labeled dataset or boxes into a project")
+    kinds = imports.add_subparsers(dest="kind", metavar="kind", required=True)
+    helps = {
+        "images": "every image of a folder, with no labels",
+        "labeled": "a folder whose subfolders are the classes (the classes the preview proposes)",
+        "boxes": "boxes from COCO, YOLO, CVAT XML, Pascal VOC or LabelMe (the classes the preview proposes)",
+    }
+    for kind, text in helps.items():
+        sub = kinds.add_parser(
+            kind,
+            parents=project_options(),
+            help=text,
+            description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
+        )
+        sub.add_argument(
+            "path", type=Path, help="the folder (for boxes: the file or folder of the annotations)"
+        )
+        sub.add_argument("--task-name", default=None, help="name of the new task (default: Task <n>)")
+        sub.add_argument("--job-size", type=int, default=None, help="images per job (default: one job)")
+        sub.add_argument(
+            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
+        )
+        if kind == "boxes":
+            sub.add_argument(
+                "--format", default=None, help="coco, yolo, cvat, voc or labelme (default: detect)"
+            )
+            sub.add_argument("--images-folder", type=Path, default=None, help="the folder of the images")
+        if kind != "images":
+            sub.add_argument(
+                "--purpose",
+                choices=("teach_some", "measure_all", "teach_all"),
+                default=None,
+                help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
+            )
+            sub.add_argument(
+                "--type", default=None, help="annotation type (default: classification, detection for boxes)"
+            )
+
+
+def body_of(args: argparse.Namespace) -> dict[str, object]:
+    """Build the body of the route from the options.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        ``path`` and the options that were given.
+    """
+    body: dict[str, object] = {"path": str(args.path.resolve())}
+    for name in ("task_name", "job_size", "format", "type", "purpose"):
+        value = getattr(args, name, None)
+        if value is not None:
+            body[name] = value
+    if getattr(args, "images_folder", None) is not None:
+        body["images_folder"] = str(args.images_folder.resolve())
+    return body
+
+
+def choices_of(preview: dict) -> list[dict[str, object]]:
+    """Take the mapping the preview proposes for every name it found.
+
+    Args:
+        preview: the answer of the preview route.
+
+    Returns:
+        One choice per group: the action, the class and the new name of its ``suggestion``.
+    """
+    return [
+        {
+            "name": group["name"],
+            "action": group["suggestion"]["action"],
+            "class_id": group["suggestion"]["class_id"],
+            "new_name": group["suggestion"]["name"],
+        }
+        for group in preview["groups"]
+    ]
+
+
+def start_import(transport: Transport, args: argparse.Namespace) -> object:
+    """Queue the import (after the preview, for a dataset with classes) and follow the job.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options.
+
+    Returns:
+        The job when it ended, or as queued with ``--no-wait``.
+    """
+    base = f"/api/projects/{args.project}"
+    body = body_of(args)
+    route = KINDS[args.kind]
+    if args.kind != "images":
+        preview = transport.call(
+            "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k != "purpose"}
+        )
+        body["choices"] = choices_of(preview)
+    job = transport.call("POST", base + route, body)
+    return job if args.no_wait else wait_for_job(transport, job)
+
+
+def run(args: argparse.Namespace) -> int:
+    """Run ``import images``, ``import labeled`` or ``import boxes``.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        The exit code.
+    """
+    return run_command(args, start_import, job_text)

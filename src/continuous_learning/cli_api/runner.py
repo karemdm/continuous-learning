@@ -1,7 +1,8 @@
 """Shared part of the API commands: the options, the connection, the output and the exit code.
 
-Exit codes: 0 when it worked, 1 when the API or the settings refused (the text goes to stderr; with ``--json``
-stderr holds ``{"error": {"code", "detail", "params"}}`` too), 2 for a wrong option (argparse).
+Exit codes: 0 when it worked (a job ends ``done``); 1 when a job failed or was cancelled, or when the API or
+the settings refused (the text goes to stderr; with ``--json`` stderr holds ``{"error": {"code", "detail",
+"params"}}`` too); 2 for a wrong option (argparse).
 """
 
 import argparse
@@ -10,6 +11,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import replace
 
+from continuous_learning.cli_api.jobs import job_failed
 from continuous_learning.cli_api.transport import ApiError, Transport, connect
 from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
@@ -57,6 +59,17 @@ def common_options() -> argparse.ArgumentParser:
     return common
 
 
+def project_options() -> list[argparse.ArgumentParser]:
+    """Build the options of a command that works on a project.
+
+    Returns:
+        The parsers to pass as ``parents=``: ``--json``, ``--port`` and the required ``--project``.
+    """
+    scope = argparse.ArgumentParser(add_help=False)
+    scope.add_argument("--project", required=True, metavar="ID", help="the project id (see projects list)")
+    return [common_options(), scope]
+
+
 def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     """Print an error and give the exit code.
 
@@ -102,4 +115,4 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
     except (ApiError, AppError) as error:
         return fail(error, settings.language, args.json)
     print(json.dumps(result, indent=2) if args.json else formatter(result))
-    return OK
+    return FAILED if job_failed(result) else OK
