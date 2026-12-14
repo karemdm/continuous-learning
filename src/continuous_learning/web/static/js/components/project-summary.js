@@ -423,9 +423,9 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   let summary = { per_class: {}, reference: { total: 0 } };
   let versions = { models: [], current: null };
   let marks = null;
-  let goal = 10;
+  let goalInfo = { goal: 10, pace: null };
   try {
-    [{ tasks: list }, catalogue, summary, versions, marks, goal] = await Promise.all([
+    [{ tasks: list }, catalogue, summary, versions, marks, goalInfo] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
@@ -450,7 +450,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
     drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
   }
   if (progress) {
-    drawGoalCard(progress, { project, classes: project.classes, counts, goal });
+    drawGoalCard(progress, { project, classes: project.classes, counts, ...goalInfo });
   }
   drawTypes(types, {
     project,

@@ -12,6 +12,7 @@ from continuous_learning.labeling.boxes.status import has_status
 from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
     CORRECTED,
+    LABEL_SOURCES,
     LABELED,
     ROLE_REFERENCE,
     BoxMarks,
@@ -159,6 +160,49 @@ class LabelQueries(BoxLabels):
             boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
             complete=sum(1 for entry in found if entry.complete),
         )
+
+    def recent_label_times(
+        self, project_id: str, since_ns: int, *, annotation_type: str = CLASSIFICATION
+    ) -> list[str]:
+        """Give the times a person last labeled the images whose label file changed since a moment (#1327).
+
+        The stamp of a file (its modification time, kept in the index) tells which files can hold a recent
+        time, so only those are read; the time itself is the ``updated.at`` stored in the label.
+
+        Args:
+            project_id: the project id.
+            since_ns: the modification time (nanoseconds since the epoch) from which a file is read.
+            annotation_type: the annotation type.
+
+        Returns:
+            The ``updated.at`` (ISO 8601 UTC) of each image with a label whose last change was a person's
+            (an import is left out).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        with self.projects.lock(project_id):
+            index = self._index(project_id, annotation_type)
+            wanted = [
+                image_id
+                for image_id, entry in index.entries.items()
+                if image_id in known and entry.labeled and index.stamps[image_id][0] >= since_ns
+            ]
+            times: list[str] = []
+            for image_id in wanted:
+                try:
+                    record = self._read_path(self.path_of(project_id, image_id), image_id).record(
+                        annotation_type
+                    )
+                except AppError:
+                    continue
+                stamp = record.updated or {}
+                if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != "import" and "at" in stamp:
+                    times.append(str(stamp["at"]))  # an import is not a pace of labeling
+        return times
 
     def list_images(
         self,

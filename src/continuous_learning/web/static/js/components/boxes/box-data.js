@@ -95,6 +95,7 @@ export async function refreshSummary(s) {
   try {
     s.summary = await readSummary(s);
     s.progress.update(s.summary);
+    s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
     s.counts = (await readReview(s)) ?? s.counts;
     s.reviewFilter.setCounts(s.counts, s.loadedModel);

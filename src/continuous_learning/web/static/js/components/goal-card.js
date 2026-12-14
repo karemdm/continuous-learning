@@ -13,6 +13,7 @@ import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
+import { daysLeftText, paceText, readPace } from "./goal-status.js";
 
 export const GOAL_MIN = 1;
 export const GOAL_MAX = 10000;
@@ -106,6 +107,16 @@ function goalForm(goal, onSave) {
 }
 
 /**
+ * Build the lines of the pace (an estimate; none below 20 labels).
+ * @param {Object|null|undefined} pace - the answer of `GET .../pace`.
+ * @param {number} missing - the images missing to reach the goal.
+ * @returns {HTMLElement[]} the lines (empty when there is no pace to show).
+ */
+function paceLines(pace, missing) {
+  return [paceText(pace), daysLeftText(pace, missing)].filter(Boolean).map((text) => el("p", { class: "muted goal-pace", text }));
+}
+
+/**
  * Save a new goal and draw the card again.
  * @param {HTMLElement} host - the card.
  * @param {Object} data - what the card shows (see `drawGoalCard`).
@@ -130,9 +141,10 @@ async function saveGoal(host, data, value) {
  * @param {Array<{id: string, name: string, color: string}>} data.classes - the classes of the type.
  * @param {Object<string, number>} data.counts - the labeled images per class id.
  * @param {number} data.goal - the images wanted per class.
+ * @param {Object|null} [data.pace] - the answer of `GET .../pace` (the lines of the pace show with at least 20 labels).
  */
 export function drawGoalCard(host, data) {
-  const { project, classes, counts, goal } = data;
+  const { project, classes, counts, goal, pace } = data;
   host.hidden = classes.length === 0;
   if (host.hidden) {
     host.replaceChildren();
@@ -152,21 +164,24 @@ export function drawGoalCard(host, data) {
         goalBar(progress.done, progress.total),
         el("span", { class: "goal-note" }, progress.missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(progress.missing) }) })),
       ),
+      ...paceLines(pace, progress.missing),
       el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal))),
     ),
   );
 }
 
 /**
- * Read the goal of the type worked on.
+ * Read the goal of the type worked on and the pace of labeling.
  * @param {Object} project - the project (`id` and `type`).
- * @returns {Promise<number>} the images wanted per class (10 when the read fails: the card still shows).
+ * @returns {Promise<{goal: number, pace: Object|null}>} the images wanted per class (10 when the read fails: the card
+ *   still shows) and the pace (null when it cannot be read).
  */
 export async function readGoal(project) {
+  const pace = readPace(project);
   try {
-    return (await api(`${typePath(project.id, project.type)}/goal`, { quiet: true })).per_class;
+    return { goal: (await api(`${typePath(project.id, project.type)}/goal`, { quiet: true })).per_class, pace: await pace };
   } catch (error) {
     report(error);
-    return 10;
+    return { goal: 10, pace: await pace };
   }
 }

@@ -1,0 +1,1 @@
+- Progress, Label and Train now use the labeling goal: Overview and the Label header add the pace of the last 7 days and the time left at that pace (an estimate, from 20 labels), the Label header says how many classes are under the goal, and Models > Train shows the same as a quiet note that never blocks Start.

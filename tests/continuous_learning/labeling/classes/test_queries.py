@@ -494,3 +494,12 @@ def test_the_origins_of_a_type_that_labels_boxes_are_not_available(labels, boxes
     bpid, _ = boxes_project
     with pytest.raises(TypeNotAvailable):
         labels.reviewed_origins(bpid, "detection")
+
+
+def test_recent_label_times_give_only_what_a_person_labeled_recently(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.set_class(pid, ids[2], "c002", 0, "accepted_batch")
+    assert len(labels.recent_label_times(pid, 0)) == 2
+    assert labels.recent_label_times(pid, time.time_ns() + 10**12) == []  # no file changed after that moment
+    with pytest.raises(TypeNotFound):
+        labels.recent_label_times(pid, 0, annotation_type="detection")

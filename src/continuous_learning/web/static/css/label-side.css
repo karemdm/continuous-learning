@@ -242,3 +242,7 @@
   .threshold-line .threshold-end:first-child { text-align: end; }
   .threshold-line .threshold-range { flex: 0 1 240px; }
 }
+
+/* the goal per class and the pace: one quiet line in the header of Label, after the progress */
+.label-goal:empty { display: none; }
+.label-goal-line { margin: 0; font-size: var(--text-sm); }

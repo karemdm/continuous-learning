@@ -23,6 +23,7 @@ import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { SHAPE_TYPES, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { createGoalLine } from "./goal-status.js";
 import { createLikelyNote, latestChoice } from "./likely-choice.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
@@ -207,6 +208,8 @@ function buildElements(s) {
   s.examples = el("div", { class: "side-block" });
   s.reference = el("p", { class: "muted" });
   s.leftOut = el("p", { class: "muted", hidden: true });
+  s.goal = createGoalLine(project, { className: "train-goal" });  // a quiet note, never a block on Start
+  s.goal.refresh();
   s.likely = createLikelyNote(project.id, project.type);  // the Likely level chosen in Evaluate for the next round
   s.consent = el("p", { class: "muted side-note" });
   s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
@@ -223,7 +226,7 @@ function buildElements(s) {
   s.deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
   const device = el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), s.deviceBar, s.deviceWhy, s.deviceHelp, s.pace);
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.element = el("div", { class: "train" }, el("div", { class: "train-layout" }, s.picker.element, side), s.run);
 }
