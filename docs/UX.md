@@ -149,6 +149,8 @@ downloadable public dataset with source and licence shown; not inside the wheel;
 New-project dialog (one screen, three fields): Name; "What do you want to do?" with three large cards (image
 classes first; the other annotation types are shown disabled until they exist); Image folder (optional).
 
+**Templates.** A template keeps the annotation types, the classes (name, colour, order) and the settings of each type of a project, and never images, labels or versions; it is one plain file in the home folder (`templates/<id>.json`) that reuses the keys of `project.json` where they overlap. **Save as template** is in the actions menu of a project (Projects): a dialog with a preview of what is kept, a name (the project's by default; unique ignoring case) and an optional description. In the New project dialog, **Start from** (shown only when there is a template or another project) offers **An empty project** (the default), the saved templates and **Another project's classes**; choosing one shows its classes before anything is created, puts the cards of the annotation types away (the types come from the source) and keeps the name and description fields. A template also brings the type settings; another project's classes bring the types and classes only.
+
 First use of a backbone: an inline note (no modal) in Learn: "The first time, this downloads the image model
 (about 90 MB, Apache-2.0) and keeps it in the workspace. [Where it is / delete]". One dismissible contextual tip
 per area, remembered per project; never a blocking tour.

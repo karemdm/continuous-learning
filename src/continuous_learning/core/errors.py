@@ -258,6 +258,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "workspace_in_use",
         "project_not_found",
         "project_busy",
+        "template_not_found",
+        "template_name_taken",
         "import_in_progress",
         "type_not_available",
         "type_not_found",

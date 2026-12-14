@@ -27,6 +27,7 @@ from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
+from continuous_learning.projects.templates import Templates
 
 ACCEPTED = 202  # the status of a route that starts a job and answers before it ends
 
@@ -226,6 +227,19 @@ def get_types(request: Request) -> AnnotationTypes:
     return types
 
 
+def get_templates(request: Request) -> Templates:
+    """Give the project templates of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``Templates`` kept in the application state.
+    """
+    templates: Templates = request.app.state.templates
+    return templates
+
+
 def get_sam_helpers(request: Request) -> SamHelpers:
     """Give the warm workers of click-to-segment.
 
@@ -254,6 +268,7 @@ DevicesDep = Annotated[DeviceProbe, Depends(get_devices)]
 FamiliesDep = Annotated[Families, Depends(get_families)]
 ComponentsDep = Annotated[Components, Depends(get_components)]
 TypesDep = Annotated[AnnotationTypes, Depends(get_types)]
+TemplatesDep = Annotated[Templates, Depends(get_templates)]
 SamHelpersDep = Annotated[SamHelpers, Depends(get_sam_helpers)]
 
 

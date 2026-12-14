@@ -3866,5 +3866,18 @@
   "ui.archive.skip.images_missing.one": "{count} image missing",
   "ui.archive.skip.images_missing.other": "{count} images missing",
   "ui.archive.skip.weights_missing.one": "{count} version without the files of its model",
-  "ui.archive.skip.weights_missing.other": "{count} versions without the files of their models"
+  "ui.archive.skip.weights_missing.other": "{count} versions without the files of their models",
+  "error.template_not_found": "This template does not exist. It may have been deleted.",
+  "error.template_name_taken": "A template named “{name}” already exists. Choose another name.",
+  "ui.project.menu.save_template": "Save as template",
+  "ui.template.no_classes": "No classes.",
+  "ui.template.start.label": "Start from",
+  "ui.template.start.empty": "An empty project",
+  "ui.template.start.templates": "Templates",
+  "ui.template.start.projects": "Another project’s classes",
+  "ui.template.save.title": "Save “{name}” as a template",
+  "ui.template.save.body": "A template keeps the annotation types, the classes with their colours and order, and the settings of each type. It never keeps images, labels or versions.",
+  "ui.template.save.name": "Template name",
+  "ui.template.save.confirm": "Save template",
+  "ui.template.save.done": "Template “{name}” saved."
 }

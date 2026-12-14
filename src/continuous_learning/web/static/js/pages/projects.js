@@ -13,6 +13,7 @@ import { openExampleDialog } from "../components/example-dialog.js";
 import { changeTypeDialog } from "../components/change-type-dialog.js";
 import { projectCard, projectRow } from "../components/project-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
+import { saveTemplateDialog } from "../components/template-dialogs.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
@@ -198,6 +199,7 @@ export async function showProjects(root) {
   const actions = {
     open: (project) => openProject(project.id),
     exportArchive: (project) => archive.exportProject(project),
+    saveTemplate: (project) => saveTemplateDialog(project),
     rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     describe: (project) => editProjectDialog(project, "description", (saved) => refresh(saved.id)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),

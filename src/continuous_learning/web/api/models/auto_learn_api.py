@@ -10,8 +10,6 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.labeling.classes.constants import OBJECT_TYPES
-from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.ml.learning.auto_learn import (
     DEFAULT_EVERY,
     MAX_EVERY,
@@ -24,6 +22,7 @@ from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
 from continuous_learning.web.api.models.auto_learn_state import auto_learn_of
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.projects.template_support import ensure_learning_type
 
 router = APIRouter(prefix="/api")
 
@@ -43,19 +42,6 @@ class AutoLearnOut(BaseModel):
 
     enabled: bool
     every: int
-
-
-def ensure_learning_type(annotation_type: str) -> None:
-    """Check that an annotation type can learn again on its own: images, boxes, polygons or masks.
-
-    Args:
-        annotation_type: the annotation type id.
-
-    Raises:
-        TypeNotAvailable: if the label of the annotation type is none of them.
-    """
-    if annotation_type not in OBJECT_TYPES:
-        ensure_image_class_type(annotation_type)
 
 
 @router.get(TYPE_PATH + "/auto-learn")
