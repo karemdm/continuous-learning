@@ -98,3 +98,9 @@ def test_wrong_shares_are_refused(stack):
     pid = projects.create("Empty").id
     with pytest.raises(SplitShares):
         preview_split(labels, pid, CLASSIFICATION, SplitOptions(shares=(50, 30, 30)))
+
+
+def test_the_preview_lists_the_classes_a_part_holds_none_of(stack):
+    projects, images, labels, classes, scheduler = stack
+    project = projects.create("Empty")
+    assert preview_split(labels, project.id, CLASSIFICATION, SplitOptions())["empty"] == []

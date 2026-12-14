@@ -6,6 +6,7 @@ import pytest
 
 from continuous_learning.core.errors_data import SplitShares
 from continuous_learning.data.export.split import (
+    DEFAULT_SHARES,
     NO_OBJECT,
     TEST,
     TRAIN,
@@ -15,6 +16,7 @@ from continuous_learning.data.export.split import (
     SplitOptions,
     batch_groups,
     check_shares,
+    empty_parts,
     few_images,
     part_counts,
     split_images,
@@ -166,3 +168,52 @@ def test_the_links_join_units_to_their_smallest_id():
     links.join(["c", "d"])
     links.join(["b", "c"])
     assert {links.find(key) for key in "bcd"} == {"b"} and links.find("a") == "a"
+
+
+def box_images(count, with_objects):
+    """``count`` images of boxes: the first ``with_objects`` show a class, the others have no object."""
+    return [
+        SplitImage(f"b{number:02d}", ("car",) if number < with_objects else (), f"b{number}")
+        for number in range(count)
+    ]
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_a_ten_image_boxes_set_gives_every_part_an_image_with_objects(seed):
+    split = split_images(box_images(10, 4), SplitOptions(seed=seed))
+    by_id = {item.image_id: item for item in box_images(10, 4)}
+    for part in (TRAIN, VAL, TEST):
+        assert any(by_id[key].classes for key in split.parts[part])
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_the_images_kept_to_measure_do_not_take_a_whole_class_to_test(seed):
+    found = [
+        SplitImage(f"{name}{number}", (name,), f"{name}{number}", None, number == 0)
+        for name in ("a", "b")
+        for number in range(4)
+    ]
+    split = split_images(found, SplitOptions(seed=seed, measure=True))
+    counts = part_counts(split, found)
+    for part in (TRAIN, VAL, TEST):
+        assert counts[part]["a"] >= 1 and counts[part]["b"] >= 1
+    assert all(part_of(split)[f"{name}0"] == TEST for name in ("a", "b"))
+
+
+def test_a_class_that_cannot_be_spread_is_reported_as_empty_in_a_part():
+    found = [SplitImage(f"c{number}", ("c",), "f", "same") for number in range(4)]
+    split = split_images(found, SplitOptions())
+    counts = part_counts(split, found)
+    assert empty_parts(counts, ["c"], DEFAULT_SHARES) in (
+        [("c", VAL), ("c", TEST)],
+        [("c", TRAIN), ("c", TEST)],
+        [("c", TRAIN), ("c", VAL)],
+    )
+    assert empty_parts(counts, ["c"], (100, 0, 0)) == []
+
+
+def test_covering_the_classes_keeps_the_same_split_for_the_same_seed():
+    found = box_images(10, 4)
+    first = split_images(found, SplitOptions(seed=3))
+    again = split_images(list(reversed(found)), SplitOptions(seed=3))
+    assert first == again

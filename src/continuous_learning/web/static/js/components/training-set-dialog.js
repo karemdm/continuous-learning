@@ -111,7 +111,7 @@ export function previewTable(preview) {
  * @returns {HTMLElement|null} the warning, or null when every class has enough.
  */
 export function fewWarning(preview) {
-  if (preview.few.length === 0) {
+  if (preview.few.length === 0 && preview.empty.length === 0) {
     return null;
   }
   const byClass = new Map();
@@ -122,7 +122,8 @@ export function fewWarning(preview) {
   const items = [...byClass].map(([id, parts]) => el("li", { text: t("ui.trainset.few.item", { name: names.get(id) ?? id, parts: parts.join(", ") }) }));
   const rest = items.splice(FEW_SHOWN);
   const more = rest.length > 0 ? el("details", { class: "export-written" }, el("summary", { text: t("ui.trainset.few.more", { count: rest.length }) }), el("ul", {}, ...rest)) : null;
-  return el("div", { class: "trainset-warning", role: "note" }, el("p", { text: t("ui.trainset.few.title", { minimum: preview.minimum }) }), el("ul", {}, ...items), more);
+  const empty = preview.empty.length > 0 ? el("p", { text: t("ui.trainset.few.empty", { classes: [...new Set(preview.empty.map((item) => names.get(item.class) ?? item.class))].join(", ") }) }) : null;
+  return el("div", { class: "trainset-warning", role: "note" }, el("p", { text: t("ui.trainset.few.title", { minimum: preview.minimum }) }), el("ul", {}, ...items), more, empty);
 }
 
 /**

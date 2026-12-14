@@ -20,6 +20,10 @@ classes in the same proportion. The split is:
   together.
 - **The images kept to measure** are left out, or, when asked, go to test only (with every image grouped with
   them), so the test part holds the check images the app measured on.
+- **Every part holds every class** when stratifying: a class with ``FEW_IMAGES`` images or more gets at least
+  one image in each part with a share, also when images kept to measure (test only) are included. A unit moves
+  from a part that keeps the class (``cover_classes``); when the images of the class stay together in one unit
+  or are all kept to measure, the part stays without it and the preview says so (``empty_parts``).
 - **Reproducible**: the order of the units comes from a hash of the seed and their smallest image id, so the
   same seed and the same labels always give the same split, whatever the order of the images.
 """
@@ -337,13 +341,92 @@ def split_images(items: Iterable[SplitImage], options: SplitOptions) -> Split:
     counts = class_counts(chosen)
     wants = Wants.start(chosen, shares)
     open_parts = [part for part, share in zip(PARTS, shares, strict=True) if share > 0]
-    parts: dict[str, list[str]] = {part: [] for part in PARTS}
+    placed: dict[str, list[list[SplitImage]]] = {part: [] for part in PARTS}
     for unit in order_units(units, counts, options):
         rarest = rarest_class(unit, counts) if options.stratify else None
         part = TEST if any(item.measure for item in unit) else choose_part(unit, wants, open_parts, rarest)
         wants.take(part, unit)
-        parts[part].extend(item.image_id for item in unit)
-    return Split({part: tuple(sorted(ids)) for part, ids in parts.items()}, len(units))
+        placed[part].append(unit)
+    if options.stratify:
+        cover_classes(placed, counts, open_parts, options.seed)
+    ids = {part: sorted(item.image_id for unit in group for item in unit) for part, group in placed.items()}
+    return Split({part: tuple(keys) for part, keys in ids.items()}, len(units))
+
+
+def required_classes(counts: Mapping[str, int]) -> list[str]:
+    """Give the classes every part must hold.
+
+    Args:
+        counts: the images of each class in the whole split.
+
+    Returns:
+        The classes (not ``NO_OBJECT``) with ``FEW_IMAGES`` images or more, the rarest first.
+    """
+    return sorted(
+        (name for name, count in counts.items() if name != NO_OBJECT and count >= FEW_IMAGES),
+        key=lambda name: (counts[name], name),
+    )
+
+
+def cover_classes(
+    placed: dict[str, list[list[SplitImage]]], counts: Mapping[str, int], open_parts: Sequence[str], seed: int
+) -> None:
+    """Move units so that every part with a share holds an image of each class that has enough images.
+
+    The shares decide the placing, but a tiny set can leave a part without a class. A unit then moves from a
+    part that keeps an image of every required class of the unit after the move. Units with an image kept to
+    measure stay in test. When no unit can move, the part stays without the class (the preview says so).
+    The choice depends only on the seed and the image ids, so the same seed gives the same split.
+
+    Args:
+        placed: the units of each part (changed in place).
+        counts: the images of each class in the whole split.
+        open_parts: the parts with a share.
+        seed: the seed of the order of the units.
+    """
+    required = required_classes(counts)
+    for name in required:
+        for part in open_parts:
+            if class_counts(item for unit in placed[part] for item in unit)[name] > 0:
+                continue
+            found = donor_unit(placed, name, part, set(required), seed)
+            if found is not None:
+                source, unit = found
+                placed[source].remove(unit)
+                placed[part].append(unit)
+
+
+def donor_unit(
+    placed: Mapping[str, Sequence[list[SplitImage]]], name: str, target: str, required: set[str], seed: int
+) -> tuple[str, list[SplitImage]] | None:
+    """Find the unit to move to a part that lacks a class.
+
+    Args:
+        placed: the units of each part.
+        name: the class the target part lacks.
+        target: the part that lacks it.
+        required: the classes every part must hold.
+        seed: the seed of the order of the units.
+
+    Returns:
+        The part and the unit: the smallest unit with the class that is free to move and whose part keeps an
+        image of each required class of the unit (a hash of the seed and its smallest id on a tie), or None.
+    """
+    found: list[tuple[tuple[int, str], str, list[SplitImage]]] = []
+    for source, units in placed.items():
+        if source == target:
+            continue
+        held = class_counts(item for unit in units for item in unit)
+        for unit in units:
+            inside = class_counts(unit)
+            if name not in inside or any(item.measure for item in unit):
+                continue
+            if all(held[other] - inside[other] >= 1 for other in inside if other in required):
+                found.append(((len(unit), rank(seed, unit[0].image_id)), source, unit))
+    if not found:
+        return None
+    best = min(found, key=lambda candidate: candidate[0])
+    return best[1], best[2]
 
 
 def rarest_class(unit: Sequence[SplitImage], counts: Mapping[str, int]) -> str:
@@ -424,4 +507,27 @@ def few_images(
         for class_id in class_ids
         for part in checked
         if counts[part][class_id] < minimum
+    ]
+
+
+def empty_parts(
+    counts: Mapping[str, Counter[str]], class_ids: Sequence[str], shares: Sequence[int]
+) -> list[tuple[str, str]]:
+    """Find the classes with enough images in all that a part holds none of.
+
+    Args:
+        counts: the images per class of each part (``part_counts``).
+        class_ids: the classes to check, in order.
+        shares: the shares of train, validation and test; a part without a share is not checked.
+
+    Returns:
+        ``(class id, part)`` for each class with ``FEW_IMAGES`` images or more in all and none in the part.
+    """
+    checked = [part for part, share in zip(PARTS, shares, strict=True) if share > 0]
+    return [
+        (class_id, part)
+        for class_id in class_ids
+        if sum(counts[part][class_id] for part in PARTS) >= FEW_IMAGES
+        for part in checked
+        if counts[part][class_id] == 0
     ]

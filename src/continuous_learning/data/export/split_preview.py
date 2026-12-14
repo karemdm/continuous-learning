@@ -15,6 +15,7 @@ from continuous_learning.data.export.split import (
     Split,
     SplitImage,
     SplitOptions,
+    empty_parts,
     few_images,
     part_counts,
     split_images,
@@ -90,7 +91,9 @@ def preview_split(labels: Labels, project_id: str, annotation_type: str, options
         ``images`` and ``classes``, the images of each class id that has some, and ``no_object``, the images
         without one), ``classes`` (``id`` and ``name`` of the classes of the type with images, in the order of
         the type) and ``few``: ``class``, ``part`` and ``images`` for each class with fewer than
-        ``split.FEW_IMAGES`` images in a part that has a share (``minimum`` says how many). An empty type
+        ``split.FEW_IMAGES`` images in a part that has a share (``minimum`` says how many), and ``empty``:
+        ``class`` and ``part`` for each class with that many images in all that a part holds none of (its
+        images stay together or are all kept to measure). An empty type
         gives zeros and no warning.
 
     Raises:
@@ -105,6 +108,7 @@ def preview_split(labels: Labels, project_id: str, annotation_type: str, options
     project = labels.projects.get(project_id)
     known = [item for item in project.classes_of(annotation_type) if item.id in present]
     few = few_images(counts, [item.id for item in known], options.shares)
+    empty = empty_parts(counts, [item.id for item in known], options.shares)
     return {
         "seed": options.seed,
         "shares": dict(zip(PARTS, options.shares, strict=True)),
@@ -112,6 +116,7 @@ def preview_split(labels: Labels, project_id: str, annotation_type: str, options
         "parts": {part: part_json(split, counts[part], part) for part in PARTS},
         "classes": [{"id": item.id, "name": item.name} for item in known],
         "few": [{"class": class_id, "part": part, "images": count} for class_id, part, count in few],
+        "empty": [{"class": class_id, "part": part} for class_id, part in empty],
         "minimum": FEW_IMAGES,
     }
 
