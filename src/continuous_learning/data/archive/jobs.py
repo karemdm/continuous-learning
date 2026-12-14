@@ -1,0 +1,145 @@
+"""The jobs of the project archive: ``export_project`` and ``import_project``, both with Cancel.
+
+The requests check what they can at once (the project, the file, the manifest) so a wrong choice is refused
+before anything is queued; the jobs then do the long work and report their progress by file. A cancelled
+export leaves no file and a cancelled import leaves no project (``writer.py``, ``importer.py``). The
+parameters of a job carry the file name only, never its folder.
+"""
+
+from functools import partial
+from pathlib import Path
+
+from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound
+from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.archive.importer import import_archive
+from continuous_learning.data.archive.reader import read_manifest
+from continuous_learning.data.archive.writer import ExportOptions, write_archive
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.projects.projects import Projects
+
+EXPORT_PROJECT = "export_project"
+IMPORT_PROJECT = "import_project"
+UNIT = "items"
+
+
+def run_export(
+    projects: Projects,
+    project_id: str,
+    target: Path,
+    options: ExportOptions,
+    families: Families | None,
+    context: JobContext,
+) -> JsonObject:
+    """Run an ``export_project`` job.
+
+    Args:
+        projects: the projects of the workspace.
+        project_id: the project to export.
+        target: the ``.zip`` to write.
+        options: what the archive carries besides the labels.
+        families: the catalogue of families, for licences.
+        context: the context of the job.
+
+    Returns:
+        The report of the export (empty when it was cancelled).
+    """
+    report = write_archive(
+        projects,
+        project_id,
+        target,
+        options,
+        progress=partial(context.progress, unit=UNIT),
+        cancelled=context.cancelled,
+        families=families,
+    )
+    return {} if report is None else {"file": target.name, **report.to_json()}
+
+
+def submit_export(
+    scheduler: Scheduler,
+    projects: Projects,
+    project_id: str,
+    target: Path,
+    options: ExportOptions | None = None,
+    families: Families | None = None,
+) -> Job:
+    """Queue the export of a project into one archive.
+
+    Args:
+        scheduler: the job queue.
+        projects: the projects of the workspace.
+        project_id: the project to export.
+        target: the ``.zip`` to write; its folder must exist and the file must not.
+        options: what the archive carries besides the labels; labels only when None.
+        families: the catalogue of families, for licences; the in-tree one when None.
+
+    Returns:
+        The queued job.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        ArchiveFolderNotFound: if the folder of the target does not exist.
+        ArchiveExists: if the target already exists.
+    """
+    projects.get(project_id)
+    chosen = options or ExportOptions()
+    if not target.parent.is_dir():
+        raise ArchiveFolderNotFound(str(target.parent))
+    if target.exists():
+        raise ArchiveExists(str(target))
+    run = partial(run_export, projects, project_id, target, chosen, families)
+    params = {"file": target.name, "images": chosen.images, "weights": chosen.weights}
+    return scheduler.submit(EXPORT_PROJECT, run, project_id, params)
+
+
+def import_progress(context: JobContext, done: int, total: int, phase: str) -> None:
+    """Report the progress of an import with its phase.
+
+    Args:
+        context: the context of the job.
+        done: files done in the phase.
+        total: files of the phase.
+        phase: ``check``, ``project`` or ``images``.
+    """
+    context.progress(done, total, UNIT, phase)
+
+
+def run_import(projects: Projects, path: Path, context: JobContext) -> JsonObject:
+    """Run an ``import_project`` job.
+
+    Args:
+        projects: the projects of the workspace.
+        path: the archive.
+        context: the context of the job.
+
+    Returns:
+        The report of the import (empty when it was cancelled).
+    """
+    report = import_archive(projects, path, partial(import_progress, context), context.cancelled)
+    return {} if report is None else report.to_json()
+
+
+def submit_import(scheduler: Scheduler, projects: Projects, path: Path) -> Job:
+    """Queue the import of an archive as a new project, after a first look at its manifest.
+
+    Args:
+        scheduler: the job queue.
+        projects: the projects of the workspace.
+        path: the ``.zip``.
+
+    Returns:
+        The queued job; its result names the new project.
+
+    Raises:
+        FileNotFound: if there is no such file.
+        ArchiveInvalid: if it is not a project archive.
+        ArchiveNewerFormat: if it was written in a newer format.
+    """
+    manifest = read_manifest(path)
+    params = {
+        "file": path.name,
+        "name": str(manifest.project.get("name") or ""),
+        "images": manifest.has_images,
+    }
+    return scheduler.submit(IMPORT_PROJECT, partial(run_import, projects, path), None, params)

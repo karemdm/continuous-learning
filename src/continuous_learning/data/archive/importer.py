@@ -1,0 +1,434 @@
+"""Import a project archive as a NEW project; an existing project is never touched.
+
+The import runs in this order, and a cancel or a failure at any step removes everything it wrote (the new
+project folder and the images it added to the store), so a refused archive changes nothing:
+
+1. ``reader.verify`` checks the manifest and every hash (nothing written yet).
+2. A new project is created with the next project id and the name of the archive (``Name (2)``, ...
+   when the name is taken), marked busy for the whole import.
+3. The files of ``project/`` are written into its folder; JSON files get the new job ids (``remap.py``) and
+   the new project id, run logs are renamed after their new job. Version, run and snapshot numbers and the
+   retired numbers are kept.
+4. The images and masks of ``images/`` go into the image store when it does not hold them yet.
+5. ``project.json`` is written last, and the project is read back the way the app reads it.
+
+The report says what was restored (the counts of the manifest, measured again on what was written) and what
+was not: the images neither in the archive nor in the store, the versions without the files of their model,
+and the files the export had left out.
+"""
+
+import json
+import os
+import shutil
+import tempfile
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from continuous_learning.core.errors_projects import NameTaken
+from continuous_learning.core.scheduler import JOB_COUNTER
+from continuous_learning.core.storage import JsonObject, replace_file
+from continuous_learning.data.archive.contents import weight_files
+from continuous_learning.data.archive.manifest import PROJECT_PREFIX
+from continuous_learning.data.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
+from continuous_learning.data.archive.reader import ArchiveManifest, open_zip, verify
+from continuous_learning.data.archive.remap import JobRemap, job_ids, run_file_job
+from continuous_learning.data.archive.writer import Counter
+from continuous_learning.data.media.image_records import MASKS_FOLDER, STORE_FOLDER
+from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
+from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE
+from continuous_learning.projects.projects import Projects
+
+BUSY_REASON = "import_project"
+CHUNK = 1024 * 1024
+TEXT_SUFFIXES = (".json", ".jsonl")
+
+# (done, total, phase) after each file
+Progress = Callable[[int, int, str], None]
+
+# True when the import should stop (between files)
+Cancelled = Callable[[], bool]
+
+
+@dataclass
+class ImportReport:
+    """What an import restored and what it could not.
+
+    Attributes:
+        project: the id of the new project.
+        name: its name.
+        restored: the counts of what was written (images: the originals the store now holds).
+        skipped: what was not restored, by reason.
+    """
+
+    project: str
+    name: str
+    restored: dict[str, int] = field(default_factory=dict)
+    skipped: dict[str, int] = field(default_factory=dict)
+
+    def to_json(self) -> JsonObject:
+        """Give the report as a job stores it.
+
+        Returns:
+            ``{"project", "name", "restored", "skipped"}``.
+        """
+        return {
+            "project": self.project,
+            "name": self.name,
+            "restored": self.restored,
+            "skipped": self.skipped,
+        }
+
+
+@dataclass
+class Written:
+    """What an import wrote so far, to remove it all when it stops.
+
+    Attributes:
+        project_dir: the folder of the new project.
+        store_files: the files it added to the image store.
+    """
+
+    project_dir: Path | None = None
+    store_files: list[Path] = field(default_factory=list)
+
+    def undo(self) -> None:
+        """Remove what the import wrote."""
+        for path in self.store_files:
+            path.unlink(missing_ok=True)
+        if self.project_dir is not None:
+            shutil.rmtree(self.project_dir, ignore_errors=True)
+
+
+def write_bytes(path: Path, data: bytes) -> None:
+    """Write a file through a temporary file in its folder.
+
+    Args:
+        path: the target.
+        data: the bytes.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+    temp = Path(temp_name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(data)
+        replace_file(temp, path)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def copy_member(archive: zipfile.ZipFile, name: str, path: Path) -> None:
+    """Copy a file of the archive to a path, a piece at a time, through a temporary file.
+
+    Args:
+        archive: the open archive.
+        name: the file in the archive.
+        path: the target.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+    temp = Path(temp_name)
+    try:
+        with os.fdopen(descriptor, "wb") as target, archive.open(name) as source:
+            shutil.copyfileobj(source, target, CHUNK)
+        replace_file(temp, path)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def free_name(projects: Projects, wanted: str) -> str:
+    """Choose a project name nobody uses: the name of the archive, else ``<name> (2)``, ``(3)``, ...
+
+    Args:
+        projects: the projects of the workspace.
+        wanted: the name in the archive.
+
+    Returns:
+        A name no project has (ignoring case), at most ``NAME_MAX`` characters.
+    """
+    taken = {project.name.casefold() for project in projects.scan().projects}
+    base = wanted.strip()[:NAME_MAX] or "Project"
+    name, number = base, 1
+    while name.casefold() in taken:
+        number += 1
+        suffix = f" ({number})"
+        name = base[: NAME_MAX - len(suffix)].rstrip() + suffix
+    return name
+
+
+def create_project(projects: Projects, manifest: ArchiveManifest) -> tuple[str, str]:
+    """Create the new project the archive goes into.
+
+    Args:
+        projects: the projects of the workspace.
+        manifest: the manifest (name, description and types of the project).
+
+    Returns:
+        The id and the name of the new project.
+
+    Raises:
+        TypeNotAvailable: if the archive has an annotation type this version does not have.
+    """
+    summary = manifest.project
+    types = [str(item) for item in summary.get("types") or ["classification"]]
+    while True:
+        name = free_name(projects, str(summary.get("name") or ""))
+        try:
+            created = projects.create(name, str(summary.get("description") or ""), types=types)
+        except NameTaken:  # another request took the name in between
+            continue
+        return created.id, created.name
+
+
+def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[str]:
+    """Find every job id the project files of an archive name.
+
+    Args:
+        archive: the open archive.
+        manifest: its manifest.
+
+    Returns:
+        The job ids, from the names of the run logs and the ``job`` and ``run`` values of the JSON files.
+    """
+    found: set[str] = set()
+    for name in manifest.files:
+        relative = name[len(PROJECT_PREFIX) :]
+        if not name.startswith(PROJECT_PREFIX):
+            continue
+        job = run_file_job(relative)
+        if job is not None:
+            found.add(job)
+        if relative.endswith(".json"):
+            found |= job_ids(json.loads(archive.read(name).decode("utf-8")))
+        elif relative.endswith(".jsonl"):
+            for line in archive.read(name).decode("utf-8").splitlines():
+                found |= job_ids(json.loads(line)) if line.strip() else set()
+    return found
+
+
+def project_bytes(raw: bytes, relative: str, remap: JobRemap, project_id: str) -> bytes:
+    """Give a JSON file of the archive its new job ids (and ``project.json`` its new id and name).
+
+    Args:
+        raw: the bytes in the archive.
+        relative: its path in the project folder.
+        remap: the new job ids.
+        project_id: the id of the new project.
+
+    Returns:
+        The bytes to write.
+    """
+    if relative.endswith(".jsonl"):
+        lines = [line for line in raw.decode("utf-8").splitlines() if line.strip()]
+        values = [json.dumps(remap.value(json.loads(line)), ensure_ascii=False) for line in lines]
+        return "".join(line + "\n" for line in values).encode("utf-8")
+    data = remap.value(json.loads(raw.decode("utf-8")))
+    if relative == PROJECT_FILE and isinstance(data, dict):
+        data["id"] = project_id
+    return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+class ArchiveImport:
+    """One import of an archive into a new project.
+
+    Attributes:
+        projects: the projects of the workspace.
+        archive: the open archive.
+        manifest: its manifest, verified.
+        written: what was written so far.
+        counter: the counts of what was written.
+    """
+
+    def __init__(self, projects: Projects, archive: zipfile.ZipFile, manifest: ArchiveManifest) -> None:
+        self.projects = projects
+        self.archive = archive
+        self.manifest = manifest
+        self.written = Written()
+        self.counter = Counter()
+
+    def project_files(self, project_id: str, name: str, progress: Progress, cancelled: Cancelled) -> bool:
+        """Write the files of ``project/`` into the new project folder, ``project.json`` last.
+
+        Args:
+            project_id: the id of the new project.
+            name: its name.
+            progress: called after each file.
+            cancelled: checked between files.
+
+        Returns:
+            False when the import was cancelled.
+        """
+        project_dir = self.projects.path_of(project_id)
+        remap = JobRemap(
+            archive_job_ids(self.archive, self.manifest),
+            lambda: self.projects.workspace.next_id(JOB_COUNTER),
+        )
+        names = sorted(name for name in self.manifest.files if name.startswith(PROJECT_PREFIX))
+        names.sort(key=lambda item: item == PROJECT_PREFIX + PROJECT_FILE)
+        for done, member in enumerate(names, start=1):
+            if cancelled():
+                return False
+            relative = member[len(PROJECT_PREFIX) :]
+            target = project_dir / remap.relative(relative)
+            if relative.endswith(TEXT_SUFFIXES):
+                data = project_bytes(self.archive.read(member), relative, remap, project_id)
+                if relative == PROJECT_FILE:
+                    data = self.named(data, name)
+                self.counter.see(relative, data)
+                write_bytes(target, data)
+            else:
+                copy_member(self.archive, member, target)
+            progress(done, len(names), "project")
+        return True
+
+    @staticmethod
+    def named(data: bytes, name: str) -> bytes:
+        """Put the name of the new project into its ``project.json``.
+
+        Args:
+            data: the bytes of ``project.json``.
+            name: the name.
+
+        Returns:
+            The bytes with the name.
+        """
+        project = json.loads(data.decode("utf-8"))
+        project["name"] = name
+        return (json.dumps(project, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    def store_files(self, progress: Progress, cancelled: Cancelled) -> bool:
+        """Put the images and masks of the archive into the image store, when it does not hold them.
+
+        Args:
+            progress: called after each file.
+            cancelled: checked between files.
+
+        Returns:
+            False when the import was cancelled.
+        """
+        store = self.projects.workspace.root / STORE_FOLDER
+        names = sorted(name for name in self.manifest.files if name.startswith(IMAGES_PREFIX))
+        for done, member in enumerate(names, start=1):
+            if cancelled():
+                return False
+            file_name = member.rsplit("/", 1)[1]
+            folder = store / MASKS_FOLDER if member.startswith(MASKS_PREFIX) else store
+            target = folder / file_name[:2] / file_name
+            if not target.is_file():
+                copy_member(self.archive, member, target)
+                self.written.store_files.append(target)
+            progress(done, len(names), "images")
+        return True
+
+
+def missing_weights(project_dir: Path) -> int:
+    """Count the versions whose model files are not in the project folder.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        How many versions with a card lack a file their card lists.
+    """
+    models = project_dir / MODELS_FOLDER
+    folders = (
+        [path for path in models.iterdir() if FOLDER_PATTERN.match(path.name)] if models.is_dir() else []
+    )
+    return sum(
+        1
+        for folder in folders
+        if (folder / CARD_FILE).is_file()
+        and any(not (folder / name).is_file() for name in weight_files(folder))
+    )
+
+
+def missing_images(project_dir: Path, workspace_root: Path) -> tuple[int, int]:
+    """Count the images of the project the store holds and those it does not.
+
+    Args:
+        project_dir: the project folder.
+        workspace_root: the root of the workspace.
+
+    Returns:
+        The images present and the images missing.
+    """
+    store = workspace_root / STORE_FOLDER
+    present = missing = 0
+    for image_id, entry in read_records(project_dir).items():
+        path = store / image_id[:2] / f"{image_id}{entry.get('ext', '')}"
+        if path.is_file():
+            present += 1
+        else:
+            missing += 1
+    return present, missing
+
+
+def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
+    """Say what an import restored and what it could not.
+
+    Args:
+        job: the finished import.
+        project_id: the new project.
+        name: its name.
+
+    Returns:
+        The report.
+    """
+    project_dir = job.projects.path_of(project_id)
+    present, missing = missing_images(project_dir, job.projects.workspace.root)
+    restored = {**job.counter.counts, "images": present}
+    skipped = {key: int(value) for key, value in (job.manifest.data.get("skipped") or {}).items()}
+    skipped["images_missing"] = missing
+    skipped["weights_missing"] = missing_weights(project_dir)
+    return ImportReport(project_id, name, restored, {key: value for key, value in skipped.items() if value})
+
+
+def import_archive(
+    projects: Projects, path: Path, progress: Progress, cancelled: Cancelled
+) -> ImportReport | None:
+    """Import an archive as a new project.
+
+    Args:
+        projects: the projects of the workspace.
+        path: the ``.zip``.
+        progress: called with (done, total, phase) after each file; phases ``check``, ``project``, ``images``.
+        cancelled: checked between files; when it says True nothing is left.
+
+    Returns:
+        What was restored and what was not, or None when the import was cancelled.
+
+    Raises:
+        FileNotFound: if there is no such file.
+        ArchiveInvalid: if it is not a project archive.
+        ArchiveNewerFormat: if its format is newer than this version reads.
+        ArchiveDamaged: if a file does not match the manifest.
+        TypeNotAvailable: if the project has an annotation type this version does not have.
+        AppError: if the imported project cannot be read back (nothing is kept).
+    """
+    manifest = verify(path, lambda done, total: progress(done, total, "check"), cancelled)
+    if manifest is None:
+        return None
+    with open_zip(path) as archive:
+        job = ArchiveImport(projects, archive, manifest)
+        project_id, name = create_project(projects, manifest)
+        job.written.project_dir = projects.path_of(project_id)
+        projects.mark_busy(project_id, BUSY_REASON)
+        try:
+            finished = job.project_files(project_id, name, progress, cancelled) and job.store_files(
+                progress, cancelled
+            )
+            if finished:
+                projects.get(project_id)  # read back as the app reads it
+        except BaseException:
+            job.written.undo()
+            raise
+        finally:
+            projects.clear_busy(project_id, BUSY_REASON)
+    if not finished:
+        job.written.undo()
+        return None
+    return report_of(job, project_id, name)

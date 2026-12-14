@@ -110,7 +110,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`); `archive/` (`manifest`, `contents`, `scrub`, `media`, `writer`: a whole project as one archive) |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `shapes`: the COCO, YOLO and CVAT XML files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`); `archive/` (`manifest`, `contents`, `scrub`, `media`, `writer`, `reader`, `remap`, `importer`, `jobs`: a whole project as one archive) |
 | `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`) |
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
@@ -973,6 +973,27 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
   its last part, the `group` of an image becomes `folder-1`, `folder-2`, ... (one name per folder in the whole
   archive, so the images of a folder still draw together; near-duplicate groups stay), and the name of the user
   of the computer becomes `user`.
+- **Import** (`reader.py`, `importer.py`): the manifest and every hash are checked before anything is
+  written. A file that is not a project archive, has an unsafe name inside (`..`, an absolute or drive path, a
+  backslash) or misses `project/project.json` is refused (`archive_invalid`); a newer `format_version` is
+  refused with `found` and `supported` (`archive_newer_format`); a missing, unlisted or changed file, or an
+  image not named after the hash of its bytes, is refused (`archive_damaged`). A refused archive changes
+  nothing.
+- An import always creates a **new** project (the next project id; the name of the archive, or `Name (2)`,
+  ... when it is taken) and never writes into an existing one. Class, task, image, box and shape ids and the
+  numbers of versions, runs and snapshots are kept with `models/retired.json`, so no number is given again.
+  The job ids come from a counter of the workspace, so each one gets a new id from the job counter, in the
+  order of the old ones (`remap.py`): every `job` and `run` value that names it changes and the run logs are
+  renamed. `project.json` is written last and read back; images go into the store only when it lacks them.
+  A cancel or a failure removes the new project folder and the images it added.
+- The **report** gives `restored` (the counts measured on what was written; `images`: the originals the store
+  now holds) and `skipped` (`images_missing`, `weights_missing` for versions without the files of their model,
+  and the reasons the export left files out).
+- **Jobs** (`jobs.py`): `export_project` (on the project; refused at once when the file exists,
+  `archive_exists`, or its folder does not, `archive_folder_not_found`) and `import_project` (no project until
+  it ends; the manifest is read before it is queued, so a wrong file is refused at once). Both have Cancel,
+  report their progress by file (the import by phase: `check`, `project`, `images`) and keep only the file
+  name in their parameters.
 - The files are read under the lock of the project, so the labels are taken at one moment. The archive is
   written to `<name>.part` and renamed when complete; a cancel or a failure removes it, and an existing file is
   never overwritten (`archive_exists`, 409).
