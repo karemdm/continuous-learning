@@ -8,6 +8,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { labelableImages, progressSentence } from "../../shell/progress.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
+import { idsEmptyText } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
 import { canPromote } from "../reference-promote.js";
 import { canReserve } from "../reserve-dialog.js";
@@ -190,7 +191,7 @@ function paintNoMatch(s) {
     return;
   }
   if (s.ids.length > 0) {  // the images of a link are not in this list: the way out is to clear that filter
-    q("#library-nomatch-text").textContent = t("ui.data.ids.empty");
+    q("#library-nomatch-text").textContent = idsEmptyText(s.idsText);
     const clear = q("#library-nomatch-action");
     clear.textContent = t("ui.data.ids.clear");
     clear.onclick = () => setIds(s, []);

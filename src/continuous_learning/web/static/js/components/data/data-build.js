@@ -1,6 +1,7 @@
 /**
  * Builds the widgets of the Data page and puts them in the holes of the template: the import card, the grid, the
- * export card, the scope selects, the name search, the ids chip, the Tasks panel, the filters and the Learn panel.
+ * export card, the scope selects, the name search, the search by text, the ids chip, the Tasks panel, the filters
+ * and the Learn panel.
  * @module components/data/data-build
  */
 
@@ -11,6 +12,7 @@ import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createIdsChip } from "../ids-chip.js";
 import { createImageSearch } from "../image-search.js";
+import { createTextSearch } from "../text-search.js";
 import { createExportCard } from "../export-card.js";
 import { createImageGrid } from "../image-grid.js";
 import { createImportCard } from "../import-card.js";
@@ -32,8 +34,8 @@ import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
 /**
- * Build the import card, the grid, the export card, the scope selects, the name search, the ids chip and the Tasks
- * panel.
+ * Build the import card, the grid, the export card, the scope selects, the name search, the search by text (its
+ * ranked ids are the ids filter, best first), the ids chip and the Tasks panel.
  * @param {Object} s - the state of the page.
  */
 export function buildTop(s) {
@@ -56,8 +58,11 @@ export function buildTop(s) {
   q("#data-scope").append(s.scopeBar.element);
   s.imageSearch = createImageSearch({ onChange: (text) => onSearch(s, text) });
   q("#data-search").append(s.imageSearch.element);
+  s.textSearch = createTextSearch({ projectId: project.id, idPrefix: "data-text", signal, onResults: (ids, query) => setIds(s, ids, query), onClear: () => setIds(s, []) });
+  q("#data-text-search").append(s.textSearch.element);
+  q("#data-text-status").append(s.textSearch.status);
   s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
-  s.idsChip.set(s.ids);
+  s.idsChip.set(s.ids, s.idsText);
   q("#data-ids").append(s.idsChip.element);
   s.taskPanel = createTaskList({
     project,

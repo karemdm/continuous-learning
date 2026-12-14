@@ -1,0 +1,1 @@
+- Data: search the images by text (a box in the Images toolbar and in Curation) with SigLIP 2, Perception Encoder Core or TIPS; the ranked images are the ids filter in Images and the selection in Curation, the line under the box follows the queued job, and a short note says it finds what the backbone knows and works best on natural photos.

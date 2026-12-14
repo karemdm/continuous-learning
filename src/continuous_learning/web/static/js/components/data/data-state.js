@@ -8,7 +8,7 @@
 import { ALL, classIdsFromRoute, keepClassesInRoute, keepSegmentInRoute, segmentFromRoute, takeRequestedFilter } from "../../shell/image-filter.js";
 import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
-import { idsFromRoute, idsQuery } from "../ids-chip.js";
+import { idsFromRoute, idsQuery, textFromRoute } from "../ids-chip.js";
 import { searchQuery } from "../image-search.js";
 import { NO_MARKS, markQuery } from "../image-flags.js";
 import { NO_TAGS, tagQuery } from "../tag-filter.js";
@@ -76,6 +76,7 @@ export function createState({ root, project, signal }) {
     currentModel: null,  // the number of the model the suggestions come from, null while there is none
     scope: WHOLE,
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
+    idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
     marks: asked?.marks ? { ...NO_MARKS, ...asked.marks } : NO_MARKS,  // the flag and check the list is filtered by (`{flagged, checked}`); a count of Overview or Evaluate asks for one
     markCounts: null,  // how many images are flagged, checked and not checked, as last read
@@ -98,6 +99,7 @@ export function createState({ root, project, signal }) {
     exportCard: null,
     scopeBar: null,
     imageSearch: null,
+    textSearch: null,
     idsChip: null,
     taskPanel: null,
     referenceBar: null,  // the line about the images kept to measure, once it is made

@@ -1239,9 +1239,12 @@ def test_the_ids_filter_reads_the_address_and_asks_for_the_ids_and_nothing_when_
         " idsFromRoute('#/p/p0001/data?ids=' + Array.from({length: 600}, (_, n) => 'i' + n).join(',')"
         ").length,"
         " idsQuery(['a1', 'b2']), idsQuery([]), routeWithIds('#/p/p0001/data?class=c001', ['a1', 'b2']),"
-        " routeWithIds('#/p/p0001/data?ids=a1&class=c001', []), IDS_MAX]"
+        " routeWithIds('#/p/p0001/data?ids=a1&class=c001', []), IDS_MAX,"
+        " routeWithIds('#/p/p0001/data', ['a1'], 'red rose'),"
+        " routeWithIds('#/p/p0001/data?ids=a1&text=x', []),"
+        " textFromRoute('#/p/p0001/data?ids=a1&text=red%20rose'), textFromRoute('#/p/p0001/data?ids=a1')]"
     )
-    names = "idsFromRoute, idsQuery, routeWithIds, IDS_MAX"
+    names = "idsFromRoute, idsQuery, routeWithIds, textFromRoute, IDS_MAX"
     result = node_json(("components", "ids-chip.js"), names, expression)
     assert result == [
         ["a1", "b2", "c3"],
@@ -1252,16 +1255,20 @@ def test_the_ids_filter_reads_the_address_and_asks_for_the_ids_and_nothing_when_
         "#/p/p0001/data?class=c001&ids=a1,b2",
         "#/p/p0001/data?class=c001",
         500,
+        "#/p/p0001/data?ids=a1&text=red%20rose",
+        "#/p/p0001/data",
+        "red rose",
+        "",
     ]
 
 
 def test_the_data_page_shows_the_ids_of_a_link_as_a_chip_that_composes_with_the_filters_and_can_be_cleared():
     page = read_data_page()
     assert "createIdsChip(" in page and "...idsQuery(s.ids)" in page and 'q("#data-ids")' in page
-    assert "setIds(s, [])" in page and "ui.data.ids.empty" in page and "idsChip.refresh()" in page
+    assert "setIds(s, [])" in page and "idsEmptyText(s.idsText)" in page and "idsChip.refresh()" in page
     assert 'id="data-ids"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     chip = read_static("js", "components", "ids-chip.js")
-    assert "ui.data.ids.chip" in chip and "ui.data.ids.clear" in chip
+    assert "ui.data.ids.chip" in chip and "ui.data.ids.clear" in chip and "ui.data.ids.empty" in chip
 
 
 def test_the_anomaly_version_card_links_to_the_normal_images_above_the_threshold_only_when_there_are_some():
@@ -7612,3 +7619,85 @@ def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
     assert '*Show clusters* ("Mostrar clusters"' in ux and "the tiles scroll sideways" not in ux
     guide = (DOCS / "GUIA.pt-BR.md").read_text(encoding="utf-8")
     assert "## A janela Curadoria" in guide and "**Filtros salvos**" in guide
+
+
+@needs_node
+def test_the_search_by_text_starts_with_the_kept_backbone_and_says_where_it_stands():
+    # issue #1331: the backbone kept for the project wins while it is offered, else the default of the server
+    options = '[{component: "siglip2"}, {component: "pe"}, {component: "tips"}]'
+    picked = node_json(
+        ("components", "text-search-state.js"),
+        "pickBackbone",
+        f'[pickBackbone({options}, "pe", "siglip2"), pickBackbone({options}, "gone", "tips"), '
+        f"pickBackbone({options}, null, null), pickBackbone([], null, null)]",
+    )
+    assert picked == ["pe", "tips", "siglip2", None]
+    code = """[
+      preparationHint({images: 20, embedded: 20, download_bytes: 0}),
+      preparationHint({images: 20, embedded: 5, download_bytes: 0}),
+      preparationHint({images: 20, embedded: 0, download_bytes: 9}),
+      preparationHint({images: 0, embedded: 0, download_bytes: 9}),
+      jobLine({state: "queued", progress: {done: 0, total: 0}}).key,
+      jobLine({state: "running", progress: {done: 4, total: 20, unit: "items", phase: "embed"}}),
+      jobLine({state: "running", progress: {done: 9, total: 90, unit: "bytes", phase: "download"}}).key,
+      jobLine({state: "running", progress: {done: 0, total: 1, phase: "encode_text"}}).key,
+      answerLine({ready: false, reason: "no_images"}).key,
+      answerLine({ready: false, reason: "not_embedded"}).key,
+      answerLine({ready: true, reason: null}),
+      endLine(null).key, endLine({state: "cancelled"}).key, endLine({state: "failed"}).key,
+      endLine({state: "done"}),
+      backboneName({component: "pe", name: {pt: "PE pt", en: "PE"}}, "pt"),
+      backboneName({component: "x"}, "en")
+    ]"""
+    names = "pickBackbone, preparationHint, jobLine, answerLine, endLine, backboneName"
+    found = node_json(("components", "text-search-state.js"), names, code)
+    assert found[0] is None and found[3] is None
+    assert found[1] == {"key": "ui.text_search.hint_embed", "values": {"count": 15}}
+    assert found[2]["key"] == "ui.text_search.hint_download"
+    assert found[4] == "ui.text_search.queued"
+    assert found[5]["key"] == "ui.text_search.step_embed_count"
+    assert (found[5]["done"], found[5]["total"]) == (4, 20)
+    assert found[6:8] == ["ui.text_search.step_download", "ui.text_search.step_encode"]
+    assert found[8:11] == ["ui.text_search.no_images", "ui.text_search.not_ready", None]
+    assert found[11:15] == [
+        "ui.text_search.still_running",
+        "ui.text_search.cancelled",
+        "ui.text_search.failed",
+        None,
+    ]
+    assert found[15:] == ["PE pt", "x"]
+
+
+@needs_node
+def test_a_selection_of_curation_keeps_the_order_it_was_made_in():
+    # issue #1331: a search by text gives the images best first; the server keeps them in the project's order
+    kept = node_json(
+        ("components", "curation", "curation-selection.js"),
+        "keptInOrder",
+        'keptInOrder(["c", "a", "x", "b"], ["a", "b", "c"])',
+    )
+    assert kept == ["c", "a", "b"]
+
+
+def test_the_search_by_text_is_a_filter_of_images_and_a_selection_of_curation(client):
+    # issue #1331: one box in the Images toolbar and one in the head of Curation; no grid or bar of its own
+    page = client.get("/").text
+    assert '<div id="data-text-search"></div>' in page and '<div id="data-text-status"></div>' in page
+    build = read_static("js", "components", "data", "data-build.js")
+    assert "onResults: (ids, query) => setIds(s, ids, query), onClear: () => setIds(s, [])" in build
+    chip = read_static("js", "components", "ids-chip.js")
+    assert 'export const TEXT_KEY = "text";' in chip and 't("ui.text_search.chip", { count, query })' in chip
+    curation = read_static("js", "components", "curation", "curation.js")
+    assert "createCurationSearch(s, (ids, source) => select(s, ids, source))" in curation
+    assert "leaveSearch(s, source);" in curation
+    search = read_static("js", "components", "text-search.js")
+    assert 'event.key === "Enter"' in search and 'event.key === "Escape"' in search
+    assert 'error.code === "weights_consent_required" && !consent' in search
+    assert '"ui.text_search.consent_accept"' in search and "/api/jobs/${current.id}" in search
+    assert "createImageGrid" not in search and "selection-bar" not in search
+    css = read_static("css", "data.css")
+    assert ".text-search .input, .text-search .btn { min-block-size: var(--control-row);" in css
+    assert ".text-search .btn, .text-search .input { min-block-size: var(--hit-min); }" in css
+    for lang in ("pt", "en"):
+        words = texts(lang)
+        assert "{name}" in words["ui.text_search.note"] and "{query}" in words["ui.text_search.source"]

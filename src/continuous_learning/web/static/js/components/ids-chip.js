@@ -1,7 +1,9 @@
 /**
  * The "images from a link" filter of the Data grid: the list is cut to the image ids in the address
  * (`?ids=i001,i002`, for example from the version card of an anomaly model), shown as one chip with the count
- * and a button that clears it. It composes with every other filter of the page.
+ * and a button that clears it. A search by text (`components/text-search.js`) uses the same filter with its ranked ids,
+ * best first, and the text it searched (`&text=`), so the chip then names the search. It composes with every other
+ * filter of the page.
  * @module components/ids-chip
  */
 
@@ -11,6 +13,9 @@ import { readQuery, withQueryKey } from "../shell/routes.js";
 
 /** The query key of the address that holds the ids. */
 export const IDS_KEY = "ids";
+
+/** The query key of the address that holds the text of a search by text. */
+export const TEXT_KEY = "text";
 
 /** The most ids the filter keeps (the server refuses more with 422). */
 export const IDS_MAX = 500;
@@ -26,6 +31,15 @@ export function idsFromRoute(hash) {
 }
 
 /**
+ * Read the text of the search by text that gave the ids, from the route query.
+ * @param {string} hash - `window.location.hash`.
+ * @returns {string} the text, or "" when the ids came from a link.
+ */
+export function textFromRoute(hash) {
+  return (readQuery(hash)[TEXT_KEY] ?? "").trim();
+}
+
+/**
  * Turn the ids into the query parameter of the images list.
  * @param {string[]} ids - the ids of the filter.
  * @returns {Object<string, string>} `{ids: "a,b"}`, or nothing when there is no id.
@@ -38,21 +52,33 @@ export function idsQuery(ids) {
  * Give the address that keeps (or drops) the ids of the filter.
  * @param {string} hash - `window.location.hash`.
  * @param {string[]} ids - the ids of the filter.
- * @returns {string} the same address with `ids=` set, or without the key when there is no id.
+ * @param {string} [text] - the text of the search by text that gave them ("" for a link).
+ * @returns {string} the same address with `ids=` (and `text=`) set, or without the keys when there is no id.
  */
-export function routeWithIds(hash, ids) {
-  return withQueryKey(hash, IDS_KEY, ids.join(","));
+export function routeWithIds(hash, ids, text = "") {
+  return withQueryKey(withQueryKey(hash, IDS_KEY, ids.join(",")), TEXT_KEY, ids.length > 0 ? text : "");
+}
+
+/**
+ * Give the sentence of an empty list while the filter is on.
+ * @param {string} text - the text of the search by text that gave the ids ("" for a link).
+ * @returns {string} the sentence.
+ */
+export function idsEmptyText(text) {
+  return text === "" ? t("ui.data.ids.empty") : t("ui.text_search.nomatch", { query: text });
 }
 
 /**
  * Create the chip.
  * @param {Object} options - how it works.
  * @param {Function} options.onClear - called when the person clears the filter.
- * @returns {Object} the chip: `element`, `set(ids)` (show the ids, or hide it when there are none) and `refresh()`
+ * @returns {Object} the chip: `element`, `set(ids, text)` (show the ids, named by the text of the search that gave
+ *   them when there is one, or hide it when there are none) and `refresh()`
  *   (write its texts again after a language change).
  */
 export function createIdsChip({ onClear }) {
   let count = 0;
+  let query = "";
   const label = el("span", { class: "ids-chip-text" });
   const clear = el("button", { type: "button", class: "btn btn-ghost btn-sm ids-chip-clear" });
   const element = el("div", { class: "ids-chip", role: "group" }, el("span", { class: "chip" }, label), clear);
@@ -63,14 +89,15 @@ export function createIdsChip({ onClear }) {
    * Write the texts.
    */
   function refresh() {
-    label.textContent = t("ui.data.ids.chip", { count });
+    label.textContent = query === "" ? t("ui.data.ids.chip", { count }) : t("ui.text_search.chip", { count, query });
     clear.textContent = t("ui.data.ids.clear");
   }
 
   return {
     element,
-    set(ids) {
+    set(ids, text = "") {
       count = ids.length;
+      query = text;
       element.hidden = count === 0;
       refresh();
     },

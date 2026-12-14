@@ -105,7 +105,9 @@ export function onEverything(s) {
   s.tagFilter?.set(NO_TAGS);
   clearMarks(s, false);
   s.ids = [];
+  s.idsText = "";
   s.idsChip.set(s.ids);
+  s.textSearch.reset();
   s.reviewFilter.set({ segment: null, level: null });
   showFilter(s);
   window.history.replaceState(null, "", routeWithIds(window.location.hash, s.ids));

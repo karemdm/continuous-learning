@@ -1,7 +1,8 @@
 /**
  * The Curation tab of Data: findings about the images (leaks, duplicates, possible mislabels, health), diverse
  * picks and the excluded images, each a tile that opens its panel, with a scope (all tasks or one), a selection,
- * the actions on it and the grid of the selected images. The map of the similarity comes in its own module.
+ * the actions on it and the grid of the selected images. The map of the similarity and the search by text (its
+ * results become the selection) come in their own modules.
  * Everything is a finding for a person to act on: nothing here changes an image by itself.
  * @module components/curation/curation
  */
@@ -30,6 +31,7 @@ import { drawTiles } from "./curation-tiles.js";
 import { openGallery } from "./curation-gallery.js";
 import { viewImage } from "./curation-viewer.js";
 import { saveSelection } from "./regions-actions.js";
+import { createCurationSearch, leaveSearch } from "./curation-search.js";
 
 const LIMIT_DEBOUNCE_MS = 350;
 
@@ -52,6 +54,8 @@ export function createCuration(options) {
   s.gridHost.append(s.grid.element);
   s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false), view: () => openGroup(s, currentGroup(s)), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
   s.barHost.append(s.bar.element);
+  s.search = createCurationSearch(s, (ids, source) => select(s, ids, source));
+  s.head.append(s.search.element, s.search.status);
   return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
 }
 
@@ -70,7 +74,8 @@ function buildParts(s) {
   s.gridHost = el("div", { class: "cur-grid" });
   s.gridLine = el("p", { class: "cur-grid-line", hidden: true });
   s.mapRow = el("div", { class: "cur-maprow" });
-  s.element = el("div", { class: "curation", hidden: true }, el("div", { class: "cur-head" }, s.scopeLabel), s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridLine, s.gridHost);
+  s.head = el("div", { class: "cur-head" }, s.scopeLabel);
+  s.element = el("div", { class: "curation", hidden: true }, s.head, s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridLine, s.gridHost);
 }
 
 /**
@@ -276,6 +281,7 @@ function paintScope(s) {
   s.scopeSelect.replaceChildren(...options);
   s.scopeSelect.value = s.task === null ? "" : String(s.task);
   s.scopeLabel.querySelector("span").textContent = t("ui.curation.scope");
+  s.search.refresh();
 }
 
 /**
@@ -367,6 +373,7 @@ function bodyOf(s, act) {
  * @returns {Promise<void>} resolves when the grid is loading them.
  */
 async function select(s, ids, source = "") {
+  leaveSearch(s, source);
   s.ids = ids;
   s.source = source;
   s.outOfScope = 0;
