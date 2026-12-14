@@ -1,0 +1,53 @@
+"""The measure of a version split by group: tag, import batch or object size."""
+
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Query
+
+from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.measure.by_group_read import group_metrics
+from continuous_learning.projects.project_models import require_type
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TagsDep
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+
+router = APIRouter(prefix="/api")
+
+
+@router.get(TYPE_PATH + "/models/{number}/groups")
+def model_groups(
+    project_id: str,
+    annotation_type: str,
+    number: int,
+    images: ImagesDep,
+    labels: LabelsDep,
+    tags: TagsDep,
+    by: Annotated[Literal["tag", "batch", "size"], Query()],
+) -> dict[str, Any]:
+    """Split the measure of a version by group, from what it kept (no model runs, nothing is written).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version.
+        images: the image store.
+        labels: the label store.
+        tags: the tags of the images.
+        by: ``tag``, ``batch`` (the folder of the import) or ``size`` (of the objects, boxes and masks only).
+
+    Returns:
+        ``ml/measure/by_group_read.group_metrics``: per group ``n``, ``images``, ``status``, the metric with
+        its interval when measured and ``much_worse``, with ``measured`` (the images the version was measured
+        on) and, by size, the cut-offs; 404 ``model_not_found``; 409 ``groups_not_available``.
+    """
+    require_type(images.projects.get(project_id), annotation_type)
+    found = load_groups(images.projects.path_of(project_id))
+    return group_metrics(
+        labels,
+        images.load(project_id),
+        tags.of_images(project_id),
+        project_id,
+        annotation_type,
+        number,
+        by,
+        {} if found is None else found.by_image,
+    )

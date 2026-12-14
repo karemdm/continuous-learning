@@ -323,3 +323,10 @@ class ErrorsNotAvailable(AppError):
 
     def __init__(self, number: int) -> None:
         super().__init__("errors_not_available", {"model": number})
+
+
+class GroupsNotAvailable(AppError):
+    """The measure of a version cannot be split by the grouping asked (nothing kept, a type without it)."""
+
+    def __init__(self, number: int, reason: str) -> None:
+        super().__init__("groups_not_available", {"model": number, "reason": reason})
