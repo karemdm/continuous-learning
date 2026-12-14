@@ -8072,3 +8072,185 @@ def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an
             assert key in words, (language, key)
         for key in ("ui.goal.pace", "ui.goal.days_left.one", "ui.goal.days_left.other"):
             assert "estim" in words[key], (language, key)
+
+
+# issue #1325, part 1: copy the boxes of the previous labeled image
+COPY_KEYS = (
+    "ui.boxes.copy.label",
+    "ui.boxes.copy.hint.one",
+    "ui.boxes.copy.hint.other",
+    "ui.boxes.copy.none",
+    "ui.boxes.copy.has_boxes",
+    "ui.boxes.copy.failed",
+    "ui.boxes.copy.note.one",
+    "ui.boxes.copy.note.other",
+    "ui.boxes.copy.keep",
+    "ui.boxes.copy.kept",
+    "ui.boxes.copy.info_term",
+    "ui.boxes.copy.info.one",
+    "ui.boxes.copy.info.other",
+    "ui.boxes.copy.pending",
+    "ui.boxes.keys.copy",
+)
+
+
+def node_run(module: tuple[str, ...], script: str) -> object:
+    """Run a script that imports a module of the interface in Node.
+
+    Args:
+        module: the module to import as ``mod``.
+        script: the body of an async function whose returned value is printed as JSON.
+
+    Returns:
+        The value the script returned.
+    """
+    code = (
+        "globalThis.window = globalThis;\n"
+        f'const mod = await import("{STATIC_DIR.joinpath("js", *module).as_uri()}");\n'
+        f"const result = await (async () => {{ {script} }})();\n"
+        "console.log(JSON.stringify(result));\nprocess.exit(0);"
+    )
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    return json.loads(done.stdout)
+
+
+@needs_node
+def test_the_copy_comes_from_the_nearest_earlier_image_that_has_boxes_and_is_not_kept_to_measure():
+    script = """
+    const kept = { id: "b", boxes: 3, reference: { seen: false } };
+    const items = [{ id: "a", boxes: 2 }, kept, { id: "c", boxes: 0 }];
+    const at = (index) => ({ queue: { index: () => index, itemAt: (i) => items[i] ?? null } });
+    const held = (reference) => mod.isHeldImage({ reference });
+    return [mod.previousSource(at(3))?.id, mod.previousSource(at(1))?.id, mod.previousSource(at(0)) ?? null,
+      held({ seen: false }), held({ seen: true }), held(undefined)];
+    """
+    assert node_run(("components", "boxes", "box-copy.js"), script) == ["a", "a", None, True, False, False]
+
+
+@needs_node
+def test_the_control_is_hidden_on_an_image_kept_to_measure_and_off_with_its_reason_otherwise():
+    script = """
+    const make = ({ shaped = false, image, earlier = [], state = { boxes: [] } }) => ({
+      shaped,
+      queue: { current: () => image, index: () => earlier.length, itemAt: (i) => earlier[i] ?? null },
+      session: { state: () => state },
+    });
+    const one = { id: "i", name: "i.jpg" };
+    const view = (s) => { const v = mod.copyView(s); return [v.hidden, v.reason]; };
+    return [
+      view(make({ image: { ...one, reference: { seen: false } }, earlier: [{ boxes: 2 }] })),
+      view(make({ shaped: true, image: one, earlier: [{ boxes: 2 }] })),
+      view(make({ image: null })),
+      view(make({ image: one })),
+      view(make({ image: one, earlier: [{ boxes: 0 }] })),
+      view(make({ image: one, earlier: [{ boxes: 2 }], state: { boxes: [{ id: "o1" }] } })),
+      view(make({ image: one, earlier: [{ boxes: 2 }] })),
+    ];
+    """
+    assert node_run(("components", "boxes", "box-copy.js"), script) == [
+        [True, None],  # kept to measure: never offered
+        [True, None],  # polygons and masks come in the next part
+        [True, None],  # no image
+        [False, "ui.boxes.copy.none"],
+        [False, "ui.boxes.copy.none"],
+        [False, "ui.boxes.copy.has_boxes"],
+        [False, None],
+    ]
+
+
+@needs_node
+def test_a_staged_copy_is_never_written_and_one_undo_takes_all_of_it_back():
+    script = """
+    const none = () => undefined;
+    const session = mod.createBoxSession({
+      projectId: "p", type: "detection", onSave: none, onSaved: none, onConflict: none, delay: 1e9,
+    });
+    const box = { id: "o1", kind: "box", class: "c1", bbox: [0.1, 0.1, 0.2, 0.2] };
+    session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [box] });
+    const base = session.state("i1");
+    const made = (id, at) => ({ id, class_id: "c1", bbox: [at, at, 0.2, 0.2], source: "human" });
+    const copy = { ...base, boxes: [...base.boxes, made("o2", 0.3), made("o3", 0.5)] };
+    const out = {};
+    out.staged = session.stage("i1", copy);
+    out.again = session.stage("i1", copy);
+    out.isStaged = session.isStaged("i1");
+    out.pending = session.pending();  // no timer, no write
+    out.onScreen = session.state("i1").boxes.length;
+    out.canUndo = session.canUndo("i1");
+    out.discarded = session.discard("i1").boxes.length;  // one step takes the two boxes
+    out.after = [session.isStaged("i1"), session.canUndo("i1"), session.pending(), session.discard("i1")];
+    session.stage("i1", copy);
+    const moved = copy.boxes.map((item) => (item.id === "o2" ? made("o2", 0.31) : item));
+    session.change("i1", { ...copy, boxes: moved });
+    out.edited = [session.isStaged("i1"), session.pending()];  // an edit lets the whole copy be saved
+    session.stage("i1", copy);
+    return out;
+    """
+    shown = node_run(("components", "box-session.js"), script)
+    assert shown == {
+        "staged": True,
+        "again": False,
+        "isStaged": True,
+        "pending": False,
+        "onScreen": 3,
+        "canUndo": True,
+        "discarded": 1,
+        "after": [False, False, False, None],
+        "edited": [False, True],
+    }
+
+
+def test_the_write_of_the_session_skips_an_image_whose_copy_waits():
+    session = read_static("js", "components", "box-session.js")
+    assert "if (item.held) {\n    return;" in session.replace("\r\n", "\n")
+    assert "item.held = false;" in session
+    assert "stage: (imageId, next) => stage(s, imageId, next)" in session
+
+
+def test_every_edit_mark_and_undo_goes_through_the_copy_and_leaving_drops_it():
+    marks = read_static("js", "components", "boxes", "box-marks.js")
+    assert marks.count("keepCopy(s);") == 2  # editing a box and a mark on the image both keep the copy
+    assert "if (back && undoCopy(s)) {" in marks
+    nav = read_static("js", "components", "boxes", "box-nav.js")
+    assert "dropPendingCopies(s, image ? image.id : null);" in nav
+
+
+def test_the_copy_is_the_persons_never_a_models_and_its_shortcut_is_listed():
+    copy = read_static("js", "components", "boxes", "box-copy.js")
+    assert 'source: "human"' in copy
+    assert "{ ...box," not in copy  # the original's source is never carried over
+    assert 'event.code === "KeyD" && event.shiftKey' in copy and 'label: "Shift + D"' in copy
+    keys = read_static("js", "components", "boxes", "box-shortcuts.js")
+    assert "...(s.shaped ? [] : [copyKey(s)])," in keys
+    assert keys.index("copyKey(s)") < keys.index("flagKey(s),")
+    assert '"KeyD"' not in keys  # a plain D belongs to no screen of boxes
+    info = read_static("js", "components", "label-info.js")
+    assert 'row(s, "ui.boxes.copy.info_term", facts.copied);' in info
+    strip = read_static("js", "components", "boxes", "box-strip.js")
+    assert "copied: copiedText(s, image)," in strip and "paintCopy(s);" in strip
+
+
+def test_the_bar_button_has_a_touch_target_and_sits_with_undo_and_redo_on_a_phone():
+    responsive = read_static("css", "label-responsive.css")
+    assert ".label-toolbar > #label-copy" in responsive
+    assert ".label-note .btn { min-block-size: var(--hit-min); }" in responsive
+    build = read_static("js", "components", "boxes", "box-build.js")
+    assert "s.redo.after(buildCopyButton(s));" in build
+
+
+def test_the_copy_texts_exist_in_both_languages_with_the_same_placeholders_and_are_all_used():
+    pt, en = texts("pt"), texts("en")
+    sources = "\n".join(path.read_text(encoding="utf-8") for path in (STATIC_DIR / "js").rglob("*.js"))
+    for key in COPY_KEYS:
+        assert key in pt and key in en
+        assert set(re.findall(r"\{(\w+)\}", pt[key])) == set(re.findall(r"\{(\w+)\}", en[key])), key
+        base = key.removesuffix(".one").removesuffix(".other")
+        assert f'"{base}"' in sources, key  # a text that no page uses is dead
+        assert "exclu" not in pt[key].lower()

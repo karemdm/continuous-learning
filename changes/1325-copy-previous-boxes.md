@@ -1,0 +1,1 @@
+- Label (boxes): Copy previous places the boxes of the nearest earlier labeled image on this one as the person's own, selected and not saved until they edit, mark or keep them; one Undo takes the whole copy back (Shift + D, Info tab line).

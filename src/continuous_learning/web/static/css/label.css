@@ -337,6 +337,7 @@
 .label-more .menu-list { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; inline-size: max-content; }
 .label-complete { min-block-size: var(--control-md); white-space: nowrap; flex: none; }
 .label-short { display: none; }
+#label-copy[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }  /* off but focusable: a click says why */
 .label-toolbar { container-type: inline-size; }
 @media (max-width: 767px) {
   /* three rows, no orphans (the order of the buttons is in label-responsive.css) */

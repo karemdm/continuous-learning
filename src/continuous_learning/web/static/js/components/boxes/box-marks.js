@@ -11,6 +11,7 @@ import { openConflict } from "../conflict-dialog.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
+import { keepCopy, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
 import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP } from "./box-state.js";
@@ -27,6 +28,7 @@ export function changeMarks(s, change) {
   if (!state) {
     return false;
   }
+  keepCopy(s);  // a mark on the image confirms the boxes copied onto it
   const next = { ...state, boxes: s.editor.boxes(), ...change };
   recount(s, state, next);
   uncheck(s, image.id);
@@ -175,6 +177,9 @@ export function showHelpOnce(s) {
  */
 export function travel(s, back) {
   const image = s.queue.current();
+  if (back && undoCopy(s)) {
+    return;  // a copy that was not kept goes away whole, and nothing was written
+  }
   if (back && image && s.review.canUndo(image.id)) {
     s.review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
     return;
@@ -250,6 +255,7 @@ export function changed(s, boxes, kind) {
     return;
   }
   s.review.forgetUndo(image.id);  // the last write is now a change of the person, not an answer
+  keepCopy(s);  // editing a box that was copied (or any other) confirms the whole copy
   // a class gets a box: it is no longer "not here"
   const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
   recount(s, state, { ...state, boxes, absent });

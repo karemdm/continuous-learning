@@ -13,6 +13,7 @@ import { SIZE_MAX, SIZE_MIN, sizeOfSlider, SLIDER_STEPS, sliderOfSize } from "..
 import { KIND_WORDS } from "../shapes/mask-review.js";
 import { suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
+import { copiedText, paintCopy } from "./box-copy.js";
 import { toggleComplete, undoTarget } from "./box-marks.js";
 import { currentState, paintCurrent } from "./box-paint.js";
 
@@ -66,6 +67,7 @@ export function paintStrip(s) {
   const count = s.shapes.count();
   const held = heldPieces(s, image);
   paintCheckNote(s, box || !image || (held && !s.review.revealed(image.id)) ? null : s.review.selected());
+  paintCopy(s);  // the button of the bar and the line that says a copy is not saved yet
   if (!image) {
     holder.replaceChildren();
     s.info.update(null);
@@ -80,6 +82,7 @@ export function paintStrip(s) {
     boxes: s.say("ui.boxes.count", { count }),
     term: s.shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes",
     how: "",
+    copied: copiedText(s, image),
     hasReference: Boolean(image.reference),
     rejected: rejectedRows(s, currentState(s)),
   });

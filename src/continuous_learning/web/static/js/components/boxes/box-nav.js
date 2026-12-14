@@ -17,6 +17,7 @@ import { TOOLS } from "../label-tools.js";
 import { emptyList } from "../review-empty.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
+import { dropPendingCopies } from "./box-copy.js";
 import { chooseReview, showAllClasses } from "./box-data.js";
 import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
 import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
@@ -35,6 +36,7 @@ const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"
  * @param {Object|null} image - the image.
  */
 export function showImage(s, index, image) {
+  dropPendingCopies(s, image ? image.id : null);  // a copy nobody edited or kept was never saved: leaving drops it
   paintQueue(s);
   s.q("#label-note").hidden = true;
   delete s.q("#label-note").dataset.kind;
