@@ -411,6 +411,7 @@ function apply(s, image, classId, source = "human") {
   }
   const labeled = s.summary.labeled + (classId !== null ? 1 : 0) - (before !== null ? 1 : 0);
   s.summary = { ...s.summary, per_class: counts, labeled, unlabeled: s.summary.total_images - labeled };
+  image.checked_at = null;  // a new label is not checked yet (the server drops the old check)
   s.queue.setLabel(image.id, classId === null ? null : { class_id: classId, source, rev: s.session.cached(image.id)?.rev ?? 0 });
   s.progress.update(s.summary);
   s.picker.setCounts(counts);

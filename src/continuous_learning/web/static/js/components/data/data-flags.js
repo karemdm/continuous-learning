@@ -6,14 +6,13 @@
  * @module components/data/data-flags
  */
 
-import { ApiError, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
-import { showToast } from "../../shell/toast.js";
-import { FLAG_NOTE_MAX, NO_MARKS, addFlag, applyFlagChange, flagTitle, marksChosen, paintTileFlag, readMarks, removeFlag } from "../image-flags.js";
+import { createFlagRow, noteInput } from "../flag-row.js";
+import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, marksChosen, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
 import { gridScope } from "./data-state.js";
 
@@ -148,39 +147,8 @@ export function onFlagChange(s, change) {
  * @param {HTMLElement} [failure] - where the reason goes when the API refuses (a toast when none).
  * @returns {Promise<boolean>} true when the change was saved.
  */
-export async function saveFlag(s, change, failure = null) {
-  try {
-    const done = change.kind === "add" ? await addFlag(s.project.id, change.ids, change.note) : await removeFlag(s.project.id, change.ids);
-    onFlagChange(s, { ...change, ids: change.kind === "add" ? change.ids : done });
-    return true;
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    if (failure) {
-      failure.textContent = errorText(error);
-    } else {
-      showToast(errorText(error), { kind: "error" });
-    }
-    return false;
-  }
-}
-
-/**
- * Make the box of the note: one line, at most `FLAG_NOTE_MAX` characters; Enter runs `onEnter`.
- * @param {string} id - the id of the box.
- * @param {Function} onEnter - what Enter does.
- * @returns {HTMLInputElement} the box.
- */
-export function noteInput(id, onEnter) {
-  const input = el("input", { type: "text", class: "input flag-note", id, maxlength: String(FLAG_NOTE_MAX), autocomplete: "off", placeholder: t("ui.flags.note_placeholder") });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      onEnter();
-    }
-  });
-  return input;
+export function saveFlag(s, change, failure = null) {
+  return sendFlag(s.project.id, change, failure, (done) => onFlagChange(s, done));
 }
 
 /**
@@ -219,48 +187,7 @@ function openSelectionFlag(s) {
  * @returns {{element: HTMLElement, show: Function}} the row; `show(image)` draws the flag of an image.
  */
 export function lightboxFlag(s) {
-  const v = { image: null };
-  v.state = el("p", { class: "lightbox-flag-state", role: "status" });
-  v.failure = el("p", { class: "field-error", role: "alert" });
-  v.input = noteInput("flag-note-viewer", () => v.flag.click());
-  v.flag = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, icon("flag"), el("span", { text: t("ui.flags.flag") }));
-  v.unflag = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.flags.unflag") });
-  v.flag.addEventListener("click", () => saveFlag(s, { kind: "add", ids: [v.image.id], note: v.input.value }, v.failure).then(() => paintViewerFlag(v, true)));
-  v.unflag.addEventListener("click", () => saveFlag(s, { kind: "remove", ids: [v.image.id] }, v.failure).then(() => paintViewerFlag(v, true)));
-  v.add = el("div", { class: "lightbox-flag-add" }, el("label", { class: "field-label", for: v.input.id, text: t("ui.flags.note_label") }), v.input, v.flag);
-  const element = el("section", { class: "lightbox-flag", "aria-label": t("ui.flags.title") }, v.state, v.add, v.unflag, v.failure);
-  return {
-    element,
-    show: (image) => showViewerFlag(v, image),
-  };
-}
-
-/**
- * Show the flag of another image in the viewer: an empty note box and no old error.
- * @param {Object} v - the row (its image and parts).
- * @param {Object|null} image - the image shown.
- */
-function showViewerFlag(v, image) {
-  v.image = image;
-  v.failure.textContent = "";
-  v.input.value = "";
-  paintViewerFlag(v);
-}
-
-/**
- * Draw the flag row of the viewer for its image.
- * @param {Object} v - the row (its image and parts).
- * @param {boolean} [refocus=false] - give the focus to the control that took the place of the one pressed.
- */
-function paintViewerFlag(v, refocus = false) {
-  const flag = v.image?.flag ?? null;
-  v.state.hidden = !flag;
-  v.state.replaceChildren(...(flag ? [icon("flag"), el("span", { text: flagTitle(flag) })] : []));
-  v.add.hidden = Boolean(flag) || !v.image;
-  v.unflag.hidden = !flag;
-  if (refocus) {
-    (flag ? v.unflag : v.input).focus();
-  }
+  return createFlagRow({ id: "flag-note-viewer", save: (change, failure) => saveFlag(s, change, failure) });
 }
 
 /**

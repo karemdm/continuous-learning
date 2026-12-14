@@ -1,13 +1,14 @@
 /**
  * The Info tab of the Label workspace: the facts about the image on screen (file, size, position in the list,
- * class and how it was set) as a definition list, and the history of its label (each class it had before, with
- * who replaced it, when and how). The screen gives it texts already formatted, so it only draws. A screen may add
- * the tags of the image (`label-tags.js`), drawn again only when another image comes on screen.
+ * class and how it was set, when its label was checked) as a definition list, and the history of its label (each
+ * class it had before, with who replaced it, when and how). The screen gives it texts already formatted, so it only
+ * draws. A screen may add the flag of the image (`label-flags.js`) and its tags (`label-tags.js`), the tags drawn
+ * again only when another image comes on screen.
  * @module components/label-info
  */
 
 import { el } from "../shell/dom.js";
-import { formatDay, formatNumber } from "../shell/format.js";
+import { formatDate, formatDay, formatNumber } from "../shell/format.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { t } from "../shell/i18n.js";
 import { DONT_KNOW, personChip, suggestionChip } from "./provenance-chip.js";
@@ -24,10 +25,14 @@ const WHY = {
  * Build the state of the panel: the option, the facts shown and the elements.
  * @param {Function|null} onForget - called with the class id when the person presses Forget on a rejection.
  * @param {{element: HTMLElement, show: Function}|null} tags - the tag section, or null.
+ * @param {{element: HTMLElement, show: Function}|null} flag - the flag section, or null.
  * @returns {Object} the state.
  */
-function createState(onForget, tags) {
-  const s = { onForget, tags, tagged: undefined, facts: null };
+function createState(onForget, tags, flag) {
+  const s = { onForget, tags, flag, tagged: undefined, facts: null };
+  if (flag) {
+    flag.element.hidden = true;  // until an image is on screen
+  }
   if (tags) {
     tags.element.hidden = true;  // until an image is on screen
   }
@@ -36,7 +41,7 @@ function createState(onForget, tags) {
   s.near = el("section", { class: "looks-like", hidden: true });
   s.rejectedBlock = el("section", { class: "info-rejected", hidden: true });
   s.history = el("section", { class: "label-history", hidden: true });
-  s.element = el("div", { class: "label-info" }, s.list, tags?.element ?? null, s.rejectedBlock, s.history, s.near, s.empty);
+  s.element = el("div", { class: "label-info" }, s.list, flag?.element ?? null, tags?.element ?? null, s.rejectedBlock, s.history, s.near, s.empty);
   return s;
 }
 
@@ -89,6 +94,9 @@ function paint(s) {
   }
   if (facts.suggestion) {
     paintSuggestion(s, facts.suggestion);
+  }
+  if (facts.image?.checked_at) {
+    row(s, "ui.flags.info_checked", formatDate(facts.image.checked_at));
   }
   if (facts.hasReference) {
     row(s, "ui.label.info.reference", t("ui.label.info.reference_hidden"));
@@ -210,12 +218,14 @@ function paintSuggestion(s, suggestion) {
  *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
  *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
  *   `rejected` is the classes a person rejected on the image (see `paintRejected`).
- *   `image` is the image on screen (its `id` and `tags`), for the tag section.
+ *   `image` is the image on screen (its `id`, `tags`, `flag` and `checked_at`), for the flag and tag sections and
+ *   the Checked row.
  */
 function update(s, next) {
   s.facts = next;
   paint(s);
   const image = next?.image ?? null;
+  s.flag?.show(image);
   if (s.tags && image?.id !== s.tagged) {
     s.tagged = image?.id;
     s.tags.element.hidden = image === null;
@@ -238,10 +248,11 @@ function focusRejected(s, index) {
  * @param {Object} [options] - how it works.
  * @param {Function} [options.onForget] - called with the class id when the person presses Forget on a rejection.
  * @param {{element: HTMLElement, show: Function}} [options.tags] - the tags of the image (`labelTagSection`).
+ * @param {{element: HTMLElement, show: Function}} [options.flag] - the flag of the image (`labelFlagSection`).
  * @returns {Object} the panel: `element`, `update(facts)`, `refresh()` (texts again) and `focusRejected(index)`.
  */
-export function createLabelInfo({ onForget = null, tags = null } = {}) {
-  const s = createState(onForget, tags);
+export function createLabelInfo({ onForget = null, tags = null, flag = null } = {}) {
+  const s = createState(onForget, tags, flag);
   paint(s);
   return {
     element: s.element,

@@ -24,6 +24,7 @@ import { createClassPicker } from "../class-picker.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label-canvas.js";
+import { labelFlagSection } from "../label-flags.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
@@ -330,7 +331,8 @@ export function buildQueue(s) {
  */
 export function buildPanels(s) {
   paintLegend(s);
-  s.info = createLabelInfo({ onForget: (...args) => forget(s, ...args), tags: labelTagSection(s) });
+  s.flag = labelFlagSection(s, q(s, "#label-flag-badge"));
+  s.info = createLabelInfo({ onForget: (...args) => forget(s, ...args), tags: labelTagSection(s), flag: s.flag });
   s.suggestions = createSuggestions({ projectId: s.project.id, type: s.project.type });
   s.outline = createSuggestionOutline(s.canvas.element);
   /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
