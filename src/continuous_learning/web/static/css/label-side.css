@@ -80,7 +80,7 @@
 .review-order-info.is-marked { color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }  /* the popover says the order is not ready yet */
 .review-row-lower { min-block-size: 0; }
 .review-row-lower:not(:has(> :not([hidden]))) { display: none; }
-.review-source.is-quiet { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.review-source.is-quiet { min-block-size: 0; margin: 0; padding: 0; }  /* hidden by the group in app.css */
 .review-row-lower .review-include { margin: 0; }
 @media (max-width: 767px) {
   /* row 1: the three segments; row 2: the order; row 3: the levels, all of them in view (they wrap, never scroll) */
