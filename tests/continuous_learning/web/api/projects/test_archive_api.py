@@ -1,0 +1,77 @@
+import zipfile
+
+import pytest
+
+WAIT = 30
+
+
+def wait_for(client, job_id):
+    client.app.state.scheduler.wait(job_id, WAIT)
+    return client.get(f"/api/jobs/{job_id}").json()
+
+
+@pytest.fixture
+def pid(client):
+    return client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
+
+
+@pytest.fixture
+def out(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    return folder
+
+
+def export(client, pid, folder, **body):
+    return client.post(f"/api/projects/{pid}/archive", json={"folder": str(folder), **body})
+
+
+def test_a_project_is_exported_under_its_name_and_imported_as_a_new_project(client, pid, out):
+    response = export(client, pid, out, images=True)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["kind"] == "export_project" and job["project"] == pid
+    assert job["params"] == {"file": "Flowers.zip", "images": True, "weights": False}
+    assert wait_for(client, job["id"])["state"] == "done" and (out / "Flowers.zip").is_file()
+    again = export(client, pid, out).json()
+    assert again["params"]["file"] == "Flowers (2).zip"  # never over the first one
+    wait_for(client, again["id"])
+    response = client.post("/api/archives/import", json={"path": str(out / "Flowers.zip")})
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["kind"] == "import_project" and job["project"] is None
+    done = wait_for(client, job["id"])
+    assert done["state"] == "done" and done["result"]["name"] == "Flowers (2)"
+    assert client.get(f"/api/projects/{done['result']['project']}").status_code == 200
+
+
+def test_the_weights_of_a_project_without_versions_are_empty(client, pid):
+    assert client.get(f"/api/projects/{pid}/archive/weights").json() == {"versions": []}
+    assert client.get("/api/projects/nope/archive/weights").status_code == 404
+
+
+def test_a_wrong_folder_is_refused_before_anything_is_queued(client, pid, out, settings):
+    for folder, code in (
+        (out / "missing", "archive_folder_not_found"),
+        ("relative", "archive_folder_not_found"),
+        (settings.workspace, "export_folder_inside_workspace"),
+    ):
+        answer = export(client, pid, folder)
+        assert answer.status_code == 422 and answer.json()["code"] == code
+    assert export(client, "nope", out).status_code == 404
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_a_file_that_is_not_an_archive_is_refused_with_its_reason(client, out):
+    (out / "plain.zip").write_bytes(b"not a zip")
+    with zipfile.ZipFile(out / "empty.zip", "w") as archive:
+        archive.writestr("readme.txt", "hello")
+    for path, code in (
+        (out / "missing.zip", "file_not_found"),
+        ("relative.zip", "file_not_found"),
+        (out / "plain.zip", "archive_invalid"),
+        (out / "empty.zip", "archive_invalid"),
+    ):
+        answer = client.post("/api/archives/import", json={"path": str(path)})
+        assert answer.status_code == 422 and answer.json()["code"] == code
+    assert client.post("/api/archives/import", json={"path": ""}).status_code == 422

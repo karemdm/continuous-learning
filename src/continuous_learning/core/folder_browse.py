@@ -17,7 +17,7 @@ from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadab
 from continuous_learning.core.system_folders import system_roots
 
 # The kinds of file the picker can ask for, and the extension of each
-FILE_KINDS: dict[str, str] = {"csv": ".csv", "json": ".json", "xml": ".xml"}
+FILE_KINDS: dict[str, str] = {"csv": ".csv", "json": ".json", "xml": ".xml", "zip": ".zip"}
 # A folder with more entries than this is cut, and the listing says so
 MAX_ENTRIES = 2000
 FOLDER = "folder"

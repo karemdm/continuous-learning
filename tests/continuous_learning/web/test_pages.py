@@ -1525,7 +1525,7 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
 
 def test_every_progress_bar_is_named_by_the_line_that_says_what_it_shows():
     """A `<progress>` needs a name (ARIA 1.2): each one points at its title or status line (#1212)."""
-    for name in ("learn-panel", "example-dialog", "export-card", "import-card"):
+    for name in ("learn-panel", "example-dialog", "export-card", "import-card", "archive-card"):
         source = read_static("js", "components", f"{name}.js")
         assert (
             "aria-labelledby" in source[source.index('el("progress"') :][:200]
@@ -7752,3 +7752,50 @@ def test_the_groups_of_evaluate_name_each_group_note_the_floor_and_link_the_erro
     assert texts("pt")["ui.evaluate.groups.by.batch"] == "Batch de importação"
     build = read_static("js", "components", "data", "data-build.js")
     assert "...idsQuery(s.ids) }" in build  # a link with ids filters the first page of the grid too
+
+
+def test_a_whole_project_is_exported_from_its_menu_and_imported_from_the_header_of_the_list():
+    card = read_static("js", "components", "project-card.js")
+    assert 'icon: "download", onSelect: () => actions.exportArchive(project)' in card
+    page = read_static("js", "pages", "projects.js")
+    assert (
+        "mountArchive(root, refresh)" in page
+        and "exportArchive: (project) => archive.exportProject(project)" in page
+    )
+    html = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="import-archive"' in html and 'id="archive-slot"' in html
+    panel = read_static("js", "components", "archive-panel.js")
+    assert "openArchiveImportDialog((job) => follow(s, job))" in panel
+    assert "await s.refresh(ended.result.project)" in panel  # the new project is highlighted in the list
+    assert "readSetting(DISMISSED_KEY" in panel  # a hidden report does not come back
+
+
+def test_the_export_dialog_leaves_images_and_weights_off_and_lists_the_licences_of_the_weights():
+    dialogs = read_static("js", "components", "archive-dialogs.js")
+    assert (
+        "checked" not in dialogs.split("function checkField", 1)[1].split("}", 1)[0]
+    )  # both boxes start off
+    assert "body = { folder, images: s.images.input.checked, weights: s.weights.input.checked" in dialogs
+    assert (
+        "/archive/weights`" in dialogs and "licenceItem" in dialogs and "ui.archive.research_only" in dialogs
+    )
+    assert "list.hidden = !weights.input.checked" in dialogs  # the licences show once the box is ticked
+    assert 'mode: "folder"' in dialogs and 'mode: "zip"' in dialogs  # the picker of the imports
+    assert "s.warning.confirmed(folder)" in dialogs  # the same warning about a system folder
+
+
+def test_the_archive_card_has_cancel_and_reports_what_was_restored_and_skipped():
+    card = read_static("js", "components", "archive-card.js")
+    assert "/api/jobs/${jobId}/cancel" in card and "ui.archive.card.cancel_import_note" in card
+    assert "ui.archive.card.restored" in card and "ui.archive.card.skipped" in card
+    assert "images_missing" in card and "ui.archive.card.no_images" in card  # a file without images says so
+    assert 'code.startsWith("archive_") ? null : nothing' in card  # a refused file says why, once
+    texts = json.loads((STATIC_DIR.parent.parent / "i18n" / "en.json").read_text(encoding="utf-8"))
+    for code in (
+        "archive_exists",
+        "archive_folder_not_found",
+        "archive_invalid",
+        "archive_newer_format",
+        "archive_damaged",
+    ):
+        assert f"error.{code}" in texts

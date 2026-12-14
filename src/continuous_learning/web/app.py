@@ -80,7 +80,7 @@ from continuous_learning.web.api.models import (
     segment_measure_api,
     unknown_api,
 )
-from continuous_learning.web.api.projects import projects_api, tasks_api, types_api
+from continuous_learning.web.api.projects import archive_api, projects_api, tasks_api, types_api
 from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api
 from continuous_learning.web.guard import LocalOnly
 
@@ -275,6 +275,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(masks_import_api.router)
     app.include_router(shapes_import_api.router)
     app.include_router(export_api.router)
+    app.include_router(archive_api.router)
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)
     app.include_router(browse_api.router)

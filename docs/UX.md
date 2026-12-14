@@ -171,7 +171,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 **Projects** (`#/projects`): a table by default with the columns name (a link, with the description under it),
 type, classes (a row of small swatches, the names in their titles and in the text read by screen readers, and the
 number), images, labeled (count and percentage of the type worked on), updated and an actions menu (open, rename,
-edit description, **Delete project**). Above it, a search (name and description, all words),
+edit description, change type, **Export project**, **Delete project**). Above it, a search (name and description, all words),
 a sort (updated, name, images; remembered) and a **List | Tiles** switch (remembered in the browser). A tile is
 280 px wide: name, two lines of description, type badge, swatches, counts and the update date; the whole tile
 opens the project. 40 projects fit in two screens at 1440 x 900. On phones a row becomes three lines (name; type and
@@ -179,6 +179,25 @@ classes; counts and date). A project that was just created opens on its Overview
 (the toast only confirms); one that was just renamed or described is highlighted, scrolled into view and focused, so
 the result shows where the person looks. Folders of the workspace that are
 not readable projects are listed apart, in a small warning with the translated reason; they never break the list.
+
+**Export project** and **Import a project** move a whole project as one `.zip` (a backup, a colleague, a move to
+another machine). **Export project** (row menu) is one dialog: a sentence of what goes in (classes, labels, images kept to
+measure, tags, versions and runs; no local path, no user name), the **Folder** (typed or chosen with **Browse**, as
+in the imports; it must exist and be outside the workspace, the warning about a system folder is the same) and two
+check boxes, both off: **Include the images** (without them the file is small and the imported project says its
+images are missing) and **Include the weights of the versions**; once ticked, the licences of the weights are listed
+under it, one line per version (`m2 · family: licence`, with **for research only** when it applies). A project
+without weights keeps that box off and says so. The file is named after the project and never replaces a file.
+**Import a project** (header, an icon under 480 px so the three buttons keep one row) asks for the `.zip` (typed or
+**Browse**, which lists `.zip` files) and always makes a new project (`Name (2)` when the name is taken).
+Both run as jobs: the card under the header shows the phase ("Checking the file…", "Restoring the project…",
+"Restoring the images…"), the files done and **Cancel export** / **Cancel import** with its consequence (nothing is
+left). When it ends the card becomes a one-line strip: "Project exported to Flowers.zip" with the folder, or
+"Project imported as Flowers (2)" with **Open project**; **Details** opens what was written or restored and what was
+left out, by reason, and an import from a file without images says how many images the new project misses (or that
+the app already had them). A refused file (not an archive, a newer format, a damaged file) says why in the
+dialog or in the card, and that nothing was imported. The list is read again and the new project is highlighted.
+**Hide** removes the strip until the next archive.
 
 **First run**: with no projects the page shows the three steps of the loop as cards side by side (stacked on
 phones): 1 **Create a project** (marked "Next step", with the large button

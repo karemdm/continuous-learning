@@ -1,13 +1,14 @@
 /**
  * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search and a
- * sort, the empty state with the three first steps, the damaged folders in a small warning, and the dialogs to
- * create, rename, describe and delete.
+ * sort, the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
+ * create, rename, describe and delete, and the export and import of a whole project (`archive-panel.js`).
  *
  * The page markup is `<template id="view-projects">` in `index.html` (texts translated by `data-i18n`); this
  * module fills the parts that depend on the data.
  * @module pages/projects
  */
 
+import { mountArchive } from "../components/archive-panel.js";
 import { openExampleDialog } from "../components/example-dialog.js";
 import { changeTypeDialog } from "../components/change-type-dialog.js";
 import { projectCard, projectRow } from "../components/project-card.js";
@@ -193,8 +194,10 @@ export async function showProjects(root) {
     }
   }
 
+  const archive = mountArchive(root, refresh);
   const actions = {
     open: (project) => openProject(project.id),
+    exportArchive: (project) => archive.exportProject(project),
     rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     describe: (project) => editProjectDialog(project, "description", (saved) => refresh(saved.id)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),

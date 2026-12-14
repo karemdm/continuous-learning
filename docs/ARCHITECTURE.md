@@ -997,6 +997,12 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
 - The files are read under the lock of the project, so the labels are taken at one moment. The archive is
   written to `<name>.part` and renamed when complete; a cancel or a failure removes it, and an existing file is
   never overwritten (`archive_exists`, 409).
+- **Routes** (`web/api/projects/archive_api.py`): `GET /api/projects/{id}/archive/weights` lists the weights an
+  export would add, version by version, with the family, its name and the licences (`preview.py`, the same plan
+  as the writer); `POST /api/projects/{id}/archive` takes a folder that exists, outside the workspace, with
+  `images` and `weights` (both off by default) and names the file after the project, with a free name (`Name.zip`,
+  `Name (2).zip`, ...); `POST /api/archives/import` takes the absolute path of the `.zip`. Both answer 202 with
+  the job. The picker of paths lists `.zip` files (`GET /api/browse?files=zip`).
 
 ---
 

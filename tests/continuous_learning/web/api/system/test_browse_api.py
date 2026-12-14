@@ -37,3 +37,9 @@ def test_a_missing_or_relative_folder_is_a_clear_error(client, tree):
 
 def test_no_path_starts_at_the_home_folder(client, tree):
     assert client.get("/api/browse").json()["path"]
+
+
+def test_zip_files_are_listed_when_asked(client, tree):
+    (tree / "flowers.zip").write_bytes(b"x")
+    body = client.get("/api/browse", params={"path": str(tree), "files": "zip"}).json()
+    assert [item["name"] for item in body["entries"]] == ["photos", "flowers.zip"]
