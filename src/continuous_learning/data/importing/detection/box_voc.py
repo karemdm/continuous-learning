@@ -107,11 +107,12 @@ def object_box(element: ElementTree.Element, size: tuple[int, int], ignored: Cou
     return made
 
 
-def _sources(path: Path) -> tuple[Path, list[Path]]:
-    """List the XML files of a source.
+def source_files(path: Path, suffix: str) -> tuple[Path, list[Path]]:
+    """List the annotation files of a source, one per image.
 
     Args:
-        path: the folder or the file.
+        path: the folder (searched in all its subfolders) or the file.
+        suffix: the extension of the files, with the dot and in lower case (``.xml``).
 
     Returns:
         The folder the names in the report are relative to, and the files, in order.
@@ -129,20 +130,20 @@ def _sources(path: Path) -> tuple[Path, list[Path]]:
         found.extend(
             Path(folder) / name
             for name in sorted(files)
-            if name.lower().endswith(".xml") and not name.startswith("._")
+            if name.lower().endswith(suffix) and not name.startswith("._")
         )
     return path, found
 
 
-def _index(root: Path, images_folder: Path | None) -> ImageIndex:
-    """Make the finder of the images of a VOC source.
+def image_index(root: Path, images_folder: Path | None) -> ImageIndex:
+    """Make the finder of the images of a source with one annotation file per image.
 
     Args:
-        root: the folder of the XML files.
+        root: the folder of the annotation files.
         images_folder: the folder of the images when the person named one, or None.
 
     Returns:
-        The finder: the folder of the images, the folder of the XML, then ``images`` and ``JPEGImages`` next
+        The finder: the folder of the images, the folder of the files, then ``images`` and ``JPEGImages`` next
         to it.
     """
     roots = [*([images_folder] if images_folder is not None else []), root]
@@ -150,24 +151,23 @@ def _index(root: Path, images_folder: Path | None) -> ImageIndex:
     return ImageIndex(roots)
 
 
-def _image_of(
-    index: ImageIndex, root: Path, xml: Path, root_element: ElementTree.Element
-) -> Path | str | None:
-    """Find the image an XML describes.
+def find_image(index: ImageIndex, root: Path, source: Path, named: str) -> Path | str | None:
+    """Find the image an annotation file describes.
 
     Args:
         index: the finder of the images.
-        root: the folder of the XML files.
-        xml: the XML file.
-        root_element: its ``<annotation>``.
+        root: the folder of the annotation files.
+        source: the annotation file.
+        named: the file name or path the annotation gives for its image (may be empty).
 
     Returns:
-        The file; the name that was looked for when more than one file has it (ambiguous); or None.
+        The file; the name that was looked for when more than one file has it (ambiguous); or None. The name
+        is tried first, then the stem of the annotation file with the extension of the name, then with each
+        image extension.
     """
-    folder = xml.parent.relative_to(root).as_posix()
-    named = _text(root_element, "filename")
-    candidates = [name for name in (named, f"{xml.stem}{Path(named).suffix}" if named else "") if name]
-    candidates.extend(f"{xml.stem}{extension}" for extension in sorted(EXTENSIONS))
+    folder = source.parent.relative_to(root).as_posix()
+    candidates = [name for name in (named, f"{source.stem}{Path(named).suffix}" if named else "") if name]
+    candidates.extend(f"{source.stem}{extension}" for extension in sorted(EXTENSIONS))
     for name in candidates:
         found = index.find(f"{folder}/{name}" if folder != "." else name)
         if found is not None and found.suffix.lower() in EXTENSIONS:
@@ -215,8 +215,8 @@ def scan_voc(path: Path, images_folder: Path | None = None) -> BoxScan:
         BoxFileNotReadable: if the source is one file that cannot be read.
         BoxFileUnsafe: if a file declares a DOCTYPE or an entity.
     """
-    root, files = _sources(path)
-    index = _index(root, images_folder)
+    root, files = source_files(path, ".xml")
+    index = image_index(root, images_folder)
     by_file: dict[Path, ImageBoxes] = {}
     missing: list[str] = []
     ambiguous: list[str] = []
@@ -230,7 +230,7 @@ def scan_voc(path: Path, images_folder: Path | None = None) -> BoxScan:
                 raise
             unreadable.append(xml.relative_to(root).as_posix())
             continue
-        found = _image_of(index, root, xml, element)
+        found = find_image(index, root, xml, _text(element, "filename"))
         size = image_size(found) if isinstance(found, Path) else None
         if not isinstance(found, Path) or size is None:
             label = _text(element, "filename") or xml.name

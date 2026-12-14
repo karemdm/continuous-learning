@@ -262,3 +262,32 @@ def test_a_voc_apply_reports_the_ignored_marks_and_can_keep_the_boxes_to_measure
         client, client.post(f"/api/projects/{measured}/labeled-import/boxes", json=body).json()["id"]
     )
     assert job["result"]["labels"]["reference"] == 2 and job["result"]["labels"]["taught"] == 0
+
+
+@pytest.fixture
+def labelme(tmp_path, make_image):
+    root = tmp_path / "labelme"
+    for number, name in enumerate(("a", "b"), start=1):
+        make_image(root / f"{name}.jpg", seed=number, size=SIZE)
+    shapes = [
+        {"label": "Crack", "points": [[10, 5], [30, 15]], "shape_type": "rectangle"},
+        {"label": "Free", "points": [[50, 10], [80, 30]], "shape_type": "rectangle"},
+        {"label": "Crack", "points": [[1, 1], [9, 1], [5, 8]], "shape_type": "polygon"},
+        {"label": "Crack", "points": [[5, 5], [9, 9]], "shape_type": "circle"},
+    ]
+    for name, body in (("a", shapes), ("b", [])):
+        data = {"imagePath": f"{name}.jpg", "imageData": None, "shapes": body}
+        (root / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+    return root
+
+
+def test_a_labelme_folder_is_previewed_and_applied_with_what_it_refuses(client, pid, labelme):
+    data = preview(client, pid, labelme).json()  # the format is told from the folder
+    assert (data["format"], data["images"], data["boxes"]) == ("labelme", 2, 2)
+    assert data["refused"] == {"box_shape": 2}
+    choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
+    body = {"path": str(labelme), "choices": choices, "purpose": "measure_all"}
+    job = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"])
+    report = job["result"]["labels"]
+    assert job["state"] == "done" and report["format"] == "labelme" and report["refused"] == {"box_shape": 2}
+    assert report["reference"] == 2 and report["taught"] == 0 and report["reference_boxes"] == 2

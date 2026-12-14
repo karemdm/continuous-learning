@@ -1,9 +1,11 @@
 """What a reader of polygons and masks found, and how each shape becomes the pixels of the image.
 
-Four sources are read, each by its own module: COCO (``shape_coco.py``: polygons, uncompressed and compressed
+Five sources are read, each by its own module: COCO (``shape_coco.py``: polygons, uncompressed and compressed
 RLE, ``iscrowd``), YOLO-seg (``shape_yolo.py``: normalised polygon lines), CVAT XML 1.1 (``shape_cvat.py``:
-``<polygon>`` and ``<mask>``) and a folder of mask PNG files next to the images (``shape_masks.py``: a class
-per pixel value). All turn their source into a ``ShapeScan``: for each image found, the shapes with the
+``<polygon>`` and ``<mask>``), LabelMe JSON (``shape_labelme.py``: ``polygon`` shapes) and a folder of mask
+PNG
+files next to the images (``shape_masks.py``: a class per pixel value). All turn their source into a
+``ShapeScan``: for each image found, the shapes with the
 *name* of their class, in the order the source gives them (``order``), and the reason of each shape refused.
 The rest of the import is shared (``shape_import.py``).
 
@@ -34,6 +36,7 @@ import numpy as np
 from continuous_learning.data.importing.detection.box_scan import (
     COCO,
     CVAT,
+    LABELME,
     YOLO,
     ImageIndex,
     Size,
@@ -45,7 +48,7 @@ from continuous_learning.labeling.shapes.geometry import Mask, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import rle_decode
 
 MASKS = "masks"
-SHAPE_FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS)
+SHAPE_FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, LABELME)
 RINGS = "rings"
 COCO_RLE = "coco_rle"
 CVAT_MASK = "cvat_mask"

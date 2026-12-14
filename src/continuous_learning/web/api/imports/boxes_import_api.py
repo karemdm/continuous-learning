@@ -116,7 +116,7 @@ class BoxTarget(Strict):
     """Which source to read and how: the file or folder, its format and the folder of the images."""
 
     path: str = Field(min_length=1)
-    format: Literal["coco", "yolo", "cvat", "voc"] | None = None
+    format: Literal["coco", "yolo", "cvat", "voc", "labelme"] | None = None
     images_folder: str | None = None
     strip_prefix: bool = False
     confirmed: bool = False
@@ -203,8 +203,10 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
     Args:
         project_id: the project id (its classes of the annotation type are matched with the names found).
         body: the path, the format (none tells it from the path: ``.json`` is COCO, ``.xml`` is CVAT, a folder
-            of XML files and no text file is VOC, any other folder is YOLO; a VOC source is a folder or one
-            XML), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the suggestions),
+            of XML files and no text file is VOC, of JSON files and no text or XML file is LabelMe, any other
+            folder is YOLO; a VOC or LabelMe source is a folder or one file, and a LabelMe file must name its
+            format), ``images_folder``, ``strip_prefix`` (use the suggested shared prefix for the
+            suggestions),
             ``confirmed`` (after the person was warned that the path is in a system folder),
             ``all_listed`` (false: no image would be marked complete), ``polygons_as_boxes`` (read a YOLO-seg
             polygon as the smallest box that holds it, instead of refusing it) and ``type``.

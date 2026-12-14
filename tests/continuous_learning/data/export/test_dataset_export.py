@@ -599,7 +599,7 @@ def boxes_source(stack, tmp_path, make_image):
     return pid, expected
 
 
-@pytest.mark.parametrize("annotation_format", ["coco", "yolo", "cvat", "voc"])
+@pytest.mark.parametrize("annotation_format", ["coco", "yolo", "cvat", "voc", "labelme"])
 def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
     stack, tmp_path, boxes_source, annotation_format
 ):
@@ -627,7 +627,7 @@ def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
 def test_the_files_of_each_format_are_where_the_import_looks_for_them(stack, tmp_path, boxes_source):
     pid, _ = boxes_source
     listed = {}
-    for annotation_format in ("coco", "yolo", "cvat", "voc"):
+    for annotation_format in ("coco", "yolo", "cvat", "voc", "labelme"):
         folder = tmp_path / f"out_{annotation_format}"
         export(stack, pid, folder, annotation_type="detection", format=annotation_format)
         listed[annotation_format] = sorted(
@@ -636,6 +636,11 @@ def test_the_files_of_each_format_are_where_the_import_looks_for_them(stack, tmp
     images = [f"images/img{number}.jpg" for number in range(6)]
     assert listed["coco"] == ["annotations.json", *images, "manifest.json"]
     assert listed["cvat"] == ["annotations.xml", *images, "manifest.json"]
+    assert listed["labelme"] == [
+        *(f"annotations/img{number}.json" for number in range(6)),
+        *images,
+        "manifest.json",
+    ]
     assert listed["voc"] == [
         *(f"annotations/img{number}.xml" for number in range(6)),
         *images,

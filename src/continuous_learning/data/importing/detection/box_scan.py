@@ -1,7 +1,8 @@
 """What a reader of boxes found: the images an annotation file lists, the boxes of each and what was left out.
 
-Four formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``), CVAT XML
-for images (``box_cvat.py``) and Pascal VOC (``box_voc.py``: one XML per image). All turn their source into a
+Five formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``), CVAT XML
+for images (``box_cvat.py``), Pascal VOC (``box_voc.py``: one XML per image) and LabelMe (``box_labelme.py``:
+one JSON per image). All turn their source into a
 ``BoxScan``: for each image of the dataset that was found, the boxes with the *name* of their class and
 ``bbox`` already relative to the image (``[x, y, width, height]``, 0 to 1), as in the label store. The rest of
 the import is shared (``box_import.py``).
@@ -36,7 +37,8 @@ COCO = "coco"
 YOLO = "yolo"
 CVAT = "cvat"
 VOC = "voc"
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC)
+LABELME = "labelme"
+FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
 SHAPE = "box_shape"
 CROWD = "box_crowd"
 INVALID = "box_invalid"
@@ -80,7 +82,7 @@ class BoxScan:
     """An annotation source read: the images found, their boxes and what was left out.
 
     Attributes:
-        format: ``coco``, ``yolo``, ``cvat`` or ``voc``.
+        format: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``.
         images: the images listed by the file that exist, in a stable order.
         names: the class names the source declares (may include a class with no box).
         missing: the images the file lists whose file was not found (or is not an image), by name.
