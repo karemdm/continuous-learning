@@ -235,7 +235,8 @@ def component_specs(
     Returns:
         ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
         ``dino`` for the backbone, ``detector`` for a detector) with the model, input size, preprocessing and
-        the cached weights file (a detector also gets ``config``, its architecture, and its own input size);
+        the cached weights file (a detector also gets ``config``, its architecture, and its own input size; a
+        backbone whose component names a ``config``, SegFormer, gets it too);
         empty for a family without components.
 
     Raises:
@@ -264,11 +265,13 @@ def component_specs(
             "interpolation": preprocessing["interpolation"],
             "weights": None if weights is None else str(weights),
         }
+        config = component.variant_config(variant)
         if component.kind == DETECTOR:
-            config = component.variant_config(variant)
             spec["size"] = int(config.pop("resolution", preprocessing["size"]))
             spec["config"] = config
             specs[DETECTOR_ROLE] = spec
         else:
+            if config:  # a backbone built from its architecture (SegFormer)
+                spec["config"] = config
             specs[SAM_ROLE if segmenter else DINO_ROLE] = spec
     return specs

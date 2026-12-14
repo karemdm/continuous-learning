@@ -1,0 +1,1 @@
+- Segmentation: new experimental family `sem-finetune-segformer` fine-tunes a SegFormer (B0, B1 or B2, ADE20K weights, `transformers`) on all your masks, the sibling of `sem-finetune-unet` with the same parameters, tiles, warm start and ONNX export; install it with the new extra `segformer`. Its licence is research only.

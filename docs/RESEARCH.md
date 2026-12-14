@@ -174,6 +174,7 @@ this table says what exists now. A rejection is listed only when its reason is w
 | DEIMv2 | Fine-tuned detector, third DETR family, sizes from 0.5 to 3.6 M parameters | Implemented: `det-finetune-deimv2`, Atto to N (experimental) | [detection.md](models/detection.md) |
 | Mask R-CNN | Fine-tuned instance masks | Implemented: `ins-finetune-maskrcnn` (experimental) | [segmentation.md](models/segmentation.md) |
 | U-Net (`segmentation_models_pytorch`, ResNet or EfficientNet encoder) | Fine-tuned regions | Implemented: `sem-finetune-unet` (experimental) | [segmentation.md](models/segmentation.md) |
+| SegFormer (`transformers`, B0 to B2, ADE20K weights) | Fine-tuned regions | Implemented: `sem-finetune-segformer` (experimental, research only) | [segmentation.md](models/segmentation.md) |
 | GF-SAM | Regions from a graph over matched DINOv2 patches prompting SAM 2.1 (own implementation in its style) | Implemented: `sem-matching-gfsam` (experimental) | [segmentation.md](models/segmentation.md) |
 | Matcher | Regions by one-shot patch matching with SAM 2.1 (own implementation in its style; academic-only licence) | Implemented: `sem-matching-matcher` (experimental, research only) | [segmentation.md](models/segmentation.md) |
 | SANSA | Few-shot regions with small adapters on SAM 2 Large | Implemented: `sem-matching-sansa` (experimental) | [segmentation.md](models/segmentation.md) |
