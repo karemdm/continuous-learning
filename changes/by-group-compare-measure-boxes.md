@@ -1,0 +1,1 @@
+- Evaluate By group and Compare now give a version of boxes the same mAP50 and recall as Measure: they read the boxes Measure scored, kept with the version, instead of its suggestions. A version measured before needs Measure again to be split or compared.

@@ -135,7 +135,8 @@ export function drawCompareGroups(answer) {
  */
 export function compareGroupsErrorText(error) {
   const reason = error?.code === "groups_not_available" ? error.params?.reason : null;
-  return reason === "answers_not_kept" ? t("ui.models.compare.groups.unavailable_answers") : groupsErrorText(error);
+  const own = { answers_not_kept: "ui.models.compare.groups.unavailable_answers", measure_not_kept: "ui.models.compare.groups.unavailable_measure" }[reason];
+  return own ? t(own) : groupsErrorText(error);
 }
 
 /**

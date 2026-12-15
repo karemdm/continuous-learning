@@ -4,9 +4,11 @@
 it queues the light job ``ml_compare`` and waits for it up to ``BUDGET_SECONDS``: a short comparison is
 answered at once (200), a longer one answers 202 with the job, which the client follows and then asks again.
 
-The key changes when the label file of an image of the evaluation, the answers or the card of either version,
-the near-duplicate groups or the method change, so a stale result is never given. The cache is the only thing
-the comparison writes: it never touches the current version, and deleting the folder loses nothing.
+Each side reads the boxes its measure scored (``measured_boxes.py``), so its mAP50 and recall are the ones of
+Measure. The key changes when the label file of an image of the evaluation, the boxes its measure scored or
+the card of either version, the near-duplicate groups or the method change, so a stale result is never
+given. The cache is the only thing the comparison writes: it never touches the current version, and deleting
+the folder loses nothing.
 """
 
 import hashlib
@@ -26,11 +28,11 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.groups import GROUPS_FILE, kept_apart
 from continuous_learning.ml.detection.box_matching import ImageBoxes, reference_from
 from continuous_learning.ml.detection.finetune_data import open_entries
+from continuous_learning.ml.detection.measured_boxes import MEASURED_FILE, read_measured_boxes
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
 from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_card, version_dir
-from continuous_learning.ml.versions.versions import ANSWERS_FILE, read_answers
 from continuous_learning.projects.evaluate_options import read_leave_out_difficult
 
 COMPARE_JOB = "ml_compare"
@@ -96,7 +98,7 @@ def compare_key(
     parts.append(stamp_of(project_dir / GROUPS_FILE))
     parts.append(read_leave_out_difficult(project_dir, annotation_type))
     for number in (a, b):
-        parts.extend(stamp_of(version_dir(project_dir, number) / name) for name in (CARD_FILE, ANSWERS_FILE))
+        parts.extend(stamp_of(version_dir(project_dir, number) / name) for name in (CARD_FILE, MEASURED_FILE))
     return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
@@ -186,14 +188,15 @@ def box_sides(project_dir: Path, annotation_type: str, a: int, b: int) -> tuple[
 
     Raises:
         ModelNotFound: if a version does not exist.
-        ModelsNotComparable: ``answers_not_kept`` if a version kept no answers.
+        ModelsNotComparable: ``measure_not_kept`` if a version was measured before it kept the boxes it
+            scored.
     """
     card_a = version_card(project_dir, annotation_type, a)
     card_b = version_card(project_dir, annotation_type, b)
-    answers_a, answers_b = read_answers(project_dir, a), read_answers(project_dir, b)
-    if answers_a is None or answers_b is None:
-        raise ModelsNotComparable(a, b, "answers_not_kept")
-    return BoxSide(card_a, answers_a), BoxSide(card_b, answers_b)
+    scored_a, scored_b = read_measured_boxes(project_dir, a), read_measured_boxes(project_dir, b)
+    if scored_a is None or scored_b is None:
+        raise ModelsNotComparable(a, b, "measure_not_kept")
+    return BoxSide(card_a, scored_a), BoxSide(card_b, scored_b)
 
 
 def run_compare(

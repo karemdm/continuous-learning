@@ -114,7 +114,8 @@ the consent is a person's) and for a minute after a training on its own ended; a
    Evaluation), from the boxes after NMS and before the score threshold; recall and precision at the threshold.
    A reference image the worker could not read is counted in `without_answer`.
 6. **Version** `models/m<N>/`: the artefact (`weights/`), `answers.json` (the boxes of every image it answered,
-   each with its level) and the immutable card: family, variant, parameters, classes, `counts` (`classes`,
+   each with its level), `measure_boxes.json` (the boxes its measure scored, before the score threshold, which By
+   group and Compare read so they give the numbers of Measure; Measure again writes it anew) and the immutable card: family, variant, parameters, classes, `counts` (`classes`,
    `support_images`, `instances`), the support per class and the classes left out, the split, `levels` (the
    calibrated score and how it was found), `suggested` (images and boxes per level), `measure`, `artefact`,
    `timing` (`fit_s`, `predict_ms_per_image`, `device`), the number of `warnings` (unreadable images),
@@ -130,7 +131,7 @@ nobody labelled (the live loop, as in classification). A person may make a versi
 .../models/{n}/current`, one current version per functionality), which writes its answers; from then on a newer
 version writes nothing until it is made current.
 `POST .../predict` runs the current version again on the images nobody labelled (new images included). Versions
-keep their `answers.json`, so two versions can be compared on the same reference images.
+keep their `measure_boxes.json`, so two versions can be compared on the same reference images.
 
 **Check.** A Learn also predicts on the images marked as having no object: complete with no box, or with a class
 marked absent and no box (never on a complete image with boxes). When a box kept after the score threshold of the

@@ -3,12 +3,14 @@
 import time
 from dataclasses import replace
 
+import pytest
+
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn import normal_class
 from continuous_learning.ml.measure import compare_boxes_cache
-from continuous_learning.ml.versions.models import reserve_number, write_card
+from continuous_learning.ml.versions.models import reserve_number, version_card, write_card
 from continuous_learning.projects.project_models import ANOMALY
 
 WAIT = 60
@@ -192,6 +194,10 @@ def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache
     )
     assert result["a"]["model"] == 1 and result["b"]["model"] == 2 and result["n"]["images"] > 0
     assert {"groups", "subset", "recall", "discordant", "only_in"} <= set(result)
+    measure = version_card(client.app.state.projects.path_of(pid), "detection", 1)["measure"]
+    assert result["a"]["recall"] == pytest.approx(measure["recall"]["value"], abs=1e-3)  # as Measure
+    if result["verdict"] != "not_enough_data":
+        assert result["a"]["map50"] == pytest.approx(measure["map50"]["value"], abs=1e-3)
     again = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
     assert again.json() == result  # from the cache, no new job
     jobs = [job for job in client.get("/api/jobs").json()["jobs"] if job["kind"] == "ml_compare"]

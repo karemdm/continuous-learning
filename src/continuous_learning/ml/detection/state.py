@@ -229,6 +229,7 @@ class DetectRun(TrainRun[DetectChoice, BoxSupport]):
         nms: the boxes to suggest, after NMS.
         to_recheck: the boxes of the images to check, after NMS.
         rechecked: the answers for the images to check.
+        scored: the boxes the measure scored, image by image (``measured_boxes.py``).
         levels: how many boxes are in each level.
         target: the weights folder of the version.
     """
@@ -241,5 +242,6 @@ class DetectRun(TrainRun[DetectChoice, BoxSupport]):
     nms: dict[str, list[PredictedBox]] = field(init=False)
     to_recheck: dict[str, list[PredictedBox]] = field(init=False)
     rechecked: dict[str, JsonObject] = field(init=False)
+    scored: dict[str, JsonObject] = field(init=False)
     levels: dict[str, int] = field(init=False)
     target: Path = field(init=False)

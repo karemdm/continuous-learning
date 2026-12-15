@@ -1,5 +1,6 @@
 import inspect
 
+from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
 from continuous_learning.ml.measure import compare, compare_boxes, compare_boxes_cache
 from continuous_learning.ml.measure.compare_boxes_cache import (
     compare_key,
@@ -8,7 +9,6 @@ from continuous_learning.ml.measure.compare_boxes_cache import (
     write_cached,
 )
 from continuous_learning.ml.versions.models import reserve_number, write_card
-from continuous_learning.ml.versions.versions import write_answers
 from continuous_learning.projects.evaluate_options import write_leave_out_difficult
 
 
@@ -16,7 +16,7 @@ def two_versions(project):
     for _ in range(2):
         number = reserve_number(project)
         write_card(project, number, {"type": "detection", "classes": ["cat"]})
-        write_answers(project, number, {"i1": {"boxes": []}})
+        write_measured_boxes(project, number, {"i1": {"boxes": []}})
 
 
 def test_a_kept_comparison_is_given_back_only_while_its_key_holds(tmp_path):
@@ -34,7 +34,7 @@ def test_a_kept_comparison_is_given_back_only_while_its_key_holds(tmp_path):
     assert compare_key(tmp_path, "detection", 1, 2, stamps) != key  # the Evaluate option changed
     write_leave_out_difficult(tmp_path, "detection", False)
     assert compare_key(tmp_path, "detection", 1, 2, stamps) == key
-    write_answers(tmp_path, 2, {"i1": {"boxes": []}, "i2": {"boxes": []}})
+    write_measured_boxes(tmp_path, 2, {"i1": {"boxes": []}, "i2": {"boxes": []}})  # measured again
     assert read_cached(tmp_path, 1, 2, compare_key(tmp_path, "detection", 1, 2, stamps)) is None
 
 

@@ -4,6 +4,7 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
 
@@ -40,12 +41,16 @@ def classification_project(client, tmp_path, colour_image):
     return pid, truth
 
 
-def version(client, pid, answers, annotation_type="classification", card=None):
+def version(client, pid, answers, annotation_type="classification", card=None, scored=None):
     project_dir = client.app.state.projects.path_of(pid)
     number = reserve_number(project_dir)
     write_card(project_dir, number, {"type": annotation_type, **(card or {})})
     if answers is not None:
         write_answers(project_dir, number, answers)
+    if annotation_type == "detection" and answers is not None:
+        write_measured_boxes(
+            project_dir, number, answers if scored is None else scored
+        )  # what Measure scored
     return number
 
 
@@ -119,6 +124,28 @@ def test_boxes_are_measured_by_object_size_with_the_cut_offs_written(client, tmp
     assert large_row["map50"]["value"] == 1.0
     by_tag = client.get(f"/api/projects/{pid}{BOXES}/models/{number}/groups", params={"by": "tag"}).json()
     assert [(row["group"], row["n"]) for row in by_tag["groups"]] == [(None, 24)]  # no image has a tag
+
+
+def test_boxes_are_split_from_the_boxes_measure_scored_not_from_the_suggestions(client, tmp_path, make_image):
+    state = client.app.state
+    pid = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    scratch = state.classes.add(pid, "Scratch", annotation_type="detection").id
+    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(12)]
+    state.images.ingest(
+        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
+    )
+    box = [0.4, 0.4, 0.5, 0.5]
+    for image_id in state.images.load(pid):
+        state.labels.import_box_reference(pid, image_id, [BoxInput(None, scratch, box)], True, "measure_all")
+    ids = state.images.load(pid)
+    below = {image_id: {"boxes": [{"class": scratch, "bbox": box, "score": 0.02}]} for image_id in ids}
+    card = {"classes": [scratch]}
+    number = version(client, pid, {image_id: {"boxes": []} for image_id in ids}, "detection", card, below)
+    result = client.get(f"/api/projects/{pid}{BOXES}/models/{number}/groups", params={"by": "batch"}).json()
+    assert [(row["n"], row["map50"]["value"]) for row in result["groups"]] == [(12, 1.0)]  # as Measure
+    older = version(client, pid, None, "detection", card)
+    refused = client.get(f"/api/projects/{pid}{BOXES}/models/{older}/groups", params={"by": "batch"})
+    assert refused.status_code == 409 and refused.json()["params"]["reason"] == "measure_not_kept"
 
 
 def test_a_version_of_regions_has_no_groups_yet(client):

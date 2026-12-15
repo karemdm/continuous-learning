@@ -279,6 +279,11 @@ next to its card leaves out nothing for its side.
 
 **Boxes** (`ml/measure/compare_boxes.py`). The same verdict on **mAP50** (IoU 0.5 only):
 
+- Each version is read from the boxes its measure scored (`measure_boxes.json`, before the score threshold), never
+  from its answers, which keep only the boxes from the threshold on: its mAP50 and recall are the ones of Measure. A
+  version measured before these boxes were kept cannot be compared until it is measured again (`models_not_comparable`,
+  reason `measure_not_kept`).
+
 - The common images are capped to the frozen, stratified subset of the measure (at most 300, picked by a hash of the
   id); the result says on how many of the common images it was computed (`subset`).
 - Only the classes known to both versions count; a class one version never had is listed apart (`only_in`, "New in
@@ -295,7 +300,7 @@ next to its card leaves out nothing for its side.
 - The range covers the choice of the reference images, not the variation of training or the choice of the
   threshold. No clear difference is not the same.
 - The result is kept in `models/compare/<a>-<b>.json` (disposable) under a key of the labels of the evaluation, the
-  answers and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
+  scored boxes and cards of both versions and the groups; without it, the light job `ml_compare` computes it and the route
   answers 202 with the job when it does not end within 2 s.
 
 **Segmentation** (`ml/measure/compare_segment.py`). The same paired group bootstrap, chosen by the output of the two

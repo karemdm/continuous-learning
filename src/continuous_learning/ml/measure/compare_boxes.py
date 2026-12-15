@@ -5,6 +5,8 @@ It is the detection counterpart of ``ml/measure/compare.py`` and follows the sam
 - **Common images**: the reference images still in the evaluation that **both** versions answered, capped to
   the frozen, stratified subset of Measure (``evaluation_subset``, at most ``SUBSET_CAP`` images, picked by a
   hash of the id so the order never matters). ``subset`` says how many common images there were.
+- **The boxes of Measure**: each version is read from the boxes its measure scored, before the score
+  threshold (``measured_boxes.py``), never from its answers, so its mAP50 and recall are the ones of Measure.
 - **Classes known to both** versions only: a class one version never had is listed apart (``only_in``), never
   counted as an AP of 0 for the other. A class a version knows but never predicts is a valid 0.
 - **Verdict**: a **paired** group bootstrap of mAP50 (IoU 0.5 only) of B minus A: the near-duplicate groups
@@ -101,7 +103,8 @@ class BoxSide:
 
     Attributes:
         card: the card of the version.
-        answers: image id to its answer (``{"boxes": [{class, bbox, score}, ...]}``).
+        answers: image id to the boxes its measure scored (``{"boxes": [{class, bbox, score}, ...]}``,
+            ``measured_boxes.py``).
     """
 
     card: JsonObject
