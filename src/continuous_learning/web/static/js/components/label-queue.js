@@ -40,12 +40,14 @@ const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layer
  * @param {Function} options.onChange - called with `{total, loaded, loading, failed, orderReady}` when the list
  *   changes (`orderReady`: the `order.ready` of the list in the most useful order, else null).
  * @param {Object<string, string|string[]>} [options.scope] - extra query parameters for the images list (default none).
+ * @param {Function} [options.canLeave] - asked before the person moves to another image; false keeps the image on screen.
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
  */
-export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {} }) {
+export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true }) {
   const s = createState(projectId, signal, classes, onSelect, onChange, scope);
+  s.canLeave = canLeave;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadMore(s), { root: s.list, rootMargin: "400px" });
   observer.observe(s.sentinel);
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
@@ -356,7 +358,7 @@ function select(s, index) {
  */
 async function move(s, step) {
   const target = s.current + step;
-  if (target < 0) {
+  if (target < 0 || !s.canLeave()) {
     return false;
   }
   if (target >= s.items.length && !(await loadMore(s))) {
@@ -377,6 +379,9 @@ async function move(s, step) {
  */
 async function goTo(s, index) {
   const target = Math.max(0, Math.min(index, s.total - 1));
+  if (target !== s.current && !s.canLeave()) {
+    return false;
+  }
   let more = true;
   while (target >= s.items.length && more) {
     more = await loadMore(s);
@@ -409,7 +414,7 @@ function focusCurrent(s) {
  */
 function onListClick(s, event) {
   const box = event.target.closest(".queue-item");
-  if (box && !s.swapping) {
+  if (box && !s.swapping && (Number(box.dataset.index) === s.current || s.canLeave())) {
     select(s, Number(box.dataset.index));
   }
 }
@@ -423,7 +428,9 @@ function onListKey(s, event) {
   const box = event.target.closest(".queue-item");
   if (box && (event.key === "Enter" || event.key === " ")) {
     event.preventDefault();
-    select(s, Number(box.dataset.index));
+    if (Number(box.dataset.index) === s.current || s.canLeave()) {
+      select(s, Number(box.dataset.index));
+    }
   }
 }
 

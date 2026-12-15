@@ -48,7 +48,7 @@ import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, levelsChanged, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
-import { chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
+import { canLeave, chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
 import { paintStrip } from "./box-strip.js";
@@ -249,7 +249,7 @@ export function buildRail(s) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildPanels(s) {
-  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s) });
+  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s) });
   s.q("#label-queue").append(s.queue.element);
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   s.flag = labelFlagSection(s, s.q("#label-flag-badge"));
