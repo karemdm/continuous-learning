@@ -156,6 +156,9 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.soon.",
         "ui.help.screen.",  # ui.help.screen.<screen>.what|do and ui.help.loop.<step> (shell/help-dialog.js)
         "ui.help.loop.",
+        "ui.help.terms.",  # ui.help.terms.<term> (shell/help-dialog.js)
+        "ui.models.licence.name.",  # ui.models.licence.name.<id of a licence> (shell/families.js)
+        "ui.models.picker.way_",  # ui.models.picker.way_<way>_help (model-picker.js)
         "ui.boxes.done.",
         "ui.boxes.complete.pending.",  # ui.boxes.complete.pending.<shown or hidden>
         "ui.boxes.source.",

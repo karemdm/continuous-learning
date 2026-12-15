@@ -14,7 +14,7 @@
 import { api, codeText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { localized } from "../shell/families.js";
+import { licenceName, localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
@@ -53,7 +53,7 @@ function askInstall(family, makeEnv = false) {
           "ul",
           { class: "learn-consent-facts" },
           makeEnv ? el("li", { text: t("ui.models.install.env") }) : null,
-          el("li", { text: t("ui.models.install.licence", { licence: family.licence?.code ?? "" }) }),
+          el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) }),
           el("li", { text: t("ui.models.install.job") }),
         ),
         el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: family.missing.join(", "), extra: family.extra }) })),

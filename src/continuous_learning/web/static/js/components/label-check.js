@@ -203,7 +203,7 @@ export function paintCheck(s) {
   const on = isChecking(s);
   const waiting = c.counts?.not_checked ?? 0;
   c.openText.textContent = waiting > 0 ? t("ui.check.open_count", { number: formatNumber(waiting) }) : t("ui.check.open");
-  c.button.title = c.screen.help(s);
+  c.button.title = waiting > 0 ? `${c.screen.help(s)} ${t("ui.check.open_count_help", { number: formatNumber(waiting) })}` : c.screen.help(s);
   c.button.setAttribute("aria-pressed", String(on));
   c.element.hidden = !on;
   if (!on) {

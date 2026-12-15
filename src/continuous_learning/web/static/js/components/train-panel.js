@@ -12,7 +12,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, deviceOptions, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, deviceOptions, licenceName, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
 import { formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -400,7 +400,7 @@ function paint(s) {
   if (!s.usable) {
     s.problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
   }
-  s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: family.licence?.weights ?? "", code: family.licence?.code ?? "" }) : "";
+  s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: licenceName(family.licence?.weights), code: licenceName(family.licence?.code) }) : "";
   const blocked = !s.usable || family === null || s.queued || s.feed.runs().some((item) => item.state === "running");
   memoryHost.hidden = fine(s);
   // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page

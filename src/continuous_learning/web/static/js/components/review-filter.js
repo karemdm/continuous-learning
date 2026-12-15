@@ -450,7 +450,7 @@ function showButton(s, failed, showing) {
       class: "btn btn-secondary btn-sm review-show",
       disabled: showing,
       "aria-keyshortcuts": "Shift+N",
-      title: failed ? null : t("ui.review.newer.key"),
+      title: failed ? null : t("ui.review.newer.key_help", { key: t("ui.review.newer.key") }),
       onclick: () => show(s),
     },
     showing ? el("span", { class: "review-show-spin", "aria-hidden": "true" }, icon("spinner")) : null,

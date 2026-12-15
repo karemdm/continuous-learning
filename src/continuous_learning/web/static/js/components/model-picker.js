@@ -404,7 +404,7 @@ function wayFilter(s, members) {
     return null;
   }
   const counts = { all: members.length, memory: members.length - fine, finetune: fine };
-  return el("div", { class: "segmented way-filter", role: "group", "aria-label": t("ui.models.picker.way") }, ...WAYS.map((item) => el("button", { type: "button", "aria-pressed": String(s.way === item), text: t(`ui.models.picker.way_${item}`, { n: counts[item] }), onclick: () => chooseWay(s, item) })));
+  return el("div", { class: "segmented way-filter", role: "group", "aria-label": t("ui.models.picker.way") }, ...WAYS.map((item) => el("button", { type: "button", "aria-pressed": String(s.way === item), title: t(`ui.models.picker.way_${item}_help`), text: t(`ui.models.picker.way_${item}`, { n: counts[item] }), onclick: () => chooseWay(s, item) })));
 }
 
 /**
