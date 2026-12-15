@@ -18,9 +18,8 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
 )
 from continuous_learning.ml.catalog.install import can_install, submit_install
-from continuous_learning.ml.catalog.self_check import DEFAULT_FAMILY, submit_self_check
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
-from continuous_learning.ml.envs.devices import AUTO, DEVICE_KINDS, DeviceProbe, best_device, short_name
+from continuous_learning.ml.envs.devices import DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs.envs import removable_extras
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.deps import (
@@ -137,14 +136,6 @@ class InstallExtraIn(BaseModel):
 
     extra: str
     consent: bool = False
-
-
-class SelfCheckIn(BaseModel):
-    """Body of ``POST /api/projects/{id}/ml/self-check``; everything has a default."""
-
-    family: str = DEFAULT_FAMILY
-    device: str = AUTO
-    params: dict[str, Any] = Field(default_factory=dict)
 
 
 def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
@@ -358,35 +349,6 @@ def list_families(
         damaged=[DamagedFamilyOut(**vars(item)) for item in families.damaged],
         test_families=request.app.state.settings.test_families,
     )
-
-
-@router.post("/projects/{project_id}/ml/self-check", status_code=ACCEPTED)
-def self_check(
-    project_id: str,
-    body: SelfCheckIn,
-    scheduler: SchedulerDep,
-    families: FamiliesDep,
-    devices: DevicesDep,
-    projects: ProjectsDep,
-) -> JobOut:
-    """Queue a self check of a family: a worker runs its ``self_check`` on the device's lane.
-
-    Args:
-        project_id: the project the job is shown with.
-        body: the family, the device (``auto`` by default) and parameter values.
-        scheduler: the job queue.
-        families: the catalogue.
-        devices: the device probe.
-        projects: the projects.
-
-    Returns:
-        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found`` or ``family_not_found``,
-        409 ``device_unavailable``, ``family_not_installed``, ``family_device_not_supported`` or
-        ``family_licence_gate``, 422 ``family_params_invalid``, 503 ``ml_python_unavailable``.
-    """
-    projects.get(project_id)
-    job = submit_self_check(scheduler, families, devices, project_id, body.family, body.device, body.params)
-    return job_out(job)
 
 
 @router.post("/ml/install-extra", status_code=ACCEPTED)

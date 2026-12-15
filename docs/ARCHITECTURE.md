@@ -534,7 +534,10 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   pixel values (palette index, grey level, or `r<<16 | g<<8 | b` in colour) with the number of images that
   have each; `POST` the same path with the class of each value (`values: [{value, class_id}]`, the other
   values are background) and the choice of an import (`purpose`, `per_class`, `seed`, `conflicts`) queues an
-  `import_images` job (`params.source: masks`). Each connected part of a value (pixels joined by a side) is
+  `import_images` job (`params.source: masks`). The Data page asks this after an upload or a folder import
+  that kept masks (`components/data/data-masks.js`): each value with its colour and image count, its class (the
+  background, an existing class of the segmentation type or a new one, created first; 0 starts as background)
+  and what the labels are for. Each connected part of a value (pixels joined by a side) is
   one object of its class. Every image
   with a mask file is complete, so one without a mapped value is No object. The images drawn to teach
   (`reference_split`, stratified by the class with the most pixels) get examples, the others a reference;
@@ -1225,7 +1228,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
 State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py` (kinds in `data/importing/jobs.py`
-and `ml/catalog/self_check.py`): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
+and the modules of each job): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
 `light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
 job on a device lane records that lane as its `device` (`null` for a light job). A job is a function that gets a `JobContext` (`progress(done, total)` and
 `cancelled()`) and returns a JSON result; an `AppError` inside it makes the job `failed` with the error `code`
@@ -1263,7 +1266,7 @@ one. So the job keeps its id, and with it its run folder `runs/<job id>`, its ru
 had reserved (4.1). Every other job that was `queued` or `running` becomes `failed` with `interrupted`: an import,
 an export (`ml_export_model`), an install or change of the ML environment, `ml_apply_model`, the acceptance of
 *Likely* suggestions, a learning by examples (`learn_and_suggest` of the other types, queued together with its
-`ml_embed`), `ml_compare` and `ml_self_check`, because they change the person's data or are quick to ask again.
+`ml_embed`) and `ml_compare`, because they change the person's data or are quick to ask again.
 When the function cannot queue the job again (an `AppError`: its version or its examples are gone) the job fails
 with that code.
 
@@ -1306,10 +1309,6 @@ check ends `done`. For an import the check runs before each file, the index is w
 the project stays consistent. A worker subprocess is asked through the file `cancel` in its run folder and
 checks it between steps; a worker still alive 5 s later is stopped with its whole process tree (`psutil`); worst
 loss is the segment in progress.
-
-`ml_self_check` (`POST /api/projects/{id}/ml/self-check`) runs a family's `self_check` operation in a worker on
-the lane of the resolved device: the device probe, the family catalogue, the lane, the subprocess and its
-protocol, end to end, without project data. With the fake family it works before PyTorch is installed.
 
 Importing images: the route validates (project, folder), spools uploaded files to `<workspace>/tmp/upload-*`
 (the request body ends with the answer), queues an `import_images` job and answers **202** with it; the job
@@ -1419,7 +1418,6 @@ until `bench` shows that embedding 1 to 5 new images is frequent; it would be sh
 | Caches | `GET /cache`, `POST /cache/embeddings/clear` `{project?}`, `POST /cache/weights/clear` | the size of the embeddings cache (per project: vectors and estimated bytes) and of every weights file (`used` when a version card of any project names its component and variant); the two `clear` routes delete only what can be rebuilt (the vectors of one project or of all; the weights no version uses) and answer the `bytes` freed, measured on disk; 409 `cache_busy` while a job is queued or running; labels, images, versions and projects are never touched (`ml/core/cleanup.py`) |
 | Storage | `GET /storage`, `POST /storage/{kind}/clear`, `GET/PUT /storage/settings` | `GET/PUT /storage/settings` read and set `clear_weights_after_learning` (off by default, `<workspace>/settings.json`): when a learning job (a memory learning, a training or an anomaly learning) ends well and the queue is idle, the weights no version needs are cleared (`ml/core/auto_clear.py`; `Scheduler.finished.add`). A fine-tuned classification version does not count as using its pretrained file (`cleanup.keeps_own_weights`); memory, matching, anomaly and fine-tuned detection or segmentation versions still do. `GET` says which caches hold something and where their folders are, with no size: `busy`, `weights` (`used`, `unused`: files) and `caches` (`pip`, `hub`, `embeddings`, `thumbs`: whether each has content); `kind` is one of `weights` (the weights no version uses), `pip` (`<home>/cache/pip`), `hub` (`<home>/cache/hf` and `<home>/cache/torch`), `embeddings` and `thumbs`, any other value is 422; the answer is `{kind}`; 409 `cache_busy` while a job is queued or running and 409 `cache_not_clearable` when a cache folder is a link or lies outside the home (`ml/core/caches.py`) |
 | Groups | `GET /projects/{id}/ml/groups` | `computed`, the summary (`groups`, `largest`, `singletons`, `in_groups`, `threshold`, `extractor_fp`) and `by_image` (the group id of each image) |
-| ML self check | `POST /projects/{id}/ml/self-check` `{family?, device?, params?}` | queues `ml_self_check` (default family `fake-memory`, device `auto`) and answers **202** with the job; 404 `family_not_found`, 409 `device_unavailable`, `family_not_installed`, `family_device_not_supported`, `family_licence_gate`, 422 `family_params_invalid`, 503 `ml_python_unavailable` |
 | Jobs | `GET /jobs?project=`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | newest first; a job has `device` (the device lane of a heavy job, null for a light one); the UI polls every 500 ms while a job runs and every 2 s after a network failure (`shell/poll.js`); cancel gives 404 `job_not_found` or 409 `job_finished`; `GET /jobs/events?since=` does not exist and may come later |
 | Tasks | `GET/POST /projects/{id}/tasks`, `GET/PATCH/DELETE /projects/{id}/tasks/{tid}`, `GET .../tasks/{tid}/jobs` | a task is `{id, name, created, job_size, open, incomplete, images, jobs, labeled}`, `labeled` in the annotation `?type=` (default `classification`, from the label index); `GET .../tasks` closes the open tasks that got no batch for 30 minutes and makes `Task 1` of an old project; POST is an upload that names the task (multipart `files`, `name`, `job_size`, `open`, `detect_masks`, `paths`) and answers 202 with the import job, whose `result.task` is the new task; PATCH `{name?, open?}` renames or closes (`open: true` on a closed task is 409 `task_closed`); DELETE needs `?confirm=<images>` and answers `{deleted}` (409 `task_not_empty_confirm` with `params.images`, 409 `project_busy`); `DELETE .../tasks/{tid}/jobs/{n}` does the same for the images of one job (409 `job_not_empty_confirm`); `GET .../tasks/{tid}/impact?job=` and `GET /projects/{id}/impact` answer `{images, labels, references, suggestions, busy}` for the confirmation (`busy` is the reason of a `project_busy`, or null, so the dialog refuses before asking); `GET .../jobs` gives `{task, job_size, type, jobs: [{n, first, last, images, labeled}]}`; 404 `task_not_found`, `task_job_not_found`; 422 `job_size_invalid`; 409 `task_name_taken` |
 | Labelled import | `POST /projects/{id}/labeled-import/folder/preview`, `.../folder`, `.../csv/preview`, `.../csv`, for boxes `.../boxes/preview`, `.../boxes`, and for polygons and masks `GET`/`POST /projects/{id}/types/{type}/paired-masks` (the values of the paired masks; their class and `purpose` queue the job, 202, 422 `invalid_request` for a value given twice) | class folders (any level) and CSV, into the annotation `type` of the body (default `classification`) and a new task (`task_name`, `job_size`); the apply takes `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class` (default 10) and `seed`; the preview is a dry run, the apply queues an `import_images` job with `labels` in its result (3.2.1) |

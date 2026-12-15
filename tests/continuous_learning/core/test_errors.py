@@ -6,7 +6,6 @@ from continuous_learning.core import errors, errors_data, errors_labels
 from continuous_learning.core.errors import AppError, message, texts
 from continuous_learning.data.export.plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
-from continuous_learning.ml.catalog.self_check import SELF_CHECK
 from continuous_learning.ml.core.train_run import PREDICT, TRAIN
 from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.learning.learn import LEARN
@@ -100,7 +99,7 @@ def test_a_running_job_is_put_in_words_in_the_busy_message():
 
 
 def test_every_kind_of_job_has_a_text_for_the_reason_a_project_is_busy():
-    kinds = (IMPORT_IMAGES, EXPORT_DATASET, EMBED, TRAIN, PREDICT, LEARN, EXPORT, APPLY, SELF_CHECK)
+    kinds = (IMPORT_IMAGES, EXPORT_DATASET, EMBED, TRAIN, PREDICT, LEARN, EXPORT, APPLY)
     for lang in ("pt", "en"):
         words = texts(lang)
         for kind in kinds:

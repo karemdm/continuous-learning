@@ -441,6 +441,13 @@
 .purpose-number { max-inline-size: 12rem; }
 .purpose-total { margin: 0; font-weight: var(--weight-medium); }
 .purpose-scroll { max-block-size: 14rem; }
+
+/* The classes of the pixel values of the masks kept with the photos */
+.paired-scroll { max-block-size: 16rem; }
+.paired-table th[scope="row"] { display: flex; align-items: center; gap: var(--space-2); }
+.paired-swatch { flex: none; inline-size: 0.9rem; block-size: 0.9rem; border-radius: 2px; border: 1px solid var(--border-strong); }
+.paired-class { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.paired-class .input { flex: 1 1 10rem; min-inline-size: 0; }
 .purpose-table td { font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
   .purpose-table thead { display: none; }
