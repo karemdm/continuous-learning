@@ -7,6 +7,10 @@ from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
 DEFAULT_TYPE = "classification"
+TRAINED_FAMILIES = {  # boxes and shapes learn through a training job (``POST .../train``), with a family
+    "detection": ("det-matching-ntt", "tiny-vits14"),
+    "segmentation": ("ins-matching-ntt", "tiny-vits14"),
+}
 MEASURE_TYPE = "detection"  # a learn round of classification measures itself; this is for boxes and shapes
 
 
@@ -20,10 +24,16 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "learn",
         parents=project_options(),
         help="run a learn round on the labeled images of a project",
-        description="Learn from the examples of a type. It adds a version; it never makes one current.",
+        description=(
+            "Learn from the examples of a type. It adds a version; it never makes one current. "
+            "Boxes (detection) and shapes (segmentation) learn with a family, by default the smallest "
+            "one that matches by example."
+        ),
     )
     learn.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
     learn.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
+    learn.add_argument("--family", default=None, help="family id for detection or segmentation")
+    learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
     learn.add_argument("--download", action="store_true", help="agree to download the weights when needed")
     measure = commands.add_parser(
         "measure",
@@ -45,7 +55,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
 
 def start_learn(transport: Transport, args: argparse.Namespace) -> object:
-    """Queue a learn round and follow the jobs (the embedding, then the learning).
+    """Queue a learn round and follow its jobs (a training for boxes and shapes, else embedding, learning).
 
     Args:
         transport: the connection to the API.
@@ -57,7 +67,13 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
     body: dict[str, object] = {"consent": args.download}
     if args.device:
         body["device"] = args.device
-    job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/learn", body)
+    route = "learn"
+    if args.type in TRAINED_FAMILIES:
+        route = "train"
+        family, variant = TRAINED_FAMILIES[args.type]
+        body["family"] = args.family or family
+        body["variant"] = args.variant or (variant if not args.family else None)
+    job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/{route}", body)
     return job if args.no_wait else wait_for_job(transport, job)
 
 
