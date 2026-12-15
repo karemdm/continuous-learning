@@ -5,7 +5,7 @@
  * @module shell/families
  */
 
-import { currentLanguage } from "./i18n.js";
+import { currentLanguage, hasText, t } from "./i18n.js";
 
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
@@ -230,7 +230,7 @@ export function unavailableReason(family, state) {
     return { key: "needs_extra", params: { extra: family.extra, missing: family.missing.join(", ") } };
   }
   if (family.status === "licence_gate") {
-    return { key: "licence", params: { licence: family.licence?.code ?? "" } };
+    return { key: "licence", params: { licence: licenceName(family.licence?.code) } };
   }
   if (family.licence?.verified === false) {
     return { key: "not_verified", params: {} };
@@ -252,6 +252,16 @@ export function unavailableReason(family, state) {
 }
 
 /**
+ * Write a licence as a person reads it: the id of a manifest such as "dinov3-license" becomes "DINOv3 License" (the
+ * texts `ui.models.licence.name.<id>`); a name that is already readable ("Apache-2.0") stays as it is.
+ * @param {string|null|undefined} text - a licence, or a list of them, as the manifest or the server says it.
+ * @returns {string} the same text with each raw id replaced by its readable name.
+ */
+export function licenceName(text) {
+  return String(text ?? "").replace(/[\w.]+-license\b/g, (id) => (hasText(`ui.models.licence.name.${id}`) ? t(`ui.models.licence.name.${id}`) : id));
+}
+
+/**
  * Give the chips of the licence of a family, as the manifest says it (never made up here).
  * @param {Object} family - a family of the catalogue (`licence.kind`, `code`, `gated`, `research_only`, `verified`).
  * @returns {Array<{key: string, params: Object, tone: string, icon: string|null}>} the text key of each chip
@@ -261,11 +271,11 @@ export function licenceChips(family) {
   const licence = family.licence ?? {};
   const chips = [];
   if (licence.gated) {
-    chips.push({ key: "gated", params: { code: licence.code ?? "" }, tone: "badge-warn", icon: "lock" });
+    chips.push({ key: "gated", params: { code: licenceName(licence.code) }, tone: "badge-warn", icon: "lock" });
   } else if (licence.kind === "permissive") {
-    chips.push({ key: "permissive", params: { code: licence.code ?? "" }, tone: "", icon: null });
+    chips.push({ key: "permissive", params: { code: licenceName(licence.code) }, tone: "", icon: null });
   } else if (licence.code) {
-    chips.push({ key: "other", params: { code: licence.code }, tone: "", icon: null });
+    chips.push({ key: "other", params: { code: licenceName(licence.code) }, tone: "", icon: null });
   }
   if (licence.research_only) {
     chips.push({ key: "research_only", params: {}, tone: "badge-warn", icon: "warning" });
@@ -286,7 +296,7 @@ export function licenceChips(family) {
 export function licenceParts(family) {
   const code = family.licence?.code ?? "";
   const weights = family.licence?.weights ?? null;
-  return { code, weights: weights && weights !== code ? weights : null };
+  return { code: licenceName(code), weights: weights && weights !== code ? licenceName(weights) : null };
 }
 
 /**

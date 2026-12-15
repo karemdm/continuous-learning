@@ -1,0 +1,1 @@
+- Train, Label and Help explain more in plain words: the licence of the DINOv3 weights reads "DINOv3 License" instead of its raw id, the Check labels count and the Shift+N hint have a tooltip, the way filters (Fine-tuning) have one, and Help lists fine-tuning, embedding, Check labels and Shift+N under Terms used in the app (#1578).

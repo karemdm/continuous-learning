@@ -27,7 +27,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent, formatSize } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { learnsKind, variantLabel } from "../shell/families.js";
+import { learnsKind, licenceName, variantLabel } from "../shell/families.js";
 import { similarText } from "../shell/measure.js";
 import { findActiveJob, pollJob } from "../shell/poll.js";
 import { writeSetting } from "../shell/store.js";
@@ -149,7 +149,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
   return new Promise((resolve) => {
     let answered = false;
     const text = (part, values = {}) => t(`ui.${CONSENT_AREA[what]}.consent.${part}`, values);
-    const facts = [el("li", { text: text("licence", { licence: params.licence }) })];
+    const facts = [el("li", { text: text("licence", { licence: licenceName(params.licence) }) })];
     if (params.source) {
       facts.push(el("li", { text: text("source", { source: params.source }) }));
     }

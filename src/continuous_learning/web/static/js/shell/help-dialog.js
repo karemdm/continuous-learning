@@ -12,6 +12,9 @@ import { t } from "./i18n.js";
 import { parseHash, projectHref } from "./routes.js";
 import { showShortcuts } from "./shortcuts-dialog.js";
 
+/** The terms the help explains (`ui.help.terms.<term>`). */
+const TERMS = ["finetune", "embedding", "check", "shift_n"];
+
 /** The steps of the loop, in order, each with the area where it is done (`ui.help.loop.<step>`). */
 const LOOP = [
   ["data", "data"],
@@ -65,6 +68,8 @@ function buildBody(route) {
       ...LOOP.map(([step, area]) => el("li", {}, el("strong", { text: t(`area.${area}`) }), ": ", t(`ui.help.loop.${step}`))),
     ),
     el("p", { class: "muted", text: t("ui.help.loop.again") }),
+    el("h3", { class: "help-heading", text: t("ui.help.terms.title") }),
+    el("ul", { class: "help-terms" }, ...TERMS.map((term) => el("li", { text: t(`ui.help.terms.${term}`) }))),
   );
 }
 
