@@ -8,6 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { formatDecimal, formatNumber } from "../shell/format.js";
 import { LIMITS, ORIGINAL, isOriginal, readTune, writeTune } from "../shell/image-tune.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -18,10 +19,10 @@ const NAMES = ["brightness", "contrast", "gamma"];
  * Format a value for the screen.
  * @param {string} name - the value.
  * @param {number} value - its number.
- * @returns {string} for example "130%" or "1.45".
+ * @returns {string} for example "130%" or "1.45" ("1,45" in Portuguese).
  */
 function show(name, value) {
-  return name === "gamma" ? value.toFixed(2) : `${value}%`;
+  return name === "gamma" ? formatDecimal(value, 2) : `${formatNumber(value)}%`;
 }
 
 /**

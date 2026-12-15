@@ -74,6 +74,15 @@ export function formatPercent(fraction) {
 }
 
 /**
+ * Format the zoom of an image in the language of the interface.
+ * @param {number} zoom - 1 is "fit".
+ * @returns {string} for example "2.5×" in English, "2,5×" in Portuguese.
+ */
+export function formatZoom(zoom) {
+  return `${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(zoom)}×`;
+}
+
+/**
  * Format a time span as a short, rounded phrase of the biggest fitting unit.
  * @param {number} seconds - the span.
  * @returns {string} for example "40 s", "3 min" or "2 h" in the language of the interface.
