@@ -14,7 +14,7 @@
 
 import { codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { folderName, formatDate, formatNumber, sourceFormatName } from "../shell/format.js";
+import { folderName, formatDate, formatList, formatNumber, sourceFormatName } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
@@ -113,7 +113,7 @@ function lineOf(report) {
   if (report.known && labels?.kept > 0) {
     parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
   }
-  return t("ui.data.report.sum.done", { parts: parts.join(", ") });
+  return t("ui.data.report.sum.done", { parts: formatList(parts) });
 }
 
 /**

@@ -4,7 +4,7 @@
  * @module components/data/data-paint
  */
 
-import { formatNumber } from "../../shell/format.js";
+import { formatList, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { labelableImages, progressSentence } from "../../shell/progress.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
@@ -155,7 +155,7 @@ function paintTypeHint(s) {
   const others = (s.project.typeList ?? []).filter((item) => item.id !== s.project.type);
   hint.hidden = others.length === 0;
   if (others.length > 0) {
-    hint.textContent = t("ui.data.type_hint", { type: t(`ui.type.${s.project.type}.chip`), others: others.map((item) => t(`ui.type.${item.id}.chip`)).join(", ") });
+    hint.textContent = t("ui.data.type_hint", { type: t(`ui.type.${s.project.type}.chip`), others: formatList(others.map((item) => t(`ui.type.${item.id}.chip`)), "disjunction") });
   }
 }
 
@@ -207,7 +207,7 @@ function paintNoMatch(s) {
     return;
   }
   if (s.tags.names.length > 0) {  // no image has these tags (with the other filters): the way out is to clear them
-    q("#library-nomatch-text").textContent = t("ui.tags.nomatch", { names: s.tags.names.join(", ") });
+    q("#library-nomatch-text").textContent = t("ui.tags.nomatch", { names: formatList(s.tags.names, s.tags.mode === "all" ? "conjunction" : "disjunction") });
     const clear = q("#library-nomatch-action");
     clear.textContent = t("ui.tags.nomatch_clear");
     clear.onclick = () => clearTags(s);

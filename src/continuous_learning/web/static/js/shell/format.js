@@ -42,6 +42,16 @@ export function formatNumber(value) {
 }
 
 /**
+ * Join names into a list the way the language writes one: "A, B and C" (conjunction) or "A, B or C" (disjunction).
+ * @param {string[]} items - the names, in order.
+ * @param {string} [type="conjunction"] - "conjunction" or "disjunction".
+ * @returns {string} for example "A, B ou C" in pt.
+ */
+export function formatList(items, type = "conjunction") {
+  return new Intl.ListFormat(currentLocale(), { type }).format(items);
+}
+
+/**
  * Format a number with a fixed count of decimals (a measure such as 0.93).
  * @param {number} value - the number.
  * @param {number} [digits=2] - the decimals.

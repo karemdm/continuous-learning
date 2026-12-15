@@ -8,7 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { withQueryKey } from "../shell/routes.js";
 import { flagMarks } from "./boxes/boxes-dialog-parts.js";
@@ -194,10 +194,10 @@ function details(summary, items) {
 export function labelDetails(labels) {
   const nodes = [];
   if (labels.classes_created.length > 0) {
-    nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.created", { count: labels.classes_created.length, names: labels.classes_created.join(", ") }) }));
+    nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.created", { count: labels.classes_created.length, names: formatList(labels.classes_created) }) }));
   }
   if (labels.classes_empty?.length > 0) {
-    nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.empty_classes", { count: labels.classes_empty.length, names: labels.classes_empty.join(", ") }) }));
+    nodes.push(el("p", { class: "report-note", text: t("ui.labeled.report.empty_classes", { count: labels.classes_empty.length, names: formatList(labels.classes_empty) }) }));
   }
   const boxes = Boolean(labels.format);
   if (flagMarks(labels.flags) !== "") {
