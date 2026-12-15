@@ -21,12 +21,12 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.formats.shape_scan import mask_values
 from continuous_learning.data.importing.jobs import submit_import
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
@@ -52,6 +52,8 @@ from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows
+
+
 UNIT = "labels"  # unit of the progress while the images are labelled
 
 
@@ -74,23 +76,6 @@ class MaskPlan:
     per_class: int
     seed: int
     replace_existing: bool
-
-
-def mask_values(path: Path) -> np.ndarray:
-    """Read the pixel values of a mask file.
-
-    Args:
-        path: a PNG or TIFF kept as the mask of an image.
-
-    Returns:
-        ``(height, width)`` integers: the palette index, the grey level or, in colour, ``r<<16 | g<<8 | b``.
-    """
-    with Image.open(path) as image:
-        pixels = np.asarray(image)
-    if pixels.ndim == 3:
-        rgb = pixels[..., :3].astype(np.int64)
-        return (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
-    return pixels.astype(np.int64)
 
 
 def mask_file(images: Images, record: ImageRecord) -> Path | None:

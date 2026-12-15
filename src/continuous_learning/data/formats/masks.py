@@ -1,4 +1,6 @@
-"""Reading a folder of images with their mask PNG files: a class per pixel value.
+"""The mask PNG format: a folder of images with their mask files, a class per pixel value, read and written.
+
+**Reading** (``scan_mask_folder``).
 
 The masks are paired with the images as an import of images pairs them (``data.masks``: the same name with
 another extension, a ``_mask`` or ``_gt`` ending, or a parallel ``masks`` folder; then checked by content and
@@ -23,25 +25,41 @@ Two more layouts are read (the ones the export writes, ``data.shape_formats``):
   to the image in ``images/`` (the folders of ``data.masks``) is the region of that class: the union of its
   pixels other than 0. An image can have one file per class; the folder name (or the ending) names the
   class.
+
+**Writing** (``class_png``, ``instance_png``, ``instances_text``, ``binary_pngs`` and ``classes_text``): the
+layout and the rules of an export are told in ``shapes.py``.
 """
 
+import io
 import json
 import os
-from pathlib import Path
+from collections.abc import Sequence
+from pathlib import Path, PurePosixPath
 
 import numpy as np
+from PIL import Image
 
-from continuous_learning.data.importing.detection.box_scan import image_size
-from continuous_learning.data.importing.detection.box_yolo import read_names
-from continuous_learning.data.importing.segmentation.mask_import import mask_values
-from continuous_learning.data.importing.segmentation.shape_scan import (
+from continuous_learning.core.errors_labels import ShapeInvalid
+from continuous_learning.data.formats.box_scan import image_size
+from continuous_learning.data.formats.shape_scan import (
     MASKS,
     SHAPE_INVALID,
     VALUES,
     ImageShapes,
     RawShape,
     ShapeScan,
+    mask_values,
 )
+from continuous_learning.data.formats.shapes import (
+    BACKGROUND,
+    BYTE_MAX,
+    MASKS_FOLDER,
+    ON,
+    WORD_MAX,
+    ShapeImage,
+    shape_mask,
+)
+from continuous_learning.data.formats.yolo import read_names
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.data.media.masks import (
     IMAGE_FOLDERS,
@@ -52,11 +70,21 @@ from continuous_learning.data.media.masks import (
     confirm_pairs,
     find_pairs,
 )
+from continuous_learning.labeling.shapes.shapes import class_map
+from continuous_learning.projects.project_models import ProjectClass
 
 SMOOTHED = 255  # the value a smoothed 0/255 mask is read as
+
+
 SMOOTHED_SPLIT = 128  # its pixels from this value on are the region
+
+
 INSTANCES_FILE = "instances.json"
+
+
 INSTANCES_MAX = 5_000_000  # bytes of ``instances.json`` that are read
+
+
 SUFFIX_NOT_CLASS = frozenset({"mask", "gt"})  # endings of a mask of the image itself, not of a class
 
 
@@ -327,3 +355,129 @@ def scan_mask_folder(root: Path) -> ShapeScan:
             entry.shapes.extend(value_shapes(mask, list(counts), names, smoothed))
     items = [entry for entry, _, _ in found]
     return ShapeScan(MASKS, items, names, [], unlisted, names_file, orphans=len(pairs.ambiguous))
+
+
+def classes_text(classes: Sequence[ProjectClass]) -> str:
+    """Build ``classes.txt`` of a mask export: the background first, so line ``n`` names the value ``n``.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        ``background`` and then one name per line.
+    """
+    return "".join(f"{name}\n" for name in (BACKGROUND, *(item.name for item in classes)))
+
+
+def _png(values: np.ndarray) -> bytes:
+    """Write integers as a grey PNG, 8 bits when they fit and 16 otherwise.
+
+    Args:
+        values: ``(height, width)`` non-negative integers.
+
+    Returns:
+        The bytes of the file.
+    """
+    wide = int(values.max(initial=0)) > BYTE_MAX
+    buffer = io.BytesIO()
+    Image.fromarray(values.astype(np.uint16 if wide else np.uint8)).save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def mask_stem(image: ShapeImage) -> str:
+    """Give the stem the files of an image are named after.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The stem of its file name.
+    """
+    return PurePosixPath(image.name).stem
+
+
+def class_png(image: ShapeImage) -> tuple[PurePosixPath, bytes] | None:
+    """Build the PNG of a type of regions: the class of each pixel.
+
+    Args:
+        image: the image.
+
+    Returns:
+        ``masks/<stem>.png`` and its bytes (value 0 is the background, ``n`` the class at position ``n - 1``),
+        or None for an image nobody labelled.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    if not (image.shapes or image.labeled):
+        return None
+    layers = [(item.class_number + 1, shape_mask(item, image.width, image.height)) for item in image.shapes]
+    painted = class_map(layers, image.width, image.height)
+    return PurePosixPath(MASKS_FOLDER, f"{mask_stem(image)}.png"), _png(painted)
+
+
+def instance_png(image: ShapeImage) -> tuple[PurePosixPath, bytes, list[int]] | None:
+    """Build the PNG of a type of instances: the id of the object of each pixel.
+
+    Args:
+        image: the image.
+
+    Returns:
+        ``masks/<stem>.png``, its bytes and the class number of each id (id ``n`` is the object at position
+        ``n - 1``); None for an image nobody labelled.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+        ShapeInvalid: if the image has more objects than a 16-bit PNG can number.
+    """
+    if not (image.shapes or image.labeled):
+        return None
+    if len(image.shapes) > WORD_MAX:
+        raise ShapeInvalid(WORD_MAX)
+    layers = [
+        (number, shape_mask(item, image.width, image.height)) for number, item in enumerate(image.shapes, 1)
+    ]
+    painted = class_map(layers, image.width, image.height)
+    path = PurePosixPath(MASKS_FOLDER, f"{mask_stem(image)}.png")
+    return path, _png(painted), [item.class_number for item in image.shapes]
+
+
+def instances_text(tables: dict[str, list[str]]) -> str:
+    """Build ``instances.json``: the class of each id of each instance PNG.
+
+    Args:
+        tables: for each PNG (its path from the folder), the class name of each id in order (id ``n`` is the
+            item at position ``n - 1``).
+
+    Returns:
+        The JSON text: ``{"masks/a.png": [{"id": 1, "class": "Cell"}, ...]}``.
+    """
+    data = {
+        path: [{"id": number, "class": name} for number, name in enumerate(names, 1)]
+        for path, names in tables.items()
+    }
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+
+
+def binary_pngs(image: ShapeImage, folders: Sequence[str]) -> list[tuple[PurePosixPath, bytes]]:
+    """Build the binary PNG of each class of an image: the union of the pixels of its objects.
+
+    Args:
+        image: the image.
+        folders: the folder name of each class, by class number.
+
+    Returns:
+        ``masks/<folder>/<stem>.png`` and its bytes (0 and 255) for each class that has an object, in the
+        order of the classes; empty for an image with no object.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    unions: dict[int, np.ndarray] = {}
+    for item in image.shapes:
+        mask = shape_mask(item, image.width, image.height)
+        unions[item.class_number] = unions[item.class_number] | mask if item.class_number in unions else mask
+    return [
+        (PurePosixPath(MASKS_FOLDER, folders[number], f"{mask_stem(image)}.png"), _png(unions[number] * ON))
+        for number in sorted(unions)
+    ]

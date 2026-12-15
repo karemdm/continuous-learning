@@ -30,8 +30,8 @@ from continuous_learning.data.export.plan import (
     Namer,
     safe_name,
 )
-from continuous_learning.data.formats import box_voc, labelme
 from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.media.image_records import CHUNK
 
@@ -309,14 +309,14 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
     root = written.root
     if plan.options.format == box_formats.CVAT:
         pictures = box_images(copied)
-        text = box_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
+        text = cvat.cvat_boxes_text(pictures, classes, plan.project.name, utc_now())
         write_text(written, root / box_formats.CVAT_FILE, text)
         return
     if plan.options.format == box_formats.VOC:
         for picture in box_images(copied):
-            document = box_voc.voc_text(picture, classes)
+            document = voc.voc_text(picture, classes)
             if document is not None:
-                write_text(written, root / box_voc.voc_path(picture), document)
+                write_text(written, root / voc.voc_path(picture), document)
         return
     if plan.options.format == box_formats.LABELME:
         for picture in box_images(copied):
@@ -326,8 +326,8 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         return
     write_box_labels(plan, copied, written, root)
     if plan.options.format == box_formats.YOLO:
-        write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
-        write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
+        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes))
 
 
 def box_images(copied: Sequence[ExportItem]) -> list[box_formats.BoxImage]:
@@ -371,11 +371,11 @@ def write_box_labels(plan: ExportPlan, copied: Sequence[ExportItem], written: Wr
     classes = plan.project.classes_of(plan.options.annotation_type)
     pictures = box_images(copied)
     if plan.options.format == box_formats.COCO:
-        text = box_formats.coco_text(pictures, classes, plan.project.name)
+        text = coco.coco_boxes_text(pictures, classes, plan.project.name)
         write_text(written, root / box_formats.COCO_FILE, text)
         return
     for picture in pictures:
-        label = box_formats.yolo_label(picture)
+        label = yolo.yolo_boxes_label(picture)
         if label is not None:
             write_text(written, root / box_formats.label_path(picture), label)
 
@@ -402,11 +402,11 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     pictures = shape_images(copied)
     root = written.root
     if plan.options.format == shape_formats.COCO:
-        text = shape_formats.coco_text(pictures, classes, plan.project.name)
+        text = coco.coco_shapes_text(pictures, classes, plan.project.name)
         write_text(written, root / shape_formats.COCO_FILE, text)
         return {}
     if plan.options.format == shape_formats.CVAT:
-        text = shape_formats.cvat_text(pictures, classes, plan.project.name, utc_now())
+        text = cvat.cvat_shapes_text(pictures, classes, plan.project.name, utc_now())
         write_text(written, root / shape_formats.CVAT_FILE, text)
         return {}
     if plan.options.format == shape_formats.LABELME:
@@ -423,11 +423,11 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
             return {"overlapping": overlapping} if overlapping else {}
         return {}
     for picture in pictures:
-        label = shape_formats.yolo_label(picture)
+        label = yolo.yolo_shapes_label(picture)
         if label is not None:
             write_text(written, root / box_formats.label_path(picture), label)
-    write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
-    write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_yaml(classes))
+    write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
+    write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes))
     multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)
     return {"multipart": multipart} if multipart else {}
 
@@ -477,20 +477,20 @@ def write_mask_pngs(
     instances: dict[str, list[str]] = {}
     for picture in pictures:
         if plan.options.format == shape_formats.MASK_CLASSES:
-            for path, data in shape_formats.binary_pngs(picture, folders):
+            for path, data in masks.binary_pngs(picture, folders):
                 write_bytes(written, root / path, data)
         elif plan.options.output == shape_formats.SEMANTIC:
-            found = shape_formats.class_png(picture)
+            found = masks.class_png(picture)
             if found is not None:
                 write_bytes(written, root / found[0], found[1])
         else:
-            made = shape_formats.instance_png(picture)
+            made = masks.instance_png(picture)
             if made is not None:
                 write_bytes(written, root / made[0], made[1])
                 instances[made[0].as_posix()] = [classes[number].name for number in made[2]]
-    write_text(written, root / shape_formats.CLASSES_FILE, shape_formats.classes_text(classes))
+    write_text(written, root / shape_formats.CLASSES_FILE, masks.classes_text(classes))
     if instances:
-        write_text(written, root / shape_formats.INSTANCES_FILE, shape_formats.instances_text(instances))
+        write_text(written, root / shape_formats.INSTANCES_FILE, masks.instances_text(instances))
 
 
 def label_cells(

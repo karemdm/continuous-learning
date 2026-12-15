@@ -9,6 +9,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import ClassNotFound, ImportInProgress, TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.formats.box_scan import BoxScan, ImageBoxes, RawBox
 from continuous_learning.data.importing.classification.labeled_names import EXISTING, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice, resolve_choices
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
@@ -16,7 +17,6 @@ from continuous_learning.data.importing.detection.box_plan import (
     build_box_preview,
     scan_boxes,
 )
-from continuous_learning.data.importing.detection.box_scan import BoxScan, ImageBoxes, RawBox
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels

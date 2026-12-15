@@ -20,6 +20,7 @@ from continuous_learning.data.export.plan import ExportItem, ExportOptions, Expo
 from continuous_learning.data.export.split import PARTS, Split
 from continuous_learning.data.export.training_manifest import part_of
 from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import yolo
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import Project
@@ -90,5 +91,5 @@ def write_box_parts(plan: ExportPlan, copied: Sequence[ExportItem], written: Wri
     if plan.options.format == box_formats.YOLO:
         classes = plan.project.classes_of(plan.options.annotation_type)
         root = written.root
-        write_text(written, root / box_formats.YOLO_CLASSES, box_formats.yolo_classes(classes))
-        write_text(written, root / box_formats.YOLO_YAML, box_formats.yolo_split_yaml(classes, filled))
+        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
+        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_split_yaml(classes, filled))

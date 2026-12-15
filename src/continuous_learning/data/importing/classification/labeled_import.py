@@ -52,15 +52,10 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_names import NO_CLASS, normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import (
-    CONFLICTS_KEPT,
-    KEEP,
-    MISSING_KEPT,
-    REPLACE,
     ClassChoice,
     LabeledPlan,
     Scan,
@@ -72,12 +67,16 @@ from continuous_learning.data.importing.jobs import (
     place_in_task,
     report_result,
     submit_import,
-    target_params,
+)
+from continuous_learning.data.importing.labeled_jobs import (
+    check_purpose,
+    kept_lists,
+    labeled_params,
+    outcome_counts,
 )
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     MEASURE_ALL,
-    PURPOSES,
     TEACH_ALL,
     TEACH_SOME,
     Labelled,
@@ -86,7 +85,7 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
+from continuous_learning.labeling.classes.constants import KEPT, REPLACED
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
@@ -285,28 +284,17 @@ def run_import_labeled(
     empty = [] if report.cancelled else _drop_empty_classes(images, project_id, plan, used)
     result = report_result(report)
     result["labels"] = {
-        "set": tally[SET],
-        "replaced": tally[REPLACED],
-        "kept": tally[KEPT],
-        "same": tally[SAME],
-        "unlabeled": tally["unlabeled"],
-        "in_import": tally["in_import"],
+        **outcome_counts(tally),
         "to_label": tally["to_label"],
         "pending": tally["pending"],
         "purpose": plan.purpose,
         "per_class": plan.per_class,
         "seed": plan.seed,
-        "taught": tally["taught"],
-        "reference": tally["reference"],
         "classes_created": [name for name in plan.created if name not in empty],
         "classes_empty": empty,
         "skipped": plan.skipped,
         "replace": plan.replace_existing,
-        "conflicts": conflicts[:CONFLICTS_KEPT],
-        "conflicts_omitted": max(0, len(conflicts) - CONFLICTS_KEPT),
-        "missing": plan.missing[:MISSING_KEPT],
-        "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
-        "missing_count": len(plan.missing),
+        **kept_lists(conflicts, plan.missing),
     }
     return result
 
@@ -366,8 +354,7 @@ def submit_import_labeled(
         NameTooLong: if a new class has a name that is too long.
         InvalidRequest: if ``purpose`` is not one of ``PURPOSES`` or ``per_class`` is less than 1.
     """
-    if purpose not in PURPOSES or per_class < 1:
-        raise InvalidRequest("purpose" if purpose not in PURPOSES else "per_class")
+    check_purpose(purpose, per_class)
     ensure_no_import(scheduler, images, project_id)
     names = {normalize_name(key) for key in scan.keys if key is not None}
     resolved = resolve_choices(classes, project_id, choices, names, annotation_type)
@@ -376,15 +363,6 @@ def submit_import_labeled(
         scan, resolved, replace_existing, detect_masks, import_unclassified, purpose, per_class, drawn
     )
     run = partial(run_import_labeled, images, labels, project_id, plan, target=target)
-    shown: dict[str, str | int] = {
-        **params,
-        **target_params(target),
-        "labeled": 1,
-        "type": annotation_type,
-        "detect_masks": detect_masks,
-        "conflicts": REPLACE if replace_existing else KEEP,
-        "purpose": purpose,
-        "per_class": per_class,
-        "seed": drawn,
-    }
+    shown = labeled_params(params, target, annotation_type, replace_existing, purpose, per_class, drawn)
+    shown["detect_masks"] = detect_masks
     return submit_import(scheduler, images, project_id, run, shown)

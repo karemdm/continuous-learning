@@ -11,27 +11,12 @@ import numpy as np
 from continuous_learning.core.errors_data import BoxFormatUnknown
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.importing.classification.labeled_names import (
-    Suggestion,
-    normalize_name,
-    shared_prefix,
-    strip_prefix,
-    suggest_class,
-)
-from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
-from continuous_learning.data.importing.detection.box_scan import COCO, LABELME, YOLO
-from continuous_learning.data.importing.reference_split import (
-    DEFAULT_PER_CLASS,
-    TEACH_ALL,
-    NameSet,
-    name_sets,
-)
-from continuous_learning.data.importing.segmentation.mask_import import parts
-from continuous_learning.data.importing.segmentation.shape_coco import scan_coco_shapes
-from continuous_learning.data.importing.segmentation.shape_cvat import scan_cvat_shapes
-from continuous_learning.data.importing.segmentation.shape_labelme import scan_labelme_shapes
-from continuous_learning.data.importing.segmentation.shape_masks import scan_mask_folder
-from continuous_learning.data.importing.segmentation.shape_scan import (
+from continuous_learning.data.formats.box_scan import COCO, LABELME, YOLO
+from continuous_learning.data.formats.coco import scan_coco_shapes
+from continuous_learning.data.formats.cvat import scan_cvat_shapes
+from continuous_learning.data.formats.labelme import scan_labelme_shapes
+from continuous_learning.data.formats.masks import scan_mask_folder
+from continuous_learning.data.formats.shape_scan import (
     MASKS,
     RINGS,
     SHAPE_CROWD,
@@ -45,7 +30,22 @@ from continuous_learning.data.importing.segmentation.shape_scan import (
     ShapeScan,
     shape_mask,
 )
-from continuous_learning.data.importing.segmentation.shape_yolo import scan_yolo_shapes
+from continuous_learning.data.formats.yolo import scan_yolo_shapes
+from continuous_learning.data.importing.classification.labeled_names import (
+    Suggestion,
+    normalize_name,
+    shared_prefix,
+    strip_prefix,
+    suggest_class,
+)
+from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
+from continuous_learning.data.importing.reference_split import (
+    DEFAULT_PER_CLASS,
+    TEACH_ALL,
+    NameSet,
+    name_sets,
+)
+from continuous_learning.data.importing.segmentation.mask_import import parts
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.shapes.geometry import clean_ring
 from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput

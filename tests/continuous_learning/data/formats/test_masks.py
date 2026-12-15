@@ -1,10 +1,12 @@
+"""Tests of ``data/formats/masks.py``."""
+
 import json
 
 import numpy as np
 from PIL import Image
 
-from continuous_learning.data.importing.segmentation import shape_masks
-from continuous_learning.data.importing.segmentation.shape_masks import (
+from continuous_learning.data.formats import masks as mask_format
+from continuous_learning.data.formats.masks import (
     instance_shapes,
     is_smoothed,
     mask_counts,
@@ -12,7 +14,7 @@ from continuous_learning.data.importing.segmentation.shape_masks import (
     scan_mask_folder,
     value_shapes,
 )
-from continuous_learning.data.importing.segmentation.shape_scan import SHAPE_INVALID, VALUES
+from continuous_learning.data.formats.shape_scan import SHAPE_INVALID, VALUES
 
 SIZE = (40, 30)
 
@@ -58,7 +60,7 @@ def test_a_mask_that_cannot_be_read_refuses_its_image(tmp_path, make_image, monk
     root = tmp_path / "set"
     make_image(root / "a.jpg", size=SIZE)
     write_mask(root / "a.png", [1])
-    monkeypatch.setattr(shape_masks, "mask_counts", locked)
+    monkeypatch.setattr(mask_format, "mask_counts", locked)
     (entry,) = scan_mask_folder(root).images
     assert entry.refused == [SHAPE_INVALID] and entry.shapes == []
 
@@ -155,7 +157,7 @@ def test_an_empty_or_unreadable_class_mask_gives_no_region(tmp_path, make_image,
     make_image(root / "images" / "b.jpg", seed=2, size=SIZE)
     write_mask(root / "masks" / "Cell" / "a.png", [])
     write_mask(root / "masks" / "Cell" / "b.png", [255])
-    monkeypatch.setattr(shape_masks, "mask_counts", lambda path: locked(path) if path.stem == "b" else {0: 1})
+    monkeypatch.setattr(mask_format, "mask_counts", lambda path: locked(path) if path.stem == "b" else {0: 1})
     by_name = {entry.candidate.name: entry for entry in scan_mask_folder(root).images}
     assert by_name["a.jpg"].shapes == [] and by_name["a.jpg"].refused == []
     assert by_name["b.jpg"].shapes == [] and by_name["b.jpg"].refused == [SHAPE_INVALID]

@@ -1,6 +1,6 @@
 """Import images together with their polygons and masks: the preview, the mapping of names and the apply.
 
-The readers (``shape_coco.py``, ``shape_yolo.py``, ``shape_cvat.py``, ``shape_masks.py``) turn a source into
+The readers of ``data/formats`` (one module per format) turn a source into
 a ``ShapeScan``; the rest follows the import with boxes (``box_import.py``): the same preview of names with
 the proposed classes, the same choices (an existing class, a new class or ignore), the same choice of what
 the labels are for (``teach_some``, ``measure_all``, ``teach_all``, drawn so that every class gets its
@@ -33,31 +33,30 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.formats.shape_scan import SHAPE_INVALID, ShapeScan
 from continuous_learning.data.importing.classification.labeled_names import (
     normalize_name,
 )
 from continuous_learning.data.importing.classification.labeled_plan import (
-    CONFLICTS_KEPT,
-    KEEP,
-    MISSING_KEPT,
-    REPLACE,
     ClassChoice,
     resolve_choices,
 )
 from continuous_learning.data.importing.jobs import (
     ensure_no_import,
-    place_in_task,
     report_result,
     submit_import,
-    target_params,
+)
+from continuous_learning.data.importing.labeled_jobs import (
+    annotated_result,
+    check_purpose,
+    ingest_then_label,
+    labeled_params,
 )
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     MEASURE_ALL,
-    PURPOSES,
     TEACH_ALL,
     Tagged,
     choose_taught_sets,
@@ -72,13 +71,8 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_objects,
     build_shape_plan,
 )
-from continuous_learning.data.importing.segmentation.shape_scan import (
-    SHAPE_INVALID,
-    ShapeScan,
-)
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.checks.scan import issue_counts
-from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
+from continuous_learning.labeling.classes.constants import KEPT, REPLACED
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
@@ -258,50 +252,15 @@ def run_import_shapes(
         ProjectNotFound: if the project is gone by now.
         DiskFull: if the disk has no space left.
     """
-    report = images.ingest(
-        project_id,
-        [item.candidate for item in plan.images],
-        context.progress,
-        context.cancelled,
-        0,
-        False,
-        partial(place_in_task, project_id, target),
-    )
-    tally, stopped = _label_all(images, labels, project_id, plan, report.resolved, context)
-    report.cancelled = report.cancelled or stopped
+    candidates = [item.candidate for item in plan.images]
+    label = partial(_label_all, images, labels, project_id, plan)
+    report, tally = ingest_then_label(images, project_id, candidates, target, context, label)
     result = report_result(report)
-    outcomes = tally.outcomes
     result["labels"] = {
-        "format": plan.format,
+        **annotated_result(labels, project_id, plan, tally, report),
         "shapes": True,
-        "set": outcomes[SET],
-        "replaced": outcomes[REPLACED],
-        "kept": outcomes[KEPT],
-        "same": outcomes[SAME],
-        "unlabeled": outcomes["unlabeled"],
-        "in_import": outcomes["in_import"],
-        "purpose": plan.purpose,
-        "per_class": plan.per_class,
-        "seed": plan.seed,
-        "taught": outcomes["taught"],
-        "reference": outcomes["reference"],
         "objects": tally.objects,
         "reference_objects": tally.reference_objects,
-        "complete": tally.complete,
-        "all_listed": plan.all_listed,
-        "refused": dict(tally.refused),
-        "refused_items": tally.items,
-        "refused_omitted": max(0, sum(tally.refused.values()) - len(tally.items)),
-        "skipped": plan.skipped,
-        "classes_created": list(plan.created),
-        "replace": plan.replace_existing,
-        "conflicts": tally.conflicts[:CONFLICTS_KEPT],
-        "conflicts_omitted": max(0, len(tally.conflicts) - CONFLICTS_KEPT),
-        "missing": plan.missing[:MISSING_KEPT],
-        "missing_omitted": max(0, len(plan.missing) - MISSING_KEPT),
-        "missing_count": len(plan.missing),
-        "unlisted": plan.unlisted,
-        "geometry": issue_counts(labels, project_id, plan.annotation_type, report.resolved.values()),
     }
     return result
 
@@ -357,8 +316,7 @@ def submit_import_shapes(
         NameTooLong: if a new class has a name that is too long.
         InvalidRequest: if ``purpose`` is not one of ``PURPOSES`` or ``per_class`` is less than 1.
     """
-    if purpose not in PURPOSES or per_class < 1:
-        raise InvalidRequest("purpose" if purpose not in PURPOSES else "per_class")
+    check_purpose(purpose, per_class)
     ensure_no_import(scheduler, images, project_id)
     found = {normalize_name(shape.name) for entry in scan.images for shape in entry.shapes}
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, shapes=True)
@@ -375,16 +333,6 @@ def submit_import_shapes(
         all_listed,
     )
     run = partial(run_import_shapes, images, labels, project_id, plan, target=target)
-    shown: dict[str, str | int] = {
-        **params,
-        **target_params(target),
-        "labeled": 1,
-        "format": scan.format,
-        "type": annotation_type,
-        "conflicts": REPLACE if replace_existing else KEEP,
-        "purpose": purpose,
-        "per_class": per_class,
-        "seed": drawn,
-        "all_listed": int(all_listed),
-    }
+    shown = labeled_params(params, target, annotation_type, replace_existing, purpose, per_class, drawn)
+    shown.update({"format": scan.format, "all_listed": int(all_listed)})
     return submit_import(scheduler, images, project_id, run, shown)

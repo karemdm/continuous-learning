@@ -9,7 +9,7 @@ from PIL import Image
 from continuous_learning.core.errors_projects import ClassNotFound, ImportInProgress, NameEmpty
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.importing.classification import labeled_import as module
+from continuous_learning.data.importing import labeled_jobs
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import (
@@ -371,8 +371,8 @@ def test_a_run_that_is_not_cancelled_has_no_label_pending(stack, pid, tmp_path, 
 
 
 def test_missing_and_conflicts_are_listed_up_to_a_limit(stack, pid, tmp_path, dataset, monkeypatch):
-    monkeypatch.setattr(module, "CONFLICTS_KEPT", 1)
-    monkeypatch.setattr(module, "MISSING_KEPT", 1)
+    monkeypatch.setattr(labeled_jobs, "CONFLICTS_KEPT", 1)
+    monkeypatch.setattr(labeled_jobs, "MISSING_KEPT", 1)
     root = dataset.build(tmp_path / "ds", {"a": 3})
     found = scan_folder(check_folder(str(root)), ROOT, 1)
     run(stack, pid, found.scan, [ClassChoice("a", NEW)])

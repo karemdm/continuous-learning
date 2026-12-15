@@ -1,11 +1,11 @@
 """What a reader of boxes found: the images an annotation file lists, the boxes of each and what was left out.
 
-Five formats are read, each by its own module: COCO (``box_coco.py``), YOLO (``box_yolo.py``), CVAT XML
-for images (``box_cvat.py``), Pascal VOC (``box_voc.py``: one XML per image) and LabelMe (``box_labelme.py``:
-one JSON per image). All turn their source into a
-``BoxScan``: for each image of the dataset that was found, the boxes with the *name* of their class and
-``bbox`` already relative to the image (``[x, y, width, height]``, 0 to 1), as in the label store. The rest of
-the import is shared (``box_import.py``).
+Five formats are read, each by the module of its format, which also writes it: COCO (``coco.py``), YOLO
+(``yolo.py``), CVAT XML for images (``cvat.py``), Pascal VOC (``voc.py``: one XML per image) and LabelMe
+(``labelme.py``: one JSON per image). All turn their source into a ``BoxScan``: for each image of the dataset
+that was found, the boxes with the *name* of their class and ``bbox`` already relative to the image
+(``[x, y, width, height]``, 0 to 1), as in the label store. The rest of the import is shared
+(``box_import.py``).
 
 The size an image has is the one the app shows (EXIF orientation applied), read from its header; the size an
 annotation file states is never trusted for the conversion. Coordinates are not clamped here: clamping and the
@@ -37,16 +37,37 @@ from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.boxes.boxes import FLAGS
 
 COCO = "coco"
+
+
 YOLO = "yolo"
+
+
 CVAT = "cvat"
+
+
 VOC = "voc"
+
+
 LABELME = "labelme"
+
+
 FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
+
+
 SHAPE = "box_shape"
+
+
 INVALID = "box_invalid"
+
+
 UNREADABLE = "box_unreadable"
+
+
 UNKNOWN_CATEGORY = "box_category_unknown"
+
+
 UNLISTED_IMAGE = "box_image_unlisted"
+
 
 Size = tuple[int, int]
 

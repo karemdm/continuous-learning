@@ -7,12 +7,13 @@ the import with classes (``labeled_import_api``): a name maps to a class, a new 
 labels are either examples, kept to measure or both (``purpose``).
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
+from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.importing.classification.labeled_plan import REPLACE
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
@@ -26,8 +27,12 @@ from continuous_learning.data.importing.detection.box_plan import (
 )
 from continuous_learning.data.importing.reference_split import NameSet
 from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import DETECTION, require_type
+from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.deps import (
     ClassesDep,
     ImagesDep,
@@ -132,6 +137,59 @@ class BoxApply(BoxTarget, Purpose):
 
     choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
     conflicts: Literal["keep", "replace"] = "keep"
+
+
+def submit_annotated(
+    submit: Callable[..., Job],
+    found: object,
+    body: BoxApply,
+    params: dict[str, str | int],
+    project_id: str,
+    images: Images,
+    labels: Labels,
+    classes: Classes,
+    scheduler: Scheduler,
+    tasks: Tasks,
+) -> JobOut:
+    """Queue the import of a scan with its boxes or its polygons and masks, as the body of the apply says.
+
+    Args:
+        submit: ``submit_import_boxes`` or ``submit_import_shapes``.
+        found: what the reader of the type found.
+        body: the apply (``ShapeApply`` for polygons and masks).
+        params: what the interface shows about the job.
+        project_id: the project id.
+        images: the image store.
+        labels: the label store.
+        classes: the classes of the workspace.
+        scheduler: the job queue.
+        tasks: the task store.
+
+    Returns:
+        The queued ``import_images`` job.
+
+    Raises:
+        TaskNameTaken: if another task has the name.
+        JobSizeInvalid: if ``job_size`` is not a whole number from 1 to 100000.
+    """
+    job = submit(
+        scheduler,
+        images,
+        labels,
+        classes,
+        project_id,
+        found,
+        choices_of(body.choices),
+        body.conflicts == REPLACE,
+        params,
+        body.type,
+        tasks.target(project_id, body.task_name, body.job_size),
+        body.purpose,
+        body.per_class,
+        body.seed,
+        body.all_listed,
+    )
+    return job_out(job)
 
 
 def group_out(group: BoxGroup) -> BoxGroupOut:
@@ -284,21 +342,5 @@ def import_boxes(
         body.polygons_as_boxes,
     )
     params: dict[str, str | int] = {"source": "boxes", "format": annotation_format, "path": str(source)}
-    job = submit_import_boxes(
-        scheduler,
-        images,
-        labels,
-        classes,
-        project_id,
-        found,
-        choices_of(body.choices),
-        body.conflicts == REPLACE,
-        params,
-        body.type,
-        tasks.target(project_id, body.task_name, body.job_size),
-        body.purpose,
-        body.per_class,
-        body.seed,
-        body.all_listed,
-    )
-    return job_out(job)
+    stores = (images, labels, classes, scheduler, tasks)
+    return submit_annotated(submit_import_boxes, found, body, params, project_id, *stores)

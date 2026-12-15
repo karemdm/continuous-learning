@@ -9,18 +9,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FileNotReadable
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.importing.classification.labeled_names import (
-    Suggestion,
-    normalize_name,
-    shared_prefix,
-    strip_prefix,
-    suggest_class,
-)
-from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
-from continuous_learning.data.importing.detection.box_coco import scan_coco
-from continuous_learning.data.importing.detection.box_cvat import scan_cvat
-from continuous_learning.data.importing.detection.box_labelme import scan_labelme
-from continuous_learning.data.importing.detection.box_scan import (
+from continuous_learning.data.formats.box_scan import (
     COCO,
     CVAT,
     FORMATS,
@@ -31,8 +20,19 @@ from continuous_learning.data.importing.detection.box_scan import (
     BoxScan,
     ImageBoxes,
 )
-from continuous_learning.data.importing.detection.box_voc import scan_voc
-from continuous_learning.data.importing.detection.box_yolo import scan_yolo
+from continuous_learning.data.formats.coco import scan_coco
+from continuous_learning.data.formats.cvat import scan_cvat
+from continuous_learning.data.formats.labelme import scan_labelme
+from continuous_learning.data.formats.voc import scan_voc
+from continuous_learning.data.formats.yolo import scan_yolo
+from continuous_learning.data.importing.classification.labeled_names import (
+    Suggestion,
+    normalize_name,
+    shared_prefix,
+    strip_prefix,
+    suggest_class,
+)
+from continuous_learning.data.importing.classification.labeled_plan import MISSING_KEPT
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,

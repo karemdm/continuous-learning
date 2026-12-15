@@ -7,8 +7,8 @@ from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvail
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.formats.shape_scan import mask_values
 from continuous_learning.data.importing.segmentation.mask_import import (
-    mask_values,
     parts,
     shapes_of,
     submit_label_masks,

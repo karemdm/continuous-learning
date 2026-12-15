@@ -19,7 +19,7 @@ from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import (
     ExportOptions,
 )
-from continuous_learning.data.formats import boxes as box_formats
+from continuous_learning.data.formats import yolo as yolo_format
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.classification.labeled_csv import scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
@@ -801,6 +801,6 @@ def test_a_failure_while_writing_the_annotations_removes_what_was_written(
 ):
     pid, _ = boxes_source
     _, images, labels, _, scheduler = stack
-    monkeypatch.setattr(box_formats, "yolo_yaml", lambda classes: 1 / 0)
+    monkeypatch.setattr(yolo_format, "yolo_yaml", lambda classes: 1 / 0)
     done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
     assert done.state == "failed" and not (tmp_path / "out").exists()
