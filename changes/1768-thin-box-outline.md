@@ -1,0 +1,1 @@
+- The box outline in the editor is thin at any zoom (1.5 px, 2 px when selected), drawn outside the box so the edge of the object stays visible; the selected box no longer gets an extra ring (#1768).

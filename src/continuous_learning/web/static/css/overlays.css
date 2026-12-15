@@ -53,7 +53,6 @@
   box-sizing: border-box;
   background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1%), transparent);
   box-shadow:
-    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
     0 0 0 calc(var(--k) * var(--box-outline-px)) var(--c),
     0 0 0 calc(var(--k) * (var(--box-outline-px) + var(--box-halo-px))) var(--halo-outer);
   cursor: move;
@@ -61,7 +60,6 @@
 .box-shape.is-hovered,
 .box-shape.is-selected {
   box-shadow:
-    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
     0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
     0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-strong-px))) var(--halo-outer);
 }
@@ -70,24 +68,13 @@
 }
 .box-surface.is-dense .box-shape:not(.is-hovered):not(.is-selected) {
   box-shadow:
-    inset 0 0 0 calc(var(--k) * 1) var(--halo-inner),
     0 0 0 calc(var(--k) * var(--overlay-outline-width-thin-px)) var(--c),
     0 0 0 calc(var(--k) * (var(--overlay-outline-width-thin-px) + var(--overlay-halo-width-thin-px))) var(--halo-outer);
 }
 .box-shape.is-dimmed { opacity: var(--overlay-dim); }
 .box-shape.is-dimmed .box-chip { display: none; }
 .box-shape.is-selected { z-index: 2; background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent); }
-/* the selected ring: 2 px --selected-on-canvas between a black line inside and a white line outside, 3 px out */
-.box-shape.is-selected::after {
-  content: "";
-  position: absolute;
-  inset: calc(var(--k) * -7.5);
-  border: calc(var(--k) * 1) solid var(--handle-ring);
-  box-shadow:
-    0 0 0 calc(var(--k) * 2) var(--selected-on-canvas),
-    0 0 0 calc(var(--k) * 3) var(--handle-fill);
-  pointer-events: none;
-}
+/* the selected box keeps the thin outline, a little stronger, with a light tint and its handles: no extra ring */
 
 .box-handle {
   position: absolute;

@@ -1133,12 +1133,12 @@ repeated click goes on to the next one) instead of starting a box, a drag always
 part inside an object), a click on empty space places the first corner of a two-click box, and once that corner is
 placed the next click closes the box wherever it lands (issue #646); a new box takes the **current class** (the
 highlighted row of Classes; keys 1 to 9 or the search set it, and also change the class of the selected box; a class
-typed in the search is created in place). A box is a 2 px class-colour outline between a 1 px black line inside and
-a 1 px white line outside (3 px and 1.5 px on the hovered or selected box), no fill by default, with a 20 px chip
+typed in the search is created in place). A box is a thin class-colour outline, all of it outside the box so the edge of
+the object stays visible: 1.5 px with a 0.5 px white line outside (2 px on the hovered or selected box), no fill by default, with a 20 px chip
 above its top edge (shortcut digit, full name, source icon; truncated from 95 px wide, hidden under 48 x 24 px or
 when it would cover another box, and shown in full on hover and selection; no first-letter badge; no minimum box
-size); from 41 boxes on one image the outline takes the thin step (1.5 px and 1 px halo). The selected box has a ring
-of the same sandwich in `--selected-on-canvas` 3 px outside it and eight 12 px handles with a 24 px hit area (44 px on
+size); from 41 boxes on one image the outline takes the thin step (1 px and 0.5 px halo). The selected box has no extra
+ring: a light tint of its class colour and eight 12 px handles with a 24 px hit area (44 px on
 touch and phones). Dragging inside moves, a handle resizes (a corner or side dragged past the opposite one flips the box, so it follows the pointer, and it never gets under 6 px), a drag shorter than 4 px is a click, the readout shows
 the size in pixels of the image while drawing or resizing. Keyboard only: Enter answers like the button on screen, as in
 CVAT: with a suggested box selected (and no box of the person) it accepts it, also in its Correct state (as
