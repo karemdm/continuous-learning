@@ -323,6 +323,19 @@ function nameButton(s, run, index, runs) {
 }
 
 /**
+ * Name the network a run used in words: the label of its size in the catalogue (the ids only when it is not there).
+ * @param {{component: string, variant?: string, size?: number}} extractor - the network recorded in the card.
+ * @param {Object|undefined} family - the family of the run.
+ * @returns {string} for example "ViT-S/14 · 224 px".
+ */
+function backboneText(extractor, family) {
+  const key = `${extractor.component}:${extractor.variant}`;
+  const found = family?.variants?.find((item) => item.component_variant === key || item.id === extractor.variant);
+  const name = found?.label ?? [extractor.component, extractor.variant].filter(Boolean).join(" ");
+  return [name, extractor.size ? `${extractor.size} px` : ""].filter(Boolean).join(" · ");
+}
+
+/**
  * Write the facts of a run: its origin, the head, the backbone, the suggestions written and the split.
  * @param {Object} run - the run.
  * @param {Object|null} card - the card of its version, when it has one.
@@ -335,7 +348,7 @@ function factRows(run, card, family) {
     rows.push([t("ui.models.card.head"), headName(card)]);
   }
   if (card?.extractor?.component) {
-    rows.push([t("ui.models.runs.backbone"), [card.extractor.component, card.extractor.variant, card.extractor.size ? `${card.extractor.size} px` : ""].filter(Boolean).join(" · ")]);
+    rows.push([t("ui.models.runs.backbone"), backboneText(card.extractor, family)]);
   }
   if (run.suggested) {
     rows.push([t("ui.models.runs.written"), formatNumber(run.suggested.boxes ?? run.suggested.n ?? 0)]);

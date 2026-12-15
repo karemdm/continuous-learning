@@ -544,3 +544,17 @@ def test_the_families_to_reinstall_are_those_that_lost_their_extra():
     assert {"cls-finetune-timm", "cls-memory-timm"} <= found
     assert "det-matching-ntt" in found and "fake-memory" not in found  # it needs timm too
     assert families_to_reinstall(Families(), Probe(python="p", ok=False)) == frozenset()
+
+
+def test_the_text_choices_of_a_family_have_a_name_in_both_languages():
+    # a choice such as "lora" or "knn" is shown with its name, never as the id the code uses
+    for manifest in sorted(FAMILIES_DIR.glob("*/manifest.json")):
+        properties = json.loads(manifest.read_text(encoding="utf-8"))["params"]["properties"]
+        for name in ("method", "head", "augmentation"):
+            spec = properties.get(name)
+            if spec is None or not all(isinstance(item, str) for item in spec["enum"]):
+                continue
+            labels = spec.get("x-enum-labels", {})
+            for option in spec["enum"]:
+                assert set(labels.get(option, {})) == {"pt", "en"}, (manifest.parent.name, name, option)
+            assert spec["x-label"]["en"] != "Head", manifest.parent.name

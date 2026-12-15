@@ -41,6 +41,10 @@
       "method": {
         "type": "string", "enum": ["lora", "last_blocks"], "default": "lora",
         "x-label": {"pt": "Método", "en": "Method"},
+        "x-enum-labels": {
+          "lora": {"pt": "LoRA: pequenas atualizações em todos os blocos", "en": "LoRA: small updates in every block"},
+          "last_blocks": {"pt": "Últimos blocos: treina os últimos por inteiro", "en": "Last blocks: trains the last ones whole"}
+        },
         "x-help": {"pt": "LoRA: a rede fica congelada e aprende atualizações pequenas nas camadas de atenção de todos os blocos. Últimos blocos: treina por inteiro os últimos blocos.", "en": "LoRA: the network stays frozen and learns small updates of the attention layers of every block. Last blocks: trains the last blocks whole."}
       },
       "lora_rank": {
@@ -79,6 +83,11 @@
       "augmentation": {
         "type": "string", "enum": ["none", "light", "strong"], "default": "light",
         "x-label": {"pt": "Aumento de dados", "en": "Augmentation"},
+        "x-enum-labels": {
+          "none": {"pt": "Nenhum", "en": "None"},
+          "light": {"pt": "Leve", "en": "Light"},
+          "strong": {"pt": "Forte", "en": "Strong"}
+        },
         "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem lado certo, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images with no right side up, also rotations by 90 degrees."},
         "x-advanced": true
       },
