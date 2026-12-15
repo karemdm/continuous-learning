@@ -1,7 +1,8 @@
 """One name per thing in the texts: images kept to measure, and current versus latest.
 
 The images the model is measured on are "reservadas para medir" in pt and "kept to measure" in en;
-"reference" names only their hidden labels. "Current" (atual) is the pinned version, never the latest one.
+"reference" names only their hidden labels, never the set or its count.
+"Current" (atual) is the pinned version, never the latest one.
 """
 
 import json
@@ -10,8 +11,14 @@ from pathlib import Path
 
 I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
 OLD_NAMES = {
-    "pt": re.compile(r"imagens? de referência|conjunto de referência|tira da medida", re.IGNORECASE),
-    "en": re.compile(r"reference images?|reference set", re.IGNORECASE),
+    "pt": re.compile(
+        r"imagens? de referência|conjunto de referência|tira da medida|guardad\w+ para medir"
+        r"|Referência: [\d{]",
+        re.IGNORECASE,
+    ),
+    "en": re.compile(
+        r"reference images?|reference set|held to measure|set aside|Reference: [\d{]", re.IGNORECASE
+    ),
 }
 
 

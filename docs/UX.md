@@ -1649,7 +1649,7 @@ a version that is not the current one asks whether to make it current (Open Vers
 more and learn again (Open Label); with several, compare two of them (Open Versions).
 
 **Evaluate for a type of boxes** paints from the card of the version. **Measure**: a chip with the source and n
-("Reference: 1,214 images. Measured on 300, a frozen sample, with 3,880 boxes"), a chip that says how much of the
+("Kept to measure: 1,214 images. Measured on 300, a frozen sample, with 3,880 boxes"), a chip that says how much of the
 reference lists every object, a **Few boxes** chip when a class has under 30 reference boxes or the reference under
 100 (its tooltip: the number tends to read a little high, trust the range), and one info strip ("A range of
 variation, not a guarantee.", plus "mAP50 can read low: the reference may miss real objects." when the reference is
