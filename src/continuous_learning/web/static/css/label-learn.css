@@ -10,6 +10,12 @@
 .learn-button .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--text-base); }
 .learn-reason[hidden] { display: none; }
+/* in the Label header, why Learn is disabled is one 12/16 line before the button that ends in an ellipsis (whole in
+   its tooltip), so Learn stays at the top right for every type, as in Data; a phone keeps it whole under the button */
+@media (min-width: 768px) {
+  .label-learn .learn-host { flex-wrap: nowrap; }
+  .label-learn .learn-reason { order: -1; flex: 0 1 12rem; min-inline-size: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); text-align: end; }
+}
 .learn-card-host:empty { display: none; }
 .learn-card {
   display: grid;
