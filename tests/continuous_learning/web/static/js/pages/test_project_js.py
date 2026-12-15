@@ -30,4 +30,8 @@ def test_the_overview_has_the_line_that_points_to_curation():
     template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     link = read_static("js", "components", "curation", "curation-link.js")
     assert 'id="curation-link"' in template and 'mountCurationLink(q("#curation-link"), project)' in page
-    assert "counts.leaks" in link and "ui.curation.overview_open" in link and '"data_tab"' in link
+    assert (
+        "counts.leaks" in link
+        and "ui.curation.overview_open" in link
+        and 'writeSetting(tabKey(project.id), "curation")' in link
+    )

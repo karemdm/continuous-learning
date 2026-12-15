@@ -16,6 +16,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { projectHref } from "../../shell/routes.js";
 import { writeSetting } from "../../shell/store.js";
+import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
@@ -23,7 +24,6 @@ import { addTag, readTagNames } from "./map-api.js";
 import { reasonLabel } from "./curation-text.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
-const DATA_TAB_KEY = "data_tab";
 const TAG_MAX = 40;
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
 
@@ -148,7 +148,7 @@ async function applyRole(s, ids, role, changes, failure, done) {
  * @param {string[]} ids - the images.
  */
 function showInImages(s, ids) {
-  writeSetting(DATA_TAB_KEY, "images");
+  writeSetting(tabKey(s.project.id), "images");
   window.location.hash = projectHref(s.project.id, "data", null, null, { ids: ids.join(",") });
 }
 

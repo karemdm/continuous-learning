@@ -10,8 +10,8 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { projectHref } from "../../shell/routes.js";
 import { writeSetting } from "../../shell/store.js";
+import { tabKey } from "../data/data-state.js";
 
-const DATA_TAB_KEY = "data_tab";
 
 /**
  * Read the leaks of a project.
@@ -44,6 +44,6 @@ export async function mountCurationLink(host, project) {
     return;
   }
   const link = el("a", { href: projectHref(project.id, "data"), text: t("ui.curation.overview_open") });
-  link.addEventListener("click", () => writeSetting(DATA_TAB_KEY, "curation"));
+  link.addEventListener("click", () => writeSetting(tabKey(project.id), "curation"));
   host.replaceChildren(el("span", { text: `${t("ui.curation.overview_leaks", { count: leaks })} ` }), link);
 }

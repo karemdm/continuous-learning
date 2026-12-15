@@ -9,7 +9,7 @@ import { routeWithIds } from "../ids-chip.js";
 import { WHOLE } from "../scope-bar.js";
 import { paint } from "./data-paint.js";
 import { readReview } from "./data-review.js";
-import { SHOW_REFERENCE_KEY, TAB_KEY, gridScope } from "./data-state.js";
+import { SHOW_REFERENCE_KEY, gridScope, tabKey } from "./data-state.js";
 
 /**
  * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
@@ -52,13 +52,13 @@ export function onReferenceToggle(s, on) {
 }
 
 /**
- * Choose the tab to show (Tasks or Images) and remember it.
+ * Choose the tab to show (Tasks, Images or Curation) and remember it for the project.
  * @param {Object} s - the state of the page.
  * @param {string} next - "tasks" or "images".
  */
 export function showTab(s, next) {
   s.tab = next;
-  writeSetting(TAB_KEY, next);
+  writeSetting(tabKey(s.project.id), next);
   paint(s);
 }
 

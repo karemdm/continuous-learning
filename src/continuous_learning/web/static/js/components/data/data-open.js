@@ -12,7 +12,7 @@ import { findImports, reportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
 import { paint } from "./data-paint.js";
 import { readReview, reserveShare } from "./data-review.js";
-import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, LANDED_KEY, gridScope } from "./data-state.js";
+import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, gridScope, landedKey } from "./data-state.js";
 
 /**
  * Show the last export, or follow the one that runs; only the newest result keeps its details open.
@@ -37,10 +37,10 @@ async function showExports(s) {
  * @param {Object} last - the import job that ended last.
  */
 function landOnImages(s, last) {
-  if (last.id === readSetting(LANDED_KEY, "")) {
+  if (last.id === readSetting(landedKey(s.project.id), "")) {
     return;
   }
-  writeSetting(LANDED_KEY, last.id);
+  writeSetting(landedKey(s.project.id), last.id);
   if (s.tab !== "images" && s.scope.task === null) {
     s.tab = "images";
     paint(s);
