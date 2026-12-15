@@ -7,7 +7,7 @@ queue there; removing it leaves the labels and the suggestions as they are.
 
 from typing import Any
 
-from continuous_learning.core.scheduler import QUEUED, Job
+from continuous_learning.core.scheduler import QUEUED, RUNNING, Job
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, MEMORY_RUN, TRAIN_ORIGIN
@@ -81,3 +81,39 @@ def queued_rows(
         and job.params.get("type") == annotation_type
         and job.id not in logged
     ]
+
+
+def old_attempts(jobs: list[Job], runs: list[dict[str, Any]]) -> set[str]:
+    """Give the jobs whose run log is still the one of an attempt before a restart.
+
+    A job found running when the app started again goes back to the queue and starts from the beginning, but
+    its run log is only rewritten when the new attempt starts its work: until then the log still shows the
+    epochs of the attempt that ended. The job tells: it was queued again, or it began after the log did.
+
+    Args:
+        jobs: the jobs of the project.
+        runs: the run logs of the type.
+
+    Returns:
+        The ids of the jobs that were restarted and whose log is older than their current attempt.
+    """
+    started = {str(run.get("job")): str(run.get("started") or "") for run in runs}
+    return {
+        job.id
+        for job in jobs
+        if job.resumed > 0
+        and job.id in started
+        and (job.state == QUEUED or (job.state == RUNNING and started[job.id] < (job.started or "")))
+    }
+
+
+def forget_attempt(row: dict[str, Any]) -> dict[str, Any]:
+    """Empty what a run row says of an attempt that ended with a restart (epochs, history, step).
+
+    Args:
+        row: a run row, or a run with its history.
+
+    Returns:
+        The row as the new attempt starts it: no epoch done, none counted, no step reached.
+    """
+    return {**row, "history": [], "epochs": 0, "step": None}

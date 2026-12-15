@@ -5600,11 +5600,19 @@ def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the
         in activity
     )
     detail = read_static("js", "components", "run-detail.js")
-    assert 'text: t("ui.models.run.restarted")' in detail and detail.count("...restartedNote(run)") == 2
+    assert (
+        "t(key)" in detail
+        and "ui.models.run.restarted_ended" in detail
+        and detail.count("...restartedNote(run)") == 2
+    )
     assert "...restartedNote(run)" in read_static("js", "components", "run-list.js")
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert texts["ui.activity.restarted"] and texts["ui.models.run.restarted"]
+        assert (
+            "version" not in texts["ui.models.run.restarted_ended"]
+            and "versão" not in texts["ui.models.run.restarted_ended"]
+        )
 
 
 def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():

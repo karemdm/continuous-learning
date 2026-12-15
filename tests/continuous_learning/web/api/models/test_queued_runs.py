@@ -1,7 +1,13 @@
 """Tests of queued_runs."""
 
 from continuous_learning.core.scheduler import Job
-from continuous_learning.web.api.models.queued_runs import place_in_line, queued_row, queued_rows
+from continuous_learning.web.api.models.queued_runs import (
+    forget_attempt,
+    old_attempts,
+    place_in_line,
+    queued_row,
+    queued_rows,
+)
 
 
 def job(job_id, kind="ml_train", state="queued", lane="cpu", **params):
@@ -36,3 +42,25 @@ def test_the_place_counts_the_queued_jobs_before_it_in_its_lane_only():
     line = [job("j0004"), job("j0003", lane="light"), job("j0002"), job("j0001", state="running")]
     assert [place_in_line(item, line) for item in line[:3]] == [2, 1, 1]
     assert place_in_line(job("j0009"), line) == 1  # not in the line read: first
+
+
+def test_a_restarted_job_keeps_the_log_of_its_first_attempt_only_until_the_new_one_logs():
+    log = [{"job": "j0001", "started": "2026-12-01T10:00:05+00:00"}]
+    waiting = job("j0001", state="queued")
+    waiting.resumed = 1
+    assert old_attempts([waiting], log) == {"j0001"}
+    loading = job("j0001", state="running")
+    loading.resumed, loading.started = 1, "2026-12-01T10:05:00+00:00"
+    assert old_attempts([loading], log) == {"j0001"}  # it began after the log was written
+    loading.started = "2026-12-01T10:00:01+00:00"
+    assert old_attempts([loading], log) == set()  # the new attempt wrote its own log
+    loading.resumed = 0
+    assert old_attempts([loading], log) == set()  # never restarted
+    assert old_attempts([waiting], []) == set()  # no log at all
+
+
+def test_what_an_ended_attempt_did_is_forgotten():
+    row = forget_attempt(
+        {"job": "j1", "history": [{"epoch": 1}], "epochs": 1, "step": "finding", "state": "running"}
+    )
+    assert row == {"job": "j1", "history": [], "epochs": 0, "step": None, "state": "running"}
