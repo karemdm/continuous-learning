@@ -12,3 +12,10 @@ def test_a_text_chooses_its_words_inline_by_a_count():
     script = read_static("js", "shell", "i18n.js")
     assert "choosePlurals(texts[textKey] ?? key, params)" in script
     assert 'count !== 0 && plurals.select(count) === "one" ? one : other' in script
+
+
+def test_a_count_already_written_with_separators_still_picks_the_plural_key():
+    # a count passed as "20" or "1,234" must read the .one or .other text, never show the bare key
+    script = read_static("js", "shell", "i18n.js")
+    assert '"count" in params ? countOf(params.count) : Number.NaN' in script
+    assert "Number.isNaN(count) ? key : pluralKey(key, count)" in script

@@ -1,0 +1,1 @@
+- Label no longer shows a text key when the only images left are the ones kept to measure: the empty list says how many remain, in the singular or the plural.
