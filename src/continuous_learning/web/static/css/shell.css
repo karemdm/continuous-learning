@@ -232,6 +232,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .topbar-type .type-switcher > button + button { margin-inline-start: -1px; }
   .topbar-type .type-switcher > button:first-child { border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); }
   .topbar-type .type-switcher > button:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }
+  .crumb a { display: inline-flex; align-items: center; min-block-size: 24px; }  /* a crumb link is at least 24 px high (WCAG 2.5.8) */
   .crumb:not(.crumb-keep) { display: none; }
   .crumb + .crumb::before { display: none; }
   .breadcrumb ol { min-inline-size: 0; }  /* the list may shrink below its name, so the name ends with an ellipsis before the Activity button */

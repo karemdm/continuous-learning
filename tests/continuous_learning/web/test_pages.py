@@ -8631,3 +8631,15 @@ def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name(
     assert '"aria-labelledby": ts.text.id' in read_static(*base, "text-search.js")
     assert texts("pt")["ui.progress.named"] == "Progresso do rótulo: {name}"
     assert '"aria-labelledby": "import-title"' in read_static(*base, "import-card.js")
+
+
+def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_24_px():
+    # issue #1513: WCAG 2.5.8 (24 px) for a 16 px info button, 19 px crumbs and 18 px link buttons
+    css = ("css",)
+    assert "@media (pointer: coarse), (max-width: 767px) { .btn-link { min-block-size: 24px;" in read_static(
+        *css, "app.css"
+    )
+    assert ".auto-info { inline-size: 24px; block-size: 24px; }" in read_static(*css, "label-learn.css")
+    assert ".crumb a { display: inline-flex; align-items: center; min-block-size: 24px; }" in read_static(
+        *css, "shell.css"
+    )

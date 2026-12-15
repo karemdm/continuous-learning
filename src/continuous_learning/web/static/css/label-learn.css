@@ -60,6 +60,10 @@
 .auto-info:hover { color: var(--text); }
 .auto-info { position: relative; }
 .auto-info::after { content: ""; position: absolute; inset: calc((16px - var(--hit-min)) / 2); }
+@media (pointer: coarse), (max-width: 767px) {
+  .auto-info { inline-size: 24px; block-size: 24px; }  /* the target is at least 24 px (WCAG 2.5.8) */
+  .auto-info::after { inset: calc((24px - var(--hit-min)) / 2); }
+}
 .auto-help { position: absolute; z-index: 30; inset-block-start: calc(2.25rem); inset-inline: var(--space-3); max-inline-size: 320px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--float-bg); box-shadow: var(--elev-2); color: var(--text); font-size: var(--text-base); line-height: 1.25rem; font-weight: var(--weight-regular, 400); }
 .auto-switch { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 44px; block-size: var(--control-lg); padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-md); }
 .auto-track { position: relative; inline-size: 40px; block-size: 22px; border: 2px solid var(--control-border); border-radius: 999px; background: var(--surface); transition: background-color 120ms; }
