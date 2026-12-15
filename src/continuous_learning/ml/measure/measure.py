@@ -26,6 +26,7 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY
+from continuous_learning.ml.measure.primary import MACRO_F1
 
 MEASURED = "measured"
 NOT_ENOUGH_DATA = "not_enough_data"
@@ -206,6 +207,7 @@ def measure(
     ]
     result: JsonObject = {
         "source": "reference",
+        "primary": MACRO_F1,
         "n": count,
         "floor": FLOOR_PER_CLASS,
         "status": NO_REFERENCE if not count else MEASURED,

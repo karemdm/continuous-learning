@@ -55,6 +55,7 @@ from continuous_learning.ml.measure.measure import (
     number,
     steady_estimate,
 )
+from continuous_learning.ml.measure.primary import MAP50
 from continuous_learning.ml.segmentation.mask_matching import ImageMasks, MaskMatches, match_masks
 
 __all__ = [
@@ -219,6 +220,7 @@ def measure_instance_masks(
     total = sum(size[1] for size in sizes.values())
     result: JsonObject = {
         "source": source,
+        "primary": MAP50,
         "n": {"images": len(used), "instances": total},
         "left_out": sum(found.left_out),
         "floor": FLOOR_PER_CLASS,
