@@ -62,3 +62,16 @@ def test_deleting_all_boxes_or_shapes_says_delete_and_trash_says_trash():
         assert pt[f"ui.{kind}.delete_all"].startswith("Apagar todas")
     assert "trash" in en["ui.data.selection.remove.other"]
     assert "lixeira" in pt["ui.data.selection.remove.other"]
+
+
+# en spells as in American English, as "labeled" and "dataset" already do; placeholders are code names
+BRITISH = re.compile(r"\b(colours?|cancell\w*|licences?|recognis\w*|labell\w*)\b", re.IGNORECASE)
+
+
+def test_en_uses_american_spelling():
+    found = {
+        key: BRITISH.findall(text)
+        for key, text in load("en").items()
+        if BRITISH.search(re.sub(r"\{[^{}]*\}", "", text))
+    }
+    assert not found, f"British spelling in en (write color, canceled, license, recognize, labeled): {found}"
