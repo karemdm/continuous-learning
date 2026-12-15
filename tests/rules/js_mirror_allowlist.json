@@ -107,7 +107,6 @@
   "web/static/js/components/shapes/polygon-dom.js",
   "web/static/js/components/shapes/polygon-edit.js",
   "web/static/js/components/shapes/polygon-pointer.js",
-  "web/static/js/components/shapes/polygon-query.js",
   "web/static/js/components/shapes/polygon-state.js",
   "web/static/js/components/shapes/polygon-view.js",
   "web/static/js/components/shapes/review-actions.js",

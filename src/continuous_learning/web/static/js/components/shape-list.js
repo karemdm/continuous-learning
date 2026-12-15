@@ -65,6 +65,8 @@ export function splitKeys(keys) {
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
  * @param {Function} options.describe - gives the accessible name of a row: `(box, guess)`.
  * @param {Function} options.sizeOf - gives the size of a box in pixels of the image, as text.
+ * @param {Function} [options.detailOf] - gives the longer detail of the tooltip of a row (a polygon adds its points);
+ *   `sizeOf` by default.
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js`: the words of polygons
  *   in a segmentation type); `t` by default.
  * @param {Function} options.onSelect - called with `(id, guess)` when a row is chosen (guess: a suggestion).
@@ -81,8 +83,8 @@ export function splitKeys(keys) {
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = () => {}, words = t }) {
-  const s = createState({ classOf, describe, sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, words });
+export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = () => {}, words = t }) {
+  const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, words });
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
   paint(s);
   return {
@@ -322,7 +324,7 @@ function paint(s) {
  * @returns {HTMLElement} the row.
  */
 function paintRow(s, box, guess, selectedKey, index) {
-  const { words, sizeOf } = s;
+  const { words, sizeOf, detailOf } = s;
   const key = rowKey(box.id, guess);
   const item = s.classOf(box.class_id);
   const name = item ? item.name : box.class_id;
@@ -346,7 +348,7 @@ function paintRow(s, box, guess, selectedKey, index) {
     },
     eye,
     classSwatch(item ?? { color: "transparent" }),
-    el("span", { class: "shape-name", title: `${name} ${number}, ${sizeOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : [number, sizeOf(box), marks].filter(Boolean).join(" · "))),
+    el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : [number, sizeOf(box), marks].filter(Boolean).join(" · "))),
     source,
     more,
   );

@@ -19,7 +19,7 @@ import {
   withVertex,
 } from "./polygon-geometry.js";
 import { readVertexKey, vertexKey } from "./polygon-helpers.js";
-import { describe, say, selectedPolygon, sizeText } from "./polygon-query.js";
+import { describe, detailText, say, selectedPolygon, sizeText } from "./polygon-query.js";
 import {
   drawChips,
   drawDraft,
@@ -108,6 +108,7 @@ export function shapesApi(s) {
     },
     describe: (shape) => describe(s, shape),
     sizeText: (shape) => sizeText(s, shape),
+    detailText: (shape) => detailText(s, shape),
     render: () => render(s),
     refresh: () => refresh(s)
   };
