@@ -55,7 +55,7 @@ def test_the_state_lists_the_variants_the_missing_modules_and_the_cache(client, 
 
 
 def test_the_engines_list_both_networks_with_the_licence_of_their_weights(client):
-    engines = client.get("/api/ml/sam/engines").json()
+    engines = client.get("/api/ml/sam/engines").json()["engines"]
     assert [item["component"] for item in engines] == ["sam21", "mobilesam", "samhq"]
     assert [item["family"] for item in engines] == ["int-sam21", "int-mobilesam", "int-samhq"]
     assert [item["licence"] for item in engines] == ["Apache-2.0", "MIT", "Apache-2.0"]

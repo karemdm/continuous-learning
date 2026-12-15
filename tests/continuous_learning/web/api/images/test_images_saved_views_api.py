@@ -17,7 +17,7 @@ def test_views_are_saved_listed_renamed_and_deleted(client, url):
     view = saved.json()
     assert (view["id"], view["name"]) == ("v001", "Night")
     assert view["filter"] == {**FILTER, "class_ids": [], "include_reference": False}
-    renamed = client.post(f"{url}/v001/rename", json={"name": "Night, to review"}).json()
+    renamed = client.patch(f"{url}/v001", json={"name": "Night, to review"}).json()
     assert renamed["name"] == "Night, to review"
     assert [item["name"] for item in client.get(url).json()["views"]] == ["Night, to review"]
     assert client.delete(f"{url}/v001").json()["id"] == "v001"
@@ -32,7 +32,7 @@ def test_a_wrong_view_is_refused(client, url):
     assert (empty.status_code, empty.json()["code"]) == (422, "view_name_empty")
     long = client.post(url, json={"name": "x" * 61, "filter": {}})
     assert (long.status_code, long.json()["params"]) == (422, {"length": 61, "max": 60})
-    missing = client.post(f"{url}/v009/rename", json={"name": "x"})
+    missing = client.patch(f"{url}/v009", json={"name": "x"})
     assert (missing.status_code, missing.json()["code"]) == (404, "view_not_found")
     assert client.delete(f"{url}/v009").status_code == 404
     odd = client.post(url, json={"name": "x", "filter": {"kind": "everything"}})

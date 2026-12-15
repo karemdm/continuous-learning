@@ -38,6 +38,18 @@ class TypeOut(BaseModel):
     changeable: bool
 
 
+class TypeKindListOut(BaseModel):
+    """Answer of ``GET /api/types``: the kinds in display order."""
+
+    types: list[TypeKindOut]
+
+
+class TypeListOut(BaseModel):
+    """Answer of ``GET /api/projects/{id}/types``: the types of the project in display order."""
+
+    types: list[TypeOut]
+
+
 class TypeCreate(Strict):
     """Body of ``POST /api/projects/{id}/types``."""
 
@@ -63,7 +75,7 @@ def type_out(info: TypeInfo) -> TypeOut:
 
 
 @router.get("/types")
-def list_type_kinds() -> list[TypeKindOut]:
+def list_type_kinds() -> TypeKindListOut:
     """List every kind of annotation type in display order, with its availability.
 
     The interface shows the kinds that are not available yet as disabled.
@@ -71,11 +83,11 @@ def list_type_kinds() -> list[TypeKindOut]:
     Returns:
         The kinds of annotation type.
     """
-    return [TypeKindOut(id=kind.id, available=kind.available) for kind in catalogue()]
+    return TypeKindListOut(types=[TypeKindOut(id=kind.id, available=kind.available) for kind in catalogue()])
 
 
 @router.get("/projects/{project_id}/types")
-def list_project_types(project_id: str, types: TypesDep) -> list[TypeOut]:
+def list_project_types(project_id: str, types: TypesDep) -> TypeListOut:
     """List the annotation types of a project in display order.
 
     Args:
@@ -85,7 +97,7 @@ def list_project_types(project_id: str, types: TypesDep) -> list[TypeOut]:
     Returns:
         The annotation types with their classes and number of labelled images.
     """
-    return [type_out(info) for info in types.list_types(project_id)]
+    return TypeListOut(types=[type_out(info) for info in types.list_types(project_id)])
 
 
 @router.post("/projects/{project_id}/types", status_code=status.HTTP_201_CREATED)

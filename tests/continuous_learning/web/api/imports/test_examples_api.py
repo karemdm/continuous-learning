@@ -65,7 +65,7 @@ def test_download_then_project_imports_the_class_folders_as_a_classification_pro
     assert project["name"] == "Pisos"
     done = wait_for(client, made.json()["job"]["id"])
     assert done["state"] == "done" and done["params"]["example"] == "tiles"
-    classes = client.get(f"/api/projects/{project['id']}/types/classification/classes").json()
+    classes = client.get(f"/api/projects/{project['id']}/types/classification/classes").json()["classes"]
     assert sorted(item["name"] for item in classes) == ["cracked", "healthy"]
     listing = client.get(f"/api/projects/{project['id']}/images?limit=1&type=classification").json()
     assert listing["total"] == 7

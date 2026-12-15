@@ -186,6 +186,9 @@ def test_thumb_is_webp_with_cache_headers(client, pid, folder):
     assert response.headers["etag"] == f'"{image_id}-256"'
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.content[:4] == b"RIFF"
+    head = client.head(f"/api/images/{image_id}/thumb")
+    assert (head.status_code, head.headers["content-type"], head.content) == (200, "image/webp", b"")
+    assert client.head(f"/api/images/{image_id}/file").status_code == 200
 
 
 def test_file_is_the_original_with_its_real_content_type(client, pid, folder, tmp_path, make_image):
@@ -243,6 +246,8 @@ def test_remove_deletes_from_the_index_and_stops_serving(client, pid, folder):
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 2
     assert client.get(f"/api/images/{ids[0]}/file").status_code == 404
     assert client.get(f"/api/images/{ids[3]}/file").status_code == 200
+    again = client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0], "0" * 16]})
+    assert (again.status_code, again.json()["code"]) == (404, "image_not_found")
 
 
 def test_file_stays_served_while_another_project_uses_it(client, pid, folder):

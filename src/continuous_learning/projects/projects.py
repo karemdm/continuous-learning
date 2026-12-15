@@ -71,6 +71,9 @@ from continuous_learning.projects.project_models import (
 )
 from continuous_learning.projects.segmentation_merge import migrate, needs_merge
 
+# The job kinds whose work a busy mark already names: the reason is given once, by the mark.
+SAME_REASON: dict[str, str] = {"import_images": "import", "export_dataset": "export"}
+
 
 class Projects:
     """The projects of an open workspace.
@@ -443,13 +446,14 @@ class Projects:
             project_id: the project id.
 
         Returns:
-            The reasons (the marks and the registered sources) joined by a comma, or None when the project
-            is free.
+            The reasons (the marks and the registered sources) joined by a comma, each once, or None when the
+            project is free; a job kind that a mark already names (``import_images`` for ``import``) is
+            given by the mark's name.
         """
         with self._registry:
             found = set(self._busy.get(project_id, {}))
         for source in self._busy_sources:
-            found.update(source(project_id))
+            found.update(SAME_REASON.get(reason, reason) for reason in source(project_id))
         return ", ".join(sorted(found)) if found else None
 
     def check_removable(self, project: Project, annotation_type: str) -> None:

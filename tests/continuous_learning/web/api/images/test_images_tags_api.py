@@ -34,7 +34,7 @@ def test_tags_are_added_removed_and_renamed(client, pid, ids):
     assert client.post(f"{url}/remove", json={"ids": [ids[0]], "tag": "BAD LIGHTING"}).json() == {
         "ids": [ids[0]]
     }
-    renamed = client.post(f"{url}/rename", json={"tag": "bad lighting", "to": "Dim"})
+    renamed = client.patch(url, json={"tag": "bad lighting", "to": "Dim"})
     assert renamed.json() == {"name": "Dim", "images": 1}
     assert tags_of(client, pid) == [{"name": "Dim", "images": 1}]
 
@@ -47,7 +47,7 @@ def test_a_wrong_tag_is_refused(client, pid, ids):
     assert (long.status_code, long.json()["params"]) == (422, {"length": 41, "max": 40})
     semicolon = client.post(f"{url}/add", json={"ids": ids, "tag": "a;b"})
     assert (semicolon.status_code, semicolon.json()["code"]) == (422, "tag_name_separator")
-    missing = client.post(f"{url}/rename", json={"tag": "nope", "to": "x"})
+    missing = client.patch(url, json={"tag": "nope", "to": "x"})
     assert (missing.status_code, missing.json()["code"]) == (404, "tag_not_found")
     extra = client.post(f"{url}/add", json={"ids": ids, "tag": "a", "other": 1})
     assert extra.json()["code"] == "invalid_request"

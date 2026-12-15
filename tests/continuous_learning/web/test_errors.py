@@ -160,9 +160,17 @@ def test_a_missing_or_broken_body_is_invalid_request(client):
     missing = client.post("/api/projects", json={})
     assert missing.status_code == 422 and missing.json()["params"] == {"fields": "name"}
     broken = client.post("/api/projects", content=b"{not json", headers={"Content-Type": "application/json"})
-    assert broken.status_code == 422 and broken.json()["code"] == "invalid_request"
+    assert broken.status_code == 422 and broken.json()["params"] == {"fields": "body"}
     nothing = client.post("/api/projects")
     assert nothing.status_code == 422 and nothing.json()["params"] == {"fields": "body"}
+
+
+def test_a_value_outside_a_list_names_the_allowed_values(client):
+    pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
+    response = client.get(f"/api/projects/{pid}/images", params={"sort": "size"})
+    assert response.status_code == 422
+    assert response.json()["params"] == {"fields": "sort (import, review, useful)"}
+    assert "size" not in response.text
 
 
 def test_the_validation_text_is_translated(client):

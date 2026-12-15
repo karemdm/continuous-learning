@@ -39,7 +39,7 @@ class TagIdsIn(BaseModel):
 
 
 class TagRenameIn(BaseModel):
-    """Body of ``POST .../tags/rename``: the tag and its new name."""
+    """Body of ``PATCH .../tags``: the tag and its new name."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -104,7 +104,7 @@ def remove_tag(project_id: str, body: TagIdsIn, images: ImagesDep, tags: TagsDep
     return IdsOut(ids=tags.remove(project_id, body.ids, body.tag))
 
 
-@router.post("/projects/{project_id}/tags/rename")
+@router.patch("/projects/{project_id}/tags")
 def rename_tag(project_id: str, body: TagRenameIn, images: ImagesDep, tags: TagsDep) -> TagRenamedOut:
     """Rename a tag on every image; renaming it to another tag that exists joins the two.
 

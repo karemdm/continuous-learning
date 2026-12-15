@@ -61,7 +61,7 @@ export async function removeTag(projectId, ids, tag) {
  * @returns {Promise<{name: string, images: number}>} the name the images have now and how many have it.
  */
 export async function renameTag(projectId, tag, to) {
-  return api(`${tagsPath(projectId)}/rename`, { method: "POST", body: { tag, to }, quiet: true });
+  return api(tagsPath(projectId), { method: "PATCH", body: { tag, to }, quiet: true });
 }
 
 /**

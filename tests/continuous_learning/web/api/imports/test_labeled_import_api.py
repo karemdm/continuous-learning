@@ -28,7 +28,7 @@ def preview(client, pid, root, **body):
 
 
 def class_list(client, pid):
-    return client.get(f"/api/projects/{pid}/types/classification/classes").json()
+    return client.get(f"/api/projects/{pid}/types/classification/classes").json()["classes"]
 
 
 def wait_for(client, job_id):
@@ -353,7 +353,7 @@ def test_a_labelled_import_with_a_bad_task_changes_nothing(client, pid, root, ta
     bad = apply(client, pid, root, choices, anchor="file", level=2, job_size=0)
     assert bad.status_code == 422 and bad.json()["code"] == "job_size_invalid"
     assert (
-        client.get(f"/api/projects/{pid}/types/classification/classes").json() == []
+        client.get(f"/api/projects/{pid}/types/classification/classes").json()["classes"] == []
     )  # no class was created either
     taken_first = apply(client, pid, root, choices, anchor="file", level=2, task_name="One")
     wait_for(client, taken_first.json()["id"])
