@@ -19,6 +19,13 @@ from continuous_learning.core.errors_projects import ServerNotListening, Workspa
 
 OK = 0
 FAILED = 1
+# the next step in the terminal for a refusal the app answers with a dialog
+NEXT_STEP = {
+    "weights_consent_required": {
+        "en": "Run again with --download to download them.",
+        "pt": "Rode de novo com --download para baixá-los.",
+    },
+}
 
 Action = Callable[[Transport, argparse.Namespace], object]
 Formatter = Callable[[object], str]
@@ -89,7 +96,8 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     if as_json:
         print(json.dumps({"error": {"code": code, "detail": text, "params": params}}), file=sys.stderr)
     else:
-        print(text, file=sys.stderr)
+        step = NEXT_STEP.get(code, {})
+        print(f"{text}\n{step.get(language, step['en'])}" if step else text, file=sys.stderr)
     return FAILED
 
 

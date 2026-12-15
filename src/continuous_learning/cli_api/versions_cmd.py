@@ -45,9 +45,10 @@ def version_line(card: dict[str, Any], current: int | None) -> str:
         current: the number of the current version, or None when none was chosen.
 
     Returns:
-        ``v<number>``, the family and the date it was made, then ``current`` for the current version.
+        ``m<number>`` (as the app names it), the family and the date it was made, then ``current`` for the
+        current version.
     """
-    parts = [f"v{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-")]
+    parts = [f"m{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-")]
     if card.get("number") == current:
         parts.append("current")
     return "  ".join(parts)

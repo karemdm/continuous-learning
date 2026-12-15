@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="continuous-learning",
-        description="Few-shot and continual learning on abstract objects",
+        description="Teach a model with a few labeled images, then review its suggestions",
     )
     parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command")
@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--port", type=port_option, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
-    bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone")
+    bench = commands.add_parser("bench", help="measure how many images per second an image model reads")
     bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
     bench.add_argument(
         "--n",

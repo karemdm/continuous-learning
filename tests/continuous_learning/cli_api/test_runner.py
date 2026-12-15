@@ -48,3 +48,9 @@ def test_a_port_where_nothing_answers_says_so_when_the_workspace_is_held(tmp_pat
     error = json.loads(capsys.readouterr().err)["error"]
     assert error["code"] == "server_not_listening" and error["params"]["port"] == 18393
     assert "18393" in error["detail"] and "--port" in error["detail"]
+
+
+def test_a_download_to_agree_names_the_flag_that_agrees(capsys):
+    refusal = ApiError(409, "weights_consent_required", "The weights are not downloaded yet.", {})
+    assert fail(refusal, "en", False) == 1
+    assert capsys.readouterr().err.splitlines()[-1] == "Run again with --download to download them."

@@ -35,7 +35,7 @@ def test_each_version_is_one_line_with_the_current_one_marked():
         "current": 1,
     }
     assert versions_text(result).splitlines() == [
-        "v2  det-matching-ntt  2026-12-15T10:00:00+00:00",
-        "v1  -  -  current",
+        "m2  det-matching-ntt  2026-12-15T10:00:00+00:00",
+        "m1  -  -  current",
     ]
     assert versions_text({"models": [], "current": None}) == "No versions."

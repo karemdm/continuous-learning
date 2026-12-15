@@ -5,6 +5,9 @@ from typing import Any
 
 from continuous_learning.cli_api.runner import common_options, run_command
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.errors import message
+
+HEADER = ("ID", "Name", "Annotation types")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -74,7 +77,19 @@ def project_line(project: dict[str, Any]) -> str:
     Returns:
         ``id``, ``name`` and the annotation types, separated by two spaces.
     """
-    return f"{project['id']}  {project['name']}  {','.join(project['types'])}"
+    return "  ".join(project_cells(project))
+
+
+def project_cells(project: dict[str, Any]) -> tuple[str, str, str]:
+    """Give the columns of a project.
+
+    Args:
+        project: a project as the API gives it.
+
+    Returns:
+        The id, the name and the annotation types joined by a comma and a space.
+    """
+    return project["id"], project["name"], ", ".join(project["types"])
 
 
 def list_text(result: object) -> str:
@@ -84,11 +99,20 @@ def list_text(result: object) -> str:
         result: the answer of ``GET /api/projects``.
 
     Returns:
-        One line per project, then one per damaged folder; ``No projects.`` when there is none.
+        A header and one line per project in columns, then one per folder that could not be read with what
+        happened; ``No projects.`` when there is none.
     """
     assert isinstance(result, dict)
-    lines = [project_line(project) for project in result["projects"]]
-    lines += [f"{item['id']}  damaged ({item['code']})" for item in result["damaged"]]
+    rows = [project_cells(project) for project in result["projects"]]
+    lines = []
+    if rows:
+        widths = [max(len(row[column]) for row in [HEADER, *rows]) for column in range(2)]
+        lines = [
+            "  ".join([row[0].ljust(widths[0]), row[1].ljust(widths[1]), row[2]]) for row in [HEADER, *rows]
+        ]
+    lines += [
+        f"{item['id']}  could not be read: {message(item['code'], {}, 'en')}" for item in result["damaged"]
+    ]
     return "\n".join(lines) or "No projects."
 
 
