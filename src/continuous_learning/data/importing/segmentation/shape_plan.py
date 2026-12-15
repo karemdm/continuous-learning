@@ -39,6 +39,7 @@ from continuous_learning.data.importing.segmentation.shape_scan import (
     SHAPE_FORMATS,
     SHAPE_INVALID,
     VALUES,
+    ImageShapes,
     RawShape,
     Rings,
     ShapeScan,
@@ -338,23 +339,30 @@ def _instance(
     return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces]
 
 
-def _objects_of(shape: RawShape, size: tuple[int, int], files: dict[Path, np.ndarray]) -> int:
-    """Count the objects the apply makes of one shape: one per part of a value of a mask file, else one.
+def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]], list[str]]:
+    """Find what the import would keep of the shapes of one image, as the apply decides it.
 
     Args:
-        shape: the shape (not a crowd region).
-        size: ``(width, height)`` of its image.
-        files: the mask files of the image already read (filled here).
+        entry: the image with its shapes, as the reader found them.
 
     Returns:
-        The number of objects; 1 when the mask file cannot be read (the apply refuses it, as it says).
+        ``(shape, objects)`` of each shape kept, and the reasons of every shape refused (the reader's, a crowd
+        region, and the ones the geometry makes unusable: outside the image, too thin, a run-length that does
+        not fit).
     """
-    if shape.kind != VALUES:
-        return 1
-    try:
-        return len(parts(shape_mask(shape, size[0], size[1], files)))
-    except (ValueError, OSError, SyntaxError):
-        return 1
+    files: dict[Path, np.ndarray] = {}
+    refused = list(entry.refused)
+    kept: list[tuple[RawShape, list[ShapeInput]]] = []
+    for shape in entry.shapes:
+        try:
+            made = _instance("", shape, entry.size[0], entry.size[1], files)
+        except (ValueError, OSError, SyntaxError):
+            made = SHAPE_INVALID
+        if isinstance(made, str):
+            refused.append(made)
+        else:
+            kept.append((shape, made))
+    return kept, refused
 
 
 def build_objects(
@@ -426,22 +434,21 @@ def build_shape_preview(
     with_shapes = complete = polygons = empty = 0
     keys_by_image: list[list[str]] = []
     for entry in scan.images:
-        refused.update(entry.refused)
-        usable = [shape for shape in entry.shapes if not shape.crowd]
-        refused[SHAPE_CROWD] += len(entry.shapes) - len(usable)
-        polygons += sum(1 for shape in usable if is_polygon(shape))
+        usable, reasons = _usable(entry)
+        refused.update(reasons)
+        objects = [made for _, found in usable for made in found]
+        polygons += sum(1 for made in objects if made.kind == POLYGON)
         with_shapes += 1 if usable else 0
-        complete += 1 if all_listed and _lists_all(entry.refused, bool(usable), bool(entry.shapes)) else 0
-        no_object = not usable and _lists_all(entry.refused, False, bool(entry.shapes))
+        complete += 1 if all_listed and _lists_all(reasons, bool(usable), bool(entry.shapes)) else 0
+        no_object = not usable and _lists_all(reasons, False, bool(entry.shapes))
         empty += 1 if all_listed and no_object else 0
         seen: set[str] = set()
-        files: dict[Path, np.ndarray] = {}
-        for shape in usable:
+        for shape, found in usable:
             key = normalize_name(shape.name)
             if key not in names:
                 names[key] = [shape.name, 0, 0]
                 first[key] = entry.candidate.name
-            names[key][1] = int(names[key][1]) + _objects_of(shape, entry.size, files)
+            names[key][1] = int(names[key][1]) + len(found)
             if key not in seen:
                 seen.add(key)
                 names[key][2] = int(names[key][2]) + 1
