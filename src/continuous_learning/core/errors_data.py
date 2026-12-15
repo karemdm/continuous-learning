@@ -98,6 +98,13 @@ class BoxFileUnsupported(AppError):
         super().__init__("box_file_unsupported", {"path": path})
 
 
+class ShapesNotFound(AppError):
+    """A YOLO-seg folder has no image with a label file: nothing would be imported."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("shapes_not_found", {"path": path})
+
+
 class BoxFormatUnknown(AppError):
     """The format of a source of boxes was not named and cannot be told from its path."""
 

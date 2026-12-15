@@ -192,3 +192,17 @@ def test_a_folder_gives_the_images_with_a_label_file(tmp_path, make_image):
     a, b = scan.images
     assert [shape.name for shape in a.shapes] == ["Cell"] and a.refused == [SHAPE_KIND]
     assert b.shapes == [] and b.size == SIZE
+
+
+def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_image):
+    images, labels = tmp_path / "flat" / "images", tmp_path / "flat" / "labels"
+    for number, name in enumerate("ab"):
+        make_image(images / f"{name}.jpg", seed=number, size=SIZE)
+    labels.mkdir()
+    (labels / "a.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    (labels / "z.txt").write_text("", encoding="utf-8")
+    alone = scan_yolo_shapes(labels)
+    assert (alone.images, alone.orphans) == ([], 2)  # no image under the labels folder
+    scan = scan_yolo_shapes(labels, images)
+    assert [item.candidate.name for item in scan.images] == ["a.jpg"]
+    assert (scan.unlisted, scan.orphans, len(scan.images[0].shapes)) == (1, 1, 1)
