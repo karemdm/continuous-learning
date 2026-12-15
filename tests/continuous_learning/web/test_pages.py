@@ -8756,3 +8756,19 @@ def test_data_opens_on_the_images_after_an_import():
     finished = read_static("js", "components", "data", "data-import.js")
     assert "landOnImages(s, last)" in opened and "LANDED_KEY" in opened
     assert 'showTab(s, "images")' in finished and "LANDED_KEY" in finished
+
+
+@needs_node
+def test_an_unreachable_target_says_why_next_to_the_message():
+    # issue #1541: a perfect 20/20 said only "95% right is not reachable"; the interval was in a footnote
+    curve = (
+        "[{n: 20, right: 20, accuracy: {value: 1, low: 0.839, high: 1}},"
+        " {n: 25, right: 24, accuracy: {value: 0.96, low: 0.8, high: 0.99}}, {n: 4, right: 4}]"
+    )
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "surestRow, targetText",
+        f"[surestRow({curve}).n, surestRow([{{n: 3}}]),"
+        f" targetText({{n: 20, curve: {curve}, target: {{target: 0.95, reachable: false, level: null}}}})]",
+    )
+    assert found == [20, None, "ui.likely.unreachable_why"]
