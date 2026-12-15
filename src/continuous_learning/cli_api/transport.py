@@ -10,7 +10,7 @@ import asyncio
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
 from typing import Any, Protocol
 
@@ -64,7 +64,7 @@ class Exchange:
         self.status = 200
         self.chunks: list[bytes] = []
 
-    async def receive(self) -> dict[str, Any]:
+    async def receive(self) -> MutableMapping[str, Any]:
         """Give the next event of the request (the body, then a disconnect).
 
         Returns:
@@ -72,7 +72,7 @@ class Exchange:
         """
         return self.pending.pop(0) if self.pending else {"type": "http.disconnect"}
 
-    async def send(self, message: dict[str, Any]) -> None:
+    async def send(self, message: MutableMapping[str, Any]) -> None:
         """Take one event of the answer.
 
         Args:

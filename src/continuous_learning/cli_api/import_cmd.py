@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
@@ -78,7 +79,7 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
     return body
 
 
-def choices_of(preview: dict) -> list[dict[str, object]]:
+def choices_of(preview: dict[str, Any]) -> list[dict[str, object]]:
     """Take the mapping the preview proposes for every name it found.
 
     Args:

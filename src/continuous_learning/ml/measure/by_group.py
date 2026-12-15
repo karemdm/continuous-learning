@@ -303,7 +303,7 @@ def object_wrong(
         hits = np.bincount(match.image[kept & found], minlength=len(used))
         wanted = sized.reference_sizes[:, list(part.sizes)].sum(axis=1)
         bad |= part.images & (wanted > hits)
-    return sorted(used[position] for position in np.flatnonzero(bad))
+    return sorted(used[int(position)] for position in np.flatnonzero(bad))
 
 
 def class_measured(

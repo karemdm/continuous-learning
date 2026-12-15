@@ -157,7 +157,7 @@ class PlannedImage:
     """
 
     candidate: Candidate
-    boxes: list[tuple[str, tuple[float, float, float, float]]]
+    boxes: list[tuple[str, tuple[float, float, float, float], frozenset[str]]]
     complete: bool
     refused: list[str]
 

@@ -7,7 +7,7 @@ writes a label, so both are allowed while a job uses the project. See ``labeling
 """
 
 from dataclasses import asdict, replace
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict
@@ -83,7 +83,8 @@ def chosen_limits(saved: Limits, asked: dict[str, float | int | None]) -> Limits
     Returns:
         The thresholds to use.
     """
-    return replace(saved, **{name: value for name, value in asked.items() if value is not None})
+    chosen: dict[str, Any] = {name: value for name, value in asked.items() if value is not None}
+    return replace(saved, **chosen)
 
 
 def issues_out(item: ShownIssue) -> IssueOut:

@@ -9,7 +9,7 @@ from typing import Any
 import torch
 
 
-class Stretched(torch.nn.Module):
+class Stretched(torch.nn.Module):  # type: ignore[misc,unused-ignore]
     """A SegFormer that answers the softmax over its planes at the side of its input.
 
     Args:
