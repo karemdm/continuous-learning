@@ -2,10 +2,9 @@
 
 import time
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Protocol
 
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.box_levels import LEVEL_RULE
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
@@ -17,7 +16,16 @@ from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.versions.card_warnings import warning_fields
 
 
-def licences_of(family: Family) -> tuple[list[str], bool]:
+class Licensed(Protocol):
+    """Anything that carries the licence block of a family manifest (a ``Family``, a ``MemoryFamily``)."""
+
+    @property
+    def licence(self) -> Mapping[str, Any]:
+        """The licence block of the manifest (``code``, ``weights``, ``research_only``)."""
+        ...
+
+
+def licences_of(family: Licensed) -> tuple[list[str], bool]:
     """Give the licences a version carries and whether it is for research only.
 
     Args:
@@ -33,8 +41,8 @@ def licences_of(family: Family) -> tuple[list[str], bool]:
     return list(dict.fromkeys(names)), bool(licence.get("research_only"))
 
 
-def licence_fields(family: Family, inherited: Mapping[str, Any] | None = None) -> JsonObject:
-    """Give the licences every card records, the one rule of every type (boxes, masks, regions, anomaly).
+def licence_fields(family: Licensed, inherited: Mapping[str, Any] | None = None) -> JsonObject:
+    """Give the licences every card records, one rule of every type (labels, boxes, masks, regions, anomaly).
 
     Args:
         family: the family of the version.

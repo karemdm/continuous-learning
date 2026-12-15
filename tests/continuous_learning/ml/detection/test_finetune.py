@@ -67,6 +67,8 @@ def test_classes_with_too_few_examples_are_left_out_and_two_classes_are_needed(t
     card = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]
     assert done.state == "done" and len(card["classes"]) == 2
     assert card["support"]["left_out"] == {train_kit.class_ids[2]: 3}
+    # issue #1550: a fine-tuned classification version records its licences like every other type
+    assert card["licences"] and card["research_only"] is False
 
 
 def test_too_few_examples_or_a_family_that_does_not_train_are_refused_before_queueing(train_kit):

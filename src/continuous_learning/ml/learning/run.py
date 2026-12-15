@@ -14,6 +14,7 @@ from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.embeddings.embed import Extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import DONT_KNOW, LEVELS, Model, Predictions
@@ -135,6 +136,7 @@ def learn_card(run: LearnRun) -> JsonObject:
         "rejections": run.rejections,
         "measure": run.measured,
         "seconds": round(time.monotonic() - run.started, 2),
+        **licence_fields(family),
     }
 
 
