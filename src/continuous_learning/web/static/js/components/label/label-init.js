@@ -268,6 +268,7 @@ export function buildStage(s) {
       layer: s.canvas.layer("heatmap"),
       onChange: (...args) => buildStageOnChange(s, ...args),
       onBlocked: (text) => showToast(text, { plain: true }),
+      hasVersion: () => s.loadedModel !== null,
     })
     : null;
   // "Defect region" (anomaly only): the mask that came with the image, shown over it; on by default

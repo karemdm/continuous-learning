@@ -8816,3 +8816,13 @@ def test_the_zoom_follows_the_language_of_the_interface():
         painted = read_static("js", "components", *path)
         assert "formatZoom(zoom)" in painted and "Intl.NumberFormat(undefined" not in painted
     assert 'name === "gamma" ? formatDecimal(value, 2)' in read_static("js", "components", "image-tune.js")
+
+
+def test_the_anomaly_map_is_not_asked_for_before_the_first_version():
+    # every image logged a 404 no_anomaly_map in the console of a project with no version
+    where = read_component("anomaly-map.js")
+    assert "if (imageId === null || !hasVersion()) {" in where
+    assert where.index("!hasVersion()") < where.index("await api(`${base}/maps/${imageId}`")
+    assert "hasVersion: () => s.loadedModel !== null," in read_static(
+        "js", "components", "label", "label-init.js"
+    )

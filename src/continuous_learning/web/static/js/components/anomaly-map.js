@@ -1,8 +1,8 @@
 /**
  * "Show where" of the anomaly type: the score map of the image on screen drawn over it in the heatmap layer of the
  * canvas, with the legend of the ramp in words. It is off by default and remembered per project. The map is read
- * from `GET .../maps/{image}` only while it is on; a map is never stretched per image (the server places the values
- * on the scale of the version). When there is no map the control stays visible and says why: the image is kept to
+ * from `GET .../maps/{image}` once the project has a version; a map is never stretched per image (the server places
+ * the values on the scale of the version). When there is no map the control stays visible and says why: the image is kept to
  * measure, there is no version yet, or the version did not score this image.
  * @module components/anomaly-map
  */
@@ -31,12 +31,13 @@ const REASONS = {
  *   or when it was not asked for).
  * @param {Function} options.onBlocked - called with the text that says why there is no map, when the person asks for it
  *   and there is none.
+ * @param {Function} [options.hasVersion] - tells whether the project has a version; without one no map is asked for.
  * @returns {{legend: HTMLElement, isOn: Function, toggle: Function, setImage: Function}} the legend (hidden until a
  *   map is drawn), whether the map is on, `toggle()` (while there is no map it changes nothing, so the control never
  *   looks pressed without one, and calls `onBlocked` with the text that says why), and `setImage(imageId)` (null when there is no
  *   image).
  */
-export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked }) {
+export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, hasVersion = () => true }) {
   let on = readSetting(KEY + projectId, "off") === "on";
   let imageId = null;
   let token = 0;
@@ -87,8 +88,8 @@ export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked }
     token += 1;
     const mine = token;
     reason = null;
-    if (imageId === null) {
-      reason = "no_map";
+    if (imageId === null || !hasVersion()) {
+      reason = imageId === null ? "no_map" : "no_version";  // before the first version there is no map to read
       paint(false);
       return;
     }
