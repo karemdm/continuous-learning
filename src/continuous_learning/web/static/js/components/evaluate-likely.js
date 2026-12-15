@@ -12,12 +12,13 @@
 
 import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { measureStatus } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY } from "../shell/types.js";
 import { drawLikelyChart } from "./likely-chart.js";
-import { choiceText, coverText, rightText, targetPercent, usedText } from "./likely-choice.js";
+import { choiceText, coverText, percentDown, rightText, targetPercent, usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The share asked for at first, and the range the field takes, in percent. */
@@ -68,6 +69,15 @@ export function nowText(found, type) {
 }
 
 /**
+ * Find the level whose share right is surest: the row of the curve with the highest low end of its interval.
+ * @param {Array<Object>} curve - the rows of the coverage curve (`accuracy` only on the rows with enough answers).
+ * @returns {Object|null} the row, or null when no row has an accuracy.
+ */
+export function surestRow(curve) {
+  return curve.filter((row) => row.accuracy).reduce((best, row) => (best === null || row.accuracy.low > best.accuracy.low ? row : best), null);
+}
+
+/**
  * Write the answer of the target field.
  * @param {Object} found - the coverage answer with `target`.
  * @returns {string} the sentence.
@@ -75,7 +85,14 @@ export function nowText(found, type) {
 export function targetText(found) {
   const asked = found.target;
   if (!asked?.reachable) {
-    return t("ui.likely.unreachable", { target: targetPercent(asked?.target ?? 0) });
+    const target = targetPercent(asked?.target ?? 0);
+    const best = surestRow(found.curve ?? []);
+    if (!best) {
+      return t("ui.likely.unreachable", { target });
+    }
+    // the reason in plain words next to the message: even all right, a few images leave a wide interval (#1541)
+    const values = { target, right: formatNumber(best.right), n: formatNumber(best.n), low: percentDown(best.accuracy.low) };
+    return t("ui.likely.unreachable_why", values);
   }
   return t("ui.likely.reached", { cover: coverText(asked.level, found.n), right: rightText(asked.level.accuracy) });
 }
