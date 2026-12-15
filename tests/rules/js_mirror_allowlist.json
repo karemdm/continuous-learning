@@ -43,7 +43,6 @@
   "web/static/js/components/curation/curation-viewer.js",
   "web/static/js/components/curation/map-api.js",
   "web/static/js/components/curation/map-geometry.js",
-  "web/static/js/components/curation/map-render.js",
   "web/static/js/components/curation/regions-actions.js",
   "web/static/js/components/curation/regions-edit.js",
   "web/static/js/components/damaged-folders.js",
