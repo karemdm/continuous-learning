@@ -1,9 +1,11 @@
+"""Tests of ``data/formats/shape_scan.py``."""
+
 import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.data.importing.detection.box_scan import ImageIndex
-from continuous_learning.data.importing.segmentation.shape_scan import (
+from continuous_learning.data.formats.box_scan import ImageIndex
+from continuous_learning.data.formats.shape_scan import (
     COCO_RLE,
     CVAT_MASK,
     RINGS,

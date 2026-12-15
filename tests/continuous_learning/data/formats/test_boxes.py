@@ -1,16 +1,13 @@
 import json
 from xml.etree import ElementTree
 
-from continuous_learning.data.formats.boxes import (
-    BoxImage,
-    coco_text,
-    cvat_text,
-    label_path,
-    number,
-    pixels,
+from continuous_learning.data.formats.boxes import BoxImage, label_path, number, pixels
+from continuous_learning.data.formats.coco import coco_boxes_text
+from continuous_learning.data.formats.cvat import cvat_boxes_text
+from continuous_learning.data.formats.yolo import (
     yaml_text,
+    yolo_boxes_label,
     yolo_classes,
-    yolo_label,
     yolo_line,
     yolo_split_yaml,
     yolo_yaml,
@@ -35,7 +32,7 @@ def test_numbers_have_no_trailing_zeros_or_exponents():
 
 
 def test_coco_lists_every_image_with_pixel_boxes_and_the_classes_from_one():
-    data = json.loads(coco_text(IMAGES, CLASSES, "Tiles"))
+    data = json.loads(coco_boxes_text(IMAGES, CLASSES, "Tiles"))
     assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg", "c.jpg"]
     assert data["categories"] == [{"id": 1, "name": "Crack"}, {"id": 2, "name": 'Say "hi"'}]
     first, second = data["annotations"]
@@ -50,9 +47,9 @@ def test_coco_lists_every_image_with_pixel_boxes_and_the_classes_from_one():
 
 def test_yolo_writes_relative_centres_and_an_empty_file_only_for_a_complete_image():
     assert yolo_line(1, (0.1, 0.2, 0.3, 0.4)) == "1 0.25 0.4 0.3 0.4"
-    assert yolo_label(IMAGES[0]) == "0 0.25 0.4 0.3 0.4\n1 0.625 0.75 0.25 0.5\n"
-    assert yolo_label(IMAGES[1]) == ""  # complete: nothing here
-    assert yolo_label(IMAGES[2]) is None  # nobody labelled it
+    assert yolo_boxes_label(IMAGES[0]) == "0 0.25 0.4 0.3 0.4\n1 0.625 0.75 0.25 0.5\n"
+    assert yolo_boxes_label(IMAGES[1]) == ""  # complete: nothing here
+    assert yolo_boxes_label(IMAGES[2]) is None  # nobody labelled it
     assert label_path(IMAGES[0]).as_posix() == "labels/a.txt"
     assert yolo_classes(CLASSES) == 'Crack\nSay "hi"\n'
     assert (
@@ -69,7 +66,7 @@ def test_the_yaml_of_a_split_points_each_part_at_its_images():
 
 
 def test_cvat_writes_the_labels_and_the_boxes_in_pixels():
-    text = cvat_text(IMAGES, CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")
+    text = cvat_boxes_text(IMAGES, CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")
     assert text.startswith('<?xml version="1.0" encoding="utf-8"?>\n<annotations>')
     root = ElementTree.fromstring(text)
     assert [item.text for item in root.findall("./meta/task/labels/label/name")] == ["Crack", 'Say "hi"']
@@ -96,12 +93,12 @@ def test_flags_go_to_coco_as_attributes_and_to_cvat_as_occluded_and_attributes()
         False,
         [frozenset({"occluded", "difficult"}), frozenset()],
     )
-    first, second = json.loads(coco_text([image], CLASSES, "Tiles"))["annotations"]
+    first, second = json.loads(coco_boxes_text([image], CLASSES, "Tiles"))["annotations"]
     assert first["attributes"] == {"occluded": True, "difficult": True} and first["iscrowd"] == 0
     assert "attributes" not in second
-    boxes = ElementTree.fromstring(cvat_text([image], CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")).findall(
-        "image/box"
-    )
+    boxes = ElementTree.fromstring(
+        cvat_boxes_text([image], CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")
+    ).findall("image/box")
     assert [box.get("occluded") for box in boxes] == ["1", "0"]
     assert [(item.get("name"), item.text) for item in boxes[0].findall("attribute")] == [
         ("difficult", "true")

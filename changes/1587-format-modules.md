@@ -1,0 +1,1 @@
+- Each annotation format (COCO, CVAT, YOLO, Pascal VOC, LabelMe, mask PNG) now has one module in `data/formats/` that reads and writes it, and the imports with classes, boxes and polygons share one job skeleton (#1587).

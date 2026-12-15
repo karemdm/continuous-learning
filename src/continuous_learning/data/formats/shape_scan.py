@@ -1,12 +1,11 @@
 """What a reader of polygons and masks found, and how each shape becomes the pixels of the image.
 
-Five sources are read, each by its own module: COCO (``shape_coco.py``: polygons, uncompressed and compressed
-RLE, ``iscrowd``), YOLO-seg (``shape_yolo.py``: normalised polygon lines), CVAT XML 1.1 (``shape_cvat.py``:
-``<polygon>`` and ``<mask>``), LabelMe JSON (``shape_labelme.py``: ``polygon`` shapes) and a folder of mask
-PNG
-files next to the images (``shape_masks.py``: a class per pixel value). All turn their source into a
-``ShapeScan``: for each image found, the shapes with the
-*name* of their class, in the order the source gives them (``order``), and the reason of each shape refused.
+Five sources are read, each by the module of its format: COCO (``coco.py``: polygons, uncompressed and
+compressed RLE, ``iscrowd``), YOLO-seg (``yolo.py``: normalised polygon lines), CVAT XML 1.1 (``cvat.py``:
+``<polygon>`` and ``<mask>``), LabelMe JSON (``labelme.py``: ``polygon`` shapes) and a folder of mask PNG
+files next to the images (``masks.py``: a class per pixel value). All turn their source into a
+``ShapeScan``: for each image found, the shapes with the *name* of their class, in the order the source gives
+them (``order``), and the reason of each shape refused.
 The rest of the import is shared (``shape_import.py``).
 
 A shape keeps its geometry as the source wrote it (``kind`` and ``data``) and is turned into pixels only when
@@ -32,42 +31,73 @@ from pathlib import Path
 from typing import cast
 
 import numpy as np
+from PIL import Image
 
-from continuous_learning.data.importing.detection.box_scan import (
-    COCO,
-    CVAT,
-    LABELME,
-    YOLO,
-    ImageIndex,
-    Size,
-    image_size,
-)
-from continuous_learning.data.importing.segmentation.mask_import import mask_values
+from continuous_learning.data.formats.box_scan import COCO, CVAT, LABELME, YOLO, ImageIndex, Size, image_size
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.shapes.geometry import Mask, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import rle_decode
 
 MASKS = "masks"
+
+
 SHAPE_FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, LABELME)
+
+
 RINGS = "rings"
+
+
 COCO_RLE = "coco_rle"
+
+
 CVAT_MASK = "cvat_mask"
+
+
 VALUES = "values"
+
+
 SHAPE_KIND = "shape_kind"
+
+
 SHAPE_INVALID = "shape_invalid"
+
+
 SHAPE_CROWD = "shape_crowd"
+
+
 SHAPE_EMPTY = "shape_empty"
+
+
 RING_MIN = 3  # vertices of the smallest polygon
+
+
 RLE_BITS = 5  # bits of a run per character of a compressed COCO run-length
+
+
 RLE_MORE = 0x20  # the bit that says another character follows
+
+
 RLE_SIGN = 0x10  # the sign bit of the last character
+
+
 RLE_BASE = 48  # the character of the value 0
 
+
 Point = tuple[float, float]
+
+
 Ring = tuple[Point, ...]
+
+
 Rings = tuple[Ring, ...]
+
+
 CvatRuns = tuple[tuple[int, ...], int, int, int, int]  # counts, left, top, width, height
+
+
 FileValues = tuple[Path, tuple[int, ...]]  # the mask file and the values of the shape
+
+
 Geometry = Rings | Mapping[str, object] | CvatRuns | FileValues
 
 
@@ -328,3 +358,20 @@ def shape_mask(shape: RawShape, width: int, height: int, files: dict[Path, np.nd
     if values.shape != (height, width):
         raise ValueError("mask file of another size")
     return np.isin(values, wanted)
+
+
+def mask_values(path: Path) -> np.ndarray:
+    """Read the pixel values of a mask file.
+
+    Args:
+        path: a PNG or TIFF kept as the mask of an image.
+
+    Returns:
+        ``(height, width)`` integers: the palette index, the grey level or, in colour, ``r<<16 | g<<8 | b``.
+    """
+    with Image.open(path) as image:
+        pixels = np.asarray(image)
+    if pixels.ndim == 3:
+        rgb = pixels[..., :3].astype(np.int64)
+        return (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
+    return pixels.astype(np.int64)

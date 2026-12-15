@@ -8,6 +8,7 @@ import pytest
 from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.formats.box_scan import BoxScan, ImageBoxes, RawBox
 from continuous_learning.data.importing.classification.labeled_names import EXISTING, IGNORE, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
@@ -19,7 +20,6 @@ from continuous_learning.data.importing.detection.box_plan import (
     is_outside,
     scan_boxes,
 )
-from continuous_learning.data.importing.detection.box_scan import BoxScan, ImageBoxes, RawBox
 from continuous_learning.data.importing.reference_split import plan_sets
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images

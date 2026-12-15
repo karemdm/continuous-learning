@@ -12,17 +12,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.importing.segmentation.shape_import import (
-    run_import_shapes,
-    submit_import_shapes,
-)
-from continuous_learning.data.importing.segmentation.shape_plan import (
-    build_objects,
-    build_shape_plan,
-    build_shape_preview,
-    scan_shapes,
-)
-from continuous_learning.data.importing.segmentation.shape_scan import (
+from continuous_learning.data.formats.shape_scan import (
     COCO_RLE,
     RINGS,
     SHAPE_CROWD,
@@ -32,6 +22,16 @@ from continuous_learning.data.importing.segmentation.shape_scan import (
     ImageShapes,
     RawShape,
     ShapeScan,
+)
+from continuous_learning.data.importing.segmentation.shape_import import (
+    run_import_shapes,
+    submit_import_shapes,
+)
+from continuous_learning.data.importing.segmentation.shape_plan import (
+    build_objects,
+    build_shape_plan,
+    build_shape_preview,
+    scan_shapes,
 )
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images

@@ -20,23 +20,20 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import ExportOptions, plan_export
-from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.formats import coco as coco_format
 from continuous_learning.data.formats.boxes import label_path
+from continuous_learning.data.formats.coco import coco_shapes_text
+from continuous_learning.data.formats.cvat import cvat_shapes_text
+from continuous_learning.data.formats.masks import binary_pngs, class_png, instance_png
 from continuous_learning.data.formats.shapes import (
     FORMATS,
     ShapeImage,
     ShapeItem,
-    binary_pngs,
-    class_png,
-    coco_text,
-    cvat_text,
-    instance_png,
     multipart_count,
     overlap_count,
     shape_mask,
-    yolo_label,
-    yolo_lines,
 )
+from continuous_learning.data.formats.yolo import yolo_lines, yolo_shapes_label
 from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
@@ -133,7 +130,7 @@ def test_coco_writes_polygons_in_pixels_and_runs_for_holes_and_masks(mask_file):
         ),
         ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True),
     ]
-    data = json.loads(coco_text(images, CLASSES, "Cells"))
+    data = json.loads(coco_shapes_text(images, CLASSES, "Cells"))
     assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]
     assert data["categories"] == [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}]
     plain, holed, masked = data["annotations"]
@@ -152,7 +149,7 @@ def test_coco_bbox_of_an_empty_mask_is_zero(tmp_path):
     empty = tmp_path / "empty.png"
     empty.write_bytes(encode_png(np.zeros((HEIGHT, WIDTH), dtype=bool)))
     data = json.loads(
-        coco_text([ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=empty)])], CLASSES, "x")
+        coco_shapes_text([ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=empty)])], CLASSES, "x")
     )
     assert data["annotations"][0]["bbox"] == [0, 0, 0, 0] and data["annotations"][0]["area"] == 0
 
@@ -176,10 +173,10 @@ def test_yolo_writes_a_line_per_part_of_a_mask_and_an_empty_file_only_for_a_comp
     two = rect_mask(2, 2, 10, 10) | rect_mask(30, 20, 40, 30)
     path = tmp_path / "two.png"
     path.write_bytes(encode_png(two))
-    parts = yolo_label(ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=path)], True, True))
+    parts = yolo_shapes_label(ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=path)], True, True))
     assert parts is not None and len(parts.splitlines()) == 2 and parts.endswith("\n")
-    assert yolo_label(ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True)) == ""
-    assert yolo_label(ShapeImage("c.jpg", WIDTH, HEIGHT, (), False, False)) is None
+    assert yolo_shapes_label(ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True)) == ""
+    assert yolo_shapes_label(ShapeImage("c.jpg", WIDTH, HEIGHT, (), False, False)) is None
     assert label_path(ShapeImage("a.b.jpg", WIDTH, HEIGHT)).as_posix() == "labels/a.b.txt"
 
 
@@ -343,7 +340,7 @@ def explode(*args, **kwargs):
 
 
 def test_a_failed_write_leaves_nothing_of_a_shape_export(stack, tmp_path, instances, monkeypatch):
-    monkeypatch.setattr(shape_formats, "coco_text", explode)
+    monkeypatch.setattr(coco_format, "coco_shapes_text", explode)
     done = export(stack, instances, tmp_path / "out", annotation_type=SEGMENTATION, format="coco")
     assert done.state == "failed" and not (tmp_path / "out").exists()
 
@@ -478,7 +475,7 @@ def test_cvat_writes_polygons_and_runs_for_holes_and_masks(mask_file):
         True,
         True,
     )
-    text = cvat_text(
+    text = cvat_shapes_text(
         [image, ShapeImage("b.jpg", WIDTH, HEIGHT)], CLASSES, "Cells", "2026-12-01T10:00:00+00:00"
     )
     root = ElementTree.fromstring(text)
@@ -502,7 +499,7 @@ def test_cvat_cuts_an_empty_mask_to_the_whole_image(tmp_path):
     empty = tmp_path / "empty.png"
     empty.write_bytes(encode_png(np.zeros((HEIGHT, WIDTH), dtype=bool)))
     image = ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, MASK, png=empty)])
-    mask = ElementTree.fromstring(cvat_text([image], CLASSES, "x", "now")).find("./image/mask")
+    mask = ElementTree.fromstring(cvat_shapes_text([image], CLASSES, "x", "now")).find("./image/mask")
     assert mask.attrib["rle"] == str(WIDTH * HEIGHT) and mask.attrib["width"] == str(WIDTH)
 
 
@@ -534,11 +531,11 @@ def test_a_polygon_with_flags_writes_them_to_coco_and_cvat_and_one_without_write
             ShapeItem(0, POLYGON, ring),
         ],
     )
-    first, second = json.loads(coco_text([image], CLASSES, "x"))["annotations"]
+    first, second = json.loads(coco_shapes_text([image], CLASSES, "x"))["annotations"]
     assert first["attributes"] == {"occluded": True, "truncated": True} and "attributes" not in second
-    polygons = ElementTree.fromstring(cvat_text([image], CLASSES, "x", "2026-12-01T10:00:00+00:00")).findall(
-        "image/polygon"
-    )
+    polygons = ElementTree.fromstring(
+        cvat_shapes_text([image], CLASSES, "x", "2026-12-01T10:00:00+00:00")
+    ).findall("image/polygon")
     assert [item.get("occluded") for item in polygons] == ["1", "0"]
     assert [(a.get("name"), a.text) for a in polygons[0].findall("attribute")] == [("truncated", "true")]
 
@@ -546,5 +543,5 @@ def test_a_polygon_with_flags_writes_them_to_coco_and_cvat_and_one_without_write
 def test_coco_area_of_a_self_crossing_polygon_is_the_filled_pixels():
     bow_tie = [(0.1, 0.1), (0.9, 0.9), (0.9, 0.1), (0.1, 0.9)]
     image = ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, POLYGON, bow_tie)])
-    area = json.loads(coco_text([image], CLASSES, "x"))["annotations"][0]["area"]
+    area = json.loads(coco_shapes_text([image], CLASSES, "x"))["annotations"][0]["area"]
     assert area == pytest.approx(0.5 * 48 * 32, rel=0.15)

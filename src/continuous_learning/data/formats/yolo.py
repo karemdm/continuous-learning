@@ -1,21 +1,26 @@
-"""Reading boxes from a YOLO folder: one ``.txt`` per image with ``class cx cy w h`` lines, all relative.
+"""The YOLO format: one ``.txt`` per image with relative values, read and written.
 
-The folder is walked for images. The label file of an image is the ``.txt`` with the same name next to it, or
-in the ``labels`` folder that mirrors the ``images`` folder (``dataset/images/train/a.jpg`` and
-``dataset/labels/train/a.txt``, the layout of Ultralytics and of this app's export); choosing the ``images``
-folder itself works too. An image with no label file is not annotated and is not imported (it is counted in
-``unlisted``). An image whose label file exists and is empty is imported with no box (it has no object when
-the import says the files list every object).
+It holds boxes (``class cx cy w h``) and polygons (YOLO-seg, ``class x1 y1 x2 y2 ...``).
 
-The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the ``names`` of a
-``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its parent; without
-any, a class is named by its number. A line has five numbers (``class cx cy w h``) or six when a confidence
-follows; more numbers is a polygon, refused as ``box_shape``, or read as the box around it when the import
-asked for that (a YOLO-seg label file, ``polygons_as_boxes``); anything else is ``box_invalid``. A label file
-that is not text (or is too large) is not an error of the folder: its image is imported with no box, counted
-as refused (``box_unreadable``) and the file is named in ``BoxScan.unreadable``.
-When names are known, a class number past them is refused (``box_category_unknown``) instead of becoming a
-class named by the number.
+**Reading** (``scan_yolo`` and ``scan_yolo_shapes``). The folder is walked for images. The label file of an
+image is the ``.txt`` with the same name next to it, or in the ``labels`` folder that mirrors the ``images``
+folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder itself works too.
+An image with no label file is not imported (``unlisted``); one whose label file is empty is imported with
+no object. The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the
+``names`` of a ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its
+parent; without any, a class is named by its number, and when names are known a class number past them is
+refused (``box_category_unknown``).
+
+For boxes, a line has five numbers or six when a confidence follows; more numbers is a polygon, refused as
+``box_shape`` or read as the box around it when the import asked for that (``polygons_as_boxes``); anything
+else is ``box_invalid``. A label file that is not text (or is too large) is not an error of the folder: its
+image is imported with no box, counted as refused (``box_unreadable``) and named in ``BoxScan.unreadable``.
+For polygons, a line is a class number and at least 3 points from 0 to 1; a line of five or six numbers is a
+box (``shape_kind``) and any other line is refused (``shape_invalid``). The lines keep their order, the order
+of the objects of each image.
+
+**Writing** (``yolo_boxes_label``, ``yolo_shapes_label``, ``yolo_classes`` and the ``data.yaml``): the
+layout and the rules of an export are told in ``boxes.py`` and ``shapes.py``.
 """
 
 import math
@@ -25,7 +30,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
-from continuous_learning.data.importing.detection.box_scan import (
+from continuous_learning.data.formats.box_scan import (
     INVALID,
     SHAPE,
     UNKNOWN_CATEGORY,
@@ -34,17 +39,46 @@ from continuous_learning.data.importing.detection.box_scan import (
     BoxScan,
     ImageBoxes,
     RawBox,
+    image_size,
 )
+from continuous_learning.data.formats.boxes import RELATIVE_DIGITS, BoxImage, number
+from continuous_learning.data.formats.shape_scan import (
+    RINGS,
+    SHAPE_INVALID,
+    SHAPE_KIND,
+    ImageShapes,
+    RawShape,
+    ShapeScan,
+    relative_ring,
+)
+from continuous_learning.data.formats.shapes import ShapeImage, ShapeItem, outlines
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
+from continuous_learning.projects.project_models import ProjectClass
 
 NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")
+
+
 LABELS = "labels"
+
+
 IMAGES = "images"
+
+
 LABEL_MAX = 64 * 1024 * 1024  # a label file larger than this is refused
+
+
 BOX_VALUES = 5  # class cx cy w h
+
+
 WITH_CONFIDENCE = 6
+
+
 MIN_POLYGON_VALUES = 6  # three points, x and y of each
+
+
 KEY_LINE = re.compile(r"^names\s*:\s*(.*)$")
+
+
 ITEM_LINE = re.compile(r"^\s+(?:-\s*(?P<item>.+)|(?P<index>\d+)\s*:\s*(?P<name>.+))$")
 
 
@@ -287,3 +321,196 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
         polygons=polygons,
         unreadable=unreadable,
     )
+
+
+def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str:
+    """Read one line of a YOLO-seg label file.
+
+    Args:
+        line: ``class x1 y1 x2 y2 ...`` relative to the image.
+        names: the class names by number.
+        position: the place of the line in the file.
+
+    Returns:
+        The polygon, or the reason it was refused (``shape_kind`` for a box, ``shape_invalid`` otherwise).
+    """
+    tokens = line.split()
+    if len(tokens) in (BOX_VALUES, WITH_CONFIDENCE) and tokens[0].isdigit():
+        return SHAPE_KIND
+    if not tokens or not tokens[0].isdigit():
+        return SHAPE_INVALID
+    try:
+        numbers = [float(token) for token in tokens[1:]]
+    except ValueError:
+        return SHAPE_INVALID
+    ring = relative_ring(numbers, (1, 1))
+    if ring is None:
+        return SHAPE_INVALID
+    number = int(tokens[0])
+    name = names[number] if number < len(names) else tokens[0]
+    return RawShape(name, RINGS, (ring,), (float(position),))
+
+
+def scan_yolo_shapes(root: Path) -> ShapeScan:
+    """Read a YOLO-seg folder: the images that have a label file, with their polygons.
+
+    Args:
+        root: the folder (it holds the images and labels, or ``images`` and ``labels``).
+
+    Returns:
+        The scan, with the class names found and the file they came from.
+
+    Raises:
+        BoxFileNotReadable: if a label file is too large or is not text.
+    """
+    names, names_file = read_names([root, root / LABELS, root.parent])
+    items: list[ImageShapes] = []
+    unlisted = labels_seen = 0
+    for folder, subfolders, files in os.walk(root):
+        subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
+        for file_name in sorted(files):
+            image = Path(folder) / file_name
+            if image.suffix.lower() == ".txt" and image.name != (names_file and Path(names_file).name):
+                labels_seen += 1
+            if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
+                continue
+            label = next((item for item in label_path(image, root) if item.is_file()), None)
+            size = image_size(image) if label is not None else None
+            if label is None or size is None:
+                unlisted += 1
+                continue
+            entry = ImageShapes(Candidate(image, image.name, str(image.parent)), size)
+            for position, line in enumerate(read_lines(label)):
+                made = parse_seg_line(line, names, position)
+                if isinstance(made, str):
+                    entry.refused.append(made)
+                else:
+                    entry.shapes.append(made)
+            items.append(entry)
+    return ShapeScan(YOLO, items, names, [], unlisted, names_file, orphans=max(0, labels_seen - len(items)))
+
+
+def yolo_line(class_number: int, bbox: tuple[float, float, float, float]) -> str:
+    """Write one line of a YOLO label file.
+
+    Args:
+        class_number: the class number (from 0).
+        bbox: relative ``x, y, width, height``.
+
+    Returns:
+        ``class cx cy w h`` with the coordinates relative to the image.
+    """
+    x, y, width, height = bbox
+    values = (x + width / 2, y + height / 2, width, height)
+    return " ".join([str(class_number), *(number(value, RELATIVE_DIGITS) for value in values)])
+
+
+def yolo_boxes_label(image: BoxImage) -> str | None:
+    """Build the label file of an image.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The text (one line per box, empty for an image marked complete with no box), or None when the image
+        has no label file: nobody labelled it, or its label says nothing a YOLO file can say.
+    """
+    if image.boxes:
+        return "".join(f"{yolo_line(class_number, bbox)}\n" for class_number, bbox in image.boxes)
+    return "" if image.complete else None
+
+
+def yolo_classes(classes: Sequence[ProjectClass]) -> str:
+    """Build ``classes.txt``.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        One name per line.
+    """
+    return "".join(f"{item.name}\n" for item in classes)
+
+
+def yaml_text(value: str) -> str:
+    r"""Quote a text for a YAML double-quoted scalar.
+
+    Args:
+        value: the text.
+
+    Returns:
+        The text in double quotes with ``\\`` and ``"`` escaped.
+    """
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def yolo_yaml(classes: Sequence[ProjectClass]) -> str:
+    """Build ``data.yaml`` (the dataset file Ultralytics-style tools read).
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        The YAML: the folder (``.``), ``train`` and ``val`` (both ``images``, the export is not split) and
+        ``names`` as a map of number to name.
+    """
+    names = "".join(f"  {position}: {yaml_text(item.name)}\n" for position, item in enumerate(classes))
+    return f"path: .\ntrain: images\nval: images\nnames:\n{names}"
+
+
+def yolo_split_yaml(classes: Sequence[ProjectClass], parts: Sequence[str]) -> str:
+    """Build the ``data.yaml`` of a training set split into parts (``<part>/images`` and ``<part>/labels``).
+
+    Args:
+        classes: the classes of the annotation type.
+        parts: the parts that have images (``train``, ``val``, ``test``), in that order.
+
+    Returns:
+        The YAML: the folder (``.``), ``<part>: <part>/images`` for each part and ``names`` as a map of number
+        to name (the trainer finds the labels by replacing ``images`` with ``labels`` in each path).
+    """
+    names = "".join(f"  {position}: {yaml_text(item.name)}\n" for position, item in enumerate(classes))
+    folders = "".join(f"{part}: {part}/images\n" for part in parts)
+    return f"path: .\n{folders}names:\n{names}"
+
+
+def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
+    """Write the lines of a YOLO-seg label for one shape.
+
+    Args:
+        item: the polygon or mask.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        One line ``class x1 y1 ...`` per polygon: one for a polygon, one per part for a mask (traced with
+        ``mask_to_polygons`` without simplifying, so the lines hold the edges of the pixels).
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    lines = []
+    for ring in outlines(item, width, height):
+        values = (number(value, RELATIVE_DIGITS) for point in ring for value in point)
+        lines.append(" ".join([str(item.class_number), *values]))
+    return lines
+
+
+def yolo_shapes_label(image: ShapeImage) -> str | None:
+    """Build the label file of an image.
+
+    Args:
+        image: the image.
+
+    Returns:
+        The text (one line per polygon, empty for an image marked complete with no shape), or None when the
+        image has no label file: nobody labelled it, or its label says nothing a YOLO file can say.
+
+    Raises:
+        DamagedFile: if the file of a mask cannot be read.
+    """
+    if image.shapes:
+        return "".join(
+            f"{line}\n" for item in image.shapes for line in yolo_lines(item, image.width, image.height)
+        )
+    return "" if image.complete else None

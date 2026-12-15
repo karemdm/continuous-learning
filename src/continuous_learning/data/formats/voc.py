@@ -1,34 +1,36 @@
-"""Reading boxes from Pascal VOC XML: one file per image, each with ``<object>`` children.
+"""The Pascal VOC format: one XML per image with ``<object>`` children, read and written for boxes.
 
-The source is a folder (every ``.xml`` under it is read, in order) or one file. A file is
-``<annotation><filename>a.jpg</filename><object><name>cat</name><bndbox><xmin/><ymin/><xmax/><ymax/></bndbox>
-</object></annotation>``; the corners are in pixels of the image, converted with the size the image really has
-(the ``<size>`` the file states is never used). The class is the ``<name>``.
+**Reading** (``scan_voc``). The source is a folder (every ``.xml`` under it is read, in order) or one file. A
+file is ``<annotation><filename>a.jpg</filename><object><name>cat</name><bndbox><xmin/><ymin/><xmax/><ymax/>
+</bndbox></object></annotation>``; the corners are in pixels of the image, converted with the size the image
+really has (the ``<size>`` the file states is never used). The class is the ``<name>``. The image is the
+``<filename>`` looked for next to the XML, under the same folders as the XML (the folder mirrored under
+``images`` or ``JPEGImages`` beside it) and in the folder of images when the person names one
+(``ImageIndex``); when that finds no image, the one with the stem of the XML. Two XML files that name the same
+image have their objects joined. An ``<object>`` with no ``<bndbox>`` but a ``<polygon>`` or a
+``<segmentation>`` is refused as ``box_shape``; one with a missing or non-numeric corner, or no name, as
+``box_invalid``. A ``<difficult>``, ``<truncated>`` or ``<occluded>`` set to 1 is a flag of the box. The XML
+is read by ``cvat.parse_xml``, which refuses a DOCTYPE and any entity; such a file is refused for the whole
+source. A file that is too large, is not XML or is not a VOC annotation is named in ``BoxScan.unreadable``
+and skipped; a source that is one such file is refused.
 
-The image is the ``<filename>`` looked for next to the XML, under the same folders as the XML (the folder
-mirrored under ``images`` or ``JPEGImages`` beside it) and in the folder of images when the person names one
-(``ImageIndex``); when that finds no image, the one with the stem of the XML. The images of a project are
-imported once even when two XML files name the same one: their objects are joined.
-
-An ``<object>`` with no ``<bndbox>`` but a ``<polygon>`` or a ``<segmentation>`` is refused as ``box_shape``;
-one with a missing or non-numeric corner, or no name, as ``box_invalid``. A ``<difficult>``,
-``<truncated>`` or ``<occluded>`` set to 1 is a flag of the box.
-
-The XML is read by the parser of the CVAT import (``parse_xml``), which refuses a DOCTYPE and any entity. A
-file with one is refused for the whole source. A file that is too large, is not XML or is not a VOC
-annotation is not an error of the folder: it is named in ``BoxScan.unreadable`` (relative to the folder) and
-skipped; a source that is one such file is refused.
+**Writing** (``voc_path`` and ``voc_text``). ``annotations/<stem>.xml``, one file per labelled image:
+``<annotation>`` with the file name, the size and one ``<object>`` per box (``name`` and ``bndbox`` in
+pixels). An image nobody labelled has no XML file; one marked complete with no box has a file with no
+``<object>``. The corners keep the digits that come back to the same ``1e-6`` of the image, with no offset.
+``truncated`` and ``difficult`` are 1 for a box with that flag and 0 otherwise, ``occluded`` is written (as 1)
+only for an occluded box, and the depth is written as 3.
 """
 
 import os
+from collections.abc import Sequence
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
-from continuous_learning.data.importing.detection.box_cvat import parse_xml
-from continuous_learning.data.importing.detection.box_scan import (
+from continuous_learning.data.formats.box_scan import (
     INVALID,
     SHAPE,
     VOC,
@@ -40,12 +42,21 @@ from continuous_learning.data.importing.detection.box_scan import (
     read_flags,
     relative_box,
 )
+from continuous_learning.data.formats.boxes import PIXEL_DIGITS, VOC_FOLDER, BoxImage, number
+from continuous_learning.data.formats.cvat import cvat_xml, parse_xml
 from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.projects.project_models import ProjectClass
 
 FILE_MAX = 64 * 1024 * 1024  # an XML larger than this is not read
+
+
 ROOT_TAG = "annotation"
+
+
 POLYGON_TAGS: frozenset[str] = frozenset({"polygon", "segmentation"})
+
+
 SIBLING_FOLDERS: tuple[str, ...] = ("images", "JPEGImages")
 
 
@@ -239,3 +250,61 @@ def scan_voc(path: Path, images_folder: Path | None = None) -> BoxScan:
                 entry.boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
     return BoxScan(VOC, ordered, [], missing, ambiguous=ambiguous, unreadable=unreadable)
+
+
+DEPTH = "3"
+
+
+def voc_path(image: BoxImage) -> PurePosixPath:
+    """Give where the XML file of an image goes.
+
+    Args:
+        image: the image.
+
+    Returns:
+        ``annotations/<stem>.xml`` (the stem of the image file).
+    """
+    return PurePosixPath(VOC_FOLDER, f"{PurePosixPath(image.name).stem}.xml")
+
+
+def voc_text(image: BoxImage, classes: Sequence[ProjectClass]) -> str | None:
+    """Build the XML file of an image.
+
+    Args:
+        image: the image.
+        classes: the classes of the annotation type (a box names its class by position).
+
+    Returns:
+        The XML text (UTF-8 declaration, indented): the ``<filename>`` and ``<size>`` of the image and an
+        ``<object>`` per box; None when the image has no file: nobody labelled it.
+    """
+    if not image.boxes and not image.complete:
+        return None
+    root = ElementTree.Element("annotation")
+    ElementTree.SubElement(root, "folder").text = "images"
+    ElementTree.SubElement(root, "filename").text = image.name
+    size = ElementTree.SubElement(root, "size")
+    for tag, text in (("width", str(image.width)), ("height", str(image.height)), ("depth", DEPTH)):
+        ElementTree.SubElement(size, tag).text = text
+    ElementTree.SubElement(root, "segmented").text = "0"
+    for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
+        item = ElementTree.SubElement(root, "object")
+        on = image.flags_at(index)
+        for tag, text in (
+            ("name", classes[class_number].name),
+            ("pose", "Unspecified"),
+            ("truncated", "1" if "truncated" in on else "0"),
+            ("difficult", "1" if "difficult" in on else "0"),
+            *((("occluded", "1"),) if "occluded" in on else ()),
+        ):
+            ElementTree.SubElement(item, tag).text = text
+        corners = ElementTree.SubElement(item, "bndbox")
+        left, top = x * image.width, y * image.height
+        for tag, value in (
+            ("xmin", left),
+            ("ymin", top),
+            ("xmax", left + width * image.width),
+            ("ymax", top + height * image.height),
+        ):
+            ElementTree.SubElement(corners, tag).text = number(value, PIXEL_DIGITS)
+    return cvat_xml(root)

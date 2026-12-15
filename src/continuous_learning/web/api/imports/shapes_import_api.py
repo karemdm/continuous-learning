@@ -13,7 +13,6 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.data.importing.classification.labeled_plan import REPLACE
 from continuous_learning.data.importing.detection.box_plan import check_source
 from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
 from continuous_learning.data.importing.segmentation.shape_plan import (
@@ -33,15 +32,17 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
-from continuous_learning.web.api.imports.boxes_import_api import BoxTarget, NameSetOut, sets_out
-from continuous_learning.web.api.imports.labeled_import_api import (
-    CHOICES_MAX,
-    ChoiceIn,
-    Purpose,
-    SuggestionOut,
-    choices_of,
+from continuous_learning.web.api.imports.boxes_import_api import (
+    BoxApply,
+    BoxTarget,
+    NameSetOut,
+    sets_out,
+    submit_annotated,
 )
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.imports.labeled_import_api import (
+    SuggestionOut,
+)
+from continuous_learning.web.api.system.jobs_api import JobOut
 
 router = APIRouter(prefix="/api")
 
@@ -93,11 +94,8 @@ class ShapeTarget(BoxTarget):
     type: str
 
 
-class ShapeApply(ShapeTarget, Purpose):
+class ShapeApply(ShapeTarget, BoxApply):
     """Body of the apply: the source, the choices, the conflicts and what the labels are for."""
-
-    choices: list[ChoiceIn] = Field(max_length=CHOICES_MAX)
-    conflicts: Literal["keep", "replace"] = "keep"
 
 
 def shape_group_out(group: ShapeGroup) -> ShapeGroupOut:
@@ -210,21 +208,5 @@ def import_shapes(
     ensure_confirmed(str(source), body.confirmed)
     found = scan_shapes(source, body.format, check_folder(body.images_folder) if body.images_folder else None)
     params: dict[str, str | int] = {"source": "shapes", "format": body.format, "path": str(source)}
-    job = submit_import_shapes(
-        scheduler,
-        images,
-        labels,
-        classes,
-        project_id,
-        found,
-        choices_of(body.choices),
-        body.conflicts == REPLACE,
-        params,
-        body.type,
-        tasks.target(project_id, body.task_name, body.job_size),
-        body.purpose,
-        body.per_class,
-        body.seed,
-        body.all_listed,
-    )
-    return job_out(job)
+    stores = (images, labels, classes, scheduler, tasks)
+    return submit_annotated(submit_import_shapes, found, body, params, project_id, *stores)

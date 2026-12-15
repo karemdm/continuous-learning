@@ -110,7 +110,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 |---|---|
 | `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
 | `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (`boxes`, `box_voc`, `labelme`, `shapes`: the COCO, YOLO, CVAT XML, Pascal VOC and LabelMe files); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`); `archive/` (`manifest`, `contents`, `scrub`, `media`, `writer`, `reader`, `remap`, `importer`, `jobs`: a whole project as one archive) |
+| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (one module per format, which reads and writes it: `coco`, `cvat`, `yolo`, `voc`, `labelme`, `masks`; `box_scan` and `shape_scan` hold what a reader found, `boxes` and `shapes` the export of each type); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`); `archive/` (`manifest`, `contents`, `scrub`, `media`, `writer`, `reader`, `remap`, `importer`, `jobs`: a whole project as one archive) |
 | `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`); `checks/` (the geometry checks: `issues`, `box_checks`, `shape_checks`, `scan`) |
 | `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
@@ -121,7 +121,7 @@ The code under `src/continuous_learning/` is organised by functionality:
 
 A module inside a package does not repeat the name of the package (`ml/anomaly/learn.py`, not
 `ml/anomaly/anomaly_learn.py`); a prefix stays where it names something narrower than the package
-(`data/importing/detection/box_coco.py`, `labeling/shapes/mask_review.py`).
+(`data/formats/box_scan.py`, `labeling/shapes/mask_review.py`).
 
 Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
 uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats
@@ -718,7 +718,7 @@ shared (`data/importing/labeled_import.py`).
   label file; an image marked `complete` with no box has an empty one); **CVAT** `annotations.xml` (CVAT for images 1.1:
   the labels with the colours of the classes, one `<image>` per image and one `<box>` per box with the corners in
   pixels, `occluded` and an `<attribute>` for `truncated` and `difficult`); **VOC** `annotations/<stem>.xml` (Pascal VOC, one file per labelled image with its `<filename>`, `<size>` and an
-  `<object>` with `name` and `bndbox` in pixels per box, `data/formats/box_voc.py`; an image nobody labelled has no file,
+  `<object>` with `name` and `bndbox` in pixels per box, `data/formats/voc.py`; an image nobody labelled has no file,
   one marked `complete` with no box has a file with no object; `truncated` and `difficult` are 1 for a flagged box
   and 0 otherwise, `occluded` is written when on); **LabelMe** `annotations/<stem>.json` (`data/formats/labelme.py`: `imagePath` `../images/<name>`, `imageData` null,
   one `rectangle` of two corners in pixels per box; for polygons one `polygon` per object, a hole joined by a seam as
@@ -789,8 +789,8 @@ shared (`data/importing/labeled_import.py`).
 #### Boxes: import from COCO, YOLO, CVAT XML, Pascal VOC and LabelMe
 
 Images with boxes follow the same steps as the labelled import, for a project with the `detection` type
-(`data/importing/box_import.py`; the readers are `box_coco.py`, `box_yolo.py`, `box_cvat.py`, `box_voc.py` and `box_labelme.py`, which turn a source into
-a `BoxScan`: the images the file lists that exist, with the boxes of each, already relative).
+(`data/importing/detection/box_import.py`; the readers are in `data/formats/`, one module per format (`coco.py`, `yolo.py`,
+`cvat.py`, `voc.py`, `labelme.py`), which turn a source into a `BoxScan`: the images the file lists that exist, with the boxes of each, already relative).
 
 - **Sources.** COCO: a `.json` (`images`, `annotations`, `categories`; `bbox` in pixels; `iscrowd` reads as the flag `difficult`, and `occluded`, `truncated`, `difficult` are read from the annotation or its `attributes`). YOLO: a
   folder (labels next to the images or in a mirrored `labels` folder; names from `classes.txt`, `obj.names` or the
@@ -809,7 +809,7 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
   shape; a polygon (segmentation import) keeps them the same way.
   LabelMe (`format: labelme`): a folder of JSON files (told from YOLO and VOC when it has JSON and no `.txt` or `.xml`; a
   single file must name the format, because a `.json` file is COCO) or one file; the files are read by
-  `labelme_read.py` for boxes and polygons alike. A `rectangle` (two opposite corners in pixels) is a box; a `polygon`,
+  `data/formats/labelme.py` for boxes and polygons alike. A `rectangle` (two opposite corners in pixels) is a box; a `polygon`,
   `circle`, `line`, `linestrip`, `point`, `mask` or any other shape is `box_shape`; a rectangle with no label or bad
   points is `box_invalid`. `imageData` is never needed or decoded and `imageWidth`/`imageHeight` are never trusted: the
   image is the `imagePath` (a Windows path works), else the stem of the JSON, looked for as for VOC. A file that is not
@@ -846,8 +846,8 @@ a `BoxScan`: the images the file lists that exist, with the boxes of each, alrea
 
 #### Polygons and masks: import from COCO, YOLO-seg, CVAT XML, LabelMe and mask PNG
 
-The segmentation type follows the same steps as boxes (`data/importing/shape_import.py`; the readers are
-`shape_coco.py`, `shape_yolo.py`, `shape_cvat.py` and `shape_masks.py`, which turn a source into a `ShapeScan`: the
+The segmentation type follows the same steps as boxes (`data/importing/segmentation/shape_import.py`; the readers are
+the same format modules (`coco.py`, `yolo.py`, `cvat.py`, `labelme.py` and `masks.py`), which turn a source into a `ShapeScan`: the
 images found, with the shapes of each by class name in the order of the source; `shape_scan.py` turns a shape into
 pixels only when it is needed, so a large file is never held as masks in memory).
 
