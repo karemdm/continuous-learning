@@ -105,7 +105,7 @@ Na galeria: as setas, `Home`, `End`, `PgUp` e `PgDn` andam, `Espaço` marca uma 
 ao grupo anterior e ao próximo e `Esc` volta ao mapa.
 
 Em **Imagens**, duas ajudas para achar imagens, que nunca mudam o modelo: **Tags** (marque imagens com palavras
-suas, como noite ou lote 3) e **Filtros salvos** (guarde os filtros atuais com um nome e volte a eles com um
+suas, como noite ou batch 3) e **Filtros salvos** (guarde os filtros atuais com um nome e volte a eles com um
 clique).
 
 ## Como ler os resultados
