@@ -438,6 +438,8 @@
   "ui.data.empty.title": "No images yet",
   "ui.data.empty.formats": "Accepted: jpg, jpeg, png, bmp, tif, tiff and webp. Copies of an image you already have are detected and not added twice.",
   "ui.data.empty.labeled": "Images already sorted into one folder per class? Use “Import a labeled dataset”: it reads the class of each image from its folder name.",
+  "ui.data.empty.labeled_boxes": "Images that already come with their boxes (COCO, YOLO, CVAT XML, Pascal VOC or LabelMe)? Use “Import images with boxes”: it reads the boxes from the annotation files.",
+  "ui.data.empty.labeled_shapes": "Images that already come with their regions (COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG files)? Use “Import images with polygons or masks”: it reads the regions from the annotation files.",
   "ui.data.library": "Images of the project",
   "ui.data.filter.label": "Show",
   "ui.data.filter.all": "All",

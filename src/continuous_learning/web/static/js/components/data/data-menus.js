@@ -13,7 +13,7 @@ import { cancelExport, followExport } from "../export-card.js";
 import { openExportDialog } from "../export-dialog.js";
 import { openTrainingSetDialog } from "../training-set-dialog.js";
 import { createMenu } from "../menu.js";
-import { labeledEntry, showReport, startImport, startUpload } from "./data-import.js";
+import { labeledEntry, labeledHint, showReport, startImport, startUpload } from "./data-import.js";
 import { DISMISSED_EXPORT_KEY } from "./data-state.js";
 
 /**
@@ -161,6 +161,9 @@ export function wireImportButtons(s) {
       caption.textContent = t(labeledEntry(s));
     }
   }
+  const hint = s.q("#data-empty [data-i18n^='ui.data.empty.labeled']");
+  hint.dataset.i18n = labeledHint(s);  // the hint names the button the type has
+  hint.textContent = t(labeledHint(s));
   paintMenus(s);
   s.fileInput.addEventListener("change", () => {
     const files = [...s.fileInput.files];

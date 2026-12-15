@@ -1,0 +1,1 @@
+- The hint of the empty Data page of a detection or segmentation project names the button it has ("Import images with boxes", "Import images with polygons or masks") instead of the import of a labeled dataset.
