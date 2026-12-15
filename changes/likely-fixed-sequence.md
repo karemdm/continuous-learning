@@ -1,0 +1,1 @@
+- The Likely threshold of boxes and of classification answers is chosen as a fixed sequence from the best score down, stopping at the first score whose share of right answers is not backed by the bound, so the promised share of right Likely answers holds on new images.

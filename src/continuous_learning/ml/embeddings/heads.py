@@ -31,15 +31,17 @@ Levels of one answer (never a percentage):
   below that the level does not exist.
 - ``likely``: the margin (best score minus second best) is at least a threshold calibrated by leave-one-out
   on the support, so that the answers the model calls Likely are right about 90% of the time
-  (``LIKELY_PRECISION``). The leave-one-out answers are ordered by margin, and the threshold is the smallest
-  margin from which the *lower confidence bound* (Wilson, ``LIKELY_Z``) of the share of right answers, counted
-  from the largest margins down, is still at least 90%, with at least ``LIKELY_MIN_ANSWERS`` answers above it.
-  The bound, not the raw share, is used because picking the point where a noisy curve last touches 90% would
-  pick a lucky one and deliver less than 90% on new images. ``LIKELY_Z`` is 1.645, the one-sided 95% bound:
-  at least 25 answers, all right, or 42 with one wrong, back a Likely threshold. The same constants hold for
-  boxes (``box_levels.py``) and anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT`` examples
-  the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The real share
-  of right answers among the Likely ones is always measured on the reference labels
+  (``LIKELY_PRECISION``). The leave-one-out answers are ordered by margin, from the largest down, and each
+  margin is a candidate threshold when the *lower confidence bound* (Wilson, ``LIKELY_Z``) of the share of
+  right answers from it up is at least 90%, with at least ``LIKELY_MIN_ANSWERS`` answers. ``LIKELY_Z`` is
+  1.645, the one-sided 95% bound: at least 25 answers, all right, or 42 with one wrong, back a threshold.
+  The candidates are tested as a fixed sequence (``likely_cutoff``): from the first count at which answers
+  all right could pass, going down, stopping at the first that fails. Taking the lowest passing margin
+  anywhere would test many thresholds on the same answers and keep a lucky one, which delivers less than
+  90% on new images; the fixed sequence keeps that risk at the level of a single bound. The same constants
+  hold for boxes (``box_levels.py``) and anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT``
+  examples the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The
+  real share of right answers among the Likely ones is always measured on the reference labels
   (``ml/measure/measure.py``).
 - ``uncertain``: everything else. Without a leave-one-out (a class with a single example) every answer is
   uncertain.
@@ -525,6 +527,45 @@ def wilson_lower(right: np.ndarray, total: np.ndarray, z: float = LIKELY_Z) -> n
     return np.asarray((centre - spread) / (1.0 + square / total))
 
 
+def likely_cutoff(ranked: np.ndarray, hits: np.ndarray) -> int | None:
+    """Pick the last position of a ranking whose answers from the top back a Likely threshold.
+
+    The thresholds are tested as a fixed sequence, going down: the first one tried is at the smallest count
+    at which every answer right could pass (a count below it can never pass, whatever the answers are), and
+    the scan stops at the first threshold whose Wilson lower bound of the share of right answers is under
+    ``LIKELY_PRECISION``. Only the ends of runs of equal scores are thresholds.
+
+    Args:
+        ranked: the scores sorted from the best down.
+        hits: the cumulative count of right answers along ``ranked``.
+
+    Returns:
+        The index of the lowest threshold of the sequence that passes; None when the first one fails or
+        the answers are fewer than the first count.
+    """
+    count = np.arange(1, len(ranked) + 1)
+    passing = wilson_lower(hits, count) >= LIKELY_PRECISION
+    start = max(LIKELY_MIN_ANSWERS, first_passing_count())
+    last: int | None = None
+    for end in np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True)):
+        if count[end] < start:
+            continue
+        if not passing[end]:
+            break
+        last = int(end)
+    return last
+
+
+def first_passing_count() -> int:
+    """Give the smallest count of answers, all right, whose Wilson lower bound reaches ``LIKELY_PRECISION``.
+
+    Returns:
+        That count (25 with the constants of this module).
+    """
+    totals = np.arange(1, 10_000, dtype=np.float64)
+    return int(totals[np.argmax(wilson_lower(totals, totals) >= LIKELY_PRECISION)])
+
+
 def margin_calibration(scores: np.ndarray, y: np.ndarray) -> tuple[float, dict[str, object]]:
     """Calibrate the margin from which an answer is Likely on the leave-one-out answers.
 
@@ -533,28 +574,21 @@ def margin_calibration(scores: np.ndarray, y: np.ndarray) -> tuple[float, dict[s
         y: the true class index of each example.
 
     Returns:
-        The smallest margin such that the answers with that margin or more, counted from the largest margins
-        down, have a Wilson lower bound of their share of right answers of at least ``LIKELY_PRECISION`` and
-        are at least ``LIKELY_MIN_ANSWERS`` (infinity when there is none or the support has fewer than
-        ``LIKELY_MIN_SUPPORT`` examples), and what the calibration found (``status``, ``loo_answers``,
-        ``loo_precision``).
+        The margin chosen by ``likely_cutoff`` on the answers ordered by margin (infinity when there is none
+        or the support has fewer than ``LIKELY_MIN_SUPPORT`` examples), and what the
+        calibration found (``status``, ``loo_answers``, ``loo_precision``).
     """
     if len(y) < LIKELY_MIN_SUPPORT:
         return float("inf"), {"status": LIKELY_TOO_FEW, "loo_answers": 0, "loo_precision": None}
     top, margin = top_and_margin(scores)
     order = np.argsort(-margin, kind="stable")
     sorted_margin = margin[order]
-    count = np.arange(1, len(y) + 1)
     right = np.cumsum(top[order] == y[order])
-    group_end = np.append(sorted_margin[1:] < sorted_margin[:-1], True)
-    valid = np.flatnonzero(
-        group_end & (count >= LIKELY_MIN_ANSWERS) & (wilson_lower(right, count) >= LIKELY_PRECISION)
-    )
-    if not len(valid):
+    last = likely_cutoff(sorted_margin, right)
+    if last is None:
         return float("inf"), {"status": LIKELY_UNREACHABLE, "loo_answers": 0, "loo_precision": None}
-    last = int(valid[-1])
     return float(sorted_margin[last]), {
         "status": LIKELY_OK,
-        "loo_answers": int(count[last]),
-        "loo_precision": round(float(right[last] / count[last]), 4),
+        "loo_answers": last + 1,
+        "loo_precision": round(float(right[last] / (last + 1)), 4),
     }

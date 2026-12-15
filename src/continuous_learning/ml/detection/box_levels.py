@@ -6,10 +6,11 @@ Likely is calibrated on the validation images of the training and, for a family 
 negatives removed, so out of sample like the leave-one-out answers of classification); never on the
 reference images, which stay blind. With few support images the validation share alone holds a handful of
 boxes, so without the support boxes no box could ever be Likely. The rule is the one of the classification
-levels (``heads.margin_calibration``): going down from the best score, the threshold is the lowest score
-at which the boxes kept so far are at least ``LIKELY_MIN_ANSWERS`` and the Wilson lower bound of their
-share of right boxes is at least ``LIKELY_PRECISION``. Without such a score (too few boxes, or not precise
-enough) no box is Likely.
+levels (``heads.likely_cutoff``): going down from the best score, the thresholds are tested as a fixed
+sequence, and the threshold is the last score before the first one at which the Wilson lower bound of the
+share of right boxes kept so far falls under ``LIKELY_PRECISION``. Taking the lowest passing score anywhere
+would pick a lucky one on the same boxes and miss the promised share on new boxes. Without such a score
+(too few boxes, or not precise enough) no box is Likely.
 
 Whether a validation box is right follows the open world of the labels (docs/models/README.md 2.4): a box
 that matches a box of the person, same class and IoU of at least 0.5 (each person's box once, best score
@@ -44,6 +45,7 @@ from continuous_learning.ml.embeddings.heads import (
     LIKELY_TOO_FEW,
     LIKELY_UNREACHABLE,
     UNCERTAIN,
+    likely_cutoff,
     wilson_lower,
 )
 
@@ -123,19 +125,14 @@ def score_calibration(scores: np.ndarray, right: np.ndarray) -> tuple[float, Jso
         return float("inf"), {"status": LIKELY_TOO_FEW, "answers": int(len(scores)), "precision": None}
     order = np.argsort(-scores, kind="stable")
     ranked = scores[order]
-    count = np.arange(1, len(scores) + 1)
     hits = np.cumsum(right[order])
-    group_end = np.append(ranked[1:] < ranked[:-1], True)
-    valid = np.flatnonzero(
-        group_end & (count >= LIKELY_MIN_ANSWERS) & (wilson_lower(hits, count) >= LIKELY_PRECISION)
-    )
-    if not len(valid):
+    last = likely_cutoff(ranked, hits)
+    if last is None:
         return float("inf"), {"status": LIKELY_UNREACHABLE, "answers": 0, "precision": None}
-    last = int(valid[-1])
     return float(ranked[last]), {
         "status": LIKELY_OK,
-        "answers": int(count[last]),
-        "precision": round(float(hits[last] / count[last]), 4),
+        "answers": last + 1,
+        "precision": round(float(hits[last] / (last + 1)), 4),
     }
 
 

@@ -123,3 +123,26 @@ def test_missing_images_give_no_number_when_more_of_the_same_would_not_be_enough
     assert missing_images(np.zeros(0), np.zeros(0, dtype=np.int64), 5) is None
     assert missing_images(np.array([0.9]), np.array([1]), 0) is None
     assert missing_images(np.array([0.9]), np.array([1]), 500) is None  # past the most images
+
+
+def test_calibration_holds_the_promised_share_on_new_boxes():
+    # precision rises with the score; the threshold chosen on 100 boxes is checked on many new ones
+    rng = np.random.default_rng(0)
+    fresh = rng.random(100_000)
+    fresh_right = rng.random(fresh.size) < 0.7 + 0.3 * fresh
+    shares = []
+    for _ in range(300):
+        scores = rng.random(100)
+        right = (rng.random(100) < 0.7 + 0.3 * scores).astype(np.int64)
+        threshold, _ = score_calibration(scores, right)
+        if math.isfinite(threshold):
+            shares.append(fresh_right[fresh >= threshold].mean())
+    assert len(shares) > 50 and np.mean(np.array(shares) < 0.9) <= 0.05
+
+
+def test_calibration_stops_at_the_first_score_not_precise_enough():
+    scores = np.linspace(0.99, 0.01, 185)
+    right = np.array([1] * 30 + [0] * 5 + [1] * 150)  # the 185 together pass, the first 35 do not
+    threshold, info = score_calibration(scores, right)
+    assert info["status"] == "calibrated" and info["answers"] < 35
+    assert threshold > scores[34]
