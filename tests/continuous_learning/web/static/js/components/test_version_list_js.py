@@ -30,3 +30,9 @@ def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_th
     assert 'class: "btn btn-secondary btn-sm", text: t("ui.models.versions.make_current")' not in rows
     assert 'label: t("ui.models.versions.make_current")' in rows and 'class: "versions-line"' in rows
     assert "createMenu(" in card and 'class: "btn btn-secondary", onclick: () => actions.remove' not in card
+
+
+def test_only_classification_asks_for_the_report_of_dont_know_images():
+    script = read_static("js", "components", "version-list.js")
+    assert "ctx.project.type === CLASSIFICATION ? createUnknownPanel(" in script
+    assert "isObjectType(ctx.project.type) ? null : createUnknownPanel" not in script

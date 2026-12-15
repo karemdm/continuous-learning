@@ -10,7 +10,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { SHAPE_TYPES, isObjectType } from "../shell/types.js";
+import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createMenu } from "./menu.js";
 import { createUnknownPanel } from "./unknown-panel.js";
@@ -34,7 +34,8 @@ export function createVersionList(ctx) {
   s.detail = el("div", { class: "runs-detail" });
   s.compare = createComparePanel(ctx);
   s.weights = createWeightsClear();
-  s.unknown = isObjectType(ctx.project.type) ? null : createUnknownPanel({ project: ctx.project });
+  // the report of "Don't know" images exists only for classification: no request for the other types
+  s.unknown = ctx.project.type === CLASSIFICATION ? createUnknownPanel({ project: ctx.project }) : null;
   s.actions = {
     makeCurrent: (number) => ask(s, number),
     predict: (number) => predict(s, number),
