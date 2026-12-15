@@ -1,0 +1,1 @@
+- Settings, Geometry checks: the three fields sit on one line at 1440 px even when a label wraps to two lines.
