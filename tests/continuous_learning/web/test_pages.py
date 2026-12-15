@@ -169,7 +169,7 @@ def test_the_data_view_is_written_in_the_language_of_the_request(client):
 
 def test_the_label_view_is_written_in_the_language_of_the_request(client):
     page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
-    assert "Imagens para rotular" in page and "Tirar o rótulo" in page and "Desfazer" in page
+    assert "Imagens para rotular" in page and "Remover o rótulo" in page and "Desfazer" in page
     assert "Images to label" not in page
 
 
