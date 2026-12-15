@@ -110,17 +110,29 @@ export function evaluateNext({ status, shown, current, measured }) {
 }
 
 /**
- * Give the numbers of the sentence about the Likely answers: how many, their share of the images kept to measure, how
- * many of them are right (a count, with its share rounded down, so 199 of 200 is 99%, never 100%) and how many are
- * Don't know.
- * @param {{n: number, share: number, accuracy: number|null}} likely - the `likely` of a measure (`accuracy` is the
- *   share of the Likely answers that are right).
+ * Give the sentence about the Likely answers: how many, their share of the images kept to measure, how many of them are
+ * right and how many are Don't know. The share right (rounded down, so 199 of 200 is 99%, never 100%) comes only with
+ * enough Likely answers, with its 95% interval and whether that interval reaches the target; with fewer answers only the
+ * counts, as on the coverage curve. A measure written before the interval existed keeps its plain sentence.
+ * @param {{n: number, share: number, right?: number, min_answers?: number, accuracy: number|{value: number, low: number, high: number}|null}} likely - the `likely` of a measure.
  * @param {number} dont - the Don't know answers.
- * @returns {{n: string, share: string, right: string, accuracy: string, dont: string}} the texts.
+ * @param {number} target - the share right the Likely level aims at.
+ * @returns {{key: string, params: Object<string, string>}} the i18n key and its parameters.
  */
-export function likelyParams(likely, dont) {
-  const known = likely.accuracy !== null && likely.accuracy !== undefined;
-  return { n: formatNumber(likely.n), share: formatPercent(likely.share), right: known ? formatNumber(Math.round(likely.accuracy * likely.n)) : "–", accuracy: known ? formatPercent(Math.floor(likely.accuracy * 100 + 1e-9) / 100) : "–", dont: formatNumber(dont) };
+export function likelyText(likely, dont, target) {
+  const floor = (value) => formatPercent(Math.floor(value * 100 + 1e-9) / 100);
+  const accuracy = likely.accuracy;
+  const base = { n: formatNumber(likely.n), share: formatPercent(likely.share), dont: formatNumber(dont) };
+  if (typeof accuracy === "number") {
+    return { key: "ui.evaluate.measure.likely", params: { ...base, right: formatNumber(Math.round(accuracy * likely.n)), accuracy: floor(accuracy) } };
+  }
+  const right = formatNumber(likely.right ?? 0);
+  if (!accuracy) {
+    return { key: "ui.evaluate.measure.likely_few", params: { ...base, right, min: formatNumber(likely.min_answers ?? 10) } };
+  }
+  const verdict = accuracy.low >= target ? "ui.evaluate.measure.likely_reaches" : accuracy.high < target ? "ui.evaluate.measure.likely_below" : "ui.evaluate.measure.likely_unsure";
+  const ceil = formatPercent(Math.ceil(accuracy.high * 100 - 1e-9) / 100);
+  return { key: verdict, params: { ...base, right, accuracy: floor(accuracy.value), low: floor(accuracy.low), high: ceil, target: formatPercent(target) } };
 }
 
 /**
@@ -153,7 +165,9 @@ export function drawMeasure(card, classes, view, redraw) {
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
-  const kept = likely && likely.n === 0 ? t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) : likely ? t("ui.evaluate.measure.likely", likelyParams(likely, measure.dont_know?.n ?? 0)) : "";
+  const target = card.likely_level?.source === "target" ? card.likely_level.target : (likely?.target ?? 0.9);
+  const sentence = likely && likely.n > 0 ? likelyText(likely, measure.dont_know?.n ?? 0, target) : null;
+  const kept = likely && likely.n === 0 ? t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) : sentence ? t(sentence.key, sentence.params) : "";
   // the counts of the images kept to measure, then the suggestions counted as Runs and Versions count them
   const levels = likely || card.suggested ? el("p", { class: "muted", text: [kept, card.suggested ? suggestionsLine(card.suggested) : ""].filter(Boolean).join(" ") }) : null;
   return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), levels, intervalHow(measure), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));

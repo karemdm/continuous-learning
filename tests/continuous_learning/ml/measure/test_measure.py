@@ -98,14 +98,27 @@ def test_likely_coverage_and_dont_know_are_counted():
     result = measure(TRUTH, ANSWERED, LEVELS, SINGLES)
     # the first 30 answers are Likely: 18 + 10 right of them (a: 18 right, then 2 wrong; b: 8 right so far)
     likely_right = sum(1 for truth, answer in zip(TRUTH[:30], ANSWERED[:30], strict=True) if truth == answer)
-    assert result["likely"] == {
-        "n": 30,
-        "share": round(30 / 35, 4),
-        "accuracy": round(likely_right / 30, 4),
-    }
+    likely = result["likely"]
+    assert (likely["n"], likely["share"], likely["enough"]) == (30, round(30 / 35, 4), True)
+    assert likely["right"] == likely_right
+    assert likely["accuracy"]["value"] == round(likely_right / 30, 4)
+    assert likely["accuracy"]["low"] < likely["accuracy"]["value"] <= likely["accuracy"]["high"]
+    assert (likely["min_answers"], likely["target"]) == (10, 0.9)
     assert result["dont_know"] == {"n": 1}
-    none = measure(TRUTH, ANSWERED, ["uncertain"] * 35, SINGLES)
-    assert none["likely"] == {"n": 0, "share": 0.0, "accuracy": None}
+    none = measure(TRUTH, ANSWERED, ["uncertain"] * 35, SINGLES)["likely"]
+    assert (none["n"], none["share"], none["right"], none["accuracy"]) == (0, 0.0, 0, None)
+
+
+def test_a_few_likely_answers_give_only_the_counts():
+    found = measure(TRUTH, ANSWERED, ["likely"] * 3 + ["uncertain"] * 32, SINGLES)["likely"]
+    assert (found["n"], found["right"], found["enough"], found["accuracy"]) == (3, 3, False, None)
+
+
+def test_likely_answers_all_right_get_the_wilson_interval_of_their_groups():
+    truth = ["a"] * 12 + ["b"] * 12
+    found = measure(truth, truth, ["likely"] * 12 + ["uncertain"] * 12, [str(n) for n in range(24)])["likely"]
+    assert found["accuracy"]["value"] == 1.0 and found["accuracy"]["bound"] == "wilson"
+    assert found["accuracy"]["low"] < 0.9 < found["accuracy"]["high"]
 
 
 def test_a_class_below_the_floor_says_not_enough_data_and_keeps_the_counts():
