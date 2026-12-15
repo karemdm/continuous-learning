@@ -98,9 +98,10 @@ function createState(options) {
  * @param {Object} m - the map state.
  */
 function buildParts(m) {
-  m.canvas = el("canvas", { class: "cur-canvas", tabindex: "0", role: "img" });
+  m.keys = el("p", { class: "sr-only", id: "cur-map-keys", text: t("ui.curation.map.keys") });
+  m.canvas = el("canvas", { class: "cur-canvas", tabindex: "0", role: "application", "aria-describedby": "cur-map-keys" });
   m.tip = el("div", { class: "cur-tip", hidden: true });
-  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.tip, buildZoomControls(m));
+  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.keys, m.tip, buildZoomControls(m));
   m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar", "aria-label": t("ui.curation.map.toolbar") });
   buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
   m.legendList = el("ul", { class: "cur-legend" });
@@ -200,6 +201,7 @@ function repaint(m) {
     m.clusterList.replaceChildren();
     return;
   }
+  m.keys.textContent = t("ui.curation.map.keys");
   m.canvas.setAttribute("aria-label", t("ui.curation.map.aria", { count: formatNumber(m.data.count), method: m.data.method === "umap" ? "UMAP" : "PCA" }));
   renderMap(m);
   paintLegend(m);

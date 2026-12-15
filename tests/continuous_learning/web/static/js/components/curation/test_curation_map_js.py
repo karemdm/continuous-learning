@@ -15,3 +15,10 @@ def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_
     assert node_json(module, "mapHeight", code) == [598, 480, 500, 640, 779]
     source = read_static("js", "components", "curation", "curation-map.js")
     assert "roomAround(m))" in source and "observer.observe(document.body);" in source
+
+
+def test_the_map_canvas_takes_keys_as_an_application_and_points_to_their_list():
+    script = read_static("js", "components", "curation", "curation-map.js")
+    assert 'role: "application", "aria-describedby": "cur-map-keys"' in script
+    assert 'id: "cur-map-keys", text: t("ui.curation.map.keys")' in script
+    assert 'role: "img"' not in script

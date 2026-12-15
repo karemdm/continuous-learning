@@ -3,7 +3,6 @@
   "web/static/js/components/archive-panel.js",
   "web/static/js/components/box-batch.js",
   "web/static/js/components/boxes/box-answers.js",
-  "web/static/js/components/boxes/box-build.js",
   "web/static/js/components/boxes/box-editor-pointer.js",
   "web/static/js/components/boxes/box-editor-state.js",
   "web/static/js/components/boxes/box-editor-view.js",
