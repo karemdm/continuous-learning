@@ -8727,3 +8727,12 @@ def test_the_favicon_path_serves_the_icon_of_the_page(client):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert response.content == client.get("/static/favicon.svg").content
+
+
+def test_the_data_header_says_how_many_images_are_kept_to_measure():
+    # the progress leaves the reference images out, so the header names them to make the numbers add up
+    paint = read_static("js", "components", "data", "data-paint.js")
+    assert "ui.data.count.references" in paint and "ui.labeled.report.reference_hint" in paint
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{number}" in texts["ui.data.count.references"]

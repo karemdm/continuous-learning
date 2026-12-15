@@ -468,6 +468,7 @@
   "ui.data.count.images.other": "{number} images",
   "ui.data.count.tasks.one": "{number} task",
   "ui.data.count.tasks.other": "{number} tasks",
+  "ui.data.count.references": "{number} kept to measure",
   "ui.data.select_hint": "Click selects. Shift-click selects a range. Ctrl-click (Cmd-click on Mac) adds or removes one.",
   "ui.data.col.task": "Task",
   "ui.data.col.images": "Images",

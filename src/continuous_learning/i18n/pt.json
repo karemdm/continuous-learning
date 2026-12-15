@@ -468,6 +468,7 @@
   "ui.data.count.images.other": "{number} imagens",
   "ui.data.count.tasks.one": "{number} task",
   "ui.data.count.tasks.other": "{number} tasks",
+  "ui.data.count.references": "{number} guardadas para medir",
   "ui.data.select_hint": "Clique seleciona. Shift-clique seleciona um intervalo. Ctrl-clique (Cmd-clique no Mac) inclui ou tira uma.",
   "ui.data.col.task": "Task",
   "ui.data.col.images": "Imagens",

@@ -1,0 +1,1 @@
+- The Data header now says how many images are kept to measure next to the labeled count, so the numbers add up.
