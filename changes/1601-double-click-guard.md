@@ -1,0 +1,1 @@
+- A double click on the primary button of a dialog (Create project and the others) or on Mark complete with Go to the next image on sends once and never marks the next image.

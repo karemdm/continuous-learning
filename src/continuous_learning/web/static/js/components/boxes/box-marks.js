@@ -4,6 +4,7 @@
  */
 
 import { t } from "../../shell/i18n.js";
+import { busy, hold } from "../../shell/in-flight.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "../box-keys.js";
@@ -15,6 +16,9 @@ import { keepCopy, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
 import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP } from "./box-state.js";
+
+/** The key of Mark complete, "Nothing to find here" and Ctrl+Enter in the guard of `in-flight.js`. */
+const COMPLETE_KEY = "mark-complete";
 
 /**
  * Change the marks of the image on screen (complete, absent) as one undoable change, and save it.
@@ -46,7 +50,7 @@ export function changeMarks(s, change) {
  */
 export function toggleComplete(s, empty = false) {
   const state = currentState(s);
-  if (!state) {
+  if (!state || busy(COMPLETE_KEY)) {  // a second press right after moving on would mark the next image
     return;
   }
   const complete = !state.complete;
@@ -67,6 +71,7 @@ export function toggleComplete(s, empty = false) {
       showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(s, imageId), timeout: UNDO_TOAST_MS, group: UNDO_GROUP });
     }
     if (s.autoAdvance) {
+      hold(COMPLETE_KEY);
       s.markedId = s.queue.current().id;
       s.queue.move(1);
     }

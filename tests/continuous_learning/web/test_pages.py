@@ -8754,3 +8754,26 @@ def test_an_unreachable_target_says_why_next_to_the_message():
         f" targetText({{n: 20, curve: {curve}, target: {{target: 0.95, reachable: false, level: null}}}})]",
     )
     assert found == [20, None, "ui.likely.unreachable_why"]
+
+
+@needs_node
+def test_a_second_press_while_an_action_runs_is_ignored():
+    expression = (
+        "await (async () => { let n = 0; const key = {};"
+        " const slow = () => new Promise((done) => setTimeout(() => done(++n), 20));"
+        " const [a, b] = await Promise.all([guarded(key, slow), guarded(key, slow)]);"
+        " const c = await guarded(key, slow); return [a, b === SKIPPED, c, n, busy(key)]; })()"
+    )
+    found = node_json(("shell", "in-flight.js"), "busy, guarded, SKIPPED", expression)
+    assert found == [1, True, 2, 2, False]
+
+
+def test_dialogs_and_mark_complete_share_the_in_flight_guard():
+    # the form check of a dialog turns its button on again, so the button alone cannot stop a double click
+    dialog = read_static("js", "shell", "dialog.js")
+    assert "await guarded(item, () => item.onClick?.())" in dialog
+    assert "outcome !== false && outcome !== SKIPPED" in dialog
+    marks = read_component("box-marks.js")
+    assert "busy(COMPLETE_KEY)" in marks
+    moving = marks[marks.index("if (s.autoAdvance) {") :]
+    assert moving.index("hold(COMPLETE_KEY);") < moving.index("s.queue.move(1);")
