@@ -1736,6 +1736,9 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
     assert steps == [*expected, ["version", "version"], ["current", "current"]]
     left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
     assert node_json(("components", "project-summary.js"), "pickNextStep", left) == "keep"
+    unmeasured = "{classes: 2, images: 100, labeled: 100, versions: 1, hasCurrent: true, measured: false}"
+    unmeasured = f"pickNextStep({unmeasured})"
+    assert node_json(("components", "project-summary.js"), "pickNextStep", unmeasured) == "unmeasured"
 
 
 def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon():

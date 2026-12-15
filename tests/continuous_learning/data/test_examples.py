@@ -39,8 +39,9 @@ def test_the_catalogue_entry_of_the_package_is_valid_and_pins_what_it_downloads(
     assert example.url.startswith("https://") and len(example.sha256) == 64 and example.bytes > 0
     assert (
         sorted(example.classes) == ["cracked", "healthy"]
-        and example.images == 40
-        and example.sample_per_class == 20
+        and example.images == 200
+        and example.sample_per_class == 100
+        and example.teach_per_class == 20
     )
     assert [path.name for path in EXAMPLES_DIR.glob("*.json")] == ["concrete-surface.json"]
 

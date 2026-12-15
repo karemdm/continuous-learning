@@ -27,6 +27,7 @@ import { readMarks } from "./image-flags.js";
 import { drawGoalCard, readGoal } from "./goal-card.js";
 import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
+import { measureStatus } from "../shell/measure.js";
 import { createMenu } from "./menu.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
@@ -51,13 +52,14 @@ export { labelableImages };
  *   suggestions to count).
  * @param {number} [counts.versions] - versions learned for the type.
  * @param {boolean} [counts.hasCurrent] - whether one of them is the current version.
- * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"} no classes yet,
+ * @param {boolean} [counts.measured] - whether the current version has a measure (false when it ended without one).
+ * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
  *   no images yet, every image is a reference, suggestions wait for review and no image is left without one, nothing
  *   labeled yet, some labeled, everything that can be labeled is (and references remain: ready to learn), or every
  *   image labeled; when versions exist and nothing is left to label, "version" (the only one is not current: there is
- *   nothing to choose among), "versions" (several, none current) or "current" (up to date).
+ *   nothing to choose among), "versions" (several, none current), "current" (up to date) or "unmeasured" (current, but with no measure).
  */
-export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false, measured = true }) {
   if (classes === 0) {
     return "classes";
   }
@@ -76,7 +78,7 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
   }
   if (versions > 0) {
     if (hasCurrent) {
-      return "current";  // already learned and one is pinned: nothing is pending
+      return measured ? "current" : "unmeasured";  // already learned and one is pinned: nothing is pending
     }
     return versions === 1 ? "version" : "versions";  // what is left is in Models: pin the only version, or choose one
   }
@@ -124,6 +126,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
   const toVersions = ["version", "versions"].includes(step);
   const modelsLink = toVersions ? modelsHref(projectId, "versions") : sectionHref("models");
   const models = el("a", { class: step === "ready" || toVersions ? "btn btn-primary" : "btn btn-secondary", href: modelsLink }, icon("models"), t("ui.next.open_models"));
+  const evaluate = step === "unmeasured" ? el("a", { class: "btn btn-primary", href: sectionHref("evaluate") }, t("area.evaluate")) : null;
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
   host.replaceChildren(
@@ -133,7 +136,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
     ),
-    el("div", { class: "next-step-actions" }, classes, data, label, ["ready", "measure"].includes(step) || toVersions ? models : null),
+    el("div", { class: "next-step-actions" }, classes, evaluate, data, label, ["ready", "measure"].includes(step) || toVersions ? models : null),
   );
   host.setAttribute("aria-labelledby", "next-step-title");
 }
@@ -401,6 +404,16 @@ async function readVersions(project) {
 }
 
 /**
+ * Tell whether the current version has a measure.
+ * @param {{models: Object[], current: number|null}} versions - the versions of the type and the current number.
+ * @returns {boolean} false when the current version ended without a measure (true when none is current).
+ */
+function versionMeasured({ models, current }) {
+  const card = models.find((model) => model.number === current);
+  return card === undefined || measureStatus(card.measure) === "measured";
+}
+
+/**
  * Fill the parts of the project pages.
  * @param {Object} places - where each part goes.
  * @param {HTMLElement} places.nextStep - the next-step band.
@@ -443,7 +456,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null);  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
