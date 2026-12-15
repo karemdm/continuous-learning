@@ -156,6 +156,11 @@ export function reviewAnswerApi(s) {
       },
       reduced: () => s.fix.reduced(s.items.find((entry) => entry.id === s.selectedId && !entry.pending) ?? null),
     }),
+    atEdge(step) {
+      const rest = reachable(s);
+      const at = rest.findIndex((entry) => entry.id === s.selectedId);
+      return at !== -1 && at === (step > 0 ? rest.length - 1 : 0);
+    },
     walk(step) {
       const rest = reachable(s);
       if (rest.length === 0) {

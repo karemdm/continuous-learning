@@ -304,6 +304,18 @@ function walk(s, step) {
 }
 
 /**
+ * Tell whether Tab has nothing more to walk to: the last box is selected (Tab) or the first one (Shift+Tab), so the
+ * key leaves the image and the focus order goes on (WCAG 2.1.2).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {number} step - 1 or -1.
+ * @returns {boolean} true when the walk is at its end in that direction.
+ */
+function atEdge(s, step) {
+  const index = s.boxes.findIndex((box) => box.id === s.selectedId);
+  return index !== -1 && index === (step > 0 ? s.boxes.length - 1 : 0);
+}
+
+/**
  * The functions that make the object `createBoxEditor` returns: each takes the state of the editor first (the object
  * binds it), and the keys are the names the screen calls.
  */
@@ -331,6 +343,7 @@ export const EDITOR_API = {
   setFlag,
   cancel,
   walk,
+  atEdge,
   describe,
   sizeText,
   render,

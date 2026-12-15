@@ -39,6 +39,15 @@ import {
 export function shapesApi(s) {
   return {
     /**
+     * Tell whether Tab has nothing more to walk to (the last shape for Tab, the first for Shift+Tab), so it leaves the image.
+     * @param {number} step - 1 or -1.
+     * @returns {boolean} true when the walk is at its end in that direction.
+     */
+    atEdge(step) {
+      const index = s.shapes.findIndex((shape) => shape.id === s.selectedId);
+      return index !== -1 && index === (step > 0 ? s.shapes.length - 1 : 0);
+    },
+    /**
      * Give the editor the size of the image (in pixels of the original).
      * @param {number} width - the width.
      * @param {number} height - the height.
