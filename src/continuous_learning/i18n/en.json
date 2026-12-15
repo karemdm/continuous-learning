@@ -2126,6 +2126,8 @@
   "ui.next.versions.text": "This project has versions, but none is current, so each new learning replaces the suggestions with its own. Open Models, compare the versions and make one of them current.",
   "ui.next.current.title": "Up to date",
   "ui.next.current.text": "Every image you can label is done and a version is current. Add more images in Data when you have them.",
+  "ui.next.unmeasured.title": "Up to date, not measured yet",
+  "ui.next.unmeasured.text": "Every image you can label is done and a version is current, but it has no measure yet. Open Evaluate to see what is missing, or add more images in Data.",
   "ui.next.open_models": "Open Models",
   "ui.next.done.title": "Every image is labeled",
   "ui.next.done.text": "All {total} images have a class. Export the dataset, or add more images in Data.",

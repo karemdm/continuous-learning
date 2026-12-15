@@ -15,7 +15,8 @@
   "sha256": "f7cac730c402f19124b3a1a86d30918e5d0ab56b4bab5aa598eda4590229b580",
   "bytes": 12604747,
   "folder": "databinary/processed",
-  "images": 40,
-  "sample_per_class": 20,
+  "images": 200,
+  "sample_per_class": 100,
+  "teach": 20,
   "classes": ["cracked", "healthy"]
 }

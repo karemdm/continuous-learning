@@ -81,8 +81,11 @@ class Example:
         folder: the folder inside the archive whose sub-folders are the classes.
         images: how many images the example keeps (``sample_per_class`` of each class when it is a sample).
         classes: the names of the class folders.
-        sample_per_class: keep only this many images of each class (the first by file name), 0 for all. A
-            sample is small and half of it is kept to measure the model.
+        sample_per_class: keep only this many images of each class (evenly spread over the file names), 0 for
+            all. A sample is small and, unless ``teach`` says otherwise, half of it is kept to measure.
+        teach: how many images of each class teach in a sample (0 for half of ``sample_per_class``); the rest
+            is kept to measure. Images that are near a teaching one do not count, so a sample of near-copies
+            teaches fewer to keep enough to measure.
     """
 
     id: str
@@ -101,15 +104,16 @@ class Example:
     images: int
     classes: tuple[str, ...]
     sample_per_class: int = 0
+    teach: int = 0
 
     @property
     def teach_per_class(self) -> int | None:
         """Give how many images of each class teach when the example is a sample (the rest measure).
 
         Returns:
-            Half of ``sample_per_class``, or None when the whole folder teaches.
+            ``teach``, else half of ``sample_per_class``, or None when the whole folder teaches.
         """
-        return self.sample_per_class // 2 or None
+        return self.teach or self.sample_per_class // 2 or None
 
 
 def _text(data: dict[str, Any], key: str) -> str:
@@ -189,6 +193,25 @@ def _sample(data: dict[str, Any]) -> int:
     return value
 
 
+def _teach(data: dict[str, Any], sample: int) -> int:
+    """Read the optional number of images per class that teach.
+
+    Args:
+        data: the JSON object.
+        sample: the size of the sample per class.
+
+    Returns:
+        The number (0 for half of the sample).
+
+    Raises:
+        ExampleError: if it is not a whole number from 0 to one less than the sample.
+    """
+    value = data.get("teach", 0)
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < max(sample, 1):
+        raise ExampleError("teach", "must be a whole number below the sample size")
+    return value
+
+
 def validate_example(data: Any, path: Path) -> Example:
     """Check an example file against the contract.
 
@@ -226,6 +249,7 @@ def validate_example(data: Any, path: Path) -> Example:
     folder = PurePosixPath(_text(data, "folder"))
     if folder.is_absolute() or ".." in folder.parts or "\\" in str(folder):
         raise ExampleError("folder", "must be a relative folder inside the archive")
+    sample = _sample(data)
     return Example(
         id=example_id,
         type=_text(data, "type"),
@@ -242,7 +266,8 @@ def validate_example(data: Any, path: Path) -> Example:
         folder=str(folder),
         images=_count(data, "images"),
         classes=tuple(str(item) for item in classes),
-        sample_per_class=_sample(data),
+        sample_per_class=sample,
+        teach=_teach(data, sample),
     )
 
 
@@ -360,7 +385,11 @@ def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
 def _sampled(
     chosen: list[tuple[zipfile.ZipInfo, PurePosixPath]], per_class: int
 ) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
-    """Keep the first images of each class folder, by file name (all of them when ``per_class`` is 0).
+    """Keep ``per_class`` images of each class folder, evenly spread over its file names (all when 0).
+
+    Neighbouring file names are often crops of the same photo, so the images are taken at an even
+    step instead of from the start of the list: the teach and the measure halves then share fewer
+    near-copies.
 
     Args:
         chosen: the entries of the class folders.
@@ -371,13 +400,15 @@ def _sampled(
     """
     if not per_class:
         return chosen
-    kept: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
-    taken: dict[str, int] = {}
+    folders: dict[str, list[tuple[zipfile.ZipInfo, PurePosixPath]]] = {}
     for info, path in sorted(chosen, key=lambda item: item[1].as_posix()):
-        folder = path.parent.as_posix()
-        if taken.get(folder, 0) < per_class:
-            taken[folder] = taken.get(folder, 0) + 1
-            kept.append((info, path))
+        folders.setdefault(path.parent.as_posix(), []).append((info, path))
+    kept: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
+    for entries in folders.values():
+        if len(entries) <= per_class:
+            kept.extend(entries)
+        else:
+            kept.extend(entries[index * len(entries) // per_class] for index in range(per_class))
     return kept
 
 
