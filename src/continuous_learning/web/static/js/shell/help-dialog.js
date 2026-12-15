@@ -12,8 +12,22 @@ import { t } from "./i18n.js";
 import { parseHash, projectHref } from "./routes.js";
 import { showShortcuts } from "./shortcuts-dialog.js";
 
-/** The terms the help explains (`ui.help.terms.<term>`). */
-const TERMS = ["finetune", "embedding", "check", "shift_n"];
+/** The terms the help explains (`ui.help.terms.<term>`), each with the area where a person meets it. */
+const TERMS = [
+  ["levels", "label"],
+  ["kept", "data"],
+  ["version", "models"],
+  ["task_job", "data"],
+  ["tag_flag", "data"],
+  ["cluster_region", "data"],
+  ["leak", "data"],
+  ["measure", "evaluate"],
+  ["family", "models"],
+  ["finetune", "models"],
+  ["embedding", "data"],
+  ["check", "label"],
+  ["shift_n", "label"],
+];
 
 /** The steps of the loop, in order, each with the area where it is done (`ui.help.loop.<step>`). */
 const LOOP = [
@@ -69,8 +83,22 @@ function buildBody(route) {
     ),
     el("p", { class: "muted", text: t("ui.help.loop.again") }),
     el("h3", { class: "help-heading", text: t("ui.help.terms.title") }),
-    el("ul", { class: "help-terms" }, ...TERMS.map((term) => el("li", { text: t(`ui.help.terms.${term}`) }))),
+    el("ul", { class: "help-terms" }, ...TERMS.map(([term, area]) => termItem(term, area, route))),
   );
+}
+
+/**
+ * Write one term of the help, with a link to the area where it appears when a project is open.
+ * @param {string} term - the term (`ui.help.terms.<term>`).
+ * @param {string} area - the area of the project where the term appears.
+ * @param {{kind: string, projectId: string|null}} route - the route on display.
+ * @returns {HTMLElement} the item of the list.
+ */
+function termItem(term, area, route) {
+  if (route.kind !== "project") {
+    return el("li", { text: t(`ui.help.terms.${term}`) });
+  }
+  return el("li", {}, t(`ui.help.terms.${term}`), " ", el("a", { href: projectHref(route.projectId, area), text: t(`area.${area}`) }));
 }
 
 /**
