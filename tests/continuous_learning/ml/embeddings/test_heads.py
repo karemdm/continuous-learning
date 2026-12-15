@@ -152,3 +152,35 @@ def test_knn_k_depends_on_the_smallest_class():
     assert h.knn_k([10, 12], 22) == 5 and h.knn_k([3, 9], 12) == 2 and h.knn_k([2, 2], 4) == 1
     assert h.knn_k([1, 1], 2) == 1
     assert h.finite_or_none(float("inf")) is None and h.finite_or_none(2.5) == 2.5
+
+
+def test_the_likely_cutoff_starts_where_all_right_can_pass():
+    assert h.first_passing_count() == 25
+    ranked = np.linspace(1.0, 0.0, 30)
+    assert h.likely_cutoff(ranked[:24], np.arange(1, 25)) is None  # 24 right are never enough
+    assert h.likely_cutoff(ranked, np.arange(1, 31)) == 29
+
+
+def test_the_likely_cutoff_stops_at_the_first_failing_threshold():
+    # 30 right, 5 wrong, then 150 right: the lowest passing count is far below, but the scan stops at the dip
+    right = np.array([1] * 30 + [0] * 5 + [1] * 150)
+    hits = np.cumsum(right)
+    passing = h.wilson_lower(hits, np.arange(1, 186)) >= h.LIKELY_PRECISION
+    assert passing[-1] and not passing[34]
+    last = h.likely_cutoff(np.linspace(1.0, 0.0, 185), hits)
+    assert last is not None and last < 34 and passing[24 : last + 1].all()
+
+
+def test_the_margin_calibration_keeps_its_promise_on_new_answers():
+    # precision rises with the margin; the threshold chosen on 100 answers is checked on many new ones
+    rng = np.random.default_rng(0)
+    fresh = rng.random(100_000)
+    fresh_right = rng.random(fresh.size) < 0.7 + 0.3 * fresh
+    shares = []
+    for _ in range(300):
+        margins = rng.random(100)
+        right = rng.random(100) < 0.7 + 0.3 * margins
+        threshold, _ = h.margin_calibration(margin_scores(margins, right), np.zeros(100, dtype=int))
+        if np.isfinite(threshold):
+            shares.append(fresh_right[fresh >= threshold].mean())
+    assert len(shares) > 50 and np.mean(np.array(shares) < h.LIKELY_PRECISION) <= 0.05
