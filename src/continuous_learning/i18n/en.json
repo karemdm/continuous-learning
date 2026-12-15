@@ -3570,7 +3570,7 @@
   "ui.brush.preset.medium": "Medium brush",
   "ui.brush.preset.large": "Large brush",
   "ui.brush.smooth": "Smooth strokes",
-  "ui.brush.smooth_hint": "Steadies the stroke. Masks are saved with sharp edges.",
+  "ui.brush.smooth_hint": "The brush trails the pointer on a short line, so a shaky hand paints a steadier stroke; 0 follows the pointer exactly. The mask keeps the edges you paint.",
   "ui.brush.under_finger": "Paint under the finger",
   "ui.brush.holes": "Fill holes",
   "ui.brush.holes_hint": "Fill the holes of the mask (Shift+F)",

@@ -1203,7 +1203,7 @@ and its holes the two-tone hatch (`--hatch-hole`). Hover and selection raise the
 **Brush and eraser** (built, `shapes/mask-brush.js`, `shapes/mask-layer.js`, `shapes/mask-pixels.js`): `R` picks the brush and `E`
 toggles the eraser; the right mouse button erases too. The size is in image pixels: a log slider 1–300, a number
 field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 screen pixels; no hardness, and
-"Smooth strokes" 0–10 (default 3) steadies the line (masks are saved with sharp edges). A click stamps, Shift+click
+"Smooth strokes" 0–10 (default 3) steadies the line: while painting, the ring stays where the brush paints and a dashed line joins it to the pointer it trails (masks keep the edges painted). A click stamps, Shift+click
 draws a straight line from the last stamp, Alt+click fills inside a closed outline (the HUD says so only with the
 brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. The first stroke makes a
 mask, a stroke on the selected mask extends it, and Done or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG

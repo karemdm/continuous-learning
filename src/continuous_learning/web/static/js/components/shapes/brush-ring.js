@@ -10,6 +10,9 @@ import { PRESET_TEXTS, REDUCED_SCALE, SIZE_KEY } from "./brush-config.js";
 import { finish } from "./brush-stroke.js";
 import { clampSize, paintInto, RING_MIN_PX, SIZE_MAX, SIZE_MIN, sliderOfSize } from "./mask-pixels.js";
 
+/** Screen pixels between the brush and the pointer from which the string of a smoothed stroke shows. */
+const STRING_MIN_PX = 2;
+
 /**
  * Tell how many screen pixels one pixel of the image is now.
  * @param {Object} s - the state of the editor.
@@ -62,7 +65,38 @@ export function brushTarget(s) {
 }
 
 /**
- * Place the ring (and the leader line of a finger) where the brush is.
+ * Give where a smoothed stroke paints while it trails the pointer (Smooth strokes), or null when it is on it.
+ * @param {Object} s - the state of the editor.
+ * @returns {number[]|null} the relative point the brush paints at.
+ */
+export function trailingPoint(s) {
+  if (s.stroke === null || !s.stroke.moved || s.smooth <= 0 || s.cursor === null) {
+    return null;
+  }
+  const grid = s.layer.grid();
+  const at = [s.stroke.smoothed[0] / grid.width, s.stroke.smoothed[1] / grid.height];
+  const apart = Math.hypot(at[0] - s.cursor[0], at[1] - s.cursor[1]) * s.host.scale().width;
+  return apart >= STRING_MIN_PX ? at : null;
+}
+
+/**
+ * Draw the string from the point a smoothed stroke paints at to the pointer, or hide it.
+ * @param {Object} s - the state of the editor.
+ * @param {number[]|null} at - the trailing point (`trailingPoint`), or null.
+ */
+function placeString(s, at) {
+  s.string.style.display = at === null ? "none" : "";
+  if (at === null) {
+    return;
+  }
+  for (const [name, value] of [["x1", at[0]], ["y1", at[1]], ["x2", s.cursor[0]], ["y2", s.cursor[1]]]) {
+    s.stringLine.setAttribute(name, String(value));
+  }
+}
+
+/**
+ * Place the ring where the brush paints (behind the pointer while a smoothed stroke trails it, with the string
+ * to the pointer) and the leader line of a finger.
  * @param {Object} s - the state of the editor.
  * @param {number[]|null} [finger] - the finger, relative, when the ring is offset from it.
  */
@@ -70,13 +104,16 @@ export function placeRing(s, finger = null) {
   const shown = s.showRing && s.cursor !== null && (s.tool === "brush" || s.tool === "eraser");
   s.ring.hidden = !shown;
   s.leader.hidden = !shown || finger === null;
+  const trailing = shown && finger === null ? trailingPoint(s) : null;
+  placeString(s, trailing);
   if (!shown) {
     return;
   }
+  const at = trailing ?? s.cursor;
   const screen = s.size * screenPerPixel(s);
   const color = s.host.classOf(s.stroke?.classId ?? s.host.currentClass()?.id)?.color ?? "#808080";
-  s.ring.style.left = `${s.cursor[0] * 100}%`;
-  s.ring.style.top = `${s.cursor[1] * 100}%`;
+  s.ring.style.left = `${at[0] * 100}%`;
+  s.ring.style.top = `${at[1] * 100}%`;
   s.ring.style.width = `${(s.size / s.host.image().width) * 100}%`;
   s.ring.style.height = `${(s.size / s.host.image().height) * 100}%`;
   s.ring.style.setProperty("--c", color);
