@@ -431,7 +431,7 @@ class Scheduler:
             self._save()
         return view
 
-    def forget_finished(self, project: str | None = None) -> list[str]:
+    def forget_finished(self, project: str | None = None) -> tuple[str, ...]:
         """Take every finished job out of the history; waiting and running jobs stay.
 
         Args:
@@ -441,11 +441,11 @@ class Scheduler:
             The ids taken out, oldest first.
         """
         with self._cond:
-            gone = [
+            gone = tuple(
                 key
                 for key, entry in self._entries.items()
                 if entry.job.state in FINISHED_STATES and (project is None or entry.job.project == project)
-            ]
+            )
             for key in gone:
                 del self._entries[key]
             if gone:

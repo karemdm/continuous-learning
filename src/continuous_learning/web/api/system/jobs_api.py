@@ -141,7 +141,7 @@ def forget_finished_jobs(
     Returns:
         The ids taken out.
     """
-    return ForgottenOut(removed=scheduler.forget_finished(project))
+    return ForgottenOut(removed=list(scheduler.forget_finished(project)))
 
 
 @router.delete("/jobs/{job_id}")
