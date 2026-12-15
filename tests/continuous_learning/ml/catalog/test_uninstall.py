@@ -147,7 +147,7 @@ def cards_of(folder, annotation_type):
 
 def current_of(folder, annotation_type):
     if str(folder) == "p2":
-        raise DamagedFile("current.json")
+        raise DamagedFile(Path("current.json"))
     return 1 if annotation_type == "classification" else None
 
 
