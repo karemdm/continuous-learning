@@ -1,0 +1,1 @@
+- An export of classes with Only the labeled images no longer drops the images kept to measure in silence: the manifest, the job result, the card and the CLI say how many were left out, and the reference option (`--reference`) exports them, under `reference/<class>/` in class folders.

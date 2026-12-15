@@ -75,8 +75,10 @@ def export_project(
         project_id: the project id.
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
             (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
-            ``masks`` (also copy the segmentation masks), ``reference`` (for a ``type`` of boxes: also
-            export the boxes an import kept to measure), ``format`` (for a ``type`` of boxes: ``coco``,
+            ``masks`` (also copy the segmentation masks), ``reference`` (also export what an import kept
+            to measure: the boxes or shapes of a ``type`` of objects; for classes, the images kept to measure,
+            which the scope ``labeled`` otherwise leaves out and counts as ``kept_to_measure_left_out``; in
+            class folders they go to ``reference/<class>/``), ``format`` (for a ``type`` of boxes: ``coco``,
             ``yolo``, ``cvat``, ``voc`` or ``labelme``; for polygons and masks: ``coco``, ``yolo``, ``cvat``,
             ``labelme``, ``masks`` or ``mask_classes``; ``coco`` when none; ``layout`` and ``masks`` do not
             apply), ``output`` (for polygons and masks: ``instance``, each object, the

@@ -6,6 +6,7 @@ from pathlib import Path
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -32,7 +33,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     export.add_argument(
         "--reference",
         action="store_true",
-        help="also export the boxes kept to measure (a boxes or shapes format only)",
+        help=(
+            "also export what was kept to measure: the boxes or shapes of a format, or the images of "
+            "classes (in class folders under reference/<class>/; in the CSV with reference_class)"
+        ),
     )
     what = export.add_mutually_exclusive_group()
     what.add_argument(
@@ -126,6 +130,26 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
     return body
 
 
+def export_text(job: object) -> str:
+    """Write the end of an export, with the labeled images kept to measure it left out.
+
+    Args:
+        job: the job that ended.
+
+    Returns:
+        The line of ``job_text`` and, when the scope ``labeled`` left images kept to measure out, a line that
+        says how many and that ``--reference`` exports them.
+    """
+    line = job_text(job)
+    assert isinstance(job, dict)
+    result = job.get("result")
+    counts = result.get("counts", {}) if isinstance(result, dict) else {}
+    left_out = counts.get(LEFT_OUT_KEY, 0) if isinstance(counts, dict) else 0
+    if not left_out:
+        return line
+    return f"{line}\n{left_out} labeled images kept to measure were left out; --reference exports them too."
+
+
 def run(args: argparse.Namespace) -> int:
     """Run ``export``.
 
@@ -135,4 +159,4 @@ def run(args: argparse.Namespace) -> int:
     Returns:
         The exit code.
     """
-    return run_command(args, export_project, job_text)
+    return run_command(args, export_project, export_text)

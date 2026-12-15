@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 from continuous_learning.data.export.plan import (
     BOX_FILES,
     CSV_FILE,
@@ -141,7 +142,8 @@ def _manifest_counts(
 
     Returns:
         ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
-        ``shapes``, then ``overlapping`` or ``multipart`` when the format lost something.
+        ``shapes``, ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure
+        out (``held_back.py``), then ``overlapping`` or ``multipart`` when the format lost something.
     """
     counts: JsonObject = {
         "images": len(written),
@@ -151,5 +153,7 @@ def _manifest_counts(
     }
     if plan.options.format:
         counts[objects_key(plan)] = sum(box_counts.values())
+    if plan.held_back:
+        counts[LEFT_OUT_KEY] = plan.held_back
     counts.update(losses or {})
     return counts

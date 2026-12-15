@@ -151,6 +151,46 @@ def test_scopes_labeled_and_selected_and_layout_csv(stack, source):
         plan_export(images, labels, source, ExportOptions(scope="selected", ids=("f" * 16,)))
 
 
+def kept_to_measure(stack, source):
+    """Give the image without a class of ``source`` a class kept to measure (Trinca)."""
+    projects, images, labels, *_ = stack
+    loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
+    trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
+    labels.import_reference(source, loose, trinca, "measure_some")
+    return loose
+
+
+def test_the_scope_labeled_counts_the_images_kept_to_measure_it_leaves_out(stack, source):
+    projects, images, labels, *_ = stack
+    loose = kept_to_measure(stack, source)
+    plan = plan_export(images, labels, source, ExportOptions(scope="labeled"))
+    assert len(plan.items) == 5 and plan.held_back == 1 and loose not in {i.record.id for i in plan.items}
+    assert plan_export(images, labels, source, ExportOptions()).held_back == 0  # the scope all keeps it
+
+
+def test_the_images_kept_to_measure_go_apart_in_class_folders_when_asked(stack, source):
+    projects, images, labels, *_ = stack
+    loose = kept_to_measure(stack, source)
+    for scope in ("labeled", "all"):
+        plan = plan_export(images, labels, source, ExportOptions(scope=scope, include_reference=True))
+        item = next(item for item in plan.items if item.record.id == loose)
+        assert plan.held_back == 0 and len(plan.items) == 6
+        assert item.image.target.as_posix() == "reference/Trinca/0.jpg" and item.reference is not None
+    flat = plan_export(images, labels, source, ExportOptions("labeled", "csv", include_reference=True))
+    item = next(item for item in flat.items if item.record.id == loose)
+    assert item.image.target.parent.as_posix() == "images" and item.class_id is None
+
+
+def test_the_manifest_and_the_result_say_how_many_images_kept_to_measure_were_left_out(
+    stack, source, tmp_path
+):
+    kept_to_measure(stack, source)
+    ended = export(stack, source, tmp_path / "out", scope="labeled")
+    assert ended.result["counts"]["kept_to_measure_left_out"] == 1 and ended.result["counts"]["images"] == 5
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["counts"]["kept_to_measure_left_out"] == 1
+
+
 def test_a_project_without_labels_has_nothing_to_export_as_labeled(stack, tmp_path, dataset):
     projects, images, labels, *_ = stack
     pid = projects.create("Empty").id
