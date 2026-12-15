@@ -27,3 +27,39 @@ def test_reference_option_reaches_the_request(tmp_path, extra, expected):
     transport = FakeTransport()
     export_project(transport, args)
     assert transport.calls[0][2]["reference"] is expected
+
+
+class ProjectTransport(FakeTransport):
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        return {"types": ["detection", "segmentation"]} if method == "GET" else {"id": "j1"}
+
+
+def test_a_version_is_exported_to_onnx_from_the_first_type_by_default(tmp_path):
+    args = build_parser().parse_args(
+        ["export", "--project", "p1", "--no-wait", "--model", "3", str(tmp_path)]
+    )
+    transport = ProjectTransport()
+    export_project(transport, args)
+    assert transport.calls[0][:2] == ("GET", "/api/projects/p1")
+    assert transport.calls[1] == (
+        "POST",
+        "/api/projects/p1/types/detection/models/3/export",
+        {"folder": str(tmp_path)},
+    )
+
+
+def test_a_training_set_takes_the_type_the_format_and_the_output(tmp_path):
+    options = ["--training-set", "--type", "segmentation", "--format", "masks", "--output", "instance"]
+    args = build_parser().parse_args(["export", "--project", "p1", "--no-wait", *options, str(tmp_path)])
+    transport = FakeTransport()
+    export_project(transport, args)
+    body = {"folder": str(tmp_path), "type": "segmentation", "format": "masks", "output": "instance"}
+    assert transport.calls == [("POST", "/api/projects/p1/export/training-set", body)]
+
+
+def test_a_version_and_a_training_set_cannot_both_be_asked(tmp_path):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(
+            ["export", "--project", "p1", "--model", "1", "--training-set", str(tmp_path)]
+        )

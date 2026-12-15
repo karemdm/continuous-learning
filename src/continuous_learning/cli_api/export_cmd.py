@@ -1,4 +1,4 @@
-"""``continuous-learning export``: write the labeled dataset of a project to a new folder."""
+"""``continuous-learning export``: write a project, its training set or a version (ONNX) to a new folder."""
 
 import argparse
 from pathlib import Path
@@ -34,11 +34,26 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         action="store_true",
         help="also export the boxes kept to measure (a boxes or shapes format only)",
     )
+    what = export.add_mutually_exclusive_group()
+    what.add_argument(
+        "--model", type=int, default=None, metavar="N", help="export version N of --type to ONNX instead"
+    )
+    what.add_argument(
+        "--training-set",
+        action="store_true",
+        help="export the labeled images of --type split into train, val and test instead",
+    )
+    export.add_argument(
+        "--output",
+        choices=("semantic", "instance"),
+        default=None,
+        help="masks of a training set: the class of each pixel or each object (default: semantic)",
+    )
     export.add_argument("--no-wait", action="store_true", help="queue the job and print it, do not follow it")
 
 
 def export_project(transport: Transport, args: argparse.Namespace) -> object:
-    """Queue the export and follow the job.
+    """Queue the export of the project, its training set (``--training-set``) or a version (``--model``).
 
     Args:
         transport: the connection to the API.
@@ -46,6 +61,58 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
 
     Returns:
         The job when it ended, or as queued with ``--no-wait``.
+    """
+    folder = str(args.folder.resolve())
+    if args.model is not None:
+        kind = args.type or first_type(transport, args.project)
+        route = f"/api/projects/{args.project}/types/{kind}/models/{args.model}/export"
+        job = transport.call("POST", route, {"folder": folder})
+    elif args.training_set:
+        job = transport.call("POST", f"/api/projects/{args.project}/export/training-set", training_body(args))
+    else:
+        job = transport.call("POST", f"/api/projects/{args.project}/export", dataset_body(args))
+    return job if args.no_wait else wait_for_job(transport, job)
+
+
+def first_type(transport: Transport, project_id: str) -> str:
+    """Give the first annotation type of a project, the one ``--model`` exports from by default.
+
+    Args:
+        transport: the connection to the API.
+        project_id: the project.
+
+    Returns:
+        The id of the type.
+    """
+    project = transport.call("GET", f"/api/projects/{project_id}")
+    assert isinstance(project, dict)
+    return str(project["types"][0])
+
+
+def training_body(args: argparse.Namespace) -> dict[str, object]:
+    """Build the body of the export of a training set.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        ``folder`` and the ``type``, ``format`` and ``output`` that were given; the split is the default.
+    """
+    body: dict[str, object] = {"folder": str(args.folder.resolve())}
+    for name in ("type", "format", "output"):
+        if getattr(args, name) is not None:
+            body[name] = getattr(args, name)
+    return body
+
+
+def dataset_body(args: argparse.Namespace) -> dict[str, object]:
+    """Build the body of the export of a project.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        ``folder``, ``scope``, ``layout``, ``reference`` and the ``format`` and ``type`` that were given.
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
@@ -56,8 +123,7 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
     for name in ("format", "type"):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
-    job = transport.call("POST", f"/api/projects/{args.project}/export", body)
-    return job if args.no_wait else wait_for_job(transport, job)
+    return body
 
 
 def run(args: argparse.Namespace) -> int:

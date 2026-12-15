@@ -11,7 +11,7 @@ from pathlib import Path
 import uvicorn
 
 from continuous_learning import __version__
-from continuous_learning.cli_api import export_cmd, import_cmd, learn_cmd, projects_cmd
+from continuous_learning.cli_api import export_cmd, import_cmd, learn_cmd, projects_cmd, versions_cmd
 from continuous_learning.cli_api.runner import port_option
 from continuous_learning.core.config import load_settings
 from continuous_learning.core.errors import AppError
@@ -75,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     projects_cmd.add_parser(commands)
     import_cmd.add_parser(commands)
     learn_cmd.add_parser(commands)
+    versions_cmd.add_parser(commands)
     export_cmd.add_parser(commands)
     return parser
 
@@ -242,6 +243,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return import_cmd.run(args)
     if args.command == "export":
         return export_cmd.run(args)
+    if args.command == "versions":
+        return versions_cmd.run(args)
     if args.command in ("learn", "measure"):
         return learn_cmd.run(args)
     parser.print_help()

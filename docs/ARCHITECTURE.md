@@ -1442,10 +1442,13 @@ the route.
 | Command | Route it asks |
 |---|---|
 | `projects list`, `projects create NAME [--type T]...` | `GET/POST /projects` |
-| `import images\|labeled\|boxes --project ID PATH` | `POST .../images/import-folder`; for `labeled` and `boxes` first the `preview` of `.../labeled-import/folder` or `.../boxes`, then the apply with the mapping the preview proposes for each name (a label that differs is kept, never replaced) |
+| `import images\|labeled\|boxes\|shapes --project ID PATH` | `POST .../images/import-folder`; for `labeled`, `boxes` and `shapes` (`--format` required, type `segmentation` by default) first the `preview` of `.../labeled-import/folder`, `.../boxes` or `.../shapes`, then the apply with the mapping the preview proposes for each name (a label that differs is kept, never replaced) |
 | `learn --project ID [--type T] [--family F] [--variant V] [--download]` | `POST .../types/{type}/learn` (adds a version, never makes one current), or `POST .../types/{type}/train` for detection and segmentation (the family defaults to the smallest one that matches by example); `--download` is the `consent` to download weights |
 | `measure --project ID --model N [--type T]` | `POST .../types/{type}/models/{n}/measure` (detection and segmentation) |
+| `versions --project ID [--type T]` | `GET .../types/{type}/models` (newest first, the current one marked) |
 | `export --project ID FOLDER [--scope] [--layout] [--format] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
+| `export --project ID FOLDER --training-set [--type T] [--format] [--output]` | `POST /projects/{id}/export/training-set` (train, val and test with the default split) |
+| `export --project ID FOLDER --model N [--type T]` | `POST .../types/{type}/models/{n}/export` (ONNX; the type defaults to the first of the project) |
 
 A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/{id}` and writes each change of the
 progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and

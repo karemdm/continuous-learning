@@ -1,0 +1,1 @@
+- The command line imports polygons and masks (`import shapes`), lists the versions of a type (`versions`) and exports a training set (`export --training-set`) or a version in ONNX (`export --model N`), all through the API (#1588).
