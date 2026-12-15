@@ -125,7 +125,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
   const label = el("a", { class: ["label", "keep", "review"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
   const toVersions = ["version", "versions"].includes(step);
   const modelsLink = toVersions ? modelsHref(projectId, "versions") : sectionHref("models");
-  const models = el("a", { class: step === "ready" || toVersions ? "btn btn-primary" : "btn btn-secondary", href: modelsLink }, icon("models"), t("ui.next.open_models"));
+  const models = el("a", { class: ["ready", "done"].includes(step) || toVersions ? "btn btn-primary" : "btn btn-secondary", href: modelsLink }, icon("models"), t("ui.next.open_models"));
   const evaluate = step === "unmeasured" ? el("a", { class: "btn btn-primary", href: sectionHref("evaluate") }, t("area.evaluate")) : null;
   const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
   host.hidden = false;
@@ -136,7 +136,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
     ),
-    el("div", { class: "next-step-actions" }, classes, evaluate, data, label, ["ready", "measure"].includes(step) || toVersions ? models : null),
+    el("div", { class: "next-step-actions" }, classes, evaluate, data, label, ["ready", "done", "measure"].includes(step) || toVersions ? models : null),
   );
   host.setAttribute("aria-labelledby", "next-step-title");
 }
