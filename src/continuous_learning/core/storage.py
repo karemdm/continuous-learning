@@ -268,6 +268,8 @@ def restore_backup(path: Path) -> bool:
         True when a readable ``<name>.bak`` was put back.
     """
     backup = backup_of(path)
+    if not backup.is_file():
+        return False
     try:
         load_versioned(backup)
     except DamagedFile:
