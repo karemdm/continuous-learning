@@ -399,7 +399,7 @@
 /* the image navigation: |< < [3 / 15] > >| in one cluster, tighter than the rest of the bar */
 .label-goto-cluster { display: inline-flex; align-items: center; gap: var(--space-0_5); }
 .label-goto-box { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline: var(--space-1); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.label-goto { inline-size: calc(var(--digits, 2) * 1ch + 2 * var(--space-1_5) + 2px); min-block-size: var(--control-sm); padding-inline: var(--space-1_5); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: light-dark(var(--surface), var(--surface-2)); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
+.label-goto { inline-size: calc(var(--digits, 2) * 1ch + 2 * var(--space-1_5) + 2px); min-inline-size: 2.75rem; min-block-size: var(--control-sm); padding-inline: var(--space-1_5); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: light-dark(var(--surface), var(--surface-2)); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .label-goto:hover:not(:disabled) { border-color: var(--text-2); }
 .label-goto:disabled { color: var(--muted); }
 .label-zoom { min-inline-size: 2.75rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
