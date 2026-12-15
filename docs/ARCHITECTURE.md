@@ -591,7 +591,8 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   answer in `updated.via`; `reject` moves the guess to `rejected_suggestions` (never a negative). `POST
   .../suggestions/{iid}/undo` takes the last review back (`via: undo`; a removed class goes to `history`), so
   the image is pending again; it cannot give back the `seen_at` of a reference.
-- **Suggested boxes** (`labeling/boxes/review.py`). A detection version writes, for an image nobody labelled in the
+- **Suggested boxes** (`labeling/boxes/review.py`; the checks of an answer, its write, its undo and the storing of
+  the suggestions of a version are shared with masks in `labeling/review_store.py`). A detection version writes, for an image nobody labelled in the
   type, one suggestion per box: `{id: "s1", kind: "box", class, bbox, score, level, model, run}`, `bbox` relative,
   `level` `likely` or `uncertain` (never shown as a number), ordered Uncertain first then by score, so the level
   the index keeps for the image is the least sure one (`Labels.suggest_boxes_many`; `rev` and the boxes never
@@ -1504,7 +1505,10 @@ i18n/pt.json en.json   (in the package root, not under web/)
   keyboard editing; a state object `s` that the functions of `box-editor-state.js`, `box-editor-view.js`,
   `box-editor-api.js` and `box-editor-pointer.js` share, the pure geometry in `box-geometry.js`), `box-review.js` (the
   review of suggested boxes in the `suggestions` layer, the same way: `box-review-state.js`, `box-review-view.js`,
-  `box-review-answers.js`, `box-review-drag.js` and `box-review-api.js`), `boxes-dialog.js` (the import dialogs for
+  `box-review-answers.js`, `box-review-drag.js` and `box-review-api.js`; selecting, answering, Accept all, Retry
+  and Undo, the outline of a suggestion and the level toggles of the threshold are shared with the review of masks in
+  `components/review/`, and `box-review-answers.js` and `shapes/review-actions.js` only give the adapter of their
+  shape in `s.shape`), `boxes-dialog.js` (the import dialogs for
   boxes, polygons and masks, with `boxes-dialog-parts.js`, `boxes-dialog-source.js` and `boxes-dialog-preview.js`),
   `box-session.js` (one state per image, undo and redo, a debounced `PUT .../boxes` with the
   `rev`, one write at a time per image, 409 handed to the page) and `shape-list.js` (the Shapes tab). A

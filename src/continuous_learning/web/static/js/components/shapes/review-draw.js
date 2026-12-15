@@ -8,7 +8,8 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { levelText, suggestionChip } from "../provenance-chip.js";
+import { levelText } from "../provenance-chip.js";
+import { place, suggestionNode } from "../review/review-view.js";
 import { DENSE_FROM } from "../label/label-config.js";
 import { channels } from "./mask-layer.js";
 import { FILL_ALPHA, FILL_ALPHA_SELECTED, FILL_PX, KIND_WORDS } from "./review-config.js";
@@ -112,60 +113,14 @@ export function fillOf(s, item) {
 }
 
 /**
- * Place an element over a relative box.
- * @param {Object} s - the state of the editor.
- * @param {HTMLElement} node - the element.
- * @param {number[]} bbox - `[x, y, w, h]`.
- */
-function place(s, node, [x, y, w, h]) {
-  node.style.left = `${x * 100}%`;
-  node.style.top = `${y * 100}%`;
-  node.style.width = `${w * 100}%`;
-  node.style.height = `${h * 100}%`;
-}
-
-/**
- * Build the dashed outline of a box: a white line, a black line and the dashed line of the level between them.
- * @param {Object} s - the state of the editor.
- * @returns {SVGElement} the outline.
- */
-function outline(s) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "sg-line");
-  svg.setAttribute("aria-hidden", "true");
-  for (const part of ["white", "black", "dash"]) {
-    const rect = document.createElementNS(ns, "rect");
-    rect.setAttribute("class", `sg-${part}`);
-    rect.setAttribute("width", "100%");
-    rect.setAttribute("height", "100%");
-    svg.append(rect);
-  }
-  return svg;
-}
-
-/**
  * Build the outline element of one suggestion (the fill is drawn apart, under every outline).
  * @param {Object} s - the state of the editor.
  * @param {Object} item - the suggestion.
  * @returns {HTMLElement} the outline with its tag.
  */
 function node(s, item) {
-  const named = s.classOf(classIdOf(s, item));
-  const box = el(
-    "div",
-    {
-      class: `sg-box sg-mask is-${item.level}${item.id === s.selectedId ? " is-selected" : ""}${item.pending ? " is-pending" : ""}${s.edits.has(item.id) ? " is-edited" : ""}${item.id === s.hoverId ? " is-hovered" : ""}${s.isolatedClass !== null && classIdOf(s, item) !== s.isolatedClass ? " is-apart" : ""}`,
-      "data-sg": item.id,
-      role: "img",
-      "aria-label": describe(s, item),
-      title: describe(s, item),
-    },
-    outline(s),
-    el("span", { class: "sg-tag" }, suggestionChip(named ?? null, item.level)),
-    el("span", { class: "sg-tick", style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`, "aria-hidden": "true" }),
-  );
-  place(s, box, item.bbox);
+  const box = suggestionNode(s, item, " sg-mask");
+  place(box, item.bbox);
   return box;
 }
 

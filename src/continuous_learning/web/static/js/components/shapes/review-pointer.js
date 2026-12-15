@@ -5,7 +5,7 @@
 
 import { toImage } from "../../shell/dom.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
-import { select } from "./review-actions.js";
+import { select } from "../review/review-answers.js";
 import { reachable } from "./review-derived.js";
 import { paintHover } from "./review-draw.js";
 

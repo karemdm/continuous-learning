@@ -154,24 +154,3 @@ export function classIdOf(s, item) {
   return s.edits.get(item.id)?.class_id ?? item.class_id;
 }
 
-/**
- * Give the suggestion the next answer should go to after `id` leaves: the one after it, else the one before.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {string} id - the suggestion answered.
- * @returns {string|null} its id, or null when none is left.
- */
-export function following(s, id) {
-  const rest = reachable(s);
-  const at = rest.findIndex((item) => item.id === id);
-  const next = rest[at + 1] ?? rest[at - 1] ?? null;
-  return next && next.id !== id ? next.id : null;
-}
-
-/**
- * Give the suggestions "Accept all in this image" answers: the Likely ones that are shown and not on their way.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {Object[]} the suggestions.
- */
-export function acceptable(s) {
-  return waiting(s).filter((item) => item.level === "likely");
-}

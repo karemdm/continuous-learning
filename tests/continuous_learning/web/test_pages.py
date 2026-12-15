@@ -509,11 +509,23 @@ def read_data_page():
     return "\n".join(path.read_text(encoding="utf-8") for path in files)
 
 
+REVIEW_CORE = ("review-answers.js", "review-view.js", "review-levels.js")
+
+
+def read_review_core():
+    """The review shared by every shape kind (`components/review/`) joined."""
+    return "\n".join(read_static("js", "components", "review", name) for name in REVIEW_CORE)
+
+
 def read_shapes_group(name):
-    """A tool of `components/shapes` (`mask-<name>.js` and its parts `<name>-*.js`) joined."""
+    """A tool of `components/shapes` (`mask-<name>.js` and its parts `<name>-*.js`) joined.
+
+    The review and the threshold also read the shared review modules.
+    """
     folder = STATIC_DIR / "js" / "components" / "shapes"
     files = [folder / f"mask-{name}.js", *sorted(folder.glob(f"{name}-*.js"))]
-    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+    source = "\n".join(path.read_text(encoding="utf-8") for path in files)
+    return "\n".join([source, read_review_core()]) if name in ("review", "threshold") else source
 
 
 def read_label_css():
@@ -613,7 +625,8 @@ def read_component(name):
     if name == "label-screen.js":
         return read_label_screen()
     if name in BOX_SPLIT:
-        return "\n".join(read_static("js", "components", "boxes", part) for part in BOX_SPLIT[name])
+        source = "\n".join(read_static("js", "components", "boxes", part) for part in BOX_SPLIT[name])
+        return "\n".join([source, read_review_core()]) if name == "box-review.js" else source
     if name in BOX_SCREEN_MODULES:
         return read_static("js", "components", "boxes", name)
     return read_static("js", "components", *name.split("/"))
@@ -3632,7 +3645,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     bar = read_static("js", "components", "box-threshold.js")
     assert 'type: "range"' in bar and "aria-valuetext" in bar and "ui.boxreview.accept_all.ask" in bar
     review = read_component("box-review.js")
-    assert "batch: true, ops" in review and "function setThreshold(s, value)" in review
+    assert "...(batch ? { batch: true } : {})" in review and "function setThreshold(s, value)" in review
     css = read_label_css()
     assert ".label-stage > .box-threshold { grid-row: 7;" in css
 
@@ -6390,7 +6403,7 @@ def test_the_toasts_of_an_image_close_when_another_image_opens():
     assert "export function dismissToastGroups(groups)" in toast
     assert "dismissToastGroups(IMAGE_TOAST_GROUPS)" in screen
     assert 'IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"]' in screen
-    assert 'kind: "warn", group: "review-notice"' in review
+    assert 'notice: { group: "review-notice" }' in review and 'kind: "warn", ...s.shape.notice' in review
 
 
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():

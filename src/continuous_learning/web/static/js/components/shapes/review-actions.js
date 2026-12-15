@@ -1,99 +1,15 @@
 /**
- * What a review does: selecting, showing, answering, accepting and undoing.
+ * What the review of suggested masks and regions gives the shared review (`review/review-answers.js`): the list of
+ * the answer of the API, the drawing and the fills, the answer built from a repainted or reclassified suggestion, the
+ * check of a repaint that left nothing usable and the keys of the texts.
  * @module components/shapes/review-actions
  */
 
-import { api, ApiError, canRetry, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
-import { levelText } from "../provenance-chip.js";
-import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { anySet, onlyCrumb, rescaleSet, rgbaOfSet } from "./mask-fix-pixels.js";
 import { classIdOf, reachable, waiting } from "./review-derived.js";
 import { describe, loadFill, render } from "./review-draw.js";
-
-/**
- * Make a suggestion the selected one.
- * @param {Object} s - the state of the editor.
- * @param {string|null} id - its id, or null.
- * @param {boolean} [say=false] - true to say it through the live strip (walking with the keyboard).
- */
-export function select(s, id, say = false) {
-  s.editing = id !== null && s.edits.has(id);
-  s.selectedId = id;
-  s.hoverId = null;
-  render(s);
-  const item = s.items.find((entry) => entry.id === id);
-  if (say && item) {
-    s.announce(describe(s, item));
-  }
-}
-
-/**
- * Give the suggestion the next answer should go to after `id` leaves: the one after it, else the one before.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the suggestion answered.
- * @returns {string|null} its id, or null when none is left.
- */
-export function following(s, id) {
-  const rest = reachable(s);
-  const at = rest.findIndex((item) => item.id === id);
-  const next = rest[at + 1] ?? rest[at - 1] ?? null;
-  return next && next.id !== id ? next.id : null;
-}
-
-/**
- * Read the suggestions of an image again (after a conflict, an undo or a newer version) and show them.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @returns {Promise<void>} resolves when they are shown.
- */
-export async function refresh(s, id) {
-  s.reader.forget(id);
-  try {
-    const out = await api(`${s.base}/labels/${id}`, { quiet: true });
-    s.onSaved(id, s.session.adopt(id, out));
-  } catch (error) {
-    /* the screen keeps the state it has */
-  }
-  await open(s, id);
-}
-
-/**
- * Take the suggestions of the image into the layer.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @param {Object|null} reading - the answer of the API, or null.
- */
-function show(s, id, reading) {
-  if (s.imageId() !== id) {
-    return;
-  }
-  s.found = reading && reading.has_suggestion ? reading : null;
-  s.items = s.found ? s.found.masks.map((mask) => ({ ...mask, pending: false })) : [];
-  s.edits.clear();
-  s.hiddenIds = new Set([...s.hiddenIds].filter((hidden) => s.items.some((item) => item.id === hidden)));
-  s.editing = false;
-  s.selectedId = reachable(s)[0]?.id ?? null;
-  render(s);
-  for (const item of s.items) {
-    loadFill(s, id, item);
-  }
-  if (s.selectedId !== null) {
-    s.announce(describe(s, reachable(s)[0]));
-  }
-}
-
-/**
- * Read and draw the suggestions of an image.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @returns {Promise<void>} resolves when they are drawn.
- */
-export async function open(s, id) {
-  const reading = await s.reader.load(id, s.revealed.has(id));
-  show(s, id, reading);
-}
 
 /**
  * Write the pixels of a suggestion as a PNG of the size of the image, in base64 (white where set).
@@ -131,189 +47,51 @@ function operation(s, item, reject) {
 }
 
 /**
- * Write the toast of an answer, with Undo.
+ * Tell whether an Accept cannot go: the person repainted the suggestion to nothing or to a crumb (and say why).
  * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @param {Object} op - the answer sent.
- * @param {string} named - the name of the class.
+ * @param {Object} item - the suggestion.
+ * @param {boolean} reject - true for Reject (always goes).
+ * @returns {boolean} true when the answer is refused.
  */
-function say(s, id, op, named) {
-  const key = op.action === "reject" ? "ui.maskreview.rejected" : op.action === "correct" ? "ui.maskreview.corrected" : "ui.maskreview.accepted";
-  showToast(t(key, { name: named }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s, id), timeout: UNDO_TOAST_MS });
-}
-
-/**
- * Tell whether an error says another version or another tab changed the image, and read it again.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @param {Error} error - what failed.
- * @returns {Promise<boolean>} true when the image was read again.
- */
-async function stale(s, id, error) {
-  if (!(error instanceof ApiError && (error.code === "suggestion_changed" || error.code === "label_conflict"))) {
-    return false;
-  }
-  showToast(t(error.code === "suggestion_changed" ? "ui.maskreview.changed" : "ui.maskreview.conflict"), { kind: "warn" });
-  if (error.code === "suggestion_changed") {
-    s.onChanged(error.params?.model ?? null);
-  }
-  await refresh(s, id);
-  return true;
-}
-
-/**
- * Send answers (after the changes of the image waiting to be saved) and take the result.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @param {Object[]} group - the suggestions answered.
- * @param {Object[]} ops - the answers, one per suggestion.
- * @param {string|null} run - the run of the suggestions the person saw.
- * @param {boolean} batch - true for "Accept Likely in this image".
- * @returns {Promise<void>} resolves when the answer is saved or was put back.
- */
-async function send(s, id, group, ops, run, batch) {
-  try {
-    await s.session.flush();
-    const state = s.session.state(id) ?? (await s.session.load(id));
-    const out = await api(`${s.base}/suggestions/${id}/review`, { method: "POST", body: { rev: state.rev, run, ops, ...(batch ? { batch: true } : {}) }, quiet: true });
-    s.undoable.add(id);
-    s.reader.forget(id);
-    s.onSaved(id, s.session.adopt(id, out));
-    if (s.imageId() === id) {
-      const gone = new Set(group.map((item) => item.id));
-      s.items = s.items.filter((entry) => !gone.has(entry.id));
-      for (const item of group) {
-        s.edits.delete(item.id);
-      }
-      render(s);
-    }
-    if (batch) {
-      showToast(t("ui.maskreview.accepted_all.done", { count: group.length }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s, id), timeout: UNDO_TOAST_MS });
-    } else {
-      say(s, id, ops[0], s.classOf(ops[0].class_id ?? group[0].class_id)?.name ?? group[0].class_id);
-    }
-  } catch (error) {
-    if (await stale(s, id, error)) {
-      return;
-    }
-    for (const item of group) {
-      item.pending = false;
-    }
-    if (s.imageId() === id) {
-      s.selectedId = group[0].id;
-      render(s);
-    }
-    const again = canRetry(error) ? { actionLabel: t("ui.retry"), onAction: () => retrySend(s, id, group, ops, run, batch) } : {};
-    showToast(`${t("ui.review.not_saved")} ${errorText(error)}`, { kind: "error", plain: true, timeout: 0, ...again });
-  }
-}
-
-/**
- * Send an answer again after it failed (the toast offers it): the suggestions wait again and the request goes out.
- * @param {Object} s - the state of the editor.
- * @param {string} id - the image.
- * @param {Object[]} group - the suggestions answered.
- * @param {Object[]} ops - the operations sent.
- * @param {number} run - the number of the request.
- * @param {boolean} batch - true for Accept all.
- */
-function retrySend(s, id, group, ops, run, batch) {
-  for (const item of group) {
-    item.pending = true;
-  }
-  render(s);
-  send(s, id, group, ops, run, batch);
-}
-
-/**
- * Answer the selected suggestion: Accept (with the class the person chose, so a changed class is `corrected`) or Reject.
- * @param {Object} s - the state of the editor.
- * @param {boolean} reject - true for Reject.
- * @returns {boolean} true when there was a suggestion to answer.
- */
-export function answer(s, reject) {
-  const item = s.items.find((entry) => entry.id === s.selectedId);
-  const id = s.imageId();
-  if (!item || item.pending || id === null) {
-    return false;
-  }
+function refuse(s, item, reject) {
   if (!reject && item.set && s.fix.touched(item) && (!anySet(item.set) || onlyCrumb(item.set, item.original))) {
     showToast(t(anySet(item.set) ? "ui.maskreview.fix.crumb" : "ui.maskreview.fix.empty"), { kind: "warn" });
-    return false;
+    return true;
   }
-  const op = operation(s, item, reject);
-  item.pending = true;
-  const next = following(s, item.id);
-  s.selectedId = next;
-  s.editing = next !== null && s.edits.has(next);
-  render(s);
-  const nextItem = s.items.find((entry) => entry.id === next);
-  const named = s.classOf(op.class_id ?? item.class_id)?.name ?? item.class_id;
-  const done = t(reject ? "ui.maskreview.rejected" : "ui.maskreview.accepted", { name: named });
-  s.announce(nextItem ? t("ui.maskreview.next", { done, name: s.classOf(classIdOf(s, nextItem))?.name ?? "", level: levelText(nextItem.level) }) : done);
-  const run = s.found?.run ?? item.run ?? null;
-  s.chains.set(id, (s.chains.get(id) ?? Promise.resolve()).then(() => send(s, id, [item], [op], run, false)));
-  return true;
+  return false;
 }
 
 /**
- * Give the suggestions "Accept Likely in this image" answers: the Likely ones that are shown and not on their way.
- * @param {Object} s - the state of the editor.
- * @returns {Object[]} the suggestions.
- */
-export function acceptable(s) {
-  return waiting(s).filter((item) => item.level === "likely");
-}
-
-/**
- * Accept every Likely suggestion that is shown, as they are, in one request (`accepted_batch`), with one Undo.
- * @param {Object} s - the state of the editor.
- * @returns {number} how many suggestions were sent (0 when there is none to accept).
- */
-export function acceptAll(s) {
-  const id = s.imageId();
-  const group = acceptable(s);
-  if (id === null || group.length === 0) {
-    return 0;
-  }
-  for (const item of group) {
-    item.pending = true;
-    s.edits.delete(item.id);
-  }
-  s.editing = false;
-  s.selectedId = reachable(s)[0]?.id ?? null;
-  render(s);
-  const run = s.found?.run ?? group[0].run ?? null;
-  const ops = group.map((item) => ({ id: item.id, action: "accept" }));
-  s.chains.set(id, (s.chains.get(id) ?? Promise.resolve()).then(() => send(s, id, group, ops, run, true)));
-  s.announce(t("ui.maskreview.accepted_all", { count: group.length }));
-  return group.length;
-}
-
-/**
- * Take back the last answer of an image (the server's undo of a review) and show its suggestion again.
+ * Start reading the pixels of every suggestion of the image (each fill is drawn when it is ready).
  * @param {Object} s - the state of the editor.
  * @param {string} id - the image.
- * @returns {Promise<void>} resolves when the image is drawn again.
  */
-export async function undo(s, id) {
-  if (!s.undoable.has(id)) {
-    showToast(t("ui.label.undo.nothing"));
-    return;
-  }
-  s.undoable.delete(id);  // at once: a second press while this one is on its way has nothing left to take back (it would send a revision that is already old)
-  await (s.chains.get(id) ?? Promise.resolve());
-  try {
-    await s.session.flush();
-    const state = s.session.state(id) ?? (await s.session.load(id));
-    const out = await api(`${s.base}/suggestions/${id}/undo`, { method: "POST", body: { rev: state.rev }, quiet: true });
-    s.onSaved(id, s.session.adopt(id, out));
-    s.announce(t("ui.label.undo.done"));
-    s.reader.forget(id);
-    await open(s, id);
-  } catch (error) {
-    s.undoable.add(id);
-    showToast(t("ui.label.undo.failed", { reason: errorText(error) }), { kind: "error" });
-    await refresh(s, id);
+function afterShow(s, id) {
+  for (const item of s.items) {
+    loadFill(s, id, item);
   }
 }
+
+/** The adapter of masks and regions for the shared review (`s.shape`). */
+export const MASK_SHAPE = Object.freeze({
+  key: "masks",
+  render,
+  describe,
+  waiting,
+  reachable,
+  classIdOf,
+  operation,
+  refuse,
+  afterShow,
+  notice: {},
+  words: {
+    accepted: "ui.maskreview.accepted",
+    rejected: "ui.maskreview.rejected",
+    corrected: "ui.maskreview.corrected",
+    next: "ui.maskreview.next",
+    changed: "ui.maskreview.changed",
+    conflict: "ui.maskreview.conflict",
+    acceptedAll: "ui.maskreview.accepted_all",
+    acceptedAllDone: "ui.maskreview.accepted_all.done",
+  },
+});

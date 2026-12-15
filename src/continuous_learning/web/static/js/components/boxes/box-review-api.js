@@ -6,10 +6,10 @@
 import { clampBox, cycleIndex, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { acceptAll, answer, open, refresh, undo } from "./box-review-answers.js";
+import { acceptAll, acceptable, answer, following, open, refresh, select, undo } from "../review/review-answers.js";
 import { setBox } from "./box-review-drag.js";
-import { acceptable, boxOf, classIdOf, following, minH, minW, onScreen, reachable, shown, waiting } from "./box-review-state.js";
-import { describe, paintHover, render, select } from "./box-review-view.js";
+import { boxOf, classIdOf, minH, minW, onScreen, reachable, shown, waiting } from "./box-review-state.js";
+import { describe, paintHover, render } from "./box-review-view.js";
 
 /**
  * Tell whether a suggestion that waits for an answer is drawn under a point (the Box tool asks before a click begins
