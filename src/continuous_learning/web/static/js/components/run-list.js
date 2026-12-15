@@ -88,6 +88,9 @@ export function primaryOf(measure, produces = []) {
   if (output === "instance_masks") {
     return { estimate: null, n: 0, key: "ui.evaluate.mask.map" };
   }
+  if (produces.includes("boxes")) {  // a run of boxes that has no measure yet is named by its own number, not macro-F1
+    return { estimate: null, n: 0, key: "ui.evaluate.box.map" };
+  }
   return { estimate: measure?.macro_f1 ?? null, n: measure?.n ?? 0, key: "ui.evaluate.macro" };
 }
 
@@ -323,9 +326,10 @@ function nameButton(s, run, index, runs) {
  * Write the facts of a run: its origin, the head, the backbone, the suggestions written and the split.
  * @param {Object} run - the run.
  * @param {Object|null} card - the card of its version, when it has one.
+ * @param {Object|undefined} family - the family of the run (the split is for a fine-tuning only).
  * @returns {Array<Array<string>>} the rows, `[label, value]`.
  */
-function factRows(run, card) {
+function factRows(run, card, family) {
   const rows = [[t("ui.models.runs.col_origin"), originText(run)]];
   if (card?.head?.head) {
     rows.push([t("ui.models.card.head"), headName(card)]);
@@ -336,7 +340,7 @@ function factRows(run, card) {
   if (run.suggested) {
     rows.push([t("ui.models.runs.written"), formatNumber(run.suggested.boxes ?? run.suggested.n ?? 0)]);
   }
-  if (run.split?.train !== undefined && run.kind === "finetune") {
+  if (run.split?.train !== undefined && run.kind === "finetune" && family?.approach === "finetune") {  // a run by example trains nothing: no checking examples
     rows.push([t("ui.models.run.examples"), t("ui.models.run.split", { train: run.split.train, validation: run.split.validation })]);
   }
   return rows;
@@ -379,12 +383,12 @@ function drawCard(s, run) {
   const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
   const suggested = run.suggested;
   const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
-  const facts = el("dl", { class: "facts" }, ...factRows(run, card).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
+  const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
   const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), s.view) : null;
   const params = paramRows(run, family);
   const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": runName(run) }, cardHead(s, run), meta, ...restartedNote(run), reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, ...(run.kind === "finetune" ? splitNote(run.split) : []), ...warningNotes(run.warned), chart, perClass, facts, used);
+  return el("section", { class: "run-card", "aria-label": runName(run) }, cardHead(s, run), meta, ...restartedNote(run), reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, ...(run.kind === "finetune" && family?.approach === "finetune" ? splitNote(run.split) : []), ...warningNotes(run.warned), chart, perClass, facts, used);
 }
 
 /**

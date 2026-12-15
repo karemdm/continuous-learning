@@ -1,0 +1,1 @@
+- The detail of a run by example in Runs no longer talks about epochs and checking examples, and a detection run still going is named by mAP50 instead of Macro-F1.

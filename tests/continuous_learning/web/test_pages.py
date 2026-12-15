@@ -4710,7 +4710,7 @@ def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answ
     expression = (
         "[primaryOf(null, ['region_probs']).key, primaryOf(null, ['instance_masks']).key,"
         " primaryOf(null, ['image_scores']).key, primaryOf(null).key,"
-        " primaryOf(null, ['region_probs']).estimate]"
+        " primaryOf(null, ['region_probs']).estimate, primaryOf(null, ['boxes']).key]"
     )
     keys = node_json(("components", "run-list.js"), "primaryOf", expression)
     assert keys == [
@@ -4719,6 +4719,7 @@ def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answ
         "ui.evaluate.macro",
         "ui.evaluate.macro",
         None,
+        "ui.evaluate.box.map",
     ]
 
 
@@ -5542,7 +5543,9 @@ def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_n
     """Issue #1198: one word for the examples set aside while it trains, never "validation"."""
     detail = read_static("js", "components", "run-detail.js")
     assert "...splitNote(run.split)" in detail and "ui.models.run.split_why" in detail
-    assert "splitNote(run.split)" in read_static("js", "components", "run-list.js")
+    assert 'family?.approach === "finetune" ? splitNote(run.split)' in read_static(
+        "js", "components", "run-list.js"
+    )
     assert "splitNote(card.split)" in read_static("js", "components", "version-card.js")
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
