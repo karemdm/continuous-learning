@@ -7,7 +7,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDecimal, formatList, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureStatus, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
@@ -168,7 +168,7 @@ export function drawMeasure(card, classes, view, redraw) {
   }
   if (status === "not_enough_data") {
     const below = measure.classes.filter((item) => !item.enough);
-    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: below.map((item) => classOf(classes, item.class).name).join(", ") }) }), similarNote(measure), drawPerClass(measure, classes));
+    return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: formatList(below.map((item) => classOf(classes, item.class).name)) }) }), similarNote(measure), drawPerClass(measure, classes));
   }
   if (measure.auroc) {
     // the anomaly type measures Normal against abnormal: the AUROC, not the scores of a classification

@@ -6,7 +6,7 @@
  * @module components/review-empty
  */
 
-import { formatNumber } from "../shell/format.js";
+import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { CHECK } from "../shell/image-filter.js";
 import { levelText } from "./provenance-chip.js";
@@ -32,7 +32,7 @@ import { levelText } from "./provenance-chip.js";
 export function emptyList({ kind, hasModel, level, includeHeld, review, waiting, classNames = [], status = null, words = t }) {
   if (classNames.length > 0) {
     const segment = t(kind === "review" || kind === "to_label" || kind === "labeled" ? `ui.review.segment.${kind}` : "ui.data.filter.labeled");
-    return { text: t("ui.filter.none_class", { names: classNames.join(", "), segment }), label: t("ui.filter.show_all_classes"), next: { classes: [] } };
+    return { text: t("ui.filter.none_class", { names: formatList(classNames, "disjunction"), segment }), label: t("ui.filter.show_all_classes"), next: { classes: [] } };
   }
   if (kind === "status" && status !== null) {
     return { text: words(`ui.status.empty.${status}`), label: t("ui.status.all"), next: { status: null } };

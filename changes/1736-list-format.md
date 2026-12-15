@@ -1,0 +1,1 @@
+- Lists in texts read as the language writes them, with "or" or "and" before the last name ("Detection, Segmentation, or Keypoints" / "Detecção, Segmentação ou Pontos-chave").

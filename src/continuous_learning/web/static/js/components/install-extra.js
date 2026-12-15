@@ -15,6 +15,7 @@ import { api, codeText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { licenceName, localized } from "../shell/families.js";
+import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
@@ -56,7 +57,7 @@ function askInstall(family, makeEnv = false) {
           el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) }),
           el("li", { text: t("ui.models.install.job") }),
         ),
-        el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: family.missing.join(", "), extra: family.extra }) })),
+        el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: formatList(family.missing), extra: family.extra }) })),
       ),
       actions: [{ label: t("ui.models.install.accept"), kind: "primary", onClick: () => { answered = true; resolve(true); } }],
       onClose: () => {
@@ -194,8 +195,8 @@ function askRemove(name, extra, families, impact) {
         el(
           "ul",
           { class: "learn-consent-facts" },
-          el("li", { text: t("ui.models.remove.families", { names: users.join(", ") }) }),
-          impact.versions > 0 ? el("li", { text: t("ui.models.remove.versions", { count: impact.versions, projects: impact.projects.join(", ") }) }) : null,
+          el("li", { text: t("ui.models.remove.families", { names: formatList(users) }) }),
+          impact.versions > 0 ? el("li", { text: t("ui.models.remove.versions", { count: impact.versions, projects: formatList(impact.projects) }) }) : null,
           el("li", { text: t("ui.models.remove.kept") }),
           el("li", { text: t("ui.models.remove.again") }),
         ),

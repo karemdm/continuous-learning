@@ -15,8 +15,8 @@
 import { ApiError, api, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { currentLanguage, t } from "../shell/i18n.js";
+import { formatList, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 
@@ -139,7 +139,7 @@ async function showShare(host, project, percent) {
   }
   const names = Object.fromEntries((project.classes ?? []).map((item) => [item.id, item.name]));
   const { text, short } = shareSummary(preview, names);
-  const warning = short.length > 0 ? el("p", { class: "notice-inline", text: t("ui.reference.reserve.too_few", { floor: formatNumber(preview.floor), classes: new Intl.ListFormat(currentLanguage(), { type: "conjunction" }).format(short) }) }) : null;
+  const warning = short.length > 0 ? el("p", { class: "notice-inline", text: t("ui.reference.reserve.too_few", { floor: formatNumber(preview.floor), classes: formatList(short) }) }) : null;
   const enough = preview.floor !== null && preview.images > 0 && short.length === 0 ? el("p", { class: "muted", text: t("ui.reference.reserve.enough", { floor: formatNumber(preview.floor) }) }) : null;
   host.replaceChildren(...[el("p", { text }), warning, enough].filter(Boolean));
 }

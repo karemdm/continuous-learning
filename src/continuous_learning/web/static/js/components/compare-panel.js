@@ -12,7 +12,7 @@
 
 import { ApiError, api, errorText, quietly } from "../shell/api.js";
 import { el, svg } from "../shell/dom.js";
-import { formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classesBelowFloor, differenceScale, leftOutText, measureStatus, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
@@ -323,7 +323,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
     parts.push(el("p", { class: "compare-sentence", text: t(words.sentence, { d: signedValue(result.difference.value), lo: signedValue(result.difference.low), hi: signedValue(result.difference.high), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
   } else {
     const short = result.classes.filter((item) => !item.enough).map((item) => className(names, item.class));
-    parts.push(el("p", { class: "compare-sentence", text: t(words.short, { floor: result.floor, classes: short.join(", "), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
+    parts.push(el("p", { class: "compare-sentence", text: t(words.short, { floor: result.floor, classes: formatList(short), n: formatNumber(result.n.images), g: formatNumber(result.groups) }) }));
   }
   if (result.verdict !== "worse") {
     for (const item of result.classes.filter((row) => row.verdict === "worse")) {

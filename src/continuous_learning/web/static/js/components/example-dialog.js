@@ -9,7 +9,7 @@
 import { ApiError, api, errorText, quietly, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatPercent } from "../shell/format.js";
+import { formatList, formatPercent } from "../shell/format.js";
 import { currentLanguage, t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { projectHref } from "../shell/routes.js";
@@ -155,7 +155,7 @@ function exampleCard(example, choose) {
     { class: "example-card", "data-example": example.id },
     el("h3", { text: localizedText(example.name) }),
     el("p", { text: localizedText(example.description) }),
-    el("p", { class: "muted", text: t("ui.example.facts", { images: example.images, names: example.classes.join(", ") }) }),
+    el("p", { class: "muted", text: t("ui.example.facts", { images: example.images, names: formatList(example.classes) }) }),
     el("p", { class: "muted" }, t("ui.example.author", { author: example.author }), " ", link(example.source, t("ui.example.source"))),
     el("p", { class: "muted" }, link(example.licence_url, t("ui.example.licence", { licence: example.licence }))),
     el("button", { type: "button", class: "btn btn-primary", "data-example-start": example.id, text: t(example.ready ? "ui.example.create" : "ui.example.download"), onclick: () => choose(example) }),
