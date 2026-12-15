@@ -969,9 +969,9 @@ def test_a_forgotten_job_leaves_queue_json_and_an_active_one_cannot_be_forgotten
         queue.forget(running.id)
     with pytest.raises(JobNotFound):
         queue.forget(done.id)
-    assert queue.forget_finished() == []
+    assert queue.forget_finished() == ()
     gate.set()
     queue.wait(running.id, WAIT)
-    assert queue.forget_finished("p0001") == []
-    assert queue.forget_finished() == [running.id]
+    assert queue.forget_finished("p0001") == ()
+    assert queue.forget_finished() == (running.id,)
     assert queue_file(workspace)["jobs"] == []
