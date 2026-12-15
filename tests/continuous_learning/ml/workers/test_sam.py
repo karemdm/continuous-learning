@@ -103,7 +103,7 @@ def execute(path, python=None):
 def start(tmp_path, op, inputs, test, python=None, **options):
     done = execute(write_spec(tmp_path, op, inputs, test, **options), python)
     assert done.returncode == 0, done.stderr[-2000:]
-    lines = [json.loads(line) for line in done.stdout.splitlines()]
+    lines = [line for line in map(json.loads, done.stdout.splitlines()) if line["type"] != "heartbeat"]
     return lines[-1]["result"], lines
 
 
@@ -327,7 +327,7 @@ def test_serve_answers_each_request_on_one_reply_line_until_stop(tmp_path, pictu
         check=False,
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    lines = [json.loads(line) for line in done.stdout.splitlines()]
+    lines = [line for line in map(json.loads, done.stdout.splitlines()) if line["type"] != "heartbeat"]
     assert lines[0]["type"] == "hello" and lines[1]["type"] == "progress" and lines[-1]["type"] == "done"
     replies = {line["request"]: line["result"] for line in lines if line["type"] == "reply"}
     assert sorted(replies) == [1, 2, 3, 4, 5]  # nothing after stop

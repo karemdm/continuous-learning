@@ -29,7 +29,7 @@ def test_a_spec_runs_to_one_final_line(tmp_path):
     path.write_text(json.dumps(spec), encoding="utf-8")
     completed = run_script(str(path), cwd=tmp_path)
     assert completed.returncode == 0
-    lines = [json.loads(line) for line in completed.stdout.splitlines()]
+    lines = [line for line in map(json.loads, completed.stdout.splitlines()) if line["type"] != "heartbeat"]
     assert lines[0]["type"] == "hello"
     assert lines[-1]["type"] == "done"
     assert lines[-1]["result"]["ok"] is True

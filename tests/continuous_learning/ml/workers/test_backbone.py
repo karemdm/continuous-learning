@@ -127,7 +127,10 @@ def run(worker, tmp_path, images, op="embed", cancel=False, inputs=None, views=1
         check=False,
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
-    return folder, [json.loads(line) for line in completed.stdout.splitlines()]
+    # a heartbeat may come at any time, even before hello when imports are slow
+    return folder, [
+        line for line in map(json.loads, completed.stdout.splitlines()) if line["type"] != "heartbeat"
+    ]
 
 
 def vectors_of(folder, lines):

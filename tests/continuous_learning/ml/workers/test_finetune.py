@@ -91,6 +91,8 @@ def run(python, folder, data):
         [python, "-u", str(RUN_SCRIPT), str(path)], cwd=folder, capture_output=True, text=True, timeout=900
     )
     lines = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+    # a heartbeat may come at any time, even before hello when imports are slow
+    lines = [line for line in lines if line["type"] != _protocol.HEARTBEAT]
     return done.returncode, lines
 
 
