@@ -5,9 +5,24 @@ import time
 from typing import Any
 
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.errors import message, texts
 
 POLL_SECONDS = 0.5
 FINISHED = ("done", "failed", "cancelled")
+STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "cancelled"}
+
+
+def kind_name(kind: str) -> str:
+    """Name a kind of job as the activity of the app does.
+
+    Args:
+        kind: the kind of the job, for example ``import_images``.
+
+    Returns:
+        The name of the activity, for example ``Importing images``; the kind in words when the app has
+        no name.
+    """
+    return texts("en").get(f"ui.activity.kind.{kind}") or kind.replace("_", " ").capitalize()
 
 
 def progress_line(job: dict[str, Any]) -> str:
@@ -17,15 +32,20 @@ def progress_line(job: dict[str, Any]) -> str:
         job: a job as ``GET /api/jobs/{id}`` gives it.
 
     Returns:
-        The kind, the state, the phase and ``done/total unit`` when the job counts.
+        The name of the activity, then the state when it waits or ended, else the step and ``done of total``
+        when the job counts: ``Importing images: 12 of 16``.
     """
+    name = kind_name(job["kind"])
+    if job["state"] in STATE_WORDS:
+        return f"{name}: {STATE_WORDS[job['state']]}"
     progress = job["progress"]
-    parts = [job["kind"], job["state"]]
+    parts = []
     if progress.get("phase"):
-        parts.append(str(progress["phase"]))
+        phase = str(progress["phase"])
+        parts.append(texts("en").get(f"ui.activity.phase.{phase}") or phase.replace("_", " "))
     if progress.get("total"):
-        parts.append(f"{progress['done']}/{progress['total']} {progress.get('unit') or ''}".strip())
-    return " ".join(parts)
+        parts.append(f"{progress['done']} of {progress['total']}")
+    return f"{name}: {', '.join(parts)}" if parts else name
 
 
 def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
@@ -75,8 +95,11 @@ def job_text(job: object) -> str:
         job: the job that ended.
 
     Returns:
-        The id, the state and the error code when there is one.
+        The name of the activity, its state and the id of the job, then the text of the error when there
+        is one.
     """
     assert isinstance(job, dict)
-    line = f"{job['id']} {job['kind']} {job['state']}"
-    return f"{line} ({job['error_code']})" if job.get("error_code") else line
+    line = f"{kind_name(job['kind'])}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
+    if not job.get("error_code"):
+        return line
+    return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, 'en')}"

@@ -45,7 +45,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     measure = commands.add_parser(
         "measure",
         parents=project_options(),
-        help="measure a version again on the reference images",
+        help="measure a version again on the images kept to measure",
         description="Measure a version again. No label, suggestion or current version changes.",
     )
     measure.add_argument("--model", type=int, required=True, metavar="N", help="the version number")

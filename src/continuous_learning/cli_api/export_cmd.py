@@ -147,6 +147,8 @@ def export_text(job: object) -> str:
     left_out = counts.get(LEFT_OUT_KEY, 0) if isinstance(counts, dict) else 0
     if not left_out:
         return line
+    if left_out == 1:
+        return f"{line}\n1 labeled image kept to measure was left out; --reference exports it too."
     return f"{line}\n{left_out} labeled images kept to measure were left out; --reference exports them too."
 
 

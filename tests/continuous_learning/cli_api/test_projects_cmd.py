@@ -3,6 +3,7 @@ import json
 import pytest
 
 from continuous_learning.cli import main
+from continuous_learning.cli_api.projects_cmd import list_text
 from continuous_learning.core.config import ENV_HOME, ENV_LANGUAGE, ENV_PORT
 from continuous_learning.core.workspace import Workspace
 
@@ -26,7 +27,9 @@ def test_create_then_list_in_plain_text(capsys):
     assert created.startswith("Created ")
     assert "Demo" in created
     assert main(["projects", "list"]) == 0
-    assert "Demo  detection,classification" in capsys.readouterr().out
+    listed = capsys.readouterr().out.splitlines()
+    assert listed[0].split() == ["ID", "Name", "Annotation", "types"]
+    assert listed[1].endswith("Demo  detection, classification")
 
 
 def test_json_output_is_the_answer_of_the_api(capsys):
@@ -85,3 +88,8 @@ def test_help_names_the_options(capsys):
     assert "--json" in out
     assert "--port" in out
     assert "--type" in out
+
+
+def test_a_folder_that_cannot_be_read_says_what_happened():
+    result = {"projects": [], "damaged": [{"id": "p9", "code": "damaged_file"}]}
+    assert list_text(result).startswith("p9  could not be read: A file in the data folder is damaged.")
