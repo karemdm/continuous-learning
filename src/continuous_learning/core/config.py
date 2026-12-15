@@ -66,11 +66,12 @@ def default_workspace() -> Path:
     return Path.home() / ".continuous-learning"
 
 
-def parse_port(value: str) -> int:
+def parse_port(value: str, where: str = ENV_PORT) -> int:
     """Validate a port number.
 
     Args:
         value: the text of the port.
+        where: where it was given, named by the error: ``CONTINUOUS_LEARNING_PORT`` or ``--port``.
 
     Returns:
         The port as a number.
@@ -80,7 +81,7 @@ def parse_port(value: str) -> int:
     """
     text = value.strip()
     if not (text.isascii() and text.isdigit()) or not MIN_PORT <= int(text) <= MAX_PORT:
-        raise InvalidPort(value)
+        raise InvalidPort(value, where)
     return int(text)
 
 

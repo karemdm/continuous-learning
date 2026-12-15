@@ -15,6 +15,7 @@ from continuous_learning.cli_api.jobs import job_failed
 from continuous_learning.cli_api.transport import ApiError, Transport, connect
 from continuous_learning.core.config import load_settings, parse_port
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_projects import ServerNotListening, WorkspaceInUse
 
 OK = 0
 FAILED = 1
@@ -36,7 +37,7 @@ def port_option(value: str) -> int:
         argparse.ArgumentTypeError: if it is not a whole number from 1024 to 65535.
     """
     try:
-        return parse_port(value)
+        return parse_port(value, "--port")
     except AppError as error:
         raise argparse.ArgumentTypeError(error.translate()) from error
 
@@ -54,7 +55,7 @@ def common_options() -> argparse.ArgumentParser:
         type=port_option,
         default=None,
         help="port of the server (default: 8095 or CONTINUOUS_LEARNING_PORT); with none there, it runs"
-        " the app itself",
+        " the app itself, unless another instance holds the workspace",
     )
     return common
 
@@ -84,7 +85,7 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     if isinstance(error, ApiError):
         code, text, params = error.code, error.detail, error.params
     else:
-        code, text, params = error.code, error.translate(language), {}
+        code, text, params = error.code, error.translate(language), error.public_params
     if as_json:
         print(json.dumps({"error": {"code": code, "detail": text, "params": params}}), file=sys.stderr)
     else:
@@ -112,6 +113,10 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
     try:
         with connect(settings) as transport:
             result = action(transport, args)
+    except WorkspaceInUse as error:
+        # no server on the port, so the app could not run here either: say that nothing answers there
+        held = ServerNotListening(settings.port, error.params["pid"], error.params["host"])
+        return fail(held, settings.language, args.json)
     except (ApiError, AppError) as error:
         return fail(error, settings.language, args.json)
     print(json.dumps(result, indent=2) if args.json else formatter(result))

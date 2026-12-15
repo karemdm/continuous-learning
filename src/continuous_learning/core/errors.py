@@ -256,6 +256,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "invalid_language",
         "invalid_workspace",
         "workspace_in_use",
+        "server_not_listening",
         "project_not_found",
         "project_busy",
         "template_not_found",

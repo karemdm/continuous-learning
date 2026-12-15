@@ -12,7 +12,8 @@ import uvicorn
 
 from continuous_learning import __version__
 from continuous_learning.cli_api import export_cmd, import_cmd, learn_cmd, projects_cmd
-from continuous_learning.core.config import load_settings, parse_port
+from continuous_learning.cli_api.runner import port_option
+from continuous_learning.core.config import load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
@@ -34,24 +35,6 @@ OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
 MAX_BENCH_IMAGES = 100_000
 
 
-def port_argument(value: str) -> int:
-    """Validate the ``--port`` option.
-
-    Args:
-        value: the text of the port.
-
-    Returns:
-        The port as a number.
-
-    Raises:
-        argparse.ArgumentTypeError: if it is not a whole number from 1024 to 65535.
-    """
-    try:
-        return parse_port(value)
-    except AppError as error:
-        raise argparse.ArgumentTypeError(error.translate()) from error
-
-
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser.
 
@@ -66,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", metavar="command")
     serve = commands.add_parser("serve", help="run the local web server (127.0.0.1 only)")
     serve.add_argument(
-        "--port", type=port_argument, default=None, help="port to listen on (default: 8095 or the settings)"
+        "--port", type=port_option, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
     bench = commands.add_parser("bench", help="measure images/s and peak RAM of a backbone")
