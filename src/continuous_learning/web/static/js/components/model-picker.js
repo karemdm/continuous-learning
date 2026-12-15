@@ -82,7 +82,10 @@ function adviceLine(item, state) {
   }
   const sentence = t(VERDICT_TEXT[advice.verdict] ?? VERDICT_TEXT.not_compared, { a: t("ui.models.verdict.older"), b: t("ui.models.verdict.newer") });
   const verdict = sentence.charAt(0).toLowerCase() + sentence.slice(1);
-  return el("span", { class: "muted pick-meta", text: t("ui.models.advice.rule", { per_class: advice.examples_per_class, smallest: advice.smallest_class, verdict }) });
+  const rule = t("ui.models.advice.rule", { per_class: advice.examples_per_class, smallest: advice.smallest_class });
+  // the rule already names the wanted verdict: the line says the current one only when it is another
+  const now = advice.verdict === "no_clear_difference" ? "" : ` ${t("ui.models.advice.now", { verdict })}`;
+  return el("span", { class: "muted pick-meta", text: rule + now });
 }
 
 /**

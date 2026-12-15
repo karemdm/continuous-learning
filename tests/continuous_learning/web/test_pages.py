@@ -8679,3 +8679,13 @@ def test_the_status_line_by_train_follows_the_step_of_a_run_by_example():
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "{step}" in texts["ui.models.run.working_step"]
+
+
+def test_the_advice_of_the_picker_names_the_verdict_once_and_in_lower_case():
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert (
+            "{verdict}" not in texts["ui.models.advice.rule"] and "{verdict}" in texts["ui.models.advice.now"]
+        )
+        for key in ("ui.models.advice.rule", "ui.models.advice.met"):
+            assert "No clear difference" not in texts[key] and "Sem diferença clara" not in texts[key]
