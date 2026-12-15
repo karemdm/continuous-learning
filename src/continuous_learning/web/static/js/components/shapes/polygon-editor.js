@@ -50,7 +50,7 @@ import { createState } from "./polygon-state.js";
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
  *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `setFlag`, `cancel`, `walk`,
- *   `describe`, `sizeText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
+ *   `describe`, `sizeText`, `detailText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
  *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks
  *   (`brush`, the brush and the eraser, `sam`, click-to-segment, `segmentImage`, and `maskPng`, the pixels a save sends, and `readMask`, the pixels of a stored mask of another image), plus `hud` (the zone of the hint and
  *   its buttons) and `options`, the elements the screen places.

@@ -16,7 +16,7 @@ def test_the_buttons_of_a_shape_row_are_named_with_its_number_and_the_details_wr
     shapes = read_static("js", "components", "shape-list.js")
     assert 'words("ui.boxes.hide_one", { name, number })' in shapes
     assert 'words("ui.boxes.more_one", { name, number })' in shapes
-    assert "title: `${name} ${number}, ${sizeOf(box)}`" in shapes
+    assert "title: `${name} ${number}, ${detailOf(box)}`" in shapes
     css = read_label_css()
     assert ".shape-name { min-inline-size: 0; overflow-wrap: anywhere;" in css
     assert ".shape-meta { display: inline-block;" in css

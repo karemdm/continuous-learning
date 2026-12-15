@@ -104,13 +104,23 @@ export function describe(s, shape) {
 }
 
 /**
- * Give the size of a shape for the Shapes list.
+ * Give the size of a shape for a row of the Shapes list: the box around it, short enough for one line of the panel.
  * @param {Object} s - the state of the editor.
  * @param {Object} shape - the polygon or mask.
- * @returns {string} for example "7 points, 142 × 96 px".
+ * @returns {string} for example "142 × 96 px".
  */
 export function sizeText(s, shape) {
-  const box = t("ui.boxes.size", { width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+  return t("ui.boxes.size", { width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+}
+
+/**
+ * Give the size of a shape with its number of points, for the tooltip of its row.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} shape - the polygon or mask.
+ * @returns {string} for example "7 points, 142 × 96 px" (a mask: its size only).
+ */
+export function detailText(s, shape) {
+  const box = sizeText(s, shape);
   return shape.kind === "polygon" ? t("ui.shapes.size.polygon", { count: shape.points.length, size: box }) : box;
 }
 

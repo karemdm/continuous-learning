@@ -270,6 +270,7 @@ export function buildPanels(s) {
     classOf: (id) => s.byId.get(id),
     describe: (box, guess) => (guess ? s.review.describeOne(box.id) : s.editor.describe(box)),
     sizeOf: (box) => s.editor.sizeText(box),
+    detailOf: (box) => (s.editor.detailText ?? s.editor.sizeText)(box),
     words: s.say,
     onSelect: (id, guess) => selectRow(s, id, guess),
     onHover: (id, guess) => hoverRow(s, id, guess),
