@@ -54,15 +54,6 @@ def test_the_toast_of_a_version_that_suggested_no_box_says_to_draw_them():
     assert "ended.result?.levels" in train and 't("ui.models.train.done_no_boxes", { model })' in train
 
 
-def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_the_screen_reader():
-    panel = read_static("js", "components", "train-panel.js")
-    assert (
-        '"aria-disabled": item.reason ? "true" : null' in panel
-        and '"aria-describedby": item.reason ? `train-device-${item.key}-why` : null' in panel
-    )
-    assert "disabled: item.reason" not in panel
-
-
 def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     """The dead ends open the Data dialog, which sends the share or the images."""
     for parts in (
@@ -104,15 +95,12 @@ def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_ma
             assert key not in texts(language)
 
 
-def test_the_device_hint_follows_the_device_chosen():
-    train = read_static("js", "components", "train-panel.js")
-    assert "ui.models.train.device_help_cpu" in train and "ui.models.train.device_help_gpu" in train
-
-
-def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
+def test_the_train_side_gives_the_estimate_of_the_project_and_no_device_choice():
     panel = read_static("js", "components", "train-panel.js")
-    assert "family?.devices?.[kind] ===" in panel and "pastRate(s.feed.runs()" in panel
-    assert "ui.models.train.slow_device" in panel  # a GPU the family marks slow warns too
+    assert "pastRate(s.feed.runs()" in panel
+    # the server picks the device: no device field and no sentence about the hardware
+    for gone in ("deviceBar", "ui.models.train.device", "ui.models.train.slow_"):
+        assert gone not in panel
     assert "drawPace(s, boxes ? state.support : total)" in panel
 
 
