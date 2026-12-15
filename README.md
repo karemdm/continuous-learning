@@ -140,7 +140,8 @@ continuous-learning export --project p0001 ./flowers-export
 
 `import` also takes `images` (no labels) and `boxes` (COCO, YOLO, CVAT XML, Pascal VOC, LabelMe); `measure
 --project ID --model N --type detection` measures a version of boxes or shapes again. `--help` on each command
-lists its options.
+lists its options. `learn --type detection` (or `segmentation`) runs a learn round of boxes (or shapes) with the
+smallest family that matches by example; `--family` and `--variant` choose another.
 
 If a server answers on the port the command talks to it; if none does, the command runs the app itself and
 stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`

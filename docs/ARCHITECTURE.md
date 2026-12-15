@@ -1444,7 +1444,7 @@ the route.
 |---|---|
 | `projects list`, `projects create NAME [--type T]...` | `GET/POST /projects` |
 | `import images\|labeled\|boxes --project ID PATH` | `POST .../images/import-folder`; for `labeled` and `boxes` first the `preview` of `.../labeled-import/folder` or `.../boxes`, then the apply with the mapping the preview proposes for each name (a label that differs is kept, never replaced) |
-| `learn --project ID [--type T] [--download]` | `POST .../types/{type}/learn` (adds a version, never makes one current); `--download` is the `consent` to download weights |
+| `learn --project ID [--type T] [--family F] [--variant V] [--download]` | `POST .../types/{type}/learn` (adds a version, never makes one current), or `POST .../types/{type}/train` for detection and segmentation (the family defaults to the smallest one that matches by example); `--download` is the `consent` to download weights |
 | `measure --project ID --model N [--type T]` | `POST .../types/{type}/models/{n}/measure` (detection and segmentation) |
 | `export --project ID FOLDER [--scope] [--layout] [--format]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
 
