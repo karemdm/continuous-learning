@@ -1,5 +1,6 @@
 /**
- * The goal and the pace as quiet lines: the sentence of the classes under the goal (Label header, Models > Train) and the
+ * The goal and the pace as quiet lines: the sentence of the classes under the goal, or of the Normal images for the
+ * anomaly type (Label header, Models > Train), and the
  * sentences of the pace, an estimate worked out from the label times already stored (nothing about the person is
  * recorded). A line is only a note: it never blocks a button and never changes a label.
  * @module components/goal-status
@@ -9,7 +10,8 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { typePath } from "../shell/types.js";
+import { MIN_NORMAL_IMAGES } from "../shell/measure.js";
+import { ANOMALY, typePath } from "../shell/types.js";
 
 /**
  * Say how many classes are under the goal.
@@ -20,6 +22,17 @@ import { typePath } from "../shell/types.js";
 export function underText(under, goal) {
   const params = { count: under, goal: formatNumber(goal) };
   return under === 0 ? t("ui.goal.met", params) : t("ui.goal.under", params);
+}
+
+/**
+ * Say what the anomaly type has to learn from: its Normal images against the least the suggestions need. The type
+ * learns from Normal images only, so no other class is held to a goal.
+ * @param {number} normal - the images labeled Normal.
+ * @returns {string} "3 Normal images labeled, 5 needed for suggestions", or that they are enough.
+ */
+export function normalText(normal) {
+  const params = { count: normal, shown: formatNumber(normal), minimum: formatNumber(MIN_NORMAL_IMAGES) };
+  return normal < MIN_NORMAL_IMAGES ? t("ui.goal.anomaly.short", params) : t("ui.goal.anomaly.enough", params);
 }
 
 /**
@@ -62,7 +75,8 @@ export async function readPace(project) {
  * @param {Object} project - the project (`id` and `type`).
  * @param {{pace: Object|null|undefined}} kept - the pace read before (it reads the recent label files, so it is read once per
  *   line, not at every refresh of the counts); `undefined` reads it now.
- * @returns {Promise<{goal: number, under: number, classes: number, pace: Object|null}|null>} the numbers, or null when they cannot be read.
+ * @returns {Promise<{goal: number, under: number, classes: number, normal: number|null, pace: Object|null}|null>} the numbers
+ *   (`normal`: the images labeled Normal, for the anomaly type only), or null when they cannot be read.
  */
 async function readStatus(project, kept) {
   try {
@@ -70,7 +84,9 @@ async function readStatus(project, kept) {
     const [goal, summary, pace] = await Promise.all([api(`${base}/goal`, { quiet: true }), api(`${base}/labels/summary`, { quiet: true }), kept.pace === undefined ? readPace(project) : kept.pace]);
     kept.pace = pace;
     const under = Object.values(summary.per_class).filter((count) => count < goal.per_class).length;
-    return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, pace };
+    const normalId = project.type === ANOMALY ? project.classes?.find((item) => item.reserved)?.id : undefined;
+    const normal = normalId === undefined ? null : summary.per_class[normalId] ?? 0;
+    return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, normal, pace };
   } catch {
     return null;
   }
@@ -87,7 +103,8 @@ async function readStatus(project, kept) {
 async function drawLine(project, element, withPace, kept) {
   const status = await readStatus(project, kept);
   const none = !status || status.classes === 0;
-  element.textContent = none ? "" : [underText(status.under, status.goal), withPace ? paceText(status.pace) : ""].filter(Boolean).join(" ");
+  const sentence = none ? "" : status.normal === null ? underText(status.under, status.goal) : normalText(status.normal);
+  element.textContent = none ? "" : [sentence, withPace ? paceText(status.pace) : ""].filter(Boolean).join(" ");
   element.hidden = none;
 }
 

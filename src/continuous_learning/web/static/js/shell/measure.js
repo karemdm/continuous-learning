@@ -10,7 +10,7 @@ import { formatDecimal, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 
 /** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly/anomaly.py`). */
-const MIN_NORMAL_IMAGES = 5;
+export const MIN_NORMAL_IMAGES = 5;
 
 /**
  * Count the suggestions of a version by level, the one way Runs, Versions and Evaluate all count them: the ones
