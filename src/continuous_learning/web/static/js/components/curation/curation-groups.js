@@ -6,6 +6,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { formatDecimal } from "../../shell/format.js";
 import { embedBlock } from "./curation-embed.js";
 import { roleLabel } from "./curation-text.js";
 import { groupsInScope } from "./curation-state.js";
@@ -95,6 +96,9 @@ export function drawGroups(s, check, act) {
     return el("p", { class: "muted", text: t("ui.curation.similar_not_ready") });
   }
   const groups = groupsInScope(findings[check], s.task);
+  if (groups.length === 0 && check === "similar") {
+    return el("p", { class: "muted", text: t("ui.curation.similar_none", { threshold: formatDecimal(findings.similar_threshold) }) });
+  }
   if (groups.length === 0) {
     return el("p", { class: "muted", text: t("ui.curation.none_found") });
   }
