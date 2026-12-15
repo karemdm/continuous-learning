@@ -140,6 +140,16 @@ export function isBoxRun(run) {
 }
 
 /**
+ * Say the step a run by example is at (it has no epoch, so the line by the Train button follows its steps).
+ * @param {Object} run - a running run of `GET .../runs` with a `step`.
+ * @returns {string} for example "Working: Finding boxes. The steps are in the card below."
+ */
+export function stepStatus(run) {
+  const name = run.type === "segmentation" && run.step === "finding" ? "finding_masks" : run.step;
+  return t("ui.models.run.working_step", { step: t(`ui.models.boxrun.step.${name}`) });
+}
+
+/**
  * Write the line that says what a version of polygons and masks learned from and what it measured (mask mAP50 for
  * separate objects, mIoU for the class of each pixel).
  * @param {Object} card - the version card (`number`, `counts`, `support`, `measure`, `output`).
