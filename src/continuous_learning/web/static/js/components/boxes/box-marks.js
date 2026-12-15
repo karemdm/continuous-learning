@@ -3,6 +3,7 @@
  * @module components/boxes/box-marks
  */
 
+import { openDialog } from "../../shell/dialog.js";
 import { t } from "../../shell/i18n.js";
 import { busy, hold } from "../../shell/in-flight.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
@@ -97,13 +98,30 @@ export function undoTarget(s) {
 }
 
 /**
- * Delete every box of the image on screen (the "more" menu); a toast offers Undo.
+ * Ask before deleting every box of the image on screen (the "more" menu): the dialog names the count.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function removeAllBoxes(s) {
   const image = s.queue.current();
   const count = s.editor.boxes().length;
-  if (!image || !s.editor.deleteAll()) {
+  if (!image || count === 0) {
+    return;
+  }
+  openDialog({
+    title: s.say("ui.boxes.delete_all.title", { count }),
+    body: s.say("ui.boxes.delete_all.body", { count }),
+    actions: [{ label: s.say("ui.boxes.delete_all.confirm", { count }), kind: "danger", onClick: () => deleteEveryBox(s, image, count) }],
+  });
+}
+
+/**
+ * Delete every box of the image on screen; a toast offers Undo.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object} image - the image the dialog was opened on.
+ * @param {number} count - how many boxes it had.
+ */
+function deleteEveryBox(s, image, count) {
+  if (s.queue.current()?.id !== image.id || !s.editor.deleteAll()) {
     return;
   }
   showToast(s.say("ui.boxes.delete_all.done", { count }), {
