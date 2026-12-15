@@ -1,0 +1,1 @@
+- The COCO export of a polygon that crosses itself gives the pixels it fills as `area`, no longer 0.

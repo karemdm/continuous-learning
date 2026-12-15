@@ -66,6 +66,7 @@ from continuous_learning.data.formats.boxes import (
     pixels,
 )
 from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.labeling.checks.shape_checks import crossings
 from continuous_learning.labeling.shapes.geometry import Mask, Ring, mask_to_polygons, rasterize, ring_area
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, class_map
@@ -193,6 +194,7 @@ def _coco_annotation(item: ShapeItem, width: int, height: int) -> dict[str, obje
 
     Returns:
         The three keys; a polygon without holes is a list of one polygon, anything else a run-length.
+        The area of a polygon that crosses itself is the pixels it fills (even-odd), not the shoelace sum.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -201,7 +203,12 @@ def _coco_annotation(item: ShapeItem, width: int, height: int) -> dict[str, obje
         flat = _flat(item.points, width, height)
         xs, ys = flat[0::2], flat[1::2]
         box = [min(xs), min(ys), pixels(max(xs) - min(xs)), pixels(max(ys) - min(ys))]
-        area = abs(ring_area([(x, y) for x, y in zip(xs, ys, strict=True)]))
+        ring = [(x, y) for x, y in zip(xs, ys, strict=True)]
+        if crossings(ring):
+            # The lobes of a ring that crosses itself cancel in the shoelace sum: count the pixels it fills.
+            area: float = int(np.count_nonzero(rasterize([ring], width, height)))
+        else:
+            area = abs(ring_area(ring))
         return {"segmentation": [flat], "bbox": box, "area": pixels(area)}
     mask = shape_mask(item, width, height)
     rows, cols = np.nonzero(mask)
