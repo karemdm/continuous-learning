@@ -10,7 +10,13 @@ type with its interval, by the code of the whole measure and with its floor:
   of the whole measure (``ClassMatches``), with the group bootstrap of ``ml/measure/boxes.py`` and its floor
   (``FLOOR_PER_CLASS`` reference objects of every class the group shows).
 
-Below the floor a group says ``not_enough_data`` and gives no number; ``n`` always goes with it.
+Below the floor a group says ``not_enough_data`` and gives no number; ``n`` always goes with it. When the
+whole measure (every image, or object, the groups split) is below its floor, no group gives a number either
+(``reason`` ``whole``): a group number would read as a measure the screen says there is not.
+
+**One class.** A classification group whose images are all of one class (an import folder per class) has no
+macro-F1 worth reading: it gives the recall of that class (``value_of`` ``recall``), and it is compared with
+the recall of the same class on the rest.
 
 **Much worse.** A group is ``much_worse`` when its interval lies wholly below the interval of the rest
 (the measured images, or objects, that are not in the group): the two do not overlap. With no number for the
@@ -59,6 +65,8 @@ UNKNOWN = len(SIZES)  # the size column of an object whose area was not read
 EVERY_SIZE = (*range(len(SIZES)), UNKNOWN)
 ERRORS_SHOWN = 500  # the most ids the Data filter of ids takes (``components/ids-chip.js``)
 UNUSED = "uncertain"  # the level given to ``measure`` (the levels do not change the macro-F1)
+WHOLE = "whole"  # the reason of a group without a number because the whole measure is below its floor
+RECALL = "recall"
 
 
 @dataclass(frozen=True)
@@ -70,12 +78,16 @@ class Measured:
         images: the images it is counted on.
         status: ``measured``, ``not_enough_data`` (below the floor) or ``none`` (nothing to measure).
         value: the metric ``{value, low, high}`` when measured, else None.
+        single: the class of a classification group of one class (``value`` is then its recall), else None.
+        recall: the recall ``{value, low, high}`` of each class, for a classification measure.
     """
 
     n: int
     images: int
     status: str
     value: JsonObject | None = None
+    single: str | None = None
+    recall: dict[str, JsonObject] | None = None
 
 
 @dataclass(frozen=True)
@@ -162,11 +174,13 @@ def much_worse(group: Measured, rest: Measured) -> bool:
         rest: the measure of the rest.
 
     Returns:
-        True when both have a number and the upper bound of the group is below the lower bound of the rest.
+        True when both have a number and the upper bound of the group is below the lower bound of the rest
+        (for a group of one class, of the recall of that class on the rest).
     """
-    if group.value is None or rest.value is None:
+    other = rest.value if group.single is None else (rest.recall or {}).get(group.single)
+    if group.value is None or other is None:
         return False
-    high, low = group.value.get("high"), rest.value.get("low")
+    high, low = group.value.get("high"), other.get("low")
     return high is not None and low is not None and float(high) < float(low)
 
 
@@ -175,6 +189,7 @@ def group_rows[Part](
     score: Callable[[Part], Measured],
     metric: str,
     wrong: Callable[[Part], list[str]] | None = None,
+    whole: Part | None = None,
 ) -> list[JsonObject]:
     """Measure every group and the rest of it.
 
@@ -183,12 +198,16 @@ def group_rows[Part](
         score: measures a group.
         metric: the name of the metric in a row (``macro_f1``, ``map50``, ``mask_map50``, ``auroc``).
         wrong: gives the ids of the images of a group with an error (None: no ids).
+        whole: everything the groups split; below its floor no group gives a number (None: not checked).
 
     Returns:
         One row per group: ``{group, n, images, status, much_worse}`` and the metric ``{value, low, high}``
-        when measured. The rest is measured only for a group with a number; a much worse group adds ``rest``
-        (the metric of the rest) and, with ``wrong``, ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most).
+        when measured (``value_of`` ``recall`` for a group of one class). The rest is measured only for a
+        group with a number; a much worse group adds ``rest`` (the metric of the rest) and, with ``wrong``,
+        ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most). Below the floor of ``whole`` every row says
+        ``not_enough_data`` with ``reason`` ``whole``.
     """
+    blocked = whole is not None and score(whole).value is None
     rows: list[JsonObject] = []
     for key, part, rest in parts:
         found = score(part)
@@ -199,12 +218,16 @@ def group_rows[Part](
             "status": found.status,
             "much_worse": False,
         }
-        if found.value is not None:
+        if blocked:
+            row.update(status=NOT_ENOUGH_DATA, reason=WHOLE)
+        elif found.value is not None:
             row[metric] = found.value
+            if found.single is not None:
+                row["value_of"] = RECALL
             other = score(rest)
             row["much_worse"] = much_worse(found, other)
             if row["much_worse"]:
-                row["rest"] = other.value
+                row["rest"] = other.value if found.single is None else (other.recall or {})[found.single]
             if row["much_worse"] and wrong is not None:
                 ids = wrong(part)
                 row["errors"] = len(ids)
@@ -233,6 +256,7 @@ def compare_rows[Part](
     parts: Sequence[tuple[str | None, Part, Part]],
     first: Callable[[Part], Measured],
     second: Callable[[Part], Measured],
+    whole: Part | None = None,
 ) -> list[JsonObject]:
     """Measure two versions on every group of the images both answered.
 
@@ -240,15 +264,23 @@ def compare_rows[Part](
         parts: ``(key, group, rest)`` of each group, in the order they are shown (the rest is not used).
         first: measures a group with version A.
         second: measures a group with version B.
+        whole: everything the groups split; below its floor no group gives a number (None: not checked).
 
     Returns:
         One row per group: ``{group, n, images, status, change}`` and, when both have a number, ``a`` and
-        ``b`` (``{value, low, high}`` of the metric) with ``change`` (``change_of``); else ``change`` is
-        None. The status is the one of a side without a number (both sides count the same images and
-        references).
+        ``b`` (``{value, low, high}`` of the metric, ``value_of`` ``recall`` for a group of one class) with
+        ``change`` (``change_of``); else ``change`` is None. The status is the one of a side without a number
+        (both sides count the same images and references). Below the floor of ``whole`` every row says
+        ``not_enough_data`` with ``reason`` ``whole``.
     """
+    blocked = whole is not None and first(whole).value is None
     rows: list[JsonObject] = []
     for key, part, _ in parts:
+        if blocked:
+            one = first(part)
+            shown = {"group": key, "n": one.n, "images": one.images, "status": NOT_ENOUGH_DATA}
+            rows.append({**shown, "change": None, "reason": WHOLE})
+            continue
         one, two = first(part), second(part)
         status = one.status if one.value is None or two.value is not None else two.status
         row: JsonObject = {
@@ -260,6 +292,8 @@ def compare_rows[Part](
         }
         if one.value is not None and two.value is not None:
             row.update(a=one.value, b=two.value, change=change_of(one, two))
+            if one.single is not None:
+                row["value_of"] = RECALL
         rows.append(row)
     return rows
 
@@ -318,8 +352,9 @@ def class_measured(
         seed: the seed of the resampling.
 
     Returns:
-        The macro-F1 with its interval (``measure.measure``); ``not_enough_data`` when a class of the group
-        has fewer than ``FLOOR_PER_CLASS`` images.
+        The macro-F1 with its interval (``measure.measure``), or the recall of the class for a group of one
+        class, and the recall of every class; ``not_enough_data`` when a class of the group has fewer than
+        ``FLOOR_PER_CLASS`` images.
     """
     picked = [images[position] for position in chosen]
     found = measure(
@@ -331,8 +366,13 @@ def class_measured(
         seed,
     )
     status = str(found["status"])
-    value = found.get("macro_f1") if status == MEASURED else None
-    return Measured(len(picked), len(picked), status, value)
+    if status != MEASURED:
+        return Measured(len(picked), len(picked), status)
+    recall = {str(row["class"]): row["recall"] for row in found["classes"] if "recall" in row}
+    truths = {image.truth for image in picked}
+    single = next(iter(truths)) if len(truths) == 1 else None
+    value = recall.get(single) if single is not None else found.get("macro_f1")
+    return Measured(len(picked), len(picked), status, value, single, recall)
 
 
 def selected(sized: SizedMatches, part: ObjectPart) -> ClassMatches:

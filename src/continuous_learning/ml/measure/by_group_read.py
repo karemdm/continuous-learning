@@ -48,6 +48,7 @@ from continuous_learning.ml.measure.by_group import (
     UNKNOWN,
     Answered,
     MeasuredImage,
+    ObjectPart,
     SizedMatches,
     class_measured,
     class_wrong,
@@ -244,7 +245,8 @@ def classification_rows(
         The rows of ``group_rows`` with ``macro_f1`` and, for a much worse group, its wrong images.
     """
     score = partial(class_measured, used, resamples=resamples, seed=seed)
-    return group_rows(image_parts(keys, untagged), score, "macro_f1", partial(class_wrong, used))
+    every = list(range(len(used)))
+    return group_rows(image_parts(keys, untagged), score, "macro_f1", partial(class_wrong, used), every)
 
 
 def anomaly_rows(
@@ -293,7 +295,8 @@ def anomaly_rows(
     threshold = anomaly_threshold(version_card(project_dir, annotation_type, number))
     score = partial(anomaly_measured, scored, resamples=resamples, seed=seed)
     wrong = partial(anomaly_wrong, scored, threshold)
-    return len(scored), group_rows(image_parts(named, by == TAG), score, "auroc", wrong)
+    every = list(range(len(scored)))
+    return len(scored), group_rows(image_parts(named, by == TAG), score, "auroc", wrong, every)
 
 
 def answered_images(
@@ -460,5 +463,6 @@ def group_metrics(
     score = partial(objects_measured, classes, images, resamples=resamples, seed=seed)
     metric = "map50" if annotation_type in BOX_TYPES else "mask_map50"
     wrong = partial(object_wrong, classes, used, saved_threshold(card))
-    rows = group_rows(object_parts(keys, len(used), by == TAG), score, metric, wrong) if used else []
+    parts = object_parts(keys, len(used), by == TAG)
+    rows = group_rows(parts, score, metric, wrong, ObjectPart(np.ones(len(used), dtype=bool))) if used else []
     return {**result, "metric": metric, "unit": "objects", "measured": len(used), "groups": rows}

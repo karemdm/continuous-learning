@@ -75,12 +75,16 @@ export function cutsText(sizes) {
 }
 
 /**
- * Choose the note of a row: why it has no number, or that it is much worse than the rest.
- * @param {Object} row - a group (`status`, `much_worse`).
+ * Choose the note of a row: why it has no number (the group, or the whole measure, below its floor), or that it is
+ * much worse than the rest.
+ * @param {Object} row - a group (`status`, `reason`, `much_worse`).
  * @param {string} metric - the metric of the answer (`auroc` has a floor per side, the others per class).
  * @returns {string|null} the key of the note, or null for a plain row.
  */
 export function noteKey(row, metric) {
+  if (row.reason === "whole") {
+    return "ui.evaluate.groups.short_whole";
+  }
   if (row.status === "not_enough_data") {
     return metric === "auroc" ? "ui.evaluate.groups.short_side" : "ui.evaluate.groups.short";
   }
@@ -88,6 +92,29 @@ export function noteKey(row, metric) {
     return "ui.evaluate.groups.nothing";
   }
   return row.much_worse ? "ui.evaluate.groups.much_worse" : null;
+}
+
+/**
+ * Write the number of a group: its metric with the interval, or the recall of its single class with a word that says so.
+ * @param {Object|undefined} value - `{value, low, high}`, or nothing without a number.
+ * @param {string|undefined} valueOf - `recall` for a group of one class.
+ * @returns {string} the text, or a dash.
+ */
+export function groupValueText(value, valueOf) {
+  if (!value) {
+    return "–";
+  }
+  return valueOf === "recall" ? `${rangeText(value)} ${t("ui.evaluate.groups.one_class")}` : rangeText(value);
+}
+
+/**
+ * Draw the line of a table with no number: the whole measure below its floor, or every group below it.
+ * @param {Array<Object>} groups - the rows.
+ * @returns {HTMLElement} the line.
+ */
+export function shortLine(groups) {
+  const whole = groups.some((row) => row.reason === "whole");
+  return el("p", { class: "muted" }, t(whole ? "ui.evaluate.groups.whole_short" : "ui.evaluate.groups.all_short"), " ", reserveLink());
 }
 
 /**
@@ -136,7 +163,7 @@ function groupRow(row, answer) {
   const value = row[answer.metric];
   const name = el("span", { class: "group-name", text: groupName(row.group, answer.by) });
   const below = groupNote(row, answer);
-  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: value ? rangeText(value) : "–" }), el("td", { class: "group-note" }, groupNote(row, answer)));
+  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), el("td", { class: "group-note" }, groupNote(row, answer)));
 }
 
 /**
@@ -159,7 +186,8 @@ function groupTable(answer) {
  * @returns {HTMLElement} the paragraph.
  */
 function worseLine(row, answer, projectId) {
-  const words = { group: groupName(row.group, answer.by), metric: t(METRICS[answer.metric]), value: rangeText(row[answer.metric]), rest: rangeText(row.rest) };
+  const metric = row.value_of === "recall" ? t("ui.evaluate.recall") : t(METRICS[answer.metric]);
+  const words = { group: groupName(row.group, answer.by), metric, value: rangeText(row[answer.metric]), rest: rangeText(row.rest) };
   const href = errorsHref(projectId, row);
   const errors = row.errors ?? 0;
   const more = errors > IDS_MAX ? el("span", { class: "muted", text: t("ui.evaluate.groups.first", { shown: formatNumber(IDS_MAX) }) }) : null;
@@ -183,7 +211,7 @@ export function drawGroups(answer, projectId) {
   const worse = answer.groups.filter((row) => row.much_worse).map((row) => worseLine(row, answer, projectId));
   const anyMeasured = answer.groups.some((row) => row.status === "measured");
   const calm = worse.length === 0 && anyMeasured ? el("p", { class: "muted", text: t("ui.evaluate.groups.none_worse") }) : null;
-  const short = anyMeasured ? null : el("p", { class: "muted" }, t("ui.evaluate.groups.all_short"), " ", reserveLink());
+  const short = anyMeasured ? null : shortLine(answer.groups);
   return [measured, cuts, groupTable(answer), overlap, ...worse, calm, short].filter(Boolean);
 }
 
