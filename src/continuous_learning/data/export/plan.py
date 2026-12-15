@@ -8,6 +8,12 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.export.held_back import (
+    REFERENCE_FOLDER,
+    REFERENCE_MASKS,
+    goes_apart,
+    labeled_rows,
+)
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
@@ -245,12 +251,14 @@ class ExportPlan:
         options: what was asked.
         items: the images, in import order.
         tasks: the tasks the images come from, in creation order (empty when the plan knew no tasks).
+        held_back: the images kept to measure the scope ``labeled`` left out (``held_back.py``).
     """
 
     project: Project
     options: ExportOptions
     items: list[ExportItem]
     tasks: tuple[ExportTask, ...] = ()
+    held_back: int = 0
 
 
 def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
@@ -344,7 +352,7 @@ def class_folder(class_id: str | None, project: Project, namer: Namer, cache: di
 
 def _select(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
-) -> list[tuple[ImageRecord, str | None, str | None, str | None]]:
+) -> tuple[list[tuple[ImageRecord, str | None, str | None, str | None]], int]:
     """Pick the images to export with their label.
 
     Args:
@@ -355,16 +363,21 @@ def _select(
         only: when given, the ids of the task to export (the images of nothing else are picked).
 
     Returns:
-        ``(image, class id, provenance, reference class id)`` in import order; the reference is None for an
-        image without one (and for the reference of boxes, which has no class).
+        ``(image, class id, provenance, reference class id)`` in import order (the reference is None for an
+        image without one, and for the reference of boxes, which has no class), and the images kept to measure
+        the scope ``labeled`` of classes left out (``held_back.labeled_rows``).
     """
-    state: LabelState = "labeled" if options.scope == LABELED else "all"
+    classes = options.annotation_type not in BOX_TYPES | SHAPE_TYPES
+    state: LabelState = "labeled" if options.scope == LABELED and not classes else "all"
     total = max(1, len(images.load(project_id)))
     _, page = labels.list_images(
         project_id, state, 0, total, annotation_type=options.annotation_type, only=only
     )
+    left_out = 0
+    if classes and options.scope == LABELED:
+        page, left_out = labeled_rows(page, options.include_reference)
     wanted = set(options.ids)
-    return [
+    chosen = [
         (
             record,
             None if entry is None else entry.class_id,
@@ -374,6 +387,7 @@ def _select(
         for record, entry in page
         if options.scope != SELECTED or record.id in wanted
     ]
+    return chosen, left_out
 
 
 def plan_export(
@@ -428,7 +442,7 @@ def plan_export(
     else:
         ensure_image_class_type(options.annotation_type)
     only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
-    chosen = _select(images, labels, project_id, options, only)
+    chosen, held_back = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
     if boxes or shapes:
@@ -439,18 +453,19 @@ def plan_export(
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
     for record, class_id, source, reference in chosen:
-        sub = class_folder(class_id, project, namer, folders) if options.layout == FOLDERS else ""
-        name = namer.unique(f"{IMAGES_FOLDER}/{sub}", image_file_name(record))
-        image = ExportFile(
-            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, sub, name)
-        )
+        apart = options.layout == FOLDERS and goes_apart(class_id, reference, options.include_reference)
+        shown = reference if apart else class_id
+        sub = class_folder(shown, project, namer, folders) if options.layout == FOLDERS else ""
+        top, mask_top = (REFERENCE_FOLDER, REFERENCE_MASKS) if apart else (IMAGES_FOLDER, MASKS_FOLDER)
+        name = namer.unique(f"{top}/{sub}", image_file_name(record))
+        image = ExportFile(images.original_path(record.id, record.extension), PurePosixPath(top, sub, name))
         masks: list[ExportFile] = []
         for number, mask in enumerate(record.masks if options.include_masks else (), 1):
             stem = PurePosixPath(name).stem
             wanted = f"{stem}{mask.ext}" if number == 1 else f"{stem}_mask{number}{mask.ext}"
-            target = namer.unique(f"{MASKS_FOLDER}/{sub}", wanted)
+            target = namer.unique(f"{mask_top}/{sub}", wanted)
             masks.append(
-                ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(MASKS_FOLDER, sub, target))
+                ExportFile(images.mask_path(mask.id, mask.ext), PurePosixPath(mask_top, sub, target))
             )
         items.append(
             ExportItem(
@@ -466,7 +481,8 @@ def plan_export(
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
-    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
+    listed_tasks = tuple(ExportTask(t.id, t.name, t.job_size) for t in listed)
+    return ExportPlan(project, options, items, listed_tasks, held_back)
 
 
 def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> shape_formats.ShapeItem:

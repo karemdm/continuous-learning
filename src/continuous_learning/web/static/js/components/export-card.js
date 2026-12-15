@@ -90,6 +90,9 @@ function countsLine(counts) {
   if (counts.masks > 0) {
     parts.push(t("ui.export.card.sum.masks", { count: counts.masks }));
   }
+  if (counts.kept_to_measure_left_out > 0) {
+    parts.push(t("ui.export.card.sum.left_out", { count: counts.kept_to_measure_left_out }));
+  }
   return parts.join(", ");
 }
 
@@ -126,6 +129,9 @@ function figuresOf(counts) {
   }
   if (counts.masks > 0) {
     items.push(figure(counts.masks, t("ui.export.card.masks", { count: counts.masks })));
+  }
+  if (counts.kept_to_measure_left_out > 0) {
+    items.push(figure(counts.kept_to_measure_left_out, t("ui.export.card.left_out", { count: counts.kept_to_measure_left_out })));
   }
   return items;
 }

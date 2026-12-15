@@ -89,7 +89,8 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {string} form.scope - `all`, `labeled` or `selected`.
  * @param {string} form.layout - `folders` or `csv`.
  * @param {boolean} form.masks - copy the masks too.
- * @param {boolean} [form.reference] - also export the boxes an import kept to measure (a type of boxes).
+ * @param {boolean} [form.reference] - also export what an import kept to measure: the boxes of a type of boxes,
+ *   or the images kept to measure of a type of classes (under reference/ in class folders).
  * @param {string[]} form.ids - the selected image ids.
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @param {string} [form.type] - the annotation type whose labels are exported.
@@ -291,7 +292,7 @@ function bodyOf(s) {
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     scopeBlock(s),
     layoutBlock(s),
-    boxes && !s.shapes ? el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t("ui.export.reference") })) : null,
+    s.shapes ? null : el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t(boxes ? "ui.export.reference" : "ui.export.reference_images") })),
     el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, s.masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
     boxes ? null : el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.export.never") })),

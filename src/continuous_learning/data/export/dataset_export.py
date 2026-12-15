@@ -37,6 +37,12 @@ class::
     <out>/annotations.xml                 cvat
     <out>/annotations/<stem>.xml          voc (an empty file is an image marked complete)
 
+**Kept to measure.** An image kept to measure has no class of its own: the scope ``labeled`` leaves it out
+and the manifest and the result count it (``kept_to_measure_left_out``), unless ``include_reference`` asks
+for it; it then goes to ``reference/<class name>/`` in class folders (``held_back.py``)::
+
+    <out>/reference/<class name>/<file>   the images kept to measure, with their class, when asked
+
 Only the boxes of the label are exported, never the reference boxes kept to measure, unless
 ``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
 import gave them, so a dataset can leave the app whole. The formats read back by the import give the
@@ -67,6 +73,7 @@ from continuous_learning.data.export.files import (
     write_error,
     write_shapes,
 )
+from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 from continuous_learning.data.export.manifest import build_manifest, objects_key
 from continuous_learning.data.export.plan import (
     BUSY_REASON,
@@ -99,7 +106,8 @@ def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobConte
         context: the context of the job.
 
     Returns:
-        The result: ``folder``, ``layout``, ``counts`` (images, labeled, unlabeled, masks, classes, failed),
+        The result: ``folder``, ``layout``, ``counts`` (images, labeled, unlabeled, masks, classes, failed,
+            and ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure out),
         ``failed`` (up to 200 images that could not be copied, with the code of the reason),
         ``failed_omitted`` and ``cancelled`` (then nothing was left in the folder).
 
@@ -209,6 +217,8 @@ def _result(
     }
     if boxes:
         counts[objects_key(plan)] = sum(len(item.class_numbers) for item in copied)
+    if plan.held_back:
+        counts[LEFT_OUT_KEY] = plan.held_back
     counts.update(losses or {})
     return {
         "folder": str(folder),
