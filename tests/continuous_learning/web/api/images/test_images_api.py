@@ -159,7 +159,7 @@ def test_list_filters_by_part_of_the_file_name(client, pid, folder):
         ({"limit": 0}, "limit"),
         ({"limit": 501}, "limit"),
         ({"limit": "many"}, "limit"),
-        ({"state": "done"}, "state"),
+        ({"state": "done"}, "state (all, unlabeled, labeled)"),
     ],
 )
 def test_list_query_is_validated(client, pid, params, field):
