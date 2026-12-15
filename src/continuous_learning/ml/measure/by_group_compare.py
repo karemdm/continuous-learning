@@ -4,11 +4,23 @@ The groups are those of ``by_group_read.py``, read from what each version kept (
 versions are judged on exactly the same images: the images kept to measure that **both** answered (scored, for
 the anomaly type); an image in the near-duplicate group of an example of either version is left out of both
 (``similar_to_example``). Each group gives the metric of the type for A and for B with their intervals, by the
-code of the measure of one version and with its floor, and ``change``: ``better`` or ``worse`` when the two
-intervals do not overlap, else ``no_clear_difference`` (``by_group.compare_rows``).
+code of the measure of one version and with its floor, kept for reading.
+
+**Change.** Both versions answered the same images, so a group is judged as the headline of Compare is: by the
+**paired** difference B - A (``difference``, ``{value, low, high}``), with the same group bootstrap, resamples
+and seed. ``change`` is ``better`` when its whole interval is above 0, ``worse`` when below, else
+``no_clear_difference``:
+
+- **classification**: the macro-F1 difference of ``compare.paired_difference`` (the recall difference for a
+  group of one class), held back as ``no_clear_difference`` with ``blocked`` true when fewer than
+  ``compare.DISCORDANT_FLOOR`` images right for one version only support it (``discordant``);
+- **anomaly**: the image AUROC difference of ``compare_anomaly.paired_auroc_difference`` (no discordant
+  images: a score is not right or wrong on its own);
+- **boxes and separate objects**: the mAP50 difference from one draw shared by both versions, as
+  ``compare_boxes``.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 
 import numpy as np
@@ -20,32 +32,139 @@ from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPE
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
+from continuous_learning.ml.anomaly.compare_anomaly import paired_auroc_difference
 from continuous_learning.ml.anomaly.learn import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import kept_apart
+from continuous_learning.ml.measure.boxes import bootstrap_weights, resampled_ap
 from continuous_learning.ml.measure.by_group import (
     LARGE_FROM,
     SIZE,
     SIZES,
     SMALL_BELOW,
     TAG,
+    Answered,
     MeasuredImage,
     ObjectPart,
+    SizedMatches,
     class_measured,
     compare_rows,
     image_parts,
     object_parts,
     objects_measured,
+    selected,
 )
-from continuous_learning.ml.measure.by_group_anomaly import anomaly_measured, scored_images
+from continuous_learning.ml.measure.by_group_anomaly import Scored, anomaly_measured, scored_images
 from continuous_learning.ml.measure.by_group_read import answered_images, image_keys, object_matches
-from continuous_learning.ml.measure.compare import examples_of
-from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED
+from continuous_learning.ml.measure.compare import (
+    discordant_pairs,
+    examples_of,
+    guarded,
+    paired_difference,
+    verdict_of,
+)
+from continuous_learning.ml.measure.compare_boxes import paired, point_ap, recall_of
+from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED, estimate
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION
 
 Rows = tuple[int, list[JsonObject]]
+
+
+def class_difference(
+    first: Sequence[Answered], second: Sequence[Answered], chosen: Sequence[int]
+) -> JsonObject:
+    """Give the paired difference B - A of two classifiers on a group, with the discordant floor.
+
+    Args:
+        first: the images with the answers of version A.
+        second: the same images with the answers of version B.
+        chosen: the positions of the images of the group.
+
+    Returns:
+        ``{difference, change, blocked, discordant}``: the macro-F1 difference (the recall difference for a
+        group of one class, the value ``class_measured`` gives then) with its paired interval.
+    """
+    truth = [first[position].truth for position in chosen]
+    answers_a = [first[position].answer for position in chosen]
+    answers_b = [second[position].answer for position in chosen]
+    if len(set(truth)) == 1:
+        images = [first[position] for position in chosen]
+        weights, _ = bootstrap_weights(images, RESAMPLES, SEED)
+        ones = np.ones(len(truth))
+        right_a = np.array(
+            [answer == name for answer, name in zip(answers_a, truth, strict=True)], dtype=float
+        )
+        right_b = np.array(
+            [answer == name for answer, name in zip(answers_b, truth, strict=True)], dtype=float
+        )
+        recall_a, drawn_a = recall_of(right_a, ones, weights)
+        recall_b, drawn_b = recall_of(right_b, ones, weights)
+        difference = paired(recall_b - recall_a, drawn_a, drawn_b)
+    else:
+        groups = [first[position].group or first[position].image_id for position in chosen]
+        value, low, high = paired_difference(truth, answers_a, answers_b, groups, RESAMPLES, SEED)
+        difference = estimate(value, low, high)
+    discordant = discordant_pairs(truth, answers_a, answers_b)
+    change, blocked = guarded(verdict_of(float(difference["low"]), float(difference["high"])), discordant)
+    return {"difference": difference, "change": change, "blocked": blocked, "discordant": discordant}
+
+
+def anomaly_difference(
+    first: Sequence[Scored], second: Sequence[Scored], chosen: Sequence[int]
+) -> JsonObject:
+    """Give the paired difference B - A of the image AUROC of two versions of the anomaly type on a group.
+
+    Args:
+        first: the images with the scores of version A.
+        second: the same images with the scores of version B.
+        chosen: the positions of the images of the group.
+
+    Returns:
+        ``{difference, change}``.
+    """
+    value, low, high = paired_auroc_difference(
+        [first[position].score for position in chosen],
+        [second[position].score for position in chosen],
+        [first[position].abnormal for position in chosen],
+        [first[position].part for position in chosen],
+        RESAMPLES,
+        SEED,
+    )
+    difference = estimate(value, low, high)
+    return {"difference": difference, "change": verdict_of(low, high)}
+
+
+def objects_difference(
+    classes: tuple[Sequence[SizedMatches], Sequence[SizedMatches]],
+    images: Sequence[MeasuredImage],
+    part: ObjectPart,
+) -> JsonObject:
+    """Give the paired difference B - A of the mAP50 of two versions on a group, from one shared draw.
+
+    Args:
+        classes: the matches of every class of version A and of version B, with the sizes.
+        images: the measured images.
+        part: the group.
+
+    Returns:
+        ``{difference, change}``.
+    """
+    inside = [image for image, here in zip(images, part.images, strict=True) if here]
+    weights, _ = bootstrap_weights(inside, RESAMPLES, SEED)
+    sides = [[selected(sized, part) for sized in side] for side in classes]
+    shown = [index for index, match in enumerate(sides[0]) if int(match.references.sum()) > 0]
+    points = [float(np.mean([point_ap(side[index]) for index in shown])) for side in sides]
+    drawn = [
+        np.nanmean(np.stack([resampled_ap(side[index], weights)[:, 0] for index in shown], axis=1), axis=1)
+        for side in sides
+    ]
+    difference = paired(points[1] - points[0], drawn[0], drawn[1])
+    return {
+        "difference": difference,
+        "change": verdict_of(float(difference["low"]), float(difference["high"])),
+    }
 
 
 def classification_compare(
@@ -83,7 +202,8 @@ def classification_compare(
         return 0, []
     parts = image_parts(keys([image.image_id for image in first]), untagged)
     sides = [partial(class_measured, side, resamples=RESAMPLES, seed=SEED) for side in (first, second)]
-    return len(common), compare_rows(parts, sides[0], sides[1], list(range(len(first))))
+    difference = partial(class_difference, first, second)
+    return len(common), compare_rows(parts, sides[0], sides[1], difference, list(range(len(first))))
 
 
 def anomaly_compare(
@@ -128,7 +248,8 @@ def anomaly_compare(
         return 0, []
     groups = image_parts(keys([image.image_id for image in first]), untagged)
     sides = [partial(anomaly_measured, side, resamples=RESAMPLES, seed=SEED) for side in (first, second)]
-    return len(common), compare_rows(groups, sides[0], sides[1], list(range(len(first))))
+    difference = partial(anomaly_difference, first, second)
+    return len(common), compare_rows(groups, sides[0], sides[1], difference, list(range(len(first))))
 
 
 def objects_compare(
@@ -174,7 +295,8 @@ def objects_compare(
         partial(objects_measured, classes, images, resamples=RESAMPLES, seed=SEED) for _, classes in matched
     ]
     whole = ObjectPart(np.ones(len(ids), dtype=bool))
-    return len(ids), compare_rows(parts, sides[0], sides[1], whole)
+    difference = partial(objects_difference, (matched[0][1], matched[1][1]), images)
+    return len(ids), compare_rows(parts, sides[0], sides[1], difference, whole)
 
 
 def compare_groups(

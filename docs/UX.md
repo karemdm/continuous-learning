@@ -1636,8 +1636,9 @@ says why it cannot be split.
 and selector for the pair, measured on the images kept to measure that both versions answered (scored, for anomaly),
 from what each kept. "Macro-F1 on N images both versions answered." comes first, then the cut-offs by size. The table
 has the group, its images and objects as in Evaluate, A and B by name (m2, m3) with their intervals, and a note: a
-green up triangle and **Better in m3**, a red down triangle and **Worse in m3** when the two intervals do not overlap, a
-dash and **No clear difference** when they do, or "Not enough data" below the floor. On a phone the note sits under
+green up triangle and **Better in m3**, a red down triangle and **Worse in m3** when the interval of the paired
+difference B - A on the group lies above or below 0 (as the verdict of the pair), a dash and **No clear difference** when it
+contains 0, or "Not enough data" below the floor. On a phone the note sits under
 the name and each interval under its value. When no group changed clearly it says so. It is hidden while the pair
 cannot be compared (the same version twice, or a version without a measure), and a pair where a version kept no
 answers, or of regions, says why.

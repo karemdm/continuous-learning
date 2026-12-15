@@ -3,7 +3,7 @@
  *
  * The two versions of the pair are measured group by group (tag, import batch and, for boxes and masks, object size)
  * on the images both answered, from what they kept: no model runs. Each group shows the metric of A and of B with its
- * interval and whether B is better, worse or about the same there (the intervals do not overlap, or they do).
+ * interval and whether B is better, worse or about the same there (by the paired difference B - A, as the verdict).
  *
  * @module components/compare-groups
  */

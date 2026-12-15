@@ -39,8 +39,9 @@ def model_compare_groups(
 
     Returns:
         ``ml/measure/by_group_compare.compare_groups``: per group ``n``, ``images``, ``status`` and, when both
-        versions have a number, ``a`` and ``b`` (the metric with its interval) and ``change`` (``better``,
-        ``worse`` or ``no_clear_difference``); 404 ``model_not_found``; 409 ``groups_not_available``.
+        versions have a number, ``a`` and ``b`` (the metric with its interval), ``difference`` (the paired
+        difference B - A) and ``change`` (``better``, ``worse`` or ``no_clear_difference``, from
+        ``difference``); 404 ``model_not_found``; 409 ``groups_not_available``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     found = load_groups(images.projects.path_of(project_id))

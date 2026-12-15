@@ -236,26 +236,11 @@ def group_rows[Part](
     return rows
 
 
-def change_of(first: Measured, second: Measured) -> str:
-    """Tell how a second version does on a group against a first one, by the rule of ``much_worse``.
-
-    Args:
-        first: the measure of the first version (A) on the group.
-        second: the measure of the second version (B) on the same images.
-
-    Returns:
-        ``better`` when the interval of B lies wholly above the one of A, ``worse`` when wholly below, else
-        ``no_clear_difference``.
-    """
-    if much_worse(second, first):
-        return "worse"
-    return "better" if much_worse(first, second) else "no_clear_difference"
-
-
 def compare_rows[Part](
     parts: Sequence[tuple[str | None, Part, Part]],
     first: Callable[[Part], Measured],
     second: Callable[[Part], Measured],
+    paired: Callable[[Part], JsonObject],
     whole: Part | None = None,
 ) -> list[JsonObject]:
     """Measure two versions on every group of the images both answered.
@@ -264,13 +249,16 @@ def compare_rows[Part](
         parts: ``(key, group, rest)`` of each group, in the order they are shown (the rest is not used).
         first: measures a group with version A.
         second: measures a group with version B.
+        paired: gives the paired difference B - A on a group, ``{difference, change}`` (and, for
+            classification, ``blocked`` and ``discordant``), when both versions have a number.
         whole: everything the groups split; below its floor no group gives a number (None: not checked).
 
     Returns:
         One row per group: ``{group, n, images, status, change}`` and, when both have a number, ``a`` and
-        ``b`` (``{value, low, high}`` of the metric, ``value_of`` ``recall`` for a group of one class) with
-        ``change`` (``change_of``); else ``change`` is None. The status is the one of a side without a number
-        (both sides count the same images and references). Below the floor of ``whole`` every row says
+        ``b`` (``{value, low, high}`` of the metric, ``value_of`` ``recall`` for a group of one class), kept
+        for reading, with what ``paired`` gives: the ``change`` comes from the interval of the difference,
+        never from the two intervals; else ``change`` is None. The status is the one of a side without a
+        number (both sides count the same images and references). Below the floor of ``whole`` every row says
         ``not_enough_data`` with ``reason`` ``whole``.
     """
     blocked = whole is not None and first(whole).value is None
@@ -291,7 +279,7 @@ def compare_rows[Part](
             "change": None,
         }
         if one.value is not None and two.value is not None:
-            row.update(a=one.value, b=two.value, change=change_of(one, two))
+            row.update(a=one.value, b=two.value, **paired(part))
             if one.single is not None:
                 row["value_of"] = RECALL
         rows.append(row)
