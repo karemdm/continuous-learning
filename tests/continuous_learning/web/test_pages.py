@@ -8087,6 +8087,7 @@ def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an
     html = read_static("..", "templates", "index.html")
     assert 'id="label-goal"' in html
     status = read_static("js", "components", "goal-status.js")
+    assert "pace.recent > 0" in status  # no pace sentence when nothing was labeled in the window (#1536)
     assert "/pace" in status and "class: `muted ${className}`" in status and "pace?.enough" in status
     assert "createGoalLine(s.project, { withPace: true" in read_static(
         "js", "components", "label", "label-init.js"

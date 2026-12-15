@@ -24,11 +24,11 @@ export function underText(under, goal) {
 
 /**
  * Say the pace.
- * @param {{enough: boolean, per_day: number|null}|null} pace - the answer of `GET .../pace`.
- * @returns {string} "About 2.5 images a day over the last 7 days (an estimate)", or "" below 20 labels.
+ * @param {{enough: boolean, per_day: number|null, recent: number}|null} pace - the answer of `GET .../pace`.
+ * @returns {string} "About 2.5 images a day over the last 7 days (an estimate)", or "" below 20 labels or when nothing was labeled in the window.
  */
 export function paceText(pace) {
-  return pace?.enough && pace.per_day !== null ? t("ui.goal.pace", { rate: formatDecimal(pace.per_day, 1), days: pace.window_days }) : "";
+  return pace?.enough && pace.per_day !== null && pace.recent > 0 ? t("ui.goal.pace", { rate: formatDecimal(pace.per_day, 1), days: pace.window_days }) : "";
 }
 
 /**
