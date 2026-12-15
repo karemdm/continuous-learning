@@ -61,7 +61,8 @@ computer, the device probe, one queue lane per device, the worker protocol and r
 embedding cache, the near-duplicate groups and `continuous-learning bench`
 ([classification.md](classification.md#backbone-and-embeddings)).
 
-Licence column: code / weights. "Research only" licences are accepted (the project is research, non-commercial) and
+Licence column: code / weights. Continuous Learning is under Apache-2.0; a family with a "research only" licence is
+optional, its weights or model code are downloaded only after the person accepts that licence, and the licence is
 recorded in every model card. Gated = needs a token kept in the OS keyring and an explicit licence acceptance.
 
 | Functionality | Approach | Family | Licence | CPU | Default | Status |

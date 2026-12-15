@@ -1,0 +1,11 @@
+Continuous Learning
+Copyright 2026 Karem Daiane Marcomini
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes code ported from third-party projects under permissive licences (MIT, BSD-2-Clause,
+Apache-2.0). They are listed, with their copyright notices and licence texts, in THIRD_PARTY_NOTICES.md.
+
+Model weights, and the model code of some optional model families, are not included. They are downloaded at
+run time, only after the person agrees, under their own licences; some of those licences allow research and
+other non-commercial use only. See the licence table in docs/RESEARCH.md (section 8).
