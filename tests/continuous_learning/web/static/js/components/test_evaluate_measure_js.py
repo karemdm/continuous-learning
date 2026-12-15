@@ -27,22 +27,50 @@ def test_an_anomaly_measure_shows_the_auroc_before_any_score_of_a_classification
 def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_step():
     # "1,00 delas estão certas" read a share as a count, and the page ended with no next step
     expression = (
-        "[likelyParams({n: 58, share: 0.97, accuracy: 1}, 2),"
-        " likelyParams({n: 200, share: 0.5, accuracy: 0.995}, 0),"
+        "[likelyText({n: 58, share: 0.97, accuracy: 1}, 2, 0.9),"
+        " likelyText({n: 200, share: 0.5, accuracy: 0.995}, 0, 0.9),"
+        " likelyText({n: 3, share: 0.1, right: 3, min_answers: 10, accuracy: null}, 1, 0.9),"
+        " [0.93, 0.85, 0.8].map((low) => likelyText({n: 40, share: 0.5, right: 38,"
+        " accuracy: {value: 0.95, low, high: low === 0.8 ? 0.88 : 0.99}}, 0, 0.9).key),"
+        " likelyText({n: 40, share: 0.5, right: 38,"
+        " accuracy: {value: 0.95, low: 0.851, high: 0.991}}, 0, 0.9),"
         " [['not_enough_data', 1, 1, 0], ['none', 1, 1, 0], ['measured', 2, 1, 2], ['measured', 1, null, 1],"
         " ['unscored', 1, 1, 1], ['measured', 1, 1, 1], ['measured', 2, 2, 2]]"
         ".map(([status, shown, current, measured]) => evaluateNext({status, shown, current, measured}))]"
     )
-    perfect, almost, steps = node_json(
-        ("components", "evaluate-measure.js"), "evaluateNext, likelyParams", expression
+    perfect, almost, few, verdicts, ranged, steps = node_json(
+        ("components", "evaluate-measure.js"), "evaluateNext, likelyText", expression
     )
-    assert perfect == {"n": "58", "share": "97%", "right": "58", "accuracy": "100%", "dont": "2"}
-    assert (almost["right"], almost["accuracy"]) == ("199", "99%")  # rounded down: never 100% with a mistake
+    assert perfect["params"] == {"n": "58", "share": "97%", "right": "58", "accuracy": "100%", "dont": "2"}
+    assert (almost["params"]["right"], almost["params"]["accuracy"]) == (
+        "199",
+        "99%",
+    )  # never 100% with a mistake
+    # 3 of 3 right is no share: only the counts, as on the coverage curve
+    assert few == {
+        "key": "ui.evaluate.measure.likely_few",
+        "params": {"n": "3", "share": "10%", "dont": "1", "right": "3", "min": "10"},
+    }
+    assert verdicts == [f"ui.evaluate.measure.likely_{name}" for name in ("reaches", "unsure", "below")]
+    assert {key: ranged["params"][key] for key in ("low", "high", "target")} == {
+        "low": "85%",
+        "high": "100%",
+        "target": "90%",
+    }
     assert steps == ["reserve", "reserve", "current", "current", "label", "label", "compare"]
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         likely = texts["ui.evaluate.measure.likely"]
         assert "{right}" in likely and "{accuracy}" in likely
+        for name in ("reaches", "below", "unsure"):
+            assert all(
+                f"{{{key}}}" in texts[f"ui.evaluate.measure.likely_{name}"]
+                for key in ("low", "high", "target")
+            )
+        assert (
+            "{min}" in texts["ui.evaluate.measure.likely_few"]
+            and "{right}" in texts["ui.evaluate.measure.likely_few"]
+        )
         assert not texts["ui.evaluate.curve.axis"].startswith("x:")
     evaluate = read_static("js", "pages", "evaluate.js")
     assert "nextHost" in evaluate and "drawNext(project, card, data.current, cards)" in evaluate

@@ -25,7 +25,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY
+from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, LIKELY_MIN_ANSWERS, LIKELY_PRECISION
 from continuous_learning.ml.measure.primary import MACRO_F1
 
 MEASURED = "measured"
@@ -169,6 +169,48 @@ def steady_estimate(samples: np.ndarray, value: float, units: int) -> JsonObject
     return estimate(value, float(low), float(high), bool(steady))
 
 
+def likely_answers(
+    likely: np.ndarray, right: np.ndarray, group_index: np.ndarray, weights: np.ndarray
+) -> JsonObject:
+    """Count the Likely answers and give their share right, with its interval, when there are enough.
+
+    Below ``LIKELY_MIN_ANSWERS`` only the counts are given, as on the coverage curve: a share of 3 answers
+    (3 of 3 is 100%) would read as proof against the target.
+
+    Args:
+        likely: whether each answer is Likely.
+        right: whether each answer is right.
+        group_index: the near-duplicate group of each image, resampled whole.
+        weights: ``(resamples, groups)`` the bootstrap weights of the groups.
+
+    Returns:
+        ``{n, share, right, enough, min_answers, target, accuracy}``: ``accuracy`` is ``{value, low, high}``
+        (``bound`` ``wilson`` when the draws never vary) when ``enough``, else None; ``target`` is the share
+        right a Likely level is calibrated for.
+    """
+    total = len(likely)
+    count = int(likely.sum())
+    hits = int((likely & right).sum())
+    enough = count >= LIKELY_MIN_ANSWERS
+    found: JsonObject = {
+        "n": count,
+        "share": number(count / total),
+        "right": hits,
+        "enough": enough,
+        "min_answers": LIKELY_MIN_ANSWERS,
+        "target": LIKELY_PRECISION,
+        "accuracy": None,
+    }
+    if enough:
+        size = weights.shape[1]
+        shown = np.bincount(group_index, weights=likely.astype(np.float64), minlength=size)
+        kept = np.bincount(group_index, weights=(likely & right).astype(np.float64), minlength=size)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            samples = (weights @ kept) / (weights @ shown)
+        found["accuracy"] = steady_estimate(samples, hits / count, int((shown > 0).sum()))
+    return found
+
+
 def measure(
     truth: Sequence[str],
     answered: Sequence[str],
@@ -191,9 +233,9 @@ def measure(
         ``{source, status, n, floor, classes, ...}``: ``status`` is ``none`` without any reference image,
         ``not_enough_data`` when a class of the reference has fewer than ``FLOOR_PER_CLASS`` images (only the
         counts are then given) and ``measured`` otherwise, with ``accuracy``, ``macro_f1`` and
-        ``balanced_accuracy`` (each ``{value, low, high}``), ``likely`` (how many answers are Likely, what
-        share of the images that is and the accuracy on them), ``dont_know`` (how many), ``confusion`` (the
-        ``classes`` of the matrix and its ``counts``: the truth in the rows, the answer in the columns),
+        ``balanced_accuracy`` (each ``{value, low, high}``), ``likely`` (``likely_answers``), ``dont_know``
+        (how many), ``confusion`` (the ``classes`` of the matrix and its ``counts``: the truth in the rows,
+        the answer in the columns),
         ``groups``,
         ``resamples`` and ``seed``. ``classes`` lists every class of the reference with ``n``, ``enough``
         and, when measured, its ``recall`` with interval.
@@ -252,13 +294,12 @@ def measure(
                 float(recall_high[column]),
                 bool(steady[column]),
             )
-    likely = [number_ for number_, level in enumerate(levels) if level == LIKELY]
-    right = sum(1 for number_ in likely if truth[number_] == answered[number_])
-    result["likely"] = {
-        "n": len(likely),
-        "share": number(len(likely) / count),
-        "accuracy": number(right / len(likely)) if likely else None,
-    }
+    result["likely"] = likely_answers(
+        np.array([level == LIKELY for level in levels]),
+        np.array([a == b for a, b in zip(truth, answered, strict=True)]),
+        group_index,
+        weights,
+    )
     result["dont_know"] = {"n": sum(1 for level in levels if level == DONT_KNOW)}
     result.update(groups=group_count, resamples=resamples, seed=seed)
     return result
