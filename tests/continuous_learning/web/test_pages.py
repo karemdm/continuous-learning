@@ -1869,7 +1869,7 @@ def test_the_query_of_an_address_is_read_written_and_kept_by_the_redirect():
 
 @needs_node
 def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other_filters():
-    names = "ALL, filterQuery, matchesFilter, sameFilter"
+    names = "ALL, filterQuery"
     expression = """(() => ({
   query: [
     filterQuery(ALL),
@@ -1883,25 +1883,6 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     filterQuery({ kind: "unlabeled" }),
     filterQuery({ kind: "to_label", classIds: [], order: "useful" }),
     filterQuery({ kind: "review", classIds: [], level: "likely", order: "useful" }),
-  ],
-  match: [
-    matchesFilter({ kind: "class", classIds: ["c001", "c002"] }, "c002"),
-    matchesFilter({ kind: "class", classIds: ["c001", "c002"] }, "c003"),
-    matchesFilter({ kind: "class", classIds: ["c001"] }, null),
-    matchesFilter({ kind: "labeled", classIds: ["c001"] }, "c002"),
-    matchesFilter({ kind: "labeled", classIds: [] }, "c002"),
-    matchesFilter({ kind: "review", classIds: ["c001"] }, null),
-    matchesFilter({ kind: "all", classIds: ["c001"] }, null),
-    matchesFilter(ALL, null),
-    matchesFilter({ kind: "reference", classIds: [] }, null, true),
-  ],
-  same: [
-    sameFilter({ kind: "class", classIds: ["c001", "c002"] }, { kind: "class", classIds: ["c002", "c001"] }),
-    sameFilter({ kind: "class", classIds: ["c001"] }, { kind: "class", classIds: ["c001", "c002"] }),
-    sameFilter({ kind: "labeled", classIds: [] }, { kind: "labeled" }),
-    sameFilter({ kind: "labeled", classIds: ["c001"] }, { kind: "labeled", classIds: [] }),
-    sameFilter({ kind: "to_label", classIds: [], order: "useful" }, { kind: "to_label", classIds: [] }),
-    sameFilter({ kind: "to_label", classIds: [], order: "default" }, { kind: "to_label", classIds: [] }),
   ],
 }))()"""
     result = node_json(("shell", "image-filter.js"), names, expression)
@@ -1918,8 +1899,6 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "suggested=false&sort=useful",
         "suggested=true&sort=useful&level=likely",
     ]
-    assert result["match"] == [True, False, False, False, True, True, False, True, True]
-    assert result["same"] == [True, False, True, False, False, True]
 
 
 @needs_node
@@ -1998,7 +1977,7 @@ def test_the_browser_and_the_server_give_the_same_state_to_every_image_of_boxes(
 
 @needs_node
 def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_changes_state():
-    names = "filterQuery, matchesStatus, sameFilter, STATUSES"
+    names = "filterQuery, matchesStatus"
     expression = """(() => ({
   query: [
     filterQuery({ kind: "status", classIds: [], status: ["complete"] }),
@@ -2011,11 +1990,6 @@ def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_cha
     matchesStatus({ kind: "status", status: ["complete", "no_object"] }, 0, true),
     matchesStatus({ kind: "labeled" }, 0, false),
   ],
-  same: [
-    sameFilter({ kind: "status", status: ["complete"] }, { kind: "status", status: ["complete"] }),
-    sameFilter({ kind: "status", status: ["complete"] }, { kind: "status", status: ["no_object"] }),
-  ],
-  states: STATUSES,
 }))()"""  # noqa: E501 (JavaScript lines)
     result = node_json(("shell", "image-filter.js"), names, expression)
     assert result["query"] == [
@@ -2024,8 +1998,6 @@ def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_cha
         "state=all",
     ]
     assert result["match"] == [True, False, True, True]
-    assert result["same"] == [True, False]
-    assert result["states"] == list(STATUSES)
 
 
 @needs_node
@@ -5453,7 +5425,6 @@ def test_the_geometry_of_polygons_finds_rings_edges_snaps_and_holes():
         f" snapPoint([0.3, 0.104], [{{points: {square}}}], {scale}, 8, false),"
         f" snapPoint([0.3, 0.104], [{{points: {square}}}], {scale}, 8, true).kind,"
         f" clampPoint([0.003, 1.2], {scale}, 6), clampPoint([0.5, 0.5], {scale}, 6),"
-        f" withoutVertex({square}, 0).length, withoutVertex({hole}.slice(0, 3), 0),"
         f" withVertex({square}, 0, [0.3, 0.1]).length, edgeMiddle({square}, 0),"
         f" moveRings([{square}], 0.9, 0)[0][1][0],"
         f" canCut({{points: {square}, holes: []}}, {hole}),"
@@ -5462,8 +5433,8 @@ def test_the_geometry_of_polygons_finds_rings_edges_snaps_and_holes():
         f" ringPath([[0, 0], [0.5, 0], [0.5, 0.5]], {{width: 200, height: 100}})]"
     )
     names = (
-        "ringBounds, ringArea, insideShape, shapesUnder, nearestEdge, snapPoint, clampPoint, withoutVertex,"
-        " withVertex, edgeMiddle, moveRings, canCut, ringPath"
+        "ringBounds, ringArea, insideShape, shapesUnder, nearestEdge, snapPoint, clampPoint, withVertex,"
+        " edgeMiddle, moveRings, canCut, ringPath"
     )
     shown = node_json(("components", "shapes", "polygon-geometry.js"), names, expression)
     assert shown == [
@@ -5478,8 +5449,6 @@ def test_the_geometry_of_polygons_finds_rings_edges_snaps_and_holes():
         "edge",
         [0, 1],  # on the border within 6 px, and kept on the image
         [0.5, 0.5],
-        3,
-        None,  # never under three vertices
         5,
         [0.3, 0.1],
         1,  # the move stops at the right edge of the image

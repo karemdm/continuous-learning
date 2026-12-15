@@ -74,7 +74,6 @@ Finished = Callable[["ImportReport"], None]
 IMAGE_ACTIVE = "active"
 IMAGE_EXCLUDED = "excluded"
 IMAGE_TRASHED = "trashed"
-IMAGE_STATES = (IMAGE_ACTIVE, IMAGE_EXCLUDED, IMAGE_TRASHED)
 
 RemovalListener = Callable[[str, list[str]], None]
 
