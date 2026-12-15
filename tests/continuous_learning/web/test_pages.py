@@ -8739,3 +8739,12 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "{number}" in texts["ui.data.count.references"]
+
+
+def test_a_run_names_its_network_by_its_label_and_a_manual_run_says_who_started_it():
+    runs = read_static("js", "components", "run-list.js")
+    assert "backboneText(card.extractor, family)" in runs
+    assert "card.extractor.component, card.extractor.variant" not in runs
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.models.runs.origin.train"] != "Manual"

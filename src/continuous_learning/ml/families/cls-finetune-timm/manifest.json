@@ -70,6 +70,11 @@
       "augmentation": {
         "type": "string", "enum": ["none", "light", "strong"], "default": "light",
         "x-label": {"pt": "Aumento de dados", "en": "Augmentation"},
+        "x-enum-labels": {
+          "none": {"pt": "Nenhum", "en": "None"},
+          "light": {"pt": "Leve", "en": "Light"},
+          "strong": {"pt": "Forte", "en": "Strong"}
+        },
         "x-help": {"pt": "Recorte, espelho e brilho aleatórios; com imagens sem lado certo, também rotações de 90 graus.", "en": "Random crop, mirror and brightness; with images with no right side up, also rotations by 90 degrees."},
         "x-advanced": true
       },

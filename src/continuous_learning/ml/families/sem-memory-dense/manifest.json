@@ -51,7 +51,11 @@
       },
       "head": {
         "type": "string", "enum": ["logistic", "mlp"], "default": "logistic",
-        "x-label": {"pt": "Head", "en": "Head"},
+        "x-label": {"pt": "Como decide", "en": "How it decides"},
+        "x-enum-labels": {
+          "logistic": {"pt": "Logística: uma fronteira simples", "en": "Logistic: a simple boundary"},
+          "mlp": {"pt": "MLP: uma rede pequena", "en": "MLP: a small network"}
+        },
         "x-help": {
           "pt": "logistic: uma regressão logística por pedaço, rápida e estável com poucos exemplos. mlp: uma camada escondida, para classes que uma reta não separa; pede mais máscaras.",
           "en": "logistic: one logistic regression per piece, fast and steady with few examples. mlp: one hidden layer, for classes a straight line does not separate; needs more masks."

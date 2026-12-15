@@ -1,0 +1,1 @@
+- Train and the version screens use plain words: the method, augmentation and how-it-decides choices have names instead of ids, a run names its network by its label, a run started by you says so, and the macro-F1, recall and McNemar texts say what they mean.
