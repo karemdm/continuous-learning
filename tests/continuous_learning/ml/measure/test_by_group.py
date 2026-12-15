@@ -210,14 +210,6 @@ def test_the_wrong_images_of_a_group_of_objects_follow_its_sizes_and_the_thresho
     assert bg.object_wrong(classes, ids, 0.5, bg.ObjectPart(first_two)) == ["i00", "i01"]
 
 
-def test_the_change_of_a_group_follows_the_rule_of_much_worse():
-    low = bg.Measured(20, 20, MEASURED, {"value": 0.4, "low": 0.3, "high": 0.5})
-    high = bg.Measured(20, 20, MEASURED, {"value": 0.9, "low": 0.8, "high": 1.0})
-    near = bg.Measured(20, 20, MEASURED, {"value": 0.6, "low": 0.45, "high": 0.7})
-    assert bg.change_of(low, high) == "better" and bg.change_of(high, low) == "worse"
-    assert bg.change_of(low, near) == "no_clear_difference"
-
-
 def test_two_versions_are_compared_group_by_group():
     parts = [("x", 0, None), ("y", 1, None), ("z", 2, None)]
     found = {
@@ -226,13 +218,16 @@ def test_two_versions_are_compared_group_by_group():
         2: bg.Measured(20, 20, MEASURED, {"value": 0.9, "low": 0.8, "high": 1.0}),
     }
     better = {**found, 0: found[2]}
-    rows = bg.compare_rows(parts, found.get, better.get)
+    verdicts = {0: "better", 2: "no_clear_difference"}
+    paired = lambda part: {"difference": {"value": part}, "change": verdicts[part]}  # noqa: E731
+    rows = bg.compare_rows(parts, found.get, better.get, paired)
     assert [(row["group"], row["status"], row["change"]) for row in rows] == [
         ("x", MEASURED, "better"),
         ("y", NOT_ENOUGH_DATA, None),
         ("z", MEASURED, "no_clear_difference"),
     ]
     assert rows[0]["a"]["value"] == 0.4 and rows[0]["b"]["value"] == 0.9 and "a" not in rows[1]
+    assert rows[2]["difference"] == {"value": 2} and "difference" not in rows[1]
 
 
 def test_no_group_gives_a_number_when_the_whole_measure_is_below_its_floor():
@@ -245,7 +240,7 @@ def test_no_group_gives_a_number_when_the_whole_measure_is_below_its_floor():
     rows = bg.group_rows(parts, score, "macro_f1", whole=list(range(len(images))))
     assert all(row["status"] == NOT_ENOUGH_DATA and row["reason"] == bg.WHOLE for row in rows)
     assert all("macro_f1" not in row and row["much_worse"] is False for row in rows)
-    compared = bg.compare_rows(parts, score, score, list(range(len(images))))
+    compared = bg.compare_rows(parts, score, score, lambda _: {}, list(range(len(images))))
     assert all(row["reason"] == bg.WHOLE and row["change"] is None and "a" not in row for row in compared)
 
 
