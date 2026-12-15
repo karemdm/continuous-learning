@@ -69,6 +69,7 @@ from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
     ExportCheckFailed,
+    FamilyNotExportable,
     MlPythonUnavailable,
     ModelNotExportable,
 )
@@ -321,15 +322,13 @@ def detector_choice(families: Families, components: Components, card: JsonObject
         The family, variant, ``cpu`` and the parameters of the version.
 
     Raises:
-        ModelNotExportable: if the family does not export (a family that finds by example) or the version
-            has no weights.
+        FamilyNotExportable: if the family does not export (a family that finds by example).
+        ModelNotExportable: if the version has no weights.
     """
     family = families.get(str(card["family"]))
-    if (
-        not is_detector(family)
-        or "export" not in family.operations
-        or not card.get("artefact", {}).get("files")
-    ):
+    if not is_detector(family) or "export" not in family.operations:
+        raise FamilyNotExportable(int(card["number"]), family.id)
+    if not card.get("artefact", {}).get("files"):
         raise ModelNotExportable(int(card["number"]))
     variant = next(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
@@ -370,17 +369,21 @@ def region_choice(families: Families, components: Components, card: JsonObject) 
         The family, variant (with its backbone or encoder), ``cpu`` and the parameters of the version.
 
     Raises:
-        ModelNotExportable: if the version keeps neither a dense head nor fine-tuned weights (read from the
-            card first, so a version whose family left the catalogue gets this answer too) or the family has
-            no export of regions.
+        FamilyNotExportable: if the family keeps nothing to export (by example, matching, separate objects,
+            derived; read from the card first, so a version whose family left the catalogue gets this answer
+            too) or has no export of regions.
+        ModelNotExportable: if the version keeps neither the dense head nor the fine-tuned weights its family
+            exports (learned before they were kept).
     """
     artefact = card.get("artefact") or {}
     kept = REGION_ARTEFACTS.get(str(card.get("approach")))
-    if kept is None or artefact.get("kind") != kept or not artefact.get("files"):
+    if kept is None:
+        raise FamilyNotExportable(int(card["number"]), str(card.get("family", "")))
+    if artefact.get("kind") != kept or not artefact.get("files"):
         raise ModelNotExportable(int(card["number"]))
     family = families.get(str(card["family"]))
     if family.approach != card.get("approach") or not exports_regions(family):
-        raise ModelNotExportable(int(card["number"]))
+        raise FamilyNotExportable(int(card["number"]), family.id)
     variant = next(
         (item for item in family.variants if item["id"] == card["variant"]), {"id": card["variant"]}
     )
@@ -538,9 +541,10 @@ def submit_model_export(
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
         AnomalyNotExportable: if the type is anomaly (a bank of Normal patches has no ONNX export).
-        ModelNotExportable: if the version is a memory one learned before its head was kept, a detector
-            whose family does not export, or a version of polygons and masks with neither a dense head nor a
-            fine-tuned network whose worker exports.
+        FamilyNotExportable: if the family of the version has no network of its own to export (a detector
+            or segmenter by example, matching or derived) or does not export.
+        ModelNotExportable: if the version is a memory one learned before its head was kept, or a version
+            of regions learned before its dense head or fine-tuned network was kept.
         FamilyNotFound: if the family of a detector or of a version of regions is no longer in the catalogue.
         WeightsConsentRequired: if the weights of the backbone of a memory version or of a version of regions
             (the encoder of a fine-tuned one) are no longer cached.
@@ -558,6 +562,8 @@ def submit_model_export(
         raise AnomalyNotExportable(number)
     regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
     finetuned = card.get("approach") == FINETUNE
+    if regions is None and not finetuned and card.get("approach", MEMORY) != MEMORY:
+        raise FamilyNotExportable(number, str(card.get("family", "")))
     if regions is None and not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
         raise ModelNotExportable(number)
     detector_version = regions is None and finetuned and "component" not in card

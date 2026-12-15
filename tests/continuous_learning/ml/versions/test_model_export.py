@@ -11,6 +11,7 @@ from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, Ex
 from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
+    FamilyNotExportable,
     MlPythonUnavailable,
     ModelNotExportable,
     WeightsConsentRequired,
@@ -106,11 +107,19 @@ def test_refusals_before_queueing(train_kit, tmp_path):
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     detector = {"type": "classification", "approach": "finetune", "variant": "mean"}
     write_card(project_dir, 3, {**detector, "family": "fake-detect", "artefact": {"files": ["w/a.npz"]}})
-    with pytest.raises(ModelNotExportable):  # a detector whose family does not export
+    with pytest.raises(FamilyNotExportable):  # a detector whose family does not export
         export(train_kit, tmp_path / "m", train_kit.devices, number=3)
     write_card(project_dir, 4, {**detector, "family": "det-finetune-rfdetr", "variant": "nano"})
     with pytest.raises(ModelNotExportable):  # a detector without weights
         export(train_kit, tmp_path / "m", train_kit.devices, number=4)
+    card = {"type": "classification", "approach": "matching", "family": "det-matching-ntt"}
+    write_card(project_dir, 5, card)
+    with pytest.raises(FamilyNotExportable) as raised:  # by example: learning again would not help
+        export(train_kit, tmp_path / "m", train_kit.devices, number=5)
+    assert raised.value.params == {"model": 5, "family": "det-matching-ntt"}
+    for lang in ("en", "pt"):
+        text = raised.value.translate(lang)
+        assert "det-matching-ntt" in text and "D-FINE" in text and "head" not in text
 
 
 def test_an_anomaly_version_says_the_type_has_no_export_instead_of_asking_to_learn_again(train_kit, tmp_path):
@@ -171,7 +180,7 @@ def test_the_choice_of_a_detector_comes_back_from_its_card():
     choice = me.detector_choice(Families(), Components(), detector_card())
     assert (choice.family.id, choice.variant["id"], choice.device) == ("det-finetune-rfdetr", "nano", "cpu")
     assert [(component.id, variant.id) for component, variant in choice.parts] == [("rfdetr", "nano")]
-    with pytest.raises(ModelNotExportable):  # a family that finds by example
+    with pytest.raises(FamilyNotExportable):  # a family that finds by example
         me.detector_choice(Families(), Components(), {**detector_card(), "family": "det-matching-ntt"})
 
 
@@ -308,6 +317,14 @@ def test_the_choice_of_a_version_of_regions_comes_back_from_its_card():
     assert choice.params == card["params"] and choice.params is not card["params"]
 
 
+FAMILY_REFUSED = {  # the family keeps or exports no network; the others were learned before it was kept
+    "matching-with-a-head",
+    "objects-by-example",
+    "fine-tuned-objects",
+    "fine-tuned-without-export",
+    "approach-not-the-family",
+    "family-gone",
+}
 FINETUNED = {"approach": "finetune", "artefact": {"kind": "weights", "files": ["weights/model.json"]}}
 
 
@@ -346,8 +363,9 @@ FINETUNED = {"approach": "finetune", "artefact": {"kind": "weights", "files": ["
         "family-gone",
     ],
 )
-def test_a_version_of_regions_without_a_dense_head_or_an_exported_network_is_not_exportable(changes):
-    with pytest.raises(ModelNotExportable):
+def test_a_version_of_regions_without_a_dense_head_or_an_exported_network_is_not_exportable(changes, request):
+    refused = FamilyNotExportable if request.node.callspec.id in FAMILY_REFUSED else ModelNotExportable
+    with pytest.raises(refused):
         me.region_choice(Families(), Components(), region_card(**changes))
 
 
@@ -430,7 +448,7 @@ def test_a_matching_version_of_regions_or_of_objects_is_still_refused(train_kit,
         project_dir, 2, region_card(2, family="ins-matching-ntt", approach="matching", artefact=artefact)
     )
     for number in (1, 2):
-        with pytest.raises(ModelNotExportable):
+        with pytest.raises(FamilyNotExportable):
             export_regions(train_kit, tmp_path / "m", devices, number=number)
     assert not (tmp_path / "m").exists()
 

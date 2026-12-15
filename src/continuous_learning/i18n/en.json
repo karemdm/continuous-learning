@@ -149,6 +149,7 @@
   "error.model_in_use": "Version m{model} cannot be deleted now: {reason}. Wait for it to finish and try again.",
   "error.suggestions_not_orphaned": "The suggestions come from version m{model}, which still exists: they are not cleared.",
   "error.model_not_predictable": "Model {model} learns from examples: learn again to refresh its suggestions.",
+  "error.family_not_exportable": "Model {model} was learned with {family}, which has no export to ONNX (it finds by example, derives from another version or does not export its network): learning again with it would not change that. To export, learn with a fine-tuning family that exports (for boxes D-FINE, DEIMv2 or RF-DETR).",
   "error.model_not_exportable": "Model {model} was learned before versions kept their head: learn again to export the new version.",
   "error.export_check_failed": "The exported file of model {model} does not give the same answers as the model, so it was not written to the folder. Export again; if it happens again, the network does not convert well to ONNX.",
   "error.anomaly_not_exportable": "Model {model} of the anomaly type keeps a bank of Normal patches, not a model with a head: it has no ONNX export.",

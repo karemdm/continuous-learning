@@ -149,6 +149,7 @@
   "error.model_in_use": "A versão m{model} não pode ser apagada agora: {reason}. Espere terminar e tente de novo.",
   "error.suggestions_not_orphaned": "As sugestões vêm da versão m{model}, que ainda existe: elas não são limpas.",
   "error.model_not_predictable": "O modelo {model} aprende pelos exemplos: aprenda de novo para atualizar as sugestões.",
+  "error.family_not_exportable": "O modelo {model} foi aprendido com {family}, que não tem exportação para ONNX (encontra por exemplo, deriva de outra versão ou não exporta a sua rede): aprender de novo com ela não muda isso. Para exportar, aprenda com uma família de fine-tuning que exporta (para caixas D-FINE, DEIMv2 ou RF-DETR).",
   "error.model_not_exportable": "O modelo {model} foi aprendido antes de as versões guardarem a head: aprenda de novo para exportar a nova versão.",
   "error.export_check_failed": "O arquivo exportado do modelo {model} não dá as mesmas respostas que o modelo, então não foi gravado na pasta. Exporte de novo; se acontecer outra vez, a rede não converte bem para ONNX.",
   "error.anomaly_not_exportable": "O modelo {model} do tipo anomalia guarda um banco de patches Normal, não um modelo com head: ele não tem exportação ONNX.",
