@@ -60,7 +60,6 @@
   "web/static/js/components/folder-hint.js",
   "web/static/js/components/geometry-filter.js",
   "web/static/js/components/goal-card.js",
-  "web/static/js/components/goal-status.js",
   "web/static/js/components/image-tune.js",
   "web/static/js/components/import-card.js",
   "web/static/js/components/import-preview.js",
