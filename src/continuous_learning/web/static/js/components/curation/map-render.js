@@ -1,5 +1,5 @@
 /**
- * Drawing the similarity map on its canvas: cluster outlines, the outlines of the saved regions, the points, the
+ * Drawing the similarity map on its canvas: cluster outlines and numbers, the outlines of the saved regions, the points, the
  * selection, the draft being drawn and the handles of a region being edited. Colours come from the tokens of the
  * page, read when drawing, so the map follows the theme.
  * @module components/curation/map-render
@@ -7,10 +7,11 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
-import { centre, convexHull, toScreen } from "./map-geometry.js";
+import { convexHull, toScreen } from "./map-geometry.js";
 
-const DOT = 3.2;
-const RING = 5;
+const DOT = 3.2;  // the dot of a large map; a small map draws larger dots (see dotRadius)
+const RING_GAP = 1.8;  // the ring of a selected point, this far out of its dot
+const PLATE_PAD = 4;  // px between the number of a cluster and the edge of its plate
 const HANDLE = 5;
 const HANDLE_HOVER = 7;  // the handle under the pointer grows
 const HANDLE_RING = 4;  // and gets a ring this far out
@@ -130,12 +131,42 @@ function paintPath(ctx, color, fill, line) {
 }
 
 /**
- * Draw the outline of each cluster with its number.
- * @param {CanvasRenderingContext2D} ctx - the canvas context.
- * @param {Object} m - the map state.
- * @param {Object} palette - the colours.
+ * Give the radius of the dots: larger when the map has few points, so a small set stays easy to see and to click.
+ * @param {number} count - the points on the map.
+ * @returns {number} the radius in px.
  */
-function drawClusters(ctx, m, palette) {
+export function dotRadius(count) {
+  if (count <= 50) {
+    return 5;
+  }
+  return count <= 500 ? 4 : DOT;
+}
+
+/**
+ * Choose where the number of a cluster goes: at the centre of its points when its plate fits inside their box with
+ * a margin, else just right of the points, so a thin cluster or one of one or two images still shows its number.
+ * @param {Array<[number, number]>} screen - the points of the cluster in canvas pixels.
+ * @param {number} width - the width of the plate.
+ * @param {number} height - the height of the plate.
+ * @returns {{x: number, y: number}} the centre of the plate.
+ */
+export function clusterLabelSpot(screen, width, height) {
+  const xs = screen.map(([x]) => x);
+  const ys = screen.map(([, y]) => y);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
+  if (right - left >= width * 2 && bottom - top >= height * 2) {
+    return middle;
+  }
+  return { x: right + 8 + width / 2, y: middle.y };
+}
+
+/**
+ * Group the points of the map by cluster.
+ * @param {Object} m - the map state.
+ * @returns {Map<number, Array<[number, number]>>} the points of each cluster, in map units.
+ */
+function clusterPoints(m) {
   const groups = new Map();
   m.data.cluster.forEach((number, index) => {
     if (!groups.has(number)) {
@@ -143,19 +174,55 @@ function drawClusters(ctx, m, palette) {
     }
     groups.get(number).push([m.data.x[index], m.data.y[index]]);
   });
+  return groups;
+}
+
+/**
+ * Draw the outline of each cluster of three points or more.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ * @param {Object} palette - the colours.
+ */
+function drawClusters(ctx, m, palette) {
   ctx.lineWidth = 1;
-  ctx.font = "12px sans-serif";
-  for (const [number, points] of groups) {
+  for (const [number, points] of clusterPoints(m)) {
     if (points.length < 3) {
       continue;
     }
     const screen = convexHull(points).map(([x, y]) => toScreen(m.view, m.size, x, y));
     tracePath(ctx, screen);
     paintPath(ctx, m.focusCluster === number ? palette.brand : palette.muted, 0.12, m.focusCluster === number ? 1 : 0.5);
-    const [cx, cy] = toScreen(m.view, m.size, ...centre(points));
-    ctx.fillStyle = palette.text;
-    ctx.fillText(String(number + 1), cx - 3, cy + 4);
   }
+}
+
+/**
+ * Draw the number of every cluster on a plate of the surface colour, above the points, so it reads on a thin
+ * outline and for a cluster too small to have one.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Object} m - the map state.
+ * @param {Object} palette - the colours.
+ */
+function drawClusterNumbers(ctx, m, palette) {
+  ctx.font = "bold 12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [number, points] of clusterPoints(m)) {
+    const text = String(number + 1);
+    const width = ctx.measureText(text).width + PLATE_PAD * 2;
+    const screen = points.map(([x, y]) => toScreen(m.view, m.size, x, y));
+    const spot = clusterLabelSpot(screen, width, LABEL_LINE);
+    ctx.fillStyle = palette.surface;
+    ctx.strokeStyle = m.focusCluster === number ? palette.brand : palette.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(spot.x - width / 2, spot.y - LABEL_LINE / 2, width, LABEL_LINE);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = palette.text;
+    ctx.fillText(text, spot.x, spot.y + 1);
+  }
+  ctx.textAlign = "start";
+  ctx.textBaseline = "alphabetic";
 }
 
 /**
@@ -237,10 +304,11 @@ function drawRegions(ctx, m, palette) {
  * @param {Object} palette - the tokens.
  */
 function drawPoints(ctx, m, paint, palette) {
+  const dot = dotRadius(m.data.ids.length);
   for (let i = 0; i < m.data.ids.length; i += 1) {
     const [x, y] = toScreen(m.view, m.size, m.data.x[i], m.data.y[i]);
     ctx.beginPath();
-    ctx.arc(x, y, DOT, 0, Math.PI * 2);
+    ctx.arc(x, y, dot, 0, Math.PI * 2);
     if (paint.hollow[i]) {
       ctx.strokeStyle = paint.colors[i];
       ctx.lineWidth = 1.6;
@@ -253,7 +321,7 @@ function drawPoints(ctx, m, paint, palette) {
     }
     if (m.selected.has(m.data.ids[i])) {
       ctx.beginPath();
-      ctx.arc(x, y, RING, 0, Math.PI * 2);
+      ctx.arc(x, y, dot + RING_GAP, 0, Math.PI * 2);
       ctx.strokeStyle = palette.text;
       ctx.lineWidth = 1.6;
       ctx.stroke();
@@ -328,5 +396,8 @@ export function renderMap(m) {
   }
   drawRegions(ctx, m, palette);
   drawPoints(ctx, m, paint, palette);
+  if (m.showClusters !== false) {
+    drawClusterNumbers(ctx, m, palette);
+  }
   drawDraft(ctx, m, palette);
 }
