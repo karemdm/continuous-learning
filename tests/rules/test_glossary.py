@@ -9,6 +9,7 @@ I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i1
 # the old word, with the one that replaced it in the message
 NOT_IN_PT = {
     r"\bexclu\w*": "apagar",
+    r"\b[Tt]ir(ar|a|ou)\b": "remover (or apagar when the data is destroyed)",
     r"\btreinos?\b": "treinamento",
     r"\b[Mm]odelo m\{": "versão m{n}",
     r"\bv\{version\}": "m{version}",
@@ -51,3 +52,13 @@ def test_the_two_export_dialogs_make_the_same_promise_about_the_originals():
     keys = [key for key in pt if key.startswith("ui.export.intro")]
     assert len(keys) >= 6
     assert all("Os originais no app não mudam" in pt[key] for key in keys)
+
+
+def test_deleting_all_boxes_or_shapes_says_delete_and_trash_says_trash():
+    # Delete destroys data; Remove keeps it elsewhere; the selection bar sends images to the trash
+    en, pt = load("en"), load("pt")
+    for kind in ("boxes", "shapes"):
+        assert en[f"ui.{kind}.delete_all"].startswith("Delete all")
+        assert pt[f"ui.{kind}.delete_all"].startswith("Apagar todas")
+    assert "trash" in en["ui.data.selection.remove.other"]
+    assert "lixeira" in pt["ui.data.selection.remove.other"]
