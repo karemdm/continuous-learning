@@ -40,6 +40,7 @@ from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import role_changed_at
+from continuous_learning.ml.measure.primary import with_primary
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
@@ -446,7 +447,7 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
     chosen = path.with_name(LIKELY_FILE)
     if chosen.is_file():
         card = {**card, "likely_choice": read_json(chosen, FORMAT_VERSION)["choice"]}
-    return {**card, **not_comparable(project_dir, recorded, basis)}
+    return with_primary({**card, **not_comparable(project_dir, recorded, basis)})
 
 
 def not_comparable(project_dir: Path, recorded: str, basis: str) -> JsonObject:

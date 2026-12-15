@@ -17,7 +17,7 @@ import { bestEpoch, localized } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { isBoxMeasure, measureStatus, suggestionsLine } from "../shell/measure.js";
+import { measureN, measureStatus, suggestionsLine } from "../shell/measure.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./train-panel.js";
@@ -65,48 +65,39 @@ export function runName(run) {
   return t("ui.models.runs.name", { number: run.seq ?? "–" });
 }
 
+/** The name of each main metric of a measure, by the `primary` the server writes in it. */
+const PRIMARY_KEYS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", miou: "ui.evaluate.region.miou", auroc: "ui.models.compare.auroc" };
+
 /**
- * Pick the primary number of a measure: macro-F1, mAP50 for a version of boxes, mask mAP50 or mIoU for polygons and
- * masks (the version says which in `output`), or the image AUROC of the anomaly type.
+ * Pick the primary number of a measure: the value its `primary` names (macro-F1, mAP50 of boxes or masks, mIoU or
+ * the image AUROC); a run with no measure yet is named by what its family answers with.
  * @param {Object|null} measure - the measure of the version of a run.
- * @param {Array<string>} [produces] - what the family of the run answers with (`region_probs`, `instance_masks`...):
- *   it names the measure of a run that has none yet.
+ * @param {Array<string>} [produces] - what the family of the run answers with (`region_probs`, `instance_masks`...).
  * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
  *   of its name.
  */
 export function primaryOf(measure, produces = []) {
   const output = measure?.output ?? ["region_probs", "instance_masks"].find((name) => produces.includes(name));
-  if (output === "region_probs") {
-    return { estimate: measure?.miou ?? null, n: measure?.n?.images ?? 0, key: "ui.evaluate.region.miou" };
-  }
-  if (isBoxMeasure(measure)) {
-    return { estimate: measure.map50 ?? null, n: measure.n?.images ?? 0, key: output === "instance_masks" ? "ui.evaluate.mask.map" : "ui.evaluate.box.map" };
-  }
-  if (measure?.auroc) {
-    return { estimate: measure.auroc, n: measure.n ?? 0, key: "ui.models.compare.auroc" };
-  }
-  if (output === "instance_masks") {
-    return { estimate: null, n: 0, key: "ui.evaluate.mask.map" };
-  }
-  if (produces.includes("boxes")) {  // a run of boxes that has no measure yet is named by its own number, not macro-F1
-    return { estimate: null, n: 0, key: "ui.evaluate.box.map" };
-  }
-  return { estimate: measure?.macro_f1 ?? null, n: measure?.n ?? 0, key: "ui.evaluate.macro" };
+  const guessed = output === "region_probs" ? "miou" : output === "instance_masks" || produces.includes("boxes") ? "map50" : "macro_f1";
+  const primary = measure?.primary ?? guessed;
+  const key = primary === "map50" && output === "instance_masks" ? "ui.evaluate.mask.map" : (PRIMARY_KEYS[primary] ?? "ui.evaluate.macro");
+  return { estimate: measure?.[primary] ?? null, n: measureN(measure), key };
 }
 
 /**
- * Pick the footnote that says what the measure column is: macro-F1, mAP50 or the image AUROC of the anomaly type.
+ * Pick the footnote that says what the measure column is: mIoU, mAP50, the image AUROC of the anomaly type or macro-F1.
  * @param {Array<Object>} runs - the runs of the list.
  * @returns {string} the key of the text.
  */
 export function measureNoteKey(runs) {
-  if (runs.some((run) => run.measure?.output === "region_probs")) {
+  const primaries = new Set(runs.map((run) => run.measure?.primary));
+  if (primaries.has("miou")) {
     return "ui.models.runs.measure_note_miou";
   }
-  if (runs.some((run) => isBoxMeasure(run.measure))) {
+  if (primaries.has("map50")) {
     return "ui.models.runs.measure_note_map";
   }
-  return runs.some((run) => run.measure?.auroc) ? "ui.models.runs.measure_note_auroc" : "ui.models.runs.measure_note";
+  return primaries.has("auroc") ? "ui.models.runs.measure_note_auroc" : "ui.models.runs.measure_note";
 }
 
 /**
@@ -480,7 +471,7 @@ function tableRow(s, columns, runs, run, index) {
  * @param {boolean} showMeasure - some run has a measure.
  */
 function paintTable(s, runs, showMeasure) {
-  const measureColumn = runs.some((run) => run.measure?.output === "region_probs") ? "ui.models.runs.col_measure_miou" : runs.some((run) => isBoxMeasure(run.measure)) ? "ui.models.runs.col_measure_map" : null;
+  const measureColumn = { "ui.models.runs.measure_note_miou": "ui.models.runs.col_measure_miou", "ui.models.runs.measure_note_map": "ui.models.runs.col_measure_map" }[measureNoteKey(runs)] ?? null;
   const columns = COLUMNS.filter(([key]) => key !== "measure" || showMeasure).map(([key, label, cls]) => [key, key === "measure" && measureColumn ? measureColumn : label, cls]);
   const rows = runs.map((run, index) => tableRow(s, columns, runs, run, index));
   s.table.replaceChildren(el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.runs.caption") }), el("thead", {}, el("tr", {}, ...columns.map(([, key, cls]) => el("th", { scope: "col", class: cls || null, text: t(key) })))), el("tbody", {}, ...rows)));

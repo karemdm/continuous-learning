@@ -2421,7 +2421,7 @@ def test_the_measure_of_boxes_places_its_interval_and_names_the_class_under_the_
 def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
     card = (
         "{number: 2, family: 'f', support: {n: 10, per_class: {a: 30, b: 10}}, counts: {instances: 40},"
-        " measure: {status: 'measured', n: {images: 50, instances: 120},"
+        " measure: {status: 'measured', primary: 'map50', n: {images: 50, instances: 120},"
         " map50: {value: 0.4, low: 0.3, high: 0.5}}}"
     )
     points = node_json(
@@ -2531,8 +2531,8 @@ def test_the_choice_of_the_picker_goes_in_the_address_without_values_it_cannot_u
 @needs_node
 def test_a_run_row_says_its_measure_and_examples_in_words():
     names = "runName, measureCell, examplesCell, moveSelection, runReason, mergeRuns, primaryOf"
-    measured = "{state: 'done', model: 2, measure: {status: 'measured', n: 240, macro_f1: {value: 0.82, low: 0.74, high: 0.89}}}"  # noqa: E501 (JavaScript)
-    boxes = "{state: 'done', model: 3, measure: {status: 'measured', n: {images: 60, instances: 143}, map50: {value: 0.4, low: 0.3, high: 0.5}}}"  # noqa: E501 (JavaScript)
+    measured = "{state: 'done', model: 2, measure: {status: 'measured', primary: 'macro_f1', n: 240, macro_f1: {value: 0.82, low: 0.74, high: 0.89}}}"  # noqa: E501 (JavaScript)
+    boxes = "{state: 'done', model: 3, measure: {status: 'measured', primary: 'map50', n: {images: 60, instances: 143}, map50: {value: 0.4, low: 0.3, high: 0.5}}}"  # noqa: E501 (JavaScript)
     expression = (
         f"[runName({{seq: 14}}), measureCell({measured}), measureCell({boxes}),"
         " measureCell({state: 'done', model: 2, measure: {status: 'not_enough_data'}}),"
@@ -3025,7 +3025,7 @@ def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_
 def test_the_learning_curve_of_an_anomaly_version_is_its_image_auroc():
     auroc = "{value: 0.9, low: 0.8, high: 1}"
     support = "{n: 10, per_class: {a: 8, b: 2}}"
-    cards = f"[{{number: 1, support: {support}, measure: {{status: 'measured', auroc: {auroc}}}}}]"
+    cards = f"[{{number: 1, support: {support}, measure: {{status: 'measured', primary: 'auroc', auroc: {auroc}}}}}]"  # noqa: E501 (JavaScript)
     expression = f"curvePoints({cards}, 1).map((point) => [point.number, point.value, point.low, point.high])"
     points = node_json(("shell", "measure.js"), "curvePoints", expression)
     assert points == [[1, 0.9, 0.8, 1]]  # not NaN: the measure of the type has no macro_f1
@@ -4730,10 +4730,12 @@ def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answ
 
 @needs_node
 def test_a_segmentation_run_names_its_own_measure_in_the_tile_the_note_and_the_column():
-    regions = "{status: 'none', output: 'region_probs', n: {images: 8}}"
-    masks = "{status: 'measured', output: 'instance_masks', n: {images: 8}, map50: {value: 0.5}}"
-    boxes = "{status: 'none', n: {images: 8}}"
-    measured = "{status: 'measured', output: 'region_probs', n: {images: 8}, miou: {value: 0.7}}"
+    regions = "{status: 'none', primary: 'miou', output: 'region_probs', n: {images: 8}}"
+    masks = "{status: 'measured', primary: 'map50', output: 'instance_masks', n: {images: 8}, map50: {value: 0.5}}"  # noqa: E501 (JavaScript)
+    boxes = "{status: 'none', primary: 'map50', n: {images: 8}}"
+    measured = (
+        "{status: 'measured', primary: 'miou', output: 'region_probs', n: {images: 8}, miou: {value: 0.7}}"  # noqa: E501 (JavaScript)
+    )
     expression = (
         f"[primaryOf({regions}).key, primaryOf({masks}).key, primaryOf({boxes}).key,"
         f" primaryOf({measured}).estimate.value,"
@@ -6294,9 +6296,7 @@ def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_t
 
 @needs_node
 def test_a_run_of_the_anomaly_type_shows_the_image_auroc_not_the_macro_f1():
-    anomaly = (
-        "{status: 'measured', n: 14, normal: 10, abnormal: 4, auroc: {value: 0.91, low: 0.7, high: 1.0}}"
-    )
+    anomaly = "{status: 'measured', primary: 'auroc', n: 14, normal: 10, abnormal: 4, auroc: {value: 0.91, low: 0.7, high: 1.0}}"  # noqa: E501 (JavaScript)
     expression = f"[primaryOf({anomaly}), primaryOf({{status: 'not_enough_data'}}).key]"
     primary, other = node_json(("components", "run-list.js"), "primaryOf", expression)
     assert primary["key"] == "ui.models.compare.auroc" and primary["n"] == 14

@@ -59,6 +59,7 @@ from continuous_learning.ml.measure.measure import (
     number,
     steady_estimate,
 )
+from continuous_learning.ml.measure.primary import MAP50
 
 SUBSET_CAP = 300
 SMALL_CLASS = 30  # [Estimate] fewer reference boxes in a class than this is a small sample
@@ -573,6 +574,7 @@ def measure_boxes(
     total = sum(size[1] for size in sizes.values())
     result: JsonObject = {
         "source": source,
+        "primary": MAP50,
         "n": {"images": len(used), "instances": total},
         "left_out": sum(item.difficult for image in used for item in image.references),
         "floor": FLOOR_PER_CLASS,

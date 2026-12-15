@@ -53,6 +53,7 @@ from continuous_learning.ml.measure.measure import (
     SEED,
     steady_estimate,
 )
+from continuous_learning.ml.measure.primary import AUROC
 
 THRESHOLD_QUANTILE = 0.95
 THRESHOLD_HEADROOM = 1.1
@@ -482,6 +483,7 @@ def measure_auroc(
     normal_count, abnormal_count = int((~flags).sum()), int(flags.sum())
     result: JsonObject = {
         "source": "reference",
+        "primary": AUROC,
         "n": int(values.size),
         "normal": normal_count,
         "abnormal": abnormal_count,

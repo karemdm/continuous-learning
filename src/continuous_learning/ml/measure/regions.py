@@ -60,6 +60,7 @@ from continuous_learning.ml.measure.measure import (
     number,
     steady_estimate,
 )
+from continuous_learning.ml.measure.primary import MIOU
 from continuous_learning.ml.segmentation.mask_matching import MaskReference
 
 ClassMap = NDArray[np.int64]
@@ -379,6 +380,7 @@ def measure_regions(
     ]
     result: JsonObject = {
         "source": source,
+        "primary": MIOU,
         "n": {"images": len(used), "pixels": int(pixels.sum())},
         "left_out": sum(entry.difficult for item in used for entry in item.references),
         "floor": FLOOR_PER_CLASS,

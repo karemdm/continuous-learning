@@ -1,0 +1,1 @@
+- Every measure names its main metric in `primary` (macro-F1, mAP50, mIoU or the image AUROC), as the comparisons do; a measure written before gets it from its version, and the Models screen reads it instead of guessing from the shape of the data.
