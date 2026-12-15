@@ -1,0 +1,1 @@
+- Evaluate says that its Likely and Don't know counts are for the images kept to measure, and adds the suggestions of the version by level, counted the same way as in Runs and Versions.

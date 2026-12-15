@@ -2621,6 +2621,21 @@ def test_a_version_names_the_suggestions_that_are_left():
     assert rest == "ui.models.card.suggested_rest" and whole == "ui.models.card.suggested"
 
 
+@needs_node
+def test_runs_versions_and_evaluate_count_the_levels_of_the_suggestions_the_same_way():
+    # issue #1531: Evaluate said "every suggestion is Uncertain, Don't know: 0" while Runs said 8 Don't know
+    expression = (
+        "[levelCounts({n: 8, likely: 0, uncertain: 0, dont_know: 8}),"
+        " levelCounts({boxes: 50, likely: 0, uncertain: 46}), levelCounts(null)]"
+    )
+    kept, boxes, none = node_json(("shell", "measure.js"), "levelCounts", expression)
+    assert kept == {"likely": 0, "uncertain": 0, "dontKnow": 8}
+    assert boxes == {"likely": 0, "uncertain": 46, "dontKnow": 4} and none["dontKnow"] == 0
+    assert "levelCounts(suggested)" in read_static("js", "components", "version-card.js")
+    for name in ("run-list.js", "evaluate-measure.js"):
+        assert "suggestionsLine(" in read_static("js", "components", name), name
+
+
 def test_the_suggestions_tile_of_a_version_card_says_what_it_counts():
     # issue #1149: Models said "Suggestions made 60" while Overview and Label said 0
     card = read_static("js", "components", "version-card.js")

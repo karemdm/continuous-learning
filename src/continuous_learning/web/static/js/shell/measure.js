@@ -13,6 +13,30 @@ import { t } from "./i18n.js";
 const MIN_NORMAL_IMAGES = 5;
 
 /**
+ * Count the suggestions of a version by level, the one way Runs, Versions and Evaluate all count them: the ones
+ * that are neither Likely nor Uncertain are Don't know, so the parts add up to the total.
+ * @param {Object|null|undefined} suggested - the `suggested` of a card (`likely`, `uncertain`, `dont_know`, and
+ *   `boxes`, `masks` or `n` for the total).
+ * @returns {{likely: number, uncertain: number, dontKnow: number}} the counts.
+ */
+export function levelCounts(suggested) {
+  const likely = suggested?.likely ?? 0;
+  const uncertain = suggested?.uncertain ?? 0;
+  const total = suggested?.boxes ?? suggested?.masks ?? suggested?.n ?? 0;
+  return { likely, uncertain, dontKnow: suggested?.dont_know ?? Math.max(0, total - likely - uncertain) };
+}
+
+/**
+ * Say how the suggestions of a version split by level, as Runs and Evaluate show them.
+ * @param {Object|null|undefined} suggested - the `suggested` of a card.
+ * @returns {string} for example "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 8)".
+ */
+export function suggestionsLine(suggested) {
+  const counts = levelCounts(suggested);
+  return t("ui.models.runs.levels", { a: formatNumber(counts.likely), b: formatNumber(counts.uncertain), c: formatNumber(counts.dontKnow) });
+}
+
+/**
  * Write a value with its 95% interval.
  * @param {{value: number, low: number, high: number}|null|undefined} estimate - the value and its interval.
  * @param {number} [digits=2] - decimals.

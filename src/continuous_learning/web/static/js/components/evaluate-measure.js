@@ -9,7 +9,7 @@
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { cellText, confusionRows, measureStatus, rangeText, usesWilson } from "../shell/measure.js";
+import { cellText, confusionRows, measureStatus, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { reserveLink } from "./reserve-link.js";
 import { measureTiles, similarNote } from "./version-card.js";
@@ -153,6 +153,8 @@ export function drawMeasure(card, classes, view, redraw) {
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
-  const levels = likely && likely.n === 0 ? el("p", { class: "muted", text: t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) }) : likely ? el("p", { class: "muted", text: t("ui.evaluate.measure.likely", likelyParams(likely, measure.dont_know?.n ?? 0)) }) : null;
+  const kept = likely && likely.n === 0 ? t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) : likely ? t("ui.evaluate.measure.likely", likelyParams(likely, measure.dont_know?.n ?? 0)) : "";
+  // the counts of the images kept to measure, then the suggestions counted as Runs and Versions count them
+  const levels = likely || card.suggested ? el("p", { class: "muted", text: [kept, card.suggested ? suggestionsLine(card.suggested) : ""].filter(Boolean).join(" ") }) : null;
   return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), levels, intervalHow(measure), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
 }
