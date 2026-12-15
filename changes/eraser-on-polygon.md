@@ -1,0 +1,1 @@
+- Label: the eraser on a selected polygon now says it erases masks and offers Convert to mask, instead of doing nothing.

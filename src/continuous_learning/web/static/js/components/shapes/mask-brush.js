@@ -44,6 +44,7 @@ import { createState } from "./brush-state.js";
  * @param {Function} host.drawMasks - draws the mask layer again.
  * @param {Function} host.paintHud - writes the HUD again.
  * @param {Function} host.say - shows and says a short sentence (`key`, `params`).
+ * @param {Function} host.offerConvert - says that the eraser works on masks and offers to convert the selected polygon.
  * @param {Function} host.coarse - tells whether a finger is the pointer.
  * @returns {Object} the brush: `options`, `setTool`, `tool`, `active`, `painting`, `hidden`, `hud`, `resize`,
  *   `penToggle`, `penMove`, `penDown`, `escape`, `cancel`, `fillHoles`, `setZoom`, `refresh` and `size`.

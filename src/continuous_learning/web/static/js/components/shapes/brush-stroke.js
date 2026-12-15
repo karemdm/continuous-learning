@@ -43,6 +43,10 @@ export function begin(s, mode, point, how) {
     classId = item.id;
   } else {
     const chosen = s.host.selected();
+    if (chosen?.kind === "polygon") {
+      s.host.offerConvert();  // the eraser works on masks: a selected polygon is converted first, on request
+      return false;
+    }
     targets = chosen?.kind === "mask" ? [chosen] : s.host.visible().filter((shape) => shape.kind === "mask");
     classId = chosen?.kind === "mask" ? chosen.class_id : null;
   }
