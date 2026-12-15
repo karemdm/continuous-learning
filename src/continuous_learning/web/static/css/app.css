@@ -140,6 +140,8 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .btn-link { min-block-size: 0; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-xs); background: none; color: var(--brand); font-weight: var(--weight-regular); text-decoration: underline; }
 .btn-link[aria-pressed="true"] { font-weight: var(--weight-strong); }
 .btn-link:hover { text-decoration: underline; }
+/* touch: a link button is at least 24 px high (WCAG 2.5.8), as the hit area above covers the rest of the 44 px */
+@media (pointer: coarse), (max-width: 767px) { .btn-link { min-block-size: 24px; display: inline-flex; align-items: center; } }
 .btn-danger { background: var(--danger); color: var(--on-brand); }
 .btn-danger:hover { background: color-mix(in srgb, var(--danger) 85%, var(--text)); }
 
