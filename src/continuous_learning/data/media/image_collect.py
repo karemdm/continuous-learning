@@ -13,6 +13,7 @@ from continuous_learning.data.media.image_records import (
     CHUNK,
     EXTENSIONS,
     ID_LENGTH,
+    IGNORED_KEPT,
     NAME_MAX,
     Candidate,
     Collected,
@@ -98,10 +99,11 @@ def collect(paths: Iterable[Path]) -> Collected:
         paths: files and/or folders.
 
     Returns:
-        The candidates and the number of files left out.
+        The candidates, the number of files left out and the names of the first of them.
     """
     candidates: list[Candidate] = []
     ignored = 0
+    ignored_names: list[str] = []
     for path in paths:
         if not path.is_dir():
             candidates.append(Candidate(path, path.name, str(path.parent)))
@@ -115,7 +117,9 @@ def collect(paths: Iterable[Path]) -> Collected:
                     candidates.append(Candidate(Path(folder) / name, name, folder))
                 else:
                     ignored += 1
-    return Collected(candidates, ignored)
+                    if len(ignored_names) < IGNORED_KEPT:
+                        ignored_names.append(name)
+    return Collected(candidates, ignored, tuple(ignored_names))
 
 
 def check_folder(path: str) -> Path:

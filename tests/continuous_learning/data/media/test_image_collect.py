@@ -33,7 +33,7 @@ def test_collect_is_sorted_and_counts_other_files(src, make_image):
     (src / "x.txt").write_text("x", encoding="utf-8")
     found = collect([src])
     assert [c.name for c in found.candidates] == ["a.png", "b.png", "c.png"]
-    assert found.ignored == 1
+    assert found.ignored == 1 and found.ignored_names == ("x.txt",)
 
 
 def test_collect_of_a_single_file_uses_its_folder_as_group(src, make_image):

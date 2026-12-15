@@ -198,12 +198,13 @@
 /* a metric tile: a 12 px label and a number in mono at 20 px; the hint is the tooltip */
 .figure-value { font: var(--weight-strong) var(--text-xl) / 1.75rem var(--mono); font-variant-numeric: tabular-nums; }
 .figure-label { font-size: var(--text-sm); color: var(--text-2); }
-.figure .btn { justify-self: start; margin-inline-start: calc(-1 * var(--space-4)); }
+.figure .btn { justify-self: stretch; margin-block-start: var(--space-1); white-space: normal; text-align: center; }
 .figure-ok .figure-value { color: var(--ok); }
 .figure-refused .figure-value { color: var(--warn); }
 .figure-ignored .figure-value { color: var(--muted); }
 .figure-dup .figure-value { color: var(--info); }
 
+.refused-details { margin-block-start: var(--space-2); }
 .refused-details summary { display: inline-flex; cursor: pointer; }
 .refused-list { list-style: none; margin: var(--space-3) 0 0; padding: var(--space-2); display: grid; gap: var(--space-1); max-block-size: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .refused-item { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: var(--space-3); padding: var(--space-2); border-block-end: 1px solid var(--border); }
