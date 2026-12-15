@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_hints_of_the_label_screen_say_shapes_in_a_segmentation_type():
-    # issue #1112: the hints outside `ui.boxes.*` that said "box" for a segmentation type
+    # the hints outside `ui.boxes.*` that said "box" for a segmentation type
     words = read_static("js", "components", "shape-words.js")
     for hint in (
         "ui.label.progress.hint",

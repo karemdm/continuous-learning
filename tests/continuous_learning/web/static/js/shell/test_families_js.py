@@ -68,7 +68,7 @@ def test_the_test_families_are_offered_only_in_test_mode_and_boxes_say_how_many_
 
 @needs_node
 def test_the_weights_licence_is_given_only_when_it_differs_from_the_code_licence():
-    # issue #1534: FROST and INSID3 showed Apache-2.0 alone, their weights are under the DINOv3 licence
+    # FROST and INSID3 showed Apache-2.0 alone, their weights are under the DINOv3 licence
     expression = (
         "[licenceParts({licence: {code: 'Apache-2.0', weights: 'dinov3-license'}}),"
         " licenceParts({licence: {code: 'MIT', weights: 'MIT'}}), licenceParts({})]"

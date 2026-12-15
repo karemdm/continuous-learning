@@ -18,7 +18,7 @@ processed twice: a new box only scores again.
 
 1. Every support image (the dataset view) gives its regions and its **exemplars**: each box is decoded by SAM
    with the box as prompt and its mask pooled on the tokens (an empty mask falls back to the rectangle). The
-   SAM embedding of a support image is kept in ``inputs.sam_cache`` (the cache of #214), so a new box on it
+   SAM embedding of a support image is kept in ``inputs.sam_cache``, so a new box on it
    only decodes.
 2. The regions of the images marked complete that touch no box are the **negatives**, except the doubtful
    ones that look like the exemplars as much as they look like each other (an object nobody drew,

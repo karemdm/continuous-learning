@@ -126,10 +126,10 @@ export function setQueueOpen(s, open) {
 export function setTool(s, tool) {
   s.editor.setTool(tool);
   if (s.rail.element.contains(document.activeElement)) {
-    s.canvas.element.focus({ preventScroll: true });  // a tool picked on the rail: Enter and Esc then act on the image (issue #848)
+    s.canvas.element.focus({ preventScroll: true });  // a tool picked on the rail: Enter and Esc then act on the image
   }
   if (s.shaped && s.editor.brush.active() && !s.brushHinted && !s.draw?.isOpen() && window.matchMedia(PHONE).matches) {  // Draw mode is the way to paint with a finger
-    s.brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen (issue #226)
+    s.brushHinted = true;  // once: painting works on a phone, it is only easier on a bigger screen
     showToast(t("ui.brush.phone_hint"), { timeout: UNDO_TOAST_MS, group: DRAW_HINT });
   }
   s.draw?.setTool(tool);

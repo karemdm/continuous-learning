@@ -105,7 +105,7 @@ export function paintSave(s, state, error) {
 }
 
 /**
- * Show or hide "Next image ready" near the image counter (the encoding of the next image is cached, issue #708).
+ * Show or hide "Next image ready" near the image counter (the encoding of the next image is cached).
  * @param {Object} s - the state of the screen (`createState`).
  * @param {boolean} on - true when it is ready.
  */

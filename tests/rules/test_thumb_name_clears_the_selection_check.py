@@ -1,4 +1,4 @@
-"""A file name at the top of a tile starts after the selection check (#1215).
+"""A file name at the top of a tile starts after the selection check.
 
 On a tile with a chip at the bottom the name moves to the top, where the check sits; it is padded past the
 check, so the check never hides its first letters.

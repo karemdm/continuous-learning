@@ -42,7 +42,7 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
 def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_screen():
     css = read_label_css()
     assert "body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh;" in css
-    # the page scrolls only when the rows around the picture do not fit (#1370), never sideways
+    # the page scrolls only when the rows around the picture do not fit, never sideways
     assert "min-block-size: 0; overflow-x: hidden; overflow-x: clip; overflow-y: auto; }" in css
     # phones: image 45 to 49% of the height
     assert re.search(r"grid-template-rows: auto auto auto 4[5-9]dvh auto", css)
@@ -201,7 +201,7 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
 
 
 def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
-    """The headers of Label took rows above the image: a segmentation image scrolled at 1440 x 900 (#1358)."""
+    """The headers of Label took rows above the image: a segmentation image scrolled at 1440 x 900."""
     css = read_label_css()
     # the header is one row: Keyboard shortcuts is an icon up to 1599 px
     assert "@media (min-width: 768px) and (max-width: 1599px) {" in css
@@ -243,7 +243,7 @@ def test_the_status_filters_of_the_labeled_tab_wrap_on_a_phone_instead_of_hiding
     css = read_label_css()
     phone = css[css.index("@media (pointer: coarse) {") :]
     rule = next(line for line in phone.splitlines() if line.strip().startswith(".review-statuses {"))
-    assert "nowrap" not in rule and "overflow-x" not in rule  # a scroller cut "No object" with no cue (#888)
+    assert "nowrap" not in rule and "overflow-x" not in rule  # a scroller cut "No object" with no cue
 
 
 def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_rows():
@@ -297,7 +297,7 @@ def test_the_label_header_wraps_below_1100_px_with_a_valid_rule():
 
 
 def test_the_label_header_wraps_before_the_progress_meets_the_learn_button_and_the_info_chip_wraps():
-    # issue #1360: from 1400 px the strip did not wrap, so the progress sentence broke over the job picker
+    # from 1400 px the strip did not wrap, so the progress sentence broke over the job picker
     css = read_label_css()
     assert ".label-head { flex-wrap: wrap;" in css and ".label-head { flex-wrap: nowrap;" not in css
     assert "@media (max-width: 1399px) { .label-head" not in css
@@ -319,14 +319,14 @@ def test_the_phone_row_of_a_suggestion_keeps_its_chip_above_the_answers():
 
 
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
-    # issue #686: the buttons squeezed the chip to one letter; it now keeps its width
+    # the buttons squeezed the chip to one letter; it now keeps its width
     css = read_label_css()
     assert ".label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem;" in css
     assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
 
 
 def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():
-    """HUD: one line from 768 px (#699), is at the top on a phone (#711), the grid hides the hint (#700)."""
+    """HUD: one line from 768 px, is at the top on a phone, the grid hides the hint."""
     label = read_label_css()
     assert (
         "@media (min-width: 768px) {" in label and ".poly-hud > .btn, .poly-hud-count { flex: none;" in label
@@ -338,22 +338,22 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
 
 
 def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach():
-    """The tall stage of a segmentation project covered the Classes, Shapes and Info tabs (#849)."""
+    """The tall stage of a segmentation project covered the Classes, Shapes and Info tabs."""
     label = read_label_css()
     assert ".label-stage:has(> .poly-options) { position: static; }" in label
     assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # the others keep it
 
 
 def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_not_move_the_image():
-    """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px (#850) on a tall
-    window; a short one gives that room to the picture (#1370)."""
+    """The brush and the eraser wrap onto a second row; the strip holds two rows from 768 px on a tall
+    window; a short one gives that room to the picture."""
     label = read_label_css()
     assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
     assert "@media (min-width: 768px) and (min-height: 1000px) {\n  .poly-options { align-content" in label
 
 
 def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over_it():
-    """The HUD no longer covers the image or shares its line with the buttons (#851)."""
+    """The HUD no longer covers the image or shares its line with the buttons."""
     label = read_label_css()
     assert ".label-canvas:has(> .poly-hint) { flex-direction: column;" in label
     assert ".poly-hint { flex: none; display: flex; min-block-size: 4rem; }" in label
@@ -363,7 +363,7 @@ def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over
 
 
 def test_the_state_strip_of_the_label_screen_is_a_row_above_the_image_on_a_phone():
-    # issue #689: the strip lay over the bottom of the photo
+    # the strip lay over the bottom of the photo
     css = read_label_css()
     assert ".label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }" in css
     assert ".label-work { grid-row: 4;" in css
@@ -377,7 +377,7 @@ def test_the_tag_filter_shares_the_line_of_the_class_filter_and_add_class_is_cen
 
 
 def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
-    """A zoomed page or a short window collapsed the picture to a strip (#1370).
+    """A zoomed page or a short window collapsed the picture to a strip.
 
     The picture keeps max(320 px, 60% of the window) and the page scrolls when the rows around it do not fit.
     """

@@ -1,5 +1,5 @@
 /**
- * The Shapes tab of the Label workspace (design of issue #202, 3.4): one 28 px row per box of the image on screen,
+ * The Shapes tab of the Label workspace: one 28 px row per box of the image on screen,
  * with the eye (hide or show the box; Shift+click shows only the class of the row), the class (swatch and full
  * name), where it came from and the "more" menu (duplicate, delete). The eye and the menu show on hover, on focus
  * and on the selected row (always on a touch screen), so the list is not a column of buttons. Hovering a row
@@ -9,7 +9,7 @@
  * remove button. The eye in the header of the tab hides or shows every shape at once (the H key does the same); that
  * state is forgotten when the next image comes.
  *
- * The boxes a model suggested and that wait for an answer follow the boxes of the person (issue #627), one row each
+ * The boxes a model suggested and that wait for an answer follow the boxes of the person, one row each
  * with a dashed swatch and the level in words: the eye hides the suggestion on the image (it still waits), a click
  * selects it (the strip above the image then shows its answers), and Delete or the "more" menu rejects it. So a
  * suggestion covered by another box can always be reached.

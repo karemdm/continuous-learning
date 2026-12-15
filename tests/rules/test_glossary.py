@@ -1,4 +1,4 @@
-"""One word per concept in pt and en (docs/UX.md, Words): words the texts stopped using stay out (#1183)."""
+"""One word per concept in pt and en (docs/UX.md, Words): words the texts stopped using stay out."""
 
 import json
 import re

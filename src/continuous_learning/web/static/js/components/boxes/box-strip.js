@@ -144,7 +144,7 @@ export function paintCheckNote(s, guess) {
 
 /**
  * Build the brush of Correct for a suggested mask or region: brush and eraser, the size and a button that gives the
- * pixels back as the model made them (issue #808).
+ * pixels back as the model made them.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {HTMLElement} the group of tools.
  */

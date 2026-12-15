@@ -92,7 +92,7 @@ def test_a_family_card_has_two_badges_one_line_and_the_rest_behind_details():
 
 
 def test_the_final_detection_fixes_stay_in_the_scripts():
-    """No literal null in a step, no masks option for boxes, never a version against itself (#621)."""
+    """No literal null in a step, no masks option for boxes, never a version against itself."""
     picker = read_static("js", "components", "model-picker.js")
     assert "? [el(" in picker and "stepSize.replaceChildren(null" not in picker
     for name in ("task-dialogs.js", "folder-dialog.js"):

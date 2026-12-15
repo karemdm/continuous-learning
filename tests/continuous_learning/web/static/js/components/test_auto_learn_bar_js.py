@@ -26,7 +26,7 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
     css = read_label_css()
     popover = css[css.index(".auto-pop {") :]
     assert "position: absolute" in popover[: popover.index("}")]  # not part of the page flow
-    # opens towards the right of its button: never cut off at the left of the window (#812)
+    # opens towards the right of its button: never cut off at the left of the window
     assert "inset-inline-start: 0;" in popover[: popover.index("}")]
     assert "inset-inline-end" not in popover[: popover.index("}")]
     # under 768 px the popover is a sheet above the bottom bar
@@ -39,7 +39,7 @@ def test_label_keeps_the_auto_learn_setting_in_a_header_bar_with_a_popover_out_o
 
 
 def test_the_auto_learn_popover_moves_left_when_the_bar_is_near_the_right_edge():
-    """At 1280 px the header wraps and the bar sits at the right: the panel stayed 120 px outside (#889)."""
+    """At 1280 px the header wraps and the bar sits at the right: the panel stayed 120 px outside."""
     bar = read_static("js", "components", "auto-learn-bar.js")
     assert "createPopover({ wrapper: element, button, panel, onOpen: fit })" in bar
     assert "window.innerWidth - margin - panel.offsetWidth - left" in bar

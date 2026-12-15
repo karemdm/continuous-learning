@@ -1,5 +1,5 @@
 /**
- * The box editor of the Label workspace (docs/UX.md 4.1, design of issue #202 sections 1 to 3): it draws the boxes
+ * The box editor of the Label workspace (docs/UX.md 4.1): it draws the boxes
  * of one image in the `labels` layer of the canvas and lets the person draw, select, move, resize and delete them.
  *
  * Boxes are HTML elements placed in percent of the frame (the rectangle the image covers), so zoom and pan move

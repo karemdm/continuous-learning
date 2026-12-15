@@ -1,6 +1,6 @@
 /**
  * The Label screen of an annotation type whose label is a set of boxes (detection), in the same workspace as
- * classification (docs/UX.md 4.1, design of issue #202): header strip, collapsible queue, tool rail, the image with
+ * classification (docs/UX.md 4.1): header strip, collapsible queue, tool rail, the image with
  * its boxes, the bottom bar and the right panel with the Classes, Shapes and Info tabs.
  *
  * The rail lists only the tools of the type: Select and move (V), Box (B) and Pan (hold Space), then the queue and
@@ -11,7 +11,7 @@
  * Ctrl and the arrows resize it, Tab walks the boxes, Delete removes (a suggested box: rejects it), Ctrl+Z and
  * Ctrl+Shift+Z undo and redo, Esc cancels. Overlapping boxes can always be reached: the smallest one under the
  * pointer takes a click, a repeated click goes to the next one, and the Shapes tab lists every box and suggestion
- * with its eye (issue #627). O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
+ * with its eye. O cycles the fill (0, 20, 35, 70, 100 %), holding H hides the boxes and T goes to the next type.
  *
  * Negatives are explicit (family contract 2.4): "Mark complete" (Ctrl+Enter) says every object of the image is
  * drawn, so the rest is background; N marks the current class "not here"; an image with no boxes offers "Nothing
@@ -20,7 +20,7 @@
  * state is shown with an icon and a word: Unknown, Has boxes, Complete.
  * Changes are drawn at once and saved in the background (`box-session.js`).
  *
- * The geometry checks (issue #1322) show under the editor as a quiet strip (`geometry-strip.js`): the object is
+ * The geometry checks show under the editor as a quiet strip (`geometry-strip.js`): the object is
  * outlined, Fix selects it, "Ignore this" remembers it and the strip can be closed; it never blocks saving and never
  * changes a label. The "Issues" button of the queue (`geometry-filter.js`) lists only the images with issues.
  *

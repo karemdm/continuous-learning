@@ -5,7 +5,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 @needs_node
 def test_the_hover_tip_keeps_16_px_from_the_pointer_and_never_covers_it():
-    # issue #1421 (crosshair): near the end and bottom edges the tip sat under the pointer
+    # near the end and bottom edges the tip sat under the pointer
     code = """(() => {
       const size = { width: 400, height: 300 }, tip = { width: 128, height: 150 };
       const out = [];
@@ -24,7 +24,7 @@ def test_the_hover_tip_keeps_16_px_from_the_pointer_and_never_covers_it():
 
 @needs_node
 def test_a_click_off_the_points_picks_a_cluster_only_while_the_clusters_are_shown():
-    # issue #1421 (Show clusters): hidden, Select picks points only, never a cluster
+    # hidden, Select picks points only, never a cluster
     geometry = STATIC_DIR.joinpath("js", *GEOMETRY).as_uri()
     code = (
         f'await import("{geometry}").then(({{ homeView, toScreen }}) => {{'

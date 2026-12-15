@@ -14,7 +14,7 @@ def test_importing_asks_for_the_task_name_and_the_images_per_job_and_remembers_t
 
 
 def test_the_folder_import_says_how_to_copy_a_path_and_what_a_task_and_a_job_are():
-    # issue #1146: a newcomer did not know how to get the full path, nor what "task" and "job" mean
+    # a newcomer did not know how to get the full path, nor what "task" and "job" mean
     fields = read_static("js", "components", "task-fields.js")
     assert 't("ui.tasks.what")' in fields
     assert 't("ui.tasks.what")' in read_static("js", "components", "project-summary.js")  # the Overview tasks

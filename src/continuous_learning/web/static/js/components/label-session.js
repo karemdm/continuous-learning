@@ -84,7 +84,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
   const undoStack = [];
   let tail = Promise.resolve();
   let pending = 0;
-  /** How many writes were queued so far: a read that began before one is out of date when it ends (#883). */
+  /** How many writes were queued so far: a read that began before one is out of date when it ends. */
   let changes = 0;
 
   /**

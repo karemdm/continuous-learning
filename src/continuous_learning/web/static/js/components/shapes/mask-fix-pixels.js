@@ -1,5 +1,5 @@
 /**
- * The pixels of a suggested mask or region while a person corrects them (issue #808), without any screen: the working
+ * The pixels of a suggested mask or region while a person corrects them, without any screen: the working
  * grid of a suggestion is at most 1024 pixels on its long side, and the answer goes to the server at the size of the
  * image.
  * @module components/shapes/mask-fix-pixels

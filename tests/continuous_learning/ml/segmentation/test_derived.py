@@ -218,7 +218,7 @@ def test_a_newer_current_detection_version_makes_the_derived_version_stale(kit):
     kit.detection_version(taught, number=9)
     assert is_stale(kit.project_dir, card, True) is True
     assert is_stale(kit.project_dir, {"type": "segmentation"}, True) is False
-    # issue #1529: a version of boxes derived from regions follows a region version, not a detection one
+    # a version of boxes derived from regions follows a region version, not a detection one
     assert is_stale(kit.project_dir, {"source": {"type": "segmentation", "model": 1}}, True) is False
 
 

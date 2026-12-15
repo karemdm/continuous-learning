@@ -17,7 +17,7 @@ def test_a_name_with_no_class_picked_is_not_counted_as_labelled_and_blocks_the_i
 
 
 def test_the_split_line_of_an_import_counts_the_images_the_apply_draws_and_agrees_in_number():
-    """Boxes and shapes split from the sets of classes, as the apply does; 1 image is singular (#882)."""
+    """Boxes and shapes split from the sets of classes, as the apply does; 1 image is singular."""
     mapping = read_static("js", "components", "labeled-mapping.js")
     assert "classSets: (sets) => classSets(s.groups, s.choices, s.classes, sets)," in mapping
     preview = read_static("js", "components", "boxes", "boxes-dialog-preview.js")

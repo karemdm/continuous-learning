@@ -86,7 +86,7 @@ def test_the_header_learn_button_gives_the_reason_as_title_and_description():
 
 
 def test_data_opens_with_its_header_compacted_and_the_version_box_closed():
-    """The header of Data took rows above the images: version box open, filters on two rows (#1358)."""
+    """The header of Data took rows above the images: version box open, filters on two rows."""
     panel = read_static("js", "components", "learn-panel.js")
     assert "s.folded.open = fresh && s.openFold;" in read_static("js", "components", "learn-fold.js")
     assert "openFold: false," in read_static("js", "components", "data", "data-build.js")
@@ -106,7 +106,7 @@ def test_data_opens_with_its_header_compacted_and_the_version_box_closed():
 
 
 def test_data_sends_a_project_of_objects_to_train_instead_of_asking_for_a_learning():
-    """Boxes, polygons and masks learn in Models > Train; asking for a learning there failed (#1289)."""
+    """Boxes, polygons and masks learn in Models > Train; asking for a learning there failed."""
     panel = read_static("js", "components", "learn-panel.js")
     data = read_data_page()
     act = panel.split("function act(s) {")[1].split("\n}")[0]
@@ -121,7 +121,7 @@ def test_data_sends_a_project_of_objects_to_train_instead_of_asking_for_a_learni
 
 
 def test_the_failure_of_a_learning_can_be_closed():
-    """The failure has a Close button and goes when the next learning starts (#1289)."""
+    """The failure has a Close button and goes when the next learning starts."""
     panel = read_static("js", "components", "learn-panel.js")
     failure = panel.split("function paintFailure(s) {")[1].split("\n}")[0]
     assert 'onclick: () => dismissFailure(s) }, icon("close")' in failure
@@ -204,7 +204,7 @@ def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
 
 
 def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
-    """Issue #806: a version without a head said "prototype"; it is the bank of Normal patches."""
+    """A version without a head said "prototype"; it is the bank of Normal patches."""
     panel = read_static("js", "components", "learn-panel.js")
     text = panel[panel.index("export function learnedText(card) {") :]
     assert "headName(card)" in text[: text.index("\n}\n")]
@@ -214,7 +214,7 @@ def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
 
 
 def test_the_download_consent_dialog_says_how_big_the_download_is():
-    """Weights and examples both show the size, in both languages, with no hardware or timing word (#1143)."""
+    """Weights and examples both show the size, in both languages, with no hardware or timing word."""
     panel = read_static("js", "components", "learn-panel.js")
     assert "params.bytes > 0" in panel and 'text("size", { size: formatSize(params.bytes) })' in panel
     assert "export function formatSize(bytes)" in read_static("js", "shell", "format.js")

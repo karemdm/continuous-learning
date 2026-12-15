@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_model_line_of_data_and_label_changes_the_version_with_the_make_current_flow():
-    """Change version picks an earlier version without learning again, through Make current (#1359)."""
+    """Change version picks an earlier version without learning again, through Make current."""
     fold = read_static("js", "components", "learn-fold.js")
     panel = read_static("js", "components", "learn-panel.js")
     # the same flow and dialog as Models > Versions: no second way to make a version current

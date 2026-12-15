@@ -74,7 +74,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
 
 
 def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count():
-    """Issue #646: the header went from 5 to 6 of 12 labeled although the suggestion was still pending."""
+    """The header went from 5 to 6 of 12 labeled although the suggestion was still pending."""
     screen = read_box_screen()
     recount = screen[screen.index("export function recount(s, before, after) {") :]
     recount = recount[: recount.index("\n}\n")]
@@ -83,7 +83,7 @@ def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count():
 
 
 def test_the_shapes_tab_lists_the_suggestions_with_select_hide_and_reject():
-    # issue #627: the Shapes tab listed only the boxes of the person, not the suggestions on the image
+    # the Shapes tab listed only the boxes of the person, not the suggestions on the image
     screen = read_box_screen()
     assert "s.review.list(), s.review.selected()?.id ?? null)" in screen
     assert "s.review?.setHidden(guesses, isolated)" in screen and "rejectSuggestion(s, id)" in screen
@@ -119,7 +119,7 @@ def test_boxes_have_explicit_negatives_complete_and_not_here():
 
 
 def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
-    """The More actions button of the bottom bar is off with no box or shape: its tooltip says why (#1288)."""
+    """The More actions button of the bottom bar is off with no box or shape: its tooltip says why."""
     box = read_box_screen()
     assert "moreButton.disabled = count === 0;" in box
     assert 'moreButton.title = s.say(count === 0 ? "ui.boxes.more_empty" : "ui.boxes.more");' in box
@@ -136,7 +136,7 @@ def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
 
 
 def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothing_to_undo():
-    """After Ctrl+Enter the next image has an empty history: Ctrl+Z and Undo used to do nothing (#886)."""
+    """After Ctrl+Enter the next image has an empty history: Ctrl+Z and Undo used to do nothing."""
     screen = read_box_screen()
     assert "s.markedId = s.queue.current().id;" in screen and "function undoTarget(s)" in screen
     assert 's.q("#label-undo").disabled = !image || undoTarget(s) === null;' in screen
@@ -147,7 +147,7 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
 def test_box_screen_e_key_corrects_in_review_and_toggles_errors_only_outside_it():
     """E corrects a suggestion in review; only outside review does it toggle the error layer."""
     screen = read_box_screen()
-    # in a segmentation type E is the eraser (issue #226): the error layer keeps it in the types of boxes
+    # in a segmentation type E is the eraser: the error layer keeps it in the types of boxes
     key_e = 'keyIs("box.errors", event) && !s.shaped && !event.repeat && !s.review.active()'
     assert key_e + " && !s.errorLayer.button.hidden" in screen
 
@@ -167,7 +167,7 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
 
 
 def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classification():
-    """The boxes screen fills the header slots and its empty state focuses the button (#937)."""
+    """The boxes screen fills the header slots and its empty state focuses the button."""
     boxes = read_box_screen()
     assert 's.q("#label-learn").append(s.learn.button)' in boxes
     assert 's.q("#label-auto").append(s.learn.autoBar)' in boxes
@@ -179,7 +179,7 @@ def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classific
 
 
 def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
-    """The default tool draws; the strip of an image with no box carries the one-time hint (#608)."""
+    """The default tool draws; the strip of an image with no box carries the one-time hint."""
     box = read_box_screen()
     assert (
         'const DEFAULT_TOOL = "box"' in box and 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in box
@@ -217,7 +217,7 @@ def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
 
 
 def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_keys():
-    """Issue #629: the button said "all" but takes the Likely boxes; Correct had no visible hint."""
+    """The button said "all" but takes the Likely boxes; Correct had no visible hint."""
     for language, likely in (("en", "Likely"), ("pt", "Prováveis")):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert likely in words["ui.boxreview.accept_all"]
@@ -230,7 +230,7 @@ def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_
 
 
 def test_the_bulk_accept_buttons_stay_in_the_strip_whatever_is_selected():
-    """Issue #629: they moved between the strip and the bar with the selection, so the image jumped."""
+    """They moved between the strip and the bar with the selection, so the image jumped."""
     screen = read_box_screen()
     assert "  if (s.wide.matches) {" in screen and "holder.append(s.threshold.actions);" in screen
     assert 's.wide.matches && holder.dataset.review === "yes"' not in screen
@@ -239,7 +239,7 @@ def test_the_bulk_accept_buttons_stay_in_the_strip_whatever_is_selected():
 
 
 def test_the_counters_follow_an_edit_and_say_what_they_count():
-    # issue #630: the tabs and the class counters lagged a second behind the edit
+    # the tabs and the class counters lagged a second behind the edit
     screen = read_box_screen()
     recount = screen[screen.index("export function recount(s, before, after) {") :]
     recount = recount[: recount.index("\n}\n")]
@@ -305,14 +305,14 @@ def test_a_tool_picked_on_the_rail_gives_the_focus_to_the_image_so_enter_and_esc
 
 
 def test_the_check_note_has_its_own_line_at_any_width():
-    # issue #712: the note was a hint of the strip, so it was hidden below 900 px
+    # the note was a hint of the strip, so it was hidden below 900 px
     screen = read_box_screen()
     assert "paintCheckNote(" in screen and "box-check-note" not in screen
     assert "note.dataset.kind = CHECK_NOTE" in screen
 
 
 def test_the_box_screen_repaints_every_text_when_the_language_changes():
-    # issue #821: the queue chips, "Show everything" and the dismiss button kept the old language
+    # the queue chips, "Show everything" and the dismiss button kept the old language
     screen = read_box_screen()
     assert '"cl:language", () => paintLanguage(s)' in screen
     handler = screen[screen.index("export function paintLanguage(s) {") :]

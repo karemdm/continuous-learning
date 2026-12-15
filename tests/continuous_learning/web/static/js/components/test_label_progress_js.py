@@ -22,7 +22,7 @@ def test_every_screen_says_the_progress_with_the_same_function():
 
 
 def test_the_header_progress_bar_fills_to_the_labeled_share_in_every_type():
-    """The bar beside "9 of 15 labeled (60%)" stayed empty when no class was counted (No object, #1297)."""
+    """The bar beside "9 of 15 labeled (60%)" stayed empty when no class was counted (No object)."""
     progress = read_static("js", "components", "label-progress.js")
     assert "const share = total > 0 ? Math.min(100, (100 * labeled) / total) : 0;" in progress
     assert '{ class: "progress-fill", style: `inline-size: ${share}%`' in progress

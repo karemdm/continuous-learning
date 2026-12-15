@@ -74,7 +74,7 @@ function syncOverlay() {
   scrim.hidden = !(drawer || peek);
   const phone = matches(PHONE);
   sidebar.inert = phone && !drawer;
-  // an open drawer is modal: the page and the bottom bar cannot take the focus while it is on screen (#1210)
+  // an open drawer is modal: the page and the bottom bar cannot take the focus while it is on screen
   const behind = phone && drawer;
   for (const part of [document.querySelector(".content"), document.getElementById("bottombar")]) {
     part.inert = behind;

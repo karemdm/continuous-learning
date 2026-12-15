@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 @needs_node
 def test_the_search_by_text_starts_with_the_kept_backbone_and_says_where_it_stands():
-    # issue #1331: the backbone kept for the project wins while it is offered, else the default of the server
+    # the backbone kept for the project wins while it is offered, else the default of the server
     options = '[{component: "siglip2"}, {component: "pe"}, {component: "tips"}]'
     picked = node_json(
         ("components", "text-search-state.js"),

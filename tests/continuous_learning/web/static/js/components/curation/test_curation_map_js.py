@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 
 @needs_node
 def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_when_stacked():
-    # issue #1421 (layout): from 1100 px the map is the window less its head; issue #1441:
+    # from 1100 px the map is the window less its head;
     # the room above and under is measured (a fixed 200 px left it 144 px below the fold), at least 480 px
     code = "[mapHeight(1200, {width: 1920, height: 1000}, 402), "
     code += (

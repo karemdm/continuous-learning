@@ -1,4 +1,4 @@
-"""One name per thing in the texts: images kept to measure, and current versus latest (#539, #541).
+"""One name per thing in the texts: images kept to measure, and current versus latest.
 
 The images the model is measured on are "reservadas para medir" in pt and "kept to measure" in en;
 "reference" names only their hidden labels. "Current" (atual) is the pinned version, never the latest one.

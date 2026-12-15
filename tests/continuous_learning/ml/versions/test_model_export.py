@@ -109,7 +109,7 @@ def test_refusals_before_queueing(train_kit, tmp_path):
 
 
 def test_an_anomaly_version_says_the_type_has_no_export_instead_of_asking_to_learn_again(train_kit, tmp_path):
-    """Issue #803: a bank has no head, so learning again never made it exportable."""
+    """A bank has no head, so learning again never made it exportable."""
     train_kit.images.projects.add_type(train_kit.pid, "anomaly")
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     artefact = {"kind": "bank", "files": ["bank.npz"]}
@@ -363,7 +363,7 @@ def unet_card(number=1, **params):
 
 
 def test_the_choice_of_a_fine_tuned_version_of_regions_comes_back_from_its_card():
-    """Issue #1106: the manifest of the U-Net declares an export in its worker, so its versions export."""
+    """The manifest of the U-Net declares an export in its worker, so its versions export."""
     card = unet_card()
     assert me.exports_regions(Families().get("sem-finetune-unet"))
     choice = me.region_choice(Families(), Components(), card)
@@ -383,7 +383,7 @@ RESNET = {
 def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
     train_kit, tmp_path, monkeypatch
 ):
-    """Issue #1106: the export of a U-Net version runs the ``export`` of ``sem_finetune.py`` on it."""
+    """The export of a U-Net version runs the ``export`` of ``sem_finetune.py`` on it."""
     train_kit.images.projects.add_type(train_kit.pid, "segmentation")
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     write_card(project_dir, 1, unet_card())

@@ -1,4 +1,4 @@
-"""Routes of the options of Evaluate, kept per project and type (#1328).
+"""Routes of the options of Evaluate, kept per project and type.
 
 The routes are ``GET`` and ``PUT /api/projects/{id}/types/{annotation_type}/evaluate-options``. Saving an
 option never touches a label or a stored measure: a version is measured with it the next time it is measured,

@@ -8,7 +8,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 @needs_node
 def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_selected():
-    # issue #1357: the button turned disabled and only the selection bar could clear the selection
+    # the button turned disabled and only the selection bar could clear the selection
     expression = "[[5, 5], [5, 2], [0, 0]].map(([n, k])=> allShownSelected({info: {loaded: n, selected: k}}))"
     module = ("components", "data", "data-paint.js")
     assert node_json(module, "allShownSelected", expression) == [True, False, False]

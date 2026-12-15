@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 
 @needs_node
 def test_the_gallery_steps_to_the_previous_and_next_group_and_stops_at_either_end():
-    # issue #1421 (gallery): [ and ] go to the previous and next cluster or region
+    # [ and ] go to the previous and next cluster or region
     code = "[stepGroup([0, 1, 2], 1, -1), stepGroup([0, 1, 2], 1, 1), stepGroup([0, 1, 2], 0, -1), "
     code += 'stepGroup(["r1", "r2"], "r2", 1), stepGroup([0, 1], 5, 1)]'
     module = ("components", "curation", "curation-gallery.js")
@@ -11,7 +11,7 @@ def test_the_gallery_steps_to_the_previous_and_next_group_and_stops_at_either_en
 
 
 def test_the_gallery_opens_with_the_whole_group_ticked_and_its_bar_acts_on_the_ticked_images():
-    # issue #1440: the bar said "Label 8" with no image ticked, and Space dropped the selection to one image
+    # the bar said "Label 8" with no image ticked, and Space dropped the selection to one image
     gallery = read_static("js", "components", "curation", "curation-gallery.js")
     assert "g.grid.selectAll(s.ids);" in gallery and "ids: () => g.grid.selectedIds()," in gallery
     assert "galleryIds" not in gallery

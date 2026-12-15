@@ -98,7 +98,7 @@ def test_data_shows_no_lagging_counts_while_an_import_runs():
 
 
 def test_files_with_no_possible_mask_are_not_asked_about_masks_and_the_option_speaks_plainly():
-    """Issue #1203: five photos dropped on a project with Segmentation got a long, technical mask option."""
+    """Five photos dropped on a project with Segmentation got a long, technical mask option."""
     library = read_data_page()
     assert "masks: offersMasks(s.project) && mayHoldMasks(files)," in library
     for language in ("en", "pt"):

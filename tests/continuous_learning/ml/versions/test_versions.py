@@ -218,7 +218,9 @@ def test_a_row_gives_the_warnings_of_its_version_and_the_batch_it_used(tmp_path)
     row = run_summary(run, cards)
     assert row["warned"] == warned and row["params_used"] == {"batch_size": 2}
     assert row["params"] == {"batch_size": 4}  # what was asked stays the record of the choice
-    old = run_summary(run, {2: {"params": {"batch_size": 4}, "warnings": 1}})  # a card made before #1111
+    old = run_summary(
+        run, {2: {"params": {"batch_size": 4}, "warnings": 1}}
+    )  # an older card: the number of warnings alone
     assert old["warned"] == [] and old["params_used"] == {}
     none = run_summary({**run, "state": "cancelled", "model": None}, cards)
     assert none["warned"] == [] and none["params_used"] == {}

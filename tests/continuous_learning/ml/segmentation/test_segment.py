@@ -167,7 +167,7 @@ def test_a_training_of_separate_objects_makes_a_version_with_answers_and_mask_su
         False,
     )
     assert card["classes"] == kit.class_ids and card["split"]["train"] + card["split"]["validation"] == 12
-    # issue #1528: a version learned from labels records the licence of its family, as boxes do
+    # a version learned from labels records the licence of its family, as boxes do
     assert card["licences"] == ["Apache-2.0"] and card["research_only"] is False and "source" not in card
     assert card["levels"]["rule"] and card["suggested"]["masks"] == sum(
         card["suggested"][level] for level in ("likely", "uncertain")

@@ -1,4 +1,4 @@
-"""The empty states of Data, Label, Models and Evaluate follow one pattern (#1181, docs/UX.md 5.2).
+"""The empty states of Data, Label, Models and Evaluate follow one pattern (docs/UX.md 5.2).
 
 Each has a title (h2) and a sentence, its way forward is a primary button, and none is centred or narrowed on
 its own (only the Data drop zone is centred, as the target of a drop).

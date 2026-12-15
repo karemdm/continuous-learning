@@ -4,7 +4,7 @@ from continuous_learning.core.errors import texts
 
 
 def test_cancelling_a_job_says_so_at_once_and_keeps_the_button_off_until_it_ends():
-    """The download, the comparison and the measure show "Cancelling..." right after Cancel (#1144)."""
+    """The download, the comparison and the measure show "Cancelling..." right after Cancel."""
     dialog = read_static("js", "components", "example-dialog.js")
     assert (
         "showCancelling(text, bar, dialog);" in dialog

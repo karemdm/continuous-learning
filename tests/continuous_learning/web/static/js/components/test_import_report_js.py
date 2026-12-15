@@ -11,7 +11,7 @@ def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_d
 
 
 def test_a_clean_import_report_becomes_a_toast_after_a_while():
-    """The import report kept a row above the images until it was hidden (#1358)."""
+    """The import report kept a row above the images until it was hidden."""
     script = read_static("js", "components", "import-report.js")
     assert 'if (tone === "ok" || tone === "info") {' in script  # a report that needs a look stays in the page
     assert 'if (!more.hidden || section.matches(":hover, :focus-within")) {' in script

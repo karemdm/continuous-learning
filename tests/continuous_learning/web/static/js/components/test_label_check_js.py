@@ -4,7 +4,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_check_labels_is_one_module_that_every_label_screen_uses():
-    # issue #1316 part 5: the screen of boxes, polygons and masks walks the labels with the
+    # the screen of boxes, polygons and masks walks the labels with the
     # same module
     check = read_static("js", "components", "label-check.js")
     assert "export function buildCheck(s, screen)" in check

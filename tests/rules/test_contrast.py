@@ -117,12 +117,12 @@ UI_PAIRS: list[tuple[str, str]] = (
         ("focus-inner", "canvas"),
     ]  # the white halo and focus ring on the image stage
     + [(name, f"{name}-soft") for name in (*SEMANTIC, "brand")]  # an icon or a bar beside its soft fill
-    # lines on the image stage, in both values of --canvas (the review of #202 found the theme tokens at 2.4
+    # lines on the image stage, in both values of --canvas (a design review found the theme tokens at 2.4
     # to 2.7:1 on the light value; warn: the outline of the geometry checks), and the black and white
     # sandwich of handles and chips
     + [(f"{name}-on-canvas", "canvas") for name in ("selected", "suggest", "reference", "warn")]
     + [("handle-ring", "handle-fill")]
-    # the level icons of a suggestion chip also sit on the pressed segment and the selected row (#344 1.4)
+    # the level icons of a suggestion chip also sit on the pressed segment and the selected row
     + [(name, "surface-3") for name in ("ok", "warn", "muted")]
 )
 
@@ -168,7 +168,7 @@ def test_no_row_chip_or_tile_is_filled_or_framed_in_a_class_colour():
         ".picker-handle",
         ".progress-seg",
         ".canvas.has-suggestion",
-        ".person-chip",  # a person's label is filled with the class colour (#344): solid = a person
+        ".person-chip",  # a person's label is filled with the class colour: solid = a person
         ".person-mark",
     }
     for sheet in SHEETS:

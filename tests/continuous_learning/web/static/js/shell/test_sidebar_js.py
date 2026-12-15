@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_a_button_with_visible_words_is_named_with_them(client):
-    """WCAG 2.5.3: the project switcher and the task button are named from what they show (#1180)."""
+    """WCAG 2.5.3: the project switcher and the task button are named from what they show."""
     sidebar = read_static("js", "shell", "sidebar.js")
     assert 't("ui.nav.switch_project_named", { name: state.name })' in sidebar
     assert "data-i18n-aria-label" not in client.get("/").text.split('id="project-switcher"')[1].split(">")[0]
@@ -18,7 +18,7 @@ def test_a_button_with_visible_words_is_named_with_them(client):
 
 
 def test_the_open_phone_drawer_is_modal_and_ignores_motion_when_asked():
-    """The page and bottom bar are inert behind the drawer; the menu button says it is open (#1210, #1211)."""
+    """The page and bottom bar are inert behind the drawer; the menu button says it is open."""
     sidebar = read_static("js", "shell", "sidebar.js")
     assert "const behind = phone && drawer;" in sidebar and "part.inert = behind;" in sidebar
     assert '.querySelector(".content")' in sidebar and 'getElementById("bottombar")' in sidebar

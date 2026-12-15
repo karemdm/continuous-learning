@@ -28,7 +28,7 @@ def test_script_focused_headings_draw_no_ring_and_the_keyboard_ring_is_focus_vis
 
 
 def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
-    """The cards were a 40 rem column on the left of a wide screen (#864)."""
+    """The cards were a 40 rem column on the left of a wide screen."""
     css = read_static("css", "app.css")
     line = next(row for row in css.splitlines() if row.startswith(".cards-column"))
     assert "repeat(auto-fit, minmax(min(100%, 24rem), 1fr))" in line and "40rem" not in line
@@ -46,14 +46,14 @@ def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
 
 
 def test_every_dialog_button_is_44_px_high_on_phones():
-    # issue #1492: the shared dialog style kept the 40 px desktop size on phones
+    # the shared dialog style kept the 40 px desktop size on phones
     app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
     phone = app.split("@media (max-width: 767px) {", 1)[1].split("\n}", 1)[0]
     assert ".dialog .btn:not(.btn-link) { min-block-size: var(--hit-min); }" in phone
 
 
 def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_24_px():
-    # issue #1513: WCAG 2.5.8 (24 px) for a 16 px info button, 19 px crumbs and 18 px link buttons
+    # WCAG 2.5.8 (24 px) for a 16 px info button, 19 px crumbs and 18 px link buttons
     css = ("css",)
     assert "@media (pointer: coarse), (max-width: 767px) { .btn-link { min-block-size: 24px;" in read_static(
         *css, "app.css"

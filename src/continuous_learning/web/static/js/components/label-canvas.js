@@ -155,7 +155,7 @@ function placeFrame(s) {
  * Place the frame again on the next animation frame when the panel has another size by then. A new image is
  * shown while the strips around the panel are being redrawn (the review strip, the slider row): the panel is
  * measured in that passing state, and when it is back to its size before the change the resize observer never
- * fires, so the image would stay fitted to a height it does not have (#682).
+ * fires, so the image would stay fitted to a height it does not have.
  * @param {Object} s - the state of the canvas.
  */
 function settle(s) {

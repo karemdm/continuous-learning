@@ -3,7 +3,7 @@
  * Part of the Label stylesheets; the files load in the order of base.html, so the cascade is the one of the single file it was.
  */
 
-/* ---------- the polygon tool (components/shapes/polygon-editor.js, issue #225) ---------- */
+/* ---------- the polygon tool (components/shapes/polygon-editor.js) ---------- */
 /* the HUD: one line at the bottom left of the image, what the keys do now, the number of points and, while drawing,
    Remove last and Close (the ways without a keyboard or a double click) */
 .label-canvas { position: relative; }
@@ -27,7 +27,7 @@
 .poly-hud[hidden], .poly-hud [hidden] { display: none; }
 /* from 768 px the hint is not over the image: it has a zone under it that always keeps the room of three lines, so the
    image does not move when the hint comes and goes. The sentence wraps (nothing is cut) and the counter and the buttons
-   keep a place of their own at the end of the line (#851). On a phone the HUD floats over the image, as before. */
+   keep a place of their own at the end of the line. On a phone the HUD floats over the image, as before. */
 @media (min-width: 768px) {
   .label-canvas:has(> .poly-hint) { flex-direction: column; gap: var(--space-1); }
   .poly-hint { flex: none; display: flex; min-block-size: 4rem; }
@@ -45,21 +45,21 @@
   align-items: center;
   gap: var(--space-3);
   min-block-size: var(--control-sm);
-  padding: 2px var(--space-2);  /* a 32 px band: the picture keeps the room (#1358) */
+  padding: 2px var(--space-2);  /* a 32 px band: the picture keeps the room */
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: var(--text-base);
 }
 .poly-options[hidden] { display: none; }
 /* the strip keeps the height of two rows (the brush and the eraser wrap onto a second one) so a change of tool never moves
-   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves (#850). A short
-   window gives that room to the picture: the strip is as tall as its row (#1370) */
+   or rescales the image under the pointer; a phone has the strip under the image, where nothing moves. A short
+   window gives that room to the picture: the strip is as tall as its row */
 @media (min-width: 768px) and (min-height: 1000px) {
   .poly-options { align-content: flex-start; min-block-size: 5rem; }
 }
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
-/* Simplify and Convert to mask of the selected polygon (components/shapes/polygon-convert.js, issue #696): 28 px, 36 on touch */
+/* Simplify and Convert to mask of the selected polygon (components/shapes/polygon-convert.js): 28 px, 36 on touch */
 .poly-field { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); white-space: nowrap; }
 .poly-field[hidden], .poly-convert[hidden] { display: none; }
 .poly-simplify-slider { inline-size: clamp(5rem, 10vw, 8rem); }
@@ -67,7 +67,7 @@
 .poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: var(--control-sm); }
 @media (pointer: coarse), (max-width: 767px) { .poly-options .poly-modes > .segmented-btn, .poly-option { min-block-size: var(--hit-min); } }
 @media (pointer: coarse) { .poly-field, .poly-convert, .sam-keeps .segmented-btn, .sam-engines .segmented-btn { min-block-size: 36px; } }
-/* Network of click-to-segment: the licence of its weights is a small chip next to the name (issue #243) */
+/* Network of click-to-segment: the licence of its weights is a small chip next to the name */
 .sam-engines[hidden] { display: none; }
 .sam-engines .segmented-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
 .sam-engine-licence { font-size: var(--text-xs, 0.75rem); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding-inline: var(--space-1); }
@@ -83,14 +83,14 @@
 @media (max-width: 767px) {
   .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
   .poly-hud { font-size: var(--text-sm); }
-  /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card (#711) */
+  /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card */
   .poly-hud { inset-block: var(--space-2) auto; max-inline-size: calc(100% - var(--hit-min) - var(--space-4)); }
   .poly-hud-text { display: none; }  /* a phone has no keys: the counter and the two buttons stay */
   .poly-hud.is-message .poly-hud-text { display: inline; }  /* a message (the brush on a phone, a refusal) still shows */
   .poly-hud:has(> .poly-hud-count[hidden]) { display: none; }  /* nothing to count: no empty pill */
 }
 
-/* ---------- click-to-segment in the option strip (components/shapes/mask-sam.js, issue #227) ---------- */
+/* ---------- click-to-segment in the option strip (components/shapes/mask-sam.js) ---------- */
 .sam-options { display: contents; }
 .sam-region { margin-inline-start: auto; min-block-size: var(--control-sm); }
 @media (pointer: coarse) { .sam-region { min-block-size: 36px; } }
@@ -103,7 +103,7 @@
 .sam-strip.is-error { color: var(--text); font-weight: var(--weight-strong); }
 @media (pointer: fine) and (min-width: 768px) { .sam-sign { display: none; } }
 
-/* ---------- the brush and the eraser in the option strip (components/shapes/mask-brush.js, issue #226) ---------- */
+/* ---------- the brush and the eraser in the option strip (components/shapes/mask-brush.js) ---------- */
 .poly-group { display: contents; }
 .poly-group[hidden] { display: none; }
 .brush-options { display: contents; }

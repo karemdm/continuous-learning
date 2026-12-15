@@ -1,5 +1,5 @@
 /**
- * "Accept the likely" of the Label screen of boxes (design of issue #212): the dialog that accepts every Likely
+ * "Accept the likely" of the Label screen of boxes: the dialog that accepts every Likely
  * suggested box of the scope as it is, after a person checked a sample.
  *
  * The dialog counts the boxes and images, opens a seeded sample of 30 boxes (class by class, cropped from the image)

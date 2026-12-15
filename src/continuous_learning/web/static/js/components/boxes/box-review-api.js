@@ -13,7 +13,7 @@ import { describe, paintHover, render } from "./box-review-view.js";
 
 /**
  * Tell whether a suggestion that waits for an answer is drawn under a point (the Box tool asks before a click begins
- * a box, issue #646).
+ * a box).
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {{x: number, y: number}} point - the point, relative to the image.
  * @returns {boolean} true when one is.
@@ -23,7 +23,7 @@ function hasAt(s, point) {
 }
 
 /**
- * Select the suggestion a click at a point takes (the Box tool, issue #646): the smallest one there, and a repeated
+ * Select the suggestion a click at a point takes (the Box tool): the smallest one there, and a repeated
  * click goes on to the next one under the pointer, as with the Select tool.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {{x: number, y: number}} point - the point, relative to the image.

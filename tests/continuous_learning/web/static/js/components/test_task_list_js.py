@@ -19,7 +19,7 @@ def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_co
 
 
 def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name():
-    # issue #1512: the bars had only a value text, so a screen reader said "24 of 24" with no subject
+    # the bars had only a value text, so a screen reader said "24 of 24" with no subject
     base = ("js", "components")
     assert '"aria-label": name === null' in read_static(*base, "task-list.js")
     assert '"aria-label": `${t("ui.goal.title")}: ${name}`' in read_static(*base, "goal-card.js")

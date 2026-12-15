@@ -97,7 +97,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
         "#/p/p0001/overview",
         "#/p/p0001/data",
     ]
-    assert result["unknown"] == ["#/projects", "#/projects", "#/projects", "#/settings", "#/projects"]  # #876
+    assert result["unknown"] == ["#/projects", "#/projects", "#/projects", "#/settings", "#/projects"]
 
 
 @needs_node

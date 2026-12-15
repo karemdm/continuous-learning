@@ -1,6 +1,6 @@
 """Every version of a type has exactly one run, and a finished run points to a version that exists or existed.
 
-Runs is the history of every learning (#430): a version made before runs were kept gets a run rebuilt from its
+Runs is the history of every learning: a version made before runs were kept gets a run rebuilt from its
 card, a training log written before ``seq`` existed gets its number, and nothing is invented for a learning
 that left no trace.
 """

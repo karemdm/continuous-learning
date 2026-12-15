@@ -223,7 +223,7 @@ export function travel(s, back) {
 /**
  * Move the counters at once when a change makes an image labeled or unlabeled or adds or removes the last box of a
  * class: the header, the tabs (To label and Labeled) and the classes. An image whose suggested boxes still wait for
- * an answer stays in review, so a box drawn there never makes it labeled (issue #646, the rule of the server). The
+ * an answer stays in review, so a box drawn there never makes it labeled (the rule of the server). The
  * summary read after the save confirms them, so the numbers never trail the last action.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object} before - the state of the image before the change.

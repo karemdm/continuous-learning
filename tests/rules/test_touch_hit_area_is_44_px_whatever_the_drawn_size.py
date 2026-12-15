@@ -1,4 +1,4 @@
-"""On touch every button, link button and plain link of the page has a 44 px hit area (#1209, docs/UX.md 5.1).
+"""On touch every button, link button and plain link of the page has a 44 px hit area (docs/UX.md 5.1).
 
 The hit area is an invisible ::after centred on the control and at least --hit-min tall and wide, so it no
 longer depends on the control being drawn at --control-sm/md/lg (a 16 px link button got 24 px, a 36 px button

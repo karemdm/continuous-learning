@@ -141,7 +141,7 @@ def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, picture
 
 
 def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stack, pid, pictures):
-    """Issue #1162: Cell has two parts in the mask file: two objects are stored, as the preview says."""
+    """Cell has two parts in the mask file: two objects are stored, as the preview says."""
     preview = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), [], SEGMENTATION)
     assert [(group.name, group.shapes, group.images) for group in preview.groups] == [
         ("Cell", 2, 1),
@@ -151,7 +151,7 @@ def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stac
 
 
 def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what_teaches(tmp_path):
-    """Issues #1162 and #1166: the preview gives the images of each set of names, which the draw uses."""
+    """The preview gives the images of each set of names, which the draw uses."""
     square = ((0.1, 0.1), (0.4, 0.1), (0.4, 0.4))
 
     def image(name, *classes):
@@ -213,7 +213,7 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
 
 
 def test_a_polygon_that_crosses_itself_is_kept(tmp_path):
-    """Issue #1163: a bow tie has no signed area, but it fills two triangles: it is not refused as empty."""
+    """A bow tie has no signed area, but it fills two triangles: it is not refused as empty."""
     bow_tie = RawShape("x", RINGS, (((0.1, 0.1), (0.6, 0.1), (0.1, 0.9), (0.6, 0.9)),))
     made = build_objects([("c", bow_tie)], SEGMENTATION, WIDTH, HEIGHT)
     assert made.refused == [] and [item.kind for item in made.shapes] == [POLYGON]
@@ -269,7 +269,7 @@ def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_ima
 
 
 def test_the_preview_counts_only_the_regions_the_import_keeps(tmp_path):
-    """Issue #1519: a polygon outside, a run-length of the wrong size and a crowd region are not counted."""
+    """A polygon outside, a run-length of the wrong size and a crowd region are not counted."""
     square = ((0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.1, 0.5))
     bad = [
         RawShape("Cell", RINGS, (((2.0, 2.0), (3.0, 2.0), (3.0, 3.0)),)),

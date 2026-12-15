@@ -32,7 +32,7 @@ import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 export function suggestedLevels(suggested) {
   const counts = levelCounts(suggested);
   const values = { likely: formatNumber(counts.likely), uncertain: formatNumber(counts.uncertain), rest: formatNumber(counts.dontKnow) };
-  // a type of the whole image always names Don't know, as the review chips of Label do, so the counts add up (#1540)
+  // a type of the whole image always names Don't know, as the review chips of Label do, so the counts add up
   const wholeImage = suggested.boxes === undefined && suggested.masks === undefined;
   return t(counts.dontKnow > 0 || wholeImage ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
 }

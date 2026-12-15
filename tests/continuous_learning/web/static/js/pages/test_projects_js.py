@@ -15,7 +15,7 @@ def test_the_projects_list_is_a_table_with_search_sort_and_a_remembered_view(cli
 
 
 def test_a_new_project_opens_after_it_is_created():
-    # issue #1155: the dialog closed on the list, so the person had to find and open the new project
+    # the dialog closed on the list, so the person had to find and open the new project
     script = read_static("js", "pages", "projects.js")
     create = script[script.index("const create = () =>") : script.index('root.querySelector("#new-project")')]
     assert "openProject(project.id);" in create and "refresh(project.id)" not in create

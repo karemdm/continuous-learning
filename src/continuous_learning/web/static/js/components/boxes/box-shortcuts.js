@@ -190,7 +190,7 @@ export function enter(s) {
 
 /**
  * The keys that act on the polygon being drawn or on the picked vertex; they come first, so Enter closes the
- * polygon and Backspace removes its last vertex before their other meanings (issue #225).
+ * polygon and Backspace removes its last vertex before their other meanings.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
  */
@@ -203,7 +203,7 @@ export function drawingKeys(s) {
 }
 
 /**
- * The keys of click-to-segment (issue #227); they come first, so Enter accepts, Backspace removes the last prompt
+ * The keys of click-to-segment; they come first, so Enter accepts, Backspace removes the last prompt
  * and `,` and `.` walk the candidates while it is the tool.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
@@ -219,7 +219,7 @@ export function segmentKeys(s) {
 }
 
 /**
- * The keys of the brush and the eraser (issue #226); they come first, so `[` and `]` size the brush and Enter and
+ * The keys of the brush and the eraser; they come first, so `[` and `]` size the brush and Enter and
  * the arrows drive the keyboard pen while one of them is the tool.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
@@ -238,7 +238,7 @@ export function brushKeys(s) {
 }
 
 /**
- * The keys of the brush on a suggested mask or region while it is corrected (issue #808): R brush, Shift + E eraser,
+ * The keys of the brush on a suggested mask or region while it is corrected: R brush, Shift + E eraser,
  * `[` and `]` the size and Ctrl+Z one stroke back. They only answer while Correct is on, so the keys of the mask tools
  * keep their meaning the rest of the time.
  * @param {Object} s - the state of the screen (`createState`).
@@ -254,7 +254,7 @@ export function fixKeys(s) {
 }
 
 /**
- * The keys of the polygon tool (issue #225): P picks the tool, M switches between adding and cutting a hole, and
+ * The keys of the polygon tool: P picks the tool, M switches between adding and cutting a hole, and
  * `,` and `.` walk the vertices of the selected polygon (then the arrows move the vertex and Delete removes it).
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.

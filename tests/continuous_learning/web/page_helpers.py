@@ -296,7 +296,7 @@ GEOMETRY = ("components", "curation", "map-geometry.js")
 DOCS = Path(__file__).resolve().parents[3] / "docs"
 
 
-# issue #1325, part 1: copy the boxes of the previous labeled image
+# copy the boxes of the previous labeled image
 COPY_KEYS = (
     "ui.boxes.copy.label",
     "ui.boxes.copy.hint.one",
@@ -353,7 +353,7 @@ def node_run(module: tuple[str, ...], script: str) -> object:
     return json.loads(done.stdout)
 
 
-# issue #1325, part 2: polygons and masks, and copying only some of the objects
+# polygons and masks, and copying only some of the objects
 SHAPE_COPY_KEYS = (
     "ui.shapes.copy.hint.one",
     "ui.shapes.copy.hint.other",

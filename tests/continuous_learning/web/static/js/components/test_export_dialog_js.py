@@ -12,7 +12,7 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
 
 
 def test_the_export_dialog_opens_at_once_and_speaks_plainly():
-    """Issue #1202: the counts arrive after the dialog opened; no ImageFolder, no unrelated example path."""
+    """The counts arrive after the dialog opened; no ImageFolder, no unrelated example path."""
     dialog = read_static("js", "components", "export-dialog.js")
     assert (
         "export function openExportDialog(" in dialog

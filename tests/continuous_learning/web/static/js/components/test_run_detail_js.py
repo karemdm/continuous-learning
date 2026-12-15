@@ -33,14 +33,14 @@ def test_a_run_log_names_a_deleted_version_instead_of_linking_it():
 
 
 def test_a_detection_run_card_never_draws_the_epoch_and_loss_tiles():
-    """A run of the type detection has the card of steps even before its first step (#620)."""
+    """A run of the type detection has the card of steps even before its first step."""
     assert 'run.type === "detection" || typeof run.step === "string"' in read_static(
         "js", "components", "run-detail.js"
     )
 
 
 def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_not_the_measure():
-    """Issue #1198: one word for the examples set aside while it trains, never "validation"."""
+    """One word for the examples set aside while it trains, never "validation"."""
     detail = read_static("js", "components", "run-detail.js")
     assert "...splitNote(run.split)" in detail and "ui.models.run.split_why" in detail
     assert 'family?.approach === "finetune" ? splitNote(run.split)' in read_static(
@@ -72,7 +72,7 @@ def test_a_segmentation_run_says_what_it_learned_and_measured_by_its_output():
 
 
 def test_a_version_and_a_run_show_the_warnings_kept_and_the_batch_used():
-    """The cards say the warnings of a version in words, and the parameters the batch used (#1111)."""
+    """The cards say the warnings of a version in words, and the parameters the batch used."""
     detail = read_static("js", "components", "run-detail.js")
     assert "const used = run.params_used ?? {};" in detail and '"ui.models.param.used"' in detail
     assert detail.count("...warningNotes(run.warned)") == 2  # the run cards of Train

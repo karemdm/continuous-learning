@@ -4,7 +4,7 @@ from continuous_learning.core.errors import texts
 
 
 def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_para_ensinar():
-    # issue #1421 (action bar): one primary, two menus, one destructive; Save as region leaves Regions
+    # one primary, two menus, one destructive; Save as region leaves Regions
     bar = read_static("js", "components", "curation", "curation-actions.js")
     order = [
         "clear,",
@@ -35,7 +35,7 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_par
 
 
 def test_the_phone_bar_keeps_label_view_and_more_actions_and_moves_the_rest_to_its_menu():
-    # issue #1421 (layout): on a phone the bar is [×] Label N · View · ⋯, and ⋯ holds Role, More and Exclude
+    # on a phone the bar is [×] Label N · View · ⋯, and ⋯ holds Role, More and Exclude
     actions = read_static("js", "components", "curation", "curation-actions.js")
     sheet = 'sheetMenu(t("ui.curation.bar.more_actions"), (panel, close) => fillSheet(s, hooks, panel, close)'
     assert sheet in actions

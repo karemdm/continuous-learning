@@ -46,7 +46,7 @@ export function showLabel(root, restart, scope = null) {
       if (signal.aborted) {
         return undefined;
       }
-      // boxes, and the polygons and masks of segmentation (issue #225), share the workspace of shapes
+      // boxes, and the polygons and masks of segmentation, share the workspace of shapes
       const drawn = BOX_TYPES.has(project.type) || SHAPE_TYPES.has(project.type);
       return drawn ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);
     },

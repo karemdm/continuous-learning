@@ -55,7 +55,7 @@ import { paintStrip } from "./box-strip.js";
 
 const TAB_KEY = "label_box_tab";
 const QUEUE_OPEN_FROM = "(min-width: 1600px)";
-/** The save of a segmentation type starts this long after the last change (a brush stroke, issue #226). */
+/** The save of a segmentation type starts this long after the last change (a brush stroke). */
 const MASK_SAVE_DELAY_MS = 800;
 
 /**
@@ -147,7 +147,7 @@ export function buildEditor(s) {
     currentClass: () => s.byId.get(s.currentId) ?? null,
     classOf: (id) => s.byId.get(id),
     digitOf: (id) => digitOf(s, id),
-    suggestionAt: (point) => s.review.hasAt(point),  // with the Box tool a click on a suggestion selects it (issue #646)
+    suggestionAt: (point) => s.review.hasAt(point),  // with the Box tool a click on a suggestion selects it
     pickSuggestion: (point) => s.review.pickAt(point),
   });
   s.editor.setFill(s.fill);

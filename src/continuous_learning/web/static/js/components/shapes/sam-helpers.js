@@ -100,7 +100,7 @@ export function idsFrom(first, count) {
 
 /**
  * Turn the polygons the server traced from a candidate into the polygons of the person: simplified with the default
- * tolerance, each one holding its full outline and the tolerance (`outline`, `tolerance`) so Simplify can start again from it (issue #696).
+ * tolerance, each one holding its full outline and the tolerance (`outline`, `tolerance`) so Simplify can start again from it.
  * @param {Array<{points: number[][], holes: number[][][]}>} traced - the polygons of the answer, relative.
  * @param {{width: number, height: number}} size - the image in pixels.
  * @param {string} classId - the class they take.

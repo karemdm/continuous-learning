@@ -1,4 +1,4 @@
-"""No error text shows a path of the file system or the raw text of a failure; the log has them (#599)."""
+"""No error text shows a path of the file system or the raw text of a failure; the log has them."""
 
 import json
 from pathlib import Path

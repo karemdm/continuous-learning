@@ -1,5 +1,5 @@
 /**
- * The words of the Label screen of boxes when it labels polygons and masks (issue #225): the screen and the Shapes
+ * The words of the Label screen of boxes when it labels polygons and masks: the screen and the Shapes
  * list read their texts through `wordsFor`, which gives the `ui.shapes.*` text of a `ui.boxes.*` key (and the
  * `ui.shapes.draw.*` text of a `ui.draw.*` key of the phone's draw mode) in a segmentation type ("Delete shape"
  * instead of "Delete box") and the box text everywhere else.

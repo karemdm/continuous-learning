@@ -268,7 +268,7 @@ def test_the_real_unet_fits_exports_and_predicts_with_random_weights(tmp_path):
 
 @pytest.mark.ml
 def test_the_onnx_file_of_a_random_unet_answers_as_torch(tmp_path):
-    """Issue #1106: the file the app now exports gives the probabilities of the network, background first."""
+    """The file the app now exports gives the probabilities of the network, background first."""
     pytest.importorskip("torch")
     pytest.importorskip("segmentation_models_pytorch")
     pytest.importorskip("onnx")

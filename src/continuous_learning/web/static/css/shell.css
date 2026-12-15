@@ -161,7 +161,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .topbar-actions { display: flex; align-items: center; gap: var(--space-1); }
 .topbar-lang > button { min-block-size: var(--control-sm); padding-inline: 10px; }
 .topbar-lang > button[aria-pressed="true"]::before { content: none; }
-@media (min-width: 768px) { .menu-narrow { display: none; } }  /* theme and language are direct controls in the bar; narrow screens keep them in the menu (#1299) */
+@media (min-width: 768px) { .menu-narrow { display: none; } }  /* theme and language are direct controls in the bar; narrow screens keep them in the menu */
 .topbar-type .type-switcher { margin: 0; flex-wrap: nowrap; }
 
 /* the activity button: a quiet icon; with work in the queue it turns and shows how many */
@@ -216,11 +216,11 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   }
   [dir="rtl"] .sidebar { transform: translateX(102%); }
   .shell[data-drawer="open"] .sidebar { transform: none; visibility: visible; }
-  @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }  /* the drawer appears without sliding (#1211) */
+  @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }  /* the drawer appears without sliding */
   .nav-toggle { display: none; }
   .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   .topbar-menu { display: inline-flex; }
-  .topbar-lang, .topbar-theme { display: none; }  /* narrow: theme and language stay in the menu (#1299) */
+  .topbar-lang, .topbar-theme { display: none; }  /* narrow: theme and language stay in the menu */
   /* the annotation type switcher is a full-width second row of the top bar, 44 px high */
   .topbar { flex-wrap: wrap; block-size: auto; min-block-size: 48px; row-gap: 0; }
   .breadcrumb { min-block-size: 47px; display: flex; align-items: center; }
@@ -228,7 +228,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .topbar-type { order: 10; flex: 1 0 100%; }
   .topbar-type:empty { display: none; }
   .topbar-type .type-switcher { flex-wrap: wrap; gap: 0; padding-block-end: var(--space-2); }
-  .topbar-type .type-switcher > button { flex: 1 1 auto; min-block-size: 44px; padding-inline: var(--space-1); justify-content: center; border-radius: 0; line-height: 1.15; font-size: var(--text-sm); }  /* four long names share the row, sized by their text; at 320 px the row wraps instead of widening the page (#1196) */
+  .topbar-type .type-switcher > button { flex: 1 1 auto; min-block-size: 44px; padding-inline: var(--space-1); justify-content: center; border-radius: 0; line-height: 1.15; font-size: var(--text-sm); }  /* four long names share the row, sized by their text; at 320 px the row wraps instead of widening the page */
   .topbar-type .type-switcher > button + button { margin-inline-start: -1px; }
   .topbar-type .type-switcher > button:first-child { border-start-start-radius: var(--radius-sm); border-end-start-radius: var(--radius-sm); }
   .topbar-type .type-switcher > button:last-child { border-start-end-radius: var(--radius-sm); border-end-end-radius: var(--radius-sm); }

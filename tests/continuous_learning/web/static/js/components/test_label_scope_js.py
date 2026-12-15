@@ -10,7 +10,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the_project():
-    """The error keeps the project and hides the keyboard shortcuts button (#876)."""
+    """The error keeps the project and hides the keyboard shortcuts button."""
     scope = read_static("js", "components", "label-scope.js")
     assert "export function showLabelError(root, message, projectId, scoped)" in scope
     assert 'link.href = projectHref(projectId, "label");' in scope
@@ -70,7 +70,7 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
 
 
 def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
-    """Issue #1123: the numbers of the scope and the review buckets come from one `labels/summary`."""
+    """The numbers of the scope and the review buckets come from one `labels/summary`."""
     scope = read_static("js", "components", "label-scope.js")
     opening = scope.split("export async function readOpening(base, project, scope, classIds, includeHeld)")[1]
     opening = opening.split("\n}\n")[0]

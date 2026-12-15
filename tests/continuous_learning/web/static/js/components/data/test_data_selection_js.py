@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_removing_images_from_the_project_refreshes_the_chips_and_says_what_each_choice_does():
-    # issue #1167: the chips (To label, To review, Labeled) kept the old count after "Remove from project"
+    # the chips (To label, To review, Labeled) kept the old count after "Remove from project"
     selection = read_static("js", "components", "data", "data-selection.js")
     removing = selection[
         selection.index("async function removeImages") : selection.index("function confirmRemove")

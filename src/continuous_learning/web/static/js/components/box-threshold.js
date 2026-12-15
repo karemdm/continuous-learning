@@ -1,5 +1,5 @@
 /**
- * The bar of the review of suggested boxes (docs/UX.md 4.1, design of issue #212): the slider that decides which
+ * The bar of the review of suggested boxes (docs/UX.md 4.1): the slider that decides which
  * suggestions are shown, the live count and "Accept Likely in this image".
  *
  * The slider goes from "Few and sure" (only the boxes with the highest scores) to "Many and risky" (every

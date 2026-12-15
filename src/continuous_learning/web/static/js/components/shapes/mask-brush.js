@@ -1,6 +1,5 @@
 /**
- * The brush (`R`) and the eraser (`E`) of the segmentation types (issue #226, docs/UX.md 4.1, design of issue #203
- * sections 3, 7, 11 and 12). The polygon editor (`polygon-editor.js`, in this folder) makes it and hands it the shapes, the selection
+ * The brush (`R`) and the eraser (`E`) of the segmentation types (docs/UX.md 4.1). The polygon editor (`polygon-editor.js`, in this folder) makes it and hands it the shapes, the selection
  * and the mask layer; every finished stroke goes back through the editor's `commit`, so undo, the Shapes list and the
  * saves work as for polygons (one undo step per stroke).
  *

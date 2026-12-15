@@ -164,7 +164,7 @@ class LabelQueries(BoxLabels):
     def recent_label_times(
         self, project_id: str, since_ns: int, *, annotation_type: str = CLASSIFICATION
     ) -> list[str]:
-        """Give the times a person last labeled the images whose label file changed since a moment (#1327).
+        """Give the times a person last labeled the images whose label file changed since a moment.
 
         The stamp of a file (its modification time, kept in the index) tells which files can hold a recent
         time, so only those are read; the time itself is the ``updated.at`` stored in the label.

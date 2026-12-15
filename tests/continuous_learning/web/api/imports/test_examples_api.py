@@ -88,7 +88,7 @@ def test_a_checksum_failure_ends_the_job_with_an_error_and_keeps_nothing(client,
 
 
 def test_a_client_that_probes_gets_the_consent_question_as_a_200_not_a_409(client, kit):
-    """A browser logs every 4xx as a console error; the question is not a failure (#1142)."""
+    """A browser logs every 4xx as a console error; the question is not a failure."""
     answer = client.post(
         "/api/examples/tiles/download", json={"consent": False}, headers={"X-Consent-Probe": "1"}
     )

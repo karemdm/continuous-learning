@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 @needs_node
 def test_the_label_queue_filters_by_tags_and_a_tag_change_reaches_its_images():
-    # issue #1315: the Label queue filters by tags with the state and the class, and the Info tab edits them
+    # the Label queue filters by tags with the state and the class, and the Info tab edits them
     expression = """await (async () => {
         const images = [{id: "a", tags: ["night"]}, {id: "b"}];
         const scopes = [];
@@ -17,7 +17,7 @@ def test_the_label_queue_filters_by_tags_and_a_tag_change_reaches_its_images():
         onTagChange(s, {kind: "add", ids: ["b"], name: "lote 1"});
         return [scopes, s.tags, shown, images.map((image) => image.tags ?? []), counted];
     })()"""
-    # issue #1406: a chosen tag that is renamed stays chosen under its new name; the queue only takes the new
+    # a chosen tag that is renamed stays chosen under its new name; the queue only takes the new
     # parameters (quiet), so it stays in place
     assert node_json(("components", "label-tags.js"), "filterByTags, onTagChange", expression) == [
         [

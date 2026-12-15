@@ -91,7 +91,7 @@ export function acceptAll(s) {
 }
 
 /**
- * Use the suggested region of the image from click-to-segment: accept it as a label and move to the brush (issue #709).
+ * Use the suggested region of the image from click-to-segment: accept it as a label and move to the brush.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function useRegionSuggestion(s) {

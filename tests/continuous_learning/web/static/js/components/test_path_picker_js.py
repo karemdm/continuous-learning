@@ -7,7 +7,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_every_path_field_of_the_import_dialogs_has_the_browse_picker():
-    # issue #1286: a Browse button beside each path, an in-app picker served by /api/browse
+    # a Browse button beside each path, an in-app picker served by /api/browse
     picker = read_static("js", "components", "path-picker.js")
     assert "/api/browse?" in picker and "ui.browse.button" in picker
     assert 'dispatchEvent(new Event("input"' in picker

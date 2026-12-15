@@ -68,7 +68,7 @@ def test_classes_with_too_few_examples_are_left_out_and_two_classes_are_needed(t
     card = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]
     assert done.state == "done" and len(card["classes"]) == 2
     assert card["support"]["left_out"] == {train_kit.class_ids[2]: 3}
-    # issue #1550: a fine-tuned classification version records its licences like every other type
+    # a fine-tuned classification version records its licences like every other type
     assert card["licences"] and card["research_only"] is False
 
 
@@ -174,7 +174,7 @@ def test_a_batch_halved_to_fit_is_kept_on_the_card_and_the_run_gives_the_batch_u
 
 
 def test_the_card_counts_only_the_suggestions_label_shows(train_kit):
-    # issue #1540: the card counted the images kept to measure too, whose suggestions Label hides
+    # the card counted the images kept to measure too, whose suggestions Label hides
     train_kit.populate(per_class=12, teach=6, references=3)
     assert train_kit.scheduler.wait(train(train_kit).id, WAIT).state == "done"
     suggested = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]["suggested"]

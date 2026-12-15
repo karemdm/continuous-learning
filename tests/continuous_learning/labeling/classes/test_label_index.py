@@ -73,7 +73,7 @@ def test_a_bad_cache_means_no_cache(tmp_path, content):
 
 @pytest.mark.parametrize("content", [None, '{"format_version": 9, "rows": {}}', "not json"])
 def test_a_missing_or_stale_cache_logs_nothing(tmp_path, caplog, content):
-    """Issue #805: a cache that is missing or stale is disposable; the log must not read as corruption."""
+    """A cache that is missing or stale is disposable; the log must not read as corruption."""
     cache = tmp_path / "cache.json"
     if content is not None:
         cache.write_text(content, encoding="utf-8")
@@ -200,7 +200,7 @@ def test_a_row_with_boxes_complete_or_absent_has_three_more_cells():
 
 
 def test_a_reference_of_objects_keeps_its_classes_in_the_last_cell():
-    """Issue #1123: the summary counts the classes of a reference of objects without reading the file."""
+    """The summary counts the classes of a reference of objects without reading the file."""
     entry = LabelEntry(A, 0, None, None, reference=BOX_REFERENCE, reference_classes=("c002", "c004"))
     text = encode_row(entry, (1, 2))
     assert text == "1|2|0||||0|boxes||||||||c002;c004" and decode_row(A, text) == (entry, (1, 2))

@@ -64,7 +64,7 @@ export function startSegment(saved, counts) {
  */
 export function createState({ root, project, signal, scope, restart }) {
   const classes = project.classes;
-  const shaped = SHAPE_TYPES.has(project.type);  // polygons and masks (issue #225): the polygon editor, the same screen
+  const shaped = SHAPE_TYPES.has(project.type);  // polygons and masks: the polygon editor, the same screen
   const firstTool = shaped ? "polygon" : DEFAULT_TOOL;
   return {
     root,

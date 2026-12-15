@@ -1,4 +1,4 @@
-"""On a phone the breadcrumb list may shrink below the project name, so it ends with an ellipsis (#1177)."""
+"""On a phone the breadcrumb list may shrink below the project name, so it ends with an ellipsis."""
 
 import re
 from pathlib import Path

@@ -13,7 +13,7 @@ def test_every_file_the_page_loads_is_served(client):
 
 
 def test_every_control_of_a_grid_toolbar_row_shares_one_height_token():
-    """Segments, chips, selects and buttons of one toolbar row had four heights (#1287)."""
+    """Segments, chips, selects and buttons of one toolbar row had four heights."""
     tokens = read_static("css", "tokens.css")
     assert "--control-row: var(--control-md);" in tokens
     assert tokens.count("--control-row: var(--hit-min);") == 2  # touch and under 768 px

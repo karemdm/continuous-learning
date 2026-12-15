@@ -83,7 +83,7 @@ def test_a_run_that_started_on_its_own_names_the_setting_and_has_no_auto_chip():
 
 
 def test_the_name_of_a_run_opens_its_card():
-    """Clicking a run name selects it and brings its card into view with the focus on its title (#1296)."""
+    """Clicking a run name selects it and brings its card into view with the focus on its title."""
     runs = read_static("js", "components", "run-list.js")
     assert "text: runName(run), onclick: () => showCard(s, run.job) });" in runs
     show = runs.split("function showCard(s, job) {")[1].split("\n}")[0]

@@ -4,7 +4,7 @@ from continuous_learning.core.errors import texts
 
 
 def test_the_search_by_text_is_a_filter_of_images_and_a_selection_of_curation(client):
-    # issue #1331: one box in the Images toolbar and one in the head of Curation; no grid or bar of its own
+    # one box in the Images toolbar and one in the head of Curation; no grid or bar of its own
     page = client.get("/").text
     assert '<div id="data-text-search"></div>' in page and '<div id="data-text-status"></div>' in page
     build = read_static("js", "components", "data", "data-build.js")

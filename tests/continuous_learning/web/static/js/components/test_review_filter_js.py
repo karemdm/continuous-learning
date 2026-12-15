@@ -42,7 +42,7 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
 
 
 def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
-    """Without a model the segment is aria-disabled, with a visible reason and a link to Learn (#381)."""
+    """Without a model the segment is aria-disabled, with a visible reason and a link to Learn."""
     review = read_static("js", "components", "review-filter.js")
     assert (
         '"aria-disabled": disabled ? "true" : null' in review and "learnNote.hidden = canReview(s)" in review
@@ -52,7 +52,7 @@ def test_the_segment_that_is_off_stays_focusable_and_says_why_in_view():
 
 
 def test_suggestions_without_a_version_turn_the_review_segment_on_and_hide_the_learn_hint():
-    """Suggestions of a deleted version still count as suggestions to review (#1282)."""
+    """Suggestions of a deleted version still count as suggestions to review."""
     review = read_static("js", "components", "review-filter.js")
     helper = review.split("function canReview(s)")[1].split("}")[0]
     assert '"to_review"' in helper and '"held_back"' in helper and "s.hasModel" in helper
@@ -61,7 +61,7 @@ def test_suggestions_without_a_version_turn_the_review_segment_on_and_hide_the_l
 
 
 def test_show_everything_and_the_segment_pressed_again_show_every_image():
-    # issue #1364: pressed while on, Show everything went back to the segment instead of showing every image
+    # pressed while on, Show everything went back to the segment instead of showing every image
     source = read_static("js", "components", "review-filter.js")
     assert "onclick: () => s.onEverything() })" in source and "beforeEverything" not in source
     assert "onclick: () => pickSegment(s, segment, chosen, disabled)," in source
@@ -81,7 +81,7 @@ def test_show_everything_and_the_segment_pressed_again_show_every_image():
 
 
 def test_the_labeled_tab_of_an_image_type_does_not_speak_of_boxes():
-    # issue #1172: classification and anomaly have no boxes, so the tooltip of Labeled has its own words
+    # classification and anomaly have no boxes, so the tooltip of Labeled has its own words
     filter_source = read_static("js", "components", "review-filter.js")
     assert (
         's.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image"' in filter_source

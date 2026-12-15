@@ -12,7 +12,7 @@
 @media (min-width: 768px) {
   .data-actions [data-export-menu] .menu-list { inset-inline: 0 auto; }
 }
-/* the header is one line (#1358): the counts beside the title, and why "Learn" is disabled one 12/16 line beside the
+/* the header is one line: the counts beside the title, and why "Learn" is disabled one 12/16 line beside the
    button that ends in an ellipsis (whole in its tooltip); a phone keeps it whole under the row of buttons */
 .data-head { margin-block-end: var(--space-3); }
 .data-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-inline-size: 0; }
@@ -230,7 +230,7 @@
 .data-row-end { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 .data-row-filters { column-gap: var(--space-3); }
 .filters-toggle { display: none; }
-/* from 1100 px (no Filters button) Select all shown and the count end the row of the filters (#1358) */
+/* from 1100 px (no Filters button) Select all shown and the count end the row of the filters */
 @media (min-width: 1100px) {
   .library-controls { display: contents; }
   .library-controls > .data-row-top { flex: 1 1 100%; }

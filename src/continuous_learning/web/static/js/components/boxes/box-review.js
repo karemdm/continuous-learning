@@ -1,5 +1,5 @@
 /**
- * Review of the boxes a model suggested on the Label screen of a box type (docs/UX.md 4.1, design of issue #212).
+ * Review of the boxes a model suggested on the Label screen of a box type (docs/UX.md 4.1).
  *
  * A suggested box is a guess, never a label: it is drawn in the `suggestions` layer as a dashed outline (long dash
  * Likely, short dash Uncertain) with a neutral tag that names the class and the level in words, so it cannot be taken
@@ -10,7 +10,7 @@
  * `label_conflict`) reads the image again. One toast per answer offers Undo, and Ctrl+Z takes the last answer of the
  * image back with the route of the server.
  *
- * Overlapping boxes (issue #627): the smallest box under the pointer takes a press, the selected one keeps it while
+ * Overlapping boxes: the smallest box under the pointer takes a press, the selected one keeps it while
  * it is under the pointer (to drag it), and a click that does not move goes on to the next box under the pointer
  * (`box-pick.js`); the boxes are drawn largest first, so a box inside another lies on top. A box the person moved
  * keeps its place when another one is selected: it waits, marked as edited, until it is accepted (as `corrected`)

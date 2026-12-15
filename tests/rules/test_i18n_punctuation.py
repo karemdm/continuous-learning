@@ -1,4 +1,4 @@
-"""One quotation mark and one ellipsis in every text, in both languages (#1182).
+"""One quotation mark and one ellipsis in every text, in both languages.
 
 A quoted name or button label is written between curly marks, “like this”; an ellipsis is one character.
 """

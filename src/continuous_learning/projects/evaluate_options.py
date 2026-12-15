@@ -1,4 +1,4 @@
-"""The choices of the Evaluate screen, kept per project and annotation type (#1328).
+"""The choices of the Evaluate screen, kept per project and annotation type.
 
 A choice of the person; today one: **Leave out difficult objects**. File, inside the project folder::
 

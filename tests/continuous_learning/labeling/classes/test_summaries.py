@@ -118,7 +118,7 @@ def write_shapes(labels, pid, ids):
 
 
 def scanned_summary(labels, project_id, annotation_type):
-    """The summary as it was made before issue #1123: the label file of every image of the evaluation whose
+    """The summary as an older version made it: the label file of every image of the evaluation whose
     reference holds objects is read to count its classes. Here every label file is read, not only those."""
     project = labels.projects.get(project_id)
     known = labels.images.load(project_id)
@@ -169,7 +169,7 @@ def scanned_summary(labels, project_id, annotation_type):
 
 
 def strip_reference_classes(cache):
-    """Rewrite a saved index as the version before issue #1123 wrote it: no cell for the reference classes."""
+    """Rewrite a saved index as an older version wrote it: no cell for the reference classes."""
     data = json.loads(cache.read_text(encoding="utf-8"))
     for key, text in data["rows"].items():
         cells = text.split(SEPARATOR)
@@ -188,7 +188,7 @@ def reads(monkeypatch):
 def test_the_summary_from_the_index_is_the_summary_of_a_full_scan(
     labels, projects, images, every_type, reads
 ):
-    """Issue #1123: the reference per class of objects comes from the index, field for field the same."""
+    """The reference per class of objects comes from the index, field for field the same."""
     pid, ids = every_type
     write_classes(labels, pid, ids)
     write_boxes(labels, pid, ids)

@@ -1,5 +1,5 @@
 /**
- * Draw mode of the Label screen of boxes, for a finger (design of issue #202 section 6 and the spec of issue #222):
+ * Draw mode of the Label screen of boxes, for a finger:
  * a full-screen state over the page with a top bar (Close, the position, the save state, Peek and "more"), the image
  * in all the room left and a bottom bar of five 44 px slots (Tool, Class, Undo, Complete, Done). It reuses the box
  * editor, the canvas and the session of the screen: this module only owns the bars, the button that enters, the way

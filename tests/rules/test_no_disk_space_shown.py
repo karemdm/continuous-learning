@@ -1,4 +1,4 @@
-"""No screen shows how much disk space something takes or frees (#621)."""
+"""No screen shows how much disk space something takes or frees."""
 
 import json
 import re
@@ -16,7 +16,7 @@ def _texts(lang: str) -> dict[str, str]:
     return json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
 
 
-# The one place a size is shown: the consent dialog of a download says how big it is (#1143), so the person
+# The one place a size is shown: the consent dialog of a download says how big it is, so the person
 # who agrees knows what they agree to. It is the size of the download, not the space of anything kept. The
 # search by text only reads whether a first search downloads something (``download_bytes > 0``), never a size.
 DOWNLOAD_SIZE = {"format.js", "learn-panel.js", "text-search-state.js"}

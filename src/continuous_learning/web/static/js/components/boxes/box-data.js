@@ -242,7 +242,7 @@ export function showAllClasses(s) {
 }
 
 /**
- * The calls of click-to-segment to the server (issue #227): prepare the images, decode the prompts, follow and
+ * The calls of click-to-segment to the server: prepare the images, decode the prompts, follow and
  * cancel the encoder, ask the consent to download the weights and stop the warm worker when the view closes.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object} the service `shapes/mask-sam.js` takes.

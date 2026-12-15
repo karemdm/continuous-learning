@@ -14,7 +14,7 @@ def test_the_filters_of_a_type_of_boxes_are_the_four_states():
 
 
 def test_the_kept_to_measure_chip_has_a_count_and_goes_away_at_zero():
-    """The chip of Data carries the number and the sentence shows while it is on (#379)."""
+    """The chip of Data carries the number and the sentence shows while it is on."""
     bar = read_static("js", "components", "filter-bar.js")
     assert 'referenceCount !== 0 || filter.kind === "reference"' in bar and "setReferenceCount(count)" in bar
     assert "note.hidden = data.total + data.seen > 0 && !active" in read_static(

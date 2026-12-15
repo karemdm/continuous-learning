@@ -158,7 +158,7 @@ def test_the_classes_of_the_filter_live_in_the_route_and_unknown_ones_are_droppe
 
 @needs_node
 def test_the_segment_of_the_filter_lives_in_the_route_and_another_one_is_a_step_back_undoes():
-    # issue #1364: the segment was not in the address, so Back did not go to the segment before
+    # the segment was not in the address, so Back did not go to the segment before
     names = "segmentFromRoute, keepSegmentInRoute"
     expression = """(() => {
   const steps = [];
@@ -189,7 +189,7 @@ def test_the_segment_of_the_filter_lives_in_the_route_and_another_one_is_a_step_
 
 
 def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
-    # issue #1316 part 4: the mode, the choice of images, Confirm (C), Flag, a class change and the end
+    # the mode, the choice of images, Confirm (C), Flag, a class change and the end
     shell = read_static("js", "shell", "image-filter.js")
     assert 'export const CHECKING = "checking";' in shell
     query = 'return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;'

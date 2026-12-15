@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_hints_of_classification_and_anomaly_speak_of_classes_not_boxes():
-    """Issue #1217: the progress line and the class counts of a type without boxes say nothing of boxes."""
+    """The progress line and the class counts of a type without boxes say nothing of boxes."""
     init = read_static("js", "components", "label", "label-init.js")
     assert 'hint: "ui.label.progress.hint_image"' in init
     build = read_static("js", "components", "boxes", "box-build.js")

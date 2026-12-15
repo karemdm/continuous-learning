@@ -17,7 +17,7 @@ def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
 
 
 def test_the_import_and_export_menus_of_data_open_from_the_left_edge_of_their_button():
-    """A wide menu right-aligned to its button slid under the sidebar (#884)."""
+    """A wide menu right-aligned to its button slid under the sidebar."""
     css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")
     assert ".data-actions [data-import-menu] .menu-list { inset-inline: 0 auto;" in css
     desktop = css[css.index("@media (min-width: 768px) {") :][:160]
