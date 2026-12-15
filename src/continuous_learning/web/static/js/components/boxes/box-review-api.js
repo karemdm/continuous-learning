@@ -260,6 +260,19 @@ function walk(s, step) {
 }
 
 /**
+ * Tell whether Tab has nothing more to walk to: the last reachable suggestion is selected (Tab) or the first one
+ * (Shift+Tab), so the key leaves the image and the focus order goes on (WCAG 2.1.2).
+ * @param {Object} s - the state of the review (`createReviewState`).
+ * @param {number} step - 1 or -1.
+ * @returns {boolean} true when the walk is at its end in that direction.
+ */
+function atEdge(s, step) {
+  const rest = reachable(s);
+  const at = rest.findIndex((entry) => entry.id === s.selectedId);
+  return at !== -1 && at === (step > 0 ? rest.length - 1 : 0);
+}
+
+/**
  * Accept the selected suggestion (as it is on screen, so a moved or reclassified box is `corrected`).
  * @param {Object} s - the state of the review (`createReviewState`).
  * @returns {boolean} true when there was a suggestion to answer.
@@ -427,6 +440,7 @@ export const REVIEW_API = {
   editing: isEditing,
   setEditing,
   walk,
+  atEdge,
   select,
   accept: acceptSelected,
   reject: rejectSelected,

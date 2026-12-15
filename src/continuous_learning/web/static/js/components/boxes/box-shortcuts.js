@@ -122,6 +122,19 @@ function resizeKey(s, event) {
 }
 
 /**
+ * Tell whether Tab should walk to another suggestion or box: not at the last one (Tab) or the first one (Shift+Tab),
+ * where the key keeps its normal job and moves the focus on, so the image is no keyboard trap (WCAG 2.1.2).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {KeyboardEvent} event - the key.
+ * @returns {boolean} true when there is one more to walk to.
+ */
+function canWalk(s, event) {
+  const step = event.shiftKey ? -1 : 1;
+  const list = s.review.count() > 0 ? s.review : s.editor;
+  return onImage(s, event.target) && !list.atEdge(step);
+}
+
+/**
  * Walk the suggestions, or else the boxes (Tab and Shift+Tab), and say the one reached.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {KeyboardEvent} event - the key.
@@ -301,7 +314,7 @@ export function registerKeys(s) {
       { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
       { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
       { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
-      { match: (event) => event.code === "Tab" && onImage(s, event.target), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
+      { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
       { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
       { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
       { ...pageKey("box.redo"), match: (event) => keyIs("box.redo", event) || keyIs("box.redo_y", event), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
