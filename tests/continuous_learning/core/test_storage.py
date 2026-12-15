@@ -344,3 +344,11 @@ def test_a_missing_file_is_not_brought_back_from_its_copy(tmp_path):
     with pytest.raises(DamagedFile):
         storage.read_json(target, 1, backup=True)
     assert not target.exists()
+
+
+def test_a_damaged_file_without_a_copy_logs_only_the_file_itself(tmp_path, caplog):
+    target = tmp_path / "a.json"
+    target.write_text("{broken", encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        storage.read_json(target, 1, backup=True)
+    assert ".bak" not in caplog.text
