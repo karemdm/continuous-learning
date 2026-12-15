@@ -42,3 +42,17 @@ def test_the_groups_of_evaluate_name_each_group_note_the_floor_and_link_the_erro
     assert texts("pt")["ui.evaluate.groups.by.batch"] == "Batch de importação"
     build = read_static("js", "components", "data", "data-build.js")
     assert "...idsQuery(s.ids) }" in build  # a link with ids filters the first page of the grid too
+
+
+@needs_node
+def test_a_group_says_when_the_whole_measure_is_short_and_when_its_number_is_a_recall():
+    expression = (
+        "[noteKey({status: 'not_enough_data', reason: 'whole'}, 'macro_f1'),"
+        " groupValueText(undefined, undefined), groupValueText({value: 0.5, low: 0.4, high: 0.6}, 'recall'),"
+        " groupValueText({value: 0.5, low: 0.4, high: 0.6}, undefined)]"
+    )
+    whole, dash, recall, plain = node_json(
+        ("components", "evaluate-groups.js"), "noteKey, groupValueText", expression
+    )
+    assert whole == "ui.evaluate.groups.short_whole" and dash == "–"
+    assert recall.startswith(plain) and recall != plain

@@ -13,7 +13,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
-import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey } from "./evaluate-groups.js";
+import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, shortLine } from "./evaluate-groups.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The name of each metric. */
@@ -61,15 +61,17 @@ function changeCell(row, answer) {
 /**
  * Draw the cell of one version: its metric with the interval, or a dash.
  * @param {Object|undefined} value - `{value, low, high}`, or nothing without a number.
+ * @param {string|undefined} valueOf - `recall` for a group of one class (the value is its recall).
  * @returns {HTMLElement} the cell: the value, then its interval.
  */
-function sideCell(value) {
+function sideCell(value, valueOf) {
   if (!value) {
     return el("td", { class: "num group-value", text: "–" });
   }
   // the value and its interval never break inside, so a phone puts the interval under the value
   const [number, ...interval] = rangeText(value).split(" ");
-  return el("td", { class: "num group-value" }, el("span", { text: number }), " ", el("span", { text: interval.join(" ") }));
+  const one = valueOf === "recall" ? el("span", { class: "muted", text: ` ${t("ui.evaluate.groups.one_class")}` }) : null;
+  return el("td", { class: "num group-value" }, el("span", { text: number }), " ", el("span", { text: interval.join(" ") }), one);
 }
 
 /**
@@ -83,7 +85,7 @@ function changeRow(row, answer) {
   const name = el("th", { scope: "row" }, el("span", { class: "group-name", text: groupName(row.group, answer.by) }), below ? el("span", { class: "group-note-under" }, below) : null);
   const images = answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) });
   const objects = answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null;
-  return el("tr", {}, name, images, objects, sideCell(row.a), sideCell(row.b), el("td", { class: "group-note" }, changeCell(row, answer)));
+  return el("tr", {}, name, images, objects, sideCell(row.a, row.value_of), sideCell(row.b, row.value_of), el("td", { class: "group-note" }, changeCell(row, answer)));
 }
 
 /**
@@ -106,7 +108,7 @@ function changeTable(answer) {
 function summaryLine(answer) {
   const measured = answer.groups.filter((row) => row.status === "measured");
   if (measured.length === 0) {
-    return el("p", { class: "muted" }, t("ui.evaluate.groups.all_short"), " ", reserveLink());
+    return shortLine(answer.groups);
   }
   const changed = measured.filter((row) => row.change !== "no_clear_difference");
   return changed.length > 0 ? null : el("p", { class: "muted", text: t("ui.models.compare.groups.none_changed") });

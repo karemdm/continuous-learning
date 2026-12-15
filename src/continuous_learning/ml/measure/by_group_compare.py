@@ -11,6 +11,8 @@ intervals do not overlap, else ``no_clear_difference`` (``by_group.compare_rows`
 from collections.abc import Callable, Mapping
 from functools import partial
 
+import numpy as np
+
 from continuous_learning.core.errors_ml import GroupsNotAvailable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_records import ImageRecord
@@ -29,6 +31,7 @@ from continuous_learning.ml.measure.by_group import (
     SMALL_BELOW,
     TAG,
     MeasuredImage,
+    ObjectPart,
     class_measured,
     compare_rows,
     image_parts,
@@ -80,7 +83,7 @@ def classification_compare(
         return 0, []
     parts = image_parts(keys([image.image_id for image in first]), untagged)
     sides = [partial(class_measured, side, resamples=RESAMPLES, seed=SEED) for side in (first, second)]
-    return len(common), compare_rows(parts, sides[0], sides[1])
+    return len(common), compare_rows(parts, sides[0], sides[1], list(range(len(first))))
 
 
 def anomaly_compare(
@@ -125,7 +128,7 @@ def anomaly_compare(
         return 0, []
     groups = image_parts(keys([image.image_id for image in first]), untagged)
     sides = [partial(anomaly_measured, side, resamples=RESAMPLES, seed=SEED) for side in (first, second)]
-    return len(common), compare_rows(groups, sides[0], sides[1])
+    return len(common), compare_rows(groups, sides[0], sides[1], list(range(len(first))))
 
 
 def objects_compare(
@@ -170,7 +173,8 @@ def objects_compare(
     sides = [
         partial(objects_measured, classes, images, resamples=RESAMPLES, seed=SEED) for _, classes in matched
     ]
-    return len(ids), compare_rows(parts, sides[0], sides[1])
+    whole = ObjectPart(np.ones(len(ids), dtype=bool))
+    return len(ids), compare_rows(parts, sides[0], sides[1], whole)
 
 
 def compare_groups(

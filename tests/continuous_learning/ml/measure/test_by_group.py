@@ -233,3 +233,36 @@ def test_two_versions_are_compared_group_by_group():
         ("z", MEASURED, "no_clear_difference"),
     ]
     assert rows[0]["a"]["value"] == 0.4 and rows[0]["b"]["value"] == 0.9 and "a" not in rows[1]
+
+
+def test_no_group_gives_a_number_when_the_whole_measure_is_below_its_floor():
+    # classes a and b reach the floor, class c has one image too few: a group of a and b alone would pass
+    images = answered(15, prefix="x") + [bg.Answered(f"c{n}", "c", "c") for n in range(FLOOR_PER_CLASS - 1)]
+    keys = [["ab"]] * 30 + [["c"]] * (FLOOR_PER_CLASS - 1)
+    score = lambda chosen: bg.class_measured(images, chosen, RESAMPLES)  # noqa: E731
+    parts = bg.image_parts(keys, untagged=False)
+    assert bg.group_rows(parts, score, "macro_f1")[0]["status"] == MEASURED
+    rows = bg.group_rows(parts, score, "macro_f1", whole=list(range(len(images))))
+    assert all(row["status"] == NOT_ENOUGH_DATA and row["reason"] == bg.WHOLE for row in rows)
+    assert all("macro_f1" not in row and row["much_worse"] is False for row in rows)
+    compared = bg.compare_rows(parts, score, score, list(range(len(images))))
+    assert all(row["reason"] == bg.WHOLE and row["change"] is None and "a" not in row for row in compared)
+
+
+def test_a_group_of_one_class_gives_its_recall_against_the_same_class_on_the_rest():
+    good = [bg.Answered(f"g{n}", "a", "a") for n in range(15)] + [
+        bg.Answered(f"h{n}", "b", "b") for n in range(15)
+    ]
+    bad = [bg.Answered(f"w{n}", "a", "b" if n % 5 else "a") for n in range(15)]
+    images = good + bad
+    keys = [["good"]] * 30 + [["folder_a"]] * 15
+    rows = bg.group_rows(
+        bg.image_parts(keys, untagged=False),
+        lambda chosen: bg.class_measured(images, chosen, RESAMPLES),
+        "macro_f1",
+        whole=list(range(len(images))),
+    )
+    folder, plain = rows
+    assert folder["value_of"] == bg.RECALL and folder["macro_f1"]["value"] == round(3 / 15, 4)
+    assert folder["much_worse"] and folder["rest"]["value"] == 1.0  # the recall of a on the rest
+    assert "value_of" not in plain
