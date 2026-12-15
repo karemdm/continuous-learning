@@ -265,11 +265,11 @@ function askName(s, view) {
  * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
  */
 async function sendName(s, view, name, failure) {
-  const path = view ? `${viewsPath(s.project.id)}/${view.id}/rename` : viewsPath(s.project.id);
+  const path = view ? `${viewsPath(s.project.id)}/${view.id}` : viewsPath(s.project.id);
   const body = view ? { name } : { name, filter: filterOfPage(s) };
   let saved;
   try {
-    saved = await api(path, { method: "POST", body, quiet: true });
+    saved = await api(path, { method: view ? "PATCH" : "POST", body, quiet: true });
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;

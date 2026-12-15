@@ -73,7 +73,7 @@ def test_the_preview_lists_the_names_with_counts_and_changes_nothing(client, pid
     assert body["groups"][0]["suggestion"] == {"action": "new", "class_id": None, "name": "Crack"}
     assert (body["complete"], body["missing_count"], body["unlisted"]) == (3, 0, 0)  # c.jpg is No object
     assert client.get(f"/api/projects/{pid}/images").json()["total"] == 0  # a dry run copies nothing
-    assert client.get(f"/api/projects/{pid}/types/detection/classes").json() == []
+    assert client.get(f"/api/projects/{pid}/types/detection/classes").json()["classes"] == []
 
 
 def test_the_preview_refuses_what_it_cannot_read(client, pid, coco, tmp_path):
@@ -108,7 +108,9 @@ def test_the_apply_imports_the_images_with_their_boxes_and_the_report(client, pi
     assert (report["taught"], report["boxes"], report["refused"]) == (3, 3, {"box_degenerate": 1})
     assert (report["unlabeled"], report["complete"], report["all_listed"]) == (0, 3, True)
     assert report["classes_created"] == ["Crack", "Gap"]
-    names = [item["name"] for item in client.get(f"/api/projects/{pid}/types/detection/classes").json()]
+    names = [
+        item["name"] for item in client.get(f"/api/projects/{pid}/types/detection/classes").json()["classes"]
+    ]
     assert names == ["Crack", "Gap"]
     summary = client.get(f"/api/projects/{pid}/types/detection/labels/summary").json()
     assert summary["labeled"] == 3 and summary["boxes_per_class"] == {"c001": 2, "c002": 1}
@@ -207,7 +209,7 @@ def test_a_second_import_while_one_is_queued_is_refused_and_a_bad_body_changes_n
         json={"path": str(coco), "choices": [{"name": "Crack", "action": "existing", "class_id": "c099"}]},
     )
     assert bad.json()["code"] == "class_not_found"
-    assert client.get(f"/api/projects/{pid}/types/detection/classes").json() == []
+    assert client.get(f"/api/projects/{pid}/types/detection/classes").json()["classes"] == []
     purpose = client.post(
         f"/api/projects/{pid}/labeled-import/boxes",
         json={"path": str(coco), "choices": [], "per_class": 0},

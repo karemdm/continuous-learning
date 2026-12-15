@@ -60,7 +60,7 @@ class ViewIn(BaseModel):
 
 
 class ViewRenameIn(BaseModel):
-    """Body of ``POST .../views/{id}/rename``: the new name."""
+    """Body of ``PATCH .../views/{id}``: the new name."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -113,7 +113,7 @@ def save_view(project_id: str, body: ViewIn, projects: ProjectsDep) -> ViewOut:
     return view_out(add_view(projects, project_id, body.name, body.filter.model_dump()))
 
 
-@router.post("/projects/{project_id}/views/{view_id}/rename")
+@router.patch("/projects/{project_id}/views/{view_id}")
 def rename(project_id: str, view_id: str, body: ViewRenameIn, projects: ProjectsDep) -> ViewOut:
     """Rename a view.
 

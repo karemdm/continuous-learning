@@ -224,18 +224,21 @@ def remove_images(project_id: str, body: ImageIds, images: ImagesDep, purge: boo
 
     Args:
         project_id: the project id.
-        body: the ids; unknown ids are ignored.
+        body: the ids; unknown ids are ignored while at least one is in the project.
         images: the image store.
         purge: also delete the original, the masks, the thumbnail and the embeddings that no other project
             lists.
 
     Returns:
-        The ids that were removed.
+        The ids that were removed; 404 ``image_not_found`` when none of the ids is in the project.
     """
-    return RemovedOut(removed=images.remove(project_id, body.ids, free=purge))
+    removed = images.remove(project_id, body.ids, free=purge)
+    if body.ids and not removed:
+        raise ImageNotFound(body.ids[0])
+    return RemovedOut(removed=removed)
 
 
-@router.get("/images/{image_id}/thumb")
+@router.api_route("/images/{image_id}/thumb", methods=["GET", "HEAD"])
 def get_thumbnail(image_id: str, request: Request, images: ImagesDep) -> Response:
     """Send the thumbnail (256 px WebP) of an image that a project has.
 
@@ -251,7 +254,7 @@ def get_thumbnail(image_id: str, request: Request, images: ImagesDep) -> Respons
     return file_response(request, str(path), "image/webp", f"{image_id}-{THUMB_SIZE}")
 
 
-@router.get("/images/{image_id}/file")
+@router.api_route("/images/{image_id}/file", methods=["GET", "HEAD"])
 def get_file(image_id: str, request: Request, images: ImagesDep) -> Response:
     """Send the original file of an image that a project has.
 

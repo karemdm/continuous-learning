@@ -488,7 +488,7 @@ async function refresh(s) {
     }
     s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, panelOptions(s))}`, { quiet: true }) : { models: [], state: null };
     if (type === "anomaly" && s.learnable) {
-      s.normalId = (await api(`${base}/classes`, { quiet: true })).find((item) => item.reserved === true)?.id ?? null;
+      s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
     }
   } catch (error) {
     return;

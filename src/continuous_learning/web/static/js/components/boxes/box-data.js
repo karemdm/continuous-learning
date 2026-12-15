@@ -251,7 +251,7 @@ export function segmentService(s) {
   const path = `/api/projects/${encodeURIComponent(s.project.id)}/ml/sam`;
   return {
     prepare: (imageIds, consent, component) => api(`${path}/prepare`, { method: "POST", body: { image_ids: imageIds, consent, component }, quiet: true }),
-    engines: () => api("/api/ml/sam/engines", { quiet: true }),
+    engines: () => api("/api/ml/sam/engines", { quiet: true }).then((listed) => listed.engines),
     decode: (body) => api(`${path}/decode`, { method: "POST", body, quiet: true }),
     outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
     job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),

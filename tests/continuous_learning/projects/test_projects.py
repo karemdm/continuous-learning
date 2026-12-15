@@ -341,6 +341,9 @@ def test_a_busy_source_adds_its_reasons_to_the_marks(projects):
     assert projects.busy_reason(project.id) == "ml_train j7"
     projects.mark_busy(project.id, "export")
     assert projects.busy_reason(project.id) == "export, ml_train j7"
+    projects.mark_busy(project.id, "import")
+    projects.add_busy_source(lambda project_id: ["import_images", "export_dataset"])
+    assert projects.busy_reason(project.id) == "export, import, ml_train j7"
     assert projects.busy_reason("p9999") is None
     with pytest.raises(ProjectBusy):
         projects.delete(project.id)

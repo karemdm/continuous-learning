@@ -34,7 +34,7 @@ def ids(client, pid, tmp_path, make_image):
 
 
 def test_the_catalogue_says_which_types_can_be_added(client):
-    kinds = client.get("/api/types").json()
+    kinds = client.get("/api/types").json()["types"]
     assert kinds[0] == {"id": "classification", "available": True}
     available = {kind["id"]: kind["available"] for kind in kinds}
     assert (
@@ -46,7 +46,7 @@ def test_the_catalogue_says_which_types_can_be_added(client):
 
 
 def test_a_new_project_has_the_classification_type(client, pid):
-    assert client.get(f"/api/projects/{pid}/types").json() == [
+    assert client.get(f"/api/projects/{pid}/types").json()["types"] == [
         {"id": "classification", "available": True, "classes": [], "labeled": 0, "changeable": True}
     ]
     assert client.get(f"/api/projects/{pid}/types/classification").json()["labeled"] == 0

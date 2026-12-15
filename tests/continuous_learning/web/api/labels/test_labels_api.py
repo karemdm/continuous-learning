@@ -305,7 +305,7 @@ def test_a_project_with_three_hundred_classes_summarises_and_filters(client, pid
             ).status_code
             == 201
         )
-    classes = client.get(f"/api/projects/{pid}/types/classification/classes").json()
+    classes = client.get(f"/api/projects/{pid}/types/classification/classes").json()["classes"]
     assert len(classes) == 302
     wanted = classes[-1]["id"]
     assert put(client, pid, ids[0], wanted, 0).status_code == 200

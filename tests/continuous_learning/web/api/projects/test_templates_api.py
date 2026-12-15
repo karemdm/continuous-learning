@@ -73,7 +73,7 @@ def test_create_from_a_template_brings_classes_and_settings_but_no_images(client
     )
     save(client, source["id"])
     made = make_project(client, "Plant 2", template="t0001")
-    classes = client.get(f"/api/projects/{made['id']}/types/classification/classes").json()
+    classes = client.get(f"/api/projects/{made['id']}/types/classification/classes").json()["classes"]
     assert [(c["id"], c["name"], c["color"]) for c in classes] == [
         ("c001", "Porosity", "#112233"),
         ("c002", "Crack", "#445566"),
@@ -91,12 +91,15 @@ def test_create_from_the_classes_of_another_project_leaves_the_settings(client):
     )
     made = make_project(client, "Copy", classes_from=source["id"])
     assert made["types"] == ["classification", "anomaly"]
-    names = [c["name"] for c in client.get(f"/api/projects/{made['id']}/types/classification/classes").json()]
+    names = [
+        c["name"]
+        for c in client.get(f"/api/projects/{made['id']}/types/classification/classes").json()["classes"]
+    ]
     assert names == ["Porosity"]
     assert (
         client.get(f"/api/projects/{made['id']}/types/classification/auto-learn").json()["enabled"] is False
     )
-    anomaly = client.get(f"/api/projects/{made['id']}/types/anomaly/classes").json()
+    anomaly = client.get(f"/api/projects/{made['id']}/types/anomaly/classes").json()["classes"]
     assert anomaly[0]["name"] == "Normal"
 
 

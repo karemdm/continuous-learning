@@ -180,7 +180,7 @@ def test_delete_busy_project_is_409(client, app):
 def test_classes_of_a_new_project_are_empty(client):
     created = create(client)
     response = client.get(f"/api/projects/{created['id']}/types/classification/classes")
-    assert response.status_code == 200 and response.json() == []
+    assert response.status_code == 200 and response.json() == {"classes": []}
 
 
 def test_list_classes_of_unknown_project_is_404(client):
@@ -210,7 +210,7 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
         "type": "classification",
         "reserved": False,
     }
-    listed = client.get(f"/api/projects/{project_id}/types/classification/classes").json()
+    listed = client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
     assert [c["id"] for c in listed] == ["c001", "c002"]
 
 
@@ -274,7 +274,10 @@ def test_patch_class_errors_change_nothing(client):
         client.patch("/api/projects/p0042/types/classification/classes/c001", json={"name": "x"}).status_code
         == 404
     )
-    assert client.get(f"/api/projects/{project_id}/types/classification/classes").json()[0]["name"] == "Rose"
+    assert (
+        client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"][0]["name"]
+        == "Rose"
+    )
 
 
 def test_delete_class(client):
@@ -284,7 +287,8 @@ def test_delete_class(client):
     response = client.delete(f"/api/projects/{project_id}/types/classification/classes/c001")
     assert response.status_code == 204 and response.content == b""
     assert [
-        c["id"] for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()
+        c["id"]
+        for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
     ] == ["c002"]
     again = client.post(f"/api/projects/{project_id}/types/classification/classes", json={"name": "Daisy"})
     assert again.json()["id"] == "c003"  # ids are never reused
@@ -318,7 +322,8 @@ def test_reorder_classes(client):
     assert response.status_code == 200
     assert [c["id"] for c in response.json()] == ["c003", "c001", "c002"]
     assert [
-        c["id"] for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()
+        c["id"]
+        for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
     ] == [
         "c003",
         "c001",
@@ -340,7 +345,8 @@ def test_reorder_classes_errors(client):
         == 404
     )
     assert [
-        c["id"] for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()
+        c["id"]
+        for c in client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
     ] == ["c001", "c002"]
 
 
@@ -366,7 +372,7 @@ def test_the_classes_of_a_type_are_listed_changed_ordered_and_deleted(client):
     base = f"/api/projects/{project_id}/types/classification/classes"
     rose = client.post(base, json={"name": "Rose"}).json()
     tulip = client.post(base, json={"name": "Tulip"}).json()
-    assert client.get(base).json() == [rose, tulip]
+    assert client.get(base).json() == {"classes": [rose, tulip]}
     assert client.patch(f"{base}/{rose['id']}", json={"name": "Daisy"}).json()["name"] == "Daisy"
     assert [c["id"] for c in client.put(f"{base}/order", json={"order": ["c002", "c001"]}).json()] == [
         "c002",

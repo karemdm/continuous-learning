@@ -101,8 +101,14 @@ class SamEngineOut(BaseModel):
     default: bool
 
 
+class SamEngineListOut(BaseModel):
+    """Answer of ``GET /api/ml/sam/engines``: the networks, the default first."""
+
+    engines: list[SamEngineOut]
+
+
 @router.get("/ml/sam/engines")
-def sam_engines(components: ComponentsDep) -> list[SamEngineOut]:
+def sam_engines(components: ComponentsDep) -> SamEngineListOut:
     """List the networks of click-to-segment (the switch of the S tool), the default first.
 
     Args:
@@ -124,7 +130,7 @@ def sam_engines(components: ComponentsDep) -> list[SamEngineOut]:
                 default=component.id == DEFAULT_COMPONENT,
             )
         )
-    return engines
+    return SamEngineListOut(engines=engines)
 
 
 @router.get("/ml/sam")

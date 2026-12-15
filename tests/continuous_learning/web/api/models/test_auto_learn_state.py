@@ -153,7 +153,7 @@ def test_the_anomaly_type_has_an_auto_block_and_a_normal_label_looks_at_it(clien
     client.put(f"/api/projects/{pid}/types/anomaly/auto-learn", json={"enabled": True, "every": 5})
     found = client.get(f"/api/projects/{pid}/types/anomaly/models").json()["state"]["auto"]
     assert (found["state"], found["support"]) == ("below_min", 0)
-    classes = client.get(f"/api/projects/{pid}/types/anomaly/classes").json()
+    classes = client.get(f"/api/projects/{pid}/types/anomaly/classes").json()["classes"]
     normal = next(item["id"] for item in classes if item["reserved"])
     written = client.put(
         f"/api/projects/{pid}/types/anomaly/labels/{rest[0][0]}",

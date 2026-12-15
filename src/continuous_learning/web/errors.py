@@ -6,8 +6,10 @@ never sent: an unexpected failure is the generic code ``unknown`` and only the l
 """
 
 import logging
+import re
+from collections.abc import Mapping
 from http import HTTPStatus
-from typing import cast
+from typing import Any, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,6 +21,8 @@ from continuous_learning.core.errors import LANGUAGES, UNKNOWN_CODE, AppError, P
 from continuous_learning.core.errors_labels import InvalidRequest
 
 LOGGER = logging.getLogger(__name__)
+CHOICE_ERRORS = frozenset({"literal_error", "enum"})  # a value outside a fixed list: the list is the hint
+QUOTED = re.compile(r"'([^']*)'")
 
 # HTTP status of each error code; a code that is not here is a server-side fault (500).
 STATUS_BY_CODE: dict[str, int] = {
@@ -287,10 +291,31 @@ async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+def field_of(item: Mapping[str, Any]) -> str:
+    """Name the field of one validation error, with the allowed values when it must be one of a list.
+
+    A body that is not JSON is named ``body`` (its error points at a character, not at a field).
+
+    Args:
+        item: one error of a ``RequestValidationError``.
+
+    Returns:
+        ``name``, ``body`` or ``name (value1, value2)``.
+    """
+    if item["type"] == "json_invalid":
+        return "body"
+    name = ".".join(str(part) for part in item["loc"][1:]) or str(item["loc"][0])
+    expected = item.get("ctx", {}).get("expected") if item["type"] in CHOICE_ERRORS else None
+    if isinstance(expected, str) and QUOTED.findall(expected):
+        return f"{name} ({', '.join(QUOTED.findall(expected))})"
+    return name
+
+
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Answer a request that does not have the expected shape with the code ``invalid_request``.
 
-    Only the names of the wrong fields are sent, never the values.
+    Only the names of the wrong fields are sent, never the values sent; a field limited to a list of values
+    also carries that list.
 
     Args:
         request: the request.
@@ -300,9 +325,7 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
         A 422 response with the error contract.
     """
     errors = cast(RequestValidationError, exc).errors()
-    fields = sorted(
-        {".".join(str(part) for part in item["loc"][1:]) or str(item["loc"][0]) for item in errors}
-    )
+    fields = sorted({field_of(item) for item in errors})
     error = InvalidRequest(", ".join(fields))
     return error_response(error.code, error.params, request_language(request))
 

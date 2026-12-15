@@ -56,6 +56,12 @@ class ClassOut(BaseModel):
     reserved: bool = False
 
 
+class ClassListOut(BaseModel):
+    """Answer of ``GET .../types/{type}/classes``: the classes in display order."""
+
+    classes: list[ClassOut]
+
+
 class ProjectOut(BaseModel):
     """A project with its annotation type ids (``GET /api/projects/{id}/types`` gives their classes)."""
 
@@ -305,7 +311,7 @@ def delete_project(
 
 
 @router.get(TYPE_PATH + "/classes")
-def list_type_classes(project_id: str, annotation_type: str, projects: ProjectsDep) -> list[ClassOut]:
+def list_type_classes(project_id: str, annotation_type: str, projects: ProjectsDep) -> ClassListOut:
     """List the classes of an annotation type in display order.
 
     Args:
@@ -318,7 +324,7 @@ def list_type_classes(project_id: str, annotation_type: str, projects: ProjectsD
     """
     project = projects.get(project_id)
     require_type(project, annotation_type)
-    return [class_out(item) for item in project.classes_of(annotation_type)]
+    return ClassListOut(classes=[class_out(item) for item in project.classes_of(annotation_type)])
 
 
 @router.post(TYPE_PATH + "/classes", status_code=status.HTTP_201_CREATED)

@@ -59,7 +59,7 @@ export function typePath(projectId, type = CLASSIFICATION) {
  * @returns {Promise<Array<{id: string, available: boolean, classes: Object[], labeled: number}>>} the types.
  */
 export function loadTypes(projectId) {
-  return api(`/api/projects/${projectId}/types`, { quiet: true });
+  return api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types);
 }
 
 /**
@@ -67,7 +67,7 @@ export function loadTypes(projectId) {
  * @returns {Promise<Array<{id: string, available: boolean}>>} every kind, in the order to show them.
  */
 export function loadCatalogue() {
-  return api("/api/types", { quiet: true });
+  return api("/api/types", { quiet: true }).then((listed) => listed.types);
 }
 
 /**

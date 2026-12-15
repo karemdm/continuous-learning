@@ -195,7 +195,7 @@ export async function offerPairedMasks(project, onJob) {
   }
   const base = typePath(project.id, type.id);
   try {
-    const [found, classes] = await Promise.all([api(`${base}/paired-masks`, { quiet: true }), api(`${base}/classes`, { quiet: true })]);
+    const [found, classes] = await Promise.all([api(`${base}/paired-masks`, { quiet: true }), api(`${base}/classes`, { quiet: true }).then((listed) => listed.classes)]);
     if (found.values.length > 0) {
       openValues(base, found.values, classes, onJob);
     }
