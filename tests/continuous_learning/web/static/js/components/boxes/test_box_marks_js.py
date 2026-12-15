@@ -37,3 +37,12 @@ def test_a_move_or_resize_says_where_the_box_is_now_and_other_changes_keep_their
         "ui.boxes.done.resize_at 200,50,100,100",
         "ui.boxes.done.delete",
     ]
+
+
+def test_delete_all_asks_first_naming_the_count_and_offers_undo_after():
+    marks = read_static("js", "components", "boxes", "box-marks.js")
+    asked = marks[marks.index("export function removeAllBoxes") : marks.index("function deleteEveryBox")]
+    assert "openDialog({" in asked and "s.editor.deleteAll()" not in asked
+    assert 's.say("ui.boxes.delete_all.title", { count })' in asked and 'kind: "danger"' in asked
+    deleted = marks[marks.index("function deleteEveryBox") :]
+    assert "s.editor.deleteAll()" in deleted and 'actionLabel: t("ui.label.undo")' in deleted

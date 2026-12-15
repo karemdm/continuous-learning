@@ -152,8 +152,12 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     # the toasts of the screen stay above the bar, and they are one sentence with no "Done" word in front
     assert 'anchorToasts(s.q(".label-toolbar"), s.signal)' in box and "plain: true" in box
     assert "inset-block-end: var(--toast-bottom" in read_static("css", "app.css")
-    # "Delete all boxes (N)" lives in the "more" menu, written out, and a toast undoes it
-    assert 'ui.boxes.delete_all", { count: 0 }' in box and "s.editor.deleteAll()" in box
+    # "Delete all boxes (N)" lives in the "more" menu, written out; it asks first and a toast undoes it
+    assert (
+        'ui.boxes.delete_all", { count: 0 }' in box
+        and "s.editor.deleteAll()" in box
+        and "openDialog({" in box
+    )
 
 
 def test_the_strip_over_the_image_keeps_one_height_and_one_line():
