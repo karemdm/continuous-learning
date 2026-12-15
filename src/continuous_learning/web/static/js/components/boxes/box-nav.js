@@ -30,6 +30,19 @@ const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes
 const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
 /**
+ * Tell whether the person may move to another image: a polygon being drawn is kept, with a word on how to finish it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {boolean} false while a polygon is being drawn.
+ */
+export function canLeave(s) {
+  if (s.shaped && s.editor.drawing()) {
+    showToast(t("ui.shapes.draft_open"), { group: "draft-open" });
+    return false;
+  }
+  return true;
+}
+
+/**
  * Open an image of the queue on screen with its boxes.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {number} index - its position (-1 when the queue is empty).

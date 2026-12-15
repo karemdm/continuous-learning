@@ -176,11 +176,18 @@ export function showHelpOnce(s) {
 }
 
 /**
- * Undo or redo the last change of the image on screen.
+ * Undo or redo the last change of the image on screen; while a polygon is being drawn, undo removes its last vertex
+ * and redo does nothing.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {boolean} back - true to undo, false to redo.
  */
 export function travel(s, back) {
+  if (s.shaped && s.editor.drawing()) {
+    if (back) {
+      s.editor.removeLastPoint();  // while a polygon is drawn, undo takes back its last vertex, not the last saved change
+    }
+    return;
+  }
   const image = s.queue.current();
   if (back && undoCopy(s)) {
     return;  // a copy that was not kept goes away whole, and nothing was written

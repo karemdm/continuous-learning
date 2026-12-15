@@ -8777,3 +8777,24 @@ def test_dialogs_and_mark_complete_share_the_in_flight_guard():
     assert "busy(COMPLETE_KEY)" in marks
     moving = marks[marks.index("if (s.autoAdvance) {") :]
     assert moving.index("hold(COMPLETE_KEY);") < moving.index("s.queue.move(1);")
+
+
+@needs_node
+def test_undo_while_a_polygon_is_drawn_removes_its_last_vertex():
+    # the global undo took back the last saved polygon and dropped the vertices being placed
+    expression = (
+        "(() => { const done = [];"
+        " const s = { shaped: true, queue: { current: () => { done.push('saved'); } },"
+        " editor: { drawing: () => true, removeLastPoint: () => done.push('vertex') } };"
+        " travel(s, true); travel(s, false); return done; })()"
+    )
+    found = node_json(("components", "boxes", "box-marks.js"), "travel", expression)
+    assert found == ["vertex"]
+
+
+def test_changing_image_keeps_a_polygon_being_drawn():
+    queue = read_component("label-queue.js")
+    assert queue.count("s.canLeave()") == 4
+    nav = read_static("js", "components", "boxes", "box-nav.js")
+    assert 'showToast(t("ui.shapes.draft_open")' in nav
+    assert "canLeave: () => canLeave(s)" in read_static("js", "components", "boxes", "box-build.js")
