@@ -57,7 +57,8 @@ def test_a_training_makes_a_version_with_its_card_weights_answers_and_history(tr
     assert (version_dir(project, 1) / ft.WEIGHTS_FILE).is_file() and card["artefact"]["bytes"] > 0
     answers = read_answers(project, 1)
     assert len(answers) == 36 and {answer["level"] for answer in answers.values()} <= {"likely", "uncertain"}
-    assert card["suggested"]["n"] == 36 and card["env"]["torch"] == "fake"
+    # the card counts the suggestions Label shows: the 30 images kept to measure are left out (#1540)
+    assert card["suggested"]["n"] == 36 - 30 and card["env"]["torch"] == "fake"
     unlabelled = next(image for image in ids if image not in train_kit.labels.support(train_kit.pid))
     assert train_kit.labels.get(train_kit.pid, unlabelled).suggestions == ()  # never written automatically
     run = list_runs(project)[0]
