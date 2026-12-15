@@ -8807,3 +8807,12 @@ def test_the_eraser_on_a_selected_polygon_offers_to_convert_it():
     edit = read_static("js", "components", "shapes", "polygon-edit.js")
     assert 'actionLabel: t("ui.shapes.convert"), onAction: () => convertToMask(s)' in edit
     assert '"ui.brush.hud.eraser_polygon"' in read_static("js", "components", "shapes", "brush-api.js")
+
+
+def test_the_zoom_follows_the_language_of_the_interface():
+    # the zoom used the language of the browser: 2,5× in the English interface of a Portuguese browser
+    assert node_json(("shell", "format.js"), "formatZoom", "formatZoom(2.5)") == "2.5×"
+    for path in (("boxes", "box-paint.js"), ("label", "label-paint.js")):
+        painted = read_static("js", "components", *path)
+        assert "formatZoom(zoom)" in painted and "Intl.NumberFormat(undefined" not in painted
+    assert 'name === "gamma" ? formatDecimal(value, 2)' in read_static("js", "components", "image-tune.js")

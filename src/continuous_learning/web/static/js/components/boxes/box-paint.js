@@ -6,7 +6,7 @@
 import { canRetry, errorText } from "../../shell/api.js";
 import { sectionHref, setCurrentProject } from "../../shell/current-project.js";
 import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { formatNumber, formatZoom } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { paintIssuesFilter } from "../geometry-filter.js";
@@ -141,7 +141,7 @@ export function paintQueue(s) {
  * @param {number} zoom - 1 is "fit".
  */
 export function paintZoom(s, zoom) {
-  s.q("#label-zoom").textContent = `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(zoom)}×`;
+  s.q("#label-zoom").textContent = formatZoom(zoom);
   s.q("#label-fit").disabled = zoom === 1;
   s.q("#label-zoom-out").disabled = zoom === 1;
   s.editor?.setZoom(zoom);
