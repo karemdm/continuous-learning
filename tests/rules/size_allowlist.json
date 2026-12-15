@@ -57,7 +57,6 @@
     "web/static/js/components/image-tune.js::createImageTune>resetAll",
     "web/static/js/components/image-tune.js::createImageTune>setOpen",
     "web/static/js/components/import-card.js::createImportCard>refresh",
-    "web/static/js/components/import-report.js::createImportReport>onclick",
     "web/static/js/components/import-session.js::trackJob>cancel",
     "web/static/js/components/import-session.js::uploadFiles><arrow>",
     "web/static/js/components/import-session.js::uploadFiles>cancel",

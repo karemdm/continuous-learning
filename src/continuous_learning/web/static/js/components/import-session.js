@@ -68,7 +68,7 @@ function sumCounts(list) {
 /**
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
- * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, labels, task, source,
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, labels, task, source,
  *   path, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
  *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
  *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
@@ -84,6 +84,10 @@ function reportFromJob(job) {
     known: job.result !== null && job.result !== undefined,  // a job that failed before its end has no counts
     refused: result.refused ?? [],
     refusedOmitted: result.refused_omitted ?? 0,
+    duplicates: result.duplicates ?? [],
+    duplicatesOmitted: result.duplicates_omitted ?? 0,
+    ignored: result.ignored ?? [],
+    ignoredOmitted: result.ignored_omitted ?? 0,
     labels: result.labels ?? null,
     task: result.task ?? null,
     source: job.params?.source ?? "folder",
@@ -112,6 +116,10 @@ function mergeReports(reports, cancelled) {
     known: reports.length === 0 || reports.some((report) => report.known),
     refused: reports.flatMap((report) => report.refused),
     refusedOmitted: reports.reduce((total, report) => total + report.refusedOmitted, 0),
+    duplicates: reports.flatMap((report) => report.duplicates),
+    duplicatesOmitted: reports.reduce((total, report) => total + report.duplicatesOmitted, 0),
+    ignored: reports.flatMap((report) => report.ignored),
+    ignoredOmitted: reports.reduce((total, report) => total + report.ignoredOmitted, 0),
     labels: null,
     task: reports.map((report) => report.task).filter(Boolean).at(-1) ?? null,  // its `images` is the running total
     source: "upload",

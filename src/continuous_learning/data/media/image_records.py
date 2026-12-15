@@ -46,6 +46,7 @@ BATCH = 32  # new images between two writes of the index (more for a big index, 
 IMPORT_REASON = "import"
 
 
+IGNORED_KEPT = 200  # names of ignored files kept for the report; the count always covers all
 NAME_MAX = 255
 
 
@@ -221,10 +222,12 @@ class Collected:
     Attributes:
         candidates: the files to try, in a stable order.
         ignored: files inside folders that are not images (by extension) and were left alone.
+        ignored_names: the names of the first of them (up to ``IGNORED_KEPT``), to list them in the report.
     """
 
     candidates: list[Candidate]
     ignored: int
+    ignored_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -293,6 +296,7 @@ class ImportReport:
         duplicates: files already in the project (aliases when the name was new).
         refused: files that could not be imported, each with a reason.
         ignored: files of other types found while walking folders.
+        ignored_names: the names of the first of them, to list them (the count always covers all).
         cancelled: True when the import stopped early because of the cancel check.
         masks: segmentation masks recognised and kept with their images (already kept ones included).
         masks_unsure: files that looked like a mask by name but not by content (or matched several images)
@@ -308,6 +312,7 @@ class ImportReport:
     duplicates: list[Duplicate] = field(default_factory=list)
     refused: list[Refusal] = field(default_factory=list)
     ignored: int = 0
+    ignored_names: tuple[str, ...] = ()
     cancelled: bool = False
     masks: int = 0
     masks_unsure: int = 0

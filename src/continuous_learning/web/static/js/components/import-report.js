@@ -166,23 +166,75 @@ function figure({ kind, value, label, hint, action }) {
 }
 
 /**
- * Build the list of the refused files with the translated reason of each.
- * @param {Object} report - the report.
+ * Build a closed `<details>` with a list of files, each with the reason it is there.
+ * @param {Object} options - the list.
+ * @param {{name: string, reason: string}[]} options.rows - the files.
+ * @param {number} options.omitted - how many more files are counted but not listed.
+ * @param {string} options.summary - the text of the button that opens the list.
+ * @param {string} options.kind - "refused", "dup" or "ignored" (a CSS class).
  * @returns {HTMLElement} the `<details>` element, closed.
  */
-function refusedList(report) {
-  const items = report.refused.map((item) =>
-    el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.name }), el("span", { text: codeText(item.code, item.params) })),
+function fileList({ rows, omitted, summary, kind }) {
+  const items = rows.map((row) =>
+    el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: row.name }), el("span", { text: row.reason })),
   );
-  if (report.refusedOmitted > 0) {
-    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: report.refusedOmitted }) }));
+  if (omitted > 0) {
+    items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: omitted }) }));
   }
   return el(
     "details",
-    { class: "refused-details" },
-    el("summary", { class: "btn btn-secondary", text: t("ui.data.report.refused_open", { count: report.counts.refused }) }),
+    { class: `refused-details refused-details-${kind}` },
+    el("summary", { class: "btn btn-secondary", text: summary }),
     el("ul", { class: "refused-list" }, ...items),
   );
+}
+
+/**
+ * Build the three lists of files of a report: refused (with the reason), duplicates and ignored.
+ * @param {Object} report - the report.
+ * @returns {{refused: ?HTMLElement, duplicates: ?HTMLElement, ignored: ?HTMLElement}} each list, or null when
+ *   the report has no such files or does not know its counts.
+ */
+function fileLists(report) {
+  const { counts } = report;
+  const none = { refused: null, duplicates: null, ignored: null };
+  if (!report.known) {
+    return none;
+  }
+  const refusedRows = report.refused.map((item) => ({ name: item.name, reason: codeText(item.code, item.params) }));
+  const duplicateRows = report.duplicates.map((item) => ({
+    name: item.name,
+    reason: t(item.alias ? "ui.data.report.duplicate_alias" : "ui.data.report.duplicate_reason"),
+  }));
+  const ignoredRows = report.ignored.map((name) => ({ name, reason: t("ui.data.report.ignored_reason") }));
+  return {
+    refused: counts.refused > 0 ? fileList({ rows: refusedRows, omitted: report.refusedOmitted, kind: "refused", summary: t("ui.data.report.refused_open", { count: counts.refused }) }) : null,
+    duplicates: counts.duplicates > 0 ? fileList({ rows: duplicateRows, omitted: report.duplicatesOmitted, kind: "dup", summary: t("ui.data.report.duplicates_open", { count: counts.duplicates }) }) : null,
+    ignored: counts.ignored > 0 ? fileList({ rows: ignoredRows, omitted: report.ignoredOmitted, kind: "ignored", summary: t("ui.data.report.ignored_open", { count: counts.ignored }) }) : null,
+  };
+}
+
+/**
+ * Open a list of files, bring it into view and put the focus on its button.
+ * @param {HTMLDetailsElement} list - the `<details>` to open.
+ */
+function openList(list) {
+  list.open = true;
+  list.scrollIntoView({ block: "nearest" });
+  list.querySelector("summary").focus();
+}
+
+/**
+ * Build a button for a tile that opens the list of its files.
+ * @param {?HTMLElement} list - the `<details>` to open, or null.
+ * @param {string} text - the text of the button.
+ * @returns {?HTMLElement} the button, or null when there is no list.
+ */
+function seeButton(list, text) {
+  if (!list) {
+    return null;
+  }
+  return el("button", { type: "button", class: "btn btn-secondary btn-sm", text, onclick: () => openList(list) });
 }
 
 /**
@@ -201,32 +253,19 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   const { tone, iconName } = lookOf(report);
   const { counts } = report;
   const note = noteOf(report);
-  const refused = report.known && counts.refused > 0 ? refusedList(report) : null;
+  const lists = fileLists(report);
   const expanded = needsLook(report) && !collapsed;
 
   const showNew =
     counts.added > 0
       ? el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: onShowNew, text: t("ui.data.report.show_new") })
       : null;
-  const seeRefused = refused
-    ? el("button", {
-        type: "button",
-        class: "btn btn-secondary btn-sm",
-        text: t("ui.data.report.see_refused"),
-        onclick: () => {
-          refused.open = true;
-          refused.scrollIntoView({ block: "nearest" });
-          refused.querySelector("summary").focus();
-        },
-      })
-    : null;
-
   const figures = [figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") })];
   if (counts.duplicates > 0) {  // a zero is left out unless it is the reason for the state ("0 added")
-    figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }));
+    figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint"), action: seeButton(lists.duplicates, t("ui.data.report.see_duplicates")) }));
   }
   if (counts.refused > 0) {
-    figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeRefused }));
+    figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeButton(lists.refused, t("ui.data.report.see_refused")) }));
   }
   if (counts.masks > 0) {
     figures.push(figure({ kind: "ok", value: counts.masks, label: t("ui.data.report.masks", { count: counts.masks }), hint: t("ui.data.report.masks_hint") }));
@@ -240,7 +279,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     }
   }
   if (counts.ignored > 0) {
-    figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
+    figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint"), action: seeButton(lists.ignored, t("ui.data.report.see_ignored")) }));
   }
 
   const more = el(
@@ -251,7 +290,9 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
     skipped > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.skipped", { count: skipped }) }) : null,
-    refused,
+    lists.refused,
+    lists.duplicates,
+    lists.ignored,
   );
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => {

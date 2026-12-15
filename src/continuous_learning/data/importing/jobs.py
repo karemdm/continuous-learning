@@ -102,7 +102,10 @@ def report_result(report: ImportReport) -> JsonObject:
 
     Returns:
         ``counts`` (added, duplicates, refused, ignored, total, masks, masks_unsure), ``refused`` (up to
-        ``REFUSED_KEPT`` files with the code and params of the reason), ``refused_omitted``, ``cancelled`` and
+        ``REFUSED_KEPT`` files with the code and params of the reason), ``refused_omitted``,
+        ``duplicates`` (up to ``REFUSED_KEPT`` files with their name and whether the name was kept as an alias
+        of the image), ``duplicates_omitted``, ``ignored`` (up to ``IGNORED_KEPT`` names),
+        ``ignored_omitted``, ``cancelled`` and
         ``task`` (the task that got the added images: ``id``, ``name``, ``images``, ``open``; null when the
         import added none and no task was asked for).
         ``total`` counts images only; ``masks`` are the segmentation masks kept with their images and
@@ -112,6 +115,7 @@ def report_result(report: ImportReport) -> JsonObject:
         {"name": item.name, "code": item.code, "params": item.params}
         for item in report.refused[:REFUSED_KEPT]
     ]
+    duplicates = [{"name": item.name, "alias": item.alias} for item in report.duplicates[:REFUSED_KEPT]]
     return {
         "counts": {
             "added": len(report.added),
@@ -124,6 +128,10 @@ def report_result(report: ImportReport) -> JsonObject:
         },
         "refused": refused,
         "refused_omitted": len(report.refused) - len(refused),
+        "duplicates": duplicates,
+        "duplicates_omitted": len(report.duplicates) - len(duplicates),
+        "ignored": list(report.ignored_names),
+        "ignored_omitted": report.ignored - len(report.ignored_names),
         "cancelled": report.cancelled,
         "task": report.task,
     }
@@ -187,6 +195,7 @@ def run_import_folder(
         detect_masks,
         partial(place_in_task, project_id, target),
     )
+    report.ignored_names = found.ignored_names
     return report_result(report)
 
 
