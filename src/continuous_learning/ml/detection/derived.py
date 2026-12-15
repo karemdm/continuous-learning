@@ -302,14 +302,17 @@ def stale(project_dir: Path, families: Families, card: Mapping[str, Any]) -> boo
         card: the card of a version of boxes.
 
     Returns:
-        True when the card records a source and the type of that source has since a different source version
-        (a newer one, or none); False for a card with no source.
+        True when the card derives its boxes from regions or anomaly maps and the type of that source has
+        since a different source version (a newer one, or none); False for a card with no such source, such
+        as a segmentation version derived from boxes (``segmentation/derived.is_stale`` checks that one).
     """
     source = card.get("source")
     if not isinstance(source, dict):
         return False
-    kind = ANOMALY if source.get("type") == ANOMALY else SOURCE_TYPE
-    return latest_region_version(project_dir, families, kind) != source.get("model")
+    kind = str(source.get("type", SOURCE_TYPE))
+    if kind not in (SOURCE_TYPE, ANOMALY):
+        return False
+    return bool(latest_region_version(project_dir, families, kind) != source.get("model"))
 
 
 def availability(project: Project, project_dir: Path, families: Families, box_type: str) -> JsonObject:

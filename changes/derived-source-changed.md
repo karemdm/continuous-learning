@@ -1,0 +1,1 @@
+- A segmentation version derived from boxes no longer shows "Source changed" as soon as a region version exists, and a version of boxes derived from regions no longer shows "Out of date" when a detection version is current: each check now reads only the versions of its own direction.
