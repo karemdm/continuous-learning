@@ -13,6 +13,12 @@ address on an allowed host (``ALLOWED_DOMAINS``: the hub and its CDN, and the ho
 ``components.DIRECT_HOSTS`` and of the examples with the storage they redirect to), or within the origin of
 the first address (a local server in tests); any other redirect fails the download.
 
+**Code.** A component with a ``code`` block (``ml/catalog/code.py``: DEIMv2) also needs its model code,
+which is not shipped with the application. The same consent covers it: the refusal adds its size, names its
+licence and says when the licence allows non-commercial use only (``non_commercial``, with ``licence_url``),
+and the code is downloaded file by file with the weights, each file checked against its pinned size and
+SHA-256.
+
 Cache: ``<workspace>/cache/weights/<component>-<variant>-<sha256[:8]><suffix>`` (one short flat name: Windows
 limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``.
 """
@@ -22,6 +28,7 @@ import os
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
+from functools import partial
 from http.client import HTTPMessage
 from pathlib import Path
 from typing import IO
@@ -30,6 +37,7 @@ from urllib.parse import urlsplit
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
+from continuous_learning.ml.catalog.code import code_folder, code_ready
 from continuous_learning.ml.catalog.components import Component, Variant
 
 WEIGHTS_FOLDER = Path("cache") / "weights"
@@ -98,8 +106,70 @@ def is_cached(workspace_root: Path, component: Component, variant: Variant) -> b
         return False
 
 
+def code_bytes(workspace_root: Path, component: Component) -> int:
+    """Give the size of the code of a component that still has to be downloaded.
+
+    Args:
+        workspace_root: the workspace.
+        component: the component.
+
+    Returns:
+        The size of its code when it is missing, else 0.
+    """
+    code = component.code
+    if code is None or code_ready(workspace_root, component.id, code):
+        return 0
+    return code.bytes
+
+
+def shifted(progress: Progress, done: int, total: int, received: int, _size: int) -> None:
+    """Report the progress of one file of the code as the progress of all of it.
+
+    Args:
+        progress: called with the bytes received and the size of the code.
+        done: the bytes of the files already downloaded.
+        total: the size of the code.
+        received: the bytes of this file received so far.
+        _size: the size of this file (unused).
+    """
+    progress(done + received, total)
+
+
+def consent_error(
+    workspace_root: Path,
+    parts: Sequence[tuple[Component, Variant]],
+    missing: Sequence[tuple[Component, Variant]],
+) -> WeightsConsentRequired | None:
+    """Describe what a job would download: the weights that are missing and the code of its components.
+
+    Args:
+        workspace_root: the workspace.
+        parts: ``(component, variant)`` pairs the job uses together.
+        missing: the pairs whose weights are missing.
+
+    Returns:
+        The refusal to raise without consent, or None when nothing has to be downloaded.
+    """
+    coded = [component for component, _ in parts if code_bytes(workspace_root, component)]
+    named = list(dict.fromkeys([*(component.id for component, _ in missing), *(item.id for item in coded)]))
+    if not named:
+        return None
+    variants = dict.fromkeys(variant.id for component, variant in parts if component.id in named)
+    licences = [variant.weights.licence for _, variant in missing if variant.weights]
+    licences += [component.code.licence for component in coded if component.code]
+    terms = next((item.code for item in coded if item.code and item.code.non_commercial), None)
+    size = sum(variant.weights.bytes for _, variant in missing if variant.weights)
+    return WeightsConsentRequired(
+        " + ".join(named),
+        " + ".join(variants),
+        size + sum(code_bytes(workspace_root, component) for component in coded),
+        ", ".join(dict.fromkeys(licences)),
+        terms.licence_url() if terms else "",
+    )
+
+
 def require_consent(workspace_root: Path, component: Component, variant: Variant, consent: bool) -> None:
-    """Refuse a job that would download weights the person did not agree to.
+    """Refuse a job that would download weights or code the person did not agree to.
 
     Args:
         workspace_root: the workspace.
@@ -110,9 +180,7 @@ def require_consent(workspace_root: Path, component: Component, variant: Variant
     Raises:
         WeightsConsentRequired: if a download is needed and ``consent`` is false.
     """
-    if consent or is_cached(workspace_root, component, variant) or variant.weights is None:
-        return
-    raise WeightsConsentRequired(component.id, variant.id, variant.weights.bytes, variant.weights.licence)
+    require_consent_all(workspace_root, [(component, variant)], consent)
 
 
 def allowed_redirect(start: str, target: str) -> bool:
@@ -229,7 +297,7 @@ def ensure_weights(
     cancelled: Cancelled,
     hub: str = HUB,
 ) -> Path | None:
-    """Make the weights of a variant available, downloading them when allowed.
+    """Make the weights of a variant and the code of its component available, downloading them when allowed.
 
     Args:
         workspace_root: the workspace.
@@ -249,13 +317,14 @@ def ensure_weights(
         WeightsChecksumMismatch: if the file is not the pinned one.
         DownloadCancelled: if the job was cancelled during the download.
     """
+    require_consent(workspace_root, component, variant, consent)
+    ensure_code(workspace_root, component, consent, progress, cancelled)
     path = weights_path(workspace_root, component, variant)
     weights = variant.weights
     if path is None or weights is None:
         return None
     if is_cached(workspace_root, component, variant):
         return path
-    require_consent(workspace_root, component, variant, consent)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + PART)
     try:
@@ -297,7 +366,7 @@ def missing_weights(
 def require_consent_all(
     workspace_root: Path, parts: Sequence[tuple[Component, Variant]], consent: bool
 ) -> None:
-    """Refuse a job that would download the weights of several components without the person's consent.
+    """Refuse a job that would download the weights or the code of its components without consent.
 
     One answer covers them all: the error names the components and variants joined by `` + ``, the summed
     size of the missing files and their licences.
@@ -310,13 +379,83 @@ def require_consent_all(
     Raises:
         WeightsConsentRequired: if a download is needed and ``consent`` is false.
     """
-    missing = missing_weights(workspace_root, parts)
-    if consent or not missing:
+    if consent:
         return
-    licences = list(dict.fromkeys(variant.weights.licence for _, variant in missing if variant.weights))
-    raise WeightsConsentRequired(
-        " + ".join(component.id for component, _ in missing),
-        " + ".join(variant.id for _, variant in missing),
-        sum(variant.weights.bytes for _, variant in missing if variant.weights),
-        ", ".join(licences),
-    )
+    refusal = consent_error(workspace_root, parts, missing_weights(workspace_root, parts))
+    if refusal is not None:
+        raise refusal
+
+
+def require_code_consent(
+    workspace_root: Path, parts: Sequence[tuple[Component, Variant]], consent: bool
+) -> None:
+    """Refuse a job that runs a version with its own weights but would download the code without consent.
+
+    Args:
+        workspace_root: the workspace.
+        parts: ``(component, variant)`` pairs the job uses together.
+        consent: whether the person agreed to the download.
+
+    Raises:
+        WeightsConsentRequired: if the code of a component is missing and ``consent`` is false.
+    """
+    if consent:
+        return
+    refusal = consent_error(workspace_root, parts, [])
+    if refusal is not None:
+        raise refusal
+
+
+def ensure_code(
+    workspace_root: Path, component: Component, consent: bool, progress: Progress, cancelled: Cancelled
+) -> Path | None:
+    """Make the code of a component available, downloading the missing files when allowed.
+
+    Args:
+        workspace_root: the workspace.
+        component: the component.
+        consent: whether the person agreed to the download.
+        progress: called with the bytes received and the size of the code.
+        cancelled: tells whether the job was cancelled.
+
+    Returns:
+        The folder of the code, or None for a component without code.
+
+    Raises:
+        WeightsConsentRequired: if a download is needed without consent.
+        WeightsDownloadFailed: if the network or the disk failed.
+        WeightsChecksumMismatch: if a file is not the pinned one.
+        DownloadCancelled: if the job was cancelled during the download.
+    """
+    code = component.code
+    if code is None:
+        return None
+    folder = code_folder(workspace_root, component.id, code)
+    if code_ready(workspace_root, component.id, code):
+        return folder
+    if not consent:
+        raise WeightsConsentRequired(
+            component.id, "", code.bytes, code.licence, code.licence_url() if code.non_commercial else ""
+        )
+    done = 0
+    for item in code.files:
+        path = folder / item.path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + PART)
+        try:
+            received, sha256 = stream_download(
+                code.url(item), part, item.bytes, partial(shifted, progress, done, code.bytes), cancelled
+            )
+        except DownloadCancelled:
+            part.unlink(missing_ok=True)
+            raise
+        except (OSError, urllib.error.URLError) as error:
+            part.unlink(missing_ok=True)
+            raise WeightsDownloadFailed(component.id, str(getattr(error, "reason", error))) from error
+        if received != item.bytes or sha256 != item.sha256:
+            part.unlink(missing_ok=True)
+            found = sha256 if received == item.bytes else f"{received} bytes"
+            raise WeightsChecksumMismatch(component.id, item.sha256, found)
+        replace_file(part, path)
+        done += item.bytes
+    return folder

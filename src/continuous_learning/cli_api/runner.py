@@ -26,6 +26,13 @@ NEXT_STEP = {
         "pt": "Rode de novo com --download para baixá-los.",
     },
 }
+# instead, when the licence of what is downloaded allows research and other non-commercial use only
+NON_COMMERCIAL_STEP = {
+    "en": "Its license allows research and other non-commercial use only ({url}). Run again with"
+    " --download to accept it and download them.",
+    "pt": "A licença só permite pesquisa e outros usos não comerciais ({url}). Rode de novo com"
+    " --download para aceitá-la e baixá-los.",
+}
 
 Action = Callable[[Transport, argparse.Namespace], object]
 Formatter = Callable[[object], str]
@@ -97,6 +104,11 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
         print(json.dumps({"error": {"code": code, "detail": text, "params": params}}), file=sys.stderr)
     else:
         step = NEXT_STEP.get(code, {})
+        if step and params.get("non_commercial"):
+            step = {
+                key: line.format(url=params.get("licence_url", ""))
+                for key, line in NON_COMMERCIAL_STEP.items()
+            }
         print(f"{text}\n{step.get(language, step['en'])}" if step else text, file=sys.stderr)
     return FAILED
 

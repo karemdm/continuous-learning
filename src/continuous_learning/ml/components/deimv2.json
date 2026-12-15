@@ -15,10 +15,94 @@
   ],
   "worker": "../workers/det_finetune.py",
   "licence": {
-    "code": "DEIMv2 License (research and other non-commercial use)",
+    "code": "DEIMv2 License (research and other non-commercial use only)",
     "weights": "DEIMv2 License (research and other non-commercial use)",
     "source": "https://github.com/Intellindust-AI-Lab/DEIMv2",
     "verified": true
+  },
+  "code": {
+    "source": "https://raw.githubusercontent.com/Intellindust-AI-Lab/DEIMv2",
+    "revision": "bb2376066a688acf22d3b267aec7bf36a9174cf7",
+    "licence": "DEIMv2 License",
+    "licence_file": "LICENSE.md",
+    "non_commercial": true,
+    "files": [
+      {
+        "path": "LICENSE.md",
+        "sha256": "b37be47a42584f1dd7d90654a7ee1de83225a0a6e398238871cb0155a41733e6",
+        "bytes": 6748
+      },
+      {
+        "path": "engine/backbone/common.py",
+        "sha256": "3c99326a2b84e3f7b1a08a56651dbb97d012e63513df06d4e173758f82e35002",
+        "bytes": 3540
+      },
+      {
+        "path": "engine/backbone/hgnetv2.py",
+        "sha256": "0b775cf44665039aa9a44fe05aedd0f55c161d86e83cb846ef3ba6eec269abdc",
+        "bytes": 21845
+      },
+      {
+        "path": "engine/deim/box_ops.py",
+        "sha256": "ca374c756f45508f07fb8ba4850be327cefcd6eb199000dd9ccbd7d6545537ef",
+        "bytes": 2697
+      },
+      {
+        "path": "engine/deim/deim.py",
+        "sha256": "636131aef151096d2b7da041be9d27ed8086d96e31ba9604841ca1a04bd84647",
+        "bytes": 808
+      },
+      {
+        "path": "engine/deim/deim_criterion.py",
+        "sha256": "23f21500fba49b5bf26c7d165a109270d0832ce10a6eea4083f4174569730141",
+        "bytes": 24632
+      },
+      {
+        "path": "engine/deim/deim_decoder.py",
+        "sha256": "9cd76c73320d18fab50423fcf1bcf0f13ce7446fe5d01a096f806e74ca5cb66d",
+        "bytes": 26609
+      },
+      {
+        "path": "engine/deim/deim_utils.py",
+        "sha256": "e540c579863bba6db3e6d46a3e0f7cd66ba2112a32db2c75c241882bd9aae083",
+        "bytes": 2794
+      },
+      {
+        "path": "engine/deim/denoising.py",
+        "sha256": "d2ec72a09db7c63ec175f0ad1305a071c9a067bdb666425c4e72ddf2bc8693a6",
+        "bytes": 4729
+      },
+      {
+        "path": "engine/deim/dfine_decoder.py",
+        "sha256": "bbdc40fd9f6b9acdb0587dffd8a64c85356cad48622428acc13d38e34d59aba0",
+        "bytes": 33815
+      },
+      {
+        "path": "engine/deim/dfine_utils.py",
+        "sha256": "c546cd277eded116783a29a1a9abea6408a4a807e748bd2c1222b4bbfdb88510",
+        "bytes": 6815
+      },
+      {
+        "path": "engine/deim/hybrid_encoder.py",
+        "sha256": "5b10541e32a265c88ec7c392c3ac7d61e306d6183333c9a7878d5177b52bad96",
+        "bytes": 19003
+      },
+      {
+        "path": "engine/deim/lite_encoder.py",
+        "sha256": "7d89c67707b15870fb387606bcf9dddc04e897bea475a8fd1fa9a285a6143055",
+        "bytes": 3823
+      },
+      {
+        "path": "engine/deim/matcher.py",
+        "sha256": "1e53f31e94b5d66934cb3b41602e72ab8ca854038cad48eec8bcb02f05581084",
+        "bytes": 7149
+      },
+      {
+        "path": "engine/deim/utils.py",
+        "sha256": "b13a104ed743fb3edcdb7f11c11504e8c223ad50e391c4edfdc14d63fa2f9757",
+        "bytes": 6345
+      }
+    ]
   },
   "preprocessing": {
     "decode_mode": "rgb8_exif",

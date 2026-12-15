@@ -3,9 +3,12 @@
 A test that imports a worker module as part of the package has no such path, so ``_common``, ``_gfsam`` and
 ``_spm`` are loaded once here with the workers folder on the path, and stay in ``sys.modules`` for the workers
 that ask for them. ``bpe_model`` writes a tiny SentencePiece BPE model (the format of the tokenizer of TIPS).
+``deimv2_code`` gives the ``code`` of a DEIMv2 detector block: the model code is downloaded on demand, so
+the tests that build the real network read it from ``CL_DEIMV2_CODE`` (a folder the app downloaded) or skip.
 """
 
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -13,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 WORKERS = str(Path(RUN_SCRIPT).parent)
@@ -72,6 +76,16 @@ def write_bpe_model(path: Path, model_type: int = 2) -> Path:
     data += field_bytes(3, field_bytes(1, b"nmt_nfkc") + field_int(3, 1))
     path.write_bytes(data)
     return path
+
+
+@pytest.fixture
+def deimv2_code() -> dict:
+    """The ``code`` of the DEIMv2 detector block from ``CL_DEIMV2_CODE``; skips when it is not downloaded."""
+    folder = os.environ.get("CL_DEIMV2_CODE", "")
+    code = Components().get("deimv2").code
+    if not folder or code is None or not all((Path(folder) / item.path).is_file() for item in code.files):
+        pytest.skip("the model code of DEIMv2 is not downloaded (CL_DEIMV2_CODE)")
+    return {"root": folder, "files": code.hashes()}
 
 
 @pytest.fixture

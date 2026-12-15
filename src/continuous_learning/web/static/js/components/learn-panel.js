@@ -14,6 +14,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { askLearnAgain } from "./learn-again.js";
+import { licenceAcceptance } from "./licence-accept.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
 import { openTrain, trainKey } from "./learn-train.js";
@@ -130,10 +131,9 @@ export function resultLine(card) {
 }
 
 /**
- * Ask whether something may be downloaded (the weights of a model the first time it reads the images, or an example
- * project). The same dialog serves both; the texts come from `what`.
- * @param {Object} params - `{licence}` and, for the weights, `{component, variant}` of the `weights_consent_required`
- *   error or, for an example, `{source}` of the `example_consent_required` error.
+ * Ask whether something may be downloaded (the weights of a model, or an example project); the texts come from `what`.
+ * @param {Object} params - `{licence}` and, for the weights, `{component, variant}` of `weights_consent_required` (with
+ *   `non_commercial`, the licence must be accepted: `licence-accept.js`) or, for an example, `{source}`.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
  * @param {string} [name] - the name of what is downloaded as the person knows it (the family size label, the name of
  *   the example); the internal component and variant are written when it is empty.
@@ -153,6 +153,7 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
       facts.push(el("li", { text: text("size", { size: formatSize(params.bytes) }) }));
     }
     facts.push(el("li", { text: text("where") }), el("li", { text: text("private") }));
+    const licence = licenceAcceptance(params);
     openDialog({
       title: text("title"),
       body: el(
@@ -160,14 +161,15 @@ export function askConsent(params, accept = "ui.learn.consent.accept", name = ""
         { class: "form" },
         el("p", { text: text("body", { name: name || `${params.component} ${params.variant}` }) }),
         el("ul", { class: "learn-consent-facts" }, ...facts),
+        ...licence.nodes,
       ),
       actions: [
         {
           label: t(accept),
           kind: "primary",
           onClick: () => {
-            answered = true;
-            resolve(true);
+            answered = licence.accepted();  // a non-commercial licence needs its box ticked first
+            return answered ? resolve(true) : false;
           },
         },
       ],

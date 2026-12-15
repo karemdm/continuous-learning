@@ -154,8 +154,8 @@ src/continuous_learning/ml/
   workers/_segformer_onnx.py its ONNX wrapper (the logits stretched to the input side, the softmax)
   workers/_seg_engine.py     what the loop needs from a network, and which one runs (U-Net or SegFormer)
   workers/_dfine.py          the D-FINE network, over the RF-DETR one: other classes, input side and backbone rate
-  workers/_deimv2.py         the DEIMv2 network, over the RF-DETR engine: the vendored model code, its loss and weights
-  workers/deimv2/            the model code of DEIMv2 (HGNetv2 variants), vendored with its licence and notice
+  workers/_deimv2.py         the DEIMv2 network, over the RF-DETR engine: the downloaded model code, its loss and weights
+  workers/_deimv2_code.py    checks the DEIMv2 code downloaded on demand (pinned commit, SHA-256 per file) and imports it
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
@@ -288,6 +288,13 @@ variants, each with its timm `model`, `dim`, `batch` per device kind, `default_f
 The weights allow-list is the union of the component catalogues: nothing else is downloaded, and a file of the
 list only with the person's consent (`weights_consent_required`, with the size and the licence). A rule test keeps
 every in-tree component valid with pinned weights.
+
+A component whose model code is under a licence that does not allow every use (DEIMv2) does not ship that code: its
+file has a **code** block (`ml/catalog/code.py`) with the raw address of the repository, the pinned commit, the
+licence, `non_commercial` and every file with its SHA-256 and size. The code is downloaded with the weights under
+the same consent; for a non-commercial licence the answer adds `non_commercial` and `licence_url`, and the dialog
+asks the person to tick a box that accepts the licence (the command line names the licence and its page before
+`--download`). The worker checks every hash again before it imports the files, unchanged.
 
 ### 2.2 Parameters schema
 

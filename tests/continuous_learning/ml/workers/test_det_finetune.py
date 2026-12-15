@@ -293,31 +293,31 @@ def test_the_family_builds_the_deimv2_engine_for_its_component():
     assert isinstance(made.engine, worker._det_engine._deimv2.DeimEngine) and made.engine.size == 320
 
 
-def deimv2_detector(variant: str) -> dict:
-    """The ``component.detector`` of a DEIMv2 variant for a spec."""
+def deimv2_detector(variant: str, code: dict) -> dict:
+    """The ``component.detector`` of a DEIMv2 variant for a spec, with its downloaded model code."""
     component = Components().get("deimv2")
     config = component.variant_config(component.variant(variant))
     size = config.pop("resolution")
-    return {"id": "deimv2", "config": config, "size": size, "mean": [0.0] * 3, "std": [1.0] * 3}
+    return {"id": "deimv2", "config": config, "size": size, "mean": [0.0] * 3, "std": [1.0] * 3, "code": code}
 
 
 @pytest.mark.ml
-def test_the_real_deimv2_with_random_weights_keeps_the_contract(monkeypatch):
-    monkeypatch.syspath_prepend(str(WORKERS))  # the engine imports the vendored package when it builds
+def test_the_real_deimv2_with_random_weights_keeps_the_contract(monkeypatch, deimv2_code):
+    monkeypatch.syspath_prepend(str(WORKERS))  # the engine imports its sibling modules when it builds
     for name in ("torch", "torchvision", "scipy"):
         pytest.importorskip(name)
     spec = {
         "test": {"random_weights": True},
         "seed": 0,
         "params": {"batch_size": 2},
-        "component": {"detector": deimv2_detector("atto")},
+        "component": {"detector": deimv2_detector("atto", deimv2_code)},
     }
     assert worker.Family(spec).self_check(session()[0])["ok"] is True
 
 
-def export_deimv2(tmp_path):
+def export_deimv2(tmp_path, code: dict):
     """Write a DEIMv2 Atto version with random weights, then export it to ONNX."""
-    detector = deimv2_detector("atto")
+    detector = deimv2_detector("atto", code)
     first = {
         "out_dir": str(tmp_path / "v"),
         "inputs": {"classes": ["a", "b"]},
@@ -335,11 +335,11 @@ def export_deimv2(tmp_path):
 
 
 @pytest.mark.ml
-def test_the_real_deimv2_exports_an_onnx_file_with_scores_and_boxes(tmp_path, monkeypatch):
+def test_the_real_deimv2_exports_an_onnx_file_with_scores_and_boxes(tmp_path, monkeypatch, deimv2_code):
     for name in ("torch", "torchvision", "scipy", "safetensors", "onnx", "onnxruntime"):
         pytest.importorskip(name)
     monkeypatch.syspath_prepend(str(WORKERS))
-    result = export_deimv2(tmp_path)
+    result = export_deimv2(tmp_path, deimv2_code)
     # random weights give a degenerate network (its queries tie), so only the file is checked here; the
     # match with ONNX Runtime is checked on the pretrained weights below
     assert result["file"] == "model.onnx" and result["size"] == 320 and result["bytes"] > 0
@@ -351,7 +351,9 @@ def test_the_real_deimv2_exports_an_onnx_file_with_scores_and_boxes(tmp_path, mo
 
 
 @pytest.mark.ml
-def test_the_pretrained_deimv2_atto_learns_and_its_onnx_export_matches_onnx_runtime(tmp_path, monkeypatch):
+def test_the_pretrained_deimv2_atto_learns_and_its_onnx_export_matches_onnx_runtime(
+    tmp_path, monkeypatch, deimv2_code
+):
     for name in ("torch", "torchvision", "scipy", "safetensors", "onnx", "onnxruntime"):
         pytest.importorskip(name)
     weights = os.environ.get("CL_DEIMV2_ATTO_WEIGHTS")  # the model.safetensors of the component, once cached
@@ -360,7 +362,7 @@ def test_the_pretrained_deimv2_atto_learns_and_its_onnx_export_matches_onnx_runt
     monkeypatch.syspath_prepend(str(WORKERS))
     spec = spec_of(tmp_path, epochs=2, batch_size=2, resolution="320")
     spec.pop("test")
-    spec["component"] = {"detector": {**deimv2_detector("atto"), "weights": weights}}
+    spec["component"] = {"detector": {**deimv2_detector("atto", deimv2_code), "weights": weights}}
     result = worker.Family(spec).fit(session()[0])
     assert result["trained"] is True and np.isfinite(result["history"][-1]["loss"])
     exported = worker.Family(
