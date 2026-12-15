@@ -4,7 +4,7 @@ import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.core.review_counts import reviewable_images
-from continuous_learning.ml.detection.card import licences_of
+from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.region_baseline import baseline_summary
@@ -49,17 +49,16 @@ def segment_card(run: SegmentRun) -> JsonObject:
     choice, family, support, reading = run.choice, run.choice.family, run.support, run.reading
     counts = support.counts()
     predict_seconds = float(run.result.get("predict_seconds") or 0.0)
-    own_licences, research_only = licences_of(family)
     source = run.source
     inherited = (
-        {}
+        None
         if source is None
         else {
-            "source": source.pointer(),
-            "licences": list(dict.fromkeys([*own_licences, *source.licences])),
-            "research_only": research_only or source.research_only,
+            "licences": source.licences,
+            "research_only": source.research_only,
         }
     )
+    pointer = {} if source is None else {"source": source.pointer()}
     target = run.target
     return {
         "type": run.annotation_type,
@@ -109,7 +108,8 @@ def segment_card(run: SegmentRun) -> JsonObject:
             "seconds": round(time.monotonic() - run.started, 2),
         },
         **warning_fields(run.outcome.warnings),
-        **inherited,
+        **licence_fields(family, inherited),
+        **pointer,
     }
 
 

@@ -15,7 +15,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.choice import AnomalyChoice
 from continuous_learning.ml.core.runner import Limits
-from continuous_learning.ml.detection.card import licences_of
+from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import LEVELS
 from continuous_learning.ml.versions.versions import RunLog
@@ -135,7 +135,6 @@ def learn_card(run: AnomalyRun) -> JsonObject:
         The card.
     """
     choice, family, support = run.choice, run.choice.family, run.support
-    licences, research_only = licences_of(family)
     per_class = {name: int(count) for name, count in sorted(Counter(support.values()).items())}
     threshold = run.threshold
     return {
@@ -173,8 +172,7 @@ def learn_card(run: AnomalyRun) -> JsonObject:
         "rejections": sum(1 for image_id in run.suggested_ids if run.rejected.get(image_id)),
         "measure": run.measured,
         "env": {"device": choice.device},
-        "licences": licences,
-        "research_only": research_only,
+        **licence_fields(family),
         "seconds": round(time.monotonic() - run.started, 2),
     }
 
