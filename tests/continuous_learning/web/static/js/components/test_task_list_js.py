@@ -1,0 +1,31 @@
+from tests.continuous_learning.web.page_helpers import read_static
+
+from continuous_learning.core.errors import texts
+
+
+def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_count():
+    panel = read_static("js", "components", "task-list.js")
+    assert "/tasks?type=" in panel and "/jobs?type=" in panel and "ui.tasks.incomplete" in panel
+    assert "labelJob(task.id, job.n)" in panel and 'sectionHref("label", task, job)' in panel
+    dialogs = read_static("js", "components", "task-dialogs.js")
+    assert (
+        "?confirm=${impact.images}" in dialogs
+        and 'method: "DELETE"' in dialogs
+        and "ui.tasks.delete.body" in dialogs
+    )
+    assert "/impact?job=${job}" in dialogs and "ui.jobs.delete.renumber" in dialogs
+    assert "deleteJobDialog(" in panel and "ui.jobs.menu.delete" in panel
+    assert '{ method: "PATCH", body: { name: input.value }' in dialogs
+
+
+def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name():
+    # issue #1512: the bars had only a value text, so a screen reader said "24 of 24" with no subject
+    base = ("js", "components")
+    assert '"aria-label": name === null' in read_static(*base, "task-list.js")
+    assert '"aria-label": `${t("ui.goal.title")}: ${name}`' in read_static(*base, "goal-card.js")
+    assert 'bar.setAttribute("aria-label", t("ui.label.progress.title"))' in read_static(
+        *base, "label-progress.js"
+    )
+    assert '"aria-labelledby": ts.text.id' in read_static(*base, "text-search.js")
+    assert texts("pt")["ui.progress.named"] == "Progresso do rótulo: {name}"
+    assert '"aria-labelledby": "import-title"' in read_static(*base, "import-card.js")

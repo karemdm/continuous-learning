@@ -1,0 +1,55 @@
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+
+from continuous_learning.core.errors import texts
+
+
+@needs_node
+def test_the_chosen_likely_level_is_the_last_one_written_with_its_shares_rounded_down():
+    cards = (
+        "[{number: 1, likely_choice: {chosen_at: '2026-12-01T10:00:00+00:00'}}, {number: 2},"
+        " {number: 3, likely_choice: {chosen_at: '2026-12-02T10:00:00+00:00'}}]"
+    )
+    found = node_json(
+        ("components", "likely-choice.js"),
+        "latestChoice, percentDown, targetPercent, choiceText",
+        f"[latestChoice({cards}).model, latestChoice([{{number: 1}}]), latestChoice(undefined),"
+        " percentDown(0.996),"
+        " percentDown(0.5), targetPercent(0.995), targetPercent(0.95),"
+        " choiceText(3, {accuracy: {value: 0.9, low: 0.8, high: 0.95}}, 'classification', true)]",
+    )
+    assert found[:3] == [3, None, None]
+    assert found[3] == "99%" and found[4] == "50%"  # 99.6% right never reads as 100%
+    assert found[5] == "99.5%" and found[6] == "95%" and found[7] == "ui.likely.chosen_short"
+
+
+def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
+    accuracy = "{value: 0.97, low: 0.92, high: 0.99}"
+    used = (
+        "{source: 'target', target: 0.95, from_model: 3, n: 40, coverage: 0.5, measured: 80,"
+        f" accuracy: {accuracy}}}"
+    )
+    found = node_json(
+        ("components", "likely-choice.js"),
+        "usedText",
+        f"[usedText(4, {used}, 'classification'), usedText(4, {used}, 'anomaly'),"
+        " usedText(4, {source: 'own', target: 0.95, from_model: 3, reason: 'unreachable'}, 'classification'),"
+        " usedText(4, {source: 'own', target: 0.95, from_model: 3, reason: 'not_enough_data'}, 'anomaly'),"
+        " usedText(4, {source: 'own', target: null}, 'classification'), usedText(4, undefined, 'anomaly')]",
+    )
+    assert found == [
+        "ui.likely.used_target",
+        "ui.likely.used_target_anomaly",
+        "ui.likely.used_unreachable",
+        "ui.likely.used_short",
+        "ui.likely.used_own",
+        "",
+    ]
+    card = read_static("js", "components", "evaluate-likely.js")
+    assert "drawUsed(s)" in card and "[drawUsed(s), ...drawShort(found, s.type)]" in card
+    assert "likelyUsedNote(card)" in read_static("js", "components", "version-card.js")
+    review = read_static("js", "components", "label", "label-review.js")
+    assert "card.likely_level ?? null" in review
+    for language in ("en", "pt"):
+        words = texts(language)
+        for key in ("used_target", "used_target_anomaly", "used_unreachable", "used_short"):
+            assert "{target}" in words[f"ui.likely.{key}"] and "{from}" in words[f"ui.likely.{key}"]

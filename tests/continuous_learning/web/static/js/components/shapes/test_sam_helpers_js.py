@@ -1,0 +1,60 @@
+from tests.continuous_learning.web.page_helpers import SAM_NAMES, needs_node, node_json
+
+
+@needs_node
+def test_click_to_segment_names_the_candidates_and_walks_them():
+    expression = (
+        "[[0, 1, 2].map((index) => candidateKey(index, 3)), candidateKey(0, 1),"
+        " stepCandidate(2, 1, 3), stepCandidate(0, -1, 3), stepCandidate(0, 1, 0)]"
+    )
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown == [
+        ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"],
+        "ui.sam.candidate.single",
+        0,
+        2,
+        0,
+    ]
+
+
+@needs_node
+def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
+    expression = (
+        "[isDrag([0, 0], [3, 2]), isDrag([0, 0], [4, 3]), relativeBox([0.8, -0.2], [0.2, 0.5]),"
+        " decodeBody('i1', [{point: [0.1, 0.2], positive: true},"
+        " {point: [0.3, 0.4], positive: false}], null),"
+        " decodeBody('i1', [], [0, 0, 1, 1], 'mobilesam')]"
+    )
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown == [
+        False,
+        True,
+        [0.2, 0, 0.8, 0.5],
+        {"image_id": "i1", "component": "sam21", "points": [[0.1, 0.2, 1], [0.3, 0.4, 0]]},
+        {"image_id": "i1", "component": "mobilesam", "points": [], "box": [0, 0, 1, 1]},
+    ]
+
+
+@needs_node
+def test_click_to_segment_says_about_n_seconds_only_when_measured_and_warns_on_a_wide_mask():
+    expression = "[preparingText(null), preparingText(0), preparingText(7.6).key, isWide(0.81), isWide(0.8)]"
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown[0] == {"key": "ui.sam.preparing.unknown", "params": {}} and shown[1] == shown[0]
+    assert shown[2:] == ["ui.sam.preparing.about", True, False]
+
+
+@needs_node
+def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_outline():
+    expression = (
+        "(() => { const part = { points: [[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]], holes: [] };"
+        " const made = polygonsOf([part, part], { width: 100, height: 100 }, 'c001', idsFrom('o3', 2));"
+        " return [idsFrom('o3', 3), idsFrom('o1', 0), made.map((item) => [item.id, item.kind, item.class_id,"
+        " item.source, item.points.length, item.outline[0].length, item.tolerance])]; })()"
+    )
+    names = SAM_NAMES + ", idsFrom, polygonsOf"
+    shown = node_json(("components", "shapes", "sam-helpers.js"), names, expression)
+    assert shown[:2] == [["o3", "o4", "o5"], []]
+    assert shown[2] == [
+        ["o3", "polygon", "c001", "human", 4, 5, 0.5],
+        ["o4", "polygon", "c001", "human", 4, 5, 0.5],
+    ]

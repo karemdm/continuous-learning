@@ -30,7 +30,7 @@ def test_interface_files_run_the_page_tests():
     selected = changed_tests.select(
         ["src/continuous_learning/web/static/js/main.js", "src/continuous_learning/i18n/pt.json"]
     )
-    assert selected == ["tests/continuous_learning/web/test_pages.py", "tests/rules"]
+    assert selected == ["tests/continuous_learning/web", "tests/rules"]
 
 
 def test_configuration_runs_everything():

@@ -1,0 +1,40 @@
+import re
+
+from tests.continuous_learning.web.page_helpers import read_label_css, read_static
+
+from continuous_learning.web.pages import STATIC_DIR
+
+
+def test_class_chips_of_a_run_wrap_as_whole_chips_and_the_label_filter_rules_stay_scoped():
+    projects = read_static("css", "projects.css")
+    chip = projects[projects.index("\n.class-chip {") :]
+    chip = chip[: chip.index("}")]
+    assert "white-space: nowrap" in chip  # a chip never breaks inside
+    assert ".class-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis;" in projects
+    assert "flex-wrap: wrap; gap: var(--space-1_5) var(--space-2)" in projects
+    label = read_label_css()
+    # the chips of the class filter (one scrolling row on a phone) must not reach the chips of a run
+    assert not re.search(r"^\s*\.class-chips \{", label, re.MULTILINE)
+    assert label.count(".class-filter .class-chips {") == 2
+    models = read_static("css", "models.css")
+    assert ".run-history-cards > li {" in models and ".run-history-cards li {" not in models
+
+
+def test_the_picker_styles_keep_a_ring_that_shows_on_any_colour_and_a_touch_size():
+    css = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
+    handle = re.search(r"\.picker-handle \{([^}]*)\}", css)
+    assert handle is not None
+    # the swatch ring of the colour system: a surface halo and the text colour (see test_contrast)
+    assert "var(--surface)" in handle.group(1) and "var(--text)" in handle.group(1)
+    assert "touch-action: none" in css and "var(--hit-min)" in css
+    assert ".picker-area:focus-visible" in css
+
+
+def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
+    css = read_static("css", "projects.css")
+    tile = css[css.index(".metric-value {") :].splitlines()[0]
+    assert "var(--mono)" not in tile and "tabular-nums" in tile
+    models_css = read_static("css", "models.css")
+    assert "var(--mono)" not in models_css[models_css.index(".box-tile .metric-value") :].splitlines()[0]
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'badge-warn"' not in picker and 'speed === "good" ?' not in picker

@@ -1,0 +1,120 @@
+import json
+
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+
+from continuous_learning.web.pages import STATIC_DIR
+
+
+@needs_node
+def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
+    card = (
+        "{number: 2, family: 'f', support: {n: 10, per_class: {a: 30, b: 10}}, counts: {instances: 40},"
+        " measure: {status: 'measured', primary: 'map50', n: {images: 50, instances: 120},"
+        " map50: {value: 0.4, low: 0.3, high: 0.5}}}"
+    )
+    points = node_json(
+        ("shell", "measure.js"),
+        "curvePoints, isBoxMeasure",
+        f"[curvePoints([{card}], 2), isBoxMeasure({{n: 3}})]",
+    )
+    (point,), plain = points
+    assert point["x"] == 20 and point["value"] == 0.4 and point["current"] is True and plain is False
+
+
+@needs_node
+def test_runs_versions_and_evaluate_count_the_levels_of_the_suggestions_the_same_way():
+    # issue #1531: Evaluate said "every suggestion is Uncertain, Don't know: 0" while Runs said 8 Don't know
+    expression = (
+        "[levelCounts({n: 8, likely: 0, uncertain: 0, dont_know: 8}),"
+        " levelCounts({boxes: 50, likely: 0, uncertain: 46}), levelCounts(null)]"
+    )
+    kept, boxes, none = node_json(("shell", "measure.js"), "levelCounts", expression)
+    assert kept == {"likely": 0, "uncertain": 0, "dontKnow": 8}
+    assert boxes == {"likely": 0, "uncertain": 46, "dontKnow": 4} and none["dontKnow"] == 0
+    assert "levelCounts(suggested)" in read_static("js", "components", "version-card.js")
+    for name in ("run-list.js", "evaluate-measure.js"):
+        assert "suggestionsLine(" in read_static("js", "components", name), name
+
+
+@needs_node
+def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
+    expression = (
+        "[rangeText({value: 0.9123, low: 0.8601, high: 0.9402}), rangeText(null), signedRange({value: 0.04, low: -0.01, high: 0.07}),"  # noqa: E501 (JavaScript)
+        " measureStatus({status: 'measured'}), measureStatus(undefined), classesBelowFloor([{class: 'a', n: 4}, {class: 'b', n: 12}], 10)]"  # noqa: E501 (JavaScript)
+    )
+    names = "rangeText, signedRange, measureStatus, classesBelowFloor"
+    ranged, dash, signed, status, none, below = node_json(("shell", "measure.js"), names, expression)
+    assert ranged == "0.91 (0.86–0.94)" and dash == "–"
+    assert signed == "+0.04 (−0.01 / +0.07)"
+    assert status == "measured" and none == "none" and below == ["a"]
+
+
+@needs_node
+def test_images_kept_but_none_scored_is_told_apart_from_no_images_kept():
+    expression = (
+        "[isUnscored({status: 'none', n: {images: 2, pixels: 0}}), isUnscored({status: 'none'}),"
+        " isUnscored({status: 'none', n: {images: 0}}), isUnscored({status: 'measured', n: {images: 2}})]"
+    )
+    assert node_json(("shell", "measure.js"), "isUnscored", expression) == [True, False, False, False]
+
+
+@needs_node
+def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_class():
+    cards = (
+        "[{number: 1, support: {n: 120, per_class: {a: 60, b: 60}}, measure: {status: 'measured', macro_f1: {value: 0.6, low: 0.5, high: 0.7}}},"  # noqa: E501 (JavaScript)
+        " {number: 2, support: {n: 40, per_class: {a: 20, b: 20}}, measure: {status: 'measured', macro_f1: {value: 0.4, low: 0.3, high: 0.5}}},"  # noqa: E501 (JavaScript)
+        " {number: 3, support: {n: 40, per_class: {a: 20, b: 20}}, measure: {status: 'not_enough_data'}},"
+        " {number: 4, support: {n: 10, per_class: {a: 5, b: 5}}}]"
+    )
+    expression = f"[curvePoints({cards}, 1).map((point) => [point.number, point.x, point.current]), examplesPerClass({{support: {{n: 0, per_class: {{}}}}}})]"  # noqa: E501 (JavaScript)
+    points, empty = node_json(("shell", "measure.js"), "curvePoints, examplesPerClass", expression)  # noqa: E501
+    assert points == [[2, 20, False], [1, 60, True]]
+    assert empty == 0
+
+
+@needs_node
+def test_the_learning_curve_of_an_anomaly_version_is_its_image_auroc():
+    auroc = "{value: 0.9, low: 0.8, high: 1}"
+    support = "{n: 10, per_class: {a: 8, b: 2}}"
+    cards = f"[{{number: 1, support: {support}, measure: {{status: 'measured', primary: 'auroc', auroc: {auroc}}}}}]"  # noqa: E501 (JavaScript)
+    expression = f"curvePoints({cards}, 1).map((point) => [point.number, point.value, point.low, point.high])"
+    points = node_json(("shell", "measure.js"), "curvePoints", expression)
+    assert points == [[1, 0.9, 0.8, 1]]  # not NaN: the measure of the type has no macro_f1
+    curve = read_static("js", "components", "learning-curve.js")
+    assert 'metric: "ui.models.compare.auroc"' in curve and "ui.evaluate.curve.anomaly_title" in curve
+    assert "project.type === ANOMALY ? ANOMALY_CURVE" in read_static("js", "pages", "evaluate.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "AUROC" in texts["ui.evaluate.curve.anomaly_title"]
+
+
+@needs_node
+def test_the_confusion_matrix_rows_add_up_and_empty_rows_have_no_share():
+    confusion = "{classes: ['a', 'b', 'c'], counts: [[18, 2, 0], [1, 14, 0], [0, 0, 0]]}"
+    expression = f"confusionRows({confusion}).map((row) => [row.truth, row.total, row.cells.map((cell) => [cell.count, cell.share, cell.right])])"  # noqa: E501 (JavaScript)
+    rows = node_json(("shell", "measure.js"), "confusionRows", expression)  # noqa: E501
+    assert [row[1] for row in rows] == [20, 15, 0]
+    assert rows[0][2][0] == [18, 0.9, True] and rows[0][2][1] == [2, 0.1, False]
+    assert rows[2][2] == [[0, 0, False], [0, 0, False], [0, 0, True]]
+
+
+@needs_node
+def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_is_likely():
+    expression = (
+        "(() => { const n = anomalyLevelNotes; const key = (items) => items.map((x) => x.split(' ')[0]);"
+        " return [n(null), key(n({threshold: null, normal_images: 3})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null, missing_images: {defect: 22}})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: null})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4, separation: {status: 'overlap'}})),"
+        " key(n({threshold: 0.2, normal_images: 12, likely_abnormal: 0.4,"
+        " separation: {status: 'separated'}}))]; })()"
+    )
+    found = node_json(("shell", "measure.js"), "anomalyLevelNotes", expression)
+    assert found[0] == []
+    assert found[1] == ["ui.models.card.anomaly_no_threshold"]
+    assert found[2] == ["ui.models.card.anomaly_threshold"]
+    assert found[3] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely_missing"]
+    assert found[4] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely"]
+    assert found[5] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_overlap"]
+    assert found[6] == ["ui.models.card.anomaly_threshold"]

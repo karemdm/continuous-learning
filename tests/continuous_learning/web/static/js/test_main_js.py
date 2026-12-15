@@ -1,6 +1,73 @@
-"""Checks of static/js/main.js: how the router shows a project that cannot be read."""
+"""Checks of static/js/main.js: the router and the views it shows."""
 
-from tests.continuous_learning.web.test_pages import STATIC_DIR, read_static
+import pytest
+from tests.continuous_learning.web.page_helpers import read_label_screen, read_static
+
+from continuous_learning.web.pages import STATIC_DIR
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [("/static/js/main.js", "text/javascript"), ("/static/css/app.css", "text/css")],
+)
+def test_static_files_have_the_type_a_browser_needs(client, path, kind):
+    # a browser refuses a module script that is not served as JavaScript
+    assert client.get(path).headers["content-type"].startswith(kind)
+
+
+def test_the_data_area_is_drawn_from_its_own_template_and_stylesheet(client):
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'data: "view-data"' in router and "showData(" in router
+    assert "/static/css/data.css" in client.get("/").text
+
+
+def test_the_label_area_is_drawn_from_its_own_template(client):
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'label: "view-label"' in router and "showLabel(" in router
+    assert "view-soon" in client.get("/").text  # the placeholder stays for areas without a screen
+
+
+def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
+    router = read_static("js", "main.js")
+    assert "showLabel(page, () => renderRoute(false), route.scope)" in router
+    assert "#/p/<id>/<section>" in read_static("js", "shell", "routes.js")
+    screen = read_label_screen()
+    assert (
+        "scope: s.queueScope" in screen
+        and "readScopeSummary(" in screen
+        and "ui.label.end.job_done" in screen
+    )
+    scope = read_static("js", "components", "label-scope.js")
+    assert (
+        "ui.label.scope.job" in scope
+        and "ui.label.scope.previous" in scope
+        and "ui.label.scope.next" in scope
+    )
+
+
+def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the_project_is_read():
+    main = read_static("js", "main.js")
+    assert "currentProject()?.id === route.projectId ? currentProject().name" in main
+    assert "startLoading(view, SECTION_SHAPES[route.section]" in main and "waiting?.();" in main
+    project = read_static("js", "pages", "project.js")
+    assert 'startLoading(root.querySelector("#project-loading"), "cards"' in project
+    assert "draw().finally(stopLoading);" in project
+    template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="project-loading"' in template
+
+
+def test_the_evaluate_area_is_drawn_from_its_own_template_and_script(client):
+    page = client.get("/").text
+    assert '<template id="view-evaluate">' in page and 'id="evaluate-body"' in page
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'evaluate: "view-evaluate"' in router and "showEvaluate(" in router
+
+
+def test_evaluate_is_drawn_again_when_the_language_changes():
+    """The router draws Evaluate again with the new language, as its script writes the body (#936)."""
+    router = read_static("js", "main.js")
+    language = router[router.index('"cl:language"') :]
+    assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
 
 
 def test_an_unreachable_app_is_not_shown_as_a_missing_project():

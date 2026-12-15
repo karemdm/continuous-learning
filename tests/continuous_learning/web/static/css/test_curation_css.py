@@ -1,0 +1,38 @@
+from tests.continuous_learning.web.page_helpers import css_rules, read_static
+
+
+def test_the_whole_map_frame_shows_a_crosshair_for_every_tool():
+    css = read_static("css", "curation.css")
+    assert all("cursor: crosshair" in body for body in css_rules(css, ".cur-map-frame"))
+    assert all("cursor: crosshair" in body for body in css_rules(css, ".cur-canvas") if "cursor" in body)
+    scripts = "".join(
+        read_static("js", "components", "curation", name)
+        for name in ("map-tools.js", "map-render.js", "curation-map.js", "map-geometry.js")
+    )
+    assert ".cursor" not in scripts and "grab" not in scripts  # no tool turns it into a pointer or a hand
+
+
+def test_the_gallery_sizes_and_the_data_header_buttons_are_44_px_tap_targets_on_a_phone():
+    # issue #1442: at 375 px the S M L buttons were 36 px wide and Import, Export, Trash and Learn 40 px high
+    curation = read_static("css", "curation.css")
+    assert (
+        "  .cur-gallery .btn-icon, .cur-gallery-sizes .btn { min-inline-size: var(--hit-min); }" in curation
+    )
+    data = read_static("css", "data.css")
+    assert "  .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }" in data
+
+
+def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideways():
+    # issue #1421 (layout): at 1440 px the checks are one row of chips and a 22 rem column holds the clusters,
+    # the regions and the selection line; at 375 px the checks wrapped in a strip that scrolled sideways
+    css = read_static("css", "curation.css")
+    chips = "@media (min-width: 1440px), (max-width: 767px) {\n  .cur-tiles { display: flex; flex-wrap: wrap;"
+    assert chips in css
+    assert "overflow-x: auto" not in css and "scroll-snap" not in css
+    assert '"map clusters" "map regions" "map summary"' in css and "minmax(0, 1fr) 22rem" in css
+    assert ".cur-maprow, .cur-side { display: contents; }" in css
+    assert ".cur-bar-host { position: static; }" not in css
+    assert ".cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }" in css
+    curation = read_static("js", "components", "curation", "curation.js")
+    assert 'el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element)' in curation
+    assert len(curation.splitlines()) <= 500

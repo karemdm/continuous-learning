@@ -1,0 +1,387 @@
+"""Helpers shared by the tests of the interface files (scripts, stylesheets, templates)."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from continuous_learning.web.pages import STATIC_DIR
+
+ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
+
+
+NODE = shutil.which("node")
+
+
+def listed(script: str, name: str) -> tuple[str, ...]:
+    found = re.search(name + r" = \[([^\]]+)\]", script)
+    assert found is not None
+    return tuple(re.findall(r'"([^"]+)"', found.group(1)))
+
+
+def read_static(*parts):
+    return STATIC_DIR.joinpath(*parts).read_text(encoding="utf-8")
+
+
+def read_data_page():
+    """The Data page: `components/data-library.js` and the modules of `components/data/` joined."""
+    folder = STATIC_DIR / "js" / "components"
+    files = [folder / "data-library.js", *sorted((folder / "data").glob("*.js"))]
+    return "\n".join(path.read_text(encoding="utf-8") for path in files)
+
+
+REVIEW_CORE = ("review-answers.js", "review-view.js", "review-levels.js")
+
+
+def read_review_core():
+    """The review shared by every shape kind (`components/review/`) joined."""
+    return "\n".join(read_static("js", "components", "review", name) for name in REVIEW_CORE)
+
+
+def read_shapes_group(name):
+    """A tool of `components/shapes` (`mask-<name>.js` and its parts `<name>-*.js`) joined.
+
+    The review and the threshold also read the shared review modules.
+    """
+    folder = STATIC_DIR / "js" / "components" / "shapes"
+    files = [folder / f"mask-{name}.js", *sorted(folder.glob(f"{name}-*.js"))]
+    source = "\n".join(path.read_text(encoding="utf-8") for path in files)
+    return "\n".join([source, read_review_core()]) if name in ("review", "threshold") else source
+
+
+def read_label_css():
+    """The stylesheets of the Label workspace joined in the order the page loads them."""
+    page = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
+    names = re.findall(r"/static/css/(label[a-z-]*[.]css)", page)
+    return "\n".join(read_static("css", name) for name in names)
+
+
+REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
+
+
+def read_label_screen():
+    """The modules of the Label screen joined, with the review modules it shares.
+
+    The screen is split in `components/label/label-*.js`.
+    """
+    folder = STATIC_DIR / "js" / "components" / "label"
+    paths = [*sorted(folder.glob("label-*.js")), *(folder.parent / name for name in REVIEW_SHARED)]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
+def read_polygon_editor():
+    """The modules of the polygon editor joined (the editor is split in `components/shapes/polygon-*.js`)."""
+    folder = STATIC_DIR / "js" / "components" / "shapes"
+    names = ("editor", "state", "dom", "view", "query", "edit", "pointer", "api", "helpers", "config")
+    return "\n".join((folder / f"polygon-{name}.js").read_text(encoding="utf-8") for name in names)
+
+
+def read_labeled_dialog():
+    """The labelled import: the source dialog, the preview dialog and the parts both previews share."""
+    names = ("labeled-dialog.js", "labeled-preview.js", "import-preview.js")
+    return "\n".join(read_static("js", "components", name) for name in names)
+
+
+BOX_SCREEN_MODULES = (
+    "box-screen.js",
+    "box-state.js",
+    "box-open.js",
+    "box-build.js",
+    "box-hooks.js",
+    "box-paint.js",
+    "box-strip.js",
+    "box-marks.js",
+    "box-answers.js",
+    "box-data.js",
+    "box-nav.js",
+    "box-shortcuts.js",
+)
+
+
+def read_box_screen():
+    """The source of the box Label screen.
+
+    Its modules in `components/boxes`, then the review modules it shares.
+    """
+    source = "\n".join(read_static("js", "components", "boxes", name) for name in BOX_SCREEN_MODULES)
+    return "\n".join([source, *(read_static("js", "components", name) for name in REVIEW_SHARED)])
+
+
+BOX_REVIEW_MODULES = (
+    "box-review.js",
+    "box-review-state.js",
+    "box-review-view.js",
+    "box-review-answers.js",
+    "box-review-drag.js",
+    "box-review-api.js",
+)
+
+
+BOX_EDITOR_MODULES = (
+    "box-editor.js",
+    "box-geometry.js",
+    "box-editor-state.js",
+    "box-editor-view.js",
+    "box-editor-api.js",
+    "box-editor-pointer.js",
+)
+
+
+BOX_DIALOG_MODULES = (
+    "boxes-dialog.js",
+    "boxes-dialog-parts.js",
+    "boxes-dialog-source.js",
+    "boxes-dialog-preview.js",
+)
+
+
+BOX_SPLIT = {
+    "box-review.js": BOX_REVIEW_MODULES,
+    "box-editor.js": BOX_EDITOR_MODULES,
+    "boxes-dialog.js": BOX_DIALOG_MODULES,
+}
+
+
+def read_component(name):
+    """A component by file name; the box screens live in `components/boxes`.
+
+    The review, the editor and the import dialogs are each several modules, read joined.
+    """
+    if name == "box-screen.js":
+        return read_box_screen()
+    if name == "label-screen.js":
+        return read_label_screen()
+    if name in BOX_SPLIT:
+        source = "\n".join(read_static("js", "components", "boxes", part) for part in BOX_SPLIT[name])
+        return "\n".join([source, read_review_core()]) if name == "box-review.js" else source
+    if name in BOX_SCREEN_MODULES:
+        return read_static("js", "components", "boxes", name)
+    return read_static("js", "components", *name.split("/"))
+
+
+def scripts():
+    """Every script of the interface with its path."""
+    return [(path, path.read_text(encoding="utf-8")) for path in sorted((STATIC_DIR / "js").rglob("*.js"))]
+
+
+def node_json(module: tuple[str, ...], names: str, expression: str):
+    """Evaluate an expression with functions of a module in Node (pure functions need no browser).
+
+    Args:
+        module: the path of the module under ``static/js``.
+        names: what to import, for example ``"pickNextStep"``.
+        expression: the JavaScript expression whose value (as JSON) is returned.
+
+    Returns:
+        The value of the expression.
+    """
+    url = STATIC_DIR.joinpath("js", *module).as_uri()
+    script = f'import {{ {names} }} from "{url}";\nconsole.log(JSON.stringify({expression}));'
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    return json.loads(done.stdout)
+
+
+needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
+
+
+NETWORKS = (
+    "const net = (id, group, approach = 'memory', extra = {}) => ({id, group, approach, variants: [{id: 's'}],"  # noqa: E501 (JavaScript)
+    " ...extra});"
+)
+
+
+EXPORTING = "{approach: 'finetune', operations: {export: {where: 'worker'}}}"
+
+
+EXPORTING_HEAD = "{approach: 'memory', operations: {export: {where: 'worker'}}}"
+
+
+NOT_EXPORTING = "{approach: 'finetune', operations: {}}"
+
+
+MATCHING = "{approach: 'matching', operations: {}}"
+
+
+REGIONS = "type: 'segmentation', output: 'region_probs'"
+
+
+WEIGHTS = "artefact: {kind: 'weights', files: ['weights/model.json']}"
+
+
+COMPONENTS = STATIC_DIR / "js" / "components"
+
+
+def color_math(expression):
+    """Evaluate an expression with the functions of ``color-math.js`` in Node.
+
+    Args:
+        expression: the JavaScript expression whose value (as JSON) is returned.
+
+    Returns:
+        The value of the expression.
+    """
+    return node_json(
+        ("components", "color-math.js"), "clamp, isHex, hexToHsv, hsvToHex, areaKey, hueKey", expression
+    )
+
+
+RUN_ROWS = """[
+  {state: "done", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T10:00:00Z",
+   finished: "2026-01-01T10:10:00Z", epochs: 10, support: {images: 6}},
+  {state: "done", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T09:00:00Z",
+   finished: "2026-01-01T09:20:00Z", epochs: 10, support: {images: 6}},
+  {state: "done", family: "f", variant: "nano", device: "cuda:0", started: "2026-01-01T08:00:00Z",
+   finished: "2026-01-01T08:01:00Z", epochs: 10, support: {images: 6}},
+  {state: "failed", family: "f", variant: "nano", device: "cpu", started: "2026-01-01T07:00:00Z",
+   finished: "2026-01-01T07:00:05Z", epochs: 1, support: {images: 6}},
+  {state: "done", family: "f", variant: "base", device: "cpu", started: "2026-01-01T06:00:00Z",
+   finished: "2026-01-01T09:00:00Z", epochs: 1, support: {images: 1}}
+]"""
+
+
+MASK_NAMES = (
+    "workSize, bitsFrom, unpack, stampSegment, fullResolution, fillHoles, fillInside, combine, bitsHas,"
+    " bitsExtent, maskChanged, stepSize, clampSize, sizeOfSlider, sliderOfSize, presetSize, smoothPoint,"
+    " ringOffset"
+)
+
+
+SAM_NAMES = "candidateKey, decodeBody, isDrag, isWide, preparingText, relativeBox, stepCandidate"
+
+
+CONVERT_NAMES = "polygonBits, simplifyOutline, simplifyRing"
+
+
+def css_rules(css: str, selector: str) -> list[str]:
+    """Give the declarations of every rule of a stylesheet whose selector list names a selector.
+
+    Args:
+        css: the stylesheet.
+        selector: the selector, for example ``".label-work"``.
+
+    Returns:
+        The declarations of each rule, in the order of the stylesheet.
+    """
+    pattern = r"(?:^|[{},])\s*([^{}]*?" + re.escape(selector) + r"(?![\w-])[^{}]*)\{([^{}]*)\}"
+    return [body for _, body in re.findall(pattern, css)]
+
+
+def picture_floor(css: str) -> tuple[int, int]:
+    """Read the floor of the picture of Label: the pixels and the share of the window height.
+
+    Args:
+        css: the stylesheets of Label.
+
+    Returns:
+        ``(pixels, percent)`` of ``--picture-min: max(<pixels>px, <percent>dvh)``.
+    """
+    found = re.search(r"--picture-min: max\((\d+)px, (\d+)dvh\)", css)
+    assert found, "the picture of Label has no floor"
+    return int(found.group(1)), int(found.group(2))
+
+
+GEOMETRY = ("components", "curation", "map-geometry.js")
+
+
+DOCS = Path(__file__).resolve().parents[3] / "docs"
+
+
+# issue #1325, part 1: copy the boxes of the previous labeled image
+COPY_KEYS = (
+    "ui.boxes.copy.label",
+    "ui.boxes.copy.hint.one",
+    "ui.boxes.copy.hint.other",
+    "ui.boxes.copy.none",
+    "ui.boxes.copy.has_boxes",
+    "ui.boxes.copy.failed",
+    "ui.boxes.copy.note.one",
+    "ui.boxes.copy.note.other",
+    "ui.boxes.copy.keep",
+    "ui.boxes.copy.kept",
+    "ui.boxes.copy.info_term",
+    "ui.boxes.copy.info.one",
+    "ui.boxes.copy.info.other",
+    "ui.boxes.copy.pending",
+    "ui.boxes.keys.copy",
+    "ui.boxes.copy.pick.label",
+    "ui.boxes.copy.pick.hint",
+    "ui.boxes.copy.pick.title",
+    "ui.boxes.copy.pick.intro",
+    "ui.boxes.copy.pick.class",
+    "ui.boxes.copy.pick.all_classes",
+    "ui.boxes.copy.pick.objects",
+    "ui.boxes.copy.pick.count",
+    "ui.boxes.copy.pick.go",
+    "ui.boxes.copy.pick.none",
+)
+
+
+def node_run(module: tuple[str, ...], script: str) -> object:
+    """Run a script that imports a module of the interface in Node.
+
+    Args:
+        module: the module to import as ``mod``.
+        script: the body of an async function whose returned value is printed as JSON.
+
+    Returns:
+        The value the script returned.
+    """
+    code = (
+        "globalThis.window = globalThis;\n"
+        f'const mod = await import("{STATIC_DIR.joinpath("js", *module).as_uri()}");\n'
+        f"const result = await (async () => {{ {script} }})();\n"
+        "console.log(JSON.stringify(result));\nprocess.exit(0);"
+    )
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    return json.loads(done.stdout)
+
+
+# issue #1325, part 2: polygons and masks, and copying only some of the objects
+SHAPE_COPY_KEYS = (
+    "ui.shapes.copy.hint.one",
+    "ui.shapes.copy.hint.other",
+    "ui.shapes.copy.none",
+    "ui.shapes.copy.has_boxes",
+    "ui.shapes.copy.failed",
+    "ui.shapes.copy.note.one",
+    "ui.shapes.copy.note.other",
+    "ui.shapes.copy.info.one",
+    "ui.shapes.copy.info.other",
+    "ui.shapes.keys.copy",
+    "ui.shapes.copy.pick.hint",
+    "ui.shapes.copy.pick.intro",
+    "ui.shapes.copy.pick.kind.polygon",
+    "ui.shapes.copy.pick.kind.mask",
+)
+
+
+CATALOG_FILE = STATIC_DIR / "js" / "shell" / "key-catalog.js"
+
+
+def run_node(script: str):
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    return json.loads(done.stdout)

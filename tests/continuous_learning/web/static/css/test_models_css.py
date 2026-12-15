@@ -1,0 +1,102 @@
+import re
+
+from tests.continuous_learning.web.page_helpers import read_label_css, read_static
+
+from continuous_learning.core.errors import texts
+from continuous_learning.web.pages import STATIC_DIR
+
+
+def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_stays():
+    css = read_static("css", "models.css")
+    desktop_rule = ".versions-table { max-block-size: none; }"
+    phone_media = "@media (max-width: 767px) {"
+    desktop = css[: css.index(phone_media, css.index(desktop_rule))]
+    # the desktop table has no scroll box of its own: the page scrolls
+    assert desktop_rule in desktop
+    start = css.index("/* phone: a version is a card")
+    block = css[start : css.index("\n}\n", start)]
+    # no horizontal scroll on a phone; line 1 version, family, menu; line 2 run and date; two labelled values
+    assert phone_media in block and "overflow: visible" in block
+    assert (
+        '"ver fam fam menu" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make"'
+        in block
+    )
+    assert "grid-area: menu" in block and "grid-area: make" in block
+    # the selected card is one fill with a 2 px brand rule, and no cell paints its own background over it
+    assert (
+        'tr[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }'
+        in block
+    )
+    assert 'tr[aria-selected="true"] > * { background: transparent; }' in block
+    assert "td:nth-child(6):empty { display: none; }" in block  # no empty block in the card
+    assert "content: attr(data-label)" in block
+    versions = read_static("js", "components", "version-list.js")
+    # the menu cell that the phone rule places on the first line, and the labels of the two values
+    assert 'el("td", { class: "row-menu" }' in versions
+    assert '"data-label": t("ui.models.versions.card_measure")' in versions
+
+
+def test_the_models_area_is_drawn_from_its_own_template_script_and_stylesheet(client):
+    page = client.get("/").text
+    assert '<template id="view-models">' in page and 'id="models-body"' in page
+    assert "/static/css/models.css" in page
+    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
+    assert 'models: "view-models"' in router and "showModels(" in router
+
+
+def test_the_models_stylesheet_uses_only_tokens_and_no_raw_colours():
+    css = re.sub(
+        r"/\*.*?\*/", "", (STATIC_DIR / "css" / "models.css").read_text(encoding="utf-8"), flags=re.S
+    )
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", css), "colours belong in tokens.css"
+    defined: set[str] = set()
+    for sheet in ("tokens.css", "app.css", "projects.css", "models.css"):
+        defined.update(
+            re.findall(r"(--[\w-]+)\s*:", (STATIC_DIR / "css" / sheet).read_text(encoding="utf-8"))
+        )
+    used = set(re.findall(r"var\((--[\w-]+)", css))
+    assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
+
+
+def test_versions_are_one_line_rows_without_a_scroll_box_and_validation_is_in_the_detail():
+    css = read_static("css", "models.css")
+    assert ".versions-table { max-block-size: none; }" in css
+    assert ".versions-line {" in css
+    assert "block-size: 40px" in css[css.index(".versions-table { max-block-size: none; }") :]
+    script = read_static("js", "components", "version-list.js")
+    assert "col_validation" not in script and "validationCell" not in script
+    assert 'class: "versions-line"' in script
+    card = read_static("js", "components", "version-card.js")
+    assert 'tile(t("ui.models.card.own_examples")' in card
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert "ui.models.card.own_examples" in words and "ui.models.versions.col_validation" not in words
+
+
+def test_the_phone_layouts_of_train_and_review_fit_the_width():
+    models = read_static("css", "models.css")
+    label = read_label_css()
+    assert (
+        ".picker-top { flex-wrap: wrap; }" in models
+        and ".picker-crumb, .picker-crumb-text { white-space: normal; overflow-wrap: anywhere;" in models
+        and ".picker-summary { display: flex; flex-wrap: wrap;" in models
+    )
+    assert ".review-row-lower { grid-column: 1 / -1; flex-wrap: wrap;" in label
+    assert ".review-row-lower { grid-column: 2;" not in label  # the levels no longer scroll inside a column
+
+
+def test_a_disabled_choice_of_a_segmented_control_is_muted_and_never_struck_through():
+    # issue #688: the GPU option had a line through it, which reads as an error
+    css = read_static("css", "models.css")
+    assert '.segmented > button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }' in css
+    assert ".btn.picker-crumb, .picker-crumb, .picker-crumb-text { white-space: normal;" in css
+
+
+def test_the_learn_button_of_train_spans_its_column_and_the_device_control_fits_its_choices():
+    css = read_static("css", "models.css")
+    assert ".side-actions { display: grid; gap: var(--space-2); justify-items: stretch;" in css
+    assert (
+        ".side-actions .learn-host { flex-direction: column; align-items: stretch; text-align: center; }"
+        in css
+    )
+    assert ".train-side .field > .segmented { align-self: flex-start; }" in css

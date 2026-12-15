@@ -1,0 +1,44 @@
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+
+from continuous_learning.core.errors import texts
+
+
+@needs_node
+def test_the_groups_of_evaluate_name_each_group_note_the_floor_and_link_the_errors_of_a_worse_group():
+    names = "groupingsOf, groupName, noteKey, errorsHref, cutsText, shareText, groupsErrorText"
+    ids = ", ".join(f"'i{n:03d}'" for n in range(520))
+    expression = (
+        "[groupingsOf('classification'), groupingsOf('anomaly'), groupingsOf('detection'),"
+        " groupingsOf('segmentation'), groupName('night', 'tag'), groupName(null, 'tag'),"
+        " groupName('', 'batch'),"
+        " groupName('small', 'size'), noteKey({status: 'not_enough_data'}, 'macro_f1'),"
+        " noteKey({status: 'not_enough_data'}, 'auroc'), noteKey({status: 'none'}, 'map50'),"
+        " noteKey({status: 'measured', much_worse: true}, 'map50'), noteKey({status: 'measured'}, 'map50'),"
+        " errorsHref('p0001', {error_ids: ['i001', 'i002']}), errorsHref('p0001', {error_ids: []}),"
+        f" errorsHref('p0001', {{error_ids: [{ids}]}}).split(',').length, shareText(0.0033), shareText(0.03),"
+        " groupsErrorText({code: 'groups_not_available', params: {reason: 'output'}}),"
+        " groupsErrorText({code: 'groups_not_available', params: {reason: 'answers_not_kept'}})]"
+    )
+    found = node_json(("components", "evaluate-groups.js"), names, expression)
+    cls, anomaly, boxes, masks, tag, untagged, no_batch, small = found[:8]
+    short, side, nothing, worse, plain = found[8:13]
+    assert cls == anomaly == ["tag", "batch"] and boxes == masks == ["tag", "batch", "size"]
+    assert tag == "night" and untagged.endswith("groups.untagged") and no_batch.endswith("groups.no_batch")
+    assert small.endswith("groups.size.small")
+    assert short == "ui.evaluate.groups.short" and side == "ui.evaluate.groups.short_side"
+    assert nothing == "ui.evaluate.groups.nothing" and worse == "ui.evaluate.groups.much_worse"
+    assert plain is None
+    href, none, capped, small_cut, large_cut, regions, answers = found[13:]
+    assert href == "#/p/p0001/data?ids=i001,i002" and none is None and capped == 500  # the most Data takes
+    assert (small_cut, large_cut) == ("0.33%", "3%")
+    assert regions.endswith("unavailable.output") and answers.endswith("unavailable.answers")
+    page = read_static("js", "pages", "evaluate.js")
+    assert "groups.element" in page and "showGroups(groups, card)" in page and "groups.cache.clear()" in page
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert "{floor}" in words["ui.evaluate.groups.short"]
+        assert "{rest}" in words["ui.evaluate.groups.worse"]
+        assert words["ui.evaluate.groups.by.tag"] == "Tag"
+    assert texts("pt")["ui.evaluate.groups.by.batch"] == "Batch de importação"
+    build = read_static("js", "components", "data", "data-build.js")
+    assert "...idsQuery(s.ids) }" in build  # a link with ids filters the first page of the grid too

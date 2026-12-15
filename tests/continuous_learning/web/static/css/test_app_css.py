@@ -1,0 +1,64 @@
+import re
+
+from tests.continuous_learning.web.page_helpers import read_static
+
+from continuous_learning.web.pages import STATIC_DIR
+
+
+def test_static_files_are_checked_again_before_reuse(client):
+    first = client.get("/static/css/app.css")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/static/css/app.css", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+
+
+def test_script_focused_headings_draw_no_ring_and_the_keyboard_ring_is_focus_visible_only():
+    sheets = {path.name: path.read_text(encoding="utf-8") for path in (STATIC_DIR / "css").glob("*.css")}
+    app = sheets["app.css"]
+    assert 'h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus' in app
+    assert ".page:focus { outline: none; box-shadow: none; }" in app
+    assert ":focus:not(:focus-visible) { outline: none; }" in app
+    assert ":focus-visible { outline: 2px solid var(--focus-outer)" in app
+    assert "h1:focus-visible" not in app
+    # no plain :focus rule may draw a ring (a mouse click or a script focus would then show a box)
+    for name, css in sheets.items():
+        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if re.search(r":focus(?![-\w(])", selector) and ":focus-visible" not in selector:
+                assert not re.search(r"\b(outline|box-shadow)\s*:(?!\s*none)", body), (name, selector)
+
+
+def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
+    """The cards were a 40 rem column on the left of a wide screen (#864)."""
+    css = read_static("css", "app.css")
+    line = next(row for row in css.splitlines() if row.startswith(".cards-column"))
+    assert "repeat(auto-fit, minmax(min(100%, 24rem), 1fr))" in line and "40rem" not in line
+
+
+def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
+    css = read_static("css", "app.css")
+    assert ".cards > .card { min-inline-size: 0; }" in css
+    assert ".storage-row { grid-template-columns: minmax(0, 1fr); }" in css, (
+        "1fr alone lets a long name widen the phone"
+    )
+    wrapped = re.search(r"([^{}]*\.storage-path[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
+    assert wrapped and ".cards code" in wrapped.group(1) and ".storage-row details p" in wrapped.group(1)
+    assert re.search(r"\.env-facts dd \{[^}]*overflow-wrap: anywhere", css)
+
+
+def test_every_dialog_button_is_44_px_high_on_phones():
+    # issue #1492: the shared dialog style kept the 40 px desktop size on phones
+    app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
+    phone = app.split("@media (max-width: 767px) {", 1)[1].split("\n}", 1)[0]
+    assert ".dialog .btn:not(.btn-link) { min-block-size: var(--hit-min); }" in phone
+
+
+def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_24_px():
+    # issue #1513: WCAG 2.5.8 (24 px) for a 16 px info button, 19 px crumbs and 18 px link buttons
+    css = ("css",)
+    assert "@media (pointer: coarse), (max-width: 767px) { .btn-link { min-block-size: 24px;" in read_static(
+        *css, "app.css"
+    )
+    assert ".auto-info { inline-size: 24px; block-size: 24px; }" in read_static(*css, "label-learn.css")
+    assert ".crumb a { display: inline-flex; align-items: center; min-block-size: 24px; }" in read_static(
+        *css, "shell.css"
+    )

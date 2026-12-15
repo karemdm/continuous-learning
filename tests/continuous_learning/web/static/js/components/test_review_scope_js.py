@@ -1,0 +1,38 @@
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+
+
+@needs_node
+def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_status():
+    expression = (
+        "[segmentFilter({classIds: ['a'], includeHeld: true, order: 'useful'}, 'review', 'low'),"
+        " segmentFilter({classIds: [], includeHeld: false, order: 'default'}, 'labeled', null, 'complete')]"
+    )
+    result = node_json(("components", "review-scope.js"), "segmentFilter", expression)
+    assert result == [
+        {"kind": "review", "classIds": ["a"], "level": "low", "includeReference": True, "order": "useful"},
+        {"kind": "status", "classIds": [], "status": ["complete"], "includeReference": False},
+    ]
+
+
+@needs_node
+def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_task():
+    first, review, image, none = node_json(
+        ("components", "review-scope.js"),
+        "askedFilter, reviewSegment, askedImage",
+        "[askedFilter({classIds: []}, {segment: null, level: null}).kind,"
+        ' ["status", "all", "class", "review"].map((kind) => reviewSegment({kind})),'
+        ' askedImage({segment: null, imageId: "i1"}), askedImage(null)]',
+    )
+    assert first == "all" and review == ["labeled", None, None, "review"]
+    assert image == {"id": "i1", "index": 0} and none is None
+    lightbox = read_static("js", "components", "lightbox.js")
+    assert 'hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label")' in lightbox
+    assert "close();\n    openInLabel(image);" in lightbox
+    data = read_static("js", "components", "data", "data-selection.js")
+    assert (
+        "requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id"
+        in data
+    )
+    assert 'window.location.hash = sectionHref("label", image.task ?? null);' in data
+    for path in (("components", "label", "label-screen.js"), ("components", "boxes", "box-build.js")):
+        assert "s.queue.reload(s.filter, askedImage(s.asked));" in read_static("js", *path)
