@@ -33,6 +33,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "image_not_found": HTTPStatus.NOT_FOUND,
     "job_not_found": HTTPStatus.NOT_FOUND,
     "job_finished": HTTPStatus.CONFLICT,
+    "job_active": HTTPStatus.CONFLICT,
     "task_not_found": HTTPStatus.NOT_FOUND,
     "task_job_not_found": HTTPStatus.NOT_FOUND,
     "task_name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,

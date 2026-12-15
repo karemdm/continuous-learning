@@ -17,6 +17,13 @@ class JobFinished(AppError):
         super().__init__("job_finished", {"job": job_id, "state": state})
 
 
+class JobActive(AppError):
+    """The job is still waiting or running, so it cannot leave the history."""
+
+    def __init__(self, job_id: str, state: str) -> None:
+        super().__init__("job_active", {"job": job_id, "state": state})
+
+
 class TaskNotFound(AppError):
     """The project has no task with this id (it may have been deleted)."""
 

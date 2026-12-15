@@ -94,6 +94,7 @@
   "error.training_set_format": "A training set of this type is written in another format: boxes in COCO or YOLO, polygons and masks in mask PNG.",
   "error.job_not_found": "This job does not exist. It may be too old and gone from the history.",
   "error.job_finished": "This job already finished, so it cannot be canceled.",
+  "error.job_active": "This job is still waiting or running. Cancel it, or wait for it to finish, before you remove it.",
   "error.task_not_found": "This task does not exist. It may have been deleted.",
   "error.task_job_not_found": "The task has no job {job}. Its jobs are numbered from 1 to {jobs}.",
   "error.task_name_empty": "Give the task a name.",

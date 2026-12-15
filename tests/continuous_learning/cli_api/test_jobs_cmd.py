@@ -1,0 +1,83 @@
+import pytest
+
+from continuous_learning.cli import build_parser
+from continuous_learning.cli_api.jobs_cmd import (
+    cancel_job,
+    cancel_text,
+    clear_jobs,
+    clear_text,
+    list_jobs,
+    list_text,
+    wait_job,
+)
+
+
+class FakeTransport:
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path))
+        return self.answers.pop(0)
+
+
+def job(job_id, state, **extra):
+    return {
+        "id": job_id,
+        "kind": "import_images",
+        "project": "p0001",
+        "state": state,
+        "created": "2026-12-15T10:00:00+00:00",
+        "progress": {"done": 3, "total": 9},
+        **extra,
+    }
+
+
+def test_list_sends_the_filters_and_the_limit():
+    args = build_parser().parse_args(
+        ["jobs", "list", "--project", "p1", "--state", "failed", "--state", "done", "--kind", "ml_train"]
+    )
+    transport = FakeTransport([{"jobs": [], "total": 0}])
+    list_jobs(transport, args)
+    assert transport.calls == [("GET", "/api/jobs?limit=20&project=p1&state=failed&state=done&kind=ml_train")]
+
+
+def test_an_unknown_state_is_refused(capsys):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["jobs", "list", "--state", "lost"])
+
+
+def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
+    result = {"jobs": [job("j0002", "running"), job("j0001", "failed", project=None)], "total": 5}
+    assert list_text(result).splitlines() == [
+        "j0002  p0001  running  2026-12-15T10:00:00+00:00  Importing images: 3 of 9",
+        "j0001  -  failed  2026-12-15T10:00:00+00:00  Importing images",
+        "... and 3 more (use --limit)",
+    ]
+    assert list_text({"jobs": [], "total": 0}) == "No jobs."
+
+
+def test_cancel_asks_the_api_and_a_running_job_says_it_stops_later():
+    args = build_parser().parse_args(["jobs", "cancel", "j0007"])
+    transport = FakeTransport([job("j0007", "running")])
+    result = cancel_job(transport, args)
+    assert transport.calls == [("POST", "/api/jobs/j0007/cancel")]
+    assert cancel_text(result).endswith("It stops at its next check.")
+    assert "cancelled" in cancel_text({"job": job("j0007", "cancelled")})
+
+
+def test_wait_follows_the_job_until_it_ends(capsys):
+    args = build_parser().parse_args(["jobs", "wait", "j0007"])
+    transport = FakeTransport([job("j0007", "done")])
+    assert wait_job(transport, args)["state"] == "done"
+    assert transport.calls == [("GET", "/api/jobs/j0007")]
+
+
+def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
+    transport = FakeTransport([{"removed": ["j0001"]}, {"removed": []}])
+    clear_jobs(transport, build_parser().parse_args(["jobs", "clear", "--project", "p1"]))
+    clear_jobs(transport, build_parser().parse_args(["jobs", "clear"]))
+    assert transport.calls == [("DELETE", "/api/jobs?project=p1"), ("DELETE", "/api/jobs")]
+    assert clear_text({"removed": ["j0001"]}) == "Cleared 1 finished job."
+    assert clear_text({"removed": []}) == "Cleared 0 finished jobs."

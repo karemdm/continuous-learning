@@ -1,0 +1,1 @@
+- Jobs: `GET /api/jobs` filters by `state` and `kind` and pages with `limit` and `offset` (the answer has `total`); `DELETE /api/jobs/<id>` takes a finished job out of the history and `DELETE /api/jobs` clears every finished one; the command line gets `jobs list`, `jobs cancel`, `jobs wait` and `jobs clear` (#1595).

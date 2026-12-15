@@ -1,0 +1,181 @@
+"""``continuous-learning jobs``: list the jobs of the queue, cancel or wait for one, clear the finished."""
+
+import argparse
+from typing import Any
+from urllib.parse import quote, urlencode
+
+from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
+from continuous_learning.cli_api.runner import common_options, run_command
+from continuous_learning.cli_api.transport import Transport
+
+STATES = ("queued", "running", "done", "failed", "cancelled")
+DEFAULT_LIMIT = 20
+
+
+def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Add ``jobs`` with its ``list``, ``cancel``, ``wait`` and ``clear`` commands.
+
+    Args:
+        commands: the sub-parsers of the program.
+    """
+    jobs = commands.add_parser("jobs", help="list, cancel or wait for the jobs of the queue")
+    actions = jobs.add_subparsers(dest="action", metavar="action", required=True)
+    listing = actions.add_parser(
+        "list", parents=[common_options()], help="list the jobs", description="List the jobs, newest first."
+    )
+    listing.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
+    listing.add_argument("--state", action="append", choices=STATES, default=None, help="repeat for several")
+    listing.add_argument("--kind", action="append", default=None, help="import_images, ml_train...")
+    listing.add_argument(
+        "--limit", type=int, default=DEFAULT_LIMIT, help=f"at most this many (default: {DEFAULT_LIMIT})"
+    )
+    for name, text in (("cancel", "cancel a job"), ("wait", "wait until a job ends, showing its progress")):
+        action = actions.add_parser(
+            name, parents=[common_options()], help=text, description=f"{text.capitalize()}."
+        )
+        action.add_argument("job", metavar="JOB", help="the job id, for example j0012")
+    clear = actions.add_parser(
+        "clear",
+        parents=[common_options()],
+        help="clear the finished jobs from the history",
+        description="Clear the finished jobs (done, failed, cancelled) from the history; waiting and running"
+        " jobs stay.",
+    )
+    clear.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
+
+
+def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API for the jobs.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``, ``state``, ``kind``, ``limit``).
+
+    Returns:
+        The answer of ``GET /api/jobs``.
+    """
+    query: list[tuple[str, str]] = [("limit", str(args.limit))]
+    if args.project:
+        query.append(("project", args.project))
+    query += [("state", state) for state in args.state or []]
+    query += [("kind", kind) for kind in args.kind or []]
+    return transport.call("GET", f"/api/jobs?{urlencode(query)}")
+
+
+def cancel_job(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API to cancel a job.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``job``).
+
+    Returns:
+        ``{"job": ...}``: the job after the request (wrapped, so a job cancelled on request is not a failure
+        of the command).
+    """
+    return {"job": transport.call("POST", f"/api/jobs/{quote(args.job, safe='')}/cancel")}
+
+
+def wait_job(transport: Transport, args: argparse.Namespace) -> object:
+    """Follow a job until it ends.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``job``).
+
+    Returns:
+        The job as it ended.
+    """
+    return wait_for_job(transport, {"id": quote(args.job, safe="")})
+
+
+def clear_jobs(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API to clear the finished jobs.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``).
+
+    Returns:
+        The answer of ``DELETE /api/jobs``: the ids taken out.
+    """
+    suffix = f"?{urlencode({'project': args.project})}" if args.project else ""
+    return transport.call("DELETE", f"/api/jobs{suffix}")
+
+
+def job_line(job: dict[str, Any]) -> str:
+    """Write a job in one line.
+
+    Args:
+        job: a job as the API gives it.
+
+    Returns:
+        The id, the project (``-`` for none), the state, the created time and the activity with its progress.
+    """
+    state = STATE_WORDS.get(job["state"], job["state"])
+    activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"])
+    return "  ".join([job["id"], job.get("project") or "-", state, job["created"], activity])
+
+
+def list_text(result: object) -> str:
+    """Write the list of jobs.
+
+    Args:
+        result: the answer of ``GET /api/jobs``.
+
+    Returns:
+        One line per job, then how many more match when the list was cut; ``No jobs.`` when there is none.
+    """
+    assert isinstance(result, dict)
+    lines = [job_line(job) for job in result["jobs"]]
+    hidden = result.get("total", len(lines)) - len(lines)
+    if hidden > 0:
+        lines.append(f"... and {hidden} more (use --limit)")
+    return "\n".join(lines) or "No jobs."
+
+
+def cancel_text(result: object) -> str:
+    """Write the job after a cancel.
+
+    Args:
+        result: what ``cancel_job`` gave.
+
+    Returns:
+        The line of the job; a running job says it stops at its next check.
+    """
+    assert isinstance(result, dict)
+    job = result["job"]
+    line = job_text(job)
+    return f"{line}\nIt stops at its next check." if job["state"] == "running" else line
+
+
+def clear_text(result: object) -> str:
+    """Write how many jobs were cleared.
+
+    Args:
+        result: the answer of ``DELETE /api/jobs``.
+
+    Returns:
+        ``Cleared N finished jobs.``
+    """
+    assert isinstance(result, dict)
+    count = len(result["removed"])
+    return f"Cleared {count} finished job{'' if count == 1 else 's'}."
+
+
+def run(args: argparse.Namespace) -> int:
+    """Run ``jobs list``, ``jobs cancel``, ``jobs wait`` or ``jobs clear``.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        The exit code (1 when ``wait`` saw the job fail or be cancelled).
+    """
+    if args.action == "cancel":
+        return run_command(args, cancel_job, cancel_text)
+    if args.action == "wait":
+        return run_command(args, wait_job, job_text)
+    if args.action == "clear":
+        return run_command(args, clear_jobs, clear_text)
+    return run_command(args, list_jobs, list_text)
