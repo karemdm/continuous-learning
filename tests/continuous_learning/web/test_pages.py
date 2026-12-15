@@ -8798,3 +8798,12 @@ def test_changing_image_keeps_a_polygon_being_drawn():
     nav = read_static("js", "components", "boxes", "box-nav.js")
     assert 'showToast(t("ui.shapes.draft_open")' in nav
     assert "canLeave: () => canLeave(s)" in read_static("js", "components", "boxes", "box-build.js")
+
+
+def test_the_eraser_on_a_selected_polygon_offers_to_convert_it():
+    # the eraser did nothing and said nothing on a selected polygon
+    stroke = read_static("js", "components", "shapes", "brush-stroke.js")
+    assert 'if (chosen?.kind === "polygon") {\n      s.host.offerConvert();' in stroke
+    edit = read_static("js", "components", "shapes", "polygon-edit.js")
+    assert 'actionLabel: t("ui.shapes.convert"), onAction: () => convertToMask(s)' in edit
+    assert '"ui.brush.hud.eraser_polygon"' in read_static("js", "components", "shapes", "brush-api.js")

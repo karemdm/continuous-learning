@@ -17,6 +17,7 @@ import {
   close,
   commitSelecting,
   convertToMask,
+  offerConvert,
   removeLastPoint,
   select,
   setMode,
@@ -110,6 +111,7 @@ export function buildTools(s) {
     drawMasks: () => drawMasks(s),
     paintHud: () => paintHud(s),
     say: (key) => say(s, key),
+    offerConvert: () => offerConvert(s),
     coarse: () => coarse(s),
   });
   s.sam = createMaskSam({

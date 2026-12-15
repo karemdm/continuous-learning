@@ -6,6 +6,7 @@
 
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
 import { nextBoxId } from "../boxes/box-editor.js";
 import { bitsExtent } from "./mask-pixels.js";
 import { BORDER_PX, DOUBLE_MS, DOUBLE_PX, EDGE_REACH_PX, SNAP_PX } from "./polygon-config.js";
@@ -341,6 +342,14 @@ export function convertToMask(s) {
   s.picked = new Set();
   commit(s, s.shapes.map((shape) => (shape.id === polygon.id ? made : shape)), "convert");
   say(s, "ui.shapes.converted");
+}
+
+/**
+ * Say that the eraser works on masks when a polygon is selected, with a button that converts the polygon to a mask.
+ * @param {Object} s - the state of the editor.
+ */
+export function offerConvert(s) {
+  showToast(t("ui.brush.erase_polygon"), { kind: "warn", actionLabel: t("ui.shapes.convert"), onAction: () => convertToMask(s), group: "erase-polygon" });
 }
 
 /**

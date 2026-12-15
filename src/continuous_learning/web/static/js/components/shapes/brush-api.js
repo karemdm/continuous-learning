@@ -36,7 +36,8 @@ export function brushApi(s) {
       const item = s.host.currentClass();
       const digit = item ? s.host.digitOf(item.id) : null;
       const name = item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
-      const key = s.tool === "eraser" ? "ui.brush.hud.eraser" : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
+      const eraser = chosen?.kind === "polygon" ? "ui.brush.hud.eraser_polygon" : "ui.brush.hud.eraser";
+      const key = s.tool === "eraser" ? eraser : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
       const sizeText = t("ui.brush.size_value", { size: formatNumber(s.size) });
       const penText = focused && (s.pen || s.byKeys) ? t(s.pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
       const altText = s.tool === "brush" && !s.host.coarse() ? t("ui.brush.alt_hint") : "";
