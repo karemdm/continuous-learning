@@ -48,6 +48,5 @@ The sizes with a DINOv3-based backbone (S and larger) are not offered.
 - **Limits**: one heavy job per device.
 
 Worker: `ml/workers/det_finetune.py` (shared with the other DETR families), network in `ml/workers/_deimv2.py`
-over the model code of the authors vendored in `ml/workers/deimv2/` (with its licence and notice; extra
-`deimv2`). Sources: "Real-Time Object Detection Meets DINOv3", 2025 (arXiv 2509.20787);
+over the model code of the authors, downloaded at a pinned commit after its licence is accepted (extra `deimv2`). Sources: "Real-Time Object Detection Meets DINOv3", 2025 (arXiv 2509.20787);
 https://github.com/Intellindust-AI-Lab/DEIMv2; https://huggingface.co/Intellindust.
