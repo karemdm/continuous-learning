@@ -1,0 +1,1 @@
+- Boxes and shapes stay inside the image, and a box on the edge of the image is no longer a geometry finding (an object cut by the frame is a normal case). The preview of an import of polygons says how many are clipped to the image (#1770).

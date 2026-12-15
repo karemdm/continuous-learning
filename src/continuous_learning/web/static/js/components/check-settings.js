@@ -15,13 +15,12 @@ import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 
 /**
  * The fields, in order: the key of the API, how the field shows the value (`scale`: the area is a percent of the
- * image), its range and step, whether it is a whole number, the types it is read on (`for`: the duplicates and
- * the edge are checks of boxes, the tiny pieces of masks) and the keys of its label and of its default.
+ * image), its range and step, whether it is a whole number, the types it is read on (`for`: the duplicates are
+ * a check of boxes, the tiny pieces of masks) and the keys of its label and of its default.
  */
 export const FIELDS = [
   { key: "min_area", scale: 100, min: 0, max: 100, step: "0.01", whole: false, for: [BOX_TYPES, SHAPE_TYPES], label: "ui.checks.settings.min_area", hint: "ui.checks.settings.min_area_default" },
   { key: "duplicate_iou", scale: 1, min: 0, max: 1, step: "0.01", whole: false, for: [BOX_TYPES], label: "ui.checks.settings.duplicate_iou", hint: "ui.checks.settings.duplicate_iou_default" },
-  { key: "edge_margin_px", scale: 1, min: 0, max: 1000, step: "1", whole: false, for: [BOX_TYPES], label: "ui.checks.settings.edge_margin_px", hint: "ui.checks.settings.edge_margin_px_default" },
   { key: "island_pixels", scale: 1, min: 1, max: 100000000, step: "1", whole: true, for: [SHAPE_TYPES], label: "ui.checks.settings.island_pixels", hint: "ui.checks.settings.island_pixels_default" },
   { key: "island_count", scale: 1, min: 1, max: 100000, step: "1", whole: true, for: [SHAPE_TYPES], label: "ui.checks.settings.island_count", hint: "ui.checks.settings.island_count_default" },
 ];

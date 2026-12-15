@@ -267,8 +267,7 @@ classes, labeled and a bar, and apart, under **Types you can add**, a quiet list
 **Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
 added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes**, **Geometry checks** (only when the project has a boxes or masks type: the thresholds of
 the checks of 4.1 that its types read, each with its default written under it, "Very small object, under this % of
-the image" 0.05 %, then for boxes "Boxes of one class that overlap more than" 0.9 and "Cut by the edge, within
-this many pixels" 0, and for masks "Tiny piece of a mask, under this many pixels" 16 and "Mask in tiny pieces, from this
+the image" 0.05 %, then for boxes "Boxes of one class that overlap more than" 0.9, and for masks "Tiny piece of a mask, under this many pixels" 16 and "Mask in tiny pieces, from this
 many pieces" 5; **Save** and **Back to the defaults**;
 the Label strip, the Data chip and the import reports read them) and, last, the
 **Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**

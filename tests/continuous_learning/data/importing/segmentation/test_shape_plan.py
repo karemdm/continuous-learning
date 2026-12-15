@@ -31,6 +31,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_objects,
     build_shape_plan,
     build_shape_preview,
+    reaches_outside,
     scan_shapes,
 )
 from continuous_learning.data.media.image_records import Candidate
@@ -289,6 +290,16 @@ def test_the_preview_counts_only_the_regions_the_import_keeps(tmp_path):
     assert (preview.shapes, preview.polygons, preview.masks) == (1, 1, 0)
     assert (preview.with_shapes, preview.complete) == (1, 0)
     assert preview.refused == {SHAPE_EMPTY: 3, SHAPE_INVALID: 1, SHAPE_CROWD: 1}
+
+
+def test_the_preview_counts_the_polygons_the_import_clips_to_the_image(tmp_path):
+    past = RawShape("Cell", RINGS, (((0.6, 0.6), (1.4, 0.6), (1.4, 0.9), (0.6, 0.9)),))
+    inside = RawShape("Cell", RINGS, (((0.1, 0.1), (0.5, 0.1), (0.5, 1.0000005)),))  # on the edge by rounding
+    assert reaches_outside(past) and not reaches_outside(inside)
+    assert not reaches_outside(RawShape("Cell", COCO_RLE, {"size": [1, 1], "counts": [1]}))
+    candidate = Candidate(tmp_path / "a.jpg", "a.jpg", str(tmp_path))
+    scan = ShapeScan("coco", [ImageShapes(candidate, (WIDTH, HEIGHT), [past, inside])])
+    assert build_shape_preview(scan, [], SEGMENTATION).clipped == 1
 
 
 def test_a_yolo_seg_folder_with_no_labelled_image_is_refused_not_imported_empty(tmp_path, make_image):

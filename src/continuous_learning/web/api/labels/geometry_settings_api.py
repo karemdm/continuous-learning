@@ -26,7 +26,6 @@ class LimitsIn(BaseModel):
 
     min_area: Annotated[float, Field(ge=0, le=1)]
     duplicate_iou: Annotated[float, Field(ge=0, le=1)]
-    edge_margin_px: Annotated[float, Field(ge=0, le=1000)]
     island_pixels: Annotated[int, Field(ge=1, le=PIXELS_MAX)]
     island_count: Annotated[int, Field(ge=1, le=100_000)]
 

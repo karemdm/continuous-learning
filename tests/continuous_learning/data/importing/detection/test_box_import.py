@@ -288,6 +288,6 @@ def test_the_report_counts_the_geometry_issues_of_the_imported_boxes(
     result = run(stack, pid, scan, new_choices(), purpose="teach_all")
     assert result.result["labels"]["geometry"] == {
         "images": 1,
-        "issues": 2,
-        "kinds": {"duplicate": 1, "cut": 1},
+        "issues": 1,
+        "kinds": {"duplicate": 1},
     }

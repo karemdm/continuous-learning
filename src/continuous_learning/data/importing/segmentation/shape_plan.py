@@ -51,6 +51,7 @@ from continuous_learning.labeling.shapes.geometry import clean_ring
 from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
 from continuous_learning.projects.project_models import ProjectClass
 
+OUTSIDE_EPSILON = 1e-6  # stored coordinates are rounded to 1e-6
 REFUSED_KEPT = 200  # refused shapes listed in the result; the counts cover all
 
 
@@ -105,6 +106,7 @@ class ShapePreview:
         orphans: label files with no image (YOLO-seg) or masks that matched several images (mask folder).
         unreadable: the LabelMe files that cannot be read, up to ``MISSING_KEPT``.
         unreadable_count: how many.
+        clipped: polygons that reach outside the image and are clipped to it when applied.
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
     """
@@ -132,6 +134,7 @@ class ShapePreview:
     sets: list[NameSet] = field(default_factory=list)
     unreadable: list[str] = field(default_factory=list)
     unreadable_count: int = 0
+    clipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -344,6 +347,23 @@ def _instance(
     return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces]
 
 
+def reaches_outside(shape: RawShape) -> bool:
+    """Tell whether a polygon has a vertex outside the image, so the import clips it to the image.
+
+    Args:
+        shape: a shape as the reader found it.
+
+    Returns:
+        True for rings with a vertex beyond the image (past the rounding of stored coordinates); False for the
+        other kinds, whose pixels are read inside the image.
+    """
+    if shape.kind != RINGS:
+        return False
+    rings = cast(Rings, shape.data)
+    low, high = -OUTSIDE_EPSILON, 1 + OUTSIDE_EPSILON
+    return any(not (low <= value <= high) for ring in rings for point in ring for value in point)
+
+
 def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]], list[str]]:
     """Find what the import would keep of the shapes of one image, as the apply decides it.
 
@@ -436,13 +456,14 @@ def build_shape_preview(
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
-    with_shapes = complete = polygons = empty = 0
+    with_shapes = complete = polygons = empty = clipped = 0
     keys_by_image: list[list[str]] = []
     for entry in scan.images:
         usable, reasons = _usable(entry)
         refused.update(reasons)
         objects = [made for _, found in usable for made in found]
         polygons += sum(1 for made in objects if made.kind == POLYGON)
+        clipped += sum(1 for shape, _ in usable if reaches_outside(shape))
         with_shapes += 1 if usable else 0
         complete += 1 if all_listed and _lists_all(reasons, bool(usable), bool(entry.shapes)) else 0
         no_object = not usable and _lists_all(reasons, False, bool(entry.shapes))
@@ -491,6 +512,7 @@ def build_shape_preview(
         orphans=scan.orphans,
         unreadable=scan.unreadable[:MISSING_KEPT],
         unreadable_count=len(scan.unreadable),
+        clipped=clipped,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
     )
 

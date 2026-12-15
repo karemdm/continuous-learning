@@ -5,7 +5,6 @@ import pytest
 DEFAULTS = {
     "min_area": 0.0005,
     "duplicate_iou": 0.9,
-    "edge_margin_px": 0.0,
     "island_pixels": 16,
     "island_count": 5,
 }
