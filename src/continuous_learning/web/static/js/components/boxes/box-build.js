@@ -105,8 +105,11 @@ export function buildStage(s) {
     onDoubleTap: () => !s.draw.isOpen() && s.draw.open(),
   });
   s.canvas.element.tabIndex = 0;
-  s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
-  s.q("#label-canvas").append(s.canvas.element);
+  s.canvas.element.setAttribute("role", "application");
+  s.canvas.element.setAttribute("aria-describedby", "label-canvas-keys");
+  s.canvasKeys = el("p", { class: "sr-only", id: "label-canvas-keys" });
+  paintCanvasName(s);
+  s.q("#label-canvas").append(s.canvas.element, s.canvasKeys);
   s.session = createBoxSession({
     projectId: s.project.id,
     type: s.project.type,
@@ -378,11 +381,20 @@ export function wireButtons(s) {
 }
 
 /**
+ * Write the name of the image area and the line that tells its keys to a screen reader.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+function paintCanvasName(s) {
+  s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
+  s.canvasKeys.textContent = s.say("ui.boxes.canvas_keys");
+}
+
+/**
  * Write every text again after the language changed.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function paintLanguage(s) {
-  s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
+  paintCanvasName(s);
   paintScope(s);
   s.progress.refresh();
   s.filters.refresh();

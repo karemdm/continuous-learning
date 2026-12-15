@@ -1,0 +1,1 @@
+- Label and Curation: the image area and the similarity map are announced as interactive areas, with a short line that tells their keys to a screen reader.
