@@ -23,8 +23,8 @@
     "deimv2"
   ],
   "licence": {
-    "code": "DEIMv2 License",
-    "weights": "DEIMv2 License",
+    "code": "DEIMv2 License (research and other non-commercial use only)",
+    "weights": "DEIMv2 License (research and other non-commercial use only)",
     "kind": "research_only",
     "gated": false,
     "research_only": true,

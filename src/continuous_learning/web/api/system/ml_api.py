@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.ml.catalog.components import Components, variant_parts
+from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
 from continuous_learning.ml.catalog.extras import STANDALONE_EXTRAS
 from continuous_learning.ml.catalog.families import (
     NEEDS_EXTRA,
@@ -18,7 +18,7 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
 )
 from continuous_learning.ml.catalog.install import can_install, submit_install
-from continuous_learning.ml.catalog.weights import is_cached, missing_weights
+from continuous_learning.ml.catalog.weights import consent_error, missing_weights
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs.envs import removable_extras
 from continuous_learning.projects.projects import Projects
@@ -139,7 +139,7 @@ class InstallExtraIn(BaseModel):
 
 
 def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
-    """Tell whether the pretrained weights of a variant of a family are downloaded.
+    """Tell whether the pretrained weights (and the model code) of a variant of a family are downloaded.
 
     The page reads this before it sends a training, so that it asks for the consent itself instead of getting
     the ``weights_consent_required`` answer.
@@ -150,8 +150,8 @@ def variant_weights(root: Path, components: Components, variant: dict[str, Any])
         variant: the variant of the family (its ``component_variant`` names the component variant).
 
     Returns:
-        The component and variant ids, whether the weights are cached, their size and licence; None when the
-        variant has no weights or its component is unknown.
+        The component and variant ids, whether the weights are cached, their size and licence (as
+        ``parts_weights``); None when the variant has no weights or its component is unknown.
     """
     if variant.get("component_variants"):
         return parts_weights(root, components, variant)
@@ -161,22 +161,11 @@ def variant_weights(root: Path, components: Components, variant: dict[str, Any])
         return None
     if component_variant is None or component_variant.weights is None:
         return None
-    weights = component_variant.weights
-    return {
-        "component": component.id,
-        "variant": component_variant.id,
-        "cached": is_cached(root, component, component_variant),
-        "bytes": weights.bytes,
-        "licence": weights.licence,
-    }
+    return download_state(root, [(component, component_variant)])
 
 
 def parts_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
     """Tell whether the weights of a variant that uses several components (``component_variants``) are here.
-
-    The pair is one entry, as the ``weights_consent_required`` answer of its training: the components and
-    variants joined by `` + ``, cached only when every file is, and the size of the files still missing (all
-    of them once everything is cached).
 
     Args:
         root: the workspace.
@@ -184,8 +173,7 @@ def parts_weights(root: Path, components: Components, variant: dict[str, Any]) -
         variant: the variant of the family.
 
     Returns:
-        ``{component, variant, cached, bytes, licence}``; None when a component is unknown or none has
-        weights.
+        As ``download_state``; None when a component is unknown or none has weights.
     """
     try:
         parts = [item for item in variant_parts(components, variant) if item[1].weights is not None]
@@ -193,14 +181,33 @@ def parts_weights(root: Path, components: Components, variant: dict[str, Any]) -
         return None
     if not parts:
         return None
-    missing = missing_weights(root, parts)
-    shown = missing or parts
-    licences = list(dict.fromkeys(item.weights.licence for _, item in shown if item.weights))
+    return download_state(root, parts)
+
+
+def download_state(root: Path, parts: list[tuple[Component, Variant]]) -> dict[str, Any]:
+    """Describe what a training of these components would download, as ``weights_consent_required`` does.
+
+    The pair is one entry: the components and variants joined by `` + ``, cached only when every file
+    (weights and model code) is, and the size of the files still missing (all the weights once all is cached).
+    A licence for non-commercial use only adds ``non_commercial`` and ``licence_url``.
+
+    Args:
+        root: the workspace.
+        parts: ``(component, variant)`` pairs with weights.
+
+    Returns:
+        ``{component, variant, cached, bytes, licence}`` and, when it applies, the non-commercial terms.
+    """
+    refusal = consent_error(root, parts, missing_weights(root, parts))
+    if refusal is not None:
+        found = {key: value for key, value in refusal.params.items() if key != "mb"}
+        return {**found, "cached": False}
+    licences = list(dict.fromkeys(item.weights.licence for _, item in parts if item.weights))
     return {
-        "component": " + ".join(component.id for component, _ in shown),
-        "variant": " + ".join(item.id for _, item in shown),
-        "cached": not missing,
-        "bytes": sum(item.weights.bytes for _, item in shown if item.weights),
+        "component": " + ".join(component.id for component, _ in parts),
+        "variant": " + ".join(item.id for _, item in parts),
+        "cached": True,
+        "bytes": sum(item.weights.bytes for _, item in parts if item.weights),
         "licence": ", ".join(licences),
     }
 

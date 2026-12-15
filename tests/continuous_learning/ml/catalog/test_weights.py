@@ -1,3 +1,4 @@
+import dataclasses
 import hashlib
 import threading
 from functools import partial
@@ -7,15 +8,18 @@ import pytest
 
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
+from continuous_learning.ml.catalog.code import Code, CodeFile, code_folder, code_ready
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import (
     CHUNK,
     DownloadCancelled,
     allowed_redirect,
+    ensure_code,
     ensure_weights,
     is_cached,
     missing_weights,
+    require_code_consent,
     require_consent,
     require_consent_all,
     weights_path,
@@ -207,3 +211,64 @@ def test_a_redirect_must_stay_on_https_and_on_an_allowed_host():
     assert not allowed_redirect(start, "https://evil.example/model.bin")
     assert not allowed_redirect(start, "https://hf.co.evil.example/model.bin")
     assert allowed_redirect("http://127.0.0.1:9/a", "http://127.0.0.1:9/b")  # the origin of a local server
+
+
+CODE_FILES = {"LICENSE.md": b"non-commercial", "engine/net.py": b"class Net: pass\n"}
+
+
+def with_code(tmp_path, kit, hub, sha=None):
+    """The test component with model code served by ``hub`` under ``code/<commit>``."""
+    for name, data in CODE_FILES.items():
+        target = tmp_path / "hub" / "code" / REVISION / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    files = tuple(
+        CodeFile(name, sha or hashlib.sha256(data).hexdigest(), len(data))
+        for name, data in CODE_FILES.items()
+    )
+    code = Code(f"{hub}/code", REVISION, "Net License", "LICENSE.md", True, files)
+    component, variant = catalogue(tmp_path, kit)
+    return dataclasses.replace(component, code=code), variant
+
+
+def test_one_consent_covers_the_code_and_the_weights_and_names_the_non_commercial_licence(
+    tmp_path, component_kit, hub
+):
+    component, variant = with_code(tmp_path, component_kit, hub)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_consent(tmp_path / "ws", component, variant, False)
+    params = raised.value.params
+    assert params["bytes"] == len(PAYLOAD) + sum(len(data) for data in CODE_FILES.values())
+    assert params["licence"] == "Apache-2.0, Net License" and params["non_commercial"] is True
+    assert params["licence_url"].endswith(f"/blob/{REVISION}/LICENSE.md")
+    assert not (tmp_path / "ws").exists()
+
+
+def test_a_consented_download_fetches_the_code_file_by_file_and_then_needs_no_consent(
+    tmp_path, component_kit, hub
+):
+    component, variant = with_code(tmp_path, component_kit, hub)
+    root = tmp_path / "ws"
+    ensure_weights(root, component, variant, True, lambda *_: None, lambda: False, hub)
+    folder = code_folder(root, component.id, component.code)
+    assert (folder / "engine" / "net.py").read_bytes() == CODE_FILES["engine/net.py"]
+    assert code_ready(root, component.id, component.code)
+    require_code_consent(root, [(component, variant)], False)
+    assert ensure_code(root, component, False, lambda *_: None, lambda: False) == folder
+
+
+def test_a_version_with_its_own_weights_still_needs_consent_for_missing_code(tmp_path, component_kit, hub):
+    component, variant = with_code(tmp_path, component_kit, hub)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_code_consent(tmp_path / "ws", [(component, variant)], False)
+    assert raised.value.params["bytes"] == sum(len(data) for data in CODE_FILES.values())
+    with pytest.raises(WeightsConsentRequired):
+        ensure_code(tmp_path / "ws", component, False, lambda *_: None, lambda: False)
+
+
+def test_a_code_file_that_is_not_the_pinned_one_is_refused_and_not_kept(tmp_path, component_kit, hub):
+    component, _ = with_code(tmp_path, component_kit, hub, sha="d" * 64)
+    with pytest.raises(WeightsChecksumMismatch):
+        ensure_code(tmp_path / "ws", component, True, lambda *_: None, lambda: False)
+    assert not code_ready(tmp_path / "ws", component.id, component.code)
+    assert not list((tmp_path / "ws").rglob("*.part"))

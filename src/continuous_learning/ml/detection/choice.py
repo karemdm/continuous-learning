@@ -19,7 +19,12 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
     runnable_kinds,
 )
-from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
+from continuous_learning.ml.catalog.weights import (
+    ensure_code,
+    ensure_weights,
+    require_code_consent,
+    require_consent_all,
+)
 from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.core.runner import Context
 from continuous_learning.ml.detection.box_predictions import (
@@ -205,7 +210,8 @@ def require_consent_to_run(
 ) -> None:
     """Refuse a prediction, a measure or an export that would download weights without consent.
 
-    A fine-tuned version needs none (``uses_own_weights``), so nothing is checked for it.
+    A fine-tuned version needs no weights (``uses_own_weights``): only the model code a component downloads on
+    demand is checked for it.
 
     Args:
         workspace_root: the workspace.
@@ -213,9 +219,11 @@ def require_consent_to_run(
         parts: ``(component, variant)`` pairs the job uses together.
 
     Raises:
-        WeightsConsentRequired: if a download is needed (never for a fine-tuned version).
+        WeightsConsentRequired: if a download is needed (for a fine-tuned version, only of the code).
     """
-    if not uses_own_weights(family):
+    if uses_own_weights(family):
+        require_code_consent(workspace_root, parts, False)
+    else:
         require_consent_all(workspace_root, parts, False)
 
 
@@ -235,8 +243,9 @@ def component_specs(
     Returns:
         ``{sam: {...}, dino: {...}}`` (one entry per component, keyed by its role: ``sam`` for the segmenter,
         ``dino`` for the backbone, ``detector`` for a detector) with the model, input size, preprocessing and
-        the cached weights file (a detector also gets ``config``, its architecture, and its own input size; a
-        backbone whose component names a ``config``, SegFormer, gets it too);
+        the cached weights file (a component with model code downloaded on demand also gets ``code``: its
+        folder and the SHA-256 of its files; a detector also gets ``config``, its architecture, and its own
+        input size; a backbone whose component names a ``config``, SegFormer, gets it too);
         empty for a family without components.
 
     Raises:
@@ -246,12 +255,10 @@ def component_specs(
     specs: JsonObject = {}
     own = running and uses_own_weights(choice.family)
     for component, variant in choice.parts:
+        progress = download_progress(context)
+        code = ensure_code(root, component, consent, progress, context.cancelled)
         weights = (
-            None
-            if own
-            else ensure_weights(
-                root, component, variant, consent, download_progress(context), context.cancelled
-            )
+            None if own else ensure_weights(root, component, variant, consent, progress, context.cancelled)
         )
         preprocessing = component.preprocessing
         segmenter = component.kind == SEGMENTER
@@ -265,6 +272,8 @@ def component_specs(
             "interpolation": preprocessing["interpolation"],
             "weights": None if weights is None else str(weights),
         }
+        if code is not None and component.code is not None:
+            spec["code"] = {"root": str(code), "files": component.code.hashes()}
         config = component.variant_config(variant)
         if component.kind == DETECTOR:
             spec["size"] = int(config.pop("resolution", preprocessing["size"]))

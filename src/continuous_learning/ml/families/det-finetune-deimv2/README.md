@@ -18,8 +18,11 @@ For about 30 boxes per class and more; below that, `det-matching-ntt` finds obje
 | `n` | 640 px | 3.6 M | `Intellindust/DEIMv2_HGNetv2_N_COCO`, COCO, pinned commit | every device |
 
 **Licence**: the DEIMv2 License, for the code and the weights: research and other non-commercial use only
-(`licence.kind` is `research_only`; the card of every version records it). The weights are not gated: one
-`model.safetensors` per variant, with the backbone inside, downloaded once with the consent of the person.
+(`licence.kind` is `research_only`; the card of every version records it). Neither is shipped with the
+application: the model code is downloaded unchanged from the repository of the authors at a pinned commit, each
+file checked by its SHA-256 (the `code` block of `ml/components/deimv2.json`), with one `model.safetensors` per
+variant (the backbone inside), once, after the person accepts the licence in the consent dialog (or with
+`--download` on the command line).
 The sizes with a DINOv3-based backbone (S and larger) are not offered.
 
 - **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split

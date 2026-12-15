@@ -111,10 +111,23 @@ def test_a_deimv2_worker_gets_its_component_id_and_the_size_of_its_variant(tmp_p
     monkeypatch.setattr(
         detect_choice, "ensure_weights", lambda root, component, variant, *rest: root / variant.id
     )
+    monkeypatch.setattr(detect_choice, "ensure_code", lambda root, component, *rest: root / "code")
     context = type("Context", (), {"progress": None, "cancelled": None})()
     spec = detect.component_specs(tmp_path, choice, False, context)[detect_choice.DETECTOR_ROLE]
     assert (spec["id"], spec["size"], spec["std"]) == ("deimv2", 320, [1.0, 1.0, 1.0])
     assert spec["config"]["HGNetv2"]["name"] == "Atto" and "resolution" not in spec["config"]
+    assert spec["code"]["root"] == str(tmp_path / "code")  # the model code downloaded on demand
+    assert "engine/deim/deim_decoder.py" in spec["code"]["files"]
+
+
+def test_a_finetuned_deimv2_version_still_asks_for_its_model_code_when_it_is_missing(tmp_path):
+    family = Families().get("det-finetune-deimv2")
+    variant = next(item for item in family.variants if item["id"] == "atto")
+    parts = variant_parts(Components(), variant)
+    with pytest.raises(WeightsConsentRequired) as raised:
+        detect_choice.require_consent_to_run(tmp_path, family, parts)
+    assert raised.value.params["non_commercial"] is True
+    assert raised.value.params["bytes"] == Components().get("deimv2").code.bytes
 
 
 def test_a_finetuned_version_runs_without_its_pretrained_weights(tmp_path, monkeypatch):

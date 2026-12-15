@@ -139,19 +139,23 @@ class ComponentNotInstalled(AppError):
 
 
 class WeightsConsentRequired(AppError):
-    """The weights of a component are not downloaded and downloading them needs the person's consent."""
+    """The weights (or the model code) of a component are not downloaded and need the person's consent.
 
-    def __init__(self, component: str, variant: str, size: int, licence: str) -> None:
-        super().__init__(
-            "weights_consent_required",
-            {
-                "component": component,
-                "variant": variant,
-                "bytes": size,
-                "mb": round(size / 1_000_000),
-                "licence": licence,
-            },
-        )
+    ``licence_url`` is set when the licence allows research and other non-commercial use only: the interface
+    then shows it and asks the person to accept it before the download.
+    """
+
+    def __init__(self, component: str, variant: str, size: int, licence: str, licence_url: str = "") -> None:
+        params: dict[str, object] = {
+            "component": component,
+            "variant": variant,
+            "bytes": size,
+            "mb": round(size / 1_000_000),
+            "licence": licence,
+        }
+        if licence_url:
+            params.update(non_commercial=True, licence_url=licence_url)
+        super().__init__("weights_consent_required", params)
 
 
 class NotEnoughExamples(AppError):

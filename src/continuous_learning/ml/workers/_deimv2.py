@@ -1,10 +1,12 @@
-"""The DEIMv2 network of ``det-finetune-deimv2``: the model code of the authors, vendored in ``deimv2/``.
+"""The DEIMv2 network of ``det-finetune-deimv2``: the model code of the authors, downloaded on demand.
 
 DEIMv2 is a real-time DETR of the D-FINE lineage (an HGNetv2 backbone, a light encoder, a decoder that refines
 each box side as a distribution, a Hungarian loss with matching of dense one-to-one targets). It is not in
-``transformers``, so the network is built from the vendored modules (``deimv2/``, licence in
-``deimv2/LICENSE.md``) with the architecture of the variant (``component.detector.config``, the configuration
-file the authors publish with each checkpoint) and one output per class of the job. ``DeimEngine`` keeps the
+``transformers``, and its code is under the DEIMv2 License (research and other non-commercial use only), so
+it is not shipped: the server downloads it, unchanged and pinned to a commit, once the person accepted that
+licence (``component.detector.code``), and ``_deimv2_code`` checks and loads it. The network is built from
+those modules with the architecture of the variant (``component.detector.config``, the configuration file the
+authors publish with each checkpoint) and one output per class of the job. ``DeimEngine`` keeps the
 loop, the optimiser, the prediction, the weights files and the export of ``_rfdetr.RfDetrEngine``, and
 changes:
 
@@ -20,11 +22,14 @@ changes:
   scaled to ``[0, 1]`` without a mean and a standard deviation, as the authors trained them.
 """
 
+import contextlib
 import copy
 import importlib
+import sys
 from pathlib import Path
 from typing import Any
 
+import _deimv2_code
 import numpy as np
 from _rfdetr import RfDetrEngine, decode_queries, fit_resolution
 
@@ -43,7 +48,10 @@ BATCH_NORM_TYPES = ("BatchNorm2d", "FrozenBatchNorm2d")
 
 
 def make_network(config: dict[str, Any], classes: int) -> Any:
-    """Build a DEIMv2 network of the vendored modules with one output per class.
+    """Build a DEIMv2 network of the downloaded modules with one output per class.
+
+    The modules of the authors print while they build; that goes to stderr, since stdout carries the lines of
+    the worker protocol.
 
     Args:
         config: the architecture of the variant (``HGNetv2``, ``HybridEncoder`` or ``LiteEncoder``, and
@@ -54,16 +62,17 @@ def make_network(config: dict[str, Any], classes: int) -> Any:
         The ``DEIM`` module (``backbone``, ``encoder``, ``decoder``), with random weights.
     """
     config = copy.deepcopy(config)  # the decoder edits the lists it is given
-    hgnetv2 = importlib.import_module("deimv2.hgnetv2")
-    backbone = hgnetv2.HGNetv2(**config["HGNetv2"])
-    if "HybridEncoder" in config:
-        encoder = importlib.import_module("deimv2.hybrid_encoder").HybridEncoder(**config["HybridEncoder"])
-    else:
-        encoder = importlib.import_module("deimv2.lite_encoder").LiteEncoder(**config["LiteEncoder"])
-    decoder = importlib.import_module("deimv2.decoder").DEIMTransformer(
-        **{**config["DEIMTransformer"], "num_classes": classes, "eval_spatial_size": None}
-    )
-    return importlib.import_module("deimv2.network").DEIM(backbone, encoder, decoder)
+    module = _deimv2_code.module
+    with contextlib.redirect_stdout(sys.stderr):
+        backbone = module("backbone.hgnetv2").HGNetv2(**config["HGNetv2"], pretrained=False)
+        if "HybridEncoder" in config:
+            encoder = module("deim.hybrid_encoder").HybridEncoder(**config["HybridEncoder"])
+        else:
+            encoder = module("deim.lite_encoder").LiteEncoder(**config["LiteEncoder"])
+        decoder = module("deim.deim_decoder").DEIMTransformer(
+            **{**config["DEIMTransformer"], "num_classes": classes, "eval_spatial_size": None}
+        )
+        return module("deim.deim").DEIM(backbone, encoder, decoder)
 
 
 def make_criterion(classes: int) -> Any:
@@ -75,18 +84,20 @@ def make_criterion(classes: int) -> Any:
     Returns:
         The ``DEIMCriterion``.
     """
-    matcher = importlib.import_module("deimv2.matcher").HungarianMatcher(
-        weight_dict=MATCHER_COSTS, use_focal_loss=True, alpha=MATCHER_ALPHA, gamma=MATCHER_GAMMA
-    )
-    return importlib.import_module("deimv2.criterion").DEIMCriterion(
-        matcher,
-        weight_dict=WEIGHT_DICT,
-        losses=LOSSES,
-        alpha=CRITERION_ALPHA,
-        gamma=CRITERION_GAMMA,
-        num_classes=classes,
-        reg_max=REG_MAX,
-    )
+    module = _deimv2_code.module
+    with contextlib.redirect_stdout(sys.stderr):
+        matcher = module("deim.matcher").HungarianMatcher(
+            weight_dict=MATCHER_COSTS, use_focal_loss=True, alpha=MATCHER_ALPHA, gamma=MATCHER_GAMMA
+        )
+        return module("deim.deim_criterion").DEIMCriterion(
+            matcher,
+            weight_dict=WEIGHT_DICT,
+            losses=LOSSES,
+            alpha=CRITERION_ALPHA,
+            gamma=CRITERION_GAMMA,
+            num_classes=classes,
+            reg_max=REG_MAX,
+        )
 
 
 def deim_export_forward(self: Any, image: Any) -> tuple[Any, Any]:
@@ -105,7 +116,7 @@ def deim_export_forward(self: Any, image: Any) -> tuple[Any, Any]:
 
 
 class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling module is Any to mypy
-    """DEIMv2 from the vendored model code, trained and run on one device.
+    """DEIMv2 from the downloaded model code, trained and run on one device.
 
     Args:
         spec: the content of ``spec.json``.
@@ -119,6 +130,8 @@ class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)
         self.criterion: Any = None
+        component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
+        self.code: dict[str, Any] = dict(component.get("code") or {})
 
     def fit_size(self, asked: int) -> int:
         """Give the input side the network runs at for a resolution asked for.
@@ -140,13 +153,20 @@ class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling
         return CHECK_SIZE
 
     def modules(self) -> tuple[Any, Any]:
-        """Import ``torch`` and the vendored package.
+        """Import ``torch`` and check and load the downloaded code of DEIMv2.
 
         Returns:
-            The two modules.
+            ``torch`` and the ``deimv2_engine`` package.
+
+        Raises:
+            FileNotFoundError: if the spec names no code.
+            _deimv2_code.CodeMismatch: if a file of the code is missing or is not the pinned one.
         """
         self.torch = importlib.import_module("torch")
-        return self.torch, importlib.import_module("deimv2")
+        if not self.code.get("root"):
+            raise FileNotFoundError("the model code of DEIMv2 is not downloaded")
+        _deimv2_code.load(Path(str(self.code["root"])), dict(self.code.get("files") or {}))
+        return self.torch, importlib.import_module(_deimv2_code.PACKAGE)
 
     def build(
         self,

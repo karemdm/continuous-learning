@@ -54,3 +54,12 @@ def test_a_download_to_agree_names_the_flag_that_agrees(capsys):
     refusal = ApiError(409, "weights_consent_required", "The weights are not downloaded yet.", {})
     assert fail(refusal, "en", False) == 1
     assert capsys.readouterr().err.splitlines()[-1] == "Run again with --download to download them."
+
+
+def test_a_non_commercial_licence_is_named_with_its_page_before_the_flag_that_accepts_it(capsys):
+    params = {"non_commercial": True, "licence_url": "https://github.com/org/net/blob/abc/LICENSE.md"}
+    refusal = ApiError(409, "weights_consent_required", "The weights are not downloaded yet.", params)
+    assert fail(refusal, "pt", False) == 1
+    last = capsys.readouterr().err.splitlines()[-1]
+    assert "não comerciais (https://github.com/org/net/blob/abc/LICENSE.md)" in last
+    assert last.endswith("--download para aceitá-la e baixá-los.")

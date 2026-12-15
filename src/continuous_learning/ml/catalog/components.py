@@ -24,6 +24,7 @@ from typing import Any
 
 from continuous_learning.core.errors import LANGUAGES
 from continuous_learning.core.errors_ml import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
+from continuous_learning.ml.catalog.code import Code, CodeError, parse_code
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, Probe
 from continuous_learning.paths import COMPONENTS_DIR, ML_DIR
 
@@ -161,6 +162,8 @@ class Component:
             whose embeddings are much closer to each other (SigLIP 2) sets ``"near_duplicates": false`` in
             its file, and its embed job leaves the groups of the project as they are.
         config: what every variant shares to build the network (a detector); empty for the others.
+        code: the model code downloaded on demand (``ml/catalog/code.py``), or None when the packages of the
+            extra hold all of it.
     """
 
     id: str
@@ -176,6 +179,7 @@ class Component:
     variants: tuple[Variant, ...] = field(default_factory=tuple)
     near_duplicates: bool = True
     config: dict[str, Any] = field(default_factory=dict)
+    code: Code | None = None
 
     def variant_config(self, variant: Variant) -> dict[str, Any]:
         """Give the configuration of a variant: the one of the component with the variant's over it.
@@ -507,6 +511,10 @@ def validate_component(data: Any, path: Path) -> Component:
     near_duplicates = data.get("near_duplicates", True)
     if not isinstance(near_duplicates, bool):
         raise ComponentError("near_duplicates", "must be true or false")
+    try:
+        code = parse_code(data)
+    except CodeError as error:
+        raise ComponentError("code", str(error)) from error
     return Component(
         id=component_id,
         version=version,
@@ -521,6 +529,7 @@ def validate_component(data: Any, path: Path) -> Component:
         variants=_variants(data),
         near_duplicates=near_duplicates,
         config=_config(data),
+        code=code,
     )
 
 
