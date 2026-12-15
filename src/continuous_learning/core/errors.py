@@ -365,6 +365,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "cache_not_clearable",
         "model_not_predictable",
         "model_not_exportable",
+        "family_not_exportable",
         "anomaly_not_exportable",
         "export_check_failed",
         "models_not_comparable",

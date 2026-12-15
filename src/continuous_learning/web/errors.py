@@ -156,6 +156,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "suggestions_not_orphaned": HTTPStatus.CONFLICT,
     "model_not_predictable": HTTPStatus.CONFLICT,
     "model_not_exportable": HTTPStatus.CONFLICT,
+    "family_not_exportable": HTTPStatus.CONFLICT,
     "anomaly_not_exportable": HTTPStatus.CONFLICT,
     "models_not_comparable": HTTPStatus.CONFLICT,
     "export_not_installed": HTTPStatus.CONFLICT,

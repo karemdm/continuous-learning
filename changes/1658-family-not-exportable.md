@@ -1,0 +1,1 @@
+- Exporting a version learned by example (or derived) now says that its family has no network of its own to export and names the fine-tuning families that export, instead of asking to learn again.

@@ -313,6 +313,13 @@ class ModelNotExportable(AppError):
         super().__init__("model_not_exportable", {"model": model})
 
 
+class FamilyNotExportable(AppError):
+    """The family of a version has no export to ONNX: it finds by example, derives, or does not export."""
+
+    def __init__(self, model: int, family: str) -> None:
+        super().__init__("family_not_exportable", {"model": model, "family": family})
+
+
 class ExportCheckFailed(AppError):
     """The exported file does not give the answers of the model: nothing is written in the folder."""
 

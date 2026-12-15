@@ -538,8 +538,9 @@ def export_model(
     """Export a version to ONNX (``model.onnx`` and ``model.json``) in a folder.
 
     A fine-tuned version, a memory version with its head and a version of regions with a dense head or a
-    fine-tuned network (``sem-finetune-*``) export; the other versions answer 409 ``model_not_exportable``
-    (an anomaly version ``anomaly_not_exportable``).
+    fine-tuned network (``sem-finetune-*``) export; a version whose family has no network of its own (by
+    example, matching, derived) answers 409 ``family_not_exportable``, one learned before its head or network
+    was kept 409 ``model_not_exportable`` (an anomaly version ``anomaly_not_exportable``).
 
     Args:
         project_id: the project.

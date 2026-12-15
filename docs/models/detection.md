@@ -312,7 +312,8 @@ otherwise it starts from the pretrained weights. The card records the version it
 A fine-tuned detector is exported to ONNX from its version (`POST .../models/{n}/export`): `model.onnx` takes the
 normalised image and gives `scores` (N, queries, classes) and `boxes` (N, queries, 4, relative cx, cy, w, h),
 before the threshold; `model.json` gives the classes, the preprocessing, the score threshold, the IoU of the
-suppression and the score from which a box is *Likely*. A family that finds by example has no ONNX export.
+suppression and the score from which a box is *Likely*. A family that finds by example has no ONNX export: its versions answer `family_not_exportable`, which names the
+fine-tuning families.
 
 ## Evaluation
 

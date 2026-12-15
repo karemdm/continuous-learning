@@ -158,7 +158,7 @@ the tile and the image keeps its scale: `model.json` gives, under `tiles`, how t
 down to). Its `postprocessing` says that the application leaves the background plane out and reads the planes of the
 classes as it reads those of a dense head (stretched to the image, `region_threshold`). When ONNX Runtime is
 installed the worker compares the file with PyTorch; a test does it on a small U-Net and a tiny SegFormer with random weights. The other
-families of regions (those that find by example) and the families of separate objects answer `model_not_exportable`,
+families of regions (those that find by example) and the families of separate objects answer `family_not_exportable`,
 and Models > Versions does not offer them the button.
 
 ### The family `sem-matching-patchknn` (available)
