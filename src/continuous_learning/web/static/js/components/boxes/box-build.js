@@ -418,6 +418,7 @@ export function paintLanguage(s) {
   paintCheck(s);
   paintGeometryWords(s);
   paintIssuesFilter(s);
+  announce(s, "");  // a sentence of the other language is not read again
   if (!s.q("#label-note").hidden && s.q("#label-note").dataset.kind === HELP_NOTE) {
     paintHelp(s);
   }

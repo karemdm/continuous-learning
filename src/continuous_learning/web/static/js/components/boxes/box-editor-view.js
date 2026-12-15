@@ -17,16 +17,42 @@ import { CHIP_MIN_HEIGHT, CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, RING_ROOM, place } 
  * Say what a box is, for a screen reader, a tooltip and the Shapes list.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {{class_id: string, bbox: number[], source: string}} box - the box.
- * @returns {string} for example "Box, class Scratch, set by you, 142 by 96 pixels".
+ * @returns {string} for example "Box, class Scratch, set by you, at 40, 12, 142 by 96 pixels".
  */
 export function describe(s, box) {
   const item = s.classOf(box.class_id);
   return t("ui.boxes.describe", {
     name: item ? item.name : box.class_id,
     source: t(`ui.label.source.${box.source ?? "human"}`),
-    width: formatNumber(Math.round(box.bbox[2] * s.size.width)),
-    height: formatNumber(Math.round(box.bbox[3] * s.size.height)),
+    ...framePixels(s.size, box),
   });
+}
+
+/**
+ * Give the top-left corner and the size of a box in pixels of the image, written for the language.
+ * @param {{width: number, height: number}} size - the size of the image in pixels.
+ * @param {{bbox: number[]}} box - the box, or the frame of a shape, in fractions of the image.
+ * @returns {{x: string, y: string, width: string, height: string}} the four numbers.
+ */
+export function framePixels(size, box) {
+  const [x, y, width, height] = box.bbox;
+  return {
+    x: formatNumber(Math.round(x * size.width)),
+    y: formatNumber(Math.round(y * size.height)),
+    width: formatNumber(Math.round(width * size.width)),
+    height: formatNumber(Math.round(height * size.height)),
+  };
+}
+
+/**
+ * Give the size of a box with the place of its top-left corner, for the tooltip of its row in the Shapes list.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {{bbox: number[]}} box - the box.
+ * @returns {string} for example "142 × 96 px, at 40, 12".
+ */
+export function detailText(s, box) {
+  const { x, y } = framePixels(s.size, box);
+  return t("ui.boxes.detail", { size: sizeText(s, box), x, y });
 }
 
 /**

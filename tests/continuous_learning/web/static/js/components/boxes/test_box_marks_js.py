@@ -20,3 +20,20 @@ def test_undo_while_a_polygon_is_drawn_removes_its_last_vertex():
     )
     found = node_json(("components", "boxes", "box-marks.js"), "travel", expression)
     assert found == ["vertex"]
+
+
+@needs_node
+def test_a_move_or_resize_says_where_the_box_is_now_and_other_changes_keep_their_short_sentence():
+    expression = (
+        "(() => { const s = { editor: { selected: () => ({ id: 'b1' }) },"
+        " say: (key, p) => key + (p ? ' ' + [p.x, p.y, p.width, p.height].join(',') : '') };"
+        " const boxes = [{ id: 'b1', bbox: [0.5, 0.25, 0.25, 0.5] }, { id: 'b2', bbox: [0, 0, 1, 1] }];"
+        " const image = { width: 400, height: 200 };"
+        " return ['move', 'resize', 'delete'].map((kind) => doneText(s, boxes, kind, image)); })()"
+    )
+    found = node_json(("components", "boxes", "box-marks.js"), "doneText", expression)
+    assert found == [
+        "ui.boxes.done.move_at 200,50,100,100",
+        "ui.boxes.done.resize_at 200,50,100,100",
+        "ui.boxes.done.delete",
+    ]

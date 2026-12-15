@@ -11,3 +11,9 @@ def test_the_image_area_is_an_application_described_by_its_keys_in_every_languag
     assert 's.canvasKeys.textContent = s.say("ui.boxes.canvas_keys")' in names
     language = build[build.index("export function paintLanguage(s)") :]
     assert "paintCanvasName(s);" in language[: language.index("\n}")]
+
+
+def test_a_language_switch_empties_the_live_line():
+    build = read_static("js", "components", "boxes", "box-build.js")
+    language = build[build.index("export function paintLanguage(s)") :]
+    assert 'announce(s, "");' in language[: language.index("\n}")]
