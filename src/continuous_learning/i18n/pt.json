@@ -438,6 +438,8 @@
   "ui.data.empty.title": "Nenhuma imagem ainda",
   "ui.data.empty.formats": "Aceitos: jpg, jpeg, png, bmp, tif, tiff e webp. Cópias de uma imagem que você já tem são detectadas e não entram duas vezes.",
   "ui.data.empty.labeled": "As imagens já estão separadas em uma pasta por classe? Use “Importar dataset rotulado”: ele lê a classe de cada imagem pelo nome da pasta.",
+  "ui.data.empty.labeled_boxes": "As imagens já vêm com as caixas (COCO, YOLO, CVAT XML, Pascal VOC ou LabelMe)? Use “Importar imagens com caixas”: ele lê as caixas dos arquivos de anotação.",
+  "ui.data.empty.labeled_shapes": "As imagens já vêm com as regiões (COCO, YOLO-seg, CVAT XML, LabelMe ou arquivos PNG de máscara)? Use “Importar imagens com polígonos ou máscaras”: ele lê as regiões dos arquivos de anotação.",
   "ui.data.library": "Imagens do projeto",
   "ui.data.filter.label": "Mostrar",
   "ui.data.filter.all": "Todas",

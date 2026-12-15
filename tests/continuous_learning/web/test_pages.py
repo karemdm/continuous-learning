@@ -8698,3 +8698,12 @@ def test_the_advice_of_the_picker_names_the_verdict_once_and_in_lower_case():
         )
         for key in ("ui.models.advice.rule", "ui.models.advice.met"):
             assert "No clear difference" not in texts[key] and "Sem diferença clara" not in texts[key]
+
+
+def test_the_empty_data_hint_names_the_import_button_of_the_type():
+    menus = read_static("js", "components", "data", "data-menus.js")
+    assert "labeledHint(s)" in menus
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.boximport.entry"] in texts["ui.data.empty.labeled_boxes"]
+        assert texts["ui.shapeimport.entry"] in texts["ui.data.empty.labeled_shapes"]

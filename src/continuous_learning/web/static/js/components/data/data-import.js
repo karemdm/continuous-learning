@@ -176,6 +176,15 @@ export function labeledEntry(s) {
 }
 
 /**
+ * Give the hint of the empty Data page about the import of labelled images, for the annotation type of the project.
+ * @param {Object} s - the state of the page.
+ * @returns {string} the key: images with boxes, with polygons and masks, or sorted into one folder per class.
+ */
+export function labeledHint(s) {
+  return BOX_TYPES.has(s.project.type) ? "ui.data.empty.labeled_boxes" : SHAPE_TYPES.has(s.project.type) ? "ui.data.empty.labeled_shapes" : "ui.data.empty.labeled";
+}
+
+/**
  * Follow the import job a dialog started.
  * @param {Object} s - the state of the page.
  * @param {Object} job - the queued job as the API gave it.
