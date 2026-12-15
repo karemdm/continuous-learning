@@ -180,6 +180,7 @@
   <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
   <section class="notice notice-danger" id="data-error" hidden>
     <p id="data-error-text" role="alert"></p>
+    <button type="button" class="btn btn-secondary" data-retry data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
 
@@ -321,6 +322,7 @@
   <div class="loading-host" id="label-loading"></div>
   <section class="notice notice-danger" id="label-error" hidden>
     <p id="label-error-text" role="alert"></p>
+    <button type="button" class="btn btn-secondary" data-retry data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
     <a class="btn btn-secondary" id="label-error-link" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
 
@@ -449,6 +451,7 @@
   </header>
   <section class="notice notice-danger" id="models-error" hidden>
     <p id="models-error-text" role="alert"></p>
+    <button type="button" class="btn btn-secondary" data-retry data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
   {#- the tabs (Train, Runs) are drawn here by the script -#}
@@ -465,6 +468,7 @@
   <div class="loading-host" id="evaluate-loading"></div>
   <section class="notice notice-danger" id="evaluate-error" hidden>
     <p id="evaluate-error-text" role="alert"></p>
+    <button type="button" class="btn btn-secondary" data-retry data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
     <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
   {#- the reference set, the measure and the learning curve are drawn here by the script -#}
@@ -479,6 +483,18 @@
     <span class="empty-icon" aria-hidden="true">{{ icon("warning") }}</span>
     <p class="prose" id="notfound-text" role="alert"></p>
     <a class="btn btn-primary" href="#/projects">{{ icon("projects") }}<span data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</span></a>
+  </section>
+</template>
+
+<template id="view-offline">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="ui.offline.title">{{ t["ui.offline.title"] }}</h1>
+  </header>
+  <section class="empty">
+    <span class="empty-icon" aria-hidden="true">{{ icon("warning") }}</span>
+    <p class="prose" id="offline-text" role="alert"></p>
+    <button type="button" class="btn btn-primary" data-retry data-i18n="ui.retry">{{ t["ui.retry"] }}</button>
+    <a class="btn btn-secondary" href="#/projects" data-i18n="ui.soon.go_projects">{{ t["ui.soon.go_projects"] }}</a>
   </section>
 </template>
 

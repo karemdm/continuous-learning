@@ -2228,6 +2228,7 @@
   "ui.activity.phase.write": "Gravando a versão",
   "ui.activity.phase.suggest": "Sugerindo",
   "ui.notfound.title": "Projeto não encontrado",
+  "ui.offline.title": "Não foi possível abrir o projeto",
   "ui.notfound.body": "Este projeto não existe (talvez tenha sido apagado). Vá para Projetos para abrir outro.",
   "ui.label.tool.select": "Selecionar e mover (V)",
   "ui.label.tool.select_short": "Selecionar",

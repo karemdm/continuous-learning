@@ -39,6 +39,9 @@ function crumbsFor(route, name) {
   if (route.kind === "not-found") {
     return [projects, { text: t("ui.notfound.title"), href: null }];
   }
+  if (route.kind === "offline") {
+    return [projects, { text: t("ui.offline.title"), href: null }];
+  }
   return [{ text: t("area.projects"), href: null }];
 }
 
