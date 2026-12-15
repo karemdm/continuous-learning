@@ -3,14 +3,15 @@
  * the examples per class it learned from, so a person sees whether more examples still help. There is one line per
  * model family (its colour and marker come from the chart tokens, never from the class palette) and a legend names
  * them; versions that learned from the same number of examples sit side by side. The drawing takes the width of its
- * container. Inline SVG, no library, with a table of the same numbers. All versions share the reference images, so the
- * points are correlated: the note under the chart says that overlapping bands do not tell two versions apart (Compare
- * does).
+ * container. Inline SVG, no library, with a table of the same numbers. A line joins only the versions of a family that
+ * were measured on the same reference images (the same `basis`, see `curvePoints`); a version measured on others
+ * stands alone and a sentence under the chart names it. Joined versions share their reference images, so the points
+ * are correlated: the note under the chart says that overlapping bands do not tell two versions apart (Compare does).
  * @module components/learning-curve
  */
 
 import { el, svg } from "../shell/dom.js";
-import { formatDecimal } from "../shell/format.js";
+import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
 
@@ -62,14 +63,64 @@ export function roundStep(wanted) {
 }
 
 /**
+ * Cut the points of a family into runs of neighbours measured on the same reference images.
+ * @param {Array<{basis?: string}>} points - the points of one family, from left to right.
+ * @returns {Array<Array<Object>>} the runs, in order; a point without a `basis` joins its neighbours.
+ */
+export function runsOf(points) {
+  const runs = [];
+  for (const point of points) {
+    const last = runs.at(-1);
+    if (last && (last.at(-1).basis ?? "") === (point.basis ?? "")) {
+      last.push(point);
+    } else {
+      runs.push([point]);
+    }
+  }
+  return runs;
+}
+
+/**
+ * Give the line and the band of a run of placed points.
+ * @param {Array<{number: number, px: number, py: number, pLow: number, pHigh: number}>} run - the points, left to right.
+ * @returns {{numbers: number[], line: string, band: string}} the versions, the polyline and the polygon ("" for one point).
+ */
+function segmentOf(run) {
+  const upper = run.map((point) => `${point.px.toFixed(1)},${point.pHigh.toFixed(1)}`);
+  const lower = [...run].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
+  return { numbers: run.map((point) => point.number), line: run.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" "), band: run.length > 1 ? [...upper, ...lower].join(" ") : "" };
+}
+
+/**
+ * Name the versions the curve leaves unjoined, and why.
+ * @param {Array<{number: number, family?: string, basis?: string, stale?: boolean, x: number}>} points - the measured versions.
+ * @returns {{stale: number[], apart: number[]}} the versions measured before the images kept to measure changed, and
+ *   the others that stand alone in a family of more than one version because they were measured on other images.
+ */
+export function unjoined(points) {
+  const stale = points.filter((point) => point.stale).map((point) => point.number);
+  const apart = [];
+  for (const item of curveSeries(points)) {
+    const own = [...item.points].sort((a, b) => a.x - b.x || a.number - b.number);
+    const runs = runsOf(own);
+    if (own.length > 1) {
+      apart.push(...runs.filter((run) => run.length === 1 && !run[0].stale).map((run) => run[0].number));
+    }
+  }
+  return { stale: stale.sort((a, b) => a - b), apart: apart.sort((a, b) => a - b) };
+}
+
+/**
  * Work out where the points, the bands and the ticks of the curve go.
  * @param {Array<{number: number, family?: string, x: number, value: number, low: number, high: number}>} points - the
  *   versions, by examples per class.
  * @param {{width: number, height: number, left: number, right: number, top: number, bottom: number}} [box] - the size
  *   of the drawing and its margins.
  * @returns {{points: Array<Object>, series: Array<Object>, xTicks: Array<{x: number, value: number}>, yTicks: Array<{y: number, value: number}>}}
- *   the coordinates (y grows downwards), `points` in the order given; each series has its `line` (the `points` attribute
- *   of its polyline) and its `band` (the `points` attribute of the polygon of its intervals), from left to right.
+ *   the coordinates (y grows downwards), `points` in the order given; each series has its `segments`, from left to
+ *   right: the runs of neighbouring points measured on the same reference images (`basis`), each with its `numbers`,
+ *   its `line` (the `points` attribute of its polyline) and its `band` (of the polygon of its intervals, "" for a
+ *   point alone).
  */
 export function curveLayout(points, box = BOX) {
   const series = curveSeries(points);
@@ -100,9 +151,7 @@ export function curveLayout(points, box = BOX) {
   const placed = points.map((point) => ({ ...point, px: x(point.x) + (offset.get(point) ?? 0), py: y(point.value), pLow: y(point.low), pHigh: y(point.high) }));
   const lines = series.map((item) => {
     const own = placed.filter((point) => (point.family ?? "") === item.family).sort((a, b) => a.px - b.px);
-    const upper = own.map((point) => `${point.px.toFixed(1)},${point.pHigh.toFixed(1)}`);
-    const lower = [...own].reverse().map((point) => `${point.px.toFixed(1)},${point.pLow.toFixed(1)}`);
-    return { ...item, points: own, line: own.map((point) => `${point.px.toFixed(1)},${point.py.toFixed(1)}`).join(" "), band: own.length > 1 ? [...upper, ...lower].join(" ") : "" };
+    return { ...item, points: own, segments: runsOf(own).map(segmentOf) };
   });
   // whole, round numbers of examples (1, 2 or 5 times a power of ten), about six of them along the axis
   const step = roundStep(span / X_TICKS);
@@ -187,11 +236,10 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     }
     for (const line of layout.series) {
       const group = svg("g", { class: `curve-tone-${line.tone}` });
-      if (line.band) {
-        group.append(svg("polygon", { class: "chart-band", points: line.band }));
-      }
-      if (line.points.length > 1) {
-        group.append(svg("polyline", { class: "chart-line chart-line-curve", points: line.line }));
+      for (const segment of line.segments) {
+        if (segment.band) {
+          group.append(svg("polygon", { class: "chart-band", points: segment.band }), svg("polyline", { class: "chart-line chart-line-curve", points: segment.line }));
+        }
       }
       for (const point of line.points) {
         group.append(marker(line.shape, point.px, point.py, point.current ? 6 : 4));
@@ -212,13 +260,43 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 24, y1: 6, y2: 6 }), marker(item.shape, 12, 6, 4));
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
-  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
+  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
     table.hidden = !table.hidden;
     toggle.setAttribute("aria-expanded", String(!table.hidden));
     toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
   } });
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
-  return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
+  return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
+}
+
+/**
+ * Say what a point was measured on, for the table.
+ * @param {{n?: number, left?: number, stale?: boolean}} point - a measured version.
+ * @returns {string} the reference images, the ones left out as near an example, and whether they changed since.
+ */
+function measuredOnText(point) {
+  const parts = [formatNumber(point.n ?? 0)];
+  if (point.left) {
+    parts.push(t("ui.evaluate.curve.left_out", { count: point.left, shown: formatNumber(point.left) }));
+  }
+  if (point.stale) {
+    parts.push(t("ui.evaluate.curve.older"));
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * Write the sentences that name the versions the curve does not join.
+ * @param {Array<Object>} points - the measured versions.
+ * @returns {HTMLElement[]} one note per reason, none when every version is joined.
+ */
+function unjoinedNotes(points) {
+  const { stale, apart } = unjoined(points);
+  const names = (numbers) => numbers.map((number) => `m${number}`).join(", ");
+  return [
+    stale.length > 0 ? el("p", { class: "muted", role: "note", "data-curve-note": "stale", text: t("ui.evaluate.curve.stale", { count: stale.length, versions: names(stale) }) }) : null,
+    apart.length > 0 ? el("p", { class: "muted", role: "note", "data-curve-note": "apart", text: t("ui.evaluate.curve.apart", { count: apart.length, versions: names(apart) }) }) : null,
+  ].filter(Boolean);
 }

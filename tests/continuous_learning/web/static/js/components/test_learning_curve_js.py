@@ -1,3 +1,5 @@
+import json
+
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
@@ -22,7 +24,8 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
     # the axis runs from 19 to 61 examples (half a step of room each side): the points sit inside the plot
     assert two["points"][0]["px"] == 52 and two["points"][1]["px"] == 532
     assert two["points"][0]["py"] > two["points"][1]["py"]  # a higher macro-F1 is higher on screen
-    assert two["series"][0]["band"] != "" and one["series"][0]["band"] == ""  # a band needs two points
+    assert two["series"][0]["segments"][0]["band"] != ""
+    assert one["series"][0]["segments"][0]["band"] == ""  # a band needs two points
     assert one["points"][0]["px"] == 40 + (560 - 40 - 16) / 2
 
 
@@ -64,7 +67,7 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
     expression = (
         f"(() => {{ const layout = curveLayout({points}, {box}); return ["  # noqa: E501 (JavaScript)
         f"curveSeries({points}).map((item) => [item.family, item.name, item.tone, item.shape]), "
-        "layout.series.map((item) => [item.family, item.points.map((point) => point.number), item.band !== '']), "  # noqa: E501 (JavaScript)
+        "layout.series.map((item) => [item.family, item.points.map((point) => point.number), item.segments[0].band !== '']), "  # noqa: E501 (JavaScript)
         "layout.points.map((point) => [point.number, Math.round(point.px * 10) / 10]), "
         "layout.xTicks.map((tick) => [tick.value, Math.round(tick.x * 10) / 10]) ]; })()"
     )
@@ -81,3 +84,35 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
     assert by_number[2] == 142.3 and by_number[1] == 173.7
     # whole numbers of examples on the axis (every 2), none past the right edge of the range
     assert ticks == [[10, 118.7], [12, 276], [14, 433.3], [16, 590.7], [18, 748], [20, 905.3]]
+
+
+@needs_node
+def test_a_line_joins_only_the_versions_measured_on_the_same_reference_images():
+    points = (
+        "[{number: 1, family: 'f', x: 5, value: 0.5, low: 0.4, high: 0.6, basis: '40:0'},"
+        " {number: 2, family: 'f', x: 10, value: 0.6, low: 0.5, high: 0.7, basis: '40:0'},"
+        " {number: 3, family: 'f', x: 15, value: 0.7, low: 0.6, high: 0.8, basis: '36:4'},"
+        " {number: 4, family: 'f', x: 20, value: 0.8, low: 0.7, high: 0.9, basis: 'stale:4', stale: true},"
+        " {number: 5, family: 'g', x: 20, value: 0.8, low: 0.7, high: 0.9, basis: '30:0'}]"
+    )
+    box = "{width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28}"
+    expression = (
+        f"[curveLayout({points}, {box}).series.map((item) => item.segments.map((part) => [part.numbers, part.band !== ''])),"  # noqa: E501 (JavaScript)
+        f" unjoined({points})]"
+    )
+    segments, notes = node_json(("components", "learning-curve.js"), "curveLayout, unjoined", expression)
+    assert segments == [[[[1, 2], True], [[3], False], [[4], False]], [[[5], False]]]
+    # a family of one version is not "apart"; a stale version is named for its own reason
+    assert notes == {"stale": [4], "apart": [3]}
+
+
+def test_the_curve_names_the_versions_it_does_not_join_and_the_note_says_lines_join_like_with_like():
+    code = (STATIC_DIR / "js" / "components" / "learning-curve.js").read_text(encoding="utf-8")
+    assert "ui.evaluate.curve.stale" in code and "ui.evaluate.curve.apart" in code
+    assert "ui.evaluate.curve.measured_on" in code
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for key in ("stale", "apart"):
+            for form in ("one", "other"):
+                assert "{versions}" in texts[f"ui.evaluate.curve.{key}.{form}"]
+        assert "All versions are measured" not in texts["ui.evaluate.curve.note"]
