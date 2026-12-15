@@ -114,8 +114,8 @@
         "maximum": 0.5,
         "default": 0.2,
         "x-label": {
-          "pt": "Parte para validação",
-          "en": "Validation share"
+          "pt": "Parte para exemplos de conferência",
+          "en": "Share for checking examples"
         },
         "x-advanced": true
       },

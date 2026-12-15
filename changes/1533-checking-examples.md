@@ -1,0 +1,1 @@
+- The manifests of the fine-tuning and matching families say "checking examples" ("exemplos de conferência") instead of "validation", in pt and en.

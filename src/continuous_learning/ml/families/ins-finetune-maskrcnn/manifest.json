@@ -157,8 +157,8 @@
           "en": "Patience"
         },
         "x-help": {
-          "pt": "Para depois de tantas epochs sem melhorar o AP50 de masks da validação (0: nunca para antes).",
-          "en": "Stops after this many epochs without a better validation mask AP50 (0: never stops early)."
+          "pt": "Para depois de tantas epochs sem melhorar o AP50 de masks dos exemplos de conferência (0: nunca para antes).",
+          "en": "Stops after this many epochs without a better mask AP50 on the checking examples (0: never stops early)."
         },
         "x-advanced": true
       },
@@ -197,8 +197,8 @@
         "maximum": 0.5,
         "default": 0.2,
         "x-label": {
-          "pt": "Parte para validação",
-          "en": "Validation share"
+          "pt": "Parte para exemplos de conferência",
+          "en": "Share for checking examples"
         },
         "x-advanced": true
       },
