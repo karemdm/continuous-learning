@@ -12,7 +12,14 @@ def create(client, name="Flowers", **extra):
 def test_health(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": __version__}
+    assert response.json() == {"status": "ok", "version": __version__, "log_file": None}
+
+
+def test_health_names_the_log_file_once_it_exists(client):
+    path = client.app.state.settings.workspace / "logs" / "app.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("a line\n", encoding="utf-8")
+    assert client.get("/api/health").json()["log_file"] == str(path)
 
 
 def test_list_of_an_empty_workspace(client):

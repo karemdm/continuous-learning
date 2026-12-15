@@ -66,13 +66,17 @@ def served(monkeypatch, tmp_path):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_PORT", raising=False)
     monkeypatch.delenv("CONTINUOUS_LEARNING_LANGUAGE", raising=False)
+    monkeypatch.delenv("CONTINUOUS_LEARNING_LOG_LEVEL", raising=False)
     monkeypatch.setattr(cli.uvicorn, "run", fake_run)
+    monkeypatch.setattr(cli, "setup_logging", lambda workspace, level: calls.append({"log": level}))
     return calls
 
 
 def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
     assert main(["serve"]) == 0
-    (call,) = served
+    log, call = served
+    assert log == {"log": "info"}
+    assert (call["log_level"], call["log_config"]) == ("info", None)
     assert (call["host"], call["port"]) == ("127.0.0.1", 8095)
     assert call["app"].state.settings.port == 8095
     assert call["app"].state.warm_probe is True
@@ -80,14 +84,14 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
 
 def test_serve_port_option_sets_the_port_of_the_server_and_the_guard(served):
     assert main(["serve", "--port", "8096"]) == 0
-    assert served[0]["port"] == 8096
-    assert served[0]["app"].state.settings.port == 8096
+    assert served[-1]["port"] == 8096
+    assert served[-1]["app"].state.settings.port == 8096
 
 
 def test_serve_port_comes_from_the_environment(served, monkeypatch):
     monkeypatch.setenv("CONTINUOUS_LEARNING_PORT", "9001")
     main(["serve"])
-    assert served[0]["port"] == 9001
+    assert served[-1]["port"] == 9001
 
 
 @pytest.mark.parametrize("port", ["80", "70000", "abc", ""])
@@ -243,3 +247,15 @@ def test_bench_refuses_a_bad_count(capsys):
     with pytest.raises(SystemExit):
         main(["bench", "--n", "0"])
     assert "whole number" in capsys.readouterr().err
+
+
+def test_serve_log_level_option_sets_the_log_and_uvicorn(served):
+    assert main(["serve", "--log-level", "warning"]) == 0
+    assert served[0] == {"log": "warning"}
+    assert served[1]["log_level"] == "warning"
+
+
+def test_serve_rejects_an_unknown_log_level(served):
+    with pytest.raises(SystemExit):
+        main(["serve", "--log-level", "loud"])
+    assert served == []

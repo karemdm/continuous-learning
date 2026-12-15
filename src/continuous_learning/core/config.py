@@ -7,13 +7,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors import DEFAULT_LANGUAGE, LANGUAGES
-from continuous_learning.core.errors_projects import InvalidLanguage, InvalidPort, InvalidWorkspace
+from continuous_learning.core.errors_projects import (
+    InvalidLanguage,
+    InvalidLogLevel,
+    InvalidPort,
+    InvalidWorkspace,
+)
+from continuous_learning.core.logs import DEFAULT_LEVEL, LEVELS
 
 ENV_HOME = "CONTINUOUS_LEARNING_HOME"
 ENV_PORT = "CONTINUOUS_LEARNING_PORT"
 ENV_LANGUAGE = "CONTINUOUS_LEARNING_LANGUAGE"
 ENV_ML_PYTHON = "CONTINUOUS_LEARNING_ML_PYTHON"
 ENV_TEST_FAMILIES = "CONTINUOUS_LEARNING_TEST_FAMILIES"
+ENV_LOG_LEVEL = "CONTINUOUS_LEARNING_LOG_LEVEL"
 TRUE_TEXTS = frozenset({"1", "true", "yes", "on"})
 
 DEFAULT_HOST = "127.0.0.1"
@@ -35,6 +42,7 @@ class Settings:
             ``ml_python_path``).
         test_families: the screens offer the test families (``fake-*``), for trying the app without a
             network; never set for a person's work.
+        log_level: the lowest level written to the log (``core/logs.py``).
     """
 
     workspace: Path
@@ -43,6 +51,7 @@ class Settings:
     language: str = DEFAULT_LANGUAGE
     ml_python: Path | None = None
     test_families: bool = False
+    log_level: str = DEFAULT_LEVEL
 
     def ml_python_path(self) -> Path:
         """Give the Python that runs the ML workers when the application manages no environment.
@@ -103,6 +112,24 @@ def parse_language(value: str) -> str:
     return language
 
 
+def parse_log_level(value: str) -> str:
+    """Validate a log level.
+
+    Args:
+        value: the level name, in any case.
+
+    Returns:
+        The name in lower case.
+
+    Raises:
+        InvalidLogLevel: if it is not one of the levels of the log.
+    """
+    level = value.strip().lower()
+    if level not in LEVELS:
+        raise InvalidLogLevel(value)
+    return level
+
+
 def parse_workspace(value: str) -> Path:
     """Validate the workspace path.
 
@@ -154,10 +181,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     language = source.get(ENV_LANGUAGE)
     ml_python = source.get(ENV_ML_PYTHON)
     test_families = source.get(ENV_TEST_FAMILIES, "").strip().lower() in TRUE_TEXTS
+    log_level = source.get(ENV_LOG_LEVEL)
     return Settings(
         workspace=default_workspace() if home is None else parse_workspace(home),
         port=DEFAULT_PORT if port is None else parse_port(port),
         language=DEFAULT_LANGUAGE if language is None else parse_language(language),
         ml_python=None if ml_python is None else parse_ml_python(ml_python),
         test_families=test_families,
+        log_level=DEFAULT_LEVEL if log_level is None else parse_log_level(log_level),
     )

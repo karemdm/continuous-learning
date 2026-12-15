@@ -15,6 +15,7 @@ from continuous_learning.cli_api import export_cmd, import_cmd, learn_cmd, proje
 from continuous_learning.cli_api.runner import port_option
 from continuous_learning.core.config import load_settings
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.logs import LEVELS, setup_logging
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.components import Components
@@ -52,6 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--port", type=port_option, default=None, help="port to listen on (default: 8095 or the settings)"
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
+    serve.add_argument(
+        "--log-level",
+        choices=LEVELS,
+        default=None,
+        help="lowest level written to the log (default: info or CONTINUOUS_LEARNING_LOG_LEVEL)",
+    )
     bench = commands.add_parser("bench", help="measure how many images per second an image model reads")
     bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
     bench.add_argument(
@@ -97,12 +104,16 @@ def count_argument(value: str) -> int:
     return int(value)
 
 
-def serve(port: int | None, open_browser: bool) -> int:
+def serve(port: int | None, open_browser: bool, log_level: str | None = None) -> int:
     """Run the web server on the loopback address until it is stopped.
+
+    The log goes to ``<workspace>/logs/app.log`` and to the console (``core/logs.py``); uvicorn writes its
+    lines through it.
 
     Args:
         port: the port to listen on; None uses ``CONTINUOUS_LEARNING_PORT`` or the default.
         open_browser: whether to open the browser once the server had a moment to start.
+        log_level: the lowest level logged; None uses ``CONTINUOUS_LEARNING_LOG_LEVEL`` or ``info``.
 
     Returns:
         The exit code: 0 after a normal stop, 1 if the settings are invalid or the workspace is in use.
@@ -114,18 +125,25 @@ def serve(port: int | None, open_browser: bool) -> int:
         return 1
     if port is not None:
         settings = replace(settings, port=port)
+    if log_level is not None:
+        settings = replace(settings, log_level=log_level)
     try:
         Workspace.open(settings.workspace).close()  # fail early with a friendly text if it is in use
     except AppError as error:
         print(error.translate(settings.language), file=sys.stderr)
         return 1
+    setup_logging(settings.workspace, settings.log_level)
     url = f"http://{settings.host}:{settings.port}"
     if open_browser:
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
         opener.daemon = True
         opener.start()
     uvicorn.run(
-        create_app(settings, warm_probe=True), host=settings.host, port=settings.port, log_level="info"
+        create_app(settings, warm_probe=True),
+        host=settings.host,
+        port=settings.port,
+        log_level=settings.log_level,
+        log_config=None,
     )
     return 0
 
@@ -234,7 +252,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "serve":
-        return serve(args.port, args.open_browser)
+        return serve(args.port, args.open_browser, args.log_level)
     if args.command == "bench":
         return bench(args)
     if args.command == "projects":
