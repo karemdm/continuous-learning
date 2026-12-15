@@ -51,7 +51,7 @@ def scheduler(client):
 
 def test_the_list_is_empty_at_first(client):
     response = client.get("/api/jobs")
-    assert response.status_code == 200 and response.json() == {"jobs": []}
+    assert response.status_code == 200 and response.json() == {"jobs": [], "total": 0}
 
 
 def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
@@ -112,7 +112,7 @@ def test_list_is_newest_first_and_filters_by_project(client, scheduler):
     assert ids == [second.id, first.id]
     only = client.get("/api/jobs", params={"project": "p0001"}).json()["jobs"]
     assert [item["id"] for item in only] == [first.id]
-    assert client.get("/api/jobs", params={"project": "p0009"}).json() == {"jobs": []}
+    assert client.get("/api/jobs", params={"project": "p0009"}).json() == {"jobs": [], "total": 0}
 
 
 def test_unknown_job_is_404_in_both_languages(client):
@@ -199,3 +199,52 @@ def test_a_job_that_went_back_to_the_queue_says_how_many_times():
 def test_openapi_lists_the_job_routes(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     assert {"/api/jobs", "/api/jobs/{job_id}", "/api/jobs/{job_id}/cancel"} <= set(paths)
+
+
+def test_the_list_filters_by_state_and_kind_and_pages(client, scheduler):
+    made = [scheduler.submit(kind, lambda context: {}, "p0001") for kind in ("a", "b", "a", "a")]
+    broken = scheduler.submit("b", fail, "p0001")
+    for job in [*made, broken]:
+        scheduler.wait(job.id, WAIT)
+    kinds = client.get("/api/jobs", params={"kind": "a"}).json()
+    assert [item["id"] for item in kinds["jobs"]] == [made[3].id, made[2].id, made[0].id]
+    page = client.get("/api/jobs", params={"kind": "a", "limit": 1, "offset": 1}).json()
+    assert ([item["id"] for item in page["jobs"]], page["total"]) == ([made[2].id], 3)
+    failed = client.get("/api/jobs", params=[("state", "failed"), ("state", "cancelled")]).json()
+    assert [item["id"] for item in failed["jobs"]] == [broken.id]
+    wrong = client.get("/api/jobs", params={"state": "lost"}).json()
+    assert wrong["code"] == "invalid_request" and wrong["params"]["fields"].startswith("state")
+    assert client.get("/api/jobs", params={"limit": 0}).status_code == 422
+
+
+def test_a_finished_job_can_be_removed_from_the_history(client, scheduler):
+    job = scheduler.submit("demo", lambda context: {})
+    scheduler.wait(job.id, WAIT)
+    response = client.delete(f"/api/jobs/{job.id}")
+    assert response.status_code == 200 and response.json()["id"] == job.id
+    assert client.get(f"/api/jobs/{job.id}").status_code == 404
+    assert client.delete(f"/api/jobs/{job.id}").status_code == 404
+
+
+def test_a_waiting_or_running_job_stays_in_the_history(client, scheduler):
+    started, gate = threading.Event(), threading.Event()
+    running = scheduler.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    response = client.delete(f"/api/jobs/{running.id}")
+    assert (response.status_code, response.json()["code"]) == (409, "job_active")
+    assert response.json()["params"] == {"job": running.id, "state": "running"}
+    gate.set()
+
+
+def test_clearing_takes_the_finished_jobs_only(client, scheduler):
+    done = scheduler.submit("demo", lambda context: {}, "p0001")
+    other = scheduler.submit("demo", fail, "p0002")
+    scheduler.wait(done.id, WAIT)
+    scheduler.wait(other.id, WAIT)
+    started, gate = threading.Event(), threading.Event()
+    running = scheduler.submit("demo", partial(hold, started, gate), "p0001")
+    assert started.wait(WAIT)
+    assert client.delete("/api/jobs", params={"project": "p0001"}).json() == {"removed": [done.id]}
+    assert client.delete("/api/jobs").json() == {"removed": [other.id]}
+    assert [item["id"] for item in client.get("/api/jobs").json()["jobs"]] == [running.id]
+    gate.set()

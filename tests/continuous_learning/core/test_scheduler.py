@@ -7,7 +7,7 @@ from functools import partial
 import pytest
 
 from continuous_learning.core import scheduler as scheduler_module
-from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
+from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DiskFull, UnsupportedFormatVersion
 from continuous_learning.core.restart import MAX_RESUMES, Resume
 from continuous_learning.core.scheduler import Scheduler
@@ -955,3 +955,23 @@ def test_a_finish_listener_hears_every_job_after_it_ended(queue):
     while len(heard) < 2 and not deadline.wait(0.02):
         pass
     assert sorted(heard) == [("demo", "done", "done"), ("demo", "failed", "failed")]
+
+
+def test_a_forgotten_job_leaves_queue_json_and_an_active_one_cannot_be_forgotten(workspace, queue):
+    done = queue.submit("demo", lambda context: {}, "p0001")
+    queue.wait(done.id, WAIT)
+    started, gate = threading.Event(), threading.Event()
+    running = queue.submit("demo", partial(hold, started, gate), "p0002")
+    assert started.wait(WAIT)
+    assert queue.forget(done.id).id == done.id
+    assert [item["id"] for item in queue_file(workspace)["jobs"]] == [running.id]
+    with pytest.raises(JobActive):
+        queue.forget(running.id)
+    with pytest.raises(JobNotFound):
+        queue.forget(done.id)
+    assert queue.forget_finished() == []
+    gate.set()
+    queue.wait(running.id, WAIT)
+    assert queue.forget_finished("p0001") == []
+    assert queue.forget_finished() == [running.id]
+    assert queue_file(workspace)["jobs"] == []

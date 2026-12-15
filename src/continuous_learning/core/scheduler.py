@@ -27,11 +27,21 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params, public_params
+from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params
 from continuous_learning.core.errors_install import MlEnvBusy
-from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
+from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.finish_listeners import FinishListeners
+from continuous_learning.core.job import (  # the job and its states are imported from here too
+    ACTIVE_STATES as ACTIVE_STATES,
+)
+from continuous_learning.core.job import CANCELLED as CANCELLED
+from continuous_learning.core.job import DONE as DONE
+from continuous_learning.core.job import FAILED as FAILED
+from continuous_learning.core.job import FINISHED_STATES as FINISHED_STATES
+from continuous_learning.core.job import QUEUED as QUEUED
+from continuous_learning.core.job import RUNNING as RUNNING
+from continuous_learning.core.job import Job as Job
 from continuous_learning.core.logs import CURRENT_JOB
 from continuous_learning.core.restart import Remakes, Resume, goes_back, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
@@ -47,14 +57,6 @@ LIGHT = "light"
 LANES: tuple[str, ...] = (LIGHT,)  # started with the scheduler; device lanes start with their first job
 DEVICE_LANE = re.compile(r"^(cpu|mps|cuda:\d+)$")
 
-QUEUED = "queued"
-RUNNING = "running"
-DONE = "done"
-FAILED = "failed"
-CANCELLED = "cancelled"
-ACTIVE_STATES: tuple[str, ...] = (QUEUED, RUNNING)
-FINISHED_STATES: tuple[str, ...] = (DONE, FAILED, CANCELLED)
-
 INTERRUPTED = "interrupted"
 RETAIN = 200  # finished jobs kept in the history
 PERSIST_INTERVAL = 1.0  # seconds between two writes caused only by progress
@@ -63,119 +65,6 @@ ETA_AFTER_FRACTION = 0.05  # ...and has done this fraction of its work
 SHUTDOWN_TIMEOUT = 10.0  # seconds to wait for a running job to stop on a clean shutdown
 
 Clock = Callable[[], float]
-
-
-@dataclass
-class Job:
-    """A job as the API shows it.
-
-    Attributes:
-        id: the id (``j0001``, ...), from a counter of the workspace that never repeats.
-        kind: what it does (``import_images``, ...).
-        lane: the lane it runs in.
-        project: the project it works on, or None.
-        state: ``queued``, ``running``, ``done``, ``failed`` or ``cancelled``.
-        created: UTC time it was submitted.
-        params: what the interface needs to describe it (for example the folder), never secrets.
-        done: units of work done.
-        total: units of work in all (0 while unknown).
-        unit: what the units count: ``items`` (images, files, rows), ``bytes`` (a download) or ``labels`` (the
-            classes set after an import). Not stored: a job read again after a restart counts items.
-        phase: the step the job is in (the phase a worker names, or a step of the server: ``download``,
-            ``measure``, ``write``, ``suggest``), or None when it does not say; the interface words it.
-        started: UTC time it began to run, or None.
-        finished: UTC time it ended, or None.
-        result: what the job returned, or None.
-        error_code: the code of the failure (``failed`` jobs), or None.
-        error_params: values for the text of the code.
-        eta_seconds: seconds left; only set on a running job after 5 s and 5% of the work, else None. It is
-            computed when the job is read and never stored.
-        device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
-        resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
-    """
-
-    id: str
-    kind: str
-    lane: str
-    project: str | None
-    state: str
-    created: str
-    params: Params = field(default_factory=dict)
-    done: int = 0
-    total: int = 0
-    unit: str = "items"
-    phase: str | None = None
-    started: str | None = None
-    finished: str | None = None
-    result: JsonObject | None = None
-    error_code: str | None = None
-    error_params: Params = field(default_factory=dict)
-    eta_seconds: int | None = None
-    device: str | None = None
-    resumed: int = 0
-
-    def to_json(self) -> JsonObject:
-        """Give the shape written to ``queue.json`` (without the ETA).
-
-        Returns:
-            The JSON object of the job.
-        """
-        return {
-            "id": self.id,
-            "kind": self.kind,
-            "lane": self.lane,
-            "project": self.project,
-            "state": self.state,
-            "created": self.created,
-            "params": self.params,
-            "progress": {"done": self.done, "total": self.total, "phase": self.phase},
-            "started": self.started,
-            "finished": self.finished,
-            "result": self.result,
-            "error_code": self.error_code,
-            "error_params": self.error_params,
-            "device": self.device,
-            "resumed": self.resumed,
-        }
-
-    @classmethod
-    def from_json(cls, data: JsonObject) -> "Job":
-        """Read a job from ``queue.json``.
-
-        Args:
-            data: the JSON object of the job.
-
-        Returns:
-            The job.
-
-        Raises:
-            KeyError: if a required field is missing.
-            TypeError: if a field has the wrong type.
-            ValueError: if a number is not a number.
-        """
-        progress = data.get("progress") or {}
-        project = data.get("project")
-        device = data.get("device")
-        phase = progress.get("phase")
-        return cls(
-            id=str(data["id"]),
-            kind=str(data["kind"]),
-            lane=str(data["lane"]),
-            project=None if project is None else str(project),
-            state=str(data["state"]),
-            created=str(data["created"]),
-            params=dict(data.get("params") or {}),
-            done=int(progress.get("done", 0)),
-            total=int(progress.get("total", 0)),
-            phase=None if phase is None else str(phase),
-            started=data.get("started"),
-            finished=data.get("finished"),
-            result=data.get("result"),
-            error_code=data.get("error_code"),
-            error_params=public_params(str(data.get("error_code")), dict(data.get("error_params") or {})),
-            device=None if device is None else str(device),
-            resumed=int(data.get("resumed", 0)),
-        )
 
 
 class JobContext:
@@ -519,6 +408,49 @@ class Scheduler:
             view = self._view(entry)
         self._clean(cleanup)
         return view
+
+    def forget(self, job_id: str) -> Job:
+        """Take a finished job out of the history.
+
+        Args:
+            job_id: the job id.
+
+        Returns:
+            The job as it was.
+
+        Raises:
+            JobNotFound: if there is no such job.
+            JobActive: if the job is still queued or running.
+        """
+        with self._cond:
+            entry = self._entry(job_id)
+            if entry.job.state not in FINISHED_STATES:
+                raise JobActive(job_id, entry.job.state)
+            view = self._view(entry)
+            del self._entries[job_id]
+            self._save()
+        return view
+
+    def forget_finished(self, project: str | None = None) -> list[str]:
+        """Take every finished job out of the history; waiting and running jobs stay.
+
+        Args:
+            project: only the jobs of this project; None takes them from every project.
+
+        Returns:
+            The ids taken out, oldest first.
+        """
+        with self._cond:
+            gone = [
+                key
+                for key, entry in self._entries.items()
+                if entry.job.state in FINISHED_STATES and (project is None or entry.job.project == project)
+            ]
+            for key in gone:
+                del self._entries[key]
+            if gone:
+                self._save()
+        return gone
 
     def wait(self, job_id: str, timeout: float | None = None) -> Job:
         """Block until a job is finished (or the timeout passes).

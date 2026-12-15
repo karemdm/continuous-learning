@@ -94,6 +94,7 @@
   "error.training_set_format": "Um conjunto de treinamento deste tipo é gravado em outro formato: caixas em COCO ou YOLO, polígonos e máscaras em PNG de máscara.",
   "error.job_not_found": "Este job não existe. Ele pode ser antigo e já ter saído do histórico.",
   "error.job_finished": "Este job já terminou e não pode ser cancelado.",
+  "error.job_active": "Este job ainda está na fila ou em execução. Cancele-o ou espere terminar antes de removê-lo.",
   "error.task_not_found": "Esta task não existe. Ela pode ter sido apagada.",
   "error.task_job_not_found": "A task não tem o job {job}. Os jobs dela vão de 1 a {jobs}.",
   "error.task_name_empty": "Dê um nome à task.",

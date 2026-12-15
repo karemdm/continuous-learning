@@ -387,6 +387,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "version_data_missing",
         "job_not_found",
         "job_finished",
+        "job_active",
         "task_not_found",
         "task_job_not_found",
         "task_name_empty",

@@ -1,6 +1,6 @@
 """Routes of the job queue: the interface polls these for progress and sends the cancel."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -9,6 +9,10 @@ from continuous_learning.core.scheduler import Job
 from continuous_learning.web.api.deps import SchedulerDep
 
 router = APIRouter(prefix="/api")
+
+JobState = Literal["queued", "running", "done", "failed", "cancelled"]
+LIMIT_MAX = 500
+FILTER_MAX = 20
 
 
 class ProgressOut(BaseModel):
@@ -52,9 +56,16 @@ class JobOut(BaseModel):
 
 
 class JobListOut(BaseModel):
-    """Answer of ``GET /api/jobs``: newest first."""
+    """Answer of ``GET /api/jobs``: a page of the jobs, newest first, and how many match in all."""
 
     jobs: list[JobOut]
+    total: int
+
+
+class ForgottenOut(BaseModel):
+    """Answer of ``DELETE /api/jobs``: the ids of the finished jobs taken out of the history."""
+
+    removed: list[str]
 
 
 def job_out(job: Job) -> JobOut:
@@ -87,17 +98,64 @@ def job_out(job: Job) -> JobOut:
 
 
 @router.get("/jobs")
-def list_jobs(scheduler: SchedulerDep, project: Annotated[str | None, Query()] = None) -> JobListOut:
+def list_jobs(
+    scheduler: SchedulerDep,
+    project: Annotated[str | None, Query()] = None,
+    state: Annotated[list[JobState] | None, Query()] = None,
+    kind: Annotated[list[str] | None, Query(max_length=FILTER_MAX)] = None,
+    limit: Annotated[int | None, Query(ge=1, le=LIMIT_MAX)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> JobListOut:
     """List the jobs (the running and waiting ones and the recent history), newest first.
+
+    Args:
+        scheduler: the job queue.
+        project: only the jobs of this project id.
+        state: only the jobs in one of these states (repeat the parameter for several).
+        kind: only the jobs of one of these kinds (``import_images``, ``ml_train``...).
+        limit: at most this many jobs; None gives all.
+        offset: how many matching jobs to skip first.
+
+    Returns:
+        The page of jobs and how many match in all.
+    """
+    found = [
+        job
+        for job in scheduler.list(project)
+        if (not state or job.state in state) and (not kind or job.kind in kind)
+    ]
+    page = found[offset:] if limit is None else found[offset : offset + limit]
+    return JobListOut(jobs=[job_out(job) for job in page], total=len(found))
+
+
+@router.delete("/jobs")
+def forget_finished_jobs(
+    scheduler: SchedulerDep, project: Annotated[str | None, Query()] = None
+) -> ForgottenOut:
+    """Clear the finished jobs (done, failed, cancelled) from the history; waiting and running ones stay.
 
     Args:
         scheduler: the job queue.
         project: only the jobs of this project id.
 
     Returns:
-        The jobs.
+        The ids taken out.
     """
-    return JobListOut(jobs=[job_out(job) for job in scheduler.list(project)])
+    return ForgottenOut(removed=scheduler.forget_finished(project))
+
+
+@router.delete("/jobs/{job_id}")
+def forget_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
+    """Take one finished job out of the history.
+
+    Args:
+        job_id: the job id.
+        scheduler: the job queue.
+
+    Returns:
+        The job as it was; 404 ``job_not_found``, or 409 ``job_active`` while it waits or runs.
+    """
+    return job_out(scheduler.forget(job_id))
 
 
 @router.get("/jobs/{job_id}")
