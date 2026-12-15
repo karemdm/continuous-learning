@@ -18,6 +18,7 @@ export const SIZE_KEY = "thumb_size";
 export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 export const TAB_KEY = "data_tab";
 export const DISMISSED_KEY = "dismissed_import";
+export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
 export const DISMISSED_EXPORT_KEY = "dismissed_export";
 /** How long after the page opens the counts of the header are read once more (a save of the page before may land late). */
 export const COUNTS_RECHECK_MS = 1500;
