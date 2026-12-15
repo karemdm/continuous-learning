@@ -95,3 +95,4 @@
 .mark-line[hidden] { display: none; }
 .mark-line-icon { display: inline-flex; color: var(--warn); }
 .mark-line-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
+@media (prefers-reduced-motion: reduce) { .label-check-fill { transition: none; } }

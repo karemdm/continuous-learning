@@ -330,3 +330,4 @@
 .looks-like-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .looks-like-note { margin: 0; font-size: var(--text-base); }
 .looks-like-why { margin: 0; font-size: var(--text-base); }
+@media (prefers-reduced-motion: reduce) { .auto-track, .auto-track::after { transition: none; } }
