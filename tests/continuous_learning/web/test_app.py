@@ -74,7 +74,7 @@ def test_a_damaged_project_does_not_stop_the_start_and_is_listed_as_damaged(app,
     (folder / "project.json").write_text("{x", encoding="utf-8")
     with TestClient(app, base_url=BASE_URL) as client:
         listing = client.get("/api/projects").json()
-    assert listing["damaged"] == [{"id": "p0001", "code": "damaged_file"}]
+    assert listing["damaged"] == [{"id": "p0001", "code": "damaged_file", "file": "project.json"}]
 
 
 def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in_order(tmp_path):
