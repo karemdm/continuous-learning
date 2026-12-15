@@ -102,7 +102,7 @@ def learn(
 
     Returns:
         202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found``,
-        ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``,
+        ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``, ``nothing_new``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
         ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
         The anomaly type learns its bank (``ml/anomaly/learn.py``; ``family`` defaults to
@@ -144,6 +144,7 @@ def learn(
         body.head,
         views=body.symmetries if body.no_orientation else 1,
         family=family,
+        again=body.again,
     )
     return job_out(job)
 

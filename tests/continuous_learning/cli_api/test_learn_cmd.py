@@ -86,3 +86,8 @@ def test_a_family_that_is_not_of_the_type_is_refused_with_the_families_of_the_ty
         run_learn("--family", "det-finetune-dfine")
     assert raised.value.params["families"] == "cls-finetune-timm, cls-memory-dinov2, cls-memory-siglip2"
     assert "cls-finetune-timm" in raised.value.translate("en") and "família" in raised.value.translate("pt")
+
+
+def test_again_asks_to_learn_even_when_nothing_changed_and_a_training_never_sends_it():
+    assert run_learn("--again")[2] == {"consent": False, "again": True}
+    assert "again" not in run_learn("--again", "--family", "cls-finetune-timm")[2]

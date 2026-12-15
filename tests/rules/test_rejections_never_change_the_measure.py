@@ -30,7 +30,9 @@ def poll(client, job_id):
 
 
 def learn(client, pid):
-    queued = client.post(f"/api/projects/{pid}/{TYPE}/learn", json={"component": "fakenet"}).json()
+    queued = client.post(
+        f"/api/projects/{pid}/{TYPE}/learn", json={"component": "fakenet", "again": True}
+    ).json()
     job = poll(client, queued["id"])
     if job["kind"] == "ml_embed":
         job = poll(client, job["result"]["next_job"])

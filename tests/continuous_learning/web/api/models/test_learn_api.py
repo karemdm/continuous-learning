@@ -121,7 +121,9 @@ def test_learn_embeds_then_suggests_and_lists_the_card(client, project, ids):
     assert card["family"] == "cls-memory-dinov2" and card["support"]["n"] == 6
     assert card["measure"]["status"] == "none"
     assert models["state"] == {**models["state"], "latest": 1, "new_since_last": 0, "can_learn": True}
-    second = learn(client, project)  # every image embedded now: the learning is queued at once
+    same = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"})
+    assert (same.status_code, same.json()["code"]) == (409, "nothing_new")  # no label changed: no copy
+    second = learn(client, project, again=True)  # every image embedded now: the learning is queued at once
     assert second["result"]["model"] == 2
     newest_first = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
     assert [card["number"] for card in newest_first] == [2, 1]
@@ -285,7 +287,7 @@ def test_a_version_made_before_the_list_was_kept_gives_none(client, project, ids
 def test_the_models_answer_says_which_version_is_current(client, project, ids, tmp_path):
     teach(client, project, ids)
     learn(client, project)
-    learn(client, project)
+    learn(client, project, again=True)
     answer = client.get(f"/api/projects/{project}/{TYPE}/models").json()
     assert [card["number"] for card in answer["models"]] == [2, 1] and answer["current"] is None
     assert answer["suggesting"] == 2  # the live loop: the newest

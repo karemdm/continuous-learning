@@ -79,6 +79,7 @@ from continuous_learning.ml.embeddings.heads import (
 from continuous_learning.ml.embeddings.ranking import draws_of, most_useful_order, pool_of
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.memory_family import MemoryFamily
+from continuous_learning.ml.learning.nothing_new import refuse_copy
 from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_result
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.likely_target import classification_level
@@ -598,6 +599,7 @@ def submit_learn(
     views: int = 1,
     family: MemoryFamily | None = None,
     origin: str = TRAIN_ORIGIN,
+    again: bool = False,
 ) -> Job:
     """Queue the learning of a project type; first the embedding when some images have none.
 
@@ -622,6 +624,8 @@ def submit_learn(
         origin: ``train`` (a person asked, the default) or ``auto`` (``ml/learning/auto_learn.py``): the job
         is shown
             as started from there and its run log says so.
+        again: learn even when nothing changed since the newest version of the same family and head (a
+            person's learning is refused otherwise, so it never adds a copy by mistake).
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
@@ -639,6 +643,7 @@ def submit_learn(
         MlPythonUnavailable: if the ML Python does not answer.
         ComponentNotInstalled: if the ML Python lacks a module of the component.
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
+        NothingNew: if a person's learning without ``again`` would copy the newest version of its settings.
         ValueError: if the size or the views are not allowed.
     """
     state = learn_state(images, labels, project_id, annotation_type)
@@ -665,6 +670,11 @@ def submit_learn(
     twin = scheduler.find_active(LEARN, project_id, params)
     if twin is not None:  # the same learning is already waiting or running: follow it, do not queue it twice
         return twin
+    if origin == TRAIN_ORIGIN and not again:
+        project_dir = images.projects.path_of(project_id)
+        support = labels.support(project_id, annotation_type=annotation_type)
+        fingerprint = support_fingerprint(extractor.fingerprint, support, excluded_in(project_dir))
+        refuse_copy(project_dir, annotation_type, chosen.id, head, fingerprint)
     if not store.missing(images.active(project_id)):
         return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
     chained = {"learn_type": annotation_type, "learn_head": head}

@@ -2,22 +2,18 @@
  * "Learn and suggest": the button, the progress card and the result line of learning a project type from its
  * examples, shared by the Label screen and the Data page.
  *
- * The button is disabled, with the reason written beside it, until at least two classes have two examples. A click
- * asks the API to learn (`POST .../learn`); when the images still have to be read by the model the first answer is
- * the embedding job and the first time the person is asked, in a dialog, whether the weights may be downloaded
- * (size, licence and where they are kept). The card then follows the embedding job and the learning job that it
- * queues (`next_job`), with the same polling the imports use, and ends with one line: the model, how many examples
- * it learned from and what it measured on the reference images, always with n. Once a model exists the button reads
- * "Learn again (m2)" and a line says how many examples are new, what the button creates and what happens to the
- * suggestions. A job that is already waiting or running when the panel is drawn (the page was reloaded, or
- * the person came back from another screen) is followed again; the state of the type is read as soon as the panel is created, so the button is right on opening: the card, the progress and Cancel show it and the button
- * stays disabled; the server also answers a second click with that same job. Nothing here writes a label: the suggestions arrive in the label files and the screens read them.
+ * The button is disabled, with the reason beside it, until two classes have two examples. A click asks the API to
+ * learn (`POST .../learn`), first asking whether the weights may be downloaded when needed, and whether to copy a
+ * version when no label changed since it. The card follows the embedding and learning jobs and ends with one line:
+ * the model, its examples and what it measured, with n. Once a model exists the button reads "Learn again (m2)" with
+ * what is new and what it does to the suggestions. A job already running is followed again. Nothing here writes a label.
  * @module components/learn-panel
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { askLearnAgain } from "./learn-again.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
 import { openTrain, trainKey } from "./learn-train.js";
@@ -620,9 +616,10 @@ function keepFailure(s, error) {
  * Start learning (asking first for the consent when the weights have to be downloaded).
  * @param {Object} s - the state of the panel.
  * @param {boolean} consent - true when the person already agreed to the download.
+ * @param {boolean} [again] - true when the person chose to learn again although no label changed.
  * @returns {Promise<void>} resolves when the learning ended, was cancelled or was refused.
  */
-async function start(s, consent) {
+async function start(s, consent, again = false) {
   if (s.running !== null || !s.info?.state?.can_learn) {
     return;
   }
@@ -630,15 +627,17 @@ async function start(s, consent) {
   paint(s);
   let ended = null;
   try {
-    const job = await api(`${s.base}/learn`, { method: "POST", body: { ...panelOptions(s), consent }, quiet: true });
+    const job = await api(`${s.base}/learn`, { method: "POST", body: { ...panelOptions(s), consent, again }, quiet: true });
     ended = await follow(s, job);
   } catch (error) {
     s.running = null;
-    if (error instanceof ApiError && error.code === "weights_consent_required") {
+    const asked = error instanceof ApiError && ["weights_consent_required", "nothing_new"].includes(error.code);
+    if (asked) {
       paint(s);
       const chosen = panelOptions(s);
-      if (await askConsent(error.params, "ui.learn.consent.accept", variantLabel(s.families, chosen.family, chosen.variant))) {
-        await start(s, true);
+      const weights = error.code === "weights_consent_required";
+      if (await (weights ? askConsent(error.params, "ui.learn.consent.accept", variantLabel(s.families, chosen.family, chosen.variant)) : askLearnAgain(error.params))) {
+        await start(s, consent || weights, again || !weights);
       }
       return;
     }

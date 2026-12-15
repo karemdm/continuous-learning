@@ -42,6 +42,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     learn.add_argument("--family", default=None, help=FAMILY_HELP)
     learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
     learn.add_argument("--download", action="store_true", help="agree to download the weights when needed")
+    learn.add_argument(
+        "--again",
+        action="store_true",
+        help="learn even when no label changed since the newest version of the same family (a copy of it)",
+    )
     measure = commands.add_parser(
         "measure",
         parents=project_options(),
@@ -128,6 +133,8 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
         body["device"] = args.device
     route, family = learn_request(transport, args)
     body.update(family)
+    if args.again and route == "learn":
+        body["again"] = True
     job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/{route}", body)
     return job if args.no_wait else wait_for_job(transport, job)
 
