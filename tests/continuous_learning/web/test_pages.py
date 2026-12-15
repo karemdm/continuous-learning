@@ -8618,3 +8618,16 @@ def test_tab_leaves_the_image_after_the_last_box_and_before_the_first_one():
     assert node_json(module, "EDITOR_API", expression) == [False, True, True, False, False, False]
     keys = read_static("js", "components", "boxes", "box-shortcuts.js")
     assert 'event.code === "Tab" && canWalk(s, event)' in keys
+
+
+def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name():
+    # issue #1512: the bars had only a value text, so a screen reader said "24 of 24" with no subject
+    base = ("js", "components")
+    assert '"aria-label": name === null' in read_static(*base, "task-list.js")
+    assert '"aria-label": `${t("ui.goal.title")}: ${name}`' in read_static(*base, "goal-card.js")
+    assert 'bar.setAttribute("aria-label", t("ui.label.progress.title"))' in read_static(
+        *base, "label-progress.js"
+    )
+    assert '"aria-labelledby": ts.text.id' in read_static(*base, "text-search.js")
+    assert texts("pt")["ui.progress.named"] == "Progresso do rótulo: {name}"
+    assert '"aria-labelledby": "import-title"' in read_static(*base, "import-card.js")

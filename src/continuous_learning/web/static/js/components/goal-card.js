@@ -40,13 +40,14 @@ export function goalProgress(classes, counts, goal) {
  * Build a thin bar with its words.
  * @param {number} done - what is reached.
  * @param {number} total - what is wanted.
- * @returns {HTMLElement} the bar (a `progressbar` with its words as value text).
+ * @param {string} name - what the bar measures (a class, or the whole project).
+ * @returns {HTMLElement} the bar (a `progressbar` named by its subject, with its words as value text).
  */
-function goalBar(done, total) {
+function goalBar(done, total, name) {
   const fraction = total > 0 ? Math.min(1, done / total) : 0;
   return el(
     "span",
-    { class: `mini-bar goal-bar${total > 0 && done >= total ? " is-done" : ""}`, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(Math.min(done, total)), "aria-valuetext": t("ui.goal.of", { count: formatNumber(done), goal: formatNumber(total) }) },
+    { class: `mini-bar goal-bar${total > 0 && done >= total ? " is-done" : ""}`, role: "progressbar", "aria-label": `${t("ui.goal.title")}: ${name}`, "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(Math.min(done, total)), "aria-valuetext": t("ui.goal.of", { count: formatNumber(done), goal: formatNumber(total) }) },
     el("span", { class: "mini-bar-fill", style: `inline-size: ${fraction * 100}%` }),
   );
 }
@@ -73,7 +74,7 @@ function classRow({ item, count, missing }, goal) {
     { class: "goal-row" },
     el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: item.name })),
     el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(goal) }) }),
-    goalBar(count, goal),
+    goalBar(count, goal, item.name),
     el("span", { class: "goal-note" }, note, link),
   );
 }
@@ -161,7 +162,7 @@ export function drawGoalCard(host, data) {
         { class: "goal-project" },
         el("span", { class: "goal-name-text", text: t("ui.goal.project") }),
         el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(progress.done), goal: formatNumber(progress.total) }) }),
-        goalBar(progress.done, progress.total),
+        goalBar(progress.done, progress.total, t("ui.goal.project")),
         el("span", { class: "goal-note" }, progress.missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(progress.missing) }) })),
       ),
       ...paceLines(pace, progress.missing),

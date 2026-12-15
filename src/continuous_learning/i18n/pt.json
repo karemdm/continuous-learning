@@ -1171,6 +1171,7 @@
   "ui.label.progress.hint": "Imagens com uma caixa, marcadas como completas ou com uma classe marcada como ausente, e sem sugestão para responder: as mesmas imagens da aba Rotuladas. Uma imagem cujas sugestões ainda esperam resposta fica em Sugestões para revisar, mesmo com caixas desenhadas.",
   "ui.label.progress.hint_image": "Imagens que já têm a classe e sem sugestão para responder: as mesmas imagens da aba Rotuladas. Uma imagem cuja sugestão ainda espera resposta fica em Sugestões para revisar.",
   "ui.label.progress.title": "Progresso do rótulo",
+  "ui.progress.named": "Progresso do rótulo: {name}",
   "ui.label.progress.text.one": "{labeled} de {total} rotulada ({percent})",
   "ui.label.progress.text.other": "{labeled} de {total} rotuladas ({percent})",
   "ui.label.progress.done": "Tudo o que dá para rotular está rotulado.",

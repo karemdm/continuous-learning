@@ -1,0 +1,1 @@
+- Progress bars of Overview, Data, Label and the text search have an accessible name (#1512).
