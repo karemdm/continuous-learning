@@ -2,6 +2,7 @@
 
 import sys
 import time
+from typing import Any
 
 from continuous_learning.cli_api.transport import Transport
 
@@ -9,7 +10,7 @@ POLL_SECONDS = 0.5
 FINISHED = ("done", "failed", "cancelled")
 
 
-def progress_line(job: dict) -> str:
+def progress_line(job: dict[str, Any]) -> str:
     """Write the progress of a job in one line.
 
     Args:
@@ -27,7 +28,7 @@ def progress_line(job: dict) -> str:
     return " ".join(parts)
 
 
-def wait_for_job(transport: Transport, job: dict) -> dict:
+def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
     """Poll a job until it ends, writing each change of its progress to stderr.
 
     A job that queues a next one when it ends (the embedding before a learning) is followed too.

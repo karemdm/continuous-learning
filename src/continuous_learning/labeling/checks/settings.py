@@ -11,6 +11,7 @@ The file is written atomically; going back to every default removes it.
 
 from dataclasses import asdict, fields
 from pathlib import Path
+from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject, read_json, write_json
@@ -32,7 +33,7 @@ def limits_of(data: object) -> Limits:
     """
     if not isinstance(data, dict):
         return Limits()
-    found: dict[str, float | int] = {}
+    found: dict[str, Any] = {}
     for item in fields(Limits):
         value = data.get(item.name)
         if isinstance(value, bool) or not isinstance(value, int | float):

@@ -1,6 +1,7 @@
 """``continuous-learning projects``: list the projects or create one."""
 
 import argparse
+from typing import Any
 
 from continuous_learning.cli_api.runner import common_options, run_command
 from continuous_learning.cli_api.transport import Transport
@@ -64,7 +65,7 @@ def create_project(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("POST", "/api/projects", body)
 
 
-def project_line(project: dict) -> str:
+def project_line(project: dict[str, Any]) -> str:
     """Write a project in one line.
 
     Args:

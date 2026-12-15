@@ -1,3 +1,4 @@
+import importlib.util
 import json
 
 import pytest
@@ -69,7 +70,9 @@ def test_learn_asks_for_the_consent_to_download(capsys, dataset):
     assert main(["import", "labeled", "--project", project, str(dataset), "--purpose", "teach_all"]) == 0
     capsys.readouterr()
     assert main(["learn", "--project", project, "--device", "cpu", "--json"]) == 1
-    assert json.loads(capsys.readouterr().err)["error"]["code"] == "weights_consent_required"
+    # without the heavy environment, learn stops at the missing component before any download
+    expected = "weights_consent_required" if importlib.util.find_spec("torch") else "component_not_installed"
+    assert json.loads(capsys.readouterr().err)["error"]["code"] == expected
 
 
 def test_measure_refuses_a_type_it_does_not_apply_to(capsys):
