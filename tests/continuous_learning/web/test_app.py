@@ -68,6 +68,15 @@ def test_spooled_uploads_of_a_stopped_run_are_removed_on_startup(app, settings):
         assert not (settings.workspace / "tmp").exists()
 
 
+def test_a_damaged_project_does_not_stop_the_start_and_is_listed_as_damaged(app, settings):
+    folder = settings.workspace / "projects" / "p0001"
+    folder.mkdir(parents=True)
+    (folder / "project.json").write_text("{x", encoding="utf-8")
+    with TestClient(app, base_url=BASE_URL) as client:
+        listing = client.get("/api/projects").json()
+    assert listing["damaged"] == [{"id": "p0001", "code": "damaged_file"}]
+
+
 def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in_order(tmp_path):
     seen = {}
     queue = SimpleNamespace(remakes=SimpleNamespace(add=seen.__setitem__))
