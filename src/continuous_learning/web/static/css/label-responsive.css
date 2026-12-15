@@ -9,6 +9,8 @@
    rows around it do not fit (a short window, a zoomed page), the page scrolls instead: the picture never shrinks to a
    strip. Each block grows to fill the window (flex 1 0 auto) and never below its content */
 .label-app { --picture-min: max(320px, 60dvh); }
+/* polygons and masks add the row of their tools over the picture: a lower floor keeps the image bar in the window */
+.label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }
 @media (min-width: 768px) {
   body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
   body[data-workspace] .content { min-block-size: 0; }

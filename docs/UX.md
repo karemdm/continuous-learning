@@ -683,7 +683,7 @@ the interface offers one at a time today.
 **Workspace layout** (built): Label is a
 viewport-fit workspace (`100dvh` minus the header, from 768 px up). Panels scroll inside themselves and the canvas
 takes all the remaining space, so the image is as large as the screen allows: at least 60% of the window width at
-1280 px (queue collapsed). The picture keeps a floor of height of 60% of the window, never under 320 px, at every width
+1280 px (queue collapsed). The picture keeps a floor of height of 60% of the window (52% for polygons and masks, whose tools take a row over it, so the image bar fits 1440 x 900), never under 320 px, at every width
 from 768 px: on a short window or a zoomed page (125 to 175%), when the rows around it do not fit, the page scrolls
 instead of squeezing it, the side panels keep the height of the stage (their lists scroll inside them) and the tool rail
 stays a full column, never a scrolling strip. While the workspace shows, the sidebar keeps only its icons.
