@@ -1,7 +1,7 @@
 import hashlib
 import threading
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -10,7 +10,9 @@ from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import (
+    CHUNK,
     DownloadCancelled,
+    allowed_redirect,
     ensure_weights,
     is_cached,
     missing_weights,
@@ -37,6 +39,44 @@ def hub(tmp_path):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+class EndlessHandler(BaseHTTPRequestHandler):
+    """Answers every address with an endless body, or with a redirect for ``/away`` and ``/near``."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path.startswith(("/away", "/near")):
+            self.send_response(302)
+            here = f"http://127.0.0.1:{self.server.server_address[1]}"
+            target = (
+                "http://example.invalid/model.bin" if self.path.startswith("/away") else here + "/endless"
+            )
+            self.send_header("Location", target)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.server.sent = 0
+        try:
+            while self.server.sent < 50 * CHUNK:
+                self.wfile.write(b"x" * CHUNK)
+                self.server.sent += CHUNK
+        except OSError:
+            pass
+
+
+@pytest.fixture
+def endless():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), EndlessHandler)
+    server.sent = 0
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server
     server.shutdown()
     server.server_close()
 
@@ -130,3 +170,40 @@ def test_one_consent_covers_the_weights_of_every_component_of_a_variant(tmp_path
     assert raised.value.params["component"] == "sam21 + dinov2"
     require_consent_all(tmp_path, parts, consent=True)
     require_consent_all(tmp_path, (), consent=False)
+
+
+def test_an_endless_body_stops_at_the_expected_size_and_keeps_nothing(tmp_path, component_kit, endless):
+    component, variant = catalogue(tmp_path, component_kit)
+    base = f"http://127.0.0.1:{endless.server_address[1]}"
+    with pytest.raises(WeightsChecksumMismatch) as raised:
+        ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, base)
+    assert int(raised.value.params["found"].split()[0]) <= len(PAYLOAD) + CHUNK
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+    assert endless.sent < 50 * CHUNK  # the reading stopped long before the server ran out
+
+
+def test_a_redirect_off_the_allowed_hosts_fails_and_one_within_the_origin_is_followed(
+    tmp_path, component_kit, endless
+):
+    component, variant = catalogue(tmp_path, component_kit)
+    base = f"http://127.0.0.1:{endless.server_address[1]}"
+    with pytest.raises(WeightsDownloadFailed):
+        ensure_weights(
+            tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, base + "/away"
+        )
+    with pytest.raises(WeightsChecksumMismatch):  # followed to the endless body, then stopped by its size
+        ensure_weights(
+            tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, base + "/near"
+        )
+    assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
+
+
+def test_a_redirect_must_stay_on_https_and_on_an_allowed_host():
+    start = "https://huggingface.co/org/net/resolve/x/model.bin"
+    assert allowed_redirect(start, "https://us.aws.cdn.hf.co/xet-bridge-us/abc")
+    assert allowed_redirect(start, "https://release-assets.githubusercontent.com/file")
+    assert allowed_redirect(start, "https://huggingface.co/other")
+    assert not allowed_redirect(start, "http://cdn-lfs.hf.co/abc")  # away from https
+    assert not allowed_redirect(start, "https://evil.example/model.bin")
+    assert not allowed_redirect(start, "https://hf.co.evil.example/model.bin")
+    assert allowed_redirect("http://127.0.0.1:9/a", "http://127.0.0.1:9/b")  # the origin of a local server
