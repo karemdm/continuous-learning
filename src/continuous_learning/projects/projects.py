@@ -39,10 +39,12 @@ from continuous_learning.core.errors_projects import (
     NameTaken,
     ProjectBusy,
     ProjectNotFound,
+    UnsupportedFormatVersion,
     WriteFailed,
 )
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.projects.data_file_probe import DataFileProbe
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     DEFECT_NAME,
@@ -83,6 +85,7 @@ class Projects:
         self._locks: dict[str, threading.RLock] = {}
         self._busy: dict[str, dict[str, int]] = {}
         self._busy_sources: list[Callable[[str], Sequence[str]]] = []
+        self._probe = DataFileProbe()
 
     @property
     def folder(self) -> Path:
@@ -169,7 +172,8 @@ class Projects:
         """List the projects that can be read and, apart, the folders that cannot.
 
         A damaged ``project.json``, a newer format version or a folder without ``project.json`` never breaks
-        the listing.
+        the listing. A project whose ``tasks.json`` or ``images.json`` is not valid JSON is listed as damaged
+        too, with the name of that file, since its pages could not be read.
 
         Returns:
             The good projects and the damaged folders, both ordered by id.
@@ -181,11 +185,18 @@ class Projects:
             if not path.is_dir():
                 continue
             try:
-                listing.projects.append(self.get(path.name))
+                project = self.get(path.name)
             except ProjectNotFound:
                 listing.damaged.append(DamagedProject(path.name, DamagedFile(path).code))
+                continue
             except AppError as error:
                 listing.damaged.append(DamagedProject(path.name, error.code))
+                continue
+            broken = self._probe.first_damaged(path)
+            if broken is None:
+                listing.projects.append(project)
+            else:
+                listing.damaged.append(DamagedProject(path.name, "damaged_file", broken))
         return listing
 
     def get(self, project_id: str) -> Project:
@@ -357,10 +368,13 @@ class Projects:
             WriteFailed: if another program keeps the folder open.
         """
         with self._registry, self.lock(project_id):
-            project = self.get(project_id)
+            try:
+                name = self.get(project_id).name
+            except (DamagedFile, UnsupportedFormatVersion):  # a damaged project can still go to the trash
+                name = project_id
             reason = self.busy_reason(project_id)
             if reason is not None:
-                raise ProjectBusy(project.name, reason, project_id)
+                raise ProjectBusy(name, reason, project_id)
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
             target = self.workspace.root / TRASH_FOLDER / f"{project_id}-{stamp}"
             target.parent.mkdir(parents=True, exist_ok=True)

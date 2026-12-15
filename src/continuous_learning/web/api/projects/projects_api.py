@@ -66,10 +66,11 @@ class ProjectOut(BaseModel):
 
 
 class DamagedOut(BaseModel):
-    """A folder of the workspace that is not a readable project."""
+    """A folder of the workspace that is not a readable project, and the file that cannot be read."""
 
     id: str
     code: str
+    file: str
 
 
 class ProjectListOut(BaseModel):
@@ -198,7 +199,7 @@ def list_projects(projects: ProjectsDep) -> ProjectListOut:
     listing = projects.scan()
     return ProjectListOut(
         projects=[project_out(project) for project in listing.projects],
-        damaged=[DamagedOut(id=item.id, code=item.code) for item in listing.damaged],
+        damaged=[DamagedOut(id=item.id, code=item.code, file=item.file) for item in listing.damaged],
     )
 
 

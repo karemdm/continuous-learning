@@ -225,6 +225,25 @@ def test_scan_separates_damaged_folders_and_keeps_the_good_projects(projects):
         (shape.id, "damaged_file"),
         ("p0099", "damaged_file"),
     ]
+    assert {d.file for d in listing.damaged} == {"project.json"}
+
+
+def test_scan_reads_a_data_file_again_only_after_it_changed(projects):
+    project = projects.create("A")
+    tasks = projects.path_of(project.id) / "tasks.json"
+    tasks.write_text('{"tasks": []}', encoding="utf-8")
+    assert [p.id for p in projects.scan().projects] == [project.id]
+    tasks.write_text("{trunc", encoding="utf-8")
+    assert [(d.id, d.file) for d in projects.scan().damaged] == [(project.id, "tasks.json")]
+    tasks.write_text('{"tasks": [1]}', encoding="utf-8")
+    assert projects.scan().damaged == []
+
+
+def test_a_damaged_project_can_still_be_moved_to_the_trash(projects):
+    project = projects.create("A")
+    (projects.path_of(project.id) / "project.json").write_text("{oops", encoding="utf-8")
+    target = projects.delete(project.id)
+    assert target.is_dir() and not projects.path_of(project.id).exists()
 
 
 def test_a_damaged_project_does_not_block_creating_another(projects):

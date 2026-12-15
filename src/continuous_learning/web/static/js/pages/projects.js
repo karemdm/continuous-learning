@@ -11,23 +11,18 @@
 import { mountArchive } from "../components/archive-panel.js";
 import { openExampleDialog } from "../components/example-dialog.js";
 import { changeTypeDialog } from "../components/change-type-dialog.js";
+import { damagedItem } from "../components/damaged-folders.js";
 import { projectCard, projectRow } from "../components/project-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { saveTemplateDialog } from "../components/template-dialogs.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
-import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { typePath, withTypes } from "../shell/types.js";
 import { projectHref } from "../shell/routes.js";
 
-/** Text of each reason a folder of the workspace is not a project (codes of the API). */
-const DAMAGED_REASONS = {
-  damaged_file: "ui.projects.damaged.damaged_file",
-  unsupported_format_version: "ui.projects.damaged.unsupported_format_version",
-};
 
 /** The sorts of the list: each gives the order of two projects (newest, most images and A to Z first or first). */
 const SORTS = {
@@ -117,7 +112,7 @@ function visibleProjects(projects, query, sort) {
 /**
  * Fill the page with a listing.
  * @param {HTMLElement} root - the page.
- * @param {{projects: Array<Object>, damaged: Array<{id: string, code: string}>}} listing - the answer of the API.
+ * @param {{projects: Array<Object>, damaged: Array<{id: string, code: string, file: string}>}} listing - the answer of the API.
  * @param {Object} actions - what the buttons of a row or a tile do (see `project-card.js`).
  * @param {string|null} highlight - the id of the project just renamed or described (shown as new), or null.
  */
@@ -152,15 +147,7 @@ function render(root, listing, actions, highlight) {
   const section = q("#damaged");
   section.hidden = damaged.length === 0;
   q("#damaged-list").replaceChildren(
-    ...damaged.map((item) =>
-      el(
-        "li",
-        {},
-        el("code", { text: item.id }),
-        ": ",
-        el("span", { text: t(DAMAGED_REASONS[item.code] ?? "ui.projects.damaged.other") }),
-      ),
-    ),
+    ...damaged.map((item) => damagedItem(item, () => actions.refresh(null))),
   );
 
   const card = highlight ? root.querySelector(`[data-project="${highlight}"]`) : null;
@@ -197,6 +184,7 @@ export async function showProjects(root) {
 
   const archive = mountArchive(root, refresh);
   const actions = {
+    refresh,
     open: (project) => openProject(project.id),
     exportArchive: (project) => archive.exportProject(project),
     saveTemplate: (project) => saveTemplateDialog(project),
