@@ -55,8 +55,9 @@ async function loadEvaluate(project, families) {
 
 /**
  * Draw the one empty state of a project with no images kept to measure: without them there is nothing to show in the
- * measure or the curve, so those sections are not drawn. The primary button opens the import dialog in Data; when the
- * project has labeled images, "Keep some to measure" opens the dialog that keeps a share of them.
+ * measure or the curve, so those sections are not drawn. The buttons sit on one row, the primary first: "Keep some to
+ * measure" (the dialog that keeps a share of the labeled images) when the project has labeled images, else the import
+ * dialog of Data, which is then the secondary.
  * @param {Object} project - the project with its types.
  * @param {number} labeled - the images a person labeled.
  * @returns {HTMLElement} the empty state, laid out as on every page.
@@ -70,8 +71,12 @@ function drawNoReference(project, labeled) {
     el("h2", { id: "evaluate-empty-title", text: t("ui.evaluate.empty.title") }),
     el("p", { text: t(boxes ? "ui.evaluate.empty.text_boxes" : "ui.evaluate.empty.text") }),
     el("p", { class: "muted", text: t("ui.evaluate.empty.ways") }),
-    el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
-    labeled > 0 ? el("a", { class: "btn btn-primary reserve-link", href: reserveHref(), text: t("ui.reference.reserve.button") }) : null,
+    el(
+      "div",
+      { class: "empty-actions" },
+      labeled > 0 ? el("a", { class: "btn btn-primary reserve-link", href: reserveHref(), text: t("ui.reference.reserve.button") }) : null,
+      el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
+    ),
     el("a", { class: "btn btn-link", href: t("ui.evaluate.empty.how_url"), target: "_blank", rel: "noopener", text: t("ui.evaluate.empty.how") }),
   );
 }

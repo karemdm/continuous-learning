@@ -54,3 +54,13 @@ def test_the_likely_card_is_on_evaluate_and_its_choice_in_train_and_label_review
         assert "{right}" in words["ui.likely.chosen_short"]
     assert texts("en")["ui.likely.use"] == "Use this level for the next round"
     assert "not reachable with the images kept to measure" in texts("en")["ui.likely.unreachable"]
+
+
+def test_the_empty_state_without_reference_images_puts_its_buttons_on_one_row_primary_first():
+    evaluate = read_static("js", "pages", "evaluate.js")
+    empty = evaluate[evaluate.index("function drawNoReference(") : evaluate.index("function drawNoVersions(")]
+    row = empty.index('{ class: "empty-actions" }')
+    assert row < empty.index("btn btn-primary reserve-link") < empty.index('{ import: "labeled" }')
+    assert empty.index('{ import: "labeled" }') < empty.index(
+        'class: "btn btn-link"'
+    )  # the link is under the row

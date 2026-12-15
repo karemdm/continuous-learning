@@ -304,6 +304,8 @@ span.chip, .badge {
   border-radius: var(--radius-md);
 }
 .empty p { margin: 0; color: var(--text-2); }
+.empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.empty > .btn-link { padding-inline: 0; }  /* the link lines up with the text above it */
 .empty-icon { display: grid; place-items: center; color: var(--muted); }
 .empty-icon .icon { inline-size: var(--icon-empty); block-size: var(--icon-empty); stroke-width: var(--icon-stroke-thin); }
 
