@@ -243,7 +243,7 @@ export function showListEmpty(s) {
     if (!s.includeHeld && held > 0) {
       showEmptyState(s, {
         title: s.say("ui.boxes.empty.held.title"),
-        text: s.say("ui.boxes.empty.held.text", { count: formatNumber(held) }),
+        text: s.say("ui.boxes.empty.held.text", { count: held }),
         action: { label: s.say("ui.boxes.empty.held.action"), onClick: () => chooseReview(s, { segment: "review", level: null, includeReference: true }) },
         link,
       });

@@ -98,12 +98,13 @@ function choosePlurals(template, params) {
 /**
  * Translate a key.
  * @param {string} key - the text key, for example "ui.close".
- * @param {Object<string, string|number>} [params] - values for the `{name}` placeholders; a numeric `count`
- *   also selects the plural form.
+ * @param {Object<string, string|number>} [params] - values for the `{name}` placeholders; a `count` (a number,
+ *   or a whole number already written with separators) also selects the plural form.
  * @returns {string} the text; the key itself when the text is missing (so a gap is visible, never blank).
  */
 export function t(key, params = {}) {
-  const textKey = typeof params.count === "number" ? pluralKey(key, params.count) : key;
+  const count = "count" in params ? countOf(params.count) : Number.NaN;
+  const textKey = Number.isNaN(count) ? key : pluralKey(key, count);
   const template = choosePlurals(texts[textKey] ?? key, params);
   return template.replace(/\{(\w+)\}/g, (placeholder, name) => {
     if (!(name in params)) {
