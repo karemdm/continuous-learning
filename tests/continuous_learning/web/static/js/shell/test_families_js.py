@@ -1,0 +1,240 @@
+from tests.continuous_learning.web.page_helpers import NETWORKS, needs_node, node_json, read_static
+
+
+@needs_node
+def test_a_training_is_started_with_only_the_parameters_the_person_changed():
+    names = "changedParams, defaultsFor"
+    expression = (
+        "[changedParams({epochs: 12, rotations: true, seed: 0}, {epochs: 12, rotations: false, seed: 0}),"
+        " defaultsFor({variants: [{id: 'a'}, {id: 'b'}], defaults: {cpu: {variant: 'a', params: {epochs: 12}},"  # noqa: E501 (JavaScript)
+        " cuda: {variant: 'b', params: {epochs: 30}}}}, 'cuda')]"
+    )
+    changed, defaults = node_json(("shell", "families.js"), names, expression)
+    assert changed == {"rotations": True}
+    assert defaults == {"variant": "b", "params": {"epochs": 30}}
+
+
+@needs_node
+def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offered():
+    names = "unavailableReason, offered, classesWith"
+    base = (
+        "{id: 'x', functionality: 'classification', needs: {min_per_class: 4}, extra: 'ml',"
+        " missing: ['torch'], licence: {code: 'Apache-2.0'}}"
+    )
+    expression = (
+        f"[unavailableReason({{...{base}, status: 'needs_extra'}}, null),"
+        f" unavailableReason({{...{base}, status: 'not_available'}}, null),"
+        f" unavailableReason({{...{base}, status: 'licence_gate'}}, null),"
+        f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 3}}}}),"
+        f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 4}}}}),"
+        " offered([{id: 'fake-memory', functionality: 'classification'},"
+        " {id: 'cls-a', functionality: 'classification'}, {id: 'det-a', functionality: 'detection'}],"
+        " 'classification').map((item) => item.id),"
+        " classesWith({a: 5, b: 1, c: 5}, 5)]"
+    )
+    result = node_json(("shell", "families.js"), names, expression)
+    assert result[0]["key"] == "needs_extra" and result[1] is None
+    assert [item["key"] for item in result[2:4]] == ["licence", "few_examples"]
+    assert result[0]["params"] == {"extra": "ml", "missing": "torch"}
+    assert result[3]["params"] == {"per_class": 4, "ready": 1}
+    assert result[4] is None
+    assert result[5] == ["cls-a"] and result[6] == 2
+
+
+@needs_node
+def test_the_test_families_are_offered_only_in_test_mode_and_boxes_say_how_many_a_class_has():
+    names = "visibleFamilies, offered, unavailableReason, licenceChips"
+    catalogue = "[{id: 'fake-detect', functionality: 'detection'}, {id: 'det-a', functionality: 'detection'}]"
+    detector = "{id: 'd', status: 'installed', needs: {min_per_class: 30}, licence: {code: 'MIT'}}"
+    expression = (
+        f"[offered(visibleFamilies({{families: {catalogue}}}), 'detection').map((item) => item.id),"
+        f" offered(visibleFamilies({{families: {catalogue}, test_families: true}}), 'detection').map((item) => item.id),"  # noqa: E501 (JavaScript)
+        f" unavailableReason({detector}, {{unit: 'boxes', min_classes: 1, per_class: {{a: 12, b: 3}}}}),"
+        f" unavailableReason({detector}, {{unit: 'boxes', min_classes: 1, per_class: {{a: 30, b: 3}}}}),"
+        " unavailableReason({status: 'installed', licence: {verified: false}}, null),"
+        " licenceChips({licence: {code: 'Apache-2.0', kind: 'permissive'}}).map((chip) => chip.key),"
+        " licenceChips({licence: {code: 'X', gated: true, research_only: true, verified: false}})"
+        ".map((c) => c.key)"
+        "]"
+    )
+    hidden, shown, few, enough, unverified, permissive, gated = node_json(
+        ("shell", "families.js"), names, expression
+    )
+    assert hidden == ["det-a"] and shown == ["fake-detect", "det-a"]
+    assert few == {"key": "few_boxes", "params": {"per_class": 30, "have": 12}} and enough is None
+    assert unverified["key"] == "not_verified"
+    assert permissive == ["permissive"] and gated == ["gated", "research_only", "not_verified"]
+
+
+@needs_node
+def test_the_weights_licence_is_given_only_when_it_differs_from_the_code_licence():
+    # issue #1534: FROST and INSID3 showed Apache-2.0 alone, their weights are under the DINOv3 licence
+    expression = (
+        "[licenceParts({licence: {code: 'Apache-2.0', weights: 'dinov3-license'}}),"
+        " licenceParts({licence: {code: 'MIT', weights: 'MIT'}}), licenceParts({})]"
+    )
+    frost, same, none = node_json(("shell", "families.js"), "licenceParts", expression)
+    assert frost == {"code": "Apache-2.0", "weights": "dinov3-license"}
+    assert same == {"code": "MIT", "weights": None} and none == {"code": "", "weights": None}
+
+
+@needs_node
+def test_networks_are_grouped_only_when_there_are_enough_of_them_in_enough_groups():
+    names = "shouldGroup, groupNetworks"
+    five = "['dino', 'dino', 'clip', 'clip', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    six = "['dino', 'dino', 'clip', 'clip', 'cnn', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    one = "['dino', 'dino', 'dino', 'dino', 'dino', 'dino'].map((g, i) => net(`n${i}`, g))"
+    lone = "['dino', 'dino', 'dino', 'dino', 'clip', 'cnn'].map((g, i) => net(`n${i}`, g))"
+    many = "Array.from({length: 15}, (_, i) => net(`n${i}`, ['dino', 'clip', 'cnn', 'domain'][i % 4]))"
+    expression = (
+        f"(() => {{ {NETWORKS} return [shouldGroup({five}), shouldGroup({six}), shouldGroup({one}),"
+        f" shouldGroup({lone}), shouldGroup({many}),"
+        f" groupNetworks([net('a', 'cnn'), net('b', undefined), net('c', 'dino')], (n) => (n.id === 'c' ? 'no' : null))"  # noqa: E501 (JavaScript)
+        ".map((g) => [g.id, g.networks.length, g.usable])]; })()"
+    )
+    five_, six_, one_, lone_, many_, groups = node_json(("shell", "families.js"), names, expression)
+    assert (five_, six_, one_, lone_, many_) == (False, True, False, False, True)
+    assert groups == [["dino", 1, 0], ["cnn", 1, 1], ["other", 1, 1]]
+
+
+@needs_node
+def test_the_recommended_network_and_the_order_of_the_rows():
+    names = "recommendedNetwork, orderNetworks"
+    networks = (
+        "[net('tune', 'dino', 'finetune'), net('mem', 'dino'), net('rec', 'clip', 'memory', {recommended_for: ['cpu']}),"  # noqa: E501 (JavaScript)
+        " net('bio', 'domain'), net('off', 'dino')]"
+    )
+    reason = "(n) => (n.id === 'off' ? 'no' : null)"
+    expression = (
+        f"(() => {{ {NETWORKS} const all = {networks}; return ["
+        f"recommendedNetwork(all, {reason}, 'cpu').id, recommendedNetwork(all, {reason}, 'cuda').id,"
+        f" recommendedNetwork([net('bio', 'domain')], () => null, 'cpu').id,"
+        f" recommendedNetwork(all, () => 'no', 'cpu'), orderNetworks(all, {reason}, 'cpu').map((n) => n.id)]; }})()"  # noqa: E501 (JavaScript)
+    )
+    cpu, cuda, domain, none, order = node_json(("shell", "families.js"), names, expression)
+    assert (cpu, cuda, domain, none) == ("rec", "mem", "bio", None)
+    assert order == ["rec", "mem", "bio", "tune", "off"]
+
+
+@needs_node
+def test_the_choice_of_the_picker_goes_in_the_address_without_values_it_cannot_use():
+    names = "readChoice, writeChoice"
+    networks = "[net('cls-memory-dinov2', 'dino'), net('cls-memory-timm', 'cnn')]"
+    expression = (
+        f"(() => {{ {NETWORKS} const all = {networks}; return ["
+        " readChoice({family: 'dino', network: 'cls-memory-dinov2', size: 's'}, all),"
+        " readChoice({family: 'nope', network: 'missing', size: 'x'}, all),"
+        " readChoice({family: 'dino', network: 'cls-memory-timm', size: 'huge'}, all),"
+        " writeChoice({group: 'dino', network: 'cls-memory-dinov2', size: null})]; })()"
+    )
+    good, bad, mixed, written = node_json(("shell", "families.js"), names, expression)
+    assert good == {"group": "dino", "network": "cls-memory-dinov2", "size": "s"}
+    assert bad == {"group": None, "network": None, "size": None}
+    assert mixed == {"group": "cnn", "network": "cls-memory-timm", "size": None}
+    assert written == {"tab": "train", "family": "dino", "network": "cls-memory-dinov2"}
+
+
+@needs_node
+def test_the_label_of_a_size_comes_from_the_catalogue():
+    families = "[{id: 'a', variants: [{id: 'x', label: 'SAM 2.1 Hiera-T'}]}]"
+    expression = (
+        f"[variantLabel({families}, 'a', 'x'), variantLabel({families}, 'a', 'y'),"
+        f" variantLabel({families}, 'b', 'x')]"
+    )
+    assert node_json(("shell", "families.js"), "variantLabel", expression) == ["SAM 2.1 Hiera-T", "", ""]
+
+
+@needs_node
+def test_parameters_are_checked_against_their_schema_before_a_request_is_sent():
+    spec = "{type: 'integer', minimum: 1, maximum: 200}"
+    expression = (
+        f"[paramProblem({spec}, '12'), paramProblem({spec}, '0'), paramProblem({spec}, '201'),"
+        f" paramProblem({spec}, '1.5'), paramProblem({spec}, ''),"
+        " paramProblem({type: 'integer', enum: [224, 448]}, '448'),"
+        " paramProblem({type: 'integer', enum: [224, 448]}, '300'), paramProblem({type: 'boolean'}, false),"
+        f" typedValue({spec}, '12'), typedValue({{type: 'boolean'}}, 1), typedValue({{type: 'string'}}, 'light')]"  # noqa: E501 (JavaScript)
+    )
+    result = node_json(("shell", "families.js"), "paramProblem, typedValue", expression)
+    codes = [item["code"] if item else None for item in result[:8]]
+    assert codes == [None, "min", "max", "whole", "required", None, "choice", None]
+    assert result[8:] == [12, True, "light"]
+
+
+@needs_node
+def test_the_time_left_comes_from_the_epochs_done_and_never_before_the_first():
+    names = "secondsLeft, bestEpoch"
+    started = "2026-01-01T10:00:00+00:00"
+    now = "Date.parse('2026-01-01T10:01:00+00:00')"
+    expression = (
+        f"[secondsLeft({{started: '{started}', history: [], params: {{epochs: 10}}}}, {now}),"
+        f" secondsLeft({{started: '{started}', history: [{{epoch: 1}}, {{epoch: 2}}], params: {{epochs: 10}}}}, {now}),"  # noqa: E501 (JavaScript)
+        f" secondsLeft({{started: '{started}', history: [{{epoch: 1}}], epochs: 1}}, {now}),"
+        " bestEpoch([{epoch: 1, val_macro_f1: 0.5}, {epoch: 2, val_macro_f1: 0.8},"
+        " {epoch: 3, val_macro_f1: 0.7}]), bestEpoch([])]"
+    )
+    first, second, last, best, none = node_json(("shell", "families.js"), names, expression)
+    assert first is None and last is None  # no epoch yet, or no epoch left
+    assert second == 240  # 30 s per epoch, 8 epochs left
+    assert best == 2 and none is None
+
+
+@needs_node
+def test_a_kind_with_no_learning_family_yet_is_not_learnable_so_the_route_is_not_called():
+    families = "[{id: 'knn', functionality: 'classification'}, {id: 'fake-x', functionality: 'detection'}]"
+    expression = (
+        f"[learnsKind({families}, 'classification'), learnsKind({families}, 'detection'),"
+        f" learnsKind({families}, 'anomaly')]"
+    )
+    assert node_json(("shell", "families.js"), "learnsKind", expression) == [True, False, False]
+
+
+@needs_node
+def test_the_families_answer_is_read_through_its_families_list_so_the_header_gets_the_reason():
+    answer = "{families: [{id: 'knn', functionality: 'classification'}], damaged: []}"
+    expression = (
+        f"[learnsKind({answer}.families, 'classification'), learnsKind({answer}.families, 'detection')]"
+    )
+    assert node_json(("shell", "families.js"), "learnsKind", expression) == [True, False]
+
+
+@needs_node
+def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card():
+    expression = (
+        '[runsAsTraining({approach: "finetune", operations: {}}),'
+        ' runsAsTraining({approach: "matching", operations: {fit: {where: "worker"}}}),'
+        ' runsAsTraining({approach: "memory", operations: {fit: {where: "core"}}}), runsAsTraining(null),'
+        ' runsAsTraining({functionality: "anomaly", approach: "normal_only",'
+        ' operations: {fit: {where: "worker"}}})]'
+    )
+    found = node_json(("shell", "families.js"), "runsAsTraining", expression)
+    assert found == [True, True, False, False, False]
+
+
+@needs_node
+def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_family_cannot_use():
+    devices = "[{id: 'cuda:0', kind: 'cuda'}, {id: 'cuda:1', kind: 'cuda'}, {id: 'cpu', kind: 'cpu'}]"
+    gpu_only = "{devices: {cuda: 'good', mps: 'no', cpu: 'no'}}"
+    cpu_only = "{devices: {cuda: 'no', mps: 'no', cpu: 'good'}}"
+    expression = (
+        f"[deviceOptions({devices}, null), deviceOptions({devices}, {gpu_only}),"
+        f" deviceOptions({devices}, {cpu_only}),"
+        " deviceOptions([{id: 'cpu', kind: 'cpu'}], null)]"
+    )
+    anything, gpu, cpu, alone = node_json(("shell", "families.js"), "deviceOptions", expression)
+    assert [(item["key"], item["value"], item["reason"]) for item in anything] == [
+        ("auto", "auto", None),
+        ("cpu", "cpu", None),
+        ("gpu", "cuda:0", None),
+    ]
+    assert gpu[1]["reason"] == "ui.models.train.device_for_family" and gpu[2]["value"] == "cuda:0"
+    assert cpu[2]["reason"] == "ui.models.train.device_for_family" and cpu[1]["reason"] is None
+    assert alone[2]["reason"] == "ui.models.train.device_none" and alone[0]["reason"] is None
+
+
+@needs_node
+def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
+    spec = "{enum: [4, 8], 'x-enum-labels': {'4': {pt: 'quatro', en: 'four'}}}"
+    expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
+    labels = node_json(("shell", "families.js"), "optionLabel", expression)
+    assert labels == ["four", "8", "a"]
+    assert "text: optionLabel(spec, option)" in read_static("js", "components", "param-form.js")

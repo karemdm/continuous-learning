@@ -1,0 +1,61 @@
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
+
+
+def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lists_the_level_now():
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "readTarget, likelyErrorText, nowText, targetText, TARGET_DEFAULT",
+        "[readTarget('95'), readTarget('99,5'), readTarget('40'), readTarget(''), readTarget('abc'),"
+        " TARGET_DEFAULT,"
+        " likelyErrorText({code: 'coverage_not_available', params: {reason: 'answers_not_kept'}}),"
+        " nowText({n: 100, current: {n: 0}}, 'classification'),"
+        " nowText({n: 100, current: {n: 4, coverage: 0.04, enough: false}}, 'classification'),"
+        " nowText({n: 100, current: {n: 60, coverage: 0.6, enough: true,"
+        " accuracy: {value: 0.9, low: 0.8, high: 0.95}}}, 'anomaly'),"
+        " targetText({n: 100, target: {target: 0.995, reachable: false, level: null}}),"
+        " targetText({n: 100, target: {target: 0.9, reachable: true,"
+        " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}})]",
+    )
+    assert found[:6] == [0.95, 0.995, None, None, None, 95]
+    assert found[6] == "ui.likely.unavailable.answers"
+    assert found[7] == "ui.likely.now_none" and found[8] == "ui.likely.now_short"
+    assert found[9] == "ui.likely.now_anomaly" and found[10] == "ui.likely.unreachable"
+    assert found[11] == "ui.likely.reached"
+    rows = (
+        "[{level: 0.9, n: 10, coverage: 0.1, enough: true, accuracy: {value: 1, low: 0.72, high: 1}},"
+        " {level: 0.5, n: 50, coverage: 0.5, enough: true, accuracy: {value: 0.9, low: 0.62, high: 0.97}},"
+        " {level: 0.1, n: 90, coverage: 0.9, enough: true, accuracy: {value: 0.8, low: 0.7, high: 0.88}}]"
+    )
+    box = "{width: 560, height: 240, left: 44, right: 16, top: 18, bottom: 30}"
+    found = node_json(
+        ("components", "likely-chart.js"),
+        "likelyLayout, axisFloor, tableRows, edgeAnchor",
+        f"(() => {{ const rows = {rows}; const box = {box}; const layout = likelyLayout(rows, box, 0.95);"
+        " return [layout.floor, layout.points.map((p) => [Math.round(p.px), Math.round(p.py)]),"
+        " layout.band.split(' ').length, layout.yTicks.map((tick) => tick.value),"
+        " axisFloor(rows, 0.5), tableRows(rows, {level: 0.3, n: 70, coverage: 0.7}).map((row) => row.level),"
+        " tableRows(rows, rows[1]).length, edgeAnchor(540, box), edgeAnchor(50, box),"
+        " edgeAnchor(300, box)]; })()",
+    )
+    floor, points, band, ticks, half, ordered, same, right, left, middle = found
+    assert floor == 0.6 and ticks == [0.6, 0.8, 1]  # a tenth under the lowest interval, never cut
+    assert points[0] == [94, 18] and points[-1][0] == 494 and all(18 <= y <= 210 for _, y in points)
+    assert band == 6 and half == 0.4
+    assert ordered == [0.9, 0.5, 0.3, 0.1] and same == 3
+    assert (right, left, middle) == ("end", "start", "middle")
+
+
+@needs_node
+def test_an_unreachable_target_says_why_next_to_the_message():
+    # issue #1541: a perfect 20/20 said only "95% right is not reachable"; the interval was in a footnote
+    curve = (
+        "[{n: 20, right: 20, accuracy: {value: 1, low: 0.839, high: 1}},"
+        " {n: 25, right: 24, accuracy: {value: 0.96, low: 0.8, high: 0.99}}, {n: 4, right: 4}]"
+    )
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "surestRow, targetText",
+        f"[surestRow({curve}).n, surestRow([{{n: 3}}]),"
+        f" targetText({{n: 20, curve: {curve}, target: {{target: 0.95, reachable: false, level: null}}}})]",
+    )
+    assert found == [20, None, "ui.likely.unreachable_why"]

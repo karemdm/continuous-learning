@@ -1,0 +1,58 @@
+import json
+import random
+
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog
+
+from continuous_learning.data.importing.reference_split import plan_sets
+
+
+@needs_node
+def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
+    totals = "[{key: 'id:c001', name: 'Normal', images: 14}, {key: 'id:c002', name: 'Defect', images: 12}]"
+    only = "Infinity, new Set(['id:c001'])"
+    expression = (
+        f"[splitCounts({totals}, 'teach_some', 10, {only}), splitCounts({totals}, 'teach_some', 10), "
+        f"splitCounts({totals}, 'teach_all', 10, {only})]"
+    )
+    anomaly, plain, everything = node_json(("components", "labeled-purpose.js"), "splitCounts", expression)
+    assert [(row["name"], row["taught"], row["reference"]) for row in anomaly["rows"]] == [
+        ("Normal", 10, 4),
+        ("Defect", 0, 12),
+    ]
+    assert (anomaly["taught"], anomaly["reference"]) == (10, 16)
+    assert plain["taught"] == 20 and everything["taught"] == 26
+    dialog = read_labeled_dialog()
+    assert "createPurposeChooser({ onChange: ignore, anomaly })" in dialog and "teachKeys" in dialog
+
+
+@needs_node
+def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the_apply():
+    """Issue #1166: planSets of the preview gives every class its examples with the counts of plan_sets."""
+    rng = random.Random(1166)
+    for _ in range(20):
+        keys = [f"k{index}" for index in range(rng.randint(1, 5))]
+        sets: dict[frozenset[str], int] = {}
+        for _ in range(rng.randint(1, 8)):
+            members = frozenset(rng.sample(keys, rng.randint(1, len(keys))))
+            sets[members] = sets.get(members, 0) + rng.randint(1, 9)
+        per_class = rng.choice([1, 3, 5, 10])
+        names = {key: key.upper() for key in keys}
+        ordered = list(sets.items())
+        body = json.dumps([{"keys": sorted(members), "images": count} for members, count in ordered])
+        totals = json.dumps(
+            [
+                {"key": key, "name": names[key], "images": sum(n for m, n in ordered if key in m)}
+                for key in keys
+            ]
+        )
+        split = node_json(
+            ("components", "labeled-purpose.js"),
+            "splitCounts",
+            f"splitCounts({totals}, 'teach_some', {per_class}, Infinity, null, {body})",
+        )
+        plan = plan_sets(sets, per_class, names)
+        assert split["taught"] == sum(plan.values())
+        for row in split["rows"]:
+            expected = sum(count for members, count in plan.items() if row["key"] in members)
+            available = sum(count for members, count in ordered if row["key"] in members)
+            assert row["taught"] == expected and expected >= min(per_class, available)

@@ -3,8 +3,9 @@
 The tests mirror the source (``src/continuous_learning/x/y.py`` is tested by
 ``tests/continuous_learning/x/test_y.py``), so a changed module maps to its test file and a changed test file
 runs itself. The rules in ``tests/rules`` always run: they are fast and check the whole repository. A change
-to the interface (templates, scripts, styles, texts) runs the page tests; a change to the configuration runs
-every test. CI always runs the whole suite.
+to the interface (templates, scripts, styles, texts) runs the page tests
+(``tests/continuous_learning/web``); a change to the configuration runs every test.
+CI always runs the whole suite.
 
 Usage (pre-commit passes the staged files): ``python tools/dev/changed_tests.py FILE...``
 """
@@ -21,9 +22,10 @@ RULES = Path("tests/rules")
 EVERYTHING = Path("tests")
 # Files whose change can affect any test.
 RUN_ALL = {"pyproject.toml", ".pre-commit-config.yaml", "tests/conftest.py", "tools/dev/changed_tests.py"}
-# Interface files (templates, static files, texts): the page tests and the rules (contrast, i18n) cover them.
+# Interface files (templates, static files, texts): the page tests (test_pages.py and the tests of static/ and
+# templates/) and the rules (contrast, i18n) cover them.
 INTERFACE = (SOURCE / "web" / "static", SOURCE / "web" / "templates", SOURCE / "i18n")
-PAGE_TESTS = TESTS / "web" / "test_pages.py"
+PAGE_TESTS = TESTS / "web"
 
 
 def mirror_test(path: Path) -> Path | None:

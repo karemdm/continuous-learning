@@ -1,0 +1,17 @@
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+
+
+@needs_node
+def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_when_stacked():
+    # issue #1421 (layout): from 1100 px the map is the window less its head; issue #1441:
+    # the room above and under is measured (a fixed 200 px left it 144 px below the fold), at least 480 px
+    code = "[mapHeight(1200, {width: 1920, height: 1000}, 402), "
+    code += (
+        "mapHeight(700, {width: 1440, height: 900}, 442), mapHeight(500, {width: 900, height: 900}, 300), "
+    )
+    code += "mapHeight(900, {width: 1000, height: 1200}), "
+    code += "mapHeight(1200, {width: 1920, height: 1080}, 300.6)]"
+    module = ("components", "curation", "curation-map.js")
+    assert node_json(module, "mapHeight", code) == [598, 480, 500, 640, 779]
+    source = read_static("js", "components", "curation", "curation-map.js")
+    assert "roomAround(m))" in source and "observer.observe(document.body);" in source
