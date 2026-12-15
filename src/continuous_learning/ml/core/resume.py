@@ -8,17 +8,19 @@ version it had reserved (``reserve_number`` with its job), and its run log keeps
 
 - ``drop_run`` is what a job calls instead of removing its run folder when it stops early: the folder stays
   when the app is closing and the job goes back to the queue.
-- ``clean_interrupted`` runs at start, before any job: the run folders of the jobs that ended ``interrupted``
-  or ``cancelled`` and the unfinished versions of the jobs that do not go back to the queue are removed.
-  A version with a card is never removed.
+- ``drop_finished_run`` is told by the scheduler after every job that ended (done, failed or cancelled): its
+  run folder goes, whatever stopped it (a failed worker leaves the end of its log in the error of the job).
+- ``clean_interrupted`` runs at start, before any job: every folder of ``runs/`` that no job going back to the
+  queue owns, and the unfinished versions of the jobs that do not go back to the queue, are removed. A version
+  with a card is never removed.
 """
 
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from continuous_learning.core.scheduler import ACTIVE_STATES, CANCELLED, FAILED, INTERRUPTED, Job, JobContext
-from continuous_learning.ml.core.run_folder import run_dir
+from continuous_learning.core.scheduler import ACTIVE_STATES, Job, JobContext
+from continuous_learning.ml.core.run_folder import RUNS_DIR, run_dir
 from continuous_learning.ml.versions.models import drop_unfinished
 from continuous_learning.projects.projects import Projects
 
@@ -34,16 +36,16 @@ def drop_run(folder: Path, context: JobContext) -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def left_behind(job: Job) -> bool:
-    """Tell whether a finished job may have left a run folder nobody will use.
+def drop_finished_run(root: Path, job: Job) -> None:
+    """Remove the run folder of a job that ended (a finish listener of the scheduler).
+
+    A job that goes back to the queue when the app closes is not over and is never told, so its folder stays.
 
     Args:
-        job: the job.
-
-    Returns:
-        True for a job that ended ``interrupted`` (the app stopped and it does not resume) or ``cancelled``.
+        root: the workspace.
+        job: the job that ended.
     """
-    return job.state == CANCELLED or (job.state == FAILED and job.error_code == INTERRUPTED)
+    shutil.rmtree(run_dir(root, job.id), ignore_errors=True)
 
 
 def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> list[str]:
@@ -59,15 +61,18 @@ def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> li
         jobs: every job of the queue, as the scheduler read it.
 
     Returns:
-        What was removed: ``runs/<job id>`` and ``<project>/models/m<N>``, for the log.
+        What was removed: ``runs/<name>`` and ``<project>/models/m<N>``, for the log.
     """
-    removed: list[str] = []
-    for job in jobs:
-        folder = run_dir(root, job.id)
-        if left_behind(job) and folder.is_dir():
-            shutil.rmtree(folder, ignore_errors=True)
-            removed.append(f"runs/{job.id}")
     waiting = {job.id for job in jobs if job.state in ACTIVE_STATES}
+    removed: list[str] = []
+    runs = root / RUNS_DIR
+    for folder in sorted(runs.iterdir()) if runs.is_dir() else []:
+        if folder.name not in waiting:
+            if folder.is_dir() and not folder.is_symlink():
+                shutil.rmtree(folder, ignore_errors=True)
+            else:
+                folder.unlink(missing_ok=True)
+            removed.append(f"{RUNS_DIR}/{folder.name}")
     for project in projects.scan().projects:
         for number in drop_unfinished(projects.path_of(project.id), waiting):
             removed.append(f"{project.id}/models/m{number}")

@@ -24,7 +24,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.extras import standalone_modules
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.auto_clear import clear_after_learning
-from continuous_learning.ml.core.resume import clean_interrupted
+from continuous_learning.ml.core.resume import clean_interrupted, drop_finished_run
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
@@ -236,6 +236,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scheduler.finished.add(
             partial(clear_after_learning, app_settings, scheduler, workspace.root, images, families)
         )
+        scheduler.finished.add(partial(drop_finished_run, workspace.root))  # failed jobs leave no run folder
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied

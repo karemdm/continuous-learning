@@ -211,7 +211,7 @@ function autoClearRow(on) {
 
 /**
  * Draw the block of a cache that is a folder of the app (install cache, model library caches, thumbnails).
- * @param {string} kind - `pip`, `hub` or `thumbs` (the allowlist of `POST /api/storage/{kind}/clear`).
+ * @param {string} kind - `pip`, `hub`, `thumbs` or `runs` (the allowlist of `POST /api/storage/{kind}/clear`).
  * @param {boolean} hasContent - whether the cache holds anything.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
@@ -300,6 +300,7 @@ export async function showStorage(card) {
       ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load, storage.paths[kind])),
       embeddingsBlock(report.embeddings, busy, load, storage.paths.embeddings),
       folderBlock("thumbs", storage.caches.thumbs, busy, load, storage.paths.thumbs),
+      folderBlock("runs", storage.caches.runs, busy, load, storage.paths.runs),
       trashBlock(storage.paths.trash),
     );
   }

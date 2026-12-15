@@ -125,7 +125,6 @@
   "web/static/js/components/shapes/sam-paint.js",
   "web/static/js/components/shapes/sam-pointer.js",
   "web/static/js/components/shapes/sam-state.js",
-  "web/static/js/components/storage-card.js",
   "web/static/js/components/task-dialogs.js",
   "web/static/js/components/template-dialogs.js",
   "web/static/js/components/template-list.js",
