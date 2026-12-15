@@ -17,6 +17,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
@@ -125,7 +126,7 @@ def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card
     for image_id in found["references"][:3]:  # labelled since: they leave the reference
         kit.labels.set_boxes(kit.pid, image_id, kit.boxes(0), 0)
     asked.clear()
-    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_predicted)
     job = detect_measure.submit_measure(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
     )
@@ -156,7 +157,7 @@ def test_measuring_again_a_large_reference_predicts_only_the_images_it_measures(
         detect_measure.choose_reference(kit.labels, kit.pid, "detection", backwards, examples, {}).ids
     ) == set(chosen.ids)
     asked.clear()
-    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_predicted)
     job = detect_measure.submit_measure(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
     )
@@ -182,7 +183,7 @@ def test_a_reference_image_nearly_the_same_as_an_example_is_never_measured_nor_s
     assert measure["n"]["images"] == 10 and measure["similar_to_example"] == 2
     assert measure["subset"]["total"] == 10 and measure["groups"] == 9  # the two alike are one group
     asked.clear()
-    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_predicted)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_predicted)
     job = detect_measure.submit_measure(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
     )
@@ -199,7 +200,7 @@ def test_a_reference_image_nearly_the_same_as_an_example_is_never_measured_nor_s
 handed: list[object] = []  # the components given to the worker by ``spy_on_worker_spec``
 
 
-REAL_WORKER_SPEC = detect.worker_spec
+REAL_WORKER_SPEC = operation.worker_spec
 
 
 def spy_on_worker_spec(job_id, family, variant, device, operation, params, component, inputs):
@@ -212,7 +213,7 @@ def test_measuring_again_hands_the_networks_of_the_version_to_the_worker(kit, mo
     kit.scheduler.wait(kit.train().id, WAIT)
     handed.clear()
     monkeypatch.setattr(detect_measure, "component_specs", lambda *_: {"model": {"id": "net"}})
-    monkeypatch.setattr(detect_measure, "worker_spec", spy_on_worker_spec)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_worker_spec)
     job = detect_measure.submit_measure(
         kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, "detection", 1, "cpu", FAST
     )

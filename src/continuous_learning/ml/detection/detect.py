@@ -65,8 +65,9 @@ from continuous_learning.ml.catalog.families import (
     Families,
 )
 from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
-from continuous_learning.ml.core.finetune_choice import FINETUNE, worker_spec
+from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.run_folder import run_dir
@@ -286,16 +287,7 @@ def make_spec(run: DetectRun) -> bool:
         return False
     run.inputs.update(cache_inputs(run.root, choice))
     run.inputs.update(source_inputs(run.root, choice, run.context))
-    run.spec = worker_spec(
-        run.context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        choice.device,
-        "fit",
-        choice.params,
-        component,
-        run.inputs,
-    )
+    run.spec = operation_spec(run.context.job_id, choice, choice.device, "fit", component, run.inputs)
     run.log.write(step=FINDING)
     return True
 

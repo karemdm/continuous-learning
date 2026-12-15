@@ -19,6 +19,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning import finetune
@@ -29,7 +30,7 @@ from continuous_learning.ml.learning.auto_learn import (
     AutoMemory,
     write_auto_learn,
 )
-from continuous_learning.ml.segmentation import measuring, predict, segment
+from continuous_learning.ml.segmentation import predict, segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.segmentation.derived import (
     boxes_of,
@@ -64,10 +65,9 @@ class DerivedKit:
         self.families.families[FAMILY] = replace(
             self.families.get(FAMILY), requires=("numpy",), components=()
         )
-        for module in (segment, predict, measuring):
-            monkeypatch.setattr(
-                module, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
-            )
+        monkeypatch.setattr(
+            operation, "worker_spec", lambda *args: {**finetune.worker_spec(*args), "test": {"fake": True}}
+        )
         self.folder, self.make_image, self.seed = folder, make_image, 0
         self.pid = self.projects.create("Parts", types=["detection", "segmentation"]).id
         self.detector = {n: self.classes.add(self.pid, n, annotation_type="detection").id for n in NAMES}
