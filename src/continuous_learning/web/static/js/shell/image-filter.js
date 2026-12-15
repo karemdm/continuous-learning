@@ -11,9 +11,6 @@ import { readQuery, withQueryKey } from "./routes.js";
 /** The most classes one filter holds (the server refuses more with 422). */
 export const CLASS_FILTER_MAX = 50;
 
-/** The states of an image of boxes, in the order they are drawn (the same four as `labeling/boxes/box_status.py`). */
-export const STATUSES = ["to_label", "in_progress", "complete", "no_object"];
-
 /**
  * The chip "Check" of "Suggestions to review" (a type of boxes): it takes the place of a level and lists the images a
  * person marked as having no object where a version found a box (`check=true`).
@@ -126,32 +123,6 @@ export function filterQuery(filter) {
 }
 
 /**
- * Tell whether an image with this label belongs in a list with this filter.
- * @param {ImageFilter} filter - the filter.
- * @param {string|null} classId - the class of the image, or null when it has none.
- * @param {boolean} [inEvaluation=false] - true when the image has a reference label that no person has seen.
- * @returns {boolean} true when the image matches (for a level filter: it is still unlabeled; the level itself
- *   is not known here). With classes in the filter a labelled image must have one of them; an image nobody
- *   labelled is in a review list by its suggestion, which is not known here, so it stays.
- */
-export function matchesFilter(filter, classId, inEvaluation = false) {
-  if (filter.kind === "reference") {
-    return inEvaluation;
-  }
-  if (filter.kind === "unlabeled" || filter.kind === "level" || filter.kind === "to_label" || filter.kind === "review") {
-    return classId === null;
-  }
-  const classes = filter.classIds ?? [];
-  if (filter.kind === "labeled") {
-    return classId !== null && (classes.length === 0 || classes.includes(classId));
-  }
-  if (filter.kind === "class") {
-    return classId !== null && classes.includes(classId);
-  }
-  return classes.length === 0 || (classId !== null && classes.includes(classId));
-}
-
-/**
  * Give the state of an image of a type of boxes. It is the same table as `box_status` on the server (first match
  * wins): no box, not complete and nothing marked absent is `to_label`; complete with no box is `no_object`;
  * complete with boxes is `complete`; anything else is `in_progress` (objects may be missing, so it is never
@@ -182,33 +153,6 @@ export function matchesStatus(filter, boxes, complete, absent = 0) {
     return true;
   }
   return (filter.status ?? []).includes(boxStatus(boxes, complete, absent));
-}
-
-/**
- * Compare two lists of classes as sets (the order does not matter).
- * @param {string[]} first - some class ids.
- * @param {string[]} second - some other class ids.
- * @returns {boolean} true when both have the same ids.
- */
-function sameClasses(first, second) {
-  return first.length === second.length && first.every((id) => second.includes(id));
-}
-
-/**
- * Compare two filters.
- * @param {ImageFilter} first - a filter.
- * @param {ImageFilter} second - another filter.
- * @returns {boolean} true when they select the same images.
- */
-export function sameFilter(first, second) {
-  return (
-    first.kind === second.kind &&
-    sameClasses(first.classIds ?? [], second.classIds ?? []) &&
-    sameClasses(first.status ?? [], second.status ?? []) &&
-    (first.level ?? null) === (second.level ?? null) &&
-    Boolean(first.includeReference) === Boolean(second.includeReference) &&
-    (first.order ?? "default") === (second.order ?? "default")
-  );
 }
 
 /**

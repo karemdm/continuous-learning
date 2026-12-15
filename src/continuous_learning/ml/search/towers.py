@@ -123,18 +123,6 @@ def text_parts(components: Components, tower: TextTower) -> tuple[tuple[Componen
     return tuple(parts)
 
 
-def searchable_components(towers: tuple[TextTower, ...]) -> list[str]:
-    """List the components that can search by text, in file order.
-
-    Args:
-        towers: what ``read_towers`` gave.
-
-    Returns:
-        The component ids, without repeats.
-    """
-    return list(dict.fromkeys(tower.component for tower in towers))
-
-
 @cache
 def default_towers() -> tuple[TextTower, ...]:
     """Read the text towers of the application once.

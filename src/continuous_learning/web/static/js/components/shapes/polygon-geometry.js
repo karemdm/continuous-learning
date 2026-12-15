@@ -259,19 +259,6 @@ function toBorder(value, size, margin) {
 }
 
 /**
- * Remove a vertex of a ring, never under three.
- * @param {number[][]} points - the vertices.
- * @param {number} index - the vertex.
- * @returns {number[][]|null} the ring without it, or null when it would have fewer than three vertices.
- */
-export function withoutVertex(points, index) {
-  if (points.length <= MIN_POINTS) {
-    return null;
-  }
-  return points.filter((_, at) => at !== index);
-}
-
-/**
  * Add a vertex on an edge of a ring.
  * @param {number[][]} points - the vertices.
  * @param {number} edge - the edge, from vertex `edge` to the next one.

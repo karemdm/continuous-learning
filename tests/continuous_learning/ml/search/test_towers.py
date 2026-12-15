@@ -11,7 +11,6 @@ from continuous_learning.ml.search.towers import (
     default_towers,
     find_tower,
     read_towers,
-    searchable_components,
     text_parts,
 )
 
@@ -19,7 +18,7 @@ from continuous_learning.ml.search.towers import (
 def test_every_variant_of_the_image_text_backbones_has_a_pinned_text_tower():
     towers = default_towers()
     components = Components()
-    assert searchable_components(towers) == ["siglip2", "pe", "tips"]
+    assert {tower.component for tower in towers} == {"siglip2", "pe", "tips"}
     for name in ("siglip2", "pe", "tips"):
         for variant in components.get(name).variants:
             tower = find_tower(towers, name, variant.id)

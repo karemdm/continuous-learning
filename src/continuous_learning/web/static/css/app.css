@@ -10,9 +10,9 @@
    way. A rule inside a @media or @container query hides its own label where it is. */
 .sr-only, .legend-toggle-label, .label-scope-host .scope-field .field-label, .library-bar .scope-field .field-label, .review-source.is-quiet,
 .draw-close .draw-button-text, .draw-peek .draw-button-text, .draw-tool .draw-button-text, .draw-more .draw-button-text, .draw-undo .draw-button-text, .draw-complete .draw-button-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* `.sr-only-reset` shows such a label again from 768 px up: the legend toggle shows its word there */
+/* The legend toggle shows its word again from 768 px up */
 @media (min-width: 768px) {
-  .sr-only-reset, .legend-toggle-label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+  .legend-toggle-label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
 }
 
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
