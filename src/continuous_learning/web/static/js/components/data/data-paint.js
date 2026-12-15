@@ -129,11 +129,20 @@ function paintSelection(s) {
 function paintContext(s, importing) {
   const labeledTotal = s.tasks.reduce((sum, task) => sum + task.labeled, 0);
   const references = s.tasks.reduce((sum, task) => sum + (task.references ?? 0), 0);
-  s.q("#data-project").textContent = importing ? t("ui.data.context.importing") : !s.settled || !s.tasksKnown ? "" : t("ui.data.context", {
+  const ready = !importing && s.settled && s.tasksKnown;
+  const project = s.q("#data-project");
+  project.title = ready && references > 0 ? t("ui.labeled.report.reference_hint") : "";
+  if (!ready) {
+    project.textContent = importing ? t("ui.data.context.importing") : "";
+    return;
+  }
+  const text = t("ui.data.context", {
     images: t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) }),
     tasks: t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) }),
     progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)),
   });
+  // the images kept to measure are not in the progress: say where they went
+  project.textContent = references > 0 ? `${text} · ${t("ui.data.count.references", { number: formatNumber(references) })}` : text;
 }
 
 /**
