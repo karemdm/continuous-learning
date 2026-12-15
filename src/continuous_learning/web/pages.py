@@ -10,7 +10,7 @@ import mimetypes
 from typing import Literal
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.responses import Response
@@ -72,6 +72,18 @@ def index(request: Request) -> HTMLResponse:
     lang = request_language(request)
     context = {"lang": lang, "t": texts(lang), "sections": PROJECT_SECTIONS, "version": __version__}
     return TEMPLATES.TemplateResponse(request, "index.html", context)
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    """Serve the icon of the application for a browser that asks for ``/favicon.ico``.
+
+    Returns:
+        The same SVG the page declares in its ``<link rel="icon">``.
+    """
+    return FileResponse(
+        STATIC_DIR / "favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "no-cache"}
+    )
 
 
 @router.get("/api/i18n/{lang}")

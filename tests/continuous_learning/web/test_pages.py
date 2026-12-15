@@ -8719,3 +8719,11 @@ def test_the_empty_data_hint_names_the_import_button_of_the_type():
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert texts["ui.boximport.entry"] in texts["ui.data.empty.labeled_boxes"]
         assert texts["ui.shapeimport.entry"] in texts["ui.data.empty.labeled_shapes"]
+
+
+def test_the_favicon_path_serves_the_icon_of_the_page(client):
+    # a browser asks /favicon.ico by itself; it gets the same icon the page declares, not a 404
+    response = client.get("/favicon.ico")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.content == client.get("/static/favicon.svg").content
