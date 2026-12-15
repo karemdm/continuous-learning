@@ -1,0 +1,1 @@
+- The status line by Train names the step of a run by example (reading the images, finding boxes, measuring) instead of staying on "Preparing".

@@ -30,7 +30,7 @@ import { askConsent, createLearnPanel } from "./learn-panel.js";
 import { createModelPicker, radioMove } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
-import { drawRunDetail } from "./run-detail.js";
+import { drawRunDetail, stepStatus } from "./run-detail.js";
 import { readTrainChoice, saveTrainChoice } from "./train-choice.js";
 
 
@@ -451,7 +451,8 @@ function paintWorking(s, found) {
   }
   const history = found.history ?? [];
   const total = Number(found.epochs ?? found.params?.epochs ?? 0);
-  s.workingText.textContent = history.length === 0 ? t("ui.models.run.preparing") : t("ui.models.train.working", { done: history.length, total: total > 0 ? total : history.length });
+  const noEpoch = typeof found.step === "string" && history.length === 0;
+  s.workingText.textContent = noEpoch ? stepStatus(found) : history.length === 0 ? t("ui.models.run.preparing") : t("ui.models.train.working", { done: history.length, total: total > 0 ? total : history.length });
   s.workingCancel.disabled = s.stopping;
   s.workingCancel.textContent = t(s.stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
 }

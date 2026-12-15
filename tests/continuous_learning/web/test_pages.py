@@ -8651,3 +8651,13 @@ def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_2
 def test_pt_learn_again_text_uses_the_feminine_article_for_a_version():
     # issue #1516: "cria o m{next}" while every other text says "a m{model}"
     assert "cria a m{next} e substitui" in texts("pt")["ui.learn.again.replaces"]
+
+
+def test_the_status_line_by_train_follows_the_step_of_a_run_by_example():
+    """Issue #1521: a run by example has no epoch, so its line names the step instead of "Preparing"."""
+    panel = read_static("js", "components", "train-panel.js")
+    assert 'typeof found.step === "string"' in panel and "stepStatus(found)" in panel
+    assert "export function stepStatus" in read_static("js", "components", "run-detail.js")
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{step}" in texts["ui.models.run.working_step"]
