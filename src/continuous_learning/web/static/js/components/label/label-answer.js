@@ -29,7 +29,7 @@ export function canAccept(s) {
  * @param {Object} s - the state of the editor.
  * @returns {boolean} true when there is a suggestion to answer.
  */
-function hasSuggestion(s) {
+export function hasSuggestion(s) {
   const image = s.queue.current();
   return Boolean(image && !image.label && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image));
 }
@@ -51,6 +51,19 @@ function canReject(s) {
 export function accept(s) {
   if (canAccept(s)) {
     answer(s, s.queue.current(), "accept", s.openSuggestion.class_id);
+  } else {
+    sayDontKnow(s);
+  }
+}
+
+/**
+ * Say, when A, Enter or X is pressed on a "Don't know", that it has no class to accept or reject and how to give one
+ * (the keys never fall into the class search).
+ * @param {Object} s - the state of the editor.
+ */
+function sayDontKnow(s) {
+  if (hasSuggestion(s) && s.openSuggestion.level === DONT_KNOW) {
+    showToast(t("ui.review.dont_know_keys"), { plain: true, group: "answer" });
   }
 }
 
@@ -61,6 +74,8 @@ export function accept(s) {
 export function reject(s) {
   if (canReject(s)) {
     answer(s, s.queue.current(), "reject", null);
+  } else {
+    sayDontKnow(s);
   }
 }
 

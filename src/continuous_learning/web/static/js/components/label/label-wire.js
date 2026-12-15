@@ -10,7 +10,7 @@ import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { wireGoto } from "../label-goto.js";
-import { accept, assign, canAccept, clearLabel, reject, takeLabel, undo } from "./label-answer.js";
+import { accept, assign, canAccept, clearLabel, hasSuggestion, reject, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
 import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
@@ -64,7 +64,8 @@ export function registerKeys(s) {
       { ...pageKey("label.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
       { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept(s) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       { ...pageKey("label.accept"), description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
-      { ...keyMatch("label.reject", () => s.filter.kind === "review"), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
+      // X answers a suggestion wherever one is on screen, so it never falls into the class search (#1540)
+      { ...keyMatch("label.reject", () => s.filter.kind === "review" || hasSuggestion(s)), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
       { ...keyMatch("label.undo_answer", () => s.filter.kind === "review"), description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
       { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
       { ...pageKey("label.open_review"), description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },

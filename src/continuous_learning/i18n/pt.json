@@ -2639,6 +2639,7 @@
   "ui.review.pick_class_short": "Escolher classe",
   "ui.review.reject": "Rejeitar",
   "ui.review.reject_key": "Rejeitar (X)",
+  "ui.review.dont_know_keys": "Não sei não sugere uma classe para aceitar ou rejeitar. Tecle de 1 a 9 ou digite o nome de uma classe.",
   "ui.review.accepted": "Aceito: {name}.",
   "ui.review.corrected": "Corrigido para {name}.",
   "ui.review.rejected": "Sugestão rejeitada.",

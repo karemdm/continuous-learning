@@ -253,7 +253,7 @@ function answerButtons(s, guessed) {
     guessed ? el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: () => accept(s) }) : null,
     el(
       "button",
-      { type: "button", class: "btn btn-secondary answer-pick", onclick: () => openSearch(s) },
+      { type: "button", class: "btn btn-secondary answer-pick", title: guessed ? null : t("ui.review.dont_know_keys"), onclick: () => openSearch(s) },
       el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
       el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
     ),

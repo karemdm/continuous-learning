@@ -2630,10 +2630,13 @@ def test_a_queued_learning_can_be_removed_from_the_runs_and_the_train_card():
 def test_a_version_names_the_suggestions_that_are_left():
     expression = (
         "[suggestedLevels({boxes: 50, likely: 0, uncertain: 46}),"
-        " suggestedLevels({n: 30, likely: 29, uncertain: 1})]"
+        " suggestedLevels({boxes: 30, likely: 29, uncertain: 1}),"
+        " suggestedLevels({n: 30, likely: 21, uncertain: 9, dont_know: 0})]"
     )
-    rest, whole = node_json(("components", "version-card.js"), "suggestedLevels", expression)
-    assert rest == "ui.models.card.suggested_rest" and whole == "ui.models.card.suggested"
+    rest, boxes, image = node_json(("components", "version-card.js"), "suggestedLevels", expression)
+    assert rest == "ui.models.card.suggested_rest" and boxes == "ui.models.card.suggested"
+    # issue #1540: a type of the whole image always names Don't know, as the review chips of Label do
+    assert image == "ui.models.card.suggested_rest"
 
 
 @needs_node

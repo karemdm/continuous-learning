@@ -9,7 +9,7 @@ from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
+from continuous_learning.ml.embeddings.heads import LEVELS, finite_or_none
 from continuous_learning.ml.versions.card_warnings import warning_fields
 
 
@@ -52,7 +52,7 @@ def train_card(
         threshold: the margin from which an answer is Likely.
         calibration: how that threshold was calibrated.
         likely_level: the Likely level used and where it comes from (``ml/measure/likely_target.py``).
-        answers: the answers it wrote.
+        answers: the answers Label shows (the images kept to measure left out).
         levels: how many answers are in each level.
         measured: its measure on the images kept to measure.
         target: the weights file.
@@ -100,7 +100,7 @@ def train_card(
         "validation": result.get("validation"),
         "head": {"margin_threshold": finite_or_none(threshold), "likely": calibration, "rule": LEVEL_RULE},
         "likely_level": likely_level,
-        "suggested": {"n": len(answers), **{level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)}},
+        "suggested": {"n": len(answers), **{level: levels.get(level, 0) for level in LEVELS}},
         "measure": measured,
         "artefact": {"kind": "weights", "file": WEIGHTS_FILE, "bytes": target.stat().st_size},
         "env": {
@@ -153,6 +153,6 @@ def train_result(
         "best_epoch": result.get("best_epoch"),
         "validation": result.get("validation"),
         "measure": measured,
-        "levels": {level: levels.get(level, 0) for level in (LIKELY, UNCERTAIN)},
+        "levels": {level: levels.get(level, 0) for level in LEVELS},
         "seconds": card["timing"]["seconds"],
     }
