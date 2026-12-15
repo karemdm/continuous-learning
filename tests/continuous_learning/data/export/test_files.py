@@ -4,6 +4,8 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from PIL import Image
+from tests.continuous_learning.data.export.test_upright import turned_picture
 
 from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,
@@ -13,7 +15,8 @@ from continuous_learning.core.errors_data import (
     FolderNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.export.files import check_export_folder
+from continuous_learning.data.export.files import Written, _copy_file, check_export_folder
+from continuous_learning.data.export.upright import ORIENTATION_TAG
 
 
 @pytest.fixture
@@ -77,3 +80,15 @@ def test_another_failure_while_probing_is_left_to_the_job(tmp_path, workspace, m
 
     monkeypatch.setattr(tempfile, "TemporaryFile", fail)
     assert check_export_folder(str(tmp_path / "empty"), workspace.root).is_dir()
+
+
+def test_a_picture_with_an_exif_turn_is_exported_upright_and_a_mask_as_is(tmp_path):
+    picture = turned_picture(tmp_path / "a.jpg", 6)
+    written = Written(tmp_path / "out", root_is_new=True)
+    written.root.mkdir()
+    _copy_file(written, picture, written.root / "images" / "a.jpg", upright=True)
+    _copy_file(written, picture, written.root / "masks" / "a.jpg")
+    with Image.open(written.root / "images" / "a.jpg") as exported:
+        assert exported.size == (100, 200) and exported.getexif().get(ORIENTATION_TAG, 1) == 1
+    assert (written.root / "masks" / "a.jpg").read_bytes() == picture.read_bytes()
+    assert written.files == [written.root / "images" / "a.jpg", written.root / "masks" / "a.jpg"]

@@ -30,6 +30,7 @@ from continuous_learning.data.export.plan import (
     Namer,
     safe_name,
 )
+from continuous_learning.data.export.upright import upright_bytes
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
@@ -143,13 +144,15 @@ def _make_folder(written: Written, folder: Path) -> None:
         written.folders.append(item)
 
 
-def _copy_file(written: Written, source: Path, target: Path) -> None:
+def _copy_file(written: Written, source: Path, target: Path, upright: bool = False) -> None:
     """Copy a file into the export, never over an existing file.
 
     Args:
         written: what the job has created.
         source: the file to read.
         target: the file to create.
+        upright: True for a picture: one with an EXIF turn is written turned upright, without the tag, so its
+            pixels match the annotations (which are in the orientation shown).
 
     Raises:
         DamagedFile: if the source is missing from the store.
@@ -159,6 +162,10 @@ def _copy_file(written: Written, source: Path, target: Path) -> None:
     """
     if not source.is_file():
         raise DamagedFile(source)
+    turned = upright_bytes(source) if upright else None
+    if turned is not None:
+        write_bytes(written, target, turned)
+        return
     try:
         _make_folder(written, target.parent)
         with source.open("rb") as reader, target.open("xb") as writer:
@@ -234,7 +241,8 @@ def copy_all(
             return copied, masks, failed, True
         start = len(written.files)
         try:
-            for part in (item.image, *item.masks):
+            _copy_file(written, item.image.source, written.root / item.image.target, upright=True)
+            for part in item.masks:
                 _copy_file(written, part.source, written.root / part.target)
         except DamagedFile as error:  # a file of the store is gone: leave this image out, whole
             for partial_file in written.files[start:]:

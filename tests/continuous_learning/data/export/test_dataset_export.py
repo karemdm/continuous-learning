@@ -199,12 +199,12 @@ def test_a_cancel_removes_everything_the_export_created(stack, source, tmp_path,
     real = export_files._copy_file
     calls = []
 
-    def slow(written, src, target):
+    def slow(written, src, target, upright=False):
         calls.append(target)
         if len(calls) == 3:
             reached.set()
             assert gate.wait(WAIT)
-        real(written, src, target)
+        real(written, src, target, upright)
 
     monkeypatch.setattr(export_files, "_copy_file", slow)
     job = submit_export(scheduler, images, labels, source, out, ExportOptions())
@@ -228,12 +228,12 @@ def test_a_cancel_keeps_a_folder_that_existed_but_empties_it(stack, source, tmp_
     real = export_files._copy_file
     calls = []
 
-    def slow(written, src, target):
+    def slow(written, src, target, upright=False):
         calls.append(target)
         if len(calls) == 2:
             reached.set()
             assert gate.wait(WAIT)
-        real(written, src, target)
+        real(written, src, target, upright)
 
     monkeypatch.setattr(export_files, "_copy_file", slow)
     job = submit_export(scheduler, images, labels, source, out, ExportOptions())

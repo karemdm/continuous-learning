@@ -261,6 +261,9 @@ The tasks of a project are kept in memory until the file changes (stamp of size 
 they hold, so listing 50,000 images costs one pass. Changes run under the lock of the project. Export can be
 limited to one task and its `manifest.json` records the tasks of the exported images (`id`, `name`, `job_size`
 and the number of exported images of each).
+An exported image whose EXIF orientation turns or mirrors it is written upright, in the same format and without
+the tag (`data/export/upright.py`), so its pixels match the boxes and shapes, which are in the orientation shown;
+every other image is copied byte for byte.
 
 ```
 <workspace>/
