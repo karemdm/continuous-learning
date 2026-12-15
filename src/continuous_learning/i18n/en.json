@@ -2702,6 +2702,7 @@
   "ui.models.licence.gated": "Gated {code}",
   "ui.models.licence.research_only": "Research only",
   "ui.models.licence.not_verified": "Licence not verified",
+  "ui.models.licence.weights": "weights {weights}",
   "ui.models.train.box_count.one": "{shown} box in {images} images",
   "ui.models.train.box_count.other": "{shown} boxes in {images} images",
   "ui.models.train.again_images.one": "{count} image labeled since m{model}.",

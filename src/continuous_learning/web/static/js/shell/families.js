@@ -277,6 +277,19 @@ export function licenceChips(family) {
 }
 
 /**
+ * Give the licence of the code of a family and, when it differs, the licence of its weights (FROST, for instance, has
+ * Apache-2.0 code and weights under the DINOv3 licence), as the manifest says them.
+ * @param {Object} family - a family of the catalogue (`licence.code`, `licence.weights`).
+ * @returns {{code: string, weights: string|null}} the code licence ("" when unknown) and the weights licence, or null
+ *   when it is the same as the code licence or not given.
+ */
+export function licenceParts(family) {
+  const code = family.licence?.code ?? "";
+  const weights = family.licence?.weights ?? null;
+  return { code, weights: weights && weights !== code ? weights : null };
+}
+
+/**
  * Estimate how long a training still needs, from the epochs already done.
  * @param {Object} run - a run of `GET .../runs` (`started`, `history`, `params`, `epochs`).
  * @param {number} now - the current time in milliseconds.
