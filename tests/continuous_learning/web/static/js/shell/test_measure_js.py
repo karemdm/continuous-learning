@@ -19,6 +19,22 @@ def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
     )
     (point,), plain = points
     assert point["x"] == 20 and point["value"] == 0.4 and point["current"] is True and plain is False
+    assert (point["n"], point["left"], point["stale"], point["basis"]) == (50, 0, False, "50:0")
+
+
+@needs_node
+def test_a_point_says_what_it_was_measured_on_and_a_stale_one_has_a_basis_of_its_own():
+    cards = (
+        "[{number: 1, support: {n: 4, per_class: {a: 2, b: 2}}, measure_not_comparable: ['roles'],"
+        " measure: {status: 'measured', primary: 'macro_f1', n: 40, macro_f1: {value: 0.5, low: 0.4, high: 0.6}}},"  # noqa: E501 (JavaScript)
+        " {number: 2, support: {n: 8, per_class: {a: 4, b: 4}}, measure: {status: 'measured', primary: 'macro_f1',"  # noqa: E501 (JavaScript)
+        " n: 36, similar_to_example: 4, macro_f1: {value: 0.6, low: 0.5, high: 0.7}}}]"
+    )
+    points = node_json(("shell", "measure.js"), "curvePoints", f"curvePoints({cards}, 2)")
+    assert [(p["n"], p["left"], p["stale"], p["basis"]) for p in points] == [
+        (40, 0, True, "stale:1"),
+        (36, 4, False, "36:4"),
+    ]
 
 
 @needs_node

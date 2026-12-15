@@ -1,0 +1,1 @@
+- The learning curve joins only versions measured on the same reference images, names the versions it leaves apart (measured before the images kept to measure changed, or on other images), and its table says what each version was measured on.

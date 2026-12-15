@@ -150,11 +150,14 @@ export function measureN(measure) {
 /**
  * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
  * model family (one line per family). The value is the main metric the measure names in `primary` (one type per
- * curve).
+ * curve). Each point says what it was measured on: `n` reference images with `left` of them left out as nearly the
+ * same as an example, and `stale` when the images kept to measure changed since (`measure_not_comparable` of the
+ * card). Two points share a `basis` only when they were measured on the same reference images as far as the cards
+ * tell; a stale point has a basis of its own.
  * @param {Array<Object>} cards - the version cards.
  * @param {number|null} current - the current version number.
  * @param {Array<Object>} [families=[]] - the family catalogue, to name the families.
- * @returns {Array<{number: number, family: string, familyName: string, x: number, value: number, low: number, high: number, current: boolean}>}
+ * @returns {Array<{number: number, family: string, familyName: string, x: number, value: number, low: number, high: number, current: boolean, n: number, left: number, stale: boolean, basis: string}>}
  *   the points from the fewest examples per class to the most, ties by version number.
  */
 export function curvePoints(cards, current, families = []) {
@@ -163,7 +166,11 @@ export function curvePoints(cards, current, families = []) {
     .map((card) => {
       const family = families.find((item) => item.id === card.family);
       const value = card.measure[card.measure.primary];
-      return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...value, current: card.number === current };
+      const n = measureN(card.measure);
+      const left = card.measure.similar_to_example ?? 0;
+      const stale = (card.measure_not_comparable ?? []).length > 0;
+      const basis = stale ? `stale:${card.number}` : `${n}:${left}`;
+      return { number: card.number, family: card.family ?? "", familyName: localized(family?.name) || card.family || "", x: examplesPerClass(card), ...value, current: card.number === current, n, left, stale, basis };
     })
     .sort((a, b) => a.x - b.x || a.number - b.number);
 }
