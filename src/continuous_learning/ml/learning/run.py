@@ -136,7 +136,8 @@ def learn_card(run: LearnRun) -> JsonObject:
         "rejections": run.rejections,
         "measure": run.measured,
         "seconds": round(time.monotonic() - run.started, 2),
-        **licence_fields(family),
+        # a family built without its manifest leaves the licences out: the archive then reads the catalogue
+        **(licence_fields(family) if family.licence else {}),
     }
 
 
