@@ -192,5 +192,8 @@ tiny on CPU; fine-tuning is offered on GPU and, on CPU, only with a warning. See
 
 ## Licence
 
-Code under Apache-2.0. The project is meant for research, non-commercial use, and the model
-weights it downloads have their own licences, listed in [docs/RESEARCH.md](docs/RESEARCH.md#8-model-and-package-licences).
+Continuous Learning is under the Apache-2.0 licence ([LICENSE](LICENSE), [NOTICE](NOTICE)). Some optional model
+families have their own licences, some of them for research and other non-commercial use only: they are listed in the
+[licence table](docs/RESEARCH.md#8-model-and-package-licences), and their weights or model code are downloaded only
+after you accept them. The third-party code included in the project is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

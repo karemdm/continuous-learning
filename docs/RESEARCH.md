@@ -463,8 +463,10 @@ public-domain or redistributable images with source and licence shown on screen.
 
 ## 8. Model and package licences
 
-The project is research and non-commercial, so research-only licences are acceptable, but each one is recorded in
-the model card for a possible future commercial use.
+Continuous Learning is under the Apache-2.0 licence. Some optional model families have their own licences, some of
+them for research and other non-commercial use only: they are listed in the table below, their weights or model code
+are downloaded only after the person accepts them, and the licence is recorded in the card of every version. The
+third-party code included in the project is listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 | Model / package | Licence | Type | Commercial later | Source |
 |---|---|---|---|---|
@@ -482,7 +484,7 @@ the model card for a possible future commercial use.
 | D-FINE | Apache-2.0 (code and COCO weights) | Permissive | OK; the Objects365 weights are not offered | [GitHub](https://github.com/Peterande/D-FINE) |
 | MobileSAM, EfficientSAM, SlimSAM, SAM-HQ | Code Apache-2.0; weight terms [Verify] | n/a | [Verify] | repos |
 | EdgeSAM | NTU S-Lab License 1.0 | Non-permissive | No | [repo](https://github.com/chongzhou96/EdgeSAM) |
-| DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No (recorded; the app is not commercial) | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
+| DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No; its code is not included, it is downloaded at a pinned commit after the licence is accepted | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
 | Sapiens | CC BY-NC 4.0 | Research only | No | [repo](https://github.com/facebookresearch/sapiens) |
 | Depth Anything V2 / 3 | Code Apache-2.0; Small (V2, V3 also Base) Apache-2.0, larger sizes CC BY-NC 4.0 | Mixed | Small models only | [V2](https://github.com/DepthAnything/Depth-Anything-V2), [V3](https://github.com/ByteDance-Seed/Depth-Anything-3) |
 | Matcher | BSD-2, academic use only | **Research only** | No | [repo](https://github.com/aim-uofa/Matcher) |

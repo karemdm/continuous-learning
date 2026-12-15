@@ -133,4 +133,9 @@ treinar e inferir modelos, instale também o extra `[ml]` e os extras das famíl
 
 O Continuous Learning organiza os modelos por funcionalidade, abordagem e família, e escolhe por padrão a família
 recomendada: DINOv2 ViT-B/14 e SAM 2.1 small na GPU, ViT-S/14 e SAM 2.1 tiny na CPU. Detalhes e
-licenças dos pesos em [models/](models/README.md) e [RESEARCH.md](RESEARCH.md). Uso em pesquisa, não comercial.
+licenças dos pesos em [models/](models/README.md) e [RESEARCH.md](RESEARCH.md).
+
+O Continuous Learning está sob a licença Apache-2.0. Algumas famílias de modelos opcionais têm licenças próprias,
+algumas só para pesquisa e outros usos não comerciais: elas estão na
+[tabela de licenças](RESEARCH.md#8-model-and-package-licences), e os pesos ou o código delas só são baixados depois
+que você as aceita.
