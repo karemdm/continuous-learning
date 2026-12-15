@@ -58,7 +58,7 @@ from continuous_learning.web.api.models.model_schemas import (
     RunsOut,
     TrainIn,
 )
-from continuous_learning.web.api.models.queued_runs import queued_rows
+from continuous_learning.web.api.models.queued_runs import forget_attempt, old_attempts, queued_rows
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -190,10 +190,13 @@ def runs(
     active = {job.id for job in jobs if job.state in ("queued", "running")}
     ends = {job.id: job.finished for job in jobs if job.finished}
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
+    queued_ids = {job.id for job in jobs if job.state == "queued"}
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type, active)
         reconcile_runs(project_dir, annotation_type, active, utc_now(), ends)
     found = list_runs(project_dir, annotation_type)
+    old = old_attempts(jobs, found)
+    found = [run for run in found if not (run.get("job") in old and run.get("job") in queued_ids)]
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
     rows, following = runs_page(found, cards, limit, before)
     # the history stays in the rows until the screen reads it from runs/{job}
@@ -202,11 +205,13 @@ def runs(
     return RunsOut(
         runs=(queued if before is None else [])
         + [
-            {
-                **row,
-                "history": full.get(str(row.get("job")), []),
-                "resumed": restarted.get(str(row.get("job")), 0),
-            }
+            (forget_attempt if row.get("job") in old else dict)(
+                {
+                    **row,
+                    "history": full.get(str(row.get("job")), []),
+                    "resumed": restarted.get(str(row.get("job")), 0),
+                }
+            )
             for row in rows
         ],
         total=len(found) + len(queued),
@@ -215,7 +220,9 @@ def runs(
 
 
 @router.get(TYPE_PATH + "/runs/{job}")
-def get_run(project_id: str, annotation_type: CheckedTypeDep, job: str, images: ImagesDep) -> dict[str, Any]:
+def get_run(
+    project_id: str, annotation_type: CheckedTypeDep, job: str, images: ImagesDep, scheduler: SchedulerDep
+) -> dict[str, Any]:
     """Give one run with its history per epoch and what its version measured and suggested.
 
     Args:
@@ -223,6 +230,7 @@ def get_run(project_id: str, annotation_type: CheckedTypeDep, job: str, images: 
         annotation_type: the annotation type.
         job: the job of the run (``m<N>`` for a rebuilt run without its job).
         images: the image store.
+        scheduler: the job queue (a restarted job shows nothing of its first attempt).
 
     Returns:
         The row of the run (as in ``GET .../runs``) with ``history``; 404 ``run_not_found``.
@@ -235,7 +243,8 @@ def get_run(project_id: str, annotation_type: CheckedTypeDep, job: str, images: 
     if found is None:
         raise RunNotFound(job)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
-    return {**run_summary(found, cards), "history": found.get("history", [])}
+    row = {**run_summary(found, cards), "history": found.get("history", [])}
+    return forget_attempt(row) if job in old_attempts(scheduler.list(project_id), [found]) else row
 
 
 @router.get(TYPE_PATH + "/models/current")
