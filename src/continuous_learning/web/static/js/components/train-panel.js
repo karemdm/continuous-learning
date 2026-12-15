@@ -12,7 +12,7 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, deviceOptions, licenceName, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
 import { formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -27,7 +27,7 @@ import { createGoalLine } from "./goal-status.js";
 import { createLikelyNote, latestChoice } from "./likely-choice.js";
 import { classSwatch } from "./class-chip.js";
 import { askConsent, createLearnPanel } from "./learn-panel.js";
-import { createModelPicker, radioMove } from "./model-picker.js";
+import { createModelPicker } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
@@ -167,7 +167,6 @@ export function createTrainPanel(ctx) {
     getOptions: () => learnOptions(s),
   });
   buildElements(s);
-  s.deviceBar.addEventListener("keydown", (event) => onDeviceKey(s, event));
   s.feed.subscribe(() => paintRun(s));
   paint(s);
   return {
@@ -221,12 +220,8 @@ function buildElements(s) {
   s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   s.boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true });
-  s.deviceBar = el("div", { class: "segmented", role: "radiogroup", "aria-labelledby": "train-device-label" });
-  s.deviceWhy = el("div", { class: "sr-only" });
-  s.deviceHelp = el("p", { class: "muted field-help", id: "train-device-help", text: t("ui.models.train.device_help") });
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
-  const device = el("div", { class: "field" }, el("span", { class: "field-label", id: "train-device-label", text: t("ui.models.train.device") }), s.deviceBar, s.deviceWhy, s.deviceHelp, s.pace);
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, device, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.element = el("div", { class: "train" }, el("div", { class: "train-layout" }, s.picker.element, side), s.run);
 }
@@ -241,63 +236,8 @@ function repaint(s) {
 }
 
 /**
- * Move between the devices with the arrow keys.
- * @param {Object} s - the state of the panel.
- * @param {KeyboardEvent} event - the key.
- */
-function onDeviceKey(s, event) {
-  const buttons = [...s.deviceBar.querySelectorAll("button:not([aria-disabled='true'])")];
-  const target = radioMove(buttons.length, buttons.indexOf(document.activeElement), event.key);
-  if (target !== null && buttons.length > 0) {
-    event.preventDefault();
-    buttons[target].click();
-    s.deviceBar.querySelector('[aria-checked="true"]')?.focus();
-  }
-}
-
-/**
- * Choose the device the run asks for (Automatic, CPU or GPU) and move the defaults of the picker to its kind.
- * @param {Object} s - the state of the panel.
- * @param {string} value - "auto" or a device id.
- */
-function chooseDevice(s, value) {
-  s.device = value;
-  s.picker.setDevice(deviceKind(s.device, s.auto));
-  paint(s);
-}
-
-/**
- * Build the button of one device.
- * @param {Object} s - the state of the panel.
- * @param {{key: string, value: string, reason: string|null}} item - the device and why it cannot be used (or null).
- * @returns {HTMLElement} the radio button.
- */
-function deviceButton(s, item) {
-  const on = item.value === s.device && item.reason === null;
-  return el("button", { type: "button", role: "radio", "data-device": item.key, "aria-checked": String(on), "aria-disabled": item.reason ? "true" : null, "aria-describedby": item.reason ? `train-device-${item.key}-why` : null, tabindex: on ? "0" : "-1", title: item.reason ? t(item.reason) : "", text: t(`ui.models.device.${item.key}`), onclick: () => (on || item.reason ? undefined : chooseDevice(s, item.value)) });
-}
-
-/**
- * Draw the three choices again for the family chosen: the ones it cannot use stay in the group with
- * `aria-disabled`, the reason in a tooltip and in a description the screen reader reads.
- * @param {Object} s - the state of the panel.
- */
-function drawDevice(s) {
-  const options = deviceOptions(s.devices.devices, s.picker.family());
-  const current = options.find((item) => item.value === s.device && item.reason === null);
-  if (!current) {
-    s.device = "auto";
-  }
-  s.deviceWhy.replaceChildren(...options.filter((item) => item.reason).map((item) => el("span", { id: `train-device-${item.key}-why`, text: t(item.reason) })));
-  s.deviceBar.replaceChildren(...options.map((item) => deviceButton(s, item)));
-  const kind = deviceKind(s.device, s.auto);
-  s.picker.setDevice(kind);
-  s.deviceHelp.textContent = t(s.device === "auto" ? "ui.models.train.device_help" : kind === "cpu" ? "ui.models.train.device_help_cpu" : "ui.models.train.device_help_gpu");
-}
-
-/**
- * Say when a training is long on the device chosen (a family marked slow for that kind of device) and how long it may take, from
- * the earlier trainings of this project with the same family, variant and kind of device.
+ * Say how long a training may take, from the earlier trainings of this project with the same family and variant on
+ * the device the server picks.
  * @param {Object} s - the state of the panel.
  * @param {number} images - the images (or examples) the run will learn from.
  */
@@ -309,11 +249,8 @@ function drawPace(s, images) {
   const epochs = Number(choice.params.epochs ?? choice.defaults.epochs ?? 0);
   const rate = fine(s) ? pastRate(s.feed.runs(), { family: family?.id ?? null, variant: choice.variant, kind, auto }) : null;
   const seconds = estimateSeconds(rate, images, epochs);
-  const slow = fine(s) && family?.devices?.[kind] === "slow";
-  const parts = [slow ? t(kind === "cpu" ? "ui.models.train.slow_cpu" : "ui.models.train.slow_device") : "", seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : slow ? t("ui.models.train.estimate_later") : ""];
-  pace.textContent = parts.filter(Boolean).join(" ");
+  pace.textContent = seconds !== null ? t("ui.models.train.estimate", { duration: formatDuration(seconds) }) : "";
   pace.hidden = pace.textContent === "";
-  pace.className = slow ? "notice-inline field-help" : "muted field-help";
 }
 
 /**
@@ -386,7 +323,6 @@ function paintExamples(s, state, words, boxes, total) {
  */
 function paint(s) {
   const { learn, start, devices, memoryHost } = s;
-  drawDevice(s);
   const { state } = s.ctx.info();
   const family = s.picker.family();
   const total = Object.values(state.per_class).reduce((sum, count) => sum + count, 0);

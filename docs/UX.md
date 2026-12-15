@@ -1328,7 +1328,7 @@ recommendation applies. The parameters never go in the address.
    so the others keep their defaults.
 
 The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
-1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the **device** (a segmented control Automatic / CPU / GPU with the help "Uses a GPU when there is one and the family runs on it."; an option the family cannot use is disabled with "Not available for this family", or "Not available" when no GPU can be used; no device name, processor or memory; below it, for a family marked slow on the kind of device chosen, "Without a GPU this training is long." on the CPU or "On this device this training is long." on a GPU, and the time the run may take at most, from the finished trainings of this project with the same family, size and kind of device (the median seconds per image and epoch of the newest five, times the images and the epochs asked; never a fixed number), or that the estimate appears after the first such training), a note that the first use downloads the weights (their licence, and that
+1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the time the run may take at most, from the finished trainings of this project with the same family and size (the median seconds per image and epoch of the newest five, times the images and the epochs asked; never a fixed number), shown once such a training has finished (the server picks the device: no device field and no word about the hardware), a note that the first use downloads the weights (their licence, and that
 nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
 job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
 button. A fine-tuning family starts **Train on 120 examples**; the first time the weights are not on the computer a dialog
@@ -1384,7 +1384,7 @@ family when nothing was chosen ("Learns with AnomalyDINO · ViT-S/14, the recomm
 Train."), and Train opens on them when the address names no network. The parameters of the form apply to the Learn
 button of Train only.
 **Versions** lists the image AUROC with its interval and n per side (Normal and abnormal images) in the measure
-column; the card of a version adds two muted lines under its measure: "Threshold: automatic, from N Normal images" (or
+column; the card of a version adds two muted lines under its measure: "Threshold set from N Normal images" (or
 "Not enough Normal images to choose a threshold (5 needed)") and, when no suggestion can be Likely yet, "No Likely yet"
 with about how many defect images are missing. When some Normal images score above the threshold of their own bank, the card
 also has a link "Normal images above the threshold (N)" (up to 500) that opens Data with those images as the filter; Data shows them as a chip,

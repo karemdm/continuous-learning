@@ -211,27 +211,6 @@ def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card
 
 
 @needs_node
-def test_the_device_control_offers_automatic_cpu_and_gpu_and_disables_what_the_family_cannot_use():
-    devices = "[{id: 'cuda:0', kind: 'cuda'}, {id: 'cuda:1', kind: 'cuda'}, {id: 'cpu', kind: 'cpu'}]"
-    gpu_only = "{devices: {cuda: 'good', mps: 'no', cpu: 'no'}}"
-    cpu_only = "{devices: {cuda: 'no', mps: 'no', cpu: 'good'}}"
-    expression = (
-        f"[deviceOptions({devices}, null), deviceOptions({devices}, {gpu_only}),"
-        f" deviceOptions({devices}, {cpu_only}),"
-        " deviceOptions([{id: 'cpu', kind: 'cpu'}], null)]"
-    )
-    anything, gpu, cpu, alone = node_json(("shell", "families.js"), "deviceOptions", expression)
-    assert [(item["key"], item["value"], item["reason"]) for item in anything] == [
-        ("auto", "auto", None),
-        ("cpu", "cpu", None),
-        ("gpu", "cuda:0", None),
-    ]
-    assert gpu[1]["reason"] == "ui.models.train.device_for_family" and gpu[2]["value"] == "cuda:0"
-    assert cpu[2]["reason"] == "ui.models.train.device_for_family" and cpu[1]["reason"] is None
-    assert alone[2]["reason"] == "ui.models.train.device_none" and alone[0]["reason"] is None
-
-
-@needs_node
 def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
     spec = "{enum: [4, 8], 'x-enum-labels': {'4': {pt: 'quatro', en: 'four'}}}"
     expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
