@@ -131,7 +131,7 @@ class ImageStore:
         cached = self._cache.get(project_id)
         if cached is not None and cached[0] == stamp:
             return cached[1]
-        data = read_json(path, FORMAT_VERSION)
+        data = read_json(path, FORMAT_VERSION, backup=True)
         try:
             records = {key: ImageRecord.from_json(key, value) for key, value in data["images"].items()}
         except (KeyError, TypeError, ValueError, AttributeError) as error:
@@ -440,6 +440,6 @@ class ImageStore:
             "format_version": FORMAT_VERSION,
             "images": {key: record.to_json() for key, record in records.items()},
         }
-        write_json(path, data)
+        write_json(path, data, backup=True)
         stat = path.stat()
         self._cache[project_id] = ((stat.st_mtime_ns, stat.st_size), dict(records))

@@ -9,7 +9,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.core.storage import JsonObject, backup_of, read_json, utc_now, write_json
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import cache_name, file_masks
@@ -165,6 +165,7 @@ class LabelStore:
                 path = self.path_of(project_id, image_id)
                 try:
                     path.unlink(missing_ok=True)
+                    backup_of(path).unlink(missing_ok=True)
                 except PermissionError as error:
                     raise WriteFailed(path) from error
                 remove_image(self.projects.path_of(project_id), image_id)
@@ -269,7 +270,7 @@ class LabelStore:
             UnsupportedFormatVersion: if it is newer than this version understands.
         """
         try:
-            return LabelFile.from_json(image_id, read_json(path, FORMAT_VERSION, MIGRATIONS))
+            return LabelFile.from_json(image_id, read_json(path, FORMAT_VERSION, MIGRATIONS, backup=True))
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
 
@@ -308,7 +309,7 @@ class LabelStore:
         """
         self._index(project_id, annotation_type)
         path = self.path_of(project_id, stored.image_id)
-        write_json(path, stored.to_json())
+        write_json(path, stored.to_json(), backup=True)
         info = path.stat()
         prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored))
         for (owner, other_type), index in list(self._indexes.items()):

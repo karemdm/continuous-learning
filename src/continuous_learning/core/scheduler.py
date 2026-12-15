@@ -655,7 +655,7 @@ class Scheduler:
         if not self._path.exists():
             return
         try:
-            data = read_json(self._path, FORMAT_VERSION)
+            data = read_json(self._path, FORMAT_VERSION, backup=True)
             items = data.get("jobs", [])
             jobs = [(Job.from_json(item), Resume.from_json(item.get("resume"))) for item in items]
         except (DamagedFile, KeyError, TypeError, ValueError, AttributeError):
@@ -696,7 +696,7 @@ class Scheduler:
             "jobs": [stored(entry.job.to_json(), entry.resume) for entry in self._entries.values()],
         }
         try:
-            write_json(self._path, data)
+            write_json(self._path, data, backup=True)
         except (AppError, OSError):
             LOGGER.exception("could not write %s", self._path)
         self._saved_at = self._clock()

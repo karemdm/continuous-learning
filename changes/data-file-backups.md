@@ -1,0 +1,1 @@
+- Each data file of a project (project.json, images.json, tasks.json, the labels) and the job queue keeps its previous copy as `<name>.bak`; a damaged file is restored from that copy on its next read, and the damaged one is kept as `<name>.damaged` (#1593).

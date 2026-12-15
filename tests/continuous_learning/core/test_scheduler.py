@@ -372,7 +372,7 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
 
 
 def test_a_failing_write_of_the_queue_does_not_kill_the_worker(queue, workspace, monkeypatch, caplog):
-    def full(path, data):
+    def full(path, data, **_):
         raise DiskFull(path)
 
     monkeypatch.setattr(scheduler_module, "write_json", full)

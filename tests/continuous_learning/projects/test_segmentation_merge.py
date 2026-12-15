@@ -232,7 +232,7 @@ def test_a_migration_stopped_before_the_project_file_ends_on_the_next_read(proje
     assert read(folder / "labels" / f"{IMAGE}.json")["types"][SEGMENTATION]["objects"][0]["class"] == "c001"
 
 
-def stop(path, data):
+def stop(path, data, **_):
     raise OSError("stopped")
 
 

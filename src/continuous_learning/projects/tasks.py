@@ -559,7 +559,7 @@ class Tasks:
         cached = self._cache.get(project_id)
         if cached is not None and cached[0] == stamp:
             return cached[1]
-        data = read_json(path, FORMAT_VERSION)
+        data = read_json(path, FORMAT_VERSION, backup=True)
         try:
             tasks = tuple(Task.from_json(item) for item in data["tasks"])
             state = TaskState(
@@ -584,7 +584,7 @@ class Tasks:
             "next_id": next_id,
             "tasks": [task.to_json() for task in tasks],
         }
-        write_json(path, data)
+        write_json(path, data, backup=True)
         info = path.stat()
         placed = frozenset(item for task in tasks for item in task.images)
         self._cache[project_id] = ((info.st_mtime_ns, info.st_size), TaskState(next_id, tasks, placed))

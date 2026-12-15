@@ -5,13 +5,20 @@ A write goes to a temporary file in the same folder, is flushed to disk and then
 sync client can hold the target for a moment; the replace is retried with a growing delay. The same happens to
 a reader that opens the file while another thread or program is replacing it: Windows answers with a
 ``PermissionError`` for that instant, so a read is retried too before the file is called damaged.
+
+The data files of a project and the job queue are written with ``backup=True``: the copy being replaced is
+kept as ``<name>.bak``, and a read that finds the file damaged takes the content of that copy, puts it back in
+place and keeps the damaged file aside as ``<name>.damaged``.
 """
 
 import errno
 import json
+import logging
 import os
+import shutil
 import tempfile
 import time
+import uuid
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,6 +38,10 @@ READ_ATTEMPTS = 8
 READ_DELAY = (
     0.01  # seconds before the first retry of a read refused with a PermissionError; doubles on each one
 )
+BACKUP_SUFFIX = ".bak"
+DAMAGED_SUFFIX = ".damaged"
+
+LOGGER = logging.getLogger(__name__)
 
 JsonObject = dict[str, Any]
 # Turns the content of version N into the content of version N + 1.
@@ -58,12 +69,47 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def write_json(path: Path, data: JsonObject) -> None:
+def backup_of(path: Path) -> Path:
+    """Name the previous copy of a data file.
+
+    Args:
+        path: the data file.
+
+    Returns:
+        ``<name>.bak`` next to it.
+    """
+    return path.with_name(path.name + BACKUP_SUFFIX)
+
+
+def copy_aside(source: Path, target: Path) -> None:
+    """Put a copy of a file at ``target`` atomically: a hard link when the disk allows one, else a copy.
+
+    Args:
+        source: the file to copy.
+        target: where the copy goes; an older file there is replaced.
+
+    Raises:
+        OSError: if the disk refuses both the link and the copy.
+    """
+    temp = target.with_name(f"{target.name}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        try:
+            os.link(source, temp)
+        except OSError:
+            shutil.copyfile(source, temp)
+        replace_file(temp, target)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
     """Write a JSON file atomically.
 
     Args:
         path: the target file; its folder is created when missing.
         data: the content; it must carry an integer ``format_version``.
+        backup: keep the copy being replaced as ``<name>.bak``.
 
     Raises:
         ValueError: if ``data`` has no integer ``format_version`` (a programming error).
@@ -82,6 +128,8 @@ def write_json(path: Path, data: JsonObject) -> None:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
+        if backup and path.is_file():
+            copy_aside(path, backup_of(path))
         replace_file(temp, path)
     except OSError as error:
         temp.unlink(missing_ok=True)
@@ -141,16 +189,22 @@ def read_text(path: Path) -> str:
 
 
 def read_json(
-    path: Path, current_version: int, migrations: Mapping[int, Migration] | None = None
+    path: Path,
+    current_version: int,
+    migrations: Mapping[int, Migration] | None = None,
+    *,
+    backup: bool = False,
 ) -> JsonObject:
     """Read a JSON file and bring it to the current format version.
 
-    The file on disk is not changed; the caller writes the migrated content back when it wants to.
+    The file on disk is not changed by a migration; the caller writes the migrated content back when it wants
+    to. With ``backup``, a damaged file that has a readable ``<name>.bak`` is restored from it first.
 
     Args:
         path: the file to read.
         current_version: the ``format_version`` this code writes and understands.
         migrations: for each older version, the function that produces the next one.
+        backup: restore a damaged file from its previous copy.
 
     Returns:
         The content at ``current_version``.
@@ -161,12 +215,12 @@ def read_json(
         UnsupportedFormatVersion: if the file is newer than ``current_version`` or a migration is missing.
     """
     try:
-        data = json.loads(read_text(path))
-    except (OSError, ValueError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
-        raise DamagedFile(path) from error
-    version = data.get(FORMAT_VERSION) if isinstance(data, dict) else None
-    if type(version) is not int or version < 1:
-        raise DamagedFile(path)
+        data = load_versioned(path)
+    except DamagedFile:
+        if not backup or not path.exists() or not restore_backup(path):
+            raise
+        data = load_versioned(path)
+    version = data[FORMAT_VERSION]
     if version > current_version:
         raise UnsupportedFormatVersion(path, version, current_version)
     registry = migrations or {}
@@ -177,5 +231,52 @@ def read_json(
         data = migrate(data)
         version += 1
         data[FORMAT_VERSION] = version
+    return data
+
+
+def load_versioned(path: Path) -> JsonObject:
+    """Read a JSON object that carries a valid ``format_version``.
+
+    Args:
+        path: the file to read.
+
+    Returns:
+        The content as written.
+
+    Raises:
+        DamagedFile: if the file cannot be read, is not valid JSON, is not an object or has no valid
+            ``format_version``.
+    """
+    try:
+        data = json.loads(read_text(path))
+    except (OSError, ValueError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+        raise DamagedFile(path) from error
+    version = data.get(FORMAT_VERSION) if isinstance(data, dict) else None
+    if type(version) is not int or version < 1:
+        raise DamagedFile(path)
     result: JsonObject = data
     return result
+
+
+def restore_backup(path: Path) -> bool:
+    """Put the previous copy of a damaged file back in place; the damaged file is kept as ``<name>.damaged``.
+
+    Args:
+        path: the damaged file.
+
+    Returns:
+        True when a readable ``<name>.bak`` was put back.
+    """
+    backup = backup_of(path)
+    try:
+        load_versioned(backup)
+    except DamagedFile:
+        return False
+    try:
+        copy_aside(path, path.with_name(path.name + DAMAGED_SUFFIX))
+        copy_aside(backup, path)
+    except (OSError, WriteFailed) as error:
+        LOGGER.warning("could not restore %s from its previous copy: %s", path, error)
+        return False
+    LOGGER.warning("%s was damaged; restored from %s", path, backup.name)
+    return True
