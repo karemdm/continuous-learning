@@ -27,14 +27,15 @@ const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task shows its j
  * Build a thin progress bar with its numbers.
  * @param {number} done - the images with a label.
  * @param {number} total - the images.
- * @returns {HTMLElement} the bar (a `progressbar` with its text as the value text).
+ * @param {string|null} [name] - what the bar measures (a task, a job, a type); null for the whole project.
+ * @returns {HTMLElement} the bar (a `progressbar` named by its subject, with its text as the value text).
  */
-export function progressBar(done, total) {
+export function progressBar(done, total, name = null) {
   const text = progressSentence(done, total);
   const fill = el("span", { class: "mini-bar-fill", style: `inline-size: ${progressFraction(done, total) * 100}%` });
   return el(
     "span",
-    { class: `mini-bar${total > 0 && done === total ? " is-done" : ""}`, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": text },
+    { class: `mini-bar${total > 0 && done === total ? " is-done" : ""}`, role: "progressbar", "aria-label": name === null ? t("ui.label.progress.title") : t("ui.progress.named", { name }), "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": text },
     fill,
   );
 }
@@ -121,10 +122,11 @@ function badgesOf(task) {
  * @param {number} done - the images with a label.
  * @param {number} total - the images.
  * @param {Node|string} text - what to write next to the bar.
+ * @param {string} name - what the bar measures (the task or the job).
  * @returns {HTMLElement} the cell.
  */
-function progressCell(done, total, text) {
-  return el("td", { class: "cell-progress" }, progressBar(done, total), el("span", { class: "progress-text" }, text));
+function progressCell(done, total, text, name) {
+  return el("td", { class: "cell-progress" }, progressBar(done, total, name), el("span", { class: "progress-text" }, text));
 }
 
 /**
@@ -147,7 +149,7 @@ function jobRow(s, task, job) {
     el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) })),
     el("td", { class: "num", text: formatNumber(job.images) }),
     el("td", {}),
-    progressCell(job.labeled, work, text),
+    progressCell(job.labeled, work, text, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),
     el("td", {}),
     el(
       "td",
@@ -264,7 +266,7 @@ function taskRow(s, task) {
     el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
     el("td", { class: "num", text: formatNumber(task.images) }),
     el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
-    progressCell(task.labeled, work, formatPercent(progressFraction(task.labeled, work))),
+    progressCell(task.labeled, work, formatPercent(progressFraction(task.labeled, work)), task.name),
     el("td", { class: "muted", text: formatDate(task.created) }),
     el(
       "td",

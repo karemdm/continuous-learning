@@ -89,7 +89,7 @@ export function createImportCard({ onCancel }) {
   const title = el("h2", { class: "import-title" });
   const source = el("p", { class: "muted import-source" });
   const cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: onCancel }, icon("stop"), el("span"));
-  const bar = el("progress", { class: "import-bar", max: "100" });
+  const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "import-title" });
   const line = el("span", { class: "import-line" });
   const batch = el("span", { class: "chip import-batch" });
   const eta = el("span", { class: "import-eta" });

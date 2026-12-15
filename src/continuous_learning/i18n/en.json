@@ -1169,6 +1169,7 @@
   "ui.label.auto": "Go to the next image after labeling",
   "ui.label.image_failed": "The image could not be loaded.",
   "ui.label.progress.title": "Labeling progress",
+  "ui.progress.named": "Labeling progress: {name}",
   "ui.label.progress.hint": "Images with a box, marked complete or with a class marked as not here, and no suggestion left to answer: the same images as the Labeled tab. An image whose suggestions still wait for an answer stays under Suggestions to review, even with boxes drawn.",
   "ui.label.progress.hint_image": "Images that have their class and no suggestion left to answer: the same images as the Labeled tab. An image whose suggestion still waits for an answer stays under Suggestions to review.",
   "ui.label.progress.text.one": "{labeled} of {total} labeled ({percent})",

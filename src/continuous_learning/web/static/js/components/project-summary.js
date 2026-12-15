@@ -213,7 +213,7 @@ function drawTypes(host, { project, images, catalogue, onAdd, onChange }) {  // 
       el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
       el("td", { class: "num", text: formatNumber(item.classes.length) }),
       el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(progressFraction(item.labeled, images))}` }),
-      el("td", {}, progressBar(item.labeled, images)),
+      el("td", {}, progressBar(item.labeled, images, t(`ui.type.${item.id}.chip`))),
       el(
         "td",
         { class: "col-actions" },
@@ -282,7 +282,7 @@ function taskRow(task, projectId) {
     el(
       "td",
       { class: "cell-progress" },
-      progressBar(task.labeled, work),
+      progressBar(task.labeled, work, task.name),
       el("span", { class: "progress-text", text: formatPercent(progressFraction(task.labeled, work)) }),
     ),
     el(

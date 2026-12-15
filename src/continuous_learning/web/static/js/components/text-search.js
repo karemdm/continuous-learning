@@ -38,8 +38,8 @@ export function createTextSearch({ projectId, idPrefix, signal, onResults, onCle
   ts.input = el("input", { id: `${idPrefix}-input`, type: "search", class: "input text-search-input", autocomplete: "off", spellcheck: "false", maxlength: String(QUERY_MAX), enterkeyhint: "search" });
   ts.button = el("button", { type: "button", class: "btn btn-secondary btn-sm text-search-go" });
   ts.element = el("div", { class: "text-search", role: "search" }, ts.select, ts.input, ts.button);
-  ts.text = el("span", { class: "text-search-text" });
-  ts.bar = el("progress", { class: "import-bar text-search-bar", hidden: true });
+  ts.text = el("span", { class: "text-search-text", id: `${idPrefix}-status-text` });
+  ts.bar = el("progress", { class: "import-bar text-search-bar", hidden: true, "aria-labelledby": ts.text.id });
   ts.status = el("p", { class: "text-search-status", role: "status", hidden: true }, ts.text, ts.bar);
   ts.input.addEventListener("keydown", (event) => onKey(ts, event));
   ts.input.addEventListener("search", () => ts.input.value === "" && clearSearch(ts));  // the clear button of the browser
