@@ -17,6 +17,15 @@ NOT_IN_PT = {
     r"\bbounding box": "caixas",
     r"aprende (com|por) exemplos": "aprende pelos exemplos",
     r"\bAs originais\b|\bOs originais no app não são": "Os originais no app não mudam",
+    # terms kept in English in pt (docs/UX.md, Words)
+    r"\blotes?\b": "batch",
+    r"\bgrades?\b": "grid",
+    r"\bagrupamentos?\b": "cluster, or say grupos",
+    r"\bquadros?\b": "frame",
+    r"\bépocas?\b": "epoch",
+    r"\betiquetas?\b": "tag",
+    # one name for a run, as the tab says
+    r"\bruns?\b(?!-)": "execução",
 }
 NOT_IN_EN = {
     r"\b[Mm]odel m\{": "version m{n}",

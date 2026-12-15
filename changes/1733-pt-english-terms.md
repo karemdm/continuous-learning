@@ -1,0 +1,1 @@
+- pt keeps batch, grid and cluster in English ("um batch de imagens", "no grid") and calls a run "execução" everywhere, as the Runs tab does; the glossary rule test catches "lote", "grade", "agrupamento", "quadro", "época", "etiqueta" and "run".
