@@ -100,3 +100,10 @@ def test_the_learn_button_of_train_spans_its_column_and_the_device_control_fits_
         in css
     )
     assert ".train-side .field > .segmented { align-self: flex-start; }" in css
+
+
+def test_a_bar_below_the_floor_of_the_measure_is_drawn_in_the_warning_colour():
+    css = read_static("css", "models.css")
+    assert ".mini-bar.is-below { accent-color: var(--warn); }" in css
+    assert ".mini-bar.is-below::-webkit-progress-value { background: var(--warn); }" in css
+    assert ".mini-bar.is-below::-moz-progress-bar { background: var(--warn); }" in css

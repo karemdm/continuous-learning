@@ -25,6 +25,19 @@ export function classOf(classes, id) {
 }
 
 /**
+ * Draw the progress of a class to the floor of the measure: full once the class has `floor` images, in the warning
+ * colour while below it.
+ * @param {number} count - the reference images of the class.
+ * @param {number} floor - the least reference images a class needs to be measured.
+ * @param {string} name - the class name, the label of the bar.
+ * @returns {HTMLElement} the `progress` element.
+ */
+export function floorBar(count, floor, name) {
+  const below = count < floor;
+  return el("progress", { class: `mini-bar${below ? " is-below" : ""}`, max: String(floor), value: String(Math.min(count, floor)), "aria-label": name, "aria-valuetext": t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(floor) }) });
+}
+
+/**
  * Draw the summary of the reference set.
  * @param {Object|null} reference - `reference` of the label summary (`total`, `per_class`, `seen`, `paired`, `agree`).
  * @param {Array<Object>} classes - the classes of the type.
@@ -35,10 +48,9 @@ export function drawReferenceSet(reference, classes, floor) {
   if (!reference || reference.total === 0) {
     return el("p", { class: "muted" }, t("ui.evaluate.reference.none"), " ", reserveLink());
   }
-  const biggest = Math.max(...Object.values(reference.per_class), 1);
   const rows = classes.map((item) => {
     const count = reference.per_class[item.id] ?? 0;
-    return el("tr", {}, el("td", {}, classChip(item)), el("td", { class: "num", text: formatNumber(count) }), el("td", { class: "bar-cell" }, el("progress", { class: "mini-bar", max: String(biggest), value: String(count), "aria-label": item.name })), el("td", { text: count < floor ? t("ui.evaluate.reference.below", { floor }) : "" }));
+    return el("tr", {}, el("td", {}, classChip(item)), el("td", { class: "num", text: formatNumber(count) }), el("td", { class: "bar-cell" }, floorBar(count, floor, item.name)), el("td", { text: count < floor ? t("ui.evaluate.reference.below", { floor }) : "" }));
   });
   const table = el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.reference.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", text: "" }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
   const agree = reference.paired > 0 ? el("p", { class: "muted", text: t("ui.evaluate.reference.agree", { percent: formatPercent(reference.agree / reference.paired), n: formatNumber(reference.paired) }) }) : null;

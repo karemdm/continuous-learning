@@ -74,3 +74,13 @@ def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_s
         assert not texts["ui.evaluate.curve.axis"].startswith("x:")
     evaluate = read_static("js", "pages", "evaluate.js")
     assert "nextHost" in evaluate and "drawNext(project, card, data.current, cards)" in evaluate
+
+
+def test_the_bar_of_a_class_kept_to_measure_fills_to_the_floor_and_warns_below_it():
+    code = read_static("js", "components", "evaluate-measure.js")
+    assert "export function floorBar(count, floor, name)" in code
+    assert "max: String(floor), value: String(Math.min(count, floor))" in code
+    assert '" is-below"' in code and "floorBar(count, floor, item.name)" in code
+    assert (
+        "Math.max(...Object.values(reference.per_class)" not in code
+    )  # no scale relative to the largest class
