@@ -266,3 +266,26 @@ def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_ima
     plan = build_shape_plan(scan_shapes(pictures, "masks"), {"cell": cell}, (), False, SEGMENTATION)
     result = run_import_shapes(images, labels, pid, plan, StopWhileLabelling())
     assert result["cancelled"] and result["labels"]["set"] == 2  # of the 5 images
+
+
+def test_the_preview_counts_only_the_regions_the_import_keeps(tmp_path):
+    """Issue #1519: a polygon outside, a run-length of the wrong size and a crowd region are not counted."""
+    square = ((0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.1, 0.5))
+    bad = [
+        RawShape("Cell", RINGS, (((2.0, 2.0), (3.0, 2.0), (3.0, 3.0)),)),
+        RawShape("Cell", RINGS, (((0.1, 0.1), (0.2, 0.2), (0.3, 0.3)),)),
+        RawShape("Cell", COCO_RLE, {"size": [1, 1], "counts": [1]}),
+        RawShape("Cell", RINGS, (square,), crowd=True),
+    ]
+    good = RawShape("Cell", RINGS, (square,))
+    scan = ShapeScan(
+        "coco",
+        [
+            ImageShapes(Candidate(tmp_path / "a.jpg", "a.jpg", str(tmp_path)), (WIDTH, HEIGHT), [*bad, good]),
+            ImageShapes(Candidate(tmp_path / "b.jpg", "b.jpg", str(tmp_path)), (WIDTH, HEIGHT), bad[:1]),
+        ],
+    )
+    preview = build_shape_preview(scan, [], SEGMENTATION)
+    assert (preview.shapes, preview.polygons, preview.masks) == (1, 1, 0)
+    assert (preview.with_shapes, preview.complete) == (1, 0)
+    assert preview.refused == {SHAPE_EMPTY: 3, SHAPE_INVALID: 1, SHAPE_CROWD: 1}

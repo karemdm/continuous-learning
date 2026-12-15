@@ -29,6 +29,7 @@ labels of the import) and ``shapes: true``.
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors import AppError
@@ -214,6 +215,9 @@ def _label_all(
         objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
         for reason in objects.refused:
             tally.refuse(record.name, reason)
+        if objects.refused and item.planned.complete:
+            # A listed shape is refused here: the image no longer holds every object (the preview says so).
+            item.planned = replace(item.planned, complete=False)
         if not objects.shapes and not item.planned.complete:
             tally.outcomes["unlabeled"] += 1
             continue

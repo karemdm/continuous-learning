@@ -1,0 +1,1 @@
+- The preview of an import with polygons or masks counts only the regions the import keeps, and the images it can mark complete, not the ones the import then refuses (outside the image, too thin, a run-length of the wrong size).
