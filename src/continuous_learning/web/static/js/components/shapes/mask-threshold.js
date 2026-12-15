@@ -17,9 +17,8 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { icon } from "../../shell/icons.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { LEVEL_ICONS, levelText } from "../provenance-chip.js";
+import { buildLevels, paintLevels, showAllLevels } from "../review/review-levels.js";
 
 /** The levels a suggested mask can have, and the order of their toggles. */
 const LEVELS = ["likely", "uncertain"];
@@ -34,10 +33,7 @@ function createState(options) {
   const saved = readSetting(levelsKey, LEVELS.join(",")).split(",").filter((level) => LEVELS.includes(level));
   const s = { ...options, key: `mask_threshold_${options.projectId}`, levelsKey, shownLevels: new Set(saved.length > 0 ? saved : LEVELS), steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, asking: false, seen: "", scopeSteps: false, batchCount: 0 };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
-  s.levelButtons = new Map(LEVELS.map((level) => [level, el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-level", onclick: () => toggle(s, level) }, el("span", { "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "threshold-level-word" }))]));
-  s.toggles = el("div", { class: "threshold-levels", role: "group" }, ...s.levelButtons.values());
-  s.few = el("span", { class: "threshold-end" });
-  s.many = el("span", { class: "threshold-end" });
+  buildLevels(s, LEVELS, paint);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
   s.line = el("div", { class: "threshold-line" }, s.few, s.slider, s.many, s.toggles);
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
@@ -74,33 +70,8 @@ function move(s, next) {
  * @param {Object} s - the state of the bar.
  */
 function showMore(s) {
-  if (s.shownLevels.size < LEVELS.length) {
-    s.shownLevels = new Set(LEVELS);
-    writeSetting(s.levelsKey, LEVELS.join(","));
-    s.onLevels(new Set(s.shownLevels));
-  }
+  showAllLevels(s, LEVELS);
   move(s, 0);
-}
-
-/**
- * Turn a level on or off (at least one stays on) and tell the screen.
- * @param {Object} s - the state of the bar.
- * @param {string} level - `likely` or `uncertain`.
- */
-function toggle(s, level) {
-  const next = new Set(s.shownLevels);
-  if (next.has(level)) {
-    next.delete(level);
-  } else {
-    next.add(level);
-  }
-  if (next.size === 0) {
-    return;
-  }
-  s.shownLevels = next;
-  writeSetting(s.levelsKey, LEVELS.filter((item) => next.has(item)).join(","));
-  paint(s);
-  s.onLevels(new Set(next));
 }
 
 /**
@@ -110,15 +81,7 @@ function toggle(s, level) {
  */
 function paintLine(s, text) {
   s.line.hidden = !s.scored;
-  s.toggles.setAttribute("aria-label", t("ui.maskreview.levels"));
-  for (const [level, button] of s.levelButtons) {
-    button.setAttribute("aria-pressed", String(s.shownLevels.has(level)));
-    button.setAttribute("aria-label", levelText(level));
-    button.title = levelText(level);
-    button.lastChild.textContent = levelText(level);
-  }
-  s.few.textContent = t("ui.maskreview.threshold.few");
-  s.many.textContent = t("ui.maskreview.threshold.many");
+  paintLevels(s, { levels: "ui.maskreview.levels", few: "ui.maskreview.threshold.few", many: "ui.maskreview.threshold.many" });
   s.slider.max = String(s.steps.length - 1);
   s.slider.value = String(s.steps.length - 1 - s.place);
   s.slider.setAttribute("aria-label", t("ui.maskreview.threshold.label"));

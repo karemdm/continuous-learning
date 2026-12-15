@@ -10,8 +10,8 @@ import { DENSE_FROM } from "../label/label-config.js";
 import { HANDLES } from "./box-geometry.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { levelText, suggestionChip } from "../provenance-chip.js";
-import { say } from "./box-review-answers.js";
+import { levelText } from "../provenance-chip.js";
+import { place, suggestionNode } from "../review/review-view.js";
 import { boxOf, classIdOf, visible, waiting } from "./box-review-state.js";
 
 /**
@@ -34,60 +34,15 @@ export function describe(s, item) {
 }
 
 /**
- * Place an element over a relative box.
- * @param {HTMLElement} node - the element.
- * @param {number[]} bbox - `[x, y, w, h]`.
- */
-function place(node, [x, y, w, h]) {
-  node.style.left = `${x * 100}%`;
-  node.style.top = `${y * 100}%`;
-  node.style.width = `${w * 100}%`;
-  node.style.height = `${h * 100}%`;
-}
-
-/**
- * Build the dashed outline of a box: a white line, a black line and the dashed line of the level between them.
- * @returns {SVGElement} the outline.
- */
-function outline() {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "sg-line");
-  svg.setAttribute("aria-hidden", "true");
-  for (const part of ["white", "black", "dash"]) {
-    const rect = document.createElementNS(ns, "rect");
-    rect.setAttribute("class", `sg-${part}`);
-    rect.setAttribute("width", "100%");
-    rect.setAttribute("height", "100%");
-    svg.append(rect);
-  }
-  return svg;
-}
-
-/**
  * Build the element of one suggested box.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {Object} item - the suggestion.
  * @returns {HTMLElement} the box with its outline, tag and (when selected) handles.
  */
 function node(s, item) {
-  const named = s.classOf(classIdOf(s, item));
-  const selected = item.id === s.selectedId;
-  const box = el(
-    "div",
-    {
-      class: `sg-box is-${item.level}${selected ? " is-selected" : ""}${item.pending ? " is-pending" : ""}${s.edits.has(item.id) ? " is-edited" : ""}${item.id === s.hoverId ? " is-hovered" : ""}${s.isolatedClass !== null && classIdOf(s, item) !== s.isolatedClass ? " is-apart" : ""}`,
-      "data-sg": item.id,
-      role: "img",
-      "aria-label": describe(s, item),
-      title: describe(s, item),
-    },
-    outline(),
-    el("span", { class: "sg-tag" }, suggestionChip(named ?? null, item.level)),
-    el("span", { class: "sg-tick", style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`, "aria-hidden": "true" }),
-  );
+  const box = suggestionNode(s, item);
   place(box, boxOf(s, item));
-  if (selected && !item.pending) {
+  if (item.id === s.selectedId && !item.pending) {
     for (const handle of HANDLES) {
       box.append(el("span", { class: "box-handle", "data-handle": handle }));
     }
@@ -129,20 +84,3 @@ export function restyle(s, item) {
   }
 }
 
-/**
- * Make a suggestion the selected one. A box the person moved or reclassified keeps that change (it waits for an
- * answer), and selecting it again goes back to its Correct state.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {string|null} id - its id, or null.
- * @param {boolean} [say=false] - true to say it through the live strip (walking with the keyboard).
- */
-export function select(s, id, say = false) {
-  s.editing = id !== null && s.edits.has(id);
-  s.selectedId = id;
-  s.hoverId = null;  // which box the pointer would take changed with the selection
-  render(s);
-  const item = s.items.find((entry) => entry.id === id);
-  if (say && item) {
-    s.announce(describe(s, item));
-  }
-}

@@ -26,6 +26,7 @@ import { reviewAnswerApi, reviewEditApi, reviewViewApi } from "./review-api.js";
 import { buildReview } from "./review-build.js";
 import { KIND_WORDS } from "./review-config.js";
 import { listenReview } from "./review-pointer.js";
+import { MASK_SHAPE } from "./review-actions.js";
 import { createState } from "./review-state.js";
 
 /**
@@ -48,6 +49,7 @@ import { createState } from "./review-state.js";
  */
 export function createMaskReview(options) {
   const s = createState(options);
+  s.shape = MASK_SHAPE;
   buildReview(s);
   listenReview(s);
   return { ...reviewViewApi(s), ...reviewAnswerApi(s), ...reviewEditApi(s) };

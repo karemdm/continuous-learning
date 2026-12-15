@@ -8,7 +8,8 @@ import { CLICK_PX } from "../label/label-config.js";
 import { clampBox, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
 import { boxOf, classIdOf, minH, minW, onScreen } from "./box-review-state.js";
-import { paintHover, render, restyle, select } from "./box-review-view.js";
+import { select } from "../review/review-answers.js";
+import { paintHover, render, restyle } from "./box-review-view.js";
 
 /**
  * Listen to the pointer on the layer of the suggestions: a press selects and drags, a double click never zooms, the

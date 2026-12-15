@@ -1,22 +1,18 @@
 """The suggested masks and regions of an image: the answers of a person and the suggestions of a model."""
 
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.labeling.boxes.review import CHECK, checked_by
 from continuous_learning.labeling.classes.constants import LABELED
 from continuous_learning.labeling.classes.filters import box_block, ensure_shape_type
-from continuous_learning.labeling.classes.records import LabelRecord, changed_guess
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.classes.review import (
-    CORRECT,
     REJECT,
     ReviewOp,
 )
+from continuous_learning.labeling.review_store import ReviewStore, waits_for_check
 from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.labeling.shapes.mask_answer import review_many_masks, undo_masks
 from continuous_learning.labeling.shapes.mask_files import write_mask
@@ -29,11 +25,10 @@ from continuous_learning.labeling.shapes.mask_review import (
     mask_suggestions,
     without_rejected_masks,
 )
-from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
 
-class ShapeAnswers(ShapeLabels):
+class ShapeAnswers(ShapeLabels, ReviewStore):
     """The suggested masks and regions of an image: the answers of a person and the suggestions of a model."""
 
     def _review_mask(
@@ -65,48 +60,18 @@ class ShapeAnswers(ShapeLabels):
             The label as written, with the next revision.
         """
         with self.projects.lock(project_id):
-            project = self.projects.get(project_id)
-            require_type(project, annotation_type)
-            for op in ops:
-                if op.action == CORRECT and op.class_id is not None:
-                    find(project, op.class_id, annotation_type)
-            record = self.images.load(project_id).get(image_id)
-            if record is None:
-                raise ImageNotFound(image_id)
-            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            stored, current = self._open_review(project_id, image_id, rev, ops, annotation_type, run)
+            record = self.images.load(project_id)[image_id]
             stamp = utc_now()
-            for op in ops:
-                shown = next(
-                    (item for item in current.suggestions if item.get("id") == op.suggestion_id), None
-                )
-                if run is not None and shown is not None and shown.get("run") != run:
-                    raise SuggestionChanged(
-                        image_id, shown.get("model"), shown.get("run"), changed_guess(current, shown)
-                    )
             load = partial(self._mask_pixels, project_id, image_id, width=record.width, height=record.height)
             answer = review_many_masks(box_block(current), ops, batch, stamp, image_id, load)
             folder = self.projects.path_of(project_id)
             for name, data in answer.files.items():
                 write_mask(folder, image_id, name, data)
-            block = answer.block
-            seen = (
-                current.reference
-                if ops[0].action == REJECT
-                else self._after_label(current.reference, None, stamp)
+            answered = (answer.block, answer.updated)
+            return self._write_review(
+                project_id, stored, current, answered, ops[0].action == REJECT, stamp, annotation_type
             )
-            changed = replace(
-                current,
-                rev=current.rev + 1,
-                objects=block.objects,
-                suggestions=block.suggestions,
-                rejected_suggestions=block.rejected_suggestions,
-                updated=answer.updated,
-                reference=seen,
-                complete=block.complete,
-                absent=block.absent,
-            )
-            self._store(project_id, stored.with_record(changed), annotation_type)
-            return changed
 
     def _undo_mask(self, project_id: str, image_id: str, rev: int, annotation_type: str) -> LabelRecord:
         """Take back the last answer to a suggested mask or region (``Labels.undo_review`` for segmentation).
@@ -120,23 +85,7 @@ class ShapeAnswers(ShapeLabels):
         Returns:
             The label as written, with the next revision.
         """
-        with self.projects.lock(project_id):
-            require_type(self.projects.get(project_id), annotation_type)
-            self._ensure_image(project_id, image_id)
-            stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            block, updated = undo_masks(box_block(current), current.updated, utc_now())
-            changed = replace(
-                current,
-                rev=current.rev + 1,
-                objects=block.objects,
-                suggestions=block.suggestions,
-                rejected_suggestions=block.rejected_suggestions,
-                updated=updated,
-                complete=block.complete,
-                absent=block.absent,
-            )
-            self._store(project_id, stored.with_record(changed), annotation_type)
-            return changed
+        return self._undo_review(project_id, image_id, rev, annotation_type, undo_masks)
 
     def suggest_masks_many(
         self,
@@ -185,11 +134,8 @@ class ShapeAnswers(ShapeLabels):
             if image_id not in known:
                 continue
             with self.projects.lock(project_id):
-                project = self.projects.get(project_id)
-                for guess in guesses:
-                    find(project, guess.class_id, annotation_type)
-                stored = self._read(project_id, image_id)
-                current = stored.record(annotation_type)
+                classes = (guess.class_id for guess in guesses)
+                stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
                 if current.state == LABELED:
                     continue
                 shown = without_rejected_masks(guesses, current.rejected_suggestions, kind, folder, image_id)
@@ -198,9 +144,7 @@ class ShapeAnswers(ShapeLabels):
                     continue
                 for name, data in files.items():
                     write_mask(folder, image_id, name, data)
-                self._store(
-                    project_id, stored.with_record(replace(current, suggestions=suggestions)), annotation_type
-                )
+                self._put_suggestions(project_id, stored, current, suggestions, annotation_type)
                 written += 1
         return written
 
@@ -250,15 +194,9 @@ class ShapeAnswers(ShapeLabels):
             if image_id not in known:
                 continue
             with self.projects.lock(project_id):
-                project = self.projects.get(project_id)
-                for guess in guesses:
-                    find(project, guess.class_id, annotation_type)
-                stored = self._read(project_id, image_id)
-                current = stored.record(annotation_type)
-                others = [item for item in current.suggestions if not item.get(CHECK)]
-                if current.objects or not (current.complete or current.absent) or others:
-                    continue
-                if checked_by(current.rejected_suggestions, model):
+                classes = (guess.class_id for guess in guesses)
+                stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
+                if not waits_for_check(current, model):
                     continue
                 found = contradicting_masks(guesses, current.complete, current.absent)
                 shown = without_rejected_masks(found, current.rejected_suggestions, kind, folder, image_id)
@@ -268,9 +206,7 @@ class ShapeAnswers(ShapeLabels):
                     continue
                 for name, data in files.items():
                     write_mask(folder, image_id, name, data)
-                self._store(
-                    project_id, stored.with_record(replace(current, suggestions=checks)), annotation_type
-                )
+                self._put_suggestions(project_id, stored, current, checks, annotation_type)
         return flagged
 
     def pending_mask_suggestions(

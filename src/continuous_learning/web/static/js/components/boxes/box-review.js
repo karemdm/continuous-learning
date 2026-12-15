@@ -26,6 +26,7 @@
 
 import { REVIEW_API } from "./box-review-api.js";
 import { wireSurface } from "./box-review-drag.js";
+import { BOX_SHAPE } from "./box-review-answers.js";
 import { createReviewState } from "./box-review-state.js";
 
 /** Do nothing (the default of the callbacks the screen does not give). */
@@ -64,6 +65,7 @@ function bind(s, table) {
  */
 export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick = noop, onHover = noop }) {
   const s = createReviewState({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick, onHover });
+  s.shape = BOX_SHAPE;
   host.append(s.surface);
   wireSurface(s);
   return bind(s, REVIEW_API);
