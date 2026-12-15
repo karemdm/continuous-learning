@@ -1,0 +1,1 @@
+- The help of the Pascal VOC export says that `difficult` and `truncated` are 1 for a flagged box, as the files hold.

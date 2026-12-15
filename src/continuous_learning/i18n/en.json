@@ -4074,7 +4074,7 @@
   "ui.export.card.format.labelme": "LabelMe",
   "ui.export.title.voc": "Export as Pascal VOC",
   "ui.export.title.labelme": "Export as LabelMe",
-  "ui.export.format.voc_help": "images/<file> and annotations/<file>.xml, one per image, with each box as an <object> with its <bndbox> in pixels. difficult and truncated are written as 0.",
+  "ui.export.format.voc_help": "images/<file> and annotations/<file>.xml, one per image, with each box as an <object> with its <bndbox> in pixels. difficult and truncated are 1 for a box with that flag, 0 otherwise.",
   "ui.export.format.labelme_help": "images/<file> and annotations/<file>.json, one per image, with each box as a rectangle in pixels. The picture is not copied into the .json.",
   "ui.export.format.labelme_help_shapes": "images/<file> and annotations/<file>.json, one per image, with each polygon in pixels. A mask is written as the polygons of its parts and a hole as a seam. The picture is not copied into the .json.",
   "ui.export.format.voc_line": "Writes images/, annotations/ (one .xml per image) and manifest.json.",
