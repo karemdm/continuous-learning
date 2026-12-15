@@ -26,12 +26,15 @@ import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 /**
  * Say how the suggestions of a version split by level (`levelCounts`, as Runs and Evaluate count them).
  * @param {Object} suggested - the `suggested` of a card (`likely`, `uncertain`, and `boxes` or `n` for the total).
- * @returns {string} for example "4 Likely, 10 Uncertain" or, when some are left, "0 Likely, 46 Uncertain, 4 Don't know".
+ * @returns {string} for example "Likely: 4 · Uncertain: 10" for boxes, or with Don't know when some are left and always
+ *   for a type of the whole image ("Likely: 21 · Uncertain: 9 · Don't know: 0").
  */
 export function suggestedLevels(suggested) {
   const counts = levelCounts(suggested);
   const values = { likely: formatNumber(counts.likely), uncertain: formatNumber(counts.uncertain), rest: formatNumber(counts.dontKnow) };
-  return t(counts.dontKnow > 0 ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
+  // a type of the whole image always names Don't know, as the review chips of Label do, so the counts add up (#1540)
+  const wholeImage = suggested.boxes === undefined && suggested.masks === undefined;
+  return t(counts.dontKnow > 0 || wholeImage ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
 }
 
 /**

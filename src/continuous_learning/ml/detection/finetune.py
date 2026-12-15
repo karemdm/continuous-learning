@@ -57,6 +57,7 @@ from continuous_learning.ml.catalog.families import (
 from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
 from continuous_learning.ml.core.resume import drop_run
+from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, load_groups_by_image, start_log
@@ -259,7 +260,9 @@ def write_version(run: ClassifyRun) -> JsonObject:
     run.target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(run.out / WEIGHTS_FILE), str(run.target))
     write_answers(run.project_dir, run.number, run.answers)
-    run.levels = shown_level_counts(run.answers, rejected_by_image(run.entries))
+    # the suggestions Label shows: without the images kept to measure, as a card learned from examples (#1540)
+    shown = {key: guess for key, guess in run.answers.items() if not held_back(run.entries.get(key))}
+    run.levels = shown_level_counts(shown, rejected_by_image(run.entries))
     card = train_card(
         annotation_type=run.annotation_type,
         choice=run.choice,
@@ -275,7 +278,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         threshold=run.threshold,
         calibration=run.calibration,
         likely_level=run.likely_level,
-        answers=run.answers,
+        answers=shown,
         levels=run.levels,
         measured=run.measured,
         target=run.target,

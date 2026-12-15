@@ -16,6 +16,7 @@ from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.ml.core import train_run
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import finetune as ft
+from continuous_learning.ml.embeddings.heads import LEVELS
 from continuous_learning.ml.measure.likely_choice import write_choice
 from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current
@@ -170,3 +171,12 @@ def test_a_batch_halved_to_fit_is_kept_on_the_card_and_the_run_gives_the_batch_u
     row = run_summary(list_runs(project)[0], {card["number"]: card})
     assert row["params"]["batch_size"] == 8 and row["params_used"] == {"batch_size": 2}
     assert row["warned"] == card["warned"]
+
+
+def test_the_card_counts_only_the_suggestions_label_shows(train_kit):
+    # issue #1540: the card counted the images kept to measure too, whose suggestions Label hides
+    train_kit.populate(per_class=12, teach=6, references=3)
+    assert train_kit.scheduler.wait(train(train_kit).id, WAIT).state == "done"
+    suggested = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]["suggested"]
+    assert suggested["n"] == len(train_kit.class_ids) * 3
+    assert sum(suggested[level] for level in LEVELS) == suggested["n"]

@@ -2647,6 +2647,7 @@
   "ui.review.pick_class_short": "Pick class",
   "ui.review.reject": "Reject",
   "ui.review.reject_key": "Reject (X)",
+  "ui.review.dont_know_keys": "Don't know offers no class to accept or reject. Press 1 to 9 or type the name of a class.",
   "ui.review.accepted": "Accepted: {name}.",
   "ui.review.corrected": "Corrected to {name}.",
   "ui.review.rejected": "Rejected the suggestion.",
