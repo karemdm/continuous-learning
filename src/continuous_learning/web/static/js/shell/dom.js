@@ -72,3 +72,11 @@ export function toImage(surface, event) {
   const rect = surface.getBoundingClientRect();
   return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height, rect };
 }
+
+/**
+ * Tell whether the person asked the system for less motion.
+ * @returns {boolean} true when animations and smooth scrolling should be skipped.
+ */
+export function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

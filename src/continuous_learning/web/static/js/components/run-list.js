@@ -12,7 +12,7 @@
 
 import { headName } from "./learn-panel.js";
 import { api, codeText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
+import { el, reducedMotion } from "../shell/dom.js";
 import { bestEpoch, localized } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -551,7 +551,7 @@ function showCard(s, job) {
   }
   title.focus({ preventScroll: true });
   if (title.getBoundingClientRect().top > window.innerHeight / 2) {
-    title.scrollIntoView({ block: "start", behavior: "smooth" });
+    title.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
   }
 }
 

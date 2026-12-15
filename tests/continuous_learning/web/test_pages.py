@@ -4626,7 +4626,7 @@ def test_the_name_of_a_run_opens_its_card():
     assert "text: runName(run), onclick: () => showCard(s, run.job) });" in runs
     show = runs.split("function showCard(s, job) {")[1].split("\n}")[0]
     assert "select(s, job);" in show and "title.focus({ preventScroll: true });" in show
-    assert 'title.scrollIntoView({ block: "start", behavior: "smooth" });' in show
+    assert 'title.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });' in show
 
 
 def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
