@@ -29,6 +29,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--format", default=None, help="boxes or shapes format: coco, yolo, cvat, voc, labelme..."
     )
     export.add_argument("--type", default=None, help="annotation type (default: the first of the project)")
+    export.add_argument(
+        "--reference",
+        action="store_true",
+        help="also export the boxes kept to measure (a boxes or shapes format only)",
+    )
     export.add_argument("--no-wait", action="store_true", help="queue the job and print it, do not follow it")
 
 
@@ -46,6 +51,7 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
         "folder": str(args.folder.resolve()),
         "scope": args.scope,
         "layout": args.layout,
+        "reference": args.reference,
     }
     for name in ("format", "type"):
         if getattr(args, name) is not None:
