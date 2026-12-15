@@ -92,7 +92,6 @@
   "web/static/js/components/shapes/brush-config.js",
   "web/static/js/components/shapes/brush-dom.js",
   "web/static/js/components/shapes/brush-pointer.js",
-  "web/static/js/components/shapes/brush-ring.js",
   "web/static/js/components/shapes/brush-state.js",
   "web/static/js/components/shapes/mask-brush.js",
   "web/static/js/components/shapes/mask-fix.js",
