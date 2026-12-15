@@ -13,7 +13,7 @@ import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
-import { anomalyLevelNotes, measureStatus, rangeText, similarText } from "../shell/measure.js";
+import { anomalyLevelNotes, levelCounts, measureStatus, rangeText, similarText } from "../shell/measure.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { createMenu } from "./menu.js";
@@ -24,17 +24,14 @@ import { drawCurves } from "./run-chart.js";
 import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 
 /**
- * Say how the suggestions of a version split by level, with the ones that are neither Likely nor Uncertain
- * counted as Don't know so the parts add up to the total.
+ * Say how the suggestions of a version split by level (`levelCounts`, as Runs and Evaluate count them).
  * @param {Object} suggested - the `suggested` of a card (`likely`, `uncertain`, and `boxes` or `n` for the total).
  * @returns {string} for example "4 Likely, 10 Uncertain" or, when some are left, "0 Likely, 46 Uncertain, 4 Don't know".
  */
 export function suggestedLevels(suggested) {
-  const likely = suggested.likely ?? 0;
-  const uncertain = suggested.uncertain ?? 0;
-  const rest = (suggested.boxes ?? suggested.masks ?? suggested.n ?? 0) - likely - uncertain;
-  const values = { likely: formatNumber(likely), uncertain: formatNumber(uncertain), rest: formatNumber(rest) };
-  return t(rest > 0 ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
+  const counts = levelCounts(suggested);
+  const values = { likely: formatNumber(counts.likely), uncertain: formatNumber(counts.uncertain), rest: formatNumber(counts.dontKnow) };
+  return t(counts.dontKnow > 0 ? "ui.models.card.suggested_rest" : "ui.models.card.suggested", values);
 }
 
 /**

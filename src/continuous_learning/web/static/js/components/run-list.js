@@ -17,7 +17,7 @@ import { bestEpoch, localized } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { isBoxMeasure, measureStatus } from "../shell/measure.js";
+import { isBoxMeasure, measureStatus, suggestionsLine } from "../shell/measure.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./train-panel.js";
@@ -382,7 +382,7 @@ function drawCard(s, run) {
   const primary = primaryOf(run.measure, family?.produces ?? []);
   const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureCell(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
   const suggested = run.suggested;
-  const levels = suggested ? el("p", { class: "muted", text: t("ui.models.runs.levels", { a: formatNumber(suggested.likely ?? 0), b: formatNumber(suggested.uncertain ?? 0), c: formatNumber(suggested.dont_know ?? 0) }) }) : null;
+  const levels = suggested ? el("p", { class: "muted", text: suggestionsLine(suggested) }) : null;
   const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.train.examples") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
   const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), s.view) : null;
