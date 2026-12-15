@@ -177,3 +177,16 @@ def test_the_steps_are_second_level_headings_right_under_the_page_title():
     picker = read_static("js", "components", "model-picker.js")
     assert 'el("h2", { class: "picker-heading"' in picker
     assert 'el("h3", { class: "picker-heading"' not in picker
+
+
+@needs_node
+def test_a_way_filter_keeps_the_chosen_family_only_while_it_shows_it_else_picks_one_it_shows():
+    shown = "[{id: 'fine-a'}, {id: 'fine-b'}]"
+    expression = (
+        f"[familyAfterWay({shown}, 'fine-b', null), familyAfterWay({shown}, 'memory-a', {{id: 'fine-b'}}),"
+        f" familyAfterWay({shown}, 'memory-a', null), familyAfterWay([], 'memory-a', null)]"
+    )
+    kept, recommended, first, none = node_json(
+        ("components", "model-picker.js"), "familyAfterWay", expression
+    )
+    assert (kept, recommended, first, none) == ("fine-b", "fine-b", "fine-a", None)

@@ -383,13 +383,34 @@ function chooseGroup(s, id) {
 }
 
 /**
- * Show the networks of one way of learning.
+ * Give the family chosen after a way filter: the chosen one while the filter still shows it, else the recommended
+ * one of those shown, else the first shown, so the page never runs a family the list no longer shows.
+ * @param {Array<Object>} shown - the networks the filter shows.
+ * @param {string|null} current - the family chosen before.
+ * @param {Object|null} recommended - the network recommended among those shown.
+ * @returns {string|null} the family to choose.
+ */
+export function familyAfterWay(shown, current, recommended) {
+  if (current && shown.some((item) => item.id === current)) {
+    return current;
+  }
+  return (recommended ?? shown[0])?.id ?? null;
+}
+
+/**
+ * Show the networks of one way of learning; when the chosen family is not among them, choose one that is.
  * @param {Object} s - the state of the picker.
  * @param {string} item - the way ("all", "memory" or "finetune").
  */
 function chooseWay(s, item) {
   s.way = item;
-  drawFamilies(s);
+  const shown = networksOfWay(s.list.filter((network) => groupOf(network) === s.group), item);
+  const id = familyAfterWay(shown, s.family?.id ?? null, recommendedOf(s, shown));
+  if (id === (s.family?.id ?? null)) {
+    drawFamilies(s);
+    return;
+  }
+  choose(s, id, true);
 }
 
 /**
