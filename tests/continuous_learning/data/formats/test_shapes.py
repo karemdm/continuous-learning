@@ -541,3 +541,10 @@ def test_a_polygon_with_flags_writes_them_to_coco_and_cvat_and_one_without_write
     )
     assert [item.get("occluded") for item in polygons] == ["1", "0"]
     assert [(a.get("name"), a.text) for a in polygons[0].findall("attribute")] == [("truncated", "true")]
+
+
+def test_coco_area_of_a_self_crossing_polygon_is_the_filled_pixels():
+    bow_tie = [(0.1, 0.1), (0.9, 0.9), (0.9, 0.1), (0.1, 0.9)]
+    image = ShapeImage("a.jpg", WIDTH, HEIGHT, [ShapeItem(0, POLYGON, bow_tie)])
+    area = json.loads(coco_text([image], CLASSES, "x"))["annotations"][0]["area"]
+    assert area == pytest.approx(0.5 * 48 * 32, rel=0.15)
