@@ -558,3 +558,13 @@ def test_the_excluded_images_are_part_of_the_support_fingerprint_and_none_change
     assert with_exclusion != plain
     assert support_fingerprint("x", {"a": "c1"}, ["z", "z"]) == with_exclusion
     assert support_fingerprint("x", {"a": "c1"}, ["y", "z"]) != with_exclusion
+
+
+def test_the_head_leaves_out_the_near_duplicate_group_of_each_example(stack, monkeypatch):
+    ids, _ = stack.populate(per_class=8, teach=4, references=4)
+    save_groups(stack.images.projects.path_of(stack.pid), "fp", 0.95, {ids[0]: "g1", ids[1]: "g1"})
+    seen = []
+    monkeypatch.setattr(learn_module, "fit", lambda *args: seen.append(args) or fit(*args))
+    assert stack.learn().state == "done"
+    (_, _, _, groups) = seen[0]
+    assert groups.count("g1") == 2 and len(set(groups)) == len(groups) - 1
