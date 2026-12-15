@@ -20,7 +20,7 @@ import { offerPairedMasks } from "./data-masks.js";
 import { paint, setBusy } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { showTab } from "./data-scope.js";
-import { DISMISSED_KEY, LANDED_KEY } from "./data-state.js";
+import { DISMISSED_KEY, landedKey } from "./data-state.js";
 
 /**
  * Remember, when the person leaves the page, which import report was on screen: it is not there again at the next
@@ -111,7 +111,7 @@ async function finishImport(s, report, skipped) {
     showTab(s, "images");  // the new images are in the grid, not in Tasks or Curation
   }
   if (report.jobId) {
-    writeSetting(LANDED_KEY, report.jobId);  // this import already opened the images: a later visit keeps its tab
+    writeSetting(landedKey(s.project.id), report.jobId);  // this import already opened the images: a later visit keeps its tab
   }
   if (report.labels?.classes_created?.length > 0 || report.source === "masks") {  // the masks step creates its classes first
     await refreshClasses(s);

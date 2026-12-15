@@ -51,7 +51,6 @@
   "web/static/js/components/data/data-masks.js",
   "web/static/js/components/data/data-review.js",
   "web/static/js/components/data/data-scope.js",
-  "web/static/js/components/data/data-state.js",
   "web/static/js/components/data/data-trash.js",
   "web/static/js/components/evaluate-options.js",
   "web/static/js/components/export-card.js",

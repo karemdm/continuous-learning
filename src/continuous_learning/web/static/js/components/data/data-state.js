@@ -17,6 +17,26 @@ import { WHOLE, scopeQuery } from "../scope-bar.js";
 export const SIZE_KEY = "thumb_size";
 export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 export const TAB_KEY = "data_tab";
+
+/**
+ * Give the key the tab of Data (Tasks, Images or Curation) is remembered under: one per project, so a project never
+ * opened in Data starts on Images.
+ * @param {string} projectId - the project.
+ * @returns {string} the key of the setting.
+ */
+export function tabKey(projectId) {
+  return `${TAB_KEY}_${projectId}`;
+}
+
+/**
+ * Give the key of the last import whose images the page opened on, one per project: with one key for every project,
+ * going back and forth between two projects would open each on Images again.
+ * @param {string} projectId - the project.
+ * @returns {string} the key of the setting.
+ */
+export function landedKey(projectId) {
+  return `${LANDED_KEY}_${projectId}`;
+}
 export const DISMISSED_KEY = "dismissed_import";
 export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
 export const DISMISSED_EXPORT_KEY = "dismissed_export";
@@ -85,7 +105,7 @@ export function createState({ root, project, signal }) {
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
     issueCount: undefined,  // how many images have a geometry issue, as last read
     nameText: "",  // what the file name search applies ("" is no search)
-    tab: ["tasks", "curation"].includes(readSetting(TAB_KEY, "images")) ? readSetting(TAB_KEY, "images") : "images",
+    tab: ["tasks", "curation"].includes(readSetting(tabKey(project.id), "images")) ? readSetting(tabKey(project.id), "images") : "images",
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
     tasks: [],
