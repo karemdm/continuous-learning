@@ -351,11 +351,49 @@ def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str
     return RawShape(name, RINGS, (ring,), (float(position),))
 
 
-def scan_yolo_shapes(root: Path) -> ShapeScan:
+def seg_label_paths(image: Path, root: Path, images_root: Path) -> list[Path]:
+    """Give where the YOLO-seg label file of an image may be.
+
+    Args:
+        image: the image file under ``images_root``.
+        root: the folder of the labels the person chose.
+        images_root: the folder of the images (``root`` when they are together).
+
+    Returns:
+        The places of ``label_path``, then, when the images are in another folder, the ``.txt`` at the same
+        place under ``root`` and the one of the same name right in ``root``.
+    """
+    found = label_path(image, images_root)
+    if images_root != root:
+        found += [root / image.relative_to(images_root).with_suffix(".txt"), root / f"{image.stem}.txt"]
+    return found
+
+
+def count_label_files(root: Path, names_file: str | None) -> int:
+    """Count the ``.txt`` label files of a folder (the file of the class names left out).
+
+    Args:
+        root: the folder.
+        names_file: the file of the class names, if any.
+
+    Returns:
+        How many label files it holds, in its subfolders too.
+    """
+    names = names_file and Path(names_file).name
+    count = 0
+    for _, subfolders, files in os.walk(root):
+        subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+        count += sum(1 for name in files if name.lower().endswith(".txt") and name != names)
+    return count
+
+
+def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan:
     """Read a YOLO-seg folder: the images that have a label file, with their polygons.
 
     Args:
-        root: the folder (it holds the images and labels, or ``images`` and ``labels``).
+        root: the folder (it holds the images and labels, or ``images`` and ``labels``), or the folder of the
+            labels when ``images_folder`` is given.
+        images_folder: the folder of the images when they are not under ``root``.
 
     Returns:
         The scan, with the class names found and the file they came from.
@@ -363,18 +401,19 @@ def scan_yolo_shapes(root: Path) -> ShapeScan:
     Raises:
         BoxFileNotReadable: if a label file is too large or is not text.
     """
+    images_root = images_folder or root
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageShapes] = []
-    unlisted = labels_seen = 0
-    for folder, subfolders, files in os.walk(root):
+    unlisted = 0
+    labels_seen = count_label_files(root, names_file)
+    for folder, subfolders, files in os.walk(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
             image = Path(folder) / file_name
-            if image.suffix.lower() == ".txt" and image.name != (names_file and Path(names_file).name):
-                labels_seen += 1
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
-            label = next((item for item in label_path(image, root) if item.is_file()), None)
+            found = seg_label_paths(image, root, images_root)
+            label = next((item for item in found if item.is_file()), None)
             size = image_size(image) if label is not None else None
             if label is None or size is None:
                 unlisted += 1

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
@@ -289,3 +289,13 @@ def test_the_preview_counts_only_the_regions_the_import_keeps(tmp_path):
     assert (preview.shapes, preview.polygons, preview.masks) == (1, 1, 0)
     assert (preview.with_shapes, preview.complete) == (1, 0)
     assert preview.refused == {SHAPE_EMPTY: 3, SHAPE_INVALID: 1, SHAPE_CROWD: 1}
+
+
+def test_a_yolo_seg_folder_with_no_labelled_image_is_refused_not_imported_empty(tmp_path, make_image):
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    (labels / "a.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    with pytest.raises(ShapesNotFound):
+        scan_shapes(labels, "yolo")
+    make_image(tmp_path / "images" / "a.jpg", seed=1, size=(40, 30))
+    assert len(scan_shapes(labels, "yolo", tmp_path / "images").images) == 1
