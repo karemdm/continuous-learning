@@ -45,8 +45,8 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
     listing = response.json()
     assert [p["id"] for p in listing["projects"]] == [good["id"]]
     assert listing["damaged"] == [
-        {"id": bad["id"], "code": "damaged_file"},
-        {"id": "p0099", "code": "damaged_file"},
+        {"id": bad["id"], "code": "damaged_file", "file": "project.json"},
+        {"id": "p0099", "code": "damaged_file", "file": "project.json"},
     ]
     assert client.post("/api/projects", json={"name": "Still works"}).status_code == 201
 
@@ -85,12 +85,34 @@ def test_get_unknown_project_is_404(client):
     assert response.json()["params"] == {"project": "p0042"}
 
 
-def test_get_damaged_project_is_a_500_with_a_code_and_no_path_traceback(client, settings):
+def test_get_damaged_project_is_a_409_that_names_the_file_and_no_path(client, settings):
     created = create(client)
     (settings.workspace / "projects" / created["id"] / "project.json").write_text("{oops", encoding="utf-8")
     response = client.get(f"/api/projects/{created['id']}")
-    assert response.status_code == 500
+    assert response.status_code == 409
     assert response.json()["code"] == "damaged_file"
+    assert response.json()["params"] == {"file": "project.json"}
+    assert str(settings.workspace) not in response.text
+
+
+@pytest.mark.parametrize("name", ["project.json", "tasks.json", "images.json"])
+def test_a_damaged_project_file_is_listed_with_its_name_and_goes_to_the_trash(client, settings, name):
+    created = create(client)
+    folder = settings.workspace / "projects" / created["id"]
+    (folder / name).write_text("{trunc", encoding="utf-8")
+    listing = client.get("/api/projects").json()
+    assert listing["projects"] == []
+    assert listing["damaged"] == [{"id": created["id"], "code": "damaged_file", "file": name}]
+    assert client.delete(f"/api/projects/{created['id']}").status_code == 204
+    assert not folder.exists() and client.get("/api/projects").json()["damaged"] == []
+
+
+def test_a_damaged_tasks_file_answers_409_on_the_pages_of_the_project(client, settings):
+    created = create(client)
+    (settings.workspace / "projects" / created["id"] / "tasks.json").write_text("{trunc", encoding="utf-8")
+    response = client.get(f"/api/projects/{created['id']}/tasks")
+    assert response.status_code == 409
+    assert response.json()["params"] == {"file": "tasks.json"}
 
 
 def test_patch_project_name_and_description(client):

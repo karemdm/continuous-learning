@@ -84,7 +84,7 @@ def test_every_mapped_code_is_a_registered_code():
         ("invalid_request", 422),
         ("write_failed", 503),
         ("disk_full", 507),
-        ("damaged_file", 500),
+        ("damaged_file", 409),
         ("unsupported_format_version", 500),
         ("unknown", 500),
     ],

@@ -2,14 +2,21 @@
 
 from pathlib import Path
 
-from continuous_learning.core.errors import LANGUAGES, AppError
+from continuous_learning.core.errors import LANGUAGES, AppError, Params
 
 
 class DamagedFile(AppError):
-    """A file is unreadable or is not valid JSON of the expected shape."""
+    """A file is unreadable or is not valid JSON of the expected shape.
+
+    A file kept directly in a project folder (``project.json``, ``tasks.json``...) is named in
+    the public ``file``; other files (a label, named after an image) stay in the log only.
+    """
 
     def __init__(self, path: Path) -> None:
-        super().__init__("damaged_file", {"path": str(path)})
+        params: Params = {"path": str(path)}
+        if path.parent.parent.name == "projects":
+            params["file"] = path.name
+        super().__init__("damaged_file", params)
 
 
 class UnsupportedFormatVersion(AppError):

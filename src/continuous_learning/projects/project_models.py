@@ -168,10 +168,12 @@ class DamagedProject:
         id: the name of the folder.
         code: the error code of the reason: ``damaged_file`` (also for a folder without ``project.json``) or
             ``unsupported_format_version``.
+        file: the name of the file that cannot be read (``project.json``, ``tasks.json`` or ``images.json``).
     """
 
     id: str
     code: str
+    file: str = PROJECT_FILE
 
 
 @dataclass(frozen=True)
