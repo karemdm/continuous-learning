@@ -16,9 +16,9 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import choice as detect_choice
-from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import measure as segment_measure
 from continuous_learning.ml.segmentation import predict as segment_predict

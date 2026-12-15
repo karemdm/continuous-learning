@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from continuous_learning.core.scheduler import ACTIVE_STATES, CANCELLED, FAILED, INTERRUPTED, Job, JobContext
-from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.versions.models import drop_unfinished
 from continuous_learning.projects.projects import Projects
 

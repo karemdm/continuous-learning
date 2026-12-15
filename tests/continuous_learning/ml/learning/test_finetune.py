@@ -1,4 +1,4 @@
-"""Tests of detection.finetune."""
+"""Tests of learning.finetune."""
 
 import threading
 
@@ -15,8 +15,8 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.ml.core import train_run
 from continuous_learning.ml.core.runner import Limits
-from continuous_learning.ml.detection import finetune as ft
 from continuous_learning.ml.embeddings.heads import LEVELS
+from continuous_learning.ml.learning import finetune as ft
 from continuous_learning.ml.measure.likely_choice import write_choice
 from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current

@@ -41,7 +41,6 @@ from continuous_learning.ml.catalog.components import (
     extractor_description,
     extractor_fingerprint,
 )
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import (
     DownloadCancelled,
     ensure_weights,
@@ -56,6 +55,7 @@ from continuous_learning.ml.core.groups import (
     save_groups,
 )
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore

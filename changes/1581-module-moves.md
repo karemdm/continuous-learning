@@ -1,0 +1,1 @@
+- Classification fine-tuning lives with classification learning (`ml/learning/finetune*.py`), the parts every type shares (`finetune_choice`, `finetune_data`) in `ml/core/`, and the run folder of a job in `ml/core/run_folder.py`.

@@ -17,9 +17,9 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
+from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection import derived
-from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.learning.advice import finetune_advice
 from continuous_learning.ml.learning.learn import FAMILY_ID, submit_learn

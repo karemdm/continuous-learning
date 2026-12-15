@@ -72,8 +72,15 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, Family
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent, weights_path
+from continuous_learning.ml.core.finetune_choice import (
+    FINETUNE,
+    WEIGHTS_FILE,
+    Choice,
+    component_spec,
+    worker_spec,
+)
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.choice import (
     DETECTOR_ROLE,
@@ -82,13 +89,6 @@ from continuous_learning.ml.detection.choice import (
     component_specs,
     is_detector,
     require_consent_to_run,
-)
-from continuous_learning.ml.detection.finetune_choice import (
-    FINETUNE,
-    WEIGHTS_FILE,
-    Choice,
-    component_spec,
-    worker_spec,
 )
 from continuous_learning.ml.embeddings.embed import Extractor, build_spec, choose_extractor
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe

@@ -22,7 +22,7 @@ from continuous_learning.ml.core.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
-from continuous_learning.ml.detection.finetune import submit_predict, submit_train
+from continuous_learning.ml.learning.finetune import submit_predict, submit_train
 from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.segmentation import measuring, segment
 from continuous_learning.ml.segmentation import predict as segment_predict

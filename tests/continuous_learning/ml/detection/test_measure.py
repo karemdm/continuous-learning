@@ -17,11 +17,11 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
-from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.versions.models import list_cards, read_support, version_dir, write_card
 from continuous_learning.ml.versions.versions import read_answers

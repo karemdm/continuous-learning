@@ -5,9 +5,9 @@ from collections.abc import Mapping
 from typing import Any, Protocol
 
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.ml.core.finetune_choice import data_fingerprint
 from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.box_levels import LEVEL_RULE
-from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.detection.state import (
     DetectRun,
     found_checks,

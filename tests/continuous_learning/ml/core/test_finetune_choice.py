@@ -1,8 +1,8 @@
-"""Tests of detection.finetune_choice."""
+"""Tests of core.finetune_choice."""
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.detection import finetune as ft
-from continuous_learning.ml.detection.finetune_choice import data_fingerprint
+from continuous_learning.ml.core.finetune_choice import data_fingerprint
+from continuous_learning.ml.learning import finetune as ft
 
 
 def test_helpers_of_the_data():

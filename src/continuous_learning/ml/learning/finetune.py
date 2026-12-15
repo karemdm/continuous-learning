@@ -54,15 +54,8 @@ from continuous_learning.ml.catalog.families import (
     check_ready,
     runnable_kinds,
 )
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
-from continuous_learning.ml.core.resume import drop_run
-from continuous_learning.ml.core.review_counts import held_back
-from continuous_learning.ml.core.runner import Limits, run_worker
-from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, load_groups_by_image, start_log
-from continuous_learning.ml.detection.finetune_card import train_card, train_result
-from continuous_learning.ml.detection.finetune_choice import (
+from continuous_learning.ml.core.finetune_choice import (
     DEFAULT_FAMILY,
     FINETUNE,
     WEIGHTS_FILE,
@@ -72,7 +65,7 @@ from continuous_learning.ml.detection.finetune_choice import (
     trainable_support,
     worker_spec,
 )
-from continuous_learning.ml.detection.finetune_data import (
+from continuous_learning.ml.core.finetune_data import (
     calibrate_margin,
     guesses_from,
     items_of,
@@ -83,12 +76,19 @@ from continuous_learning.ml.detection.finetune_data import (
     train_inputs,
     unlabelled,
 )
+from continuous_learning.ml.core.resume import drop_run
+from continuous_learning.ml.core.review_counts import held_back
+from continuous_learning.ml.core.run_folder import run_dir
+from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.split import split_support
+from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, load_groups_by_image, start_log
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     MIN_CLASSES,
     UNCERTAIN,
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
+from continuous_learning.ml.learning.finetune_card import train_card, train_result
 from continuous_learning.ml.measure.likely_target import finetune_level
 from continuous_learning.ml.versions.models import (
     check_ids,

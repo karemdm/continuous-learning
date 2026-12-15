@@ -24,8 +24,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import finetune_choice
 from continuous_learning.ml.core.runner import Limits
-from continuous_learning.ml.detection import finetune_choice
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import measuring, segment

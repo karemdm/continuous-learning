@@ -4,7 +4,7 @@
 queues the light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an
 image labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
 ``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
-get no answer from it; for a fine-tuned version the prediction job (``ml/detection/finetune.py``) answers
+get no answer from it; for a fine-tuned version the prediction job (``ml/learning/finetune.py``) answers
 for them.
 
 A version of polygons and masks keeps no pixels in its answers (``ml/segmentation/segment.py`` writes the

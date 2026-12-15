@@ -32,7 +32,6 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Component, Components, Variant, check_installed
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import (
     DownloadCancelled,
     ensure_weights,
@@ -40,6 +39,7 @@ from continuous_learning.ml.catalog.weights import (
     require_consent,
 )
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.embeddings.embed import project_inputs
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
