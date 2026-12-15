@@ -73,7 +73,7 @@
       "patience": {
         "type": "integer", "minimum": 0, "maximum": 100, "default": 10,
         "x-label": {"pt": "Paciência", "en": "Patience"},
-        "x-help": {"pt": "Para depois de tantas epochs sem melhorar o mIoU da validação (0: nunca para antes).", "en": "Stops after this many epochs without a better validation mIoU (0: never stops early)."},
+        "x-help": {"pt": "Para depois de tantas epochs sem melhorar o mIoU dos exemplos de conferência (0: nunca para antes).", "en": "Stops after this many epochs without a better mIoU on the checking examples (0: never stops early)."},
         "x-advanced": true
       },
       "region_threshold": {
@@ -84,7 +84,7 @@
       },
       "validation_share": {
         "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
-        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+        "x-label": {"pt": "Parte para exemplos de conferência", "en": "Share for checking examples"}, "x-advanced": true
       },
       "seed": {
         "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,

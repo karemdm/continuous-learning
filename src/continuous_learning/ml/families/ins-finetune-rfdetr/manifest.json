@@ -212,8 +212,8 @@
           "en": "Patience"
         },
         "x-help": {
-          "pt": "Para depois de tantas epochs sem melhorar o mAP50 da validação (0: nunca para antes).",
-          "en": "Stops after this many epochs without a better validation mAP50 (0: never stops early)."
+          "pt": "Para depois de tantas epochs sem melhorar o mAP50 dos exemplos de conferência (0: nunca para antes).",
+          "en": "Stops after this many epochs without a better mAP50 on the checking examples (0: never stops early)."
         },
         "x-advanced": true
       },
@@ -252,8 +252,8 @@
         "maximum": 0.5,
         "default": 0.2,
         "x-label": {
-          "pt": "Parte para validação",
-          "en": "Validation share"
+          "pt": "Parte para exemplos de conferência",
+          "en": "Share for checking examples"
         },
         "x-advanced": true
       },

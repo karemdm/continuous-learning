@@ -82,7 +82,7 @@
       },
       "validation_share": {
         "type": "number", "minimum": 0.1, "maximum": 0.5, "default": 0.2,
-        "x-label": {"pt": "Parte para validação", "en": "Validation share"}, "x-advanced": true
+        "x-label": {"pt": "Parte para exemplos de conferência", "en": "Share for checking examples"}, "x-advanced": true
       },
       "seed": {
         "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0,
