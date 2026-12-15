@@ -6,7 +6,7 @@
 import { clampBox, cycleIndex, nextBoxId, resizeBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
 import { withFlag } from "../object-flags.js";
-import { describe, render, showCorner, sizeText } from "./box-editor-view.js";
+import { describe, detailText, render, showCorner, sizeText } from "./box-editor-view.js";
 
 /**
  * Give the editor the size of the image on screen (in pixels of the original).
@@ -346,6 +346,7 @@ export const EDITOR_API = {
   atEdge,
   describe,
   sizeText,
+  detailText,
   render,
 };
 

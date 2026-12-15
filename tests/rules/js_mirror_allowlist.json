@@ -5,7 +5,6 @@
   "web/static/js/components/boxes/box-answers.js",
   "web/static/js/components/boxes/box-editor-pointer.js",
   "web/static/js/components/boxes/box-editor-state.js",
-  "web/static/js/components/boxes/box-editor-view.js",
   "web/static/js/components/boxes/box-hooks.js",
   "web/static/js/components/boxes/box-nav.js",
   "web/static/js/components/boxes/box-open.js",

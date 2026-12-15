@@ -14,6 +14,7 @@ import { readIssues } from "../geometry-strip.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { keepCopy, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";
+import { framePixels } from "./box-editor-view.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
 import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP } from "./box-state.js";
 
@@ -280,7 +281,21 @@ export function changed(s, boxes, kind) {
   }
   paintShapes(s);
   paintCurrent(s);
-  announce(s, s.say(`ui.boxes.done.${kind}`));
+  announce(s, doneText(s, boxes, kind, image));
+}
+
+/**
+ * Write what a change did; a move or a resize also says where the shape is now and its size.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object[]} boxes - the boxes (or shapes) after the change.
+ * @param {string} kind - what changed (`add`, `move`, `resize`, `delete`, `class`).
+ * @param {{width: number, height: number}} image - the image, with its size in pixels.
+ * @returns {string} for example "Box moved to 258, 202. Size 128 by 96 pixels."
+ */
+export function doneText(s, boxes, kind, image) {
+  const id = s.editor.selected()?.id;
+  const shape = kind === "move" || kind === "resize" ? boxes.find((box) => box.id === id) : null;
+  return shape?.bbox ? s.say(`ui.boxes.done.${kind}_at`, framePixels(image, shape)) : s.say(`ui.boxes.done.${kind}`);
 }
 
 /**
