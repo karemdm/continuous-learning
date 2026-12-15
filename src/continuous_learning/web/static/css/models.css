@@ -306,6 +306,9 @@
 .mini-bar::-webkit-progress-bar { background: var(--surface-3); border-radius: 3px; }
 .mini-bar::-webkit-progress-value { background: var(--brand); border-radius: 3px; }
 .mini-bar::-moz-progress-bar { background: var(--brand); border-radius: 3px; }
+.mini-bar.is-below { accent-color: var(--warn); }
+.mini-bar.is-below::-webkit-progress-value { background: var(--warn); }
+.mini-bar.is-below::-moz-progress-bar { background: var(--warn); }
 .eval-matrix { display: grid; gap: var(--space-2); justify-items: start; }
 .eval-matrix .table-frame { max-inline-size: 100%; }
 .matrix { inline-size: auto; }
