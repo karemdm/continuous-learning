@@ -3,7 +3,9 @@
 No model runs: the groups come from what the version kept when it was measured.
 
 - **classification**: the answers it kept (``answers.json``) on the images kept to measure;
-- **boxes**: the boxes it answered for those images, matched again to the reference boxes at IoU 0.5;
+- **boxes**: the boxes its measure scored on those images (``measured_boxes.py``, before the score
+  threshold, in the order Measure measured them), matched again to the reference boxes at IoU 0.5, so a
+  group of every measured image gives the mAP50 of Measure;
 - **separate objects (masks)**: the matches it kept (``measure_matches.json``); for the sizes the reference
   masks are read (an object's area) and an unmatched prediction takes the area of its answer;
 - **anomaly**: the image scores it kept (``reference_scores.json``), by ``by_group_anomaly.py``.
@@ -35,6 +37,7 @@ from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
 from continuous_learning.ml.detection.finetune_data import open_entries
+from continuous_learning.ml.detection.measured_boxes import read_measured_boxes
 from continuous_learning.ml.embeddings.unknown_report import folder_name
 from continuous_learning.ml.measure.by_group import (
     LARGE_FROM,
@@ -348,18 +351,22 @@ def object_matches(
         The measured images and the matches of every class with sizes.
 
     Raises:
-        GroupsNotAvailable: ``answers_not_kept`` if the version kept nothing to group, ``output`` for a
+        GroupsNotAvailable: ``measure_not_kept`` for a version of boxes measured before it kept the boxes
+            it scored, ``answers_not_kept`` for masks if the version kept nothing to group, ``output`` for a
             version of regions.
     """
     project_dir = labels.projects.path_of(project_id)
-    answers = read_answers(project_dir, number)
     if annotation_type in BOX_TYPES:
-        if answers is None:
-            raise GroupsNotAvailable(number, "answers_not_kept")
-        references = reference_images(labels, project_id, annotation_type, kept, groups)
-        answered = [i for i in references if i.image_id in answers and (only is None or i.image_id in only)]
-        images = with_answers(answered, answers)
+        scored = read_measured_boxes(project_dir, number)
+        if scored is None:
+            raise GroupsNotAvailable(number, "measure_not_kept")
+        references = {
+            i.image_id: i for i in reference_images(labels, project_id, annotation_type, kept, groups)
+        }
+        wanted = [i for i in kept if i in references and i in scored and (only is None or i in only)]
+        images = with_answers([references[i] for i in wanted], scored)  # in the order Measure measured
         return [image.image_id for image in images], box_sizes(images, match_dataset(images, (IOU,)))
+    answers = read_answers(project_dir, number)
     if version_card(project_dir, annotation_type, number).get("output") != INSTANCES:
         raise GroupsNotAvailable(number, "output")
     matches = read_matches(project_dir, number)

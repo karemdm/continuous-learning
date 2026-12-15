@@ -104,6 +104,7 @@ from continuous_learning.ml.detection.inputs import (
     source_inputs,
 )
 from continuous_learning.ml.detection.measure import measure_reference
+from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
 from continuous_learning.ml.detection.state import (
     DetectRun,
     answers_from,
@@ -360,7 +361,7 @@ def measure_version(run: DetectRun) -> None:
     """Reserve the number of the version, make its answers and measure it on the reference.
 
     Args:
-        run: the state; it gets the number, the answers and the measure.
+        run: the state; it gets the number, the answers, the measure and the boxes it scored.
     """
     choice = run.choice
     run.number = reserve_number(run.project_dir, run.context.job_id)
@@ -369,7 +370,7 @@ def measure_version(run: DetectRun) -> None:
     run.rechecked = answers_from(run.to_recheck, choice, run.threshold, run.number, job)
     run.log.write(step=MEASURING)
     announce(run.context, MEASURE)
-    run.measured = measure_reference(
+    run.measured, run.scored = measure_reference(
         run.labels,
         run.project_id,
         run.annotation_type,
@@ -382,7 +383,7 @@ def measure_version(run: DetectRun) -> None:
 
 
 def write_version(run: DetectRun) -> JsonObject:
-    """Write the artefact, the answers, the order, the card and the suggestions of the version.
+    """Write the artefact, the answers, the boxes its measure scored, the order, the card and the suggestions.
 
     Args:
         run: the state.
@@ -396,6 +397,7 @@ def write_version(run: DetectRun) -> JsonObject:
     shutil.move(str(run.out / WEIGHTS_FOLDER), str(run.target))
     run.files = sorted(path for path in run.target.rglob("*") if path.is_file())
     write_answers(run.project_dir, run.number, run.answers)
+    write_measured_boxes(run.project_dir, run.number, run.scored)
     regions = cache_inputs(run.root, run.choice).get("cache")
     if regions:  # a family by example: the most useful order of Label, from the regions it cached
         order = box_order(Path(str(regions)), run.targets, list(run.by_image), run.entries, run.groups)

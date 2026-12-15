@@ -29,7 +29,7 @@ const GROUPINGS = { tag: "ui.evaluate.groups.by.tag", batch: "ui.evaluate.groups
 const SIZES = { small: "ui.evaluate.groups.size.small", medium: "ui.evaluate.groups.size.medium", large: "ui.evaluate.groups.size.large" };
 
 /** The reasons a measure cannot be split, each with its sentence. */
-const REASONS = { output: "ui.evaluate.groups.unavailable.output", answers_not_kept: "ui.evaluate.groups.unavailable.answers", type: "ui.evaluate.groups.unavailable.type", size: "ui.evaluate.groups.unavailable.size" };
+const REASONS = { output: "ui.evaluate.groups.unavailable.output", answers_not_kept: "ui.evaluate.groups.unavailable.answers", measure_not_kept: "ui.evaluate.groups.unavailable.measure", type: "ui.evaluate.groups.unavailable.type", size: "ui.evaluate.groups.unavailable.size" };
 
 /**
  * Give the groupings a type offers, in the order of the selector.

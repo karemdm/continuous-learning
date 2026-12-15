@@ -15,6 +15,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 from continuous_learning.core.errors_ml import (
     ModelNotPredictable,
@@ -61,6 +62,7 @@ from continuous_learning.ml.detection.inputs import (
     keep_source_cache,
     source_inputs,
 )
+from continuous_learning.ml.detection.measured_boxes import scored_boxes, write_measured_boxes
 from continuous_learning.ml.detection.state import answers_from, predicted
 from continuous_learning.ml.embeddings.heads import UNCERTAIN
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
@@ -87,6 +89,19 @@ from continuous_learning.projects.evaluate_options import read_leave_out_difficu
 from continuous_learning.projects.project_models import require_type
 
 RESUME_MEASURE = "detection.measure"  # how ``submit_measure`` is named in the ``Resume`` of its job
+
+
+class ReferenceMeasure(NamedTuple):
+    """A measure of boxes on the reference and the boxes it scored.
+
+    Attributes:
+        summary: the numbers, for the card (see ``measure_reference``).
+        boxes: image id to the boxes it scored (``measured_boxes.scored_boxes``), which By group and Compare
+            read.
+    """
+
+    summary: JsonObject
+    boxes: dict[str, JsonObject]
 
 
 def reference_truth(
@@ -167,7 +182,7 @@ def measure_reference(
     score_threshold: float,
     examples: Collection[str],
     subset: Subset | None = None,
-) -> JsonObject:
+) -> ReferenceMeasure:
     """Measure the predicted boxes on the reference boxes of the images still in the evaluation.
 
     Args:
@@ -186,7 +201,8 @@ def measure_reference(
 
     Returns:
         The summary of ``measure_boxes`` with ``without_answer``: reference images the worker did not answer,
-        and ``similar_to_example``: reference images left out as nearly the same as an example.
+        and ``similar_to_example``: reference images left out as nearly the same as an example; and the boxes
+        of the measured images it scored.
     """
     kept, left_out = kept_apart(entries, examples, groups)
     leave_out = read_leave_out_difficult(labels.projects.path_of(project_id), annotation_type)
@@ -203,13 +219,14 @@ def measure_reference(
         if image.image_id in boxes
     ]
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
-    summary = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total).summary
-    return {
-        **summary,
+    measured = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total)
+    summary = {
+        **measured.summary,
         "leave_out_difficult": leave_out,
         "without_answer": len(references) - len(evaluated),
         "similar_to_example": left_out,
     }
+    return ReferenceMeasure(summary, scored_boxes(evaluated, measured.images))
 
 
 def reference_boxes(
@@ -314,9 +331,10 @@ def run_measure(
 
     The images in the evaluation (some left it since it was made, some came) are cut to the frozen subset of
     the measure before the version predicts (``choose_reference``), so the worker predicts only the images
-    that are measured; the measure is worked out as in the training and kept next to the card, and the
-    answers of those images are refreshed so that the errors view, which shows the same images, agrees with
-    the numbers. No label, suggestion or threshold changes.
+    that are measured; the measure is worked out as in the training and kept next to the card with the boxes
+    it scored (``measured_boxes.py``, which By group and Compare read), and the answers of those images are
+    refreshed so that the errors view, which shows the same images, agrees with the numbers. No label,
+    suggestion or threshold changes.
 
     Args:
         images: the image store.
@@ -379,8 +397,9 @@ def run_measure(
         nms, choice, float("inf") if likely is None else float(likely), number, context.job_id
     )
     write_answers(project_dir, number, {**(read_answers(project_dir, number) or {}), **fresh})
-    write_measure(project_dir, number, measured, utc_now())
-    return {"cancelled": False, "model": number, "measure": measured}
+    write_measured_boxes(project_dir, number, measured.boxes)
+    write_measure(project_dir, number, measured.summary, utc_now())
+    return {"cancelled": False, "model": number, "measure": measured.summary}
 
 
 def submit_measure(
