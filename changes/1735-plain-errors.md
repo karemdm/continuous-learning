@@ -1,0 +1,1 @@
+- Error messages say what happened and what to do in plain words, with no process, file format or setting names, and call the program "the app" and its folder "the data folder" everywhere.

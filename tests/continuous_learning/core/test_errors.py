@@ -22,13 +22,13 @@ def test_texts_give_a_copy_of_all_the_texts_of_a_language():
 
 
 def test_message_fills_the_placeholders_in_each_language():
-    assert "7" in message("unsupported_format_version", {"found": 7, "supported": 2}, "pt")
+    assert "8124" in message("server_not_listening", {"port": 8124}, "pt")
     assert "danificado" in message("damaged_file", {"path": "a.json"}, "pt")
     assert "a.json" not in message("damaged_file", {"path": "a.json"}, "en")
 
 
 def test_message_keeps_a_missing_placeholder_as_written():
-    assert "{found}" in message("unsupported_format_version", {}, "en")
+    assert "{port}" in message("server_not_listening", {}, "en")
 
 
 def test_message_falls_back_to_english_for_another_language():
@@ -158,3 +158,11 @@ def test_message_reads_one_image_in_the_singular():
     assert "1 image." not in message("type_has_labels", {"type": "x", "count": 2})
     assert "on 1 image." in message("type_has_labels", {"type": "x", "count": 1})
     assert "em 1 imagem." in message("type_has_labels", {"type": "x", "count": 1}, "pt")
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_an_error_on_screen_names_no_internal_detail(lang):
+    # what happened and what to do; the details stay in the log and in the params
+    for code in ("worker_crashed", "worker_timeout", "worker_protocol", "damaged_file", "workspace_in_use"):
+        text = message(code, {"exit_code": 9, "seconds": 30, "reason": "x", "pid": 42, "host": "h"}, lang)
+        assert not any(word in text for word in ("worker", "JSON", "42", "CONTINUOUS_LEARNING_HOME", "protoc"))
