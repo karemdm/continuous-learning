@@ -22,8 +22,8 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_par
     for key in ("teach", "measure", "review", "open_images", "save_region", "create_tag"):
         assert f't("ui.curation.bar.{key}_help")' in bar
     pt, en = texts("pt"), texts("en")
-    assert pt["ui.curation.teach_with"] == "Usar para ensinar"
-    assert en["ui.curation.teach_with"] == "Use to teach"
+    for words in (pt, en):  # one name for the action in Curation and in Data > Images
+        assert words["ui.curation.teach_with"] == words["ui.reference.promote.confirm"]
     assert (pt["ui.curation.bar.role"], pt["ui.curation.bar.more"]) == ("Papel", "Mais")
     assert pt["ui.curation.label_n.other"] == "Rotular {count}"
     assert en["ui.curation.show_images"] == "Open in Images"
