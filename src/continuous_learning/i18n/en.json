@@ -1813,7 +1813,7 @@
   "ui.models.card.suggestions_help": "Made when this version learned, without the images kept to measure. Overview and Label count only those still waiting for an answer.",
   "ui.models.card.validation": "Score on the checking examples (macro-F1)",
   "ui.models.card.validation_note": "{n} images, best at epoch {epoch}. Macro-F1 averages how well each class is found, from 0 to 1.",
-  "ui.models.card.own_examples": "On its own examples",
+  "ui.models.card.own_examples": "Examples answered right by the others",
   "ui.models.measure.n": "n {n}",
   "ui.models.measure.interval": "95% interval {low}–{high}",
   "ui.models.measure.none": "Not measured: there were no images kept to measure.",

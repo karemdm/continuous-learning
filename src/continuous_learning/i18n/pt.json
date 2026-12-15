@@ -1813,7 +1813,7 @@
   "ui.models.card.suggestions_help": "Feitas quando esta versão aprendeu, sem as imagens reservadas para medir. A Visão geral e o Rotular contam só as que ainda esperam uma resposta.",
   "ui.models.card.validation": "Nota nos exemplos de conferência (macro-F1)",
   "ui.models.card.validation_note": "{n} imagens, melhor na epoch {epoch}. O macro-F1 é a média de quão bem cada classe é encontrada, de 0 a 1.",
-  "ui.models.card.own_examples": "Nos próprios exemplos",
+  "ui.models.card.own_examples": "Exemplos acertados pelos outros",
   "ui.models.measure.n": "n {n}",
   "ui.models.measure.interval": "intervalo de 95% {low}–{high}",
   "ui.models.measure.none": "Sem medida: não havia imagens reservadas para medir.",
