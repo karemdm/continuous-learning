@@ -4,7 +4,9 @@ The folder follows the rules of the dataset export (``data/export/dataset_export
 outside the workspace, never overwritten; it is checked before queueing and again before anything is
 written. The job runs on the ``cpu`` lane: the worker writes ``model.onnx`` in the run folder (and runs it
 once with ONNX Runtime when the ML Python has it, comparing with PyTorch; otherwise the check is ``skipped``
-with the reason), then the server copies it and writes ``model.json`` next to it::
+with the reason), then the server copies it and writes ``model.json`` next to it, with the SHA-256 of the file
+and the version of the app. A file whose answers differ from the model (check ``failed``) is never delivered:
+the job fails with ``export_check_failed`` and nothing is written in the folder::
 
     <folder>/model.onnx     input "image" float32 (N, 3, size, size), output "logits" (N, classes)
     <folder>/model.json     classes (id and name, in the order of the outputs), preprocessing, the check
@@ -64,7 +66,12 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.errors_install import ExportNotInstalled
-from continuous_learning.core.errors_ml import AnomalyNotExportable, MlPythonUnavailable, ModelNotExportable
+from continuous_learning.core.errors_ml import (
+    AnomalyNotExportable,
+    ExportCheckFailed,
+    MlPythonUnavailable,
+    ModelNotExportable,
+)
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import check_export_folder
@@ -100,6 +107,7 @@ from continuous_learning.ml.versions.export_description import (
     memory_description,
     model_description,
     region_description,
+    stamped,
 )
 from continuous_learning.ml.versions.models import HEAD_FILE, version_card, version_dir
 from continuous_learning.projects.project_models import ANOMALY, require_type
@@ -142,9 +150,10 @@ def finish_export(
         describe: the result of the worker -> the content of ``model.json``.
 
     Returns:
-        ``{cancelled, model, folder, files, bytes, check, check_reason}``.
+        ``{cancelled, model, folder, files, bytes, sha256, check, check_reason}``.
 
     Raises:
+        ExportCheckFailed: if the exported file does not give the answers of the model.
         ExportFolderNotEmpty: if something was written in the folder meanwhile.
     """
     work = run_dir(root, context.job_id)
@@ -153,19 +162,24 @@ def finish_export(
         shutil.rmtree(work, ignore_errors=True)
         return {"cancelled": True, "model": number}
     check = outcome.result
+    if check.get("check") == "failed":
+        shutil.rmtree(work, ignore_errors=True)
+        raise ExportCheckFailed(number, check.get("max_difference"))
     if folder.exists() and any(folder.iterdir()):
         shutil.rmtree(work, ignore_errors=True)
         raise ExportFolderNotEmpty(typed)
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(work / "out" / "model.onnx", folder / "model.onnx")
-    write_json(folder / "model.json", describe(check))
+    description = stamped(describe(check), folder / "model.onnx")
+    write_json(folder / "model.json", description)
     shutil.rmtree(work, ignore_errors=True)
     return {
         "cancelled": False,
         "model": number,
         "folder": str(folder),
         "files": ["model.onnx", "model.json"],
-        "bytes": (folder / "model.onnx").stat().st_size,
+        "bytes": description["bytes"],
+        "sha256": description["sha256"],
         "check": check.get("check"),
         "check_reason": check.get("check_reason", ""),
     }

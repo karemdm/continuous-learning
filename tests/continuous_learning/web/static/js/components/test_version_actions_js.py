@@ -56,3 +56,12 @@ def test_a_version_is_deleted_from_its_card_and_its_row_menu_after_reading_what_
     assert "actions.remove(card.number)" in read_static("js", "components", "version-card.js")
     listing = read_static("js", "components", "version-list.js")
     assert "createMenu" in listing and "remove: (number) => deleteVersionDialog(ctx, number)" in listing
+
+
+def test_a_model_export_whose_file_was_not_checked_says_so_as_a_warning():
+    code = read_static("js", "components", "version-actions.js")
+    assert '"ui.models.export.not_checked"' in code and 'check === "skipped" ? "warn" : "ok"' in code
+    for lang in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert "ONNX Runtime" in texts["ui.models.export.not_checked"]
+        assert "{model}" in texts["error.export_check_failed"]

@@ -402,7 +402,9 @@ fine-tuned version again, for images added since.
 `model.json` (the classes in the order of the outputs with their names, the preprocessing, the result of the
 check and the card) into a new or empty folder outside the workspace. The export needs the `onnx` package in the
 ML Python (extra `onnx`); when ONNX Runtime is installed too, the file is run once and compared with PyTorch
-(`check`: `passed` or `failed`), otherwise the check is `skipped` with the reason.
+(`check`: `passed` or `failed`), otherwise the check is `skipped` with the reason and the message after the job
+says the file was not checked. A `failed` check delivers nothing: the job fails with `export_check_failed`.
+`model.json` also carries the `sha256` and `bytes` of `model.onnx` and the `app_version` that wrote it.
 
 ## The family `cls-finetune-dinov2` (available)
 
