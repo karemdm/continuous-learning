@@ -239,6 +239,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
+        for damaged in projects.scan().damaged:
+            LOGGER.warning("project %s cannot be read (%s), listed as damaged", damaged.id, damaged.code)
         for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
             LOGGER.info("removed %s, left by a job that does not resume", removed)
         add_remakes(scheduler, images, labels, families, components, probe)

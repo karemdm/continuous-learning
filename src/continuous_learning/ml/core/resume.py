@@ -50,7 +50,8 @@ def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> li
     """Remove at start what the jobs that will not resume left: run folders and unfinished versions.
 
     Call it after the scheduler read ``queue.json`` and before it starts: no job runs yet, so a version folder
-    without a card belongs to a job that stopped (``drop_unfinished``).
+    without a card belongs to a job that stopped (``drop_unfinished``). A project whose ``project.json``
+    cannot be read is skipped, so the app still starts and lists it as damaged.
 
     Args:
         root: the workspace.
@@ -67,7 +68,7 @@ def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> li
             shutil.rmtree(folder, ignore_errors=True)
             removed.append(f"runs/{job.id}")
     waiting = {job.id for job in jobs if job.state in ACTIVE_STATES}
-    for project in projects.list_projects():
+    for project in projects.scan().projects:
         for number in drop_unfinished(projects.path_of(project.id), waiting):
             removed.append(f"{project.id}/models/m{number}")
     return removed
