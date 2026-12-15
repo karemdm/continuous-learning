@@ -40,3 +40,9 @@ def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on
     assert ".picker-key-slot { visibility: hidden; }" in css
     assert "@media (pointer: coarse) { .picker-key { display: none; } }" in css
     assert "min-block-size: 44px" in css[css.index("the key badge: one slot") :]
+
+
+def test_the_list_of_classes_has_a_name_that_follows_the_language():
+    picker = read_static("js", "components", "class-picker.js")
+    render = picker[picker.index('input.setAttribute("placeholder"') :]
+    assert 's.list.setAttribute("aria-label", t("ui.picker.list"))' in render

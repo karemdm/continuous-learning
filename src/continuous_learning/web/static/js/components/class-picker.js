@@ -262,6 +262,7 @@ function render(s, resetActive = true) {
   s.heading.textContent = query === "" ? t("ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: s.shown.length });
   input.setAttribute("placeholder", t("ui.picker.search"));
   input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
+  s.list.setAttribute("aria-label", t("ui.picker.list"));
   if (s.shown.length === 0) {
     renderEmpty(s);
   }

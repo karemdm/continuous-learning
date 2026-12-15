@@ -2041,6 +2041,7 @@
   "ui.picker.create": "Create the class “{name}”",
   "ui.picker.create_hint": "It is added to the project and set on this image. Press Enter twice, or click the button.",
   "ui.picker.create_armed": "Press Enter again to create the class “{name}”",
+  "ui.picker.list": "Classes",
   "ui.project.field.types": "Annotation types",
   "ui.project.field.types_hint": "What you will annotate on the images. Choose at least one; a project can have more than one.",
   "ui.type.switch": "Annotation type",

@@ -1,0 +1,1 @@
+- Label: the list of classes in the class picker has a name for screen readers.
