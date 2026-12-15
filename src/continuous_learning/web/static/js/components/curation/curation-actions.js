@@ -1,6 +1,6 @@
 /**
  * The action bar of Curation: one primary action, two menus and one destructive menu, in this order:
- * `[×] Label N · View images · Role ▾ (Use to teach, Keep to measure) · More ▾ (Send to review, Open in Images,
+ * `[×] Label N · View images · Role ▾ (Use as examples, Keep to measure) · More ▾ (Send to review, Open in Images,
  * Save as region, Create tag) · Exclude N ▾` (Restore N in the Excluded check). Each item has a one-line help; an
  * item that would change nothing is disabled with its reason, and one that changes only some images says how many.
  * The role switches ask first and name the consequence. On a phone the bar keeps `[×] Label N · View · ⋯`, and the

@@ -31,7 +31,7 @@ export function changeNote(changes, count, noneKey) {
 /**
  * Give the notes of the items that depend on what the images hold.
  * @param {{count: number, taught: number, measure: number, suggested?: number}} summary - what the images hold.
- * @returns {{teach: Object|null, measure: Object|null, review: Object|null}} the note of Use to teach, Keep to
+ * @returns {{teach: Object|null, measure: Object|null, review: Object|null}} the note of Use as examples, Keep to
  *   measure and Send to review (see `changeNote`).
  */
 export function selectionNotes(summary) {

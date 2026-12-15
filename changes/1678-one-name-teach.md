@@ -1,0 +1,1 @@
+- Curation names the action that makes images teach "Use as examples", as Data > Images does.
