@@ -4,7 +4,7 @@
  * @module components/data/data-open
  */
 
-import { readSetting } from "../../shell/store.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { takeRequestedTask } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
 import { findExports, followExport } from "../export-card.js";
@@ -12,7 +12,7 @@ import { findImports, reportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
 import { paint } from "./data-paint.js";
 import { readReview, reserveShare } from "./data-review.js";
-import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, gridScope } from "./data-state.js";
+import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, LANDED_KEY, gridScope } from "./data-state.js";
 
 /**
  * Show the last export, or follow the one that runs; only the newest result keeps its details open.
@@ -31,6 +31,23 @@ async function showExports(s) {
 }
 
 /**
+ * Open on the images the first time the page is opened after an import ended (the tab of the last visit, Tasks or
+ * Curation, would hide what was just added). The choice is made once per import; the tab chosen after that stays.
+ * @param {Object} s - the state of the page.
+ * @param {Object} last - the import job that ended last.
+ */
+function landOnImages(s, last) {
+  if (last.id === readSetting(LANDED_KEY, "")) {
+    return;
+  }
+  writeSetting(LANDED_KEY, last.id);
+  if (s.tab !== "images" && s.scope.task === null) {
+    s.tab = "images";
+    paint(s);
+  }
+}
+
+/**
  * Find the import and the export that are running or that ended last, and show them.
  * @param {Object} s - the state of the page.
  * @returns {Promise<boolean>} false when the person left the page meanwhile.
@@ -45,6 +62,7 @@ async function findJobs(s) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
     } else if (last && last.id !== readSetting(DISMISSED_KEY, "")) {
       showReport(s, reportOfLast(last, finished));
+      landOnImages(s, last);
     }
     await showExports(s);
   } catch (error) {
