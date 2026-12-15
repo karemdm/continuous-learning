@@ -26,7 +26,7 @@ def test_a_project_without_settings_uses_the_defaults(stores):
 def test_saved_thresholds_are_read_back_and_the_defaults_remove_the_file(stores):
     projects, pid = stores
     settings = CheckSettings(projects)
-    chosen = Limits(min_area=0.01, duplicate_iou=0.8, edge_margin_px=2.0, island_pixels=30, island_count=3)
+    chosen = Limits(min_area=0.01, duplicate_iou=0.8, island_pixels=30, island_count=3)
     assert settings.save(pid, chosen) == chosen
     assert CheckSettings(projects).limits(pid) == chosen
     settings.save(pid, Limits())

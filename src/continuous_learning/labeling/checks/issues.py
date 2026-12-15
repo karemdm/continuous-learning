@@ -11,15 +11,13 @@ from dataclasses import dataclass, field
 TINY = "tiny"  # a box, polygon or mask under the area threshold
 DUPLICATE = "duplicate"  # two boxes of one class with an IoU above the threshold
 INSIDE = "inside"  # a box fully inside another box of the same class
-CUT = "cut"  # a box that touches the image edge
 SELF_INTERSECTION = "self_intersection"  # a polygon whose outline crosses itself
 ISLANDS = "islands"  # a mask with many tiny separate parts
 
-KINDS: tuple[str, ...] = (TINY, DUPLICATE, INSIDE, CUT, SELF_INTERSECTION, ISLANDS)
+KINDS: tuple[str, ...] = (TINY, DUPLICATE, INSIDE, SELF_INTERSECTION, ISLANDS)
 
 MIN_AREA_SHARE = 0.0005  # 0.05% of the image
 DUPLICATE_IOU = 0.9
-EDGE_MARGIN_PX = 0.0  # a box within this many pixels of an edge counts as touching it
 ISLAND_PIXELS = 16  # a part of a mask with fewer pixels is a tiny island
 ISLAND_COUNT = 5  # a mask with this many tiny islands or more is flagged
 
@@ -33,14 +31,12 @@ class Limits:
     Attributes:
         min_area: the share of the image (0 to 1) under which a box, polygon or mask is tiny.
         duplicate_iou: the IoU above which two boxes of one class are duplicates.
-        edge_margin_px: how many pixels from an edge a box still counts as touching it.
         island_pixels: a part of a mask with fewer pixels than this is a tiny island.
         island_count: how many tiny islands make a mask be flagged.
     """
 
     min_area: float = MIN_AREA_SHARE
     duplicate_iou: float = DUPLICATE_IOU
-    edge_margin_px: float = EDGE_MARGIN_PX
     island_pixels: int = ISLAND_PIXELS
     island_count: int = ISLAND_COUNT
 

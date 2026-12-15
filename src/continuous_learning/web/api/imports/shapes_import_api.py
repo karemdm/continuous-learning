@@ -85,6 +85,7 @@ class ShapePreviewOut(BaseModel):
     sets: list[NameSetOut]
     unreadable: list[str] = Field(default_factory=list)
     unreadable_count: int = 0
+    clipped: int = 0
 
 
 class ShapeTarget(BoxTarget):

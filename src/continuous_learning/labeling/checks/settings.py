@@ -3,8 +3,8 @@
 A project that never changed them has no file and uses the defaults of ``issues.py``. The thresholds only say
 what the checks show: they never change a label. They are stored in ``<project>/geometry_checks.json``::
 
-    {"format_version": 1, "limits": {"min_area": 0.0005, "duplicate_iou": 0.9, "edge_margin_px": 0.0,
-                                     "island_pixels": 16, "island_count": 5}}
+    {"format_version": 1, "limits": {"min_area": 0.0005, "duplicate_iou": 0.9, "island_pixels": 16,
+                                     "island_count": 5}}
 
 The file is written atomically; going back to every default removes it.
 """

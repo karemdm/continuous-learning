@@ -24,13 +24,9 @@ export const KIND_TEXT = {
   tiny: "ui.checks.kind.tiny",
   duplicate: "ui.checks.kind.duplicate",
   inside: "ui.checks.kind.inside",
-  cut: "ui.checks.kind.cut",
   self_intersection: "ui.checks.kind.self_intersection",
   islands: "ui.checks.kind.islands",
 };
-
-/** The word of each side of the image a cut box may touch, as the API names them. */
-const SIDE_TEXT = { left: "ui.checks.side.left", top: "ui.checks.side.top", right: "ui.checks.side.right", bottom: "ui.checks.side.bottom" };
 
 /** The toasts of an ignore replace each other. */
 const IGNORE_GROUP = "geometry-ignore";
@@ -62,10 +58,6 @@ export function issueParams(issue, nameOf) {
   }
   if (issue.kind === "inside") {
     return { ...params, other: nameOf(values.other) };
-  }
-  if (issue.kind === "cut") {
-    const sides = String(values.sides ?? "").split(",").filter((side) => side in SIDE_TEXT);
-    return { ...params, sides: sides.map((side) => t(SIDE_TEXT[side])).join(", ") };
   }
   if (issue.kind === "islands") {
     return { ...params, tiny: formatNumber(values.tiny ?? 0), pixels: formatNumber(values.min_pixels ?? 0) };

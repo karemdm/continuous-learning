@@ -44,7 +44,6 @@ class LimitsOut(BaseModel):
 
     min_area: float
     duplicate_iou: float
-    edge_margin_px: float
     island_pixels: int
     island_count: int
 
@@ -111,7 +110,6 @@ def list_geometry_issues(
     settings: CheckSettingsDep,
     min_area: Annotated[float | None, Query(ge=0, le=1)] = None,
     duplicate_iou: Annotated[float | None, Query(ge=0, le=1)] = None,
-    edge_margin_px: Annotated[float | None, Query(ge=0, le=1000)] = None,
     island_pixels: Annotated[int | None, Query(ge=1, le=PIXELS_MAX)] = None,
     island_count: Annotated[int | None, Query(ge=1, le=100_000)] = None,
     include_ignored: bool = False,
@@ -126,7 +124,6 @@ def list_geometry_issues(
         settings: the thresholds saved in the project Settings (the ones a query leaves out).
         min_area: the share of the image (0 to 1) under which a box, polygon or mask is tiny.
         duplicate_iou: the IoU above which two boxes of one class are duplicates.
-        edge_margin_px: how many pixels from an edge a box still touches it.
         island_pixels: a part of a mask with fewer pixels is a tiny island.
         island_count: how many tiny islands flag a mask.
         include_ignored: True to list the ignored issues too (each carries ``ignored``).
@@ -138,7 +135,6 @@ def list_geometry_issues(
     asked = {
         "min_area": min_area,
         "duplicate_iou": duplicate_iou,
-        "edge_margin_px": edge_margin_px,
         "island_pixels": island_pixels,
         "island_count": island_count,
     }

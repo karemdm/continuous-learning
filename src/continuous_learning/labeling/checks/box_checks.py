@@ -1,4 +1,7 @@
-"""Geometry checks of boxes: tiny, duplicate, inside another, cut by the image edge.
+"""Geometry checks of boxes: tiny, duplicate, inside another.
+
+A box cut by the image edge is a normal case (the editor and the import clip boxes to the image), so it is no
+finding.
 
 Boxes are the stored objects of kind ``box``: ``{"id", "class", "bbox": [x, y, width, height]}`` relative to
 the image (see ``labeling/boxes/boxes.py``). Each check is a pure function of the boxes and the size of the
@@ -11,7 +14,6 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import BOX
 from continuous_learning.labeling.boxes.review import box_iou
 from continuous_learning.labeling.checks.issues import (
-    CUT,
     DUPLICATE,
     EDGE_EPSILON,
     INSIDE,
@@ -136,40 +138,6 @@ def nested_boxes(boxes: Sequence[tuple[str, str, list[float]]], limits: Limits) 
     return found
 
 
-def cut_boxes(
-    boxes: Sequence[tuple[str, str, list[float]]], width: int, height: int, limits: Limits
-) -> list[Issue]:
-    """Find boxes that touch the image edge (a clamped box with a side on the edge was cut by it).
-
-    Args:
-        boxes: ``boxes_of``.
-        width: the width of the image in pixels.
-        height: the height of the image in pixels.
-        limits: the thresholds.
-
-    Returns:
-        One issue per box with ``sides`` (the sides on the edge, comma-separated, from ``left``, ``top``,
-        ``right``, ``bottom``) and ``margin_px``.
-    """
-    found: list[Issue] = []
-    margin_x = max(limits.edge_margin_px / max(width, 1), 0.0) + EDGE_EPSILON
-    margin_y = max(limits.edge_margin_px / max(height, 1), 0.0) + EDGE_EPSILON
-    for box_id, _, (x, y, box_width, box_height) in boxes:
-        sides = [
-            name
-            for name, touching in (
-                ("left", x <= margin_x),
-                ("top", y <= margin_y),
-                ("right", x + box_width >= 1 - margin_x),
-                ("bottom", y + box_height >= 1 - margin_y),
-            )
-            if touching
-        ]
-        if sides:
-            found.append(Issue(box_id, CUT, {"sides": ",".join(sides), "margin_px": limits.edge_margin_px}))
-    return found
-
-
 def box_issues(objects: Sequence[JsonObject], width: int, height: int, limits: Limits) -> list[Issue]:
     """Run every box check on the objects of a label.
 
@@ -180,12 +148,11 @@ def box_issues(objects: Sequence[JsonObject], width: int, height: int, limits: L
         limits: the thresholds.
 
     Returns:
-        The issues: tiny, then duplicate, inside and cut.
+        The issues: tiny, then duplicate and inside.
     """
     boxes = boxes_of(objects)
     return [
         *tiny_boxes(boxes, width, height, limits),
         *duplicate_boxes(boxes, limits),
         *nested_boxes(boxes, limits),
-        *cut_boxes(boxes, width, height, limits),
     ]

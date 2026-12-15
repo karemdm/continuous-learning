@@ -18,7 +18,7 @@ def test_the_issues_shown_leave_out_the_ignored_objects_unless_asked(client, tmp
     client.app.state.scheduler.wait(queued["id"], WAIT)
     ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
     for image_id in ids:
-        boxes = [{"class_id": bolt, "bbox": [0.0, 0.2, 0.3, 0.3]}]
+        boxes = [{"class_id": bolt, "bbox": [0.4, 0.4, 0.02, 0.02]}]
         client.put(
             f"/api/projects/{pid}/types/detection/labels/{image_id}/boxes", json={"rev": 0, "boxes": boxes}
         )
@@ -26,7 +26,7 @@ def test_the_issues_shown_leave_out_the_ignored_objects_unless_asked(client, tmp
     state.geometry_ignores.ignore(pid, "detection", ids[1], "o1")
     where = (pid, "detection")
     shown = shown_issues(state.labels, state.geometry_ignores, where, Limits())
-    assert list(shown) == [ids[0]] and [item.issue.kind for item in shown[ids[0]]] == ["cut"]
+    assert list(shown) == [ids[0]] and [item.issue.kind for item in shown[ids[0]]] == ["tiny"]
     every = shown_issues(state.labels, state.geometry_ignores, where, Limits(), include_ignored=True)
     assert [item.ignored for item in every[ids[1]]] == [True]
     assert list(shown_issues(state.labels, state.geometry_ignores, where, Limits(), only={ids[1]})) == []

@@ -62,18 +62,17 @@ def test_the_boxes_of_an_image_give_their_issues_with_the_numbers(client, pid, i
     )
     put_boxes(client, pid, ids[1], [{"class_id": "c002", "bbox": [0.2, 0.2, 0.3, 0.3]}])
     answer = issues(client, pid)
-    assert answer["image_count"] == 1 and answer["issue_count"] == 3
+    assert answer["image_count"] == 1 and answer["issue_count"] == 2
     assert answer["limits"] == {
         "min_area": 0.0005,
         "duplicate_iou": 0.9,
-        "edge_margin_px": 0.0,
         "island_pixels": 16,
         "island_count": 5,
     }
     [image] = answer["images"]
     assert image["image_id"] == ids[0]
     found = [(item["object_id"], item["kind"], item["ignored"]) for item in image["issues"]]
-    assert found == [("o3", "tiny", False), ("o2", "duplicate", False), ("o3", "cut", False)]
+    assert found == [("o3", "tiny", False), ("o2", "duplicate", False)]  # o3 on the edge is no finding
     assert image["issues"][1]["values"] == {"other": "o1", "iou": 1.0}
 
 
@@ -95,10 +94,10 @@ def test_ignoring_an_object_hides_its_issues_and_it_can_be_taken_back(client, pi
     assert client.post(base + "/ignore", json=body).json() == {"changed": False}
     assert issues(client, pid)["images"] == []
     shown = issues(client, pid, include_ignored="true")
-    assert shown["issue_count"] == 2 and {item["ignored"] for item in shown["images"][0]["issues"]} == {True}
+    assert shown["issue_count"] == 1 and {item["ignored"] for item in shown["images"][0]["issues"]} == {True}
     assert client.post(base + "/unignore", json=body).json() == {"changed": True}
     assert client.post(base + "/unignore", json=body).json() == {"changed": False}
-    assert issues(client, pid)["issue_count"] == 2
+    assert issues(client, pid)["issue_count"] == 1
 
 
 def test_ignoring_never_changes_the_label(client, pid, ids):
@@ -158,7 +157,6 @@ def test_the_thresholds_of_the_settings_are_used_unless_a_query_gives_one(client
     limits = {
         "min_area": 0.05,
         "duplicate_iou": 0.9,
-        "edge_margin_px": 0.0,
         "island_pixels": 16,
         "island_count": 5,
     }

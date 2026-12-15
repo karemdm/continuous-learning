@@ -1,15 +1,12 @@
-import pytest
-
 from continuous_learning.labeling.checks.box_checks import (
     box_issues,
     boxes_of,
     contains,
-    cut_boxes,
     duplicate_boxes,
     nested_boxes,
     tiny_boxes,
 )
-from continuous_learning.labeling.checks.issues import CUT, DUPLICATE, INSIDE, TINY, Limits
+from continuous_learning.labeling.checks.issues import DUPLICATE, INSIDE, TINY, Limits
 
 LIMITS = Limits()
 
@@ -91,34 +88,6 @@ def test_sharing_a_side_counts_as_inside_and_a_near_duplicate_is_left_to_the_dup
     assert not contains([0.1, 0.1, 0.4, 0.4], [0.09, 0.1, 0.4, 0.4])
 
 
-def test_a_box_on_the_image_edge_is_cut_and_the_sides_are_named():
-    boxes = boxes_of(
-        [
-            box("o1", [0.0, 0.2, 0.3, 0.3]),
-            box("o2", [0.7, 0.7, 0.3, 0.3]),
-            box("o3", [0.0, 0.0, 1.0, 1.0]),
-            box("o4", [0.1, 0.1, 0.3, 0.3]),
-        ]
-    )
-    found = {item.object_id: item.values["sides"] for item in cut_boxes(boxes, 100, 100, LIMITS)}
-    assert found == {"o1": "left", "o2": "right,bottom", "o3": "left,top,right,bottom"}
-
-
-def test_the_edge_is_exact_unless_a_margin_is_given():
-    near = boxes_of([box("o1", [0.01, 0.2, 0.3, 0.3])])  # 1 px from the left of 100
-    assert cut_boxes(near, 100, 100, LIMITS) == []
-    assert kinds(cut_boxes(near, 100, 100, Limits(edge_margin_px=1.0))) == [("o1", CUT)]
-    assert cut_boxes(near, 100, 100, Limits(edge_margin_px=0.5)) == []
-    rounded = boxes_of([box("o2", [0.2, 0.2, 0.800001, 0.3])])  # 1e-6 past the edge by rounding
-    assert kinds(cut_boxes(rounded, 100, 100, LIMITS)) == [("o2", CUT)]
-
-
-@pytest.mark.parametrize("size", [(0, 0), (1, 1)])
-def test_a_degenerate_image_size_does_not_divide_by_zero(size):
-    boxes = boxes_of([box("o1", [0.0, 0.0, 0.5, 0.5])])
-    assert cut_boxes(boxes, *size, Limits(edge_margin_px=2.0))
-
-
 def test_every_box_check_runs_on_a_label_and_other_kinds_are_left_alone():
     objects = [
         box("o1", [0.0, 0.0, 0.6, 0.6]),
@@ -130,6 +99,5 @@ def test_every_box_check_runs_on_a_label_and_other_kinds_are_left_alone():
         ("o3", TINY),
         ("o2", INSIDE),
         ("o3", INSIDE),
-        ("o1", CUT),
-    ]
+    ]  # o1 touches the edge of the image: a normal case, no finding
     assert box_issues([], 100, 100, LIMITS) == []
