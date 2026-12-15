@@ -1,0 +1,1 @@
+- Plainer words: each Curation tile says what it finds, the model sizes say what parameters are once, the maturity reads Tested, the Domain group reads For one kind of image, the API address and Python version say they are for developers, and the geometry checks speak of overlapping boxes and mask pieces.

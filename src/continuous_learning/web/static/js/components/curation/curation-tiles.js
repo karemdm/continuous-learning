@@ -8,7 +8,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
-import { checkLabel } from "./curation-text.js";
+import { checkFind, checkLabel } from "./curation-text.js";
 import { CHECKS, ICONS, TONES, countChecks } from "./curation-state.js";
 
 /**
@@ -26,9 +26,9 @@ function tile(s, check, count, onPick) {
   const figure = count === null ? t("ui.curation.not_run") : formatNumber(count);
   return el(
     "button",
-    { type: "button", class: `cur-tile${count === 0 ? " is-empty" : ""}`, "data-tone": TONES[check], "data-check": check, "aria-pressed": String(s.check === check), onclick: () => onPick(check) },
+    { type: "button", class: `cur-tile${count === 0 ? " is-empty" : ""}`, "data-tone": TONES[check], "data-check": check, title: checkFind(check), "aria-pressed": String(s.check === check), onclick: () => onPick(check) },
     el("span", { class: "cur-tile-icon", "aria-hidden": "true" }, icon(ICONS[check])),
-    el("span", { class: "cur-tile-text" }, el("span", { class: `cur-tile-count${count === null ? " is-not-run" : ""}`, text: figure }), el("span", { class: "cur-tile-label", text: checkLabel(check) })),
+    el("span", { class: "cur-tile-text" }, el("span", { class: `cur-tile-count${count === null ? " is-not-run" : ""}`, text: figure }), el("span", { class: "cur-tile-label", text: checkLabel(check) }), el("span", { class: "cur-tile-find", text: checkFind(check) })),
     bar,
   );
 }

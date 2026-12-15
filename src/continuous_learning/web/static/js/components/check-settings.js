@@ -16,7 +16,7 @@ import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 /**
  * The fields, in order: the key of the API, how the field shows the value (`scale`: the area is a percent of the
  * image), its range and step, whether it is a whole number, the types it is read on (`for`: the duplicates and
- * the edge are checks of boxes, the tiny bits of masks) and the keys of its label and of its default.
+ * the edge are checks of boxes, the tiny pieces of masks) and the keys of its label and of its default.
  */
 export const FIELDS = [
   { key: "min_area", scale: 100, min: 0, max: 100, step: "0.01", whole: false, for: [BOX_TYPES, SHAPE_TYPES], label: "ui.checks.settings.min_area", hint: "ui.checks.settings.min_area_default" },
