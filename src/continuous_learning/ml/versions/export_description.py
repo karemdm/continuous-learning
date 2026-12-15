@@ -4,9 +4,14 @@ Every description has ``format_version``, the file, the opset, the input, the ou
 name, in the order of the outputs), the preprocessing, the check of the worker and the card of the version; a
 kind adds what a program needs to read its outputs (the head and the levels of a memory version, the
 postprocessing of a detector or of a version of regions, and the windows of a fine-tuned version of regions
-that reads the image in tiles).
+that reads the image in tiles). ``stamped`` adds what ties the file to the app and the version: the SHA-256
+and the size of ``model.onnx`` and the version of the app (the card carries the version and its data).
 """
 
+import hashlib
+from pathlib import Path
+
+from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.detection.choice import DetectChoice
 from continuous_learning.ml.embeddings.embed import Extractor
@@ -14,6 +19,7 @@ from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.mask_predictions import DEFAULT_REGION_THRESHOLD
 
 FORMAT_VERSION = 1
+HASH_CHUNK = 1 << 20
 STRETCH = (
     "each plane stretched to the original image, bilinear with pixel centres aligned (align_corners false) "
     "and the edges clamped"
@@ -317,4 +323,38 @@ def finetuned_region_description(
             "max_difference": check.get("max_difference"),
         },
         "card": card,
+    }
+
+
+def file_sha256(path: Path) -> str:
+    """Hash a file in chunks.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The SHA-256 of its bytes, in hexadecimal.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(HASH_CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def stamped(description: JsonObject, model_file: Path) -> JsonObject:
+    """Add to a description what ties it to its file and to the app that wrote it.
+
+    Args:
+        description: the content of ``model.json``.
+        model_file: the exported ``model.onnx``.
+
+    Returns:
+        The description with ``sha256`` and ``bytes`` of the file and ``app_version``.
+    """
+    return {
+        **description,
+        "sha256": file_sha256(model_file),
+        "bytes": model_file.stat().st_size,
+        "app_version": __version__,
     }

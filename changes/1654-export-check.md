@@ -1,0 +1,1 @@
+- A model export whose file answers unlike the model fails without writing anything; an export that could not be checked says so, and model.json carries the SHA-256 and size of model.onnx and the app version.

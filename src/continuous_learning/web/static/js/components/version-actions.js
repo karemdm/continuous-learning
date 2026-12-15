@@ -242,12 +242,16 @@ export function openModelExport(ctx, number) {
  * Say where the files of a finished export are.
  * @param {number} number - the version.
  * @param {Object} ended - the finished job.
- * @returns {string} the sentence: the folder, the two files, and whether the written file was checked.
+ * @returns {string} the sentence: the folder, the two files, and whether the written file was checked or not.
  */
 function exportedText(number, ended) {
   const folder = ended.result?.folder ?? ended.params?.folder ?? "";
   const text = t("ui.models.export.done", { model: number, folder });
-  return ended.result?.check === "passed" ? `${text} ${t("ui.models.export.checked")}` : text;
+  const check = ended.result?.check;
+  if (check === "passed") {
+    return `${text} ${t("ui.models.export.checked")}`;
+  }
+  return check === "skipped" ? `${text} ${t("ui.models.export.not_checked")}` : text;
 }
 
 /**
@@ -263,7 +267,7 @@ async function finishExport(ctx, job, number) {
     return null;
   }
   if (ended.state === "done") {
-    showToast(exportedText(number, ended), { kind: "ok" });
+    showToast(exportedText(number, ended), { kind: ended.result?.check === "skipped" ? "warn" : "ok" });
   } else if (ended.state === "failed") {
     showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
   }

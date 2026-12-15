@@ -1,3 +1,4 @@
+import hashlib
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -5,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from continuous_learning import __version__
 from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, ExportFolderNotEmpty
 from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import (
@@ -81,6 +83,9 @@ def test_a_fine_tuned_version_is_exported_with_its_description(train_kit, tmp_pa
     assert [item["name"] for item in described["classes"]] == ["Red", "Green", "Blue"]
     assert described["input"]["shape"] == ["N", 3, 56, 56] and described["card"]["number"] == 1
     assert described["check"]["status"] == "skipped"
+    model_file = tmp_path / "model" / "model.onnx"
+    assert described["sha256"] == hashlib.sha256(model_file.read_bytes()).hexdigest() == done.result["sha256"]
+    assert described["bytes"] == model_file.stat().st_size and described["app_version"] == __version__
     with pytest.raises(ExportFolderNotEmpty):
         export(train_kit, tmp_path / "model", devices)
 
@@ -513,3 +518,22 @@ def test_the_export_of_a_fine_tuned_version_of_regions_describes_the_planes_with
     assert described["preprocessing"]["mean"] == RESNET["mean"] and described["tiles"] is None
     assert "background, is left out" in described["postprocessing"]["planes"]
     assert "head" not in described and "refine_edges" not in described["postprocessing"]
+
+
+def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
+    train_kit, tmp_path, monkeypatch
+):
+    trained(train_kit)
+    passed = me.run_worker
+
+    def mismatch(python, spec, work, context, limits):
+        outcome = passed(python, spec, work, context, limits)
+        return replace(outcome, result={**outcome.result, "check": "failed", "max_difference": 0.5})
+
+    monkeypatch.setattr(me, "run_worker", mismatch)
+    job = export(train_kit, tmp_path / "model", ProbeWith(train_kit.devices, {"onnx": "1"}))
+    done = train_kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "failed" and done.error_code == "export_check_failed"
+    assert done.error_params == {"model": 1, "difference": 0.5}
+    assert not (tmp_path / "model").exists()
+    assert not me.run_dir(train_kit.projects.workspace.root, job.id).exists()

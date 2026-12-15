@@ -304,6 +304,13 @@ class ModelNotExportable(AppError):
         super().__init__("model_not_exportable", {"model": model})
 
 
+class ExportCheckFailed(AppError):
+    """The exported file does not give the answers of the model: nothing is written in the folder."""
+
+    def __init__(self, model: int, difference: float | None) -> None:
+        super().__init__("export_check_failed", {"model": model, "difference": difference})
+
+
 class AnomalyNotExportable(AppError):
     """The anomaly type keeps a bank of Normal patches, not a model with a head: it has no ONNX export."""
 
