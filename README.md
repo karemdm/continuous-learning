@@ -138,7 +138,9 @@ continuous-learning learn --project p0001 --download
 continuous-learning export --project p0001 ./flowers-export
 ```
 
-`import` also takes `images` (no labels) and `boxes` (COCO, YOLO, CVAT XML, Pascal VOC, LabelMe); `measure
+`import` also takes `images` (no labels), `boxes` (COCO, YOLO, CVAT XML, Pascal VOC, LabelMe) and `shapes`
+(polygons and masks, with `--format`); `versions --project ID --type T` lists the versions of a type; `export`
+takes `--training-set` (train, val and test) or `--model N` (a version in ONNX); `measure
 --project ID --model N --type detection` measures a version of boxes or shapes again. `--help` on each command
 lists its options. `learn --type detection` (or `segmentation`) runs a learn round of boxes (or shapes) with the
 smallest family that matches by example; `--family` and `--variant` choose another.

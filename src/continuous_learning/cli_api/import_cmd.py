@@ -1,4 +1,4 @@
-"""``continuous-learning import``: images, a folder of classes or boxes, through the routes of the app."""
+"""``continuous-learning import``: images, a folder of classes, boxes or shapes, through the app routes."""
 
 import argparse
 from pathlib import Path
@@ -12,21 +12,28 @@ KINDS = {
     "images": "/images/import-folder",
     "labeled": "/labeled-import/folder",
     "boxes": "/labeled-import/boxes",
+    "shapes": "/labeled-import/shapes",
 }
+SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")
+SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``import`` with ``images``, ``labeled`` and ``boxes``.
+    """Add ``import`` with ``images``, ``labeled``, ``boxes`` and ``shapes``.
 
     Args:
         commands: the sub-parsers of the program.
     """
-    imports = commands.add_parser("import", help="import images, a labeled dataset or boxes into a project")
+    imports = commands.add_parser(
+        "import", help="import images, a labeled dataset, boxes or shapes into a project"
+    )
     kinds = imports.add_subparsers(dest="kind", metavar="kind", required=True)
     helps = {
         "images": "every image of a folder, with no labels",
         "labeled": "a folder whose subfolders are the classes (the classes the preview proposes)",
         "boxes": "boxes from COCO, YOLO, CVAT XML, Pascal VOC or LabelMe (the classes the preview proposes)",
+        "shapes": "polygons and masks from COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG files (the classes"
+        " the preview proposes)",
     }
     for kind, text in helps.items():
         sub = kinds.add_parser(
@@ -36,7 +43,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
         )
         sub.add_argument(
-            "path", type=Path, help="the folder (for boxes: the file or folder of the annotations)"
+            "path", type=Path, help="the folder (for boxes and shapes: the file or folder of the annotations)"
         )
         sub.add_argument("--task-name", default=None, help="name of the new task (default: Task <n>)")
         sub.add_argument("--job-size", type=int, default=None, help="images per job (default: one job)")
@@ -47,6 +54,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             sub.add_argument(
                 "--format", default=None, help="coco, yolo, cvat, voc or labelme (default: detect)"
             )
+        if kind == "shapes":
+            sub.add_argument(
+                "--format", required=True, choices=SHAPE_FORMATS, help="the format of the source"
+            )
+        if kind in ("boxes", "shapes"):
             sub.add_argument("--images-folder", type=Path, default=None, help="the folder of the images")
         if kind != "images":
             sub.add_argument(
@@ -56,7 +68,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
             )
             sub.add_argument(
-                "--type", default=None, help="annotation type (default: classification, detection for boxes)"
+                "--type",
+                default=None,
+                help="annotation type (default: classification; detection for boxes,"
+                " segmentation for shapes)",
             )
 
 
@@ -70,6 +85,8 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
         ``path`` and the options that were given.
     """
     body: dict[str, object] = {"path": str(args.path.resolve())}
+    if args.kind == "shapes":
+        body["type"] = SHAPE_TYPE
     for name in ("task_name", "job_size", "format", "type", "purpose"):
         value = getattr(args, name, None)
         if value is not None:
@@ -122,7 +139,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``import images``, ``import labeled`` or ``import boxes``.
+    """Run ``import images``, ``import labeled``, ``import boxes`` or ``import shapes``.
 
     Args:
         args: the parsed options.

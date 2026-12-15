@@ -4,7 +4,8 @@ import json
 import pytest
 from PIL import Image
 
-from continuous_learning.cli import main
+from continuous_learning.cli import build_parser, main
+from continuous_learning.cli_api.import_cmd import start_import
 from continuous_learning.core.config import ENV_HOME, ENV_LANGUAGE, ENV_PORT
 
 
@@ -96,3 +97,34 @@ def test_help_names_the_kinds(capsys):
     with pytest.raises(SystemExit):
         main(["import", "--help"])
     assert "labeled" in capsys.readouterr().out
+
+
+class PreviewTransport:
+    def __init__(self):
+        self.calls = []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if path.endswith("/preview"):
+            suggestion = {"action": "new", "class_id": None, "name": "Cell"}
+            return {"groups": [{"name": "cell", "suggestion": suggestion}]}
+        return {"id": "j1", "state": "queued"}
+
+
+def test_shapes_preview_then_apply_into_the_segmentation_type(tmp_path):
+    args = build_parser().parse_args(
+        ["import", "shapes", "--project", "p1", "--format", "masks", "--no-wait", str(tmp_path)]
+    )
+    transport = PreviewTransport()
+    start_import(transport, args)
+    (_, preview, asked), (method, apply, body) = transport.calls
+    assert preview == "/api/projects/p1/labeled-import/shapes/preview"
+    assert asked["type"] == "segmentation" and asked["format"] == "masks"
+    assert (method, apply) == ("POST", "/api/projects/p1/labeled-import/shapes")
+    assert body["choices"] == [{"name": "cell", "action": "new", "class_id": None, "new_name": "Cell"}]
+
+
+def test_shapes_need_a_format(capsys):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["import", "shapes", "--project", "p1", "folder"])
+    assert "--format" in capsys.readouterr().err
