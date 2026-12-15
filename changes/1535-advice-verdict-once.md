@@ -1,0 +1,1 @@
+- The advice on the fine-tuning row of Models says the wanted verdict once, in lower case inside the sentence, and adds the current verdict only when it is another one.
