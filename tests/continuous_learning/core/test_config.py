@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from continuous_learning.core import config
-from continuous_learning.core.errors_projects import InvalidLanguage, InvalidPort, InvalidWorkspace
+from continuous_learning.core.errors_projects import (
+    InvalidLanguage,
+    InvalidLogLevel,
+    InvalidPort,
+    InvalidWorkspace,
+)
 
 
 def test_defaults_without_environment():
@@ -93,3 +98,15 @@ def test_the_ml_python_can_point_at_another_environment(tmp_path):
 )
 def test_the_test_families_are_offered_only_when_asked(value, expected):
     assert config.load_settings({config.ENV_TEST_FAMILIES: value}).test_families is expected
+
+
+def test_log_level_defaults_to_info_and_comes_from_the_environment():
+    assert config.load_settings({}).log_level == "info"
+    assert config.load_settings({config.ENV_LOG_LEVEL: " DEBUG "}).log_level == "debug"
+
+
+def test_invalid_log_level():
+    with pytest.raises(InvalidLogLevel) as raised:
+        config.load_settings({config.ENV_LOG_LEVEL: "loud"})
+    assert raised.value.code == "invalid_log_level"
+    assert "debug, info, warning, error" in str(raised.value)

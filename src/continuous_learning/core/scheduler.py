@@ -32,6 +32,7 @@ from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobFinished, JobNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.finish_listeners import FinishListeners
+from continuous_learning.core.logs import CURRENT_JOB
 from continuous_learning.core.restart import Remakes, Resume, goes_back, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
@@ -744,6 +745,7 @@ class Scheduler:
         result: JsonObject | None = None
         code: str | None = None
         params: Params = {}
+        CURRENT_JOB.set(entry.job.id)  # the log lines of this thread name the job until the next one
         if entry.run is None:  # read from queue.json: the function that queued it makes its run again
             error = self.remakes.call(entry.resume, entry.job.id)
             if entry.run is None:

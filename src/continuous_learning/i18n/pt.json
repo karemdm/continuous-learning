@@ -6,6 +6,7 @@
   "error.disk_full": "Não há espaço em disco para gravar o arquivo. Libere espaço e tente de novo.",
   "error.invalid_port": "A porta “{value}” não é válida. Use um número inteiro de 1024 a 65535 em {where}.",
   "error.invalid_language": "O idioma “{value}” não é suportado. Use um destes: {allowed}.",
+  "error.invalid_log_level": "O nível de log “{value}” não é conhecido. Use um destes: {allowed}.",
   "error.invalid_workspace": "A pasta de dados “{value}” não é um caminho de pasta válido. Escolha outra pasta.",
   "error.workspace_in_use": "O app já está aberto em outra janela ou processo. Feche-o e tente de novo.",
   "error.server_not_listening": "Nada responde na porta {port}, mas o app está aberto com esta pasta de dados em outra porta. Informe essa porta em --port ou feche o app.",

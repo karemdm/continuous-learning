@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
+from continuous_learning.core.logs import log_file
 from continuous_learning.ml.core import purge
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
 from continuous_learning.web.api.deps import (
@@ -38,10 +39,11 @@ class Strict(BaseModel):
 
 
 class HealthOut(BaseModel):
-    """Answer of ``GET /api/health``."""
+    """Answer of ``GET /api/health``: ``log_file`` is the log of the server, null before it writes one."""
 
     status: str
     version: str
+    log_file: str | None = None
 
 
 class ClassOut(BaseModel):
@@ -177,13 +179,17 @@ def project_out(project: Project) -> ProjectOut:
 
 
 @router.get("/health")
-def health() -> HealthOut:
-    """Tell that the server is up.
+def health(request: Request) -> HealthOut:
+    """Tell that the server is up, and where its log is.
+
+    Args:
+        request: the request.
 
     Returns:
-        The status and the version.
+        The status, the version and the log file (null when there is none yet).
     """
-    return HealthOut(status="ok", version=__version__)
+    path = log_file(request.app.state.settings.workspace)
+    return HealthOut(status="ok", version=__version__, log_file=str(path) if path.is_file() else None)
 
 
 @router.get("/projects")

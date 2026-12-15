@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from continuous_learning.core.errors import LANGUAGES, AppError, Params
+from continuous_learning.core.logs import LEVELS
 
 
 class DamagedFile(AppError):
@@ -57,6 +58,13 @@ class InvalidLanguage(AppError):
 
     def __init__(self, value: str) -> None:
         super().__init__("invalid_language", {"value": value, "allowed": ", ".join(LANGUAGES)})
+
+
+class InvalidLogLevel(AppError):
+    """The configured log level is not one of the levels the log knows."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__("invalid_log_level", {"value": value, "allowed": ", ".join(LEVELS)})
 
 
 class InvalidWorkspace(AppError):
