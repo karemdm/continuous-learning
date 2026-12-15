@@ -2,7 +2,8 @@
 
 The rule: ``src/continuous_learning/<folders>/x.py`` is tested by
 ``tests/continuous_learning/<folders>/test_x.py``, and ``__init__.py`` by ``test_init.py`` in the same
-folder. A module that only has a docstring, imports or ``__all__`` needs no mirror.
+folder. A test of a script, ``test_x_js.py``, mirrors ``x.js`` (a dash in the name of the script is an
+underscore). A module that only has a docstring, imports or ``__all__`` needs no mirror.
 
 ``EXEMPT`` lists, explicitly, the modules that need no mirror test (paths relative to
 ``src/continuous_learning``). Keep it short and justified.
@@ -42,6 +43,8 @@ def _source_for(test: Path) -> Path:
     stem = relative.stem.removeprefix("test_")
     if stem == "init":
         return SOURCE / relative.parent / "__init__.py"
+    if stem.endswith("_js"):  # test_<module>_js.py checks static/.../<module>.js
+        return SOURCE / relative.parent / f"{stem.removesuffix('_js').replace('_', '-')}.js"
     return SOURCE / relative.parent / f"{stem}.py"
 
 

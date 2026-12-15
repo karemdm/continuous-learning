@@ -1,0 +1,1 @@
+- Project pages: when the app cannot be reached, they say Could not open the project with Try again, instead of Project not found; Data, Label, Models and Evaluate also offer Try again on their error.

@@ -119,6 +119,8 @@ function updateTitle() {
     name = known === "" ? t(`area.${route.section}`) : `${t(`area.${route.section}`)} · ${known}`;
   } else if (route.kind === "not-found") {
     name = t("ui.notfound.title");
+  } else if (route.kind === "offline") {
+    name = t("ui.offline.title");
   }
   document.title = t("ui.page_title", { area: name });
 }
@@ -172,13 +174,13 @@ async function renderRoute(moveFocus) {
     }
     if (!opened.found) {
       failure = opened.error;
-      route = { ...route, kind: "not-found" };
+      route = { ...route, kind: failure === null ? "not-found" : "offline" };  // only a 404 says the project is gone
     }
   }
   drawChrome();
   drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
-  const id = { projects: "view-projects", settings: "view-settings", "not-found": "view-notfound" }[route.kind] ?? SECTION_VIEWS[route.section];
+  const id = { projects: "view-projects", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
@@ -186,7 +188,12 @@ async function renderRoute(moveFocus) {
   if (id === "view-soon") {
     fillComingNext(page);
   } else if (id === "view-notfound") {
-    page.querySelector("#notfound-text").textContent = failure === null ? t("ui.notfound.body") : errorText(failure);
+    page.querySelector("#notfound-text").textContent = t("ui.notfound.body");
+  } else if (id === "view-offline") {
+    page.querySelector("#offline-text").textContent = errorText(failure);
+  }
+  for (const button of page.querySelectorAll("[data-retry]")) {
+    button.addEventListener("click", () => renderRoute(true));  // the address is read again: the project, then its section
   }
   translateDom(page);
   if (id === "view-projects") {
@@ -288,7 +295,7 @@ async function boot() {
     syncControls();
     drawChrome();
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
-    if (["projects", "not-found"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
+    if (["projects", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
     }
   });
