@@ -1,11 +1,12 @@
-"""Routes of SAM 2.1: what is installed and cached, the encoding job, and click-to-segment.
+"""Routes of SAM 2.1: what is installed and cached, and click-to-segment.
 
 Click-to-segment uses ``prepare``, ``decode``, ``outline`` and ``close`` (the warm worker,
 ``ml/segmentation/sam_helper.py``). There is
 no screen for the consent yet: the API gives everything one needs. ``GET /api/ml/sam`` lists the
 variants with the state of their weights (size, licence, repository, where they are kept) and of the
-embedding cache; ``POST /api/projects/{id}/ml/sam/encode`` answers 409 ``weights_consent_required`` (with
-``bytes``, ``mb`` and ``licence``) until the body says ``consent: true``.
+embedding cache; ``POST /api/projects/{id}/ml/sam/prepare`` answers 409 ``weights_consent_required`` (with
+``bytes``, ``mb`` and ``licence``) until the body says ``consent: true``, then queues the encoding of the
+images not in the cache yet.
 """
 
 import base64
@@ -36,7 +37,6 @@ from continuous_learning.ml.segmentation.sam_jobs import (
     interactive_component,
 )
 from continuous_learning.web.api.deps import (
-    ACCEPTED,
     ComponentsDep,
     DevicesDep,
     ImagesDep,
@@ -56,19 +56,6 @@ MAX_POINTS = 64  # clicks in one prompt
 
 
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
-
-
-class SamEncodeIn(BaseModel):
-    """Body of ``POST /api/projects/{id}/ml/sam/encode``; everything has a default.
-
-    ``consent`` must be true when the weights are not downloaded yet.
-    """
-
-    component: str = DEFAULT_COMPONENT
-    variant: str | None = None
-    device: str = AUTO
-    precision: str = DEFAULT_PRECISION
-    consent: bool = False
 
 
 class SamVariantOut(BaseModel):
@@ -202,52 +189,6 @@ def sam_state(
         cache_bytes=cache_bytes,
         variants=variants,
     )
-
-
-@router.post("/projects/{project_id}/ml/sam/encode", status_code=ACCEPTED)
-def sam_encode(
-    project_id: str,
-    body: SamEncodeIn,
-    scheduler: SchedulerDep,
-    images: ImagesDep,
-    components: ComponentsDep,
-    devices: DevicesDep,
-) -> JobOut:
-    """Queue the encoding of the images of a project that are not in the embedding cache yet.
-
-    Args:
-        project_id: the project.
-        body: variant, device, precision and the consent to download the weights.
-        scheduler: the job queue.
-        images: the image store.
-        components: the component catalogue.
-        devices: the device probe.
-
-    Returns:
-        202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found`` or
-        ``component_not_found``, 409 ``weights_consent_required``, ``component_not_installed`` (with the
-        ``sam`` extra) or ``device_unavailable``, 422 ``invalid_request`` (precision), 503
-        ``ml_python_unavailable``.
-
-    Raises:
-        InvalidRequest: if the precision is unknown or the component is not a click-to-segment network.
-    """
-    if body.precision not in PRECISIONS:
-        raise InvalidRequest("precision")
-    interactive_component(components, body.component)
-    job = submit_encode(
-        scheduler,
-        images,
-        components,
-        devices,
-        project_id,
-        body.component,
-        body.variant,
-        body.device,
-        body.consent,
-        body.precision,
-    )
-    return job_out(job)
 
 
 class SamPrepareIn(BaseModel):

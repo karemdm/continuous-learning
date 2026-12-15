@@ -124,7 +124,6 @@ src/continuous_learning/ml/
   runner.py                  starts a worker, follows its lines, watchdog, cancel, stops the process tree
   devices.py                 device probe of the ML Python (cached), cuda > mps > cpu
   families.py                manifest validator, catalogue, status, parameters
-  self_check.py              the ml_self_check job (a family's self_check, end to end)
   workers/_protocol.py       JSON-lines protocol on the worker side (the only shared module)
   workers/run.py             single entry: loads the family named in spec.json, calls the operation
   workers/probe.py           devices and installed modules, run in the ML Python
@@ -562,8 +561,7 @@ Parameters      Resolution [224 v]   Head [Auto v]   Advanced v
 
 API: `GET /api/families?functionality=` (the catalogue with status, missing modules, usable devices,
 recommended device, parameters schema and, per device kind, the default variant and parameters; damaged
-manifests apart), `POST /api/projects/{id}/ml/self-check` (runs a family's `self_check` as a job) and, per
-type, `POST .../train`, `GET .../runs`, `GET .../models/{n}`, `POST .../models/{n}/current`, `POST .../predict`,
+manifests apart) and, per type, `POST .../train`, `GET .../runs`, `GET .../models/{n}`, `POST .../models/{n}/current`, `POST .../predict`,
 `GET .../models/compare?a=&b=` and `POST .../models/{n}/export` ([ARCHITECTURE.md](../ARCHITECTURE.md)).
 
 ## 5. Devices

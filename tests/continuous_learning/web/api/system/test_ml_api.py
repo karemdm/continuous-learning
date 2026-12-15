@@ -96,41 +96,6 @@ def test_an_unknown_functionality_is_refused(client):
     assert response.json()["code"] == "invalid_request"
 
 
-def test_the_self_check_runs_as_a_job_end_to_end(client):
-    project = make_project(client)
-    response = client.post(f"/api/projects/{project}/ml/self-check", json={})
-    assert response.status_code == 202
-    job = response.json()
-    assert job["kind"] == "ml_self_check" and job["device"] == job["lane"] and job["project"] == project
-    done = poll(client, job["id"], {"done", "failed"})
-    assert done["state"] == "done", done
-    assert done["result"]["ok"] is True
-    assert job["device"] in client.get("/api/devices").json()["lanes"]
-
-
-def test_a_self_check_can_be_cancelled_through_the_api(client):
-    project = make_project(client)
-    body = {"device": "cpu", "params": {"delay_ms": 300}}
-    job = client.post(f"/api/projects/{project}/ml/self-check", json=body).json()
-    poll(client, job["id"], {"running"})
-    assert client.post(f"/api/jobs/{job['id']}/cancel").status_code == 200
-    assert poll(client, job["id"], {"cancelled", "done", "failed"})["state"] == "cancelled"
-
-
-def test_self_check_refusals(client):
-    project = make_project(client)
-    cases = [
-        ({"family": "cls-memory-none"}, 404, "family_not_found"),
-        ({"device": "cuda:9"}, 409, "device_unavailable"),
-        ({"params": {"dim": 0}}, 422, "family_params_invalid"),
-    ]
-    for body, status, code in cases:
-        response = client.post(f"/api/projects/{project}/ml/self-check", json=body)
-        assert (response.status_code, response.json()["code"]) == (status, code)
-    response = client.post("/api/projects/p9999/ml/self-check", json={})
-    assert response.json()["code"] == "project_not_found"
-
-
 def test_an_ml_python_that_does_not_answer(client, tmp_path):
     devices = client.app.state.devices
     devices.python = tmp_path / "python.exe"
@@ -140,9 +105,6 @@ def test_an_ml_python_that_does_not_answer(client, tmp_path):
     assert [device["id"] for device in body["devices"]] == ["cpu"]
     family = client.get("/api/families").json()["families"][0]
     assert family["status"] == "needs_extra"
-    project = make_project(client)
-    response = client.post(f"/api/projects/{project}/ml/self-check", json={})
-    assert (response.status_code, response.json()["code"]) == (503, "ml_python_unavailable")
 
 
 def test_the_families_say_when_the_screens_offer_the_test_families(client):

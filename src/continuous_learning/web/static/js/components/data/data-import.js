@@ -16,6 +16,7 @@ import { trackJob, uploadFiles } from "../import-session.js";
 import { openLabeledImport } from "../labeled-dialog.js";
 import { addFilesDialog } from "../task-dialogs.js";
 import { readCounts } from "./data-flags.js";
+import { offerPairedMasks } from "./data-masks.js";
 import { paint, setBusy } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { showTab } from "./data-scope.js";
@@ -101,14 +102,18 @@ async function finishImport(s, report, skipped) {
   s.session = null;
   s.progress.hide();
   setBusy(s, false);
-  showReport(s, report, skipped);
+  if (report.source === "masks") {
+    showMasksDone(report);  // a labelling of images already there: no import report
+  } else {
+    showReport(s, report, skipped);
+  }
   if (report.counts.added > 0 && s.tab !== "images") {
     showTab(s, "images");  // the new images are in the grid, not in Tasks or Curation
   }
   if (report.jobId) {
     writeSetting(LANDED_KEY, report.jobId);  // this import already opened the images: a later visit keeps its tab
   }
-  if (report.labels?.classes_created.length > 0) {
+  if (report.labels?.classes_created?.length > 0 || report.source === "masks") {  // the masks step creates its classes first
     await refreshClasses(s);
   }
   await s.taskPanel.reload();
@@ -121,6 +126,21 @@ async function finishImport(s, report, skipped) {
     await s.grid.markNew(Math.max(0, s.info.total - report.counts.added), false);
   }
   paint(s);
+  if (report.counts?.masks > 0) {
+    await offerPairedMasks(s.project, (job) => followJob(s, job));  // the masks label nothing until a class is chosen
+  }
+}
+
+/**
+ * Say how the labelling from the paired masks went.
+ * @param {Object} report - the report of the job.
+ */
+function showMasksDone(report) {
+  if (report.state !== "done" || !report.labels) {
+    showToast(t("ui.pairedmasks.failed"), { kind: "error" });
+    return;
+  }
+  showToast(t("ui.pairedmasks.done", { count: report.labels.set + report.labels.replaced }));
 }
 
 /**

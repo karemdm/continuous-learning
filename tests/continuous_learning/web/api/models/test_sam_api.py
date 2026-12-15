@@ -72,33 +72,32 @@ def test_the_fast_mode_state_and_every_route_refuse_a_component_that_is_not_a_cl
     assert [item["id"] for item in state["variants"]] == ["vit_t"]
     assert client.get("/api/ml/sam?component=dinov2").json()["code"] == "invalid_request"
     project = client.post("/api/projects", json={"name": "P"}).json()["id"]
-    body = {"component": "dinov2"}
+    body = {"image_ids": ["i0001"], "component": "dinov2"}
     assert (
-        client.post(f"/api/projects/{project}/ml/sam/encode", json=body).json()["code"] == "invalid_request"
+        client.post(f"/api/projects/{project}/ml/sam/prepare", json=body).json()["code"] == "invalid_request"
     )
-    missing = client.post(f"/api/projects/{project}/ml/sam/encode", json={"component": "mobilesam"})
+    body = {"image_ids": ["i0001"], "component": "mobilesam"}
+    missing = client.post(f"/api/projects/{project}/ml/sam/prepare", json=body)
     assert (
         missing.json()["code"] == "component_not_installed"
         and missing.json()["params"]["extra"] == "mobilesam"
     )
 
 
-def test_encode_is_refused_before_queueing(client, monkeypatch):
+def test_prepare_is_refused_before_queueing(client, monkeypatch):
     probe(client, monkeypatch, {"torch": True})
     project = client.post("/api/projects", json={"name": "P"}).json()["id"]
-    assert client.post("/api/projects/p9999/ml/sam/encode", json={}).status_code == 404
-    assert client.post(f"/api/projects/{project}/ml/sam/encode", json={"precision": "f8"}).json()["code"] == (
-        "invalid_request"
-    )
-    missing = client.post(f"/api/projects/{project}/ml/sam/encode", json={})
+    body = {"image_ids": ["i0001"]}
+    assert client.post("/api/projects/p9999/ml/sam/prepare", json=body).status_code == 404
+    missing = client.post(f"/api/projects/{project}/ml/sam/prepare", json=body)
     assert missing.status_code == 409 and missing.json()["code"] == "component_not_installed"
     assert missing.json()["params"]["extra"] == "sam"
 
 
-def test_encode_asks_for_the_consent_before_a_download(client, monkeypatch):
+def test_prepare_asks_for_the_consent_before_a_download(client, monkeypatch):
     probe(client, monkeypatch, {"torch": True, "sam2": True})
     project = client.post("/api/projects", json={"name": "P"}).json()["id"]
-    refused = client.post(f"/api/projects/{project}/ml/sam/encode", json={})
+    refused = client.post(f"/api/projects/{project}/ml/sam/prepare", json={"image_ids": ["i0001"]})
     assert refused.status_code == 409 and refused.json()["code"] == "weights_consent_required"
     assert refused.json()["params"]["licence"] == "Apache-2.0" and refused.json()["params"]["mb"] == 156
 
