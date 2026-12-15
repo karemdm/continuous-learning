@@ -1047,7 +1047,7 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
      selection from the hat-matrix diagonal.
    - Nothing is versioned per click.
 2. **Saved versions.** When a round closes or on request, `m<N>` is a candidate: `fit` + evaluation on the check
-   set. Fine-tuning uses the same versions (`ml/detection/finetune.py`): each training learns from the whole support
+   set. Fine-tuning uses the same versions (`ml/learning/finetune.py`): each training learns from the whole support
    (full replay), so a new version never forgets the classes of the previous ones.
 
 Today a version is `models/m<N>/` with its card, the answers it gave to every image nobody labelled
@@ -1333,7 +1333,7 @@ The user can override the backbone and device per job in "Advanced". Changing th
 ## 6. Worker protocol (JSON lines)
 
 Launch (`ml/core/runner.py`): `<ml_python> -u ml/workers/run.py <workspace>/runs/<job_id>/spec.json`, with the run
-folder as working directory. `run.py` is the single entry point: it loads the worker module of the family named
+folder (`ml/core/run_folder.py`) as working directory. `run.py` is the single entry point: it loads the worker module of the family named
 in the spec (by file path, from the manifest), says `hello`, calls the operation and writes exactly one `done` or
 `error` line. `spec.json` carries everything (`protocol`, `job`, `op`, `family`, `family_version`, `worker`,
 `variant`, `device`, `threads`, `seed`, `params`, `inputs`, `out_dir`, `cancel_file`; no secrets: a Hugging Face

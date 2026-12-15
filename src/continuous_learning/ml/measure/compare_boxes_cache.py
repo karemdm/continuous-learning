@@ -25,9 +25,9 @@ from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Job, JobCont
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import GROUPS_FILE, kept_apart
 from continuous_learning.ml.detection.box_matching import ImageBoxes, reference_from
-from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.detection.measured_boxes import MEASURED_FILE, read_measured_boxes
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compare_boxes

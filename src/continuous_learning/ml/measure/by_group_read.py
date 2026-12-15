@@ -34,9 +34,9 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
 from continuous_learning.ml.anomaly.learn import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
+from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
-from continuous_learning.ml.detection.finetune_data import open_entries
 from continuous_learning.ml.detection.measured_boxes import read_measured_boxes
 from continuous_learning.ml.embeddings.unknown_report import folder_name
 from continuous_learning.ml.measure.by_group import (

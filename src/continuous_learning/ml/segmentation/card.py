@@ -3,9 +3,9 @@
 import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.ml.core.finetune_choice import data_fingerprint
 from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.card import licence_fields
-from continuous_learning.ml.detection.finetune_choice import data_fingerprint
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.region_baseline import baseline_summary
 from continuous_learning.ml.segmentation.state import SegmentRun

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from continuous_learning.ml.detection.finetune_card import train_result
+from continuous_learning.ml.learning.finetune_card import train_result
 
 
 def test_the_result_of_a_training_names_the_version_and_keeps_the_levels_of_a_classifier():

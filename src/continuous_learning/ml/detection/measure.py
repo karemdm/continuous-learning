@@ -35,9 +35,11 @@ from continuous_learning.ml.catalog.families import (
     check_ready,
     runnable_kinds,
 )
-from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import kept_apart, load_groups
 from continuous_learning.ml.core.resume import drop_run
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.box_errors import errors_page
@@ -54,8 +56,6 @@ from continuous_learning.ml.detection.choice import (
     is_detector,
     require_consent_to_run,
 )
-from continuous_learning.ml.detection.finetune_choice import worker_spec
-from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.detection.inputs import (
     attach_source,
     cache_inputs,

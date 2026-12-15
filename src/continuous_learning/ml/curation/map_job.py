@@ -16,8 +16,8 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.curation.clusters import cluster
 from continuous_learning.ml.curation.map_store import MIN_POINTS, StoredMap, embedded_points, write_map

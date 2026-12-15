@@ -25,13 +25,14 @@ from continuous_learning.ml.catalog.extras import standalone_modules
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.auto_clear import clear_after_learning
 from continuous_learning.ml.core.resume import clean_interrupted
-from continuous_learning.ml.detection import detect, finetune
+from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.embeddings import embed
 from continuous_learning.ml.embeddings.embeddings import drop_everywhere
 from continuous_learning.ml.envs.devices import DeviceProbe, default_ml_python
 from continuous_learning.ml.envs.envs import resolve_ml_python
+from continuous_learning.ml.learning import finetune
 from continuous_learning.ml.learning.auto_learn import AutoMemory
 from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict

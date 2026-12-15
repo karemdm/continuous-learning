@@ -18,8 +18,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.core.resume import clean_interrupted, drop_run, left_behind
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation import segment

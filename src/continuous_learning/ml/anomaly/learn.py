@@ -83,12 +83,12 @@ from continuous_learning.ml.anomaly.scores import (
 )
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
+from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import kept_apart, load_groups
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
-from continuous_learning.ml.detection.finetune_choice import worker_spec
-from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import (
     LEARN,

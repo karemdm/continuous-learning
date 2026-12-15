@@ -13,10 +13,12 @@ from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
-from continuous_learning.ml.catalog.self_check import run_dir
+from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.train_run import PREDICT
 from continuous_learning.ml.detection.choice import (
@@ -24,8 +26,6 @@ from continuous_learning.ml.detection.choice import (
     DetectChoice,
     component_specs,
 )
-from continuous_learning.ml.detection.finetune_choice import worker_spec
-from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.detection.state import to_suggest
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.state import (

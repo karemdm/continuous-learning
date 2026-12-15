@@ -9,7 +9,8 @@ from continuous_learning.core.errors_ml import DeviceUnavailable, FamilyNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.families import FAMILIES_DIR, Families, load_manifest
-from continuous_learning.ml.catalog.self_check import build_spec, run_dir, submit_self_check
+from continuous_learning.ml.catalog.self_check import build_spec, submit_self_check
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe
 

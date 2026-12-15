@@ -23,27 +23,14 @@ from continuous_learning.ml.catalog.families import (
     runnable_kinds,
 )
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 
 SELF_CHECK = "ml_self_check"
 OPERATION = "self_check"
-RUNS_DIR = "runs"
 DEFAULT_FAMILY = "fake-memory"
 AUTO = "auto"
-
-
-def run_dir(workspace_root: Path, job_id: str) -> Path:
-    """Give the run folder of a job.
-
-    Args:
-        workspace_root: the workspace.
-        job_id: the job id.
-
-    Returns:
-        ``<workspace>/runs/<job id>``.
-    """
-    return workspace_root / RUNS_DIR / job_id
 
 
 def build_spec(

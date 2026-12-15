@@ -61,11 +61,13 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.self_check import run_dir
 from continuous_learning.ml.catalog.weights import require_consent_all
+from continuous_learning.ml.core.finetune_choice import FINETUNE, worker_spec
+from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import Split, split_support
 from continuous_learning.ml.core.train_run import TRAIN, lines_by_image, load_groups_by_image, start_log
@@ -87,8 +89,6 @@ from continuous_learning.ml.detection.choice import (
     choose,
     component_specs,
 )
-from continuous_learning.ml.detection.finetune_choice import FINETUNE, worker_spec
-from continuous_learning.ml.detection.finetune_data import items_of, open_entries
 from continuous_learning.ml.detection.inputs import cache_inputs, keep_sam_cache
 from continuous_learning.ml.detection.state import to_check, to_suggest
 from continuous_learning.ml.embeddings.heads import LIKELY_OK

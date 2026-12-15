@@ -29,7 +29,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER
 from continuous_learning.ml.core.delete import folder_bytes
-from continuous_learning.ml.detection.finetune_choice import FINETUNE
+from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.versions.models import list_cards
 
