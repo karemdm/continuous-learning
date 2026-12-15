@@ -1,0 +1,1 @@
+- One name for the images kept to measure: pt always says "reservadas para medir" and en "kept to measure" (no more "guardadas", "held" or "Reference: N images"), and the rule test catches those variants.
