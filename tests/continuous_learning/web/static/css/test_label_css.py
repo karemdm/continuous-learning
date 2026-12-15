@@ -395,3 +395,9 @@ def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     assert ".label-classes { contain: size; }" in css
     page = [body for body in css_rules(css, "body[data-workspace] .page") if "overflow" in body]
     assert page and all("overflow-y: auto" in body for body in page)
+
+
+def test_the_image_number_field_is_never_narrower_than_a_touch_target():
+    css = read_static("css", "label.css")
+    rule = re.search(r"\.label-goto \{([^}]*)\}", css)
+    assert rule is not None and "min-inline-size: 2.75rem" in rule.group(1)
