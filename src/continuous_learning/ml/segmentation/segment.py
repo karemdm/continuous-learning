@@ -62,8 +62,9 @@ from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import require_consent_all
-from continuous_learning.ml.core.finetune_choice import FINETUNE, worker_spec
+from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import level_counts
@@ -230,16 +231,7 @@ def make_spec(run: SegmentRun) -> None:
         run.inputs.update(
             {name: value for name, value in cache_inputs(run.root, choice).items() if name == "sam_cache"}
         )
-    run.spec = worker_spec(
-        run.context.job_id,
-        family,
-        str(choice.variant["id"]),
-        choice.device,
-        "fit",
-        choice.params,
-        component,
-        run.inputs,
-    )
+    run.spec = operation_spec(run.context.job_id, choice, choice.device, "fit", component, run.inputs)
     run.log.write(step=FINDING)
 
 

@@ -27,6 +27,7 @@ from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
+from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import derived, detect
 from continuous_learning.ml.detection import state as detect_state
@@ -215,7 +216,7 @@ def test_an_image_wrongly_marked_as_having_no_object_is_flagged_by_the_next_vers
     assert list_cards(kit.project_dir)[0]["checked"] == second.result["checked"]
 
 
-REAL_WORKER_SPEC = detect.worker_spec
+REAL_WORKER_SPEC = operation.worker_spec
 
 
 def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
@@ -301,7 +302,7 @@ def spy_on_inputs(job_id, family, variant, device, operation, params, component,
 
 def test_only_a_family_that_trains_gets_the_boxes_of_the_validation_images(kit, monkeypatch):
     kit.populate(teach=12, references=2, unlabelled=1)
-    monkeypatch.setattr(detect, "worker_spec", spy_on_inputs)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_inputs)
     seen_inputs.clear()
     monkeypatch.setattr(detect, "FINETUNE", "another approach")
     assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
@@ -337,7 +338,7 @@ def test_warm_start_picks_the_current_version_of_the_same_family_variant_and_cla
 def test_a_warm_start_gives_the_worker_the_weights_and_the_card_its_number(kit, monkeypatch):
     kit.populate(teach=12, references=2, unlabelled=1)
     assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
-    monkeypatch.setattr(detect, "worker_spec", spy_on_inputs)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_inputs)
     monkeypatch.setattr(detect, "warm_start", lambda *_: 1)
     seen_inputs.clear()
     assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"

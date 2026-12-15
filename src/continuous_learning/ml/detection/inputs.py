@@ -13,7 +13,7 @@ from continuous_learning.ml.catalog.families import (
     Families,
 )
 from continuous_learning.ml.catalog.weights import require_consent_all
-from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.detection.choice import (
     DENSE_SIZE,
@@ -160,16 +160,7 @@ def source_inputs(root: Path, choice: DetectChoice, context: JobContext) -> Json
     cache = patch_cache_folder(root, source.params, component.get(DINO_ROLE) or {})
     if cache is not None:
         inputs["cache"] = str(cache)
-    spec = worker_spec(
-        context.job_id,
-        source.family,
-        str(source.variant["id"]),
-        choice.device,
-        "predict",
-        source.params,
-        component,
-        inputs,
-    )
+    spec = operation_spec(context.job_id, source, choice.device, "predict", component, inputs)
     return {"source": spec, "class_map": source.class_map}
 
 

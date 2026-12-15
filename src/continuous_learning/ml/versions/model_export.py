@@ -80,6 +80,7 @@ from continuous_learning.ml.core.finetune_choice import (
     component_spec,
     worker_spec,
 )
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.detection.choice import (
@@ -289,16 +290,7 @@ def run_detector_export(
     weights = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
     inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(weights)}
     component = component_specs(root, choice, False, context, True)
-    spec = worker_spec(
-        context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        CPU,
-        "export",
-        choice.params,
-        component,
-        inputs,
-    )
+    spec = operation_spec(context.job_id, choice, CPU, "export", component, inputs)
     describe = partial(detector_description, card, names, choice, component.get(DETECTOR_ROLE) or {})
     return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
 
@@ -416,16 +408,7 @@ def run_region_export(
     kept = version_dir(images.projects.path_of(project_id), number) / str(card["artefact"]["files"][0])
     inputs: JsonObject = {"classes": list(card["classes"]), "weights": str(kept)}
     component = component_specs(root, choice, False, context, True)
-    spec = worker_spec(
-        context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        CPU,
-        "export",
-        choice.params,
-        component,
-        inputs,
-    )
+    spec = operation_spec(context.job_id, choice, CPU, "export", component, inputs)
     finetuned = card.get("approach") == FINETUNE
     describe_with = finetuned_region_description if finetuned else region_description
     describe = partial(describe_with, card, names, component.get(DINO_ROLE) or {})

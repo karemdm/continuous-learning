@@ -35,12 +35,10 @@ from continuous_learning.ml.catalog.families import (
     check_ready,
     runnable_kinds,
 )
-from continuous_learning.ml.core.finetune_choice import worker_spec
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import kept_apart, load_groups
-from continuous_learning.ml.core.resume import drop_run
-from continuous_learning.ml.core.run_folder import run_dir
-from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.operation import operation_spec, run_operation
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_matching import Detection, ImageBoxes, Reference, reference_from
@@ -369,21 +367,11 @@ def run_measure(
     component = component_specs(root, choice, False, context, True)
     inputs.update(cache_inputs(root, choice))
     inputs.update(source_inputs(root, choice, context))
-    spec = worker_spec(
-        context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        choice.device,
-        "predict",
-        choice.params,
-        component,
-        inputs,
+    spec = operation_spec(context.job_id, choice, choice.device, "predict", component, inputs)
+    folder = run_operation(
+        python, root, spec, context, limits, partial(keep_source_cache, root, project_dir, choice)
     )
-    folder = run_dir(root, context.job_id)
-    outcome = run_worker(python, spec, folder, context, limits)
-    keep_source_cache(root, project_dir, choice)
-    if outcome.cancelled:
-        drop_run(folder, context)
+    if folder is None:
         return {"cancelled": True, "model": number}
     boxes = predicted(folder / "out", BOXES_FILE, classes, images, project_id, targets)
     shutil.rmtree(folder, ignore_errors=True)

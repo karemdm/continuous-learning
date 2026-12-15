@@ -84,9 +84,9 @@ from continuous_learning.ml.anomaly.scores import (
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
-from continuous_learning.ml.core.finetune_choice import worker_spec
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import kept_apart, load_groups
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
@@ -268,16 +268,7 @@ def worker_op(
     Returns:
         The result of the worker, or None when the job was cancelled.
     """
-    spec = worker_spec(
-        context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        choice.device,
-        op,
-        choice.params,
-        component,
-        inputs,
-    )
+    spec = operation_spec(context.job_id, choice, choice.device, op, component, inputs)
     outcome = run_worker(python, spec, folder, context, limits)
     if outcome.cancelled or context.cancelled():
         return None

@@ -20,6 +20,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe
@@ -142,7 +143,7 @@ def kit(tmp_path, make_image):
 asked: list[list[str]] = []  # the images each Measure again asked the worker for (``spy_on_worker_spec``)
 
 
-REAL_WORKER_SPEC = measuring.worker_spec
+REAL_WORKER_SPEC = operation.worker_spec
 
 
 def spy_on_worker_spec(job_id, family, variant, device, operation, params, component, inputs):
@@ -174,7 +175,7 @@ def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card
         kit.labels.set_shapes(kit.pid, image_id, kit.shapes(), 0, annotation_type=SEGMENTATION)
     answers = read_answers(kit.project_dir, 1)
     asked.clear()
-    monkeypatch.setattr(measuring, "worker_spec", spy_on_worker_spec)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_worker_spec)
     job = measuring.submit_measure(
         kit.scheduler,
         kit.images,
@@ -209,7 +210,7 @@ def test_measuring_again_a_large_reference_predicts_only_the_images_it_measures(
     before = list_cards(kit.project_dir)[0]["measure"]
     measured_before = {item["image_id"] for item in read_views(kit.project_dir, 1)}
     asked.clear()
-    monkeypatch.setattr(measuring, "worker_spec", spy_on_worker_spec)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_worker_spec)
     done = kit.scheduler.wait(measure_again(kit).id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     assert len(asked) == 1 and len(asked[0]) == 5 and set(asked[0]) == measured_before <= set(held)
@@ -225,7 +226,7 @@ def test_an_interrupted_measure_again_resumes_on_the_same_images(kit, monkeypatc
     learned = kit.scheduler.wait(kit.train(family_id="fake-semantic", params={"delay_ms": 80}).id, WAIT)
     before = learned.result["measure"]
     asked.clear()
-    monkeypatch.setattr(measuring, "worker_spec", spy_on_worker_spec)
+    monkeypatch.setattr(operation, "worker_spec", spy_on_worker_spec)
     job = measure_again(kit)
     regions = run_dir(kit.projects.workspace.root, job.id) / "out" / "regions"
     wait_for_files(regions, 2)

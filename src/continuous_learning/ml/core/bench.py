@@ -47,7 +47,7 @@ from continuous_learning.data.media.masks import find_pairs
 from continuous_learning.ml.catalog.components import Components, check_installed
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent, require_consent_all
-from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.core.runner import Limits, Outcome, run_worker
 from continuous_learning.ml.detection.choice import choose, component_specs
@@ -402,9 +402,7 @@ def run_family_bench(
         "weights": str(bench_references(run_folder)),
         "predict": images,
     }
-    spec = worker_spec(
-        BENCH_RUN, choice.family, variant, choice.device, "predict", choice.params, networks, inputs
-    )
+    spec = operation_spec(BENCH_RUN, choice, choice.device, "predict", networks, inputs)
     if test:
         spec["test"] = dict(test)
     memory = PeakMemory()

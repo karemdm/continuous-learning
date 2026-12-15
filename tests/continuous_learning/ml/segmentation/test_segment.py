@@ -24,12 +24,12 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core import finetune_choice
+from continuous_learning.ml.core import finetune_choice, operation
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.ranking import UNSURE
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.segmentation import measuring, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
+from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.versions.models import list_cards
@@ -354,12 +354,11 @@ def test_a_matching_family_learns_from_the_masks_and_suggests_masks_for_the_unla
     found = kit.populate(teach=6, unlabelled=2)
     family = kit.families.get("ins-matching-ntt")
     kit.families.families["ins-matching-ntt"] = replace(family, requires=("numpy",), components=())
-    for module in (segment, segment_predict, measuring):
-        monkeypatch.setattr(
-            module,
-            "worker_spec",
-            lambda *args: {**finetune_choice.worker_spec(*args), "test": {"fake": True}},
-        )
+    monkeypatch.setattr(
+        operation,
+        "worker_spec",
+        lambda *args: {**finetune_choice.worker_spec(*args), "test": {"fake": True}},
+    )
     done = kit.scheduler.wait(kit.train(family_id="ins-matching-ntt", params={"points_per_side": 8}).id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     card = list_cards(kit.project_dir)[0]

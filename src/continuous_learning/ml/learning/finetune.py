@@ -76,6 +76,7 @@ from continuous_learning.ml.core.finetune_data import (
     train_inputs,
     unlabelled,
 )
+from continuous_learning.ml.core.operation import operation_spec, run_operation
 from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
@@ -201,11 +202,8 @@ def fit_worker(run: ClassifyRun) -> bool:
     choice = run.choice
     run.entries = open_entries(run.labels, run.project_id, run.annotation_type)
     run.inputs = train_inputs(run.images, run.project_id, run.classes, run.split, run.support, run.entries)
-    variant = str(choice.variant["id"])
     component = component_spec(choice, run.weights)
-    run.spec = worker_spec(
-        run.context.job_id, choice.family, variant, choice.device, "fit", choice.params, component, run.inputs
-    )
+    run.spec = operation_spec(run.context.job_id, choice, choice.device, "fit", component, run.inputs)
     run.folder = run_dir(run.root, run.context.job_id)
     try:
         run.outcome = run_worker(run.python, run.spec, run.folder, run.context, run.limits, run.log)
@@ -472,10 +470,8 @@ def run_predict(
         component,
         inputs,
     )
-    folder = run_dir(images.projects.workspace.root, context.job_id)
-    outcome = run_worker(python, spec, folder, context, limits)
-    if outcome.cancelled:
-        drop_run(folder, context)
+    folder = run_operation(python, images.projects.workspace.root, spec, context, limits)
+    if folder is None:
         return {"cancelled": True, "model": number}
     ids, scores = read_scores(folder / "out", "scores", len(classes))
     shutil.rmtree(folder, ignore_errors=True)

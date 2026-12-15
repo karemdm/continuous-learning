@@ -16,12 +16,12 @@ from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
-from continuous_learning.ml.core.finetune_choice import worker_spec
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.core.operation import operation_spec, run_operation
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.run_folder import run_dir
-from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.core.train_run import MEASURE
 from continuous_learning.ml.detection.choice import (
     DINO_ROLE,
@@ -119,23 +119,12 @@ def run_measure(
     cache = patch_cache_folder(root, choice.params, component.get(DINO_ROLE) or {})
     if cache is not None:
         inputs["cache"] = str(cache)
-    spec = worker_spec(
-        context.job_id,
-        choice.family,
-        str(choice.variant["id"]),
-        choice.device,
-        "predict",
-        choice.params,
-        component,
-        inputs,
-    )
-    keep = False  # the run folder of a job that goes on at the next start stays
+    spec = operation_spec(context.job_id, choice, choice.device, "predict", component, inputs)
+    after = None if cache is None else lambda: enforce_ceiling(root, read_support(project_dir, number) or [])
+    keep = False  # a cancelled run folder is already dropped, or kept for the job that goes on
     try:
-        outcome = run_worker(python, spec, folder, context, limits)
-        if cache is not None:
-            enforce_ceiling(root, read_support(project_dir, number) or [])
-        if outcome.cancelled:
-            keep = context.resumes_later()
+        if run_operation(python, root, spec, context, limits, after) is None:
+            keep = True
             return {"cancelled": True, "model": number}
         announce(context, MEASURE_PHASE)
         measured = measure_reference(

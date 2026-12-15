@@ -14,7 +14,7 @@ from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.components import Component, Variant
 from continuous_learning.ml.catalog.weights import ensure_weights
-from continuous_learning.ml.core.finetune_choice import worker_spec
+from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.detection.derived import Source
 
 
@@ -46,13 +46,11 @@ def anomaly_source_inputs(root: Path, source: Source, device: str, context: JobC
             if found is not None:
                 extras[extra.id] = found
     median, threshold = source.scale or (0.0, 1.0)
-    spec = worker_spec(
+    spec = operation_spec(
         context.job_id,
-        source.family,
-        str(source.variant["id"]),
+        source,
         device,
         "predict",
-        source.params,
         _component(source, weights, extras),
         {"bank": str(source.weights)},
     )
