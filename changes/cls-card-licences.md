@@ -1,0 +1,1 @@
+- The card of a classification version, learned from examples or fine-tuned, records the licences of its family (code and weights) and whether it is for research only, as the cards of the other types do.

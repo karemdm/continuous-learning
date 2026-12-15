@@ -1,6 +1,8 @@
 """The family a learning from examples runs for and the backbone component it embeds with."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
 
 from continuous_learning.core.errors_ml import FamilyNotMemory
 from continuous_learning.ml.catalog.families import Families, Family
@@ -20,12 +22,15 @@ class MemoryFamily:
         variant: the variant of that component a variant of the family names (``convnext-t`` of
             ``cls-memory-timm`` is ``tiny`` of ``convnext``), the variant asked for when the family names
             none, or None for the default of the device.
+        licence: the licence block of the manifest of the family, which the card of a version records (left
+            out of the comparison: it says nothing about which learning runs).
     """
 
     id: str
     version: int
     component: str
     variant: str | None = None
+    licence: Mapping[str, Any] = field(default_factory=dict, compare=False)
 
 
 def memory_family(
@@ -61,5 +66,7 @@ def memory_family(
         named = next((item for item in family.variants if item["id"] == variant_id), {})
         component, _, variant = str(named.get("component_variant", "")).partition(":")
         if component and variant:
-            return MemoryFamily(family.id, family.version, component, variant)
-    return MemoryFamily(family.id, family.version, component_id or family.components[0], variant_id)
+            return MemoryFamily(family.id, family.version, component, variant, family.licence)
+    return MemoryFamily(
+        family.id, family.version, component_id or family.components[0], variant_id, family.licence
+    )

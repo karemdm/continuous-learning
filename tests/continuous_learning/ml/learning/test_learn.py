@@ -507,12 +507,15 @@ def test_the_order_draws_the_last_images_of_each_block_at_random_by_their_id():
 
 def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(stack):
     stack.populate(per_class=12, teach=4, references=8)
-    siglip = MemoryFamily("cls-memory-siglip2", 1, "fakenet")
+    licence = {"code": "Apache-2.0", "weights": "CC-BY-NC", "research_only": True}
+    siglip = MemoryFamily("cls-memory-siglip2", 1, "fakenet", licence=licence)
     done = stack.learn(family=siglip)
     assert done.state == "done", (done.error_code, done.error_params)
     assert done.params["family"] == "cls-memory-siglip2" and done.result["family"] == "cls-memory-siglip2"
     card = list_cards(stack.images.projects.path_of(stack.pid))[0]
     assert (card["family"], card["family_version"]) == ("cls-memory-siglip2", 1)
+    # issue #1550: the card records the licences of the family, as the cards of the other types do
+    assert card["licences"] == ["Apache-2.0", "CC-BY-NC"] and card["research_only"] is True
     assert stack.learn().result["family"] == FAMILY_ID  # no family named: the DINOv2 memory family
 
 

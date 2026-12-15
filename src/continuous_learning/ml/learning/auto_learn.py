@@ -642,13 +642,17 @@ class AutoLearn:
             return self.start_anomaly(project_id, annotation_type, state, card)
         project_dir = self.images.projects.path_of(project_id)
         found = card["extractor"]
-        family = MemoryFamily(
-            str(card["family"]), int(card["family_version"]), str(found["component"]), str(found["variant"])
-        )
         run = run_of(list_runs(project_dir, annotation_type)).get(int(card["number"]), {})
         head = str(run.get("params", {}).get("head", HEAD_AUTO))
         key = (project_id, annotation_type)
         try:
+            family = MemoryFamily(
+                str(card["family"]),
+                int(card["family_version"]),
+                str(found["component"]),
+                str(found["variant"]),
+                self.families.get(str(card["family"])).licence,
+            )
             job = submit_learn(
                 self.scheduler,
                 self.images,

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.core.split import Split
+from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.detection.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.detection.finetune_data import LEVEL_RULE
 from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, finite_or_none
@@ -115,6 +116,7 @@ def train_card(
             "seconds": round(time.monotonic() - started, 2),
         },
         **warning_fields(warnings),
+        **licence_fields(family),
     }
     return card
 
