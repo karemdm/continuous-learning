@@ -119,3 +119,16 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
     for language in ("en", "pt"):
         words = texts(language)
         assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
+
+
+def test_every_image_labeled_with_no_version_points_to_models():
+    """With all examples labeled and nothing to measure, Models is the primary next step."""
+    summary = read_static("js", "components", "project-summary.js")
+    assert '["ready", "done"].includes(step) || toVersions ? "btn btn-primary"' in summary
+    assert '["ready", "done", "measure"].includes(step) || toVersions ? models' in summary
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        assert words["ui.next.done.title"] == words["ui.next.ready.title"]
+        for suffix in ("", "_boxes", "_shapes"):
+            text = words[f"ui.next.done.text{suffix}"]
+            assert "xport" not in text and words["ui.next.open_models"].split()[-1] in text
