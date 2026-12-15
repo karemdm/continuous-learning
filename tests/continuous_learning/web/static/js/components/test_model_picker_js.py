@@ -171,3 +171,9 @@ def test_reset_to_defaults_shows_only_when_the_choice_differs_and_says_it_restor
     assert "s.said.textContent = text" in reset and 'showToast(text, { kind: "ok" })' in reset
     assert texts("en")["ui.models.picker.reset"] == "Reset to defaults"
     assert texts("pt")["ui.models.picker.reset"] == "Restaurar padrões"
+
+
+def test_the_steps_are_second_level_headings_right_under_the_page_title():
+    picker = read_static("js", "components", "model-picker.js")
+    assert 'el("h2", { class: "picker-heading"' in picker
+    assert 'el("h3", { class: "picker-heading"' not in picker

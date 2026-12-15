@@ -278,7 +278,7 @@ function createState(options) {
  * @returns {HTMLElement} the heading.
  */
 function heading(number, key, id) {
-  return el("h3", { class: "picker-heading", id }, el("span", { class: "picker-number", "aria-hidden": "true", text: String(number) }), el("span", { text: t(key) }));
+  return el("h2", { class: "picker-heading", id }, el("span", { class: "picker-number", "aria-hidden": "true", text: String(number) }), el("span", { text: t(key) }));
 }
 
 /**
