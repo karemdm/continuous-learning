@@ -1,6 +1,8 @@
 """The card and the result of a detection training: what a version learned from, its levels and its timing."""
 
 import time
+from collections.abc import Mapping
+from typing import Any
 
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.ml.catalog.families import Family
@@ -31,6 +33,25 @@ def licences_of(family: Family) -> tuple[list[str], bool]:
     return list(dict.fromkeys(names)), bool(licence.get("research_only"))
 
 
+def licence_fields(family: Family, inherited: Mapping[str, Any] | None = None) -> JsonObject:
+    """Give the licences every card records, the one rule of every type (boxes, masks, regions, anomaly).
+
+    Args:
+        family: the family of the version.
+        inherited: what the source of a derived version records (``licences``, ``research_only``); None for a
+            version learned from labels.
+
+    Returns:
+        ``{licences, research_only}``: the distinct licences of the family, then of the source, and whether
+        either is for research only.
+    """
+    licences, research_only = licences_of(family)
+    if inherited is not None:
+        licences = list(dict.fromkeys([*licences, *(str(name) for name in inherited.get("licences") or [])]))
+        research_only = research_only or bool(inherited.get("research_only"))
+    return {"licences": licences, "research_only": research_only}
+
+
 def detect_card(run: DetectRun) -> JsonObject:
     """Build the immutable card of the version.
 
@@ -41,11 +62,7 @@ def detect_card(run: DetectRun) -> JsonObject:
         The card.
     """
     choice, family, support = run.choice, run.choice.family, run.support
-    licences, research_only = licences_of(family)
-    if choice.source is not None:  # a derived version inherits the licences of its source
-        inherited = choice.source.card
-        licences = list(dict.fromkeys([*licences, *(str(name) for name in inherited.get("licences") or [])]))
-        research_only = research_only or bool(inherited.get("research_only"))
+    licences = licence_fields(family, None if choice.source is None else choice.source.card)
     counts = support.counts()
     predict_seconds = float(run.result.get("predict_seconds") or 0.0)
     target = run.target
@@ -96,8 +113,7 @@ def detect_card(run: DetectRun) -> JsonObject:
             "seconds": round(time.monotonic() - run.started, 2),
         },
         **warning_fields(run.outcome.warnings),
-        "licences": licences,
-        "research_only": research_only,
+        **licences,
     }
     if choice.source is not None:
         card["source"] = choice.source.describe()
