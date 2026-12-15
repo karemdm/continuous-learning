@@ -3,7 +3,10 @@
  *
  * The texts come from `GET /api/i18n/{lang}` (the same files as the server errors). A key with plural forms
  * is stored as `key.zero` (optional), `key.one` and `key.other`; `t("key", {count: 3})` picks the form with
- * `Intl.PluralRules`. Numbers passed as params are formatted by the language (`0,78` in pt, `0.78` in en).
+ * `Intl.PluralRules`. A text with more than one count writes the words of each one inline as
+ * `{name:one form|other form}`, for example `{done} of {total} {total:image|images}`, chosen by the value of `name`;
+ * a form may hold placeholders (`{total:The only image|All {total} images}`).
+ * Numbers passed as params are formatted by the language (`0,78` in pt, `0.78` in en).
  * @module shell/i18n
  */
 
@@ -18,6 +21,9 @@ let language = "en";
 let texts = {};
 let plurals = new Intl.PluralRules("en");
 let numbers = new Intl.NumberFormat("en");
+
+/** An inline choice of words by a count: `{name:one form|other form}`; a form may hold `{placeholders}`. */
+const PLURAL_CHOICE = /\{(\w+):((?:[^{}|]|\{\w+\})*)\|((?:[^{}|]|\{\w+\})*)\}/g;
 
 /**
  * Give the language now in use.
@@ -60,6 +66,36 @@ function pluralKey(key, count) {
 }
 
 /**
+ * Read a value of the params as a count: a number, or a whole number already written with separators.
+ * @param {string|number} value - the value of a placeholder.
+ * @returns {number} the count; NaN when the value is not a count.
+ */
+function countOf(value) {
+  if (typeof value === "number") {
+    return value;
+  }
+  const digits = String(value).replace(/[\s.,\u00a0]/g, "");
+  return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
+}
+
+/**
+ * Write the inline choices of a text: the one form for a count the language puts with one, else the other form.
+ * @param {string} template - the text with `{name:one|other}` choices.
+ * @param {Object<string, string|number>} params - the values of the placeholders.
+ * @returns {string} the text with each choice replaced by its form (the other form when its value is not given).
+ */
+function choosePlurals(template, params) {
+  return template.replace(PLURAL_CHOICE, (choice, name, one, other) => {
+    if (!(name in params)) {
+      return other;
+    }
+    const count = countOf(params[name]);
+    // zero takes the plural in both languages, as in `pluralKey`
+    return count !== 0 && plurals.select(count) === "one" ? one : other;
+  });
+}
+
+/**
  * Translate a key.
  * @param {string} key - the text key, for example "ui.close".
  * @param {Object<string, string|number>} [params] - values for the `{name}` placeholders; a numeric `count`
@@ -68,7 +104,7 @@ function pluralKey(key, count) {
  */
 export function t(key, params = {}) {
   const textKey = typeof params.count === "number" ? pluralKey(key, params.count) : key;
-  const template = texts[textKey] ?? key;
+  const template = choosePlurals(texts[textKey] ?? key, params);
   return template.replace(/\{(\w+)\}/g, (placeholder, name) => {
     if (!(name in params)) {
       return placeholder;

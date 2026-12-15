@@ -3,7 +3,7 @@
 import pytest
 
 from continuous_learning.core import errors, errors_data, errors_labels
-from continuous_learning.core.errors import AppError, message, texts
+from continuous_learning.core.errors import AppError, choose_plurals, message, texts
 from continuous_learning.data.export.plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.core.train_run import PREDICT, TRAIN
@@ -139,3 +139,22 @@ def test_public_params_drop_paths_and_failure_texts_but_keep_the_rest():
     assert errors.public_params("weights_download_failed", {"component": "c", "reason": "C:/tmp/x"}) == {
         "component": "c"
     }
+
+
+def test_choose_plurals_writes_the_one_form_only_for_a_count_of_one():
+    text = "{n} {n:image|images}"
+    assert choose_plurals(text, {"n": 1}) == "{n} image"
+    assert choose_plurals(text, {"n": 0}) == "{n} images"
+    assert choose_plurals(text, {"n": "1.234"}) == "{n} images"
+    assert choose_plurals(text, {}) == "{n} images"
+
+
+def test_choose_plurals_keeps_the_placeholders_inside_a_form():
+    text = "{total:The only image|All {total} images}"
+    assert choose_plurals(text, {"total": 3}) == "All {total} images"
+
+
+def test_message_reads_one_image_in_the_singular():
+    assert "1 image." not in message("type_has_labels", {"type": "x", "count": 2})
+    assert "on 1 image." in message("type_has_labels", {"type": "x", "count": 1})
+    assert "em 1 imagem." in message("type_has_labels", {"type": "x", "count": 1}, "pt")

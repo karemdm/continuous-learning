@@ -9,6 +9,8 @@ from continuous_learning.ml.catalog.families import GROUPS
 
 I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
+# the start of an inline choice of words by a count, ``{name:one|other}``
+CHOICE_NAME = re.compile(r"\{\w+:")
 
 
 def load(lang: str) -> dict[str, str]:
@@ -205,7 +207,9 @@ def test_pt_detection_texts_say_caixa_never_box():
     # "bounding box" is the technical term that stays in English; every other pt text says caixa
     word = re.compile(r"(?<!bounding )\bbox(es)?\b", re.IGNORECASE)
     found = sorted(
-        key for key, text in load("pt").items() if "box" in key and word.search(PLACEHOLDER.sub("", text))
+        key
+        for key, text in load("pt").items()
+        if "box" in key and word.search(CHOICE_NAME.sub("", PLACEHOLDER.sub("", text)))
     )
     assert not found, f"pt detection texts with the word box (use caixa): {found}"
 

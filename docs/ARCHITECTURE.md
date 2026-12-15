@@ -1503,8 +1503,8 @@ i18n/pt.json en.json   (in the package root, not under web/)
   under `static/`, so `i18n/*.json` is the only source and the wheel carries one copy. File types for `.js` and
   `.css` are fixed in code because a Windows registry can map `.js` to `text/plain`, which browsers refuse for
   modules. Everything is served locally: no CDN, no web fonts (system font stack).
-- **i18n**: flat keys `area.name`, plural keys `x.one` / `x.other` (`Intl.PluralRules`), numbers and dates via
-  `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
+- **i18n**: flat keys `area.name`, plural keys `x.one` / `x.other` (`Intl.PluralRules`); a text with more than one
+  count chooses its words inline, `{done} of {total} {total:image|images}`; numbers and dates via `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
   checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.
 - **Scripts** (native ES modules, no build): `main.js` is only the router (it reads the address with `shell/routes.js`: `#/projects`, `#/settings` and `#/p/<id>/<section>`, and rewrites the first addresses of the application); `shell/` has the services (`api`, `i18n`, `dialog`, `toast`, `store`, `theme`, `hotkeys`, `dom`, `icons`, `format`, `current-project`) and the shell (`sidebar`, `topbar`, `activity`, `routes`), `components/` one module per component (menu, popover, class chip, colour dialog, project dialogs, project card, class row and panel) and `pages/` one per screen (`projects`, `project`). The markup of a screen is a `<template>` in `index.html`; scripts build the parts that depend on data with `shell/dom.js` (text is always set as text, never parsed as HTML). An API error code is translated as `error.<code>` and written next to the field that caused it.
 - **Label**: `pages/label.js` opens `components/label/label-screen.js` (a state object `s` shared by the functions of `label-init`, `label-wire`, `label-paint`, `label-review`, `label-nav` and `label-answer`) for a type whose label is the class of the image

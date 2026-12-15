@@ -6,7 +6,8 @@ and the texts live in ``i18n/pt.json`` and ``i18n/en.json`` under ``error.<code>
 
 import json
 import logging
-from functools import lru_cache
+import re
+from functools import lru_cache, partial
 from importlib import resources
 from typing import Any
 
@@ -77,6 +78,11 @@ def public_params(code: str, params: Params) -> Params:
     return {name: value for name, value in params.items() if name not in hidden}
 
 
+# An inline choice of words by a count: ``{name:one form|other form}``, a form may hold ``{placeholders}``
+# (as ``shell/i18n.js`` reads it).
+_PLURAL_CHOICE = re.compile(r"\{(\w+):((?:[^{}|]|\{\w+\})*)\|((?:[^{}|]|\{\w+\})*)\}")
+
+
 class _SafeParams(dict[str, Any]):
     """Keeps an unknown ``{placeholder}`` as written instead of failing."""
 
@@ -130,6 +136,50 @@ def _reason_text(texts: dict[str, str], reason: str) -> str:
     return ", ".join(dict.fromkeys(words))
 
 
+def _count_of(value: Any) -> float | None:
+    """Read a value of the params as a count.
+
+    Args:
+        value: the value of a placeholder: a number, or a whole number written as text.
+
+    Returns:
+        The count, or ``None`` when the value is not a count.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return value
+    digits = re.sub(r"[\s.,]", "", str(value))
+    return int(digits) if digits.isdigit() else None
+
+
+def _plural_form(params: Params, match: re.Match[str]) -> str:
+    """Give the form of one inline choice.
+
+    Args:
+        params: the values of the placeholders.
+        match: a ``{name:one|other}`` choice.
+
+    Returns:
+        The one form for a count of exactly 1, else the other form (also without a value).
+    """
+    name, one, other = match.groups()
+    return one if name in params and _count_of(params[name]) == 1 else other
+
+
+def choose_plurals(template: str, params: Params) -> str:
+    """Write the inline ``{name:one|other}`` choices of a text by the counts in ``params``.
+
+    Args:
+        template: the text of one language.
+        params: the values of the placeholders.
+
+    Returns:
+        The text with each choice replaced by its form.
+    """
+    return _PLURAL_CHOICE.sub(partial(_plural_form, params), template)
+
+
 def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAGE) -> str:
     """Translate an error code.
 
@@ -149,7 +199,7 @@ def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAG
     if template is None:
         template = texts[f"error.{UNKNOWN_CODE}"]
         values["code"] = code
-    return template.format_map(values)
+    return choose_plurals(template, values).format_map(values)
 
 
 class AppError(Exception):
