@@ -179,3 +179,14 @@ def test_a_version_that_follows_an_anomaly_version_says_so():
             (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         )
         assert "{model}" in words["ui.models.versions.follows_anomaly"]
+
+
+def test_the_agreement_of_the_examples_is_a_percentage_named_by_what_it_counts():
+    card = read_static("js", "components", "version-card.js")
+    assert "formatPercent(card.head.loo_accuracy)" in card
+    assert "formatDecimal(card.head.loo_accuracy)" not in card
+    names = {}
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        names[language] = texts["ui.models.card.own_examples"]
+    assert names == {"en": "Examples answered right by the others", "pt": "Exemplos acertados pelos outros"}
