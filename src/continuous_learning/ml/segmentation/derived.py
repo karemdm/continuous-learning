@@ -194,10 +194,12 @@ def is_stale(project_dir: Path, card: JsonObject, has_detection: bool) -> bool:
         has_detection: whether the project still has a detection type.
 
     Returns:
-        True when the card names a source and the current detection version is another (or none).
+        True when the card derives its masks from a detection version and the current detection version is
+        another (or none); False for a card with no such source, such as a version of boxes derived from
+        regions (``detection/derived.stale`` checks that direction).
     """
     source = card.get("source")
-    if not isinstance(source, dict):
+    if not isinstance(source, dict) or source.get("type") != DETECTION:
         return False
     current = read_current(project_dir, DETECTION) if has_detection else None
     return current != source.get("version")
