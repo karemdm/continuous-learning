@@ -1,6 +1,7 @@
 """A light check of the data files of a project folder, so that a damaged one is listed rather than failing.
 
-``tasks.json`` and ``images.json`` are read by their own stores when a page of the project opens. The listing
+``tasks.json`` and ``images.json`` are read by their own stores when a page of the project opens (a damaged
+one with a readable previous copy is restored then, so it is not listed as damaged). The listing
 of the projects only needs to know whether each one is valid JSON: the answer is kept per file until the file
 changes (its modification time and size), so listing the projects again does not read them again.
 """
@@ -9,6 +10,7 @@ import json
 import threading
 from pathlib import Path
 
+from continuous_learning.core.storage import backup_of
 from continuous_learning.data.media.image_records import IMAGES_FILE
 from continuous_learning.projects.task_models import TASKS_FILE
 
@@ -58,7 +60,7 @@ class DataFileProbe:
             if known is not None and known[0] == stamp:
                 good = known[1]
             else:
-                good = readable(path)
+                good = readable(path) or readable(backup_of(path))  # the store restores it on its first read
                 with self._lock:
                     self._answers[path] = (stamp, good)
             if not good:

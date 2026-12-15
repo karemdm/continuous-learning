@@ -216,7 +216,7 @@ class Projects:
         if not path.is_file():
             raise ProjectNotFound(project_id)
         try:
-            data = read_json(path, FORMAT_VERSION, MIGRATIONS)
+            data = read_json(path, FORMAT_VERSION, MIGRATIONS, backup=True)
             if needs_merge(data):
                 data = self._merge_segmentation(project_id)
             return from_json(data)
@@ -234,11 +234,11 @@ class Projects:
         """
         path = self.path_of(project_id) / PROJECT_FILE
         with self.lock(project_id):
-            data = read_json(path, FORMAT_VERSION, MIGRATIONS)
+            data = read_json(path, FORMAT_VERSION, MIGRATIONS, backup=True)
             if not needs_merge(data):
                 return data
             merged = migrate(self.path_of(project_id), data)
-            write_json(path, {**merged, "format_version": FORMAT_VERSION})
+            write_json(path, {**merged, "format_version": FORMAT_VERSION}, backup=True)
             return merged
 
     def edit(self, project_id: str, name: str | None = None, description: str | None = None) -> Project:
@@ -514,4 +514,4 @@ class Projects:
         Args:
             project: the project.
         """
-        write_json(self.path_of(project.id) / PROJECT_FILE, to_json(project))
+        write_json(self.path_of(project.id) / PROJECT_FILE, to_json(project), backup=True)

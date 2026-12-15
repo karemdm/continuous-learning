@@ -41,6 +41,7 @@ CACHE_FILES = frozenset({CACHE_FILE})
 EMBEDDING_FILES = frozenset({"vectors.npy", "normal_vectors.npy", "text.npy"})
 WORKER_FILES = frozenset({"spec.json", "cancel", "reserved.json"})
 TEMPORARY_SUFFIXES = (".part", ".tmp")
+BACKUP_SUFFIXES = (".bak", ".damaged")
 LOG_SUFFIXES = frozenset({".log", ".txt"})
 TEXT_SUFFIXES = frozenset({".json", ".jsonl"})
 DATA_SUFFIXES = TEXT_SUFFIXES | frozenset({".png", ".tif", ".tiff", ".webp", ".npz", ".npy"})
@@ -124,7 +125,11 @@ def file_reason(path: Path) -> str | None:
     name = path.name
     lowered = name.lower()
     reason: str | None = None
-    if name in CACHE_FILES or (name.startswith("labels.") and name.endswith(".index.json")):
+    if (
+        name in CACHE_FILES
+        or (name.startswith("labels.") and name.endswith(".index.json"))
+        or lowered.endswith(BACKUP_SUFFIXES)
+    ):
         reason = CACHE
     elif name in EMBEDDING_FILES:
         reason = EMBEDDINGS

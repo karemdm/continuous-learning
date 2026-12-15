@@ -277,3 +277,70 @@ def test_utc_now_is_iso_utc_to_the_second():
     stamp = storage.utc_now()
     parsed = datetime.fromisoformat(stamp)
     assert parsed.utcoffset() == timedelta(0) and parsed.microsecond == 0
+
+
+def test_backup_keeps_the_copy_being_replaced(tmp_path):
+    target = tmp_path / "images.json"
+    storage.write_json(target, {"format_version": 1, "n": 1}, backup=True)
+    assert not storage.backup_of(target).exists()
+    storage.write_json(target, {"format_version": 1, "n": 2}, backup=True)
+    assert json.loads(storage.backup_of(target).read_text(encoding="utf-8"))["n"] == 1
+    assert storage.read_json(target, 1)["n"] == 2
+    assert leftovers(tmp_path) == []
+
+
+def test_write_without_backup_keeps_no_copy(tmp_path):
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1, "n": 1})
+    storage.write_json(target, {"format_version": 1, "n": 2})
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.json"]
+
+
+def test_backup_falls_back_to_a_copy_when_links_are_refused(tmp_path, monkeypatch):
+    def refuse(*_: object) -> None:
+        raise OSError(errno.EPERM, "no links here")
+
+    monkeypatch.setattr(storage.os, "link", refuse)
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1, "n": 1}, backup=True)
+    storage.write_json(target, {"format_version": 1, "n": 2}, backup=True)
+    assert json.loads(storage.backup_of(target).read_text(encoding="utf-8"))["n"] == 1
+
+
+def test_a_damaged_file_is_restored_from_its_previous_copy(tmp_path):
+    target = tmp_path / "tasks.json"
+    storage.write_json(target, {"format_version": 1, "n": 1}, backup=True)
+    storage.write_json(target, {"format_version": 1, "n": 2}, backup=True)
+    target.write_text("{broken", encoding="utf-8")
+    assert storage.read_json(target, 1, backup=True)["n"] == 1
+    assert storage.read_json(target, 1)["n"] == 1
+    assert (tmp_path / "tasks.json.damaged").read_text(encoding="utf-8") == "{broken"
+    assert leftovers(tmp_path) == []
+
+
+def test_a_damaged_file_stays_damaged_without_the_backup_option(tmp_path):
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1, "n": 1}, backup=True)
+    storage.write_json(target, {"format_version": 1, "n": 2}, backup=True)
+    target.write_text("{broken", encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        storage.read_json(target, 1)
+
+
+@pytest.mark.parametrize("previous", [None, "{also broken"])
+def test_a_damaged_file_without_a_good_copy_is_reported(tmp_path, previous):
+    target = tmp_path / "a.json"
+    target.write_text("{broken", encoding="utf-8")
+    if previous is not None:
+        storage.backup_of(target).write_text(previous, encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        storage.read_json(target, 1, backup=True)
+    assert target.read_text(encoding="utf-8") == "{broken"
+
+
+def test_a_missing_file_is_not_brought_back_from_its_copy(tmp_path):
+    target = tmp_path / "a.json"
+    storage.backup_of(target).write_text('{"format_version": 1}', encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        storage.read_json(target, 1, backup=True)
+    assert not target.exists()
