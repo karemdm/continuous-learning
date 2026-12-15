@@ -8646,3 +8646,8 @@ def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_2
     assert ".crumb a { display: inline-flex; align-items: center; min-block-size: 24px; }" in read_static(
         *css, "shell.css"
     )
+
+
+def test_pt_learn_again_text_uses_the_feminine_article_for_a_version():
+    # issue #1516: "cria o m{next}" while every other text says "a m{model}"
+    assert "cria a m{next} e substitui" in texts("pt")["ui.learn.again.replaces"]

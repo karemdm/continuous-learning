@@ -1337,7 +1337,7 @@
   "ui.learn.again.none": "Nenhum exemplo novo desde a m{model}.",
   "ui.learn.failure.details": "Ver detalhes",
   "ui.learn.summary.learned": "A m{model} aprendeu com {examples} exemplos ({head}).",
-  "ui.learn.again.replaces": "Aprender de novo cria o m{next} e substitui as sugestões das imagens sem rótulo. Seus rótulos nunca são alterados.",
+  "ui.learn.again.replaces": "Aprender de novo cria a m{next} e substitui as sugestões das imagens sem rótulo. Seus rótulos nunca são alterados.",
   "ui.learn.again.keeps": "Aprender de novo cria a m{next}. As sugestões continuam as da m{current} até você tornar a m{next} atual em Modelos > Versões. Seus rótulos nunca são alterados.",
   "ui.learn.auto.title": "Aprender de novo sozinho",
   "ui.learn.auto.bar.label": "Aprender de novo sozinho:",

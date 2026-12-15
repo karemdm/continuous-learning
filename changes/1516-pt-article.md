@@ -1,0 +1,1 @@
+- pt: "Aprender de novo cria a m{next}" uses the feminine article, as every other text about a version (#1516).
