@@ -354,7 +354,7 @@ or with the images of its own physical part. With no Normal image the bank is em
 declares `needs.min_per_class` 0. It fails when defects are common in the pool, and a pool under about 20 images is weak;
 it is never a verdict, only an order to look in (the threshold needs 5 Normal images, as for every family). The cost
 grows with the square of the pool: every image is compared with every other. The licence is MIT, and the authors offer a
-commercial licence on request; this application is used for non-commercial research. Worker: `ml/workers/musc.py`,
+commercial licence on request. Worker: `ml/workers/musc.py`,
 scoring in `ml/workers/_musc.py`.
 
 ## `ano-embedding`
