@@ -143,7 +143,8 @@ continuous-learning export --project p0001 ./flowers-export
 takes `--training-set` (train, val and test) or `--model N` (a version in ONNX); `measure
 --project ID --model N --type detection` measures a version of boxes or shapes again. `--help` on each command
 lists its options. `learn --type detection` (or `segmentation`) runs a learn round of boxes (or shapes) with the
-smallest family that matches by example; `--family` and `--variant` choose another.
+smallest family that matches by example; `--family` and `--variant` choose another, for every type (a
+fine-tuning family of classification trains).
 
 If a server answers on the port the command talks to it; if none does, the command runs the app itself and
 stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`

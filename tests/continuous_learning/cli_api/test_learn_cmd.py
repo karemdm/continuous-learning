@@ -2,6 +2,20 @@ import pytest
 
 from continuous_learning.cli import build_parser
 from continuous_learning.cli_api.learn_cmd import start_learn
+from continuous_learning.core.errors_ml import FamilyNotOfType
+
+FAMILIES = {
+    "classification": [
+        {"id": "cls-memory-dinov2", "approach": "memory"},
+        {"id": "cls-memory-siglip2", "approach": "memory"},
+        {"id": "cls-finetune-timm", "approach": "finetune"},
+    ],
+    "anomaly": [
+        {"id": "ano-anomalydino", "approach": "normal_only"},
+        {"id": "ano-patchcore", "approach": "normal_only"},
+    ],
+    "detection": [{"id": "det-finetune-dfine", "approach": "finetune"}],
+}
 
 
 def test_help_names_the_options(capsys):
@@ -15,6 +29,8 @@ class FakeTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
+        if method == "GET":
+            return {"families": FAMILIES[path.rpartition("=")[2]]}
         self.calls.append((method, path, body))
         return {"id": "j1", "state": "queued"}
 
@@ -44,3 +60,29 @@ def test_segmentation_trains_and_a_chosen_family_overrides():
     assert path.endswith("/segmentation/train") and body["family"] == "ins-matching-ntt"
     _, _, body = run_learn("--type", "detection", "--family", "det-finetune-dfine", "--variant", "n")
     assert body["family"] == "det-finetune-dfine" and body["variant"] == "n"
+
+
+def test_a_fine_tuning_family_of_classification_trains_with_its_variant():
+    _, path, body = run_learn("--family", "cls-finetune-timm", "--variant", "efficientnet-b0")
+    assert path == "/api/projects/p0001/types/classification/train"
+    assert body["family"] == "cls-finetune-timm" and body["variant"] == "efficientnet-b0"
+
+
+def test_a_memory_family_of_classification_learns_with_it():
+    _, path, body = run_learn("--family", "cls-memory-siglip2")
+    assert path == "/api/projects/p0001/types/classification/learn"
+    assert body == {"consent": False, "family": "cls-memory-siglip2"}
+    _, _, body = run_learn("--variant", "base")
+    assert body == {"consent": False, "variant": "base"}  # the default family with another variant
+
+
+def test_an_anomaly_family_learns_with_it():
+    _, path, body = run_learn("--type", "anomaly", "--family", "ano-patchcore")
+    assert path.endswith("/anomaly/learn") and body["family"] == "ano-patchcore"
+
+
+def test_a_family_that_is_not_of_the_type_is_refused_with_the_families_of_the_type():
+    with pytest.raises(FamilyNotOfType) as raised:
+        run_learn("--family", "det-finetune-dfine")
+    assert raised.value.params["families"] == "cls-finetune-timm, cls-memory-dinov2, cls-memory-siglip2"
+    assert "cls-finetune-timm" in raised.value.translate("en") and "família" in raised.value.translate("pt")

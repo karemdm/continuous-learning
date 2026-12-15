@@ -144,6 +144,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "nothing_to_undo": HTTPStatus.CONFLICT,
     "family_not_trainable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "family_not_memory": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "family_not_of_type": HTTPStatus.UNPROCESSABLE_ENTITY,
     "derived_source_missing": HTTPStatus.CONFLICT,
     "model_not_found": HTTPStatus.NOT_FOUND,
     "region_not_found": HTTPStatus.NOT_FOUND,

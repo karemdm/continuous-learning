@@ -242,6 +242,15 @@ class FamilyNotMemory(AppError):
         super().__init__("family_not_memory", {"family": family})
 
 
+class FamilyNotOfType(AppError):
+    """The family asked for is not one of the families of the annotation type."""
+
+    def __init__(self, family: str, annotation_type: str, families: str) -> None:
+        super().__init__(
+            "family_not_of_type", {"family": family, "type": annotation_type, "families": families}
+        )
+
+
 class RunNotFound(AppError):
     """No run of the annotation type has this job."""
 

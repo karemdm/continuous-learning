@@ -138,6 +138,7 @@
   "error.suggestion_changed": "A sugestão mudou para a m{model}. Confira e tente de novo.",
   "error.nothing_to_undo": "Não há revisão desta imagem para desfazer.",
   "error.family_not_trainable": "A família {family} não treina: escolha uma família de fine-tuning.",
+  "error.family_not_of_type": "{family} não é uma família de {type}. As famílias de {type} são: {families}.",
   "error.family_not_memory": "A família {family} não aprende pelos exemplos: escolha uma família com memória.",
   "error.derived_source_missing": "Caixas derivadas de mapas precisam de uma versão de um modelo de regiões ou de anomalia com classes de mesmo nome que as classes das caixas.",
   "error.model_not_found": "Não existe o modelo {model} para este tipo.",

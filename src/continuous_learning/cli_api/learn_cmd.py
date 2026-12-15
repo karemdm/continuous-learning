@@ -5,12 +5,18 @@ import argparse
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.errors_ml import FamilyNotOfType
 
 DEFAULT_TYPE = "classification"
 TRAINED_FAMILIES = {  # boxes and shapes learn through a training job (``POST .../train``), with a family
     "detection": ("det-matching-ntt", "tiny-vits14"),
     "segmentation": ("ins-matching-ntt", "tiny-vits14"),
 }
+FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
+FAMILY_HELP = (
+    "family id; classification: a memory family (learn) or a fine-tuning family (train); anomaly: an "
+    "anomaly family; detection, segmentation: a family of boxes or of shapes (GET /api/families lists them)"
+)
 MEASURE_TYPE = "detection"  # a learn round of classification measures itself; this is for boxes and shapes
 
 
@@ -27,12 +33,13 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description=(
             "Learn from the examples of a type. It adds a version; it never makes one current. "
             "Boxes (detection) and shapes (segmentation) learn with a family, by default the smallest "
-            "one that matches by example."
+            "one that matches by example. Classification and anomaly learn with their default family "
+            "unless --family names one; a fine-tuning family of classification trains."
         ),
     )
     learn.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
     learn.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
-    learn.add_argument("--family", default=None, help="family id for detection or segmentation")
+    learn.add_argument("--family", default=None, help=FAMILY_HELP)
     learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
     learn.add_argument("--download", action="store_true", help="agree to download the weights when needed")
     measure = commands.add_parser(
@@ -54,8 +61,60 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
 
+def family_of(transport: Transport, annotation_type: str, family_id: str) -> dict[str, object]:
+    """Find a family among the families of a type.
+
+    Args:
+        transport: the connection to the API.
+        annotation_type: the annotation type (its functionality).
+        family_id: the family asked for.
+
+    Returns:
+        The family as ``GET /api/families`` gives it.
+
+    Raises:
+        FamilyNotOfType: if the type has no family with that id; the error lists the ones it has.
+    """
+    answer = transport.call("GET", f"/api/families?functionality={annotation_type}")
+    families = answer.get("families", []) if isinstance(answer, dict) else []
+    found = next((item for item in families if item.get("id") == family_id), None)
+    if found is None:
+        names = ", ".join(sorted(str(item.get("id")) for item in families))
+        raise FamilyNotOfType(family_id, annotation_type, names)
+    return dict(found)
+
+
+def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, dict[str, object]]:
+    """Choose the route of a learn round and the family part of its body.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options.
+
+    Returns:
+        ``train`` or ``learn`` and the ``family`` and ``variant`` to send (none when the type keeps its
+        default). Boxes and shapes always train; a fine-tuning family of another type trains too.
+
+    Raises:
+        FamilyNotOfType: if ``--family`` is not a family of the type.
+    """
+    if args.family is None:
+        if args.type in TRAINED_FAMILIES:
+            family, variant = TRAINED_FAMILIES[args.type]
+            return "train", {"family": family, "variant": args.variant or variant}
+        return "learn", {} if args.variant is None else {"variant": args.variant}
+    found = family_of(transport, args.type, args.family)
+    trains = args.type in TRAINED_FAMILIES or found.get("approach") == FINETUNE
+    body: dict[str, object] = {"family": args.family}
+    if args.variant is not None:
+        body["variant"] = args.variant
+    return ("train" if trains else "learn"), body
+
+
 def start_learn(transport: Transport, args: argparse.Namespace) -> object:
-    """Queue a learn round and follow its jobs (a training for boxes and shapes, else embedding, learning).
+    """Queue a learn round and follow its jobs: a training, else embedding and learning.
+
+    Boxes, shapes and a fine-tuning family of classification train; the rest learn from the examples.
 
     Args:
         transport: the connection to the API.
@@ -67,12 +126,8 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
     body: dict[str, object] = {"consent": args.download}
     if args.device:
         body["device"] = args.device
-    route = "learn"
-    if args.type in TRAINED_FAMILIES:
-        route = "train"
-        family, variant = TRAINED_FAMILIES[args.type]
-        body["family"] = args.family or family
-        body["variant"] = args.variant or (variant if not args.family else None)
+    route, family = learn_request(transport, args)
+    body.update(family)
     job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/{route}", body)
     return job if args.no_wait else wait_for_job(transport, job)
 
