@@ -258,7 +258,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
     run.target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(run.out / WEIGHTS_FILE), str(run.target))
     write_answers(run.project_dir, run.number, run.answers)
-    # the suggestions Label shows: without the images kept to measure, as a card learned from examples (#1540)
+    # the suggestions Label shows: without the images kept to measure, as a card learned from examples
     shown = {key: guess for key, guess in run.answers.items() if not held_back(run.entries.get(key))}
     run.levels = shown_level_counts(shown, rejected_by_image(run.entries))
     card = train_card(

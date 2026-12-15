@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import read_box_screen, read_com
 
 
 def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds_nothing_to_undo():
-    """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict (#915)."""
+    """The second Ctrl+Z sent a revision the first was changing: a false "another person" conflict."""
     boxes = read_component("box-review.js")
     masks = read_shapes_group("review")
     for script, signature, end, held in (
@@ -18,7 +18,7 @@ def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds
 
 
 def test_a_moved_suggestion_keeps_its_place_and_delete_rejects_a_suggestion():
-    # issue #627: selecting another suggestion put a moved one back, and Delete did nothing on a suggestion
+    # selecting another suggestion put a moved one back, and Delete did nothing on a suggestion
     review = read_component("box-review.js")
     select = review[review.index("export function select(s, id, say = false) {") :]
     select = select[: select.index("\n}\n")]

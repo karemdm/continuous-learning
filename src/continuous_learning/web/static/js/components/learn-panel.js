@@ -296,7 +296,7 @@ function buildElements(s, primary, autoLearn) {
   s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
   s.folded = el("details", { class: "learn-fold" }, s.summary, s.line, s.hint);
   s.switcher = createVersionSwitch({ base: s.base, signal: s.signal, families: () => s.families, onChanged: () => changed(s) });
-  s.foldRow = el("div", { class: "learn-fold-row", hidden: true }, s.folded, s.switcher.element);  // Change version (#1359)
+  s.foldRow = el("div", { class: "learn-fold-row", hidden: true }, s.folded, s.switcher.element);  // Change version
   // folded (Label): the model line and the row of the setting leave the page flow for the popover of the header bar
   s.autoBar = s.fold && s.autoRow ? createAutoLearnBar({ content: [s.foldRow, s.autoRow.element] }) : null;
   const parts = [...(s.fold ? (s.autoBar ? [] : [s.foldRow]) : [s.line, s.hint]), ...(s.autoRow && !s.autoBar ? [s.autoRow.element] : [])];

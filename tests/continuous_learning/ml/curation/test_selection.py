@@ -63,7 +63,7 @@ def test_the_summary_counts_roles_classes_and_tasks_and_a_reference_stays_blind(
 
 
 def test_the_summary_counts_the_images_send_to_review_would_queue():
-    # issue #1421 (action bar): Send to review says "None has a suggestion" or how many change
+    # Send to review says "None has a suggestion" or how many change
     page = [("a", entry(None, "A")), ("b", entry("B", "A")), ("c", entry(None)), ("d", entry(None, "A", "A"))]
     assert summarize(page, {"d"}, {})["suggested"] == 1  # a labeled one and one kept to measure never count
 

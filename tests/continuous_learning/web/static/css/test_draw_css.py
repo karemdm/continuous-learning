@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import read_box_screen, read_sta
 
 
 def test_draw_mode_shows_the_options_of_the_tool_in_a_row_of_44_px_targets_and_fill_holes_is_in_more():
-    """Draw mode of a segmentation type: size slider and presets over the bar, no hint, a 44 px HUD (#248)."""
+    """Draw mode of a segmentation type: size slider and presets over the bar, no hint, a 44 px HUD."""
     draw = read_static("css", "draw.css")
     assert ".label-stage.is-draw > .poly-options {" in draw
     assert "grid-template-rows: auto minmax(0, 1fr) auto auto;" in draw

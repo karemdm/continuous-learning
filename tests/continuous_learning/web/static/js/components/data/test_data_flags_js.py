@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import read_static
 
 
 def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filters_them_with_chips():
-    # issue #1316: the badge with the note in its tooltip, the chips, the Flag button of the selection bar
+    # the badge with the note in its tooltip, the chips, the Flag button of the selection bar
     # and the viewer
     flags = read_static("js", "components", "data", "data-flags.js")
     assert 'insertBefore(button, q("#selection-remove"))' in flags and 'id: "selection-flag"' in flags

@@ -1,5 +1,5 @@
 /**
- * The canvas layer of the masks (issue #226, design of issue #203 section 1): every mask is drawn in its class colour
+ * The canvas layer of the masks: every mask is drawn in its class colour
  * on a canvas below the SVG of the polygons, never into the picture itself. The canvas is the working grid of the
  * image (`workSize` in `mask-pixels.js`), stretched to the picture, so zoom and pan move it with the image.
  *

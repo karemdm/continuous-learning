@@ -194,7 +194,7 @@ function paint(s) {
   if (s.polygonsField) {
     s.polygonsField.hidden = !(data.polygons > 0);  // the option is only for a folder that has polygons
   }
-  // Nothing would be imported: no image (#331), or only polygons that are left out (#825).
+  // Nothing would be imported: no image, or only polygons that are left out.
   s.handle.element.querySelector(".dialog-foot .btn-primary").disabled = data.images === 0 || onlyShapes(data);
   for (const part of [s.table.element, s.summary, s.advanced, s.listedField]) {
     part.hidden = data.images === 0;  // nothing to map or to set

@@ -1,4 +1,4 @@
-"""The folded legend of Data floats inside the window and closes like any popover (issue #1152)."""
+"""The folded legend of Data floats inside the window and closes like any popover."""
 
 from pathlib import Path
 

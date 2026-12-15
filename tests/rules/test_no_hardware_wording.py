@@ -1,4 +1,4 @@
-"""No screen or message talks about the computer the app runs on or its hardware (#579)."""
+"""No screen or message talks about the computer the app runs on or its hardware."""
 
 import json
 import re

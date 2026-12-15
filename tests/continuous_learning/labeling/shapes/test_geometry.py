@@ -126,7 +126,7 @@ def test_clean_ring_clamps_rounds_and_checks():
 
 
 def test_clean_ring_keeps_a_ring_that_crosses_itself():
-    """Issue #1163: the two lobes of a bow tie cancel in the signed area, but the even-odd rule fills them."""
+    """The two lobes of a bow tie cancel in the signed area, but the even-odd rule fills them."""
     width, height = 256, 192
     bow_tie = [
         [20 / width, 20 / height],

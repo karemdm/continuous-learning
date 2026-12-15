@@ -1,4 +1,4 @@
-"""Four annotation types fit the top bar of a phone: sized by their text, wrapping not widening (#1196)."""
+"""Four annotation types fit the top bar of a phone: sized by their text, wrapping not widening."""
 
 from pathlib import Path
 

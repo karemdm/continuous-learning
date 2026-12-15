@@ -1,5 +1,5 @@
 /**
- * The pixels of the masks the brush and the eraser paint (issue #226, docs/UX.md 4.1, design of issue #203 section 3).
+ * The pixels of the masks the brush and the eraser paint (docs/UX.md 4.1).
  * Pure functions, no page: they run the same in the browser and in Node, so the tests check what is saved.
  *
  * A mask is kept on a working grid: the image itself, or the image scaled down when it has more than

@@ -1,4 +1,4 @@
-"""A text action in the page or in a dialog body is never a borderless ghost button (#1214, docs/UX.md 5.2).
+"""A text action in the page or in a dialog body is never a borderless ghost button (docs/UX.md 5.2).
 
 Ghost buttons are for toolbars, table rows and icon buttons; next to bordered buttons a text-only ghost reads
 as a label. These actions are small secondary buttons, and "Manage classes", which opens another page,

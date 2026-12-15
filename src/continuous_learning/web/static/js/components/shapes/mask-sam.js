@@ -1,5 +1,5 @@
 /**
- * Click-to-segment (`S`) of the segmentation types (issue #227, design of issue #203 sections 4, 9 and 12). The
+ * Click-to-segment (`S`) of the segmentation types . The
  * polygon editor (`polygon-editor.js`) makes it like the brush and hands it the shapes and the mask layer.
  *
  * A click adds a positive point, a right click or `Alt+click` a negative one (on a finger, the +/- toggle of the

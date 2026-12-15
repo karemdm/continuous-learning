@@ -4,7 +4,7 @@ from continuous_learning.core.errors import texts
 
 
 def test_the_gallery_opens_from_four_places_and_a_tile_click_opens_the_lightbox():
-    # issue #1421 (gallery): View images, a double click on a cluster, Enter on a chip or region, Show images;
+    # View images, a double click on a cluster, Enter on a chip or region, Show images;
     # the selection grid under the map ignored a click (its onOpen was empty)
     curation = read_static("js", "components", "curation", "curation.js")
     assert "onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true" in curation

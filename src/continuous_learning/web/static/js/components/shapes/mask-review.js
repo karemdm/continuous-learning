@@ -1,5 +1,5 @@
 /**
- * Review of the masks and regions a segmentation model suggested on the Label screen (docs/UX.md 4.1, issue #766).
+ * Review of the masks and regions a segmentation model suggested on the Label screen (docs/UX.md 4.1).
  *
  * It has the same face as the review of suggested boxes (`boxes/box-review.js`), so the screen drives both the same way. A
  * suggestion is a guess, never a label: its pixels are drawn in the `suggestions` layer as a translucent fill in the

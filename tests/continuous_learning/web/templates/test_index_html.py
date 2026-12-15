@@ -8,7 +8,6 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_empty_states_and_folder_dialog_point_to_the_labeled_import_and_the_reference():
-    # issue #1295
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'data-i18n="ui.data.empty.labeled"' in page
     hint = read_static("js", "components", "folder-hint.js")
@@ -36,7 +35,6 @@ def test_settings_lists_the_templates_with_a_confirmed_delete_that_keeps_the_pro
 
 
 def test_overview_shows_the_goal_card_with_a_goal_that_never_blocks_anything():
-    # issue #1327
     html = read_static("..", "templates", "index.html")
     assert 'id="project-progress"' in html
     card = read_static("js", "components", "goal-card.js")
@@ -54,11 +52,10 @@ def test_overview_shows_the_goal_card_with_a_goal_that_never_blocks_anything():
 
 
 def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an_estimate():
-    # issue #1327
     html = read_static("..", "templates", "index.html")
     assert 'id="label-goal"' in html
     status = read_static("js", "components", "goal-status.js")
-    assert "pace.recent > 0" in status  # no pace sentence when nothing was labeled in the window (#1536)
+    assert "pace.recent > 0" in status  # no pace sentence when nothing was labeled in the window
     assert "/pace" in status and "class: `muted ${className}`" in status and "pace?.enough" in status
     assert "createGoalLine(s.project, { withPace: true" in read_static(
         "js", "components", "label", "label-init.js"

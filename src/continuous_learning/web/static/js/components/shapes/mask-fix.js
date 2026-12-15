@@ -1,5 +1,5 @@
 /**
- * The brush and the eraser on a suggested mask or region (issue #808, docs/UX.md 4.1). While the person corrects a
+ * The brush and the eraser on a suggested mask or region (docs/UX.md 4.1). While the person corrects a
  * suggestion on the Label screen, a pad over the image takes the pointer: a drag paints (or erases) the pixels of the
  * suggestion on its own working grid, the right button erases, and a ring shows the size at the zoom now. Every stroke
  * keeps the pixels before it, so Ctrl+Z takes strokes back one by one, and the pixels of the model can be restored.

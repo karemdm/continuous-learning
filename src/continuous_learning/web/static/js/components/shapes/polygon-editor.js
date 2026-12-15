@@ -1,6 +1,5 @@
 /**
- * The polygon editor of the Label workspace for the segmentation types (issue #225, docs/UX.md 4.1, design of issue
- * #203 sections 1, 2, 7 and 12). It has the interface of the box editor (`boxes/box-editor.js`), so the screen of boxes
+ * The polygon editor of the Label workspace for the segmentation types (docs/UX.md 4.1). It has the interface of the box editor (`boxes/box-editor.js`), so the screen of boxes
  * (`boxes/box-screen.js`) drives it the same way: one list of shapes per image, every finished change handed to `onCommit`
  * with the whole new list, the undo history and the saves kept by the screen.
  *
@@ -10,8 +9,8 @@
  * selected one adds a 2 px `--selected-on-canvas` ring in the same black and white sandwich outside it, and its
  * holes get the two-tone hatch `--hatch-hole`. A mask (painted with the brush or imported) is its pixels in the class
  * colour on the canvas layer below the SVG (`mask-layer.js`); it is hit by its pixels, and the selected one gets the
- * same ring around its box. The brush and the eraser (`mask-brush.js`, issue #226) paint the masks; click-to-segment
- * (`mask-sam.js`, issue #227) makes them from clicks and a box.
+ * same ring around its box. The brush and the eraser (`mask-brush.js`) paint the masks; click-to-segment
+ * (`mask-sam.js`) makes them from clicks and a box.
  *
  * Tools: `polygon` (a click adds a vertex; the first vertex, Enter or a double click closes, Backspace removes the
  * last vertex, Esc cancels; the polygon just closed stays selected with its handles), `select` (a click selects the

@@ -52,7 +52,7 @@ function onPress(s, event) {
   if (s.tool === "box") {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
-    // the boxes take no pointer with this tool, so the ones under a click are found by geometry (issue #646)
+    // the boxes take no pointer with this tool, so the ones under a click are found by geometry
     s.gesture = { kind: "draw", start: s.corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: s.corner === null ? null : spanned(s.corner, at), under: boxesUnder(reachable, at), before: s.selectedId };
     return;
   }

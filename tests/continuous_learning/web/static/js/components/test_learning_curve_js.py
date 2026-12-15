@@ -28,7 +28,7 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
 
 @needs_node
 def test_the_curve_of_one_version_runs_from_zero_with_round_ticks():
-    # issue #1154: one version at 120 examples per class had the ticks 119, 120 and 121
+    # one version at 120 examples per class had the ticks 119, 120 and 121
     box = "{width: 560, height: 220, left: 40, right: 16, top: 12, bottom: 30}"
     expression = (
         f"[curveLayout([{{number: 1, x: 120, value: 1, low: 0.92, high: 1}}], {box}),"

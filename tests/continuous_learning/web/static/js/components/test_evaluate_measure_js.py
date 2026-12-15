@@ -25,7 +25,7 @@ def test_an_anomaly_measure_shows_the_auroc_before_any_score_of_a_classification
 
 @needs_node
 def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_step():
-    # issue #1154: "1,00 delas estão certas" read a share as a count, and the page ended with no next step
+    # "1,00 delas estão certas" read a share as a count, and the page ended with no next step
     expression = (
         "[likelyParams({n: 58, share: 0.97, accuracy: 1}, 2),"
         " likelyParams({n: 200, share: 0.5, accuracy: 0.995}, 0),"

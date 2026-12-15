@@ -1,4 +1,4 @@
-"""The install and remove cards use plain words, and Settings shows no size, no path and no command (#610)."""
+"""The install and remove cards use plain words, and Settings shows no size, no path and no command."""
 
 import json
 import re

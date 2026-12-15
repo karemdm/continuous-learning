@@ -1,4 +1,4 @@
-"""The labeling goal of a project type: how many labeled images each class should have (#1327).
+"""The labeling goal of a project type: how many labeled images each class should have.
 
 A choice of the person, kept per project and annotation type; one number for every class of the type. File,
 inside the project folder::

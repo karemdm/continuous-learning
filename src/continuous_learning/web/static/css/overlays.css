@@ -31,7 +31,7 @@
 .legend-scale { display: flex; justify-content: space-between; color: var(--muted); font: var(--font-xs) / 1.2 var(--mono); }
 .legend-note { color: var(--muted); font-size: var(--font-xs); }
 
-/* ---------- the box editor (components/boxes/box-editor.js, design of issue #202 sections 1 and 2) ----------
+/* ---------- the box editor (components/boxes/box-editor.js) ----------
    Boxes live in the stage, which is scaled by the zoom: --zoom on the layer turns every width back into screen
    pixels (--k is one screen pixel). The class colour of a box is data and arrives as --c. */
 
@@ -196,7 +196,7 @@
 }
 .box-corner[hidden] { display: none; }
 
-/* ---------- suggested boxes (components/boxes/box-review.js, design of issue #212): a dashed outline is a guess, never a label ---------- */
+/* ---------- suggested boxes (components/boxes/box-review.js): a dashed outline is a guess, never a label ---------- */
 
 .er-surface { --k: calc(1px / var(--zoom, 1)); position: absolute; inset: 0; pointer-events: none; }
 .canvas-layer.is-peek .er-surface > * { visibility: hidden; }
@@ -259,7 +259,7 @@
   .sg-box { transition: opacity 150ms; }
 }
 
-/* ---------- the polygon editor (components/shapes/polygon-editor.js, issue #225, design of issue #203 sections 1 and 2) ----------
+/* ---------- the polygon editor (components/shapes/polygon-editor.js) ----------
    The shapes are an SVG in pixels of the image; --u is one screen pixel in those units, so every line keeps its
    width in screen pixels at any zoom. A line is the class colour between a black and a white line (the outline
    sandwich); the selected ring is --selected-on-canvas in the same sandwich, outside the outline. */
@@ -374,7 +374,7 @@
 }
 .poly-snap[hidden], .poly-swatch[hidden] { display: none; }
 
-/* ---------- the brush and the eraser (components/shapes/mask-brush.js, issue #226, design of issue #203 section 3) ----------
+/* ---------- the brush and the eraser (components/shapes/mask-brush.js) ----------
    The masks are a canvas of the working grid stretched to the picture, under the SVG of the polygons; the stroke
    being painted is a second canvas above it. Pixels stay square at any zoom (no smoothing): what is shown is what
    is saved. The ring is the size of the brush: 1 px white, 2 px class colour and 1 px black, with a dot in the
@@ -446,7 +446,7 @@
 }
 .brush-ring[hidden], .brush-leader[hidden] { display: none; }
 
-/* ---------- click-to-segment (components/shapes/mask-sam.js, issue #227; design of #203 section 4) ---------- */
+/* ---------- click-to-segment (components/shapes/mask-sam.js) ---------- */
 /* the markers: a black glyph on white, 2 px black ring and 1 px white halo, never a colour accent; a circle adds,
    a diamond removes; hollow while the image is prepared */
 .sam-markers { position: absolute; inset: 0; pointer-events: none; }

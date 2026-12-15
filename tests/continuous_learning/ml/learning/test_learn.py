@@ -157,7 +157,7 @@ def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
 
 
 def test_the_card_counts_only_the_suggestions_a_person_can_review(stack):
-    # issue #1149: "Suggestions made" counted the images kept to measure, which Overview and Label never show
+    # "Suggestions made" counted the images kept to measure, which Overview and Label never show
     ids, _ = stack.populate(per_class=12, teach=4, references=4)
     done = stack.learn()
     assert done.state == "done", (done.error_code, done.error_params)
@@ -514,7 +514,7 @@ def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(s
     assert done.params["family"] == "cls-memory-siglip2" and done.result["family"] == "cls-memory-siglip2"
     card = list_cards(stack.images.projects.path_of(stack.pid))[0]
     assert (card["family"], card["family_version"]) == ("cls-memory-siglip2", 1)
-    # issue #1550: the card records the licences of the family, as the cards of the other types do
+    # the card records the licences of the family, as the cards of the other types do
     assert card["licences"] == ["Apache-2.0", "CC-BY-NC"] and card["research_only"] is True
     assert stack.learn().result["family"] == FAMILY_ID  # no family named: the DINOv2 memory family
 

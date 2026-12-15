@@ -1,5 +1,5 @@
 /**
- * The bar of the review of suggested masks and regions (issue #786, design of issue #203 section 5): the slider and
+ * The bar of the review of suggested masks and regions: the slider and
  * the level toggles that decide which suggestions of the image are shown, the live count and "Accept Likely in this
  * image".
  *

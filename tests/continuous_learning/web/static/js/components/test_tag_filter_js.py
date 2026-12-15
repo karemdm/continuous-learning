@@ -14,7 +14,7 @@ def test_tag_query_sends_each_tag_and_the_mode_only_with_several():
 
 @needs_node
 def test_a_renamed_tag_stays_chosen_in_the_tag_filter_under_its_new_name():
-    # issue #1406: the filter follows the new name (a rename onto a tag already chosen counts once)
+    # the filter follows the new name (a rename onto a tag already chosen counts once)
     expression = """(() => {
         const chosen = {names: ["Night", "dim"], mode: "all"};
         return [

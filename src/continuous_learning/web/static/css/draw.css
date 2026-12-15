@@ -1,5 +1,5 @@
 /*
- * Draw mode of the Label screen of boxes (components/draw-mode.js, spec of issue #222): a full-screen state for a
+ * Draw mode of the Label screen of boxes (components/draw-mode.js): a full-screen state for a
  * finger. The stage of the screen becomes a fixed layer with a top bar, the image and a bottom bar; nothing of the
  * page layout is changed outside `.is-draw`. Where it is offered: under 768 px and on a coarse pointer up to 1099 px
  * (the same query as DRAW_QUERY). Every control is at least 44 px; the canvas stays dark in both themes, the bars
@@ -184,7 +184,7 @@ button.draw-class:hover { background: var(--surface-2); }
 .draw-sheet .picker-option, .draw-sheet .picker-recent-item { min-block-size: 44px; }
 
 /* the options of the tool in use (polygon modes, brush and eraser with the size, click-to-segment) sit in a row over the bottom
-   bar, so the size of the brush is one slider away from the finger; every control is 44 px (issue #248) */
+   bar, so the size of the brush is one slider away from the finger; every control is 44 px */
 .label-stage.is-draw > .poly-options {
   display: flex;
   grid-row: 3;

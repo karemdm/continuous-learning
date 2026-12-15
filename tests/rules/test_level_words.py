@@ -1,7 +1,7 @@
 """The levels of a suggestion are names: Likely / Provável, Uncertain / Incerta, Don't know / Não sei.
 (UX.md 4.4).
 
-Each is written with its capital and never inflected, and the counts name the level first (#1216).
+Each is written with its capital and never inflected, and the counts name the level first.
 """
 
 import json

@@ -291,7 +291,7 @@ button.chip-reference[aria-pressed="true"]::before { content: "\2713"; inline-si
 .reference-note { margin: 0; flex: 1 1 24rem; }
 .reference-close[hidden] { display: none; }
 @media (min-width: 768px) {
-  /* one compact line (#1358): the sentence ends in an ellipsis, whole in its tooltip */
+  /* one compact line: the sentence ends in an ellipsis, whole in its tooltip */
   .reference-bar { flex-wrap: nowrap; gap: var(--space-3); padding-block: 2px; }
   .reference-note { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .reference-bar > .btn, .reference-toggle { flex: none; }

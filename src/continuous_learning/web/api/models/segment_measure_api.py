@@ -1,4 +1,4 @@
-"""Routes of the measure of a segmentation version: its worst images and the overlay of an image (#733).
+"""Routes of the measure of a segmentation version: its worst images and the overlay of an image.
 
 The numbers are in the card of the version (``GET .../models/{n}``: ``measure``). These routes give what the
 Measure tab draws besides them, read only and never changing a label, a suggestion or a version:

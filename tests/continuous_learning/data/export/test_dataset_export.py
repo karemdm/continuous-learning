@@ -138,7 +138,7 @@ def test_the_export_copies_originals_and_writes_the_csv_and_the_manifest(stack, 
 
 
 def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, tmp_path):
-    """Issue #804: an image with only a reference class went to _unlabeled with no class at all."""
+    """An image with only a reference class went to _unlabeled with no class at all."""
     projects, images, labels, *_ = stack
     loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
     trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
@@ -767,7 +767,7 @@ def test_the_boxes_kept_to_measure_are_exported_when_asked(stack, tmp_path, make
 def test_a_label_with_boxes_of_its_own_exports_only_those_when_reference_is_asked(
     stack, tmp_path, make_image
 ):
-    """The reference is for the images that have no box of their own; the manifest counts follow (#692)."""
+    """The reference is for the images that have no box of their own; the manifest counts follow."""
     root = tmp_path / "src"
     expected = build_yolo(root, make_image, 4)
     pid = new_project(stack, "Own and reference")

@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import read_static
 
 
 def test_the_chosen_grid_segment_keeps_the_weight_of_the_others():
-    """A bold chosen segment changed its width when the choice moved (#1287)."""
+    """A bold chosen segment changed its width when the choice moved."""
     learn = read_static("css", "label-learn.css")
     chosen = learn[learn.index('.segmented > .review-segment[aria-checked="true"] {') :].split("}")[0]
     assert "font-weight: var(--weight-medium);" in chosen

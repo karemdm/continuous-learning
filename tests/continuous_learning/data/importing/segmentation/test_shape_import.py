@@ -234,7 +234,7 @@ def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing
 def test_teach_some_gives_every_class_its_examples_and_the_count_of_the_preview(
     tmp_path, make_image, stack, pid
 ):
-    """Issue #1166: A is in the most images, always with a rarer class, so it was never the one drawn."""
+    """A is in the most images, always with a rarer class, so it was never the one drawn."""
     root = tmp_path / "many"
     kinds = [("A", "B")] * 4 + [("A", "C")] * 4 + [("B",)] * 3 + [("C",)] * 3
     places = {"A": (2, 2, 18, 18), "B": (22, 2, 38, 18), "C": (42, 2, 58, 18)}

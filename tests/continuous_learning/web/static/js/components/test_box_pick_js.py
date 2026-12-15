@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 
 @needs_node
 def test_a_box_inside_another_can_be_selected_and_a_repeated_click_walks_the_boxes_under_the_pointer():
-    # issue #627: the outer suggestion took every click, so the box inside it could not be selected
+    # the outer suggestion took every click, so the box inside it could not be selected
     items = (
         '[{id: "outer", bbox: [0, 0, 0.8, 0.9]}, {id: "inner", bbox: [0.1, 0.4, 0.3, 0.4]},'
         ' {id: "far", bbox: [0.85, 0, 0.1, 0.1]}]'
@@ -34,7 +34,7 @@ def test_a_box_inside_another_can_be_selected_and_a_repeated_click_walks_the_box
 
 @needs_node
 def test_with_the_box_tool_a_click_on_a_suggestion_or_a_box_selects_it_and_a_drag_draws():
-    """Issue #646: with the Box tool a click on a suggestion began a two-click box instead of selecting it."""
+    """With the Box tool a click on a suggestion began a two-click box instead of selecting it."""
     expression = (
         "[boxToolClick({corner: false, suggestion: true, box: false}),"
         " boxToolClick({corner: false, suggestion: true, box: true}),"

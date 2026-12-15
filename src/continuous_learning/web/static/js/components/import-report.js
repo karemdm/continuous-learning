@@ -5,7 +5,7 @@
  * green for a clean finish, blue for information (duplicates, boxes kept), amber when a file was refused or a
  * name was not found, red for a failed import. Only a failed import starts open. A clean report (green or blue)
  * leaves the page after a while for a toast at the bottom corner, so the images start higher; its Details bring it
- * back (#1358).
+ * back.
  *
  * Done, cancelled and failed imports have their own icon and words (never colour alone). Anything the job kept
  * before it stopped is said plainly: cancelling and an interrupted import both keep the images done so far.

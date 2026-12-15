@@ -64,7 +64,7 @@ def test_a_device_the_family_cannot_use_keeps_its_reason_for_the_keyboard_and_th
 
 
 def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
-    """The dead ends open the Data dialog, which sends the share or the images (#608)."""
+    """The dead ends open the Data dialog, which sends the share or the images."""
     for parts in (
         ("components", "train-panel.js"),
         ("components", "version-card.js"),
@@ -77,7 +77,7 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
     assert 'reserve: "1"' in link and "ui.models.boxrun.reserve" in link
     dialog = read_static("js", "components", "reserve-dialog.js")
     assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
-    # issue #1148: the share says what it keeps, and warns when a class stays too small to measure, before
+    # the share says what it keeps, and warns when a class stays too small to measure, before
     assert "labels/reserve/preview?percent=" in dialog and "ui.reference.reserve.too_few" in dialog
     assert 'select.addEventListener("change", () => chooseShare(' in dialog
     library = read_data_page()
@@ -90,7 +90,7 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
 
 
 def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_machine():
-    """No weights question without examples, no time or size measured here, no lost compare job (#608)."""
+    """No weights question without examples, no time or size measured here, no lost compare job."""
     train = read_static("js", "components", "train-panel.js")
     assert "start.disabled = blocked || total === 0" in train and "start.title = total === 0" in train
     card = read_static("js", "components", "version-card.js")
@@ -117,7 +117,7 @@ def test_the_train_side_says_a_slow_cpu_and_the_estimate_of_the_project():
 
 
 def test_detection_training_says_that_only_complete_images_teach_and_label_says_what_complete_does():
-    """Issue #1200: a person who drew a box is never told there are none; Complete is explained."""
+    """A person who drew a box is never told there are none; Complete is explained."""
     panel = read_static("js", "components", "train-panel.js")
     assert (
         "words.none_open && s.ctx.inProgress > 0" in panel and panel.count("noExamples(s, words)") == 3
@@ -135,7 +135,7 @@ def test_detection_training_says_that_only_complete_images_teach_and_label_says_
 
 
 def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():
-    """Issue #1197: fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
+    """Fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
     panel = read_static("js", "components", "train-panel.js")
     assert (
         'el("div", { class: "side-actions" }, s.working, s.start' in panel
@@ -148,7 +148,7 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
 
 
 def test_the_status_line_by_train_follows_the_step_of_a_run_by_example():
-    """Issue #1521: a run by example has no epoch, so its line names the step instead of "Preparing"."""
+    """A run by example has no epoch, so its line names the step instead of "Preparing"."""
     panel = read_static("js", "components", "train-panel.js")
     assert 'typeof found.step === "string"' in panel and "stepStatus(found)" in panel
     assert "export function stepStatus" in read_static("js", "components", "run-detail.js")

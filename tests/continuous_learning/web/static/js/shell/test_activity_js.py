@@ -26,7 +26,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
 
 
 def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the_run():
-    """Issue #1190: `resumed` of the job is a sentence in the Activity row and in the card of the run."""
+    """`resumed` of the job is a sentence in the Activity row and in the card of the run."""
     activity = read_static("js", "shell", "activity.js")
     assert (
         'job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") })'
@@ -49,7 +49,7 @@ def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the
 
 
 def test_activity_names_the_learning_not_its_preparation_and_shows_the_step_as_a_detail():
-    """The embed job that a learning queued is named after the learning; the step is a second line (#1153)."""
+    """The embed job that a learning queued is named after the learning; the step is a second line."""
     activity = read_static("js", "shell", "activity.js")
     assert 'job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest"' in activity
     assert '"activity-phase muted"' in activity

@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 
 @needs_node
 def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_size_of_the_image():
-    """Issue #808: the brush works on the grid of the suggestion; the answer has the size of the image."""
+    """The brush works on the grid of the suggestion; the answer has the size of the image."""
     expression = (
         "(() => {"
         " const grid = {width: 4, height: 2};"
@@ -48,7 +48,7 @@ def test_the_pixels_of_a_suggestion_are_corrected_on_the_grid_and_sent_at_the_si
 
 @needs_node
 def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_are():
-    """Issue #944: the guard of the browser says what the server says (``specks_of``)."""
+    """The guard of the browser says what the server says (``specks_of``)."""
     expression = (
         "(() => { const given = new Uint8Array(2000).fill(0); given.fill(1, 0, 1500);"
         " const crumb = new Uint8Array(2000); crumb.fill(1, 0, 1);"

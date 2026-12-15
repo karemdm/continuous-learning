@@ -86,7 +86,7 @@ def test_the_phone_layouts_of_train_and_review_fit_the_width():
 
 
 def test_a_disabled_choice_of_a_segmented_control_is_muted_and_never_struck_through():
-    # issue #688: the GPU option had a line through it, which reads as an error
+    # the GPU option had a line through it, which reads as an error
     css = read_static("css", "models.css")
     assert '.segmented > button[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }' in css
     assert ".btn.picker-crumb, .picker-crumb, .picker-crumb-text { white-space: normal;" in css

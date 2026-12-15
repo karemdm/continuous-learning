@@ -1,4 +1,4 @@
-"""Routes of the labeling goal of a type: how many labeled images each class should have (#1327).
+"""Routes of the labeling goal of a type: how many labeled images each class should have.
 
 The routes are ``GET`` and ``PUT /api/projects/{id}/types/{annotation_type}/goal``. A goal is a plan:
 saving it never touches a label and nothing waits for it.

@@ -1,4 +1,4 @@
-"""Routes of the setting that makes a type learn again on its own (#444).
+"""Routes of the setting that makes a type learn again on its own.
 
 The routes are ``GET`` and ``PUT /api/projects/{id}/types/{annotation_type}/auto-learn``. Saving the setting
 never touches a label. When the new setting is on and the examples since the newest version already reach its

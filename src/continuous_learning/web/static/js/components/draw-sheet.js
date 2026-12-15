@@ -1,5 +1,5 @@
 /**
- * The class bottom sheet of Draw mode (spec of issue #222): a panel that rises from the bottom of the screen over
+ * The class bottom sheet of Draw mode: a panel that rises from the bottom of the screen over
  * the image, with a grab handle, a title and the class picker of the screen inside. It has three detents (25 %, 60 %
  * and 90 % of the screen): the handle is dragged to a detent, or tapped to go to the next one, and the search of the
  * picker has the focus at 90 %. A tap on the scrim, Esc or a drag below the lowest detent close it. The picker is the

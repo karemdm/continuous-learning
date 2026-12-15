@@ -1,4 +1,4 @@
-"""The pace of labeling, an estimate worked out only from the times stored in the labels (#1327).
+"""The pace of labeling, an estimate worked out only from the times stored in the labels.
 
 Nothing is recorded about the person: the time is the ``updated.at`` every label already carries. The pace is
 the labels of the last ``WINDOW_DAYS`` days divided by that many days, and it is given only when the type has

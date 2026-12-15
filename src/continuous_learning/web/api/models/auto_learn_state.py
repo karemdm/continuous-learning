@@ -1,4 +1,4 @@
-"""What learning again on its own is doing, for the screens and for the routes that write a label (#444).
+"""What learning again on its own is doing, for the screens and for the routes that write a label.
 
 ``auto_out`` is the ``auto`` block of ``GET .../models``. ``after_label_write`` is the dependency of the
 routes that write a label of a person: once the write succeeded, it lets ``AutoLearn`` look at the type;

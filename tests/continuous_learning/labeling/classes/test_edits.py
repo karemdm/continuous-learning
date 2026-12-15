@@ -487,7 +487,7 @@ def test_reserving_a_share_draws_inside_each_class_and_leaves_examples(labels, p
 
 
 def test_the_preview_of_a_share_counts_what_the_share_keeps_and_keeps_nothing(labels, pid, ids):
-    # issue #1148: the dialog says how many images each class gives before anything is kept
+    # the dialog says how many images each class gives before anything is kept
     for position, image_id in enumerate(ids):
         labels.set_class(pid, image_id, "c001" if position < 4 else "c002", 0)
     assert labels.reserve_share_preview(pid, 50) == {"c001": 2, "c002": 1}

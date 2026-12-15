@@ -27,7 +27,7 @@ def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
 
 @needs_node
 def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the_apply():
-    """Issue #1166: planSets of the preview gives every class its examples with the counts of plan_sets."""
+    """PlanSets of the preview gives every class its examples with the counts of plan_sets."""
     rng = random.Random(1166)
     for _ in range(20):
         keys = [f"k{index}" for index in range(rng.randint(1, 5))]

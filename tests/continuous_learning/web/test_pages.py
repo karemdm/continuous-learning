@@ -206,7 +206,7 @@ def test_task_and_job_are_the_words_in_both_languages_and_the_type_is_tipo():
 
 
 def test_every_progress_bar_is_named_by_the_line_that_says_what_it_shows():
-    """A `<progress>` needs a name (ARIA 1.2): each one points at its title or status line (#1212)."""
+    """A `<progress>` needs a name (ARIA 1.2): each one points at its title or status line."""
     for name in ("learn-panel", "example-dialog", "export-card", "import-card", "archive-card"):
         source = read_static("js", "components", f"{name}.js")
         assert (
@@ -225,7 +225,7 @@ def test_no_script_uses_the_deprecated_routes_or_the_deprecated_project_fields()
 
 
 def test_the_curve_name_and_the_counted_sentences_have_a_singular_form():
-    """One version is "1 version", not "1 versions" (#1213)."""
+    """One version is "1 version", not "1 versions"."""
     for lang in ("en", "pt"):
         texts_lang = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for key in ("ui.evaluate.curve.summary", "ui.projects.tile_meta", "ui.label.progress.text"):
@@ -243,7 +243,7 @@ def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages()
 
 
 def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_language():
-    """pt has no English mask or prompt, the key hint names its keys, the undo text is one status (#852)."""
+    """pt has no English mask or prompt, the key hint names its keys, the undo text is one status."""
     pt, en = texts("pt"), texts("en")
     for key, text in pt.items():
         if key.startswith(("ui.sam.", "ui.shapes.describe.")):
@@ -255,7 +255,7 @@ def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_languag
 
 
 def test_the_class_folders_export_report_agrees_in_pt_and_the_note_lists_the_columns_of_the_csv():
-    """The pt report has no plural name before a singular verb; the note names reference_class (#890)."""
+    """The pt report has no plural name before a singular verb; the note names reference_class."""
     assert texts("pt")["ui.export.card.sum.done"] == "Exportação em {format}: {parts}."
     assert texts("en")["ui.export.card.sum.done"] == "{format} exported: {parts}."
     for lang in ("en", "pt"):
@@ -273,7 +273,7 @@ def test_no_text_names_the_machine_its_speed_or_a_local_path():
 
 
 def test_delete_project_texts_do_not_promise_a_trash_the_app_cannot_open():
-    """No text of the delete flow says the project goes to a trash or can be restored (#828)."""
+    """No text of the delete flow says the project goes to a trash or can be restored."""
     for language in ("en", "pt"):
         data = texts(language)
         for key in (
@@ -374,7 +374,7 @@ def test_the_shape_copy_texts_mirror_the_box_ones_in_both_languages():
 
 
 def test_pt_learn_again_text_uses_the_feminine_article_for_a_version():
-    # issue #1516: "cria o m{next}" while every other text says "a m{model}"
+    # "cria o m{next}" while every other text says "a m{model}"
     assert "cria a m{next} e substitui" in texts("pt")["ui.learn.again.replaces"]
 
 

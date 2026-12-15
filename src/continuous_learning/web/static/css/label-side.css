@@ -39,7 +39,7 @@
   position: absolute;
   z-index: 20;
   inset-block-start: calc(100% + var(--space-1));
-  inset-inline-start: 0;  /* the bar sits at the left edge below 1400 px: opening towards the right keeps the popover inside the window (#812) */
+  inset-inline-start: 0;  /* the bar sits at the left edge below 1400 px: opening towards the right keeps the popover inside the window */
   display: grid;
   gap: var(--space-3);
   inline-size: min(26rem, calc(100vw - 2rem));
@@ -69,7 +69,7 @@
 .review-order[hidden], .review-order-help[hidden] { display: none; }
 .review-order-label { color: var(--text-2); font-size: var(--text-sm); }
 .review-order-select { min-block-size: var(--control-row); inline-size: auto; }
-/* the explanation of the orders floats under the "?" (#1358): it never pushes the image down */
+/* the explanation of the orders floats under the "?": it never pushes the image down */
 .review-order-help { inset-inline: 0 auto; inline-size: max-content; max-inline-size: min(36rem, 92vw); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
 .review-order-help p { margin: 0 0 var(--space-1); }
 .review-order-help p:last-child { margin: 0; }
@@ -100,7 +100,7 @@
   .review-row-lower .review-include { flex: 1 1 auto; }
   .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
   .review-everything { order: 2; }
-  /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover (#1358) */
+  /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover */
   .review-source { flex: 1 1 14rem; min-inline-size: 0; }
   .review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .review-source > .btn { flex: none; }
@@ -119,11 +119,11 @@
 }
 .label-learn .btn, .label-head #label-keys { white-space: nowrap; }
 @media (min-width: 768px) and (max-width: 1599px) {
-  /* the header is one row with the auto-learn bar (#1358): Keyboard shortcuts keeps its icon and its name for screen readers */
+  /* the header is one row with the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
   .label-head #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* ---------- design review #541: one slot for the key badge, 44 px targets on touch ---------- */
+/* ---------- the key badge: one slot for the key badge, 44 px targets on touch ---------- */
 
 .picker-key-slot { visibility: hidden; }  /* classes 10 and up keep the 24 px slot, so every swatch and name start at the same x */
 @media (pointer: coarse) { .picker-key { display: none; } }  /* the keys 1-9 are keyboard hints: not drawn on a touch screen */
@@ -174,8 +174,8 @@
   .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
   .box-threshold { container: threshold / inline-size; }
 }
-/* a narrow stage (the queue and the side panel open) keeps the slider and the Likely and Uncertain toggles on ONE row
-   (#1358): the words at the ends of the track and of the toggles give way; the slider and the toggles keep their
+/* a narrow stage (the queue and the side panel open) keeps the slider and the Likely and Uncertain toggles on ONE row:
+   the words at the ends of the track and of the toggles give way; the slider and the toggles keep their
    names for screen readers and on hover */
 @container threshold (max-width: 759px) {
   .box-threshold .threshold-end { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

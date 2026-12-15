@@ -39,7 +39,7 @@ class::
 
 Only the boxes of the label are exported, never the reference boxes kept to measure, unless
 ``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
-import gave them, so a dataset can leave the app whole (#692). The formats read back by the import give the
+import gave them, so a dataset can leave the app whole. The formats read back by the import give the
 same boxes (tested for the four).
 
 **Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the

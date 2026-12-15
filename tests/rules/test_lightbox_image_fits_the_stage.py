@@ -1,4 +1,4 @@
-"""The Data lightbox image sits in a definite area of the stage, so it is scaled down to fit (issue #1170)."""
+"""The Data lightbox image sits in a definite area of the stage, so it is scaled down to fit."""
 
 import re
 from pathlib import Path

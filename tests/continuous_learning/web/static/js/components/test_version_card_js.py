@@ -33,12 +33,12 @@ def test_a_version_names_the_suggestions_that_are_left():
     )
     rest, boxes, image = node_json(("components", "version-card.js"), "suggestedLevels", expression)
     assert rest == "ui.models.card.suggested_rest" and boxes == "ui.models.card.suggested"
-    # issue #1540: a type of the whole image always names Don't know, as the review chips of Label do
+    # a type of the whole image always names Don't know, as the review chips of Label do
     assert image == "ui.models.card.suggested_rest"
 
 
 def test_the_suggestions_tile_of_a_version_card_says_what_it_counts():
-    # issue #1149: Models said "Suggestions made 60" while Overview and Label said 0
+    # Models said "Suggestions made 60" while Overview and Label said 0
     card = read_static("js", "components", "version-card.js")
     assert '"ui.models.card.suggestions_help"' in card
     for language in ("en", "pt"):
@@ -97,7 +97,7 @@ def test_the_card_of_a_version_asks_its_family_whether_it_exports():
     ],
 )
 def test_export_is_offered_where_the_server_exports(card, family, offered):
-    """Issue #1106: a fine-tuned U-Net version offers Export; versions that find by example still do not."""
+    """A fine-tuned U-Net version offers Export; versions that find by example still do not."""
     assert (
         node_json(("components", "version-card.js"), "exportable", f"exportable({card}, {family})") is offered
     )
@@ -129,7 +129,7 @@ def test_the_anomaly_type_learns_with_learn_and_lists_its_image_auroc_in_version
 
 
 def test_the_train_and_version_words_explain_themselves_to_a_newcomer():
-    # issue #1147: "ridge", "Proven", "M parameters" and "self-supervised backbones" were never explained
+    # "ridge", "Proven", "M parameters" and "self-supervised backbones" were never explained
     for name in ("version-card.js", "run-list.js"):
         script = read_static("js", "components", name)
         assert 'rows.push([t("ui.models.card.head"), headName(card)]);' in script, name
@@ -163,7 +163,7 @@ def test_a_measured_version_of_regions_says_the_miou_of_its_baseline():
 
 
 def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_needs():
-    """Issue #807: the row said "Not enough data (35)", a bare count of the reserved images."""
+    """The row said "Not enough data (35)", a bare count of the reserved images."""
     card = read_static("js", "components", "version-card.js")
     cell = card[card.index("export function referenceCell(card) {") :]
     cell = cell[: cell.index("\n}\n")]

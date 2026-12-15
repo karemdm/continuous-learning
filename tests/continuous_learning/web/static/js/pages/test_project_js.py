@@ -7,7 +7,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_settings_draws_the_classes_and_the_danger_zone_only_after_the_types():
-    # issue #1168: the Annotation types section arrived a second later and pushed the class table down
+    # the Annotation types section arrived a second later and pushed the class table down
     page = read_static("js", "pages", "project.js")
     draw = page[page.index("async function draw()") : page.index("setCurrentProject(project);")]
     assert draw.index("await showSummary();") < draw.index("mountClassPanel(panel, project")

@@ -390,7 +390,7 @@ def test_a_mask_next_to_its_image_is_kept_with_it_and_not_imported_as_an_image(
 
 
 def test_a_label_bmp_mask_is_kept_with_its_image_as_a_png(store, projects, pid, src, make_image):
-    """The KolektorSDD pair PartN.jpg and PartN_label.bmp is an image and its mask, not two images (#827)."""
+    """The KolektorSDD pair PartN.jpg and PartN_label.bmp is an image and its mask, not two images."""
     make_image(src / "Part0.jpg", seed=1)
     mask = write_mask(src / "Part0_label.bmp")
     report = import_files(store, pid, src)

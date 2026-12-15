@@ -5,7 +5,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
-    # issue #1150: the list said 80% (240 of 300) while Overview and Data said 100% (240 of 240)
+    # the list said 80% (240 of 300) while Overview and Data said 100% (240 of 240)
     card = read_static("js", "components", "project-card.js")
     assert "labelableImages(project.images ?? 0, project.references ?? 0)" in card
     assert "labeledCount(project) / project.images" not in card
@@ -15,7 +15,7 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
 
 @needs_node
 def test_change_type_is_in_the_project_menu_and_the_overview_and_says_what_happens_to_the_classes():
-    # issue #1367: a type chosen by mistake could only be fixed by deleting the project
+    # a type chosen by mistake could only be fixed by deleting the project
     card = read_static("js", "components", "project-card.js")
     assert 'icon: "sliders", onSelect: () => actions.changeType(project)' in card
     page = read_static("js", "pages", "projects.js")

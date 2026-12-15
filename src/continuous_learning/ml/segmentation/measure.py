@@ -1,4 +1,4 @@
-"""Measure a segmentation version on the reference and keep what the views of the Measure tab need (#733).
+"""Measure a segmentation version on the reference and keep what the views of the Measure tab need.
 
 The reference is what a person kept to measure: the polygons and masks of the images still in the
 evaluation (``LabelEntry.in_evaluation``). The measure follows the **output of the model**, not the type of

@@ -50,7 +50,7 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
     steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
     # every image that can be labeled is labeled (the references are not labeled)
     # no versions: as before; versions and none current: choose one; one current: up to date; a single
-    # version that is not current: make it current (issue #1155: there was nothing to choose among)
+    # version that is not current: make it current, so there is something to choose among
     expected = [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
     assert steps == [*expected, ["version", "version"], ["current", "current"]]
     left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
@@ -93,7 +93,7 @@ def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
 
 
 def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_info_tab():
-    """No classification or detection wording on the segmentation screens (#854)."""
+    """No classification or detection wording on the segmentation screens."""
     summary = read_static("js", "components", "project-summary.js")
     assert 'SHAPE_TYPES.has(project.type) ? "shapes"' in summary
     assert 't("ui.next.stat.tasks")' not in summary

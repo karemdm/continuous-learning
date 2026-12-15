@@ -8,7 +8,7 @@ def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_
 
 
 def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_types():
-    # issue #1367: Enter in the name created a classification project without the type ever being chosen
+    # Enter in the name created a classification project without the type ever being chosen
     dialogs = read_static("js", "components", "project-dialogs.js")
     assert "checked: first" not in dialogs
     assert "submitOnEnter(body, () => cards.hidden || typeChosen(body, general));" in dialogs

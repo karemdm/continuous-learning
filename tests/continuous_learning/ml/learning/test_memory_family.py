@@ -19,7 +19,7 @@ def test_a_memory_family_names_its_backbone_and_refuses_what_does_not_learn_from
     assert memory_family(catalogue, "cls-memory-dinov2", variant_id="vitb14") == MemoryFamily(
         "cls-memory-dinov2", 1, "dinov2", "vitb14"
     )
-    # the licence block rides along for the card (issue #1550)
+    # the licence block rides along for the card
     assert memory_family(catalogue, "cls-memory-dinov2").licence == catalogue.get("cls-memory-dinov2").licence
     with pytest.raises(FamilyNotMemory):
         memory_family(catalogue, "cls-finetune-timm")

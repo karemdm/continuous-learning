@@ -90,7 +90,7 @@ export function targetText(found) {
     if (!best) {
       return t("ui.likely.unreachable", { target });
     }
-    // the reason in plain words next to the message: even all right, a few images leave a wide interval (#1541)
+    // the reason in plain words next to the message: even all right, a few images leave a wide interval
     const values = { target, right: formatNumber(best.right), n: formatNumber(best.n), low: percentDown(best.accuracy.low) };
     return t("ui.likely.unreachable_why", values);
   }

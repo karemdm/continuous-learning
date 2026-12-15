@@ -1,4 +1,4 @@
-"""App settings headings follow the scale, and Caches sits above the caches it groups (#1206).
+"""App settings headings follow the scale, and Caches sits above the caches it groups.
 
 The parts of "Components and caches" (the environment, the components, Caches) are h3 with the base h3 style;
 each cache inside Caches is an h4. No rule of the storage card gives a heading a weight or size of its own.

@@ -6,13 +6,13 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
-    # issue #630: rows read "pedestrian, pedestrian" with nothing to tell them apart
+    # rows read "pedestrian, pedestrian" with nothing to tell them apart
     shapes = read_static("js", "components", "shape-list.js")
     assert 'class: "shape-meta muted"' in shapes and "ui.boxes.shapes.number" in shapes
 
 
 def test_the_buttons_of_a_shape_row_are_named_with_its_number_and_the_details_wrap():
-    """Two rows of one class had the same eye and "more" names, and the size was cut by an ellipsis (#856)."""
+    """Two rows of one class had the same eye and "more" names, and the size was cut by an ellipsis."""
     shapes = read_static("js", "components", "shape-list.js")
     assert 'words("ui.boxes.hide_one", { name, number })' in shapes
     assert 'words("ui.boxes.more_one", { name, number })' in shapes

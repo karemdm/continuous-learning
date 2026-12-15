@@ -816,7 +816,7 @@ def test_reserving_a_share_draws_from_the_labelled_images(client, pid, ids):
 
 
 def test_the_preview_of_a_share_says_what_each_class_would_keep_and_the_floor(client, pid, ids):
-    # issue #1148: the person learned that 8 images were too few to measure only after learning
+    # the person learned that 8 images were too few to measure only after learning
     for number, image_id in enumerate(ids):
         put(client, pid, image_id, "c001" if number < 2 else "c002", 0)
     client.post(reserve_url(pid), json={"image_ids": [ids[2]]})  # c002 already keeps one

@@ -1,10 +1,10 @@
 /**
- * Which box a click takes when boxes overlap (issue #627), the same rule for the boxes of a person and for the
+ * Which box a click takes when boxes overlap, the same rule for the boxes of a person and for the
  * suggested ones: the smallest box under the pointer comes first (a box inside another one can always be
  * reached), a press keeps the selected box when it is under the pointer (so a large selected box can be dragged
  * from anywhere inside it), and a click that does not move goes on to the next box under the pointer, smallest
  * first and round again (a repeated click walks every box at that point). With the Box tool a click on a box selects
- * it too (issue #646, `boxToolClick`). Pure functions: no DOM.
+ * it too (`boxToolClick`). Pure functions: no DOM.
  * @module components/box-pick
  */
 
@@ -63,7 +63,7 @@ export function drawOrder(items) {
 }
 
 /**
- * Tell what a click (a press that did not move) does with the Box tool (issue #646). As in Label Studio and
+ * Tell what a click (a press that did not move) does with the Box tool. As in Label Studio and
  * Roboflow, a click on a box selects it, also with the Box tool, so a suggestion can be answered without changing
  * tools: the suggestions come first (they lie on top, as with the Select tool), then the boxes of the person. A drag
  * always draws, also from inside a box (a part inside an object), and a click on empty space places the first

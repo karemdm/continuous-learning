@@ -92,7 +92,7 @@ def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it()
 
 
 def test_the_image_navigation_is_one_cluster_with_first_last_and_a_position_field(client):
-    """|< < [3 / 15] > >| in one cluster, Home and End as shortcuts, nothing in the More menu (#1298)."""
+    """|< < [3 / 15] > >| in one cluster, Home and End as shortcuts, nothing in the More menu."""
     page = client.get("/").text
     cluster = page[page.index('<div class="label-goto-cluster"') : page.index('id="label-zoom-out"')]
     order = [
@@ -135,7 +135,7 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
 
 
 def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total_is_written_again():
-    """The Undo message is anchored here too (#382) and a restored row quotes the total (#386)."""
+    """The Undo message is anchored here too and a restored row quotes the total."""
     assert 'anchorToasts(q(s, ".label-toolbar"), s.signal)' in read_label_screen()
     queue = read_static("js", "components", "label-queue.js")
     assert 's.list.children[index].setAttribute("aria-label", describe(s, s.items[index], index))' in queue
@@ -143,7 +143,7 @@ def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total
 
 
 def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_the_chip_and_the_note():
-    # issue #829: at 900 px the sentence took the room and the chip and the rejection note were cut
+    # at 900 px the sentence took the room and the chip and the rejection note were cut
     screen = read_label_screen()
     assert "strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)" in screen
     assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen

@@ -123,7 +123,7 @@ function projectNumbers(summary) {
 }
 
 /**
- * Read the numbers a Label screen opens with, asking `labels/summary` once (issue #1123). On the whole project one
+ * Read the numbers a Label screen opens with, asking `labels/summary` once. On the whole project one
  * answer holds both the numbers of the project and the review of the screen, since the classes and the images kept
  * to measure change only its `suggestions` and `status`; on a task or a job the numbers come from its images and the
  * review from the summary of the scope.

@@ -23,7 +23,7 @@ export const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam
 
 export const MODE_KEY = "sam_mode";
 
-/** The setting that says what an accepted candidate becomes: `mask` or `polygon` (issue #710). */
+/** The setting that says what an accepted candidate becomes: `mask` or `polygon`. */
 export const KEEP_KEY = "sam_keep";
 
 /** The setting that says which network segments: a component id (`sam21`, the default, or `mobilesam`, the fast mode). */

@@ -64,7 +64,7 @@ export function registerKeys(s) {
       { ...pageKey("label.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
       { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept(s) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       { ...pageKey("label.accept"), description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
-      // X answers a suggestion wherever one is on screen, so it never falls into the class search (#1540)
+      // X answers a suggestion wherever one is on screen, so it never falls into the class search
       { ...keyMatch("label.reject", () => s.filter.kind === "review" || hasSuggestion(s)), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
       { ...keyMatch("label.undo_answer", () => s.filter.kind === "review"), description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
       { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },

@@ -1,4 +1,4 @@
-"""Every dialog footer ends with its primary button (#1173, docs/UX.md 5.2).
+"""Every dialog footer ends with its primary button (docs/UX.md 5.2).
 
 `openDialog` puts the Close text button before the actions, the callers list the primary action last, and
 the two import previews (labelled dataset and boxes) share one footer: Back at the start, the import last,

@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 @needs_node
 def test_a_corner_dragged_past_the_opposite_edge_flips_the_box_and_keeps_the_minimum_size():
-    # issue #630: the box collapsed to a sliver at the edge instead of following the pointer
+    # the box collapsed to a sliver at the edge instead of following the pointer
     expression = (
         '[resizeBox([0.2, 0.2, 0.2, 0.2], "se", -0.3, -0.3, 0.01, 0.01),'
         ' resizeBox([0.2, 0.2, 0.2, 0.2], "nw", 0.3, 0.3, 0.01, 0.01),'

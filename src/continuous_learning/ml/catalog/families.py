@@ -58,7 +58,7 @@ PREFIXES: dict[str, tuple[str, ...]] = {
     "anomaly": ("ano",),
     "interactive": ("int",),
 }
-# prefix -> the prediction type a family of that prefix must produce: its output (#231)
+# prefix -> the prediction type a family of that prefix must produce: its output
 OUTPUTS: dict[str, str] = {"ins": "instance_masks", "sem": "region_probs"}
 TEST_PREFIX = "fake"
 APPROACHES = frozenset({"memory", "matching", "finetune", "normal_only", "derived", "none"})

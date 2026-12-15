@@ -1,4 +1,4 @@
-"""One icon, one meaning (#1179).
+"""One icon, one meaning.
 
 "Open Data" shows the picture of the Data section, the Label tag has its hole as in the sidebar, Activity is
 not the reload arrow, and App settings (a gear) differs from the Settings of a project (sliders).

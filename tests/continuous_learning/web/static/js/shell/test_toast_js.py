@@ -24,7 +24,7 @@ def test_an_undo_toast_goes_away_with_its_screen():
 
 
 def test_the_toasts_of_an_image_close_when_another_image_opens():
-    # issue #685: the answers and the "all answered" sentence of the previous image stayed over the next one
+    # the answers and the "all answered" sentence of the previous image stayed over the next one
     toast = read_static("js", "shell", "toast.js")
     screen = read_box_screen()
     review = read_component("box-review.js")

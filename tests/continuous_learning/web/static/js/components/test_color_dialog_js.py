@@ -14,7 +14,7 @@ def test_the_dialog_offers_the_palette_first_and_the_picker_behind_more_colours(
 
 
 def test_every_palette_swatch_has_a_colour_name_in_both_languages_and_the_dialog_layout_is_fixed():
-    """Name first, hex as detail (#1208); the label sits on its own line (#1205); Esc keeps focus (#1207)."""
+    """Name first, hex as detail; the label sits on its own line; Esc keeps focus."""
     script = (COMPONENTS / "color-dialog.js").read_text(encoding="utf-8")
     assert "ui.color.name.${index + 1}" in script
     for lang in ("en", "pt"):

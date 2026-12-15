@@ -12,7 +12,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
 /** The tools of the segmentation types: Select (V), Polygon (P), Brush (R), Eraser (E), Click-to-segment (S) and Pan
- * (issues #225, #226 and #227). */
+ *. */
 const SHAPE_TOOLS = [
   { id: "select", icon: "pointer", label: "ui.label.tool.select", caption: "ui.label.tool.select_short" },
   { id: "polygon", icon: "polygon", label: "ui.label.tool.polygon", caption: "ui.label.tool.polygon_short" },

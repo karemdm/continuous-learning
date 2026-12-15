@@ -6,7 +6,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_the_help_button_opens_help_about_the_screen_and_not_only_the_shortcuts(client):
-    # issue #1145: "?" only listed the shortcuts, so a first-time user found no help
+    # "?" only listed the shortcuts, so a first-time user found no help
     page = client.get("/").text
     button = page[page.index('id="help-button"') : page.index("</button>", page.index('id="help-button"'))]
     assert "ui.help.title" in button and "ui.hotkeys.title" not in button

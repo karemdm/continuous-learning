@@ -1,4 +1,4 @@
-"""At 320 px the auto-learn line wraps and the bottom bar labels wrap instead of being cut (issue #1178)."""
+"""At 320 px the auto-learn line wraps and the bottom bar labels wrap instead of being cut."""
 
 from pathlib import Path
 

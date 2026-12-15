@@ -13,7 +13,7 @@ def test_the_whole_map_frame_shows_a_crosshair_for_every_tool():
 
 
 def test_the_gallery_sizes_and_the_data_header_buttons_are_44_px_tap_targets_on_a_phone():
-    # issue #1442: at 375 px the S M L buttons were 36 px wide and Import, Export, Trash and Learn 40 px high
+    # at 375 px the S M L buttons were 36 px wide and Import, Export, Trash and Learn 40 px high
     curation = read_static("css", "curation.css")
     assert (
         "  .cur-gallery .btn-icon, .cur-gallery-sizes .btn { min-inline-size: var(--hit-min); }" in curation
@@ -23,7 +23,7 @@ def test_the_gallery_sizes_and_the_data_header_buttons_are_44_px_tap_targets_on_
 
 
 def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideways():
-    # issue #1421 (layout): at 1440 px the checks are one row of chips and a 22 rem column holds the clusters,
+    # at 1440 px the checks are one row of chips and a 22 rem column holds the clusters,
     # the regions and the selection line; at 375 px the checks wrapped in a strip that scrolled sideways
     css = read_static("css", "curation.css")
     chips = "@media (min-width: 1440px), (max-width: 767px) {\n  .cur-tiles { display: flex; flex-wrap: wrap;"

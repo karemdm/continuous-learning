@@ -34,7 +34,7 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
 
 
 def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working():
-    """Issue #1189: the dialog shows a status while the job runs, and the message names the folder."""
+    """The dialog shows a status while the job runs, and the message names the folder."""
     code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
     assert (
         'role: "status"' in code

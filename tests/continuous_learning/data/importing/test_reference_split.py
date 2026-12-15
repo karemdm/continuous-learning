@@ -31,7 +31,7 @@ def test_teaching_from_a_few_takes_the_same_number_of_each_class_or_all_of_a_sma
     assert per_class == {"c1": 10, "c2": 4, "c3": 10}
 
 
-SHAPES = {  # images by the set of classes they show, as in the QA folder of #1166 (circle is the most common)
+SHAPES = {  # images by the set of classes they show (circle is the most common)
     frozenset({"circle", "square"}): 4,
     frozenset({"circle", "triangle"}): 5,
     frozenset({"square", "triangle"}): 3,
@@ -51,7 +51,7 @@ def tagged(sets, group="g"):
 
 @pytest.mark.parametrize("per_class", [1, 3, 5, 10, 20])
 def test_when_an_image_shows_several_classes_every_class_gets_its_examples(per_class):
-    """Issue #1166: with the rarest class drawn alone, circle (the most common) could get fewer than N."""
+    """With the rarest class drawn alone, circle (the most common) could get fewer than N."""
     taught = choose_taught_sets(tagged(SHAPES), TEACH_SOME, per_class, 2069242429, {})
     for name in ("circle", "square", "triangle"):
         available = sum(count for members, count in SHAPES.items() if name in members)

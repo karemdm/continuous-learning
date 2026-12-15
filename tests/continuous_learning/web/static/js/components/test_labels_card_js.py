@@ -13,7 +13,6 @@ def test_the_overview_labels_card_is_a_four_column_grid_without_its_own_legend()
 
 
 def test_the_overview_labels_title_sits_above_its_card_like_classes():
-    # issue #1292
     summary = read_static("js", "components", "labels-card.js")
     head = 'el("div", { class: "section-head" }, el("h2", { class: "section-title"'
     assert head + ', text: t("ui.project.labels.title")' in summary

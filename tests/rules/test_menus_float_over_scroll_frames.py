@@ -1,4 +1,4 @@
-"""A menu in any scrolling table frame floats over the page, so a short table never cuts it (issue #1171)."""
+"""A menu in any scrolling table frame floats over the page, so a short table never cuts it."""
 
 from pathlib import Path
 

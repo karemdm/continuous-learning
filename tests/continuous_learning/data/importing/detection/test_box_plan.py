@@ -114,7 +114,7 @@ def test_the_preview_counts_names_images_and_what_the_format_says(stack, pid, yo
 
 
 def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what_teaches(stack, pid, yolo):
-    """The draw counts an image for every name it shows (#1166): the preview gives each set with images."""
+    """The draw counts an image for every name it shows: the preview gives each set with images."""
     preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
     crack, free = preview.groups
     assert (crack.images, free.images) == (4, 3)
@@ -277,7 +277,7 @@ def test_teaching_from_a_few_keeps_the_rest_as_hidden_reference(stack, pid, yolo
 
 
 def test_teaching_from_a_few_counts_an_image_for_every_class_it_shows(stack, pid, yolo):
-    """Issue #1166: one image with Crack and Free gives each class its 1 example, as the preview counts."""
+    """One image with Crack and Free gives each class its 1 example, as the preview counts."""
     scan = scan_boxes(yolo, "yolo")
     preview = build_box_preview(scan, stack[0].get(pid).classes_of(DETECTION))
     planned = plan_sets({frozenset(item.names): item.images for item in preview.sets}, 1, {})

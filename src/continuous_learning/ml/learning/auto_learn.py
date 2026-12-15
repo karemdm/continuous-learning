@@ -1,4 +1,4 @@
-"""Learn again on its own: the setting of a project type (#444).
+"""Learn again on its own: the setting of a project type.
 
 An optional setting that makes a type learn again after every ``every`` new examples. It is a choice of the
 person, kept per project and annotation type, and it is off by default. File, inside the project folder::
@@ -20,20 +20,20 @@ embedding and the weights are available (an automatic learning never queues ``ml
 downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
 automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
 
-The anomaly type (#652) follows the same rule with its own learning: an example is an image labelled Normal or
+The anomaly type follows the same rule with its own learning: an example is an image labelled Normal or
 with a defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
 threshold, so no suggestion), the job is the ``learn_and_suggest`` of the family of the newest version
 (``ml/anomaly/learn.py``) with its variant and parameters, and "the weights are on this computer"
 means the backbone of that variant; there is no embedding to wait for.
 
-A type of boxes (#215) follows the same rule with its own unit and job: an example is an image of the
+A type of boxes follows the same rule with its own unit and job: an example is an image of the
 support, Complete or No object (the images a detection family learns from; an In progress image does not
 count), the minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the
 boxes of a validation share of them), the job is the ``ml_train`` of the family of the newest
 version (``ml/detection/detect.py``) with its variant and parameters on the best device, and "the weights
 are on this computer" means every component of the variant; there is no embedding to wait for.
 
-A segmentation type (#767) follows the rule of boxes: an example is an image of the support (marked complete),
+A segmentation type follows the rule of boxes: an example is an image of the support (marked complete),
 the minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest
 version (``ml/segmentation/segment.py``) with its variant and parameters.
 

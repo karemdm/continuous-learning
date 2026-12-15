@@ -1,4 +1,4 @@
-"""Icons come from one set, at the sizes of the token scale and with one stroke (#1174, #1176).
+"""Icons come from one set, at the sizes of the token scale and with one stroke.
 
 A rule that sizes an icon names a token (--icon-xs ... --icon-empty) instead of its own rem or px value,
 no icon draws a dot as a zero-length line (it is far lighter than the lines of the set), and a close button

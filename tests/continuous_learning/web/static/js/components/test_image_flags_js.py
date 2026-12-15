@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 @needs_node
 def test_mark_query_sends_the_flag_and_the_check_only_when_they_narrow_the_list():
-    # issue #1316: the chips Flagged / Checked / Not checked of Data
+    # the chips Flagged / Checked / Not checked of Data
     expression = """[markQuery(NO_MARKS), markQuery({flagged: true, checked: null}),
         markQuery({flagged: false, checked: false}), markQuery({flagged: true, checked: true}),
         marksChosen(NO_MARKS), marksChosen({flagged: false, checked: false})]"""

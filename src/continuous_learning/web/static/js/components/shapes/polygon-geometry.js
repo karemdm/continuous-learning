@@ -1,5 +1,5 @@
 /**
- * The geometry of the polygon tool (issue #225, design of issue #203 section 2): pure functions on rings of
+ * The geometry of the polygon tool: pure functions on rings of
  * vertices relative to the image (`[x, y]` from 0 to 1, origin at the top left), the same units the server keeps.
  * Distances that a person feels (the reach of a vertex, the snap radius) are measured in screen pixels, so those
  * functions take `scale`, the size of the image on screen (`{width, height}` in pixels). No DOM.
@@ -114,7 +114,7 @@ export function insideShape(shape, point) {
  * a shape inside another one can always be reached.
  * @param {Object[]} items - the shapes that can be clicked (hidden ones left out).
  * @param {{x: number, y: number}} point - the point, relative to the image.
- * @param {Function} [hit] - tells whether a shape holds the point, `(item, point)` (the pixels of a mask, issue #226);
+ * @param {Function} [hit] - tells whether a shape holds the point, `(item, point)` (the pixels of a mask);
  *   by default its outline, or the box of a mask.
  * @returns {string[]} the ids of the shapes that hold the point.
  */

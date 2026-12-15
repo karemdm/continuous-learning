@@ -23,7 +23,7 @@ def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
 
 @needs_node
 def test_runs_versions_and_evaluate_count_the_levels_of_the_suggestions_the_same_way():
-    # issue #1531: Evaluate said "every suggestion is Uncertain, Don't know: 0" while Runs said 8 Don't know
+    # Evaluate said "every suggestion is Uncertain, Don't know: 0" while Runs said 8 Don't know
     expression = (
         "[levelCounts({n: 8, likely: 0, uncertain: 0, dont_know: 8}),"
         " levelCounts({boxes: 50, likely: 0, uncertain: 46}), levelCounts(null)]"

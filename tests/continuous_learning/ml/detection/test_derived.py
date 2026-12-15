@@ -146,7 +146,7 @@ def test_a_card_is_stale_when_the_source_changes_and_never_without_one(kit):
     kit.add_version(2)
     assert derived.stale(kit.dir, kit.families, card)
     assert not derived.stale(kit.dir, kit.families, {"family": "fake-detect"})
-    # issue #1529: a segmentation version derived from boxes follows a detection version, not a region one
+    # a segmentation version derived from boxes follows a detection version, not a region one
     assert not derived.stale(kit.dir, kit.families, {"source": {"type": "detection", "version": 1}})
 
 

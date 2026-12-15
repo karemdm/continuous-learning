@@ -39,4 +39,4 @@ def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on
     css = read_label_css()
     assert ".picker-key-slot { visibility: hidden; }" in css
     assert "@media (pointer: coarse) { .picker-key { display: none; } }" in css
-    assert "min-block-size: 44px" in css[css.index("design review #541") :]
+    assert "min-block-size: 44px" in css[css.index("the key badge: one slot") :]

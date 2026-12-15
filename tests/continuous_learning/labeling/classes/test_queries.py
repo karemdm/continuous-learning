@@ -420,7 +420,7 @@ UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "leve
 
 
 def test_a_box_drawn_beside_a_pending_suggestion_never_makes_the_image_labeled(labels, boxes_project):
-    """Issue #646: a box drawn on an image in review made it labeled while its suggestion waited."""
+    """A box drawn on an image in review made it labeled while its suggestion waited."""
     pid, ids = boxes_project
     labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
     labels.set_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)

@@ -4,7 +4,7 @@ from continuous_learning.web.pages import STATIC_DIR
 
 
 def test_label_flags_the_image_on_screen_with_a_badge_the_info_tab_and_shift_m():
-    # issue #1316 part 3: the badge beside the name, the flag row and the Checked row of the Info tab, the key
+    # the badge beside the name, the flag row and the Checked row of the Info tab, the key
     flags = read_static("js", "components", "label-flags.js")
     assert 'createFlagRow({ id: "flag-note-label", describe: flagState' in flags
     assert "applyFlagChange(images, change)" in flags and '"ui.flags.flagged_at_note"' in flags

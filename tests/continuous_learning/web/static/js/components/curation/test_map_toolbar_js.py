@@ -7,7 +7,7 @@ from continuous_learning.core.errors import texts
 
 @needs_node
 def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
-    # issue #1421 (toolbar): V B L H, Space, 0, + and -, ? on the focused map; other keys do nothing
+    # V B L H, Space, 0, + and -, ? on the focused map; other keys do nothing
     code = """[
       "v", "B", "l", "h", " ", "0", "+", "=", "-", "?", "x",
     ].map((key) => keyAction({ key })).concat([keyAction({ key: "b", ctrlKey: true })])"""
@@ -29,7 +29,7 @@ def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
 
 
 def test_the_map_toolbar_has_three_groups_and_map_options_holds_the_layout():
-    # issue #1421 (toolbar): Clear selection leaves the toolbar for the x of the action bar
+    # Clear selection leaves the toolbar for the x of the action bar
     toolbar = read_static("js", "components", "curation", "map-toolbar.js").replace("\r\n", "\n")
     assert "m.toolbar.replaceChildren(tools, view, group);" in toolbar
     options = toolbar[toolbar.index("function paintOptions(") :]
@@ -57,7 +57,7 @@ def test_the_show_clusters_switch_hides_hulls_numbers_and_chips_and_is_kept_per_
 
 
 def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
-    # issue #1421 (docs): the shortcuts of UX.md and the pt guide match the "?" of the Curation map
+    # the shortcuts of UX.md and the pt guide match the "?" of the Curation map
     toolbar = read_static("js", "components", "curation", "map-toolbar.js")
     body = toolbar[toolbar.index("export function mapShortcuts()") :]
     body = body[: body.index("];")]

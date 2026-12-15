@@ -1,7 +1,7 @@
 """The warnings a version keeps on its card, and the parameters they say the worker changed.
 
 A worker writes ``warning`` lines that do not stop its job (``ml/core/runner.py`` gathers them in
-``Outcome.warnings``). The card of a version keeps their number, ``warnings``, and since #1111 the ones
+``Outcome.warnings``). The card of a version keeps their number, ``warnings``, and the ones
 meant for the person, ``warned``: one entry per code, ``{code, params, count}``, in the order they first came.
 
 - Only the codes of ``KEPT`` are kept, each with the parameters ``KEPT`` names; a value is a number, a
@@ -10,7 +10,7 @@ meant for the person, ``warned``: one entry per code, ``{code, params, count}``,
 - ``count`` is the number of different lines of the code: an unreadable image read again at every epoch
   counts once, and a batch halved twice counts twice.
 
-A card is never rewritten, so a card made before #1111 has the number alone; ``shown_warnings`` reads it as
+A card is never rewritten, so an older card has the number alone; ``shown_warnings`` reads it as
 no warning kept. The parameters the person asked stay in ``params`` of the card and of the run;
 ``params_used`` gives the values the worker used instead, read from the warnings kept (``batch_reduced``
 gives ``batch_size``).

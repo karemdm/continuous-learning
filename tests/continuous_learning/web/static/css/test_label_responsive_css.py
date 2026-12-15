@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import read_static
 
 
 def test_the_label_queue_slides_over_the_sticky_image_on_a_phone():
-    # issue #1406: under 768 px the pinned image covered the filter row of the queue (+ Class, Tags)
+    # under 768 px the pinned image covered the filter row of the queue (+ Class, Tags)
     css = read_static("css", "label-responsive.css")
     phone = css[css.index("@media (max-width: 767px)") :]
     assert ".label-queue { order: 3; position: relative; z-index: 6; }" in phone

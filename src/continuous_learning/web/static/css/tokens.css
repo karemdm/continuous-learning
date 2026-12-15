@@ -89,7 +89,7 @@
   --fill-mask: 0.35;
   --suggest: var(--area-evaluate);     /* a model suggestion: dashed outline, no fill */
   --suggest-dash: 8 5;
-  /* person's label versus model suggestion (#344): a solid chip with the person glyph, a dashed neutral one */
+  /* person's label versus model suggestion: a solid chip with the person glyph, a dashed neutral one */
   --suggest-line: var(--control-border);  /* the dashed outline of a suggestion chip and frame: 3:1 */
   --suggest-dash-w: 1.5px;
   --person-glyph-size: 12px;
@@ -105,7 +105,7 @@
   --suggest-on-canvas:   #f592cc;
   --reference-on-canvas: #5fd0bf;
   --warn-on-canvas:      #ffb02e;
-  /* the editor of shapes (design of issue #202, section 8): handles in a black and white sandwich, the chip on a
+  /* the editor of shapes: handles in a black and white sandwich, the chip on a
      shape, the fill of a shape being drawn and the opacity of a dimmed shape */
   --handle-size: 12px;
   --handle-fill: #ffffff;
@@ -121,7 +121,7 @@
   --overlay-outline-width-thin-px: 1.5;
   --overlay-halo-width-thin-px: 1;
   --overlay-dim: 0.4;
-  /* segmentation (design of issue #203 section 9): mask and region fills, the two-tone hatches (a coloured line
+  /* segmentation: mask and region fills, the two-tone hatches (a coloured line
      next to its companion, so it reads on its own fill and on any photo), the brush, click markers, snapping */
   --fill-region: 0.35;
   --mask-select-boost: 0.20;

@@ -24,7 +24,7 @@ def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project
 
 
 def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_answered():
-    # issue #683: the bar went away and the image grew into its room, so the image moved
+    # the bar went away and the image grew into its room, so the image moved
     bar = read_static("js", "components", "box-threshold.js")
     screen = read_box_screen()
     css = read_label_css()

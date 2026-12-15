@@ -7,7 +7,7 @@ from continuous_learning.core.errors import texts
 
 @needs_node
 def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
-    # issue #1315: a view keeps the segment, the classes, the tags and the search; another filter leaves it
+    # a view keeps the segment, the classes, the tags and the search; another filter leaves it
     expression = """(() => {
         const s = {filter: {kind: "status", classIds: ["c2", "c1"], status: ["complete"]},
             tags: {names: ["Night"], mode: "any"}, nameText: "train"};
@@ -31,7 +31,7 @@ def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
 
 
 def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
-    # issue #1421 (Tags and Views): "Views" read as a screen in pt; neither control said what it does
+    # "Views" read as a screen in pt; neither control said what it does
     pt, en = texts("pt"), texts("en")
     assert (pt["ui.views.button"], en["ui.views.button"]) == ("Filtros salvos", "Saved filters")
     assert pt["ui.views.tooltip"] == "Guarde os filtros atuais com um nome e volte a eles com um clique."

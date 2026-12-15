@@ -47,7 +47,7 @@ def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lis
 
 @needs_node
 def test_an_unreachable_target_says_why_next_to_the_message():
-    # issue #1541: a perfect 20/20 said only "95% right is not reachable"; the interval was in a footnote
+    # a perfect 20/20 said only "95% right is not reachable"; the interval was in a footnote
     curve = (
         "[{n: 20, right: 20, accuracy: {value: 1, low: 0.839, high: 1}},"
         " {n: 25, right: 24, accuracy: {value: 0.96, low: 0.8, high: 0.99}}, {n: 4, right: 4}]"

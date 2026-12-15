@@ -64,7 +64,7 @@ def test_the_evaluate_area_is_drawn_from_its_own_template_and_script(client):
 
 
 def test_evaluate_is_drawn_again_when_the_language_changes():
-    """The router draws Evaluate again with the new language, as its script writes the body (#936)."""
+    """The router draws Evaluate again with the new language, as its script writes the body."""
     router = read_static("js", "main.js")
     language = router[router.index('"cl:language"') :]
     assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
