@@ -397,6 +397,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "job_not_empty_confirm",
         "interrupted",
         "not_enough_examples",
+        "nothing_new",
         "detection_version_missing",
         "detection_classes_missing",
         "not_enough_normal",

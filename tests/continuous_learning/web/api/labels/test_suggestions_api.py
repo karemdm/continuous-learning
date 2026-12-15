@@ -67,7 +67,7 @@ def teach(client, project, ids):
 
 
 def learn(client, project, **body):
-    body = {"component": "fakenet", **body}
+    body = {"component": "fakenet", "again": True, **body}  # a new version even when no label changed
     response = client.post(f"/api/projects/{project}/{TYPE}/learn", json=body)
     assert response.status_code == 202, response.json()
     job = poll(client, response.json()["id"])

@@ -27,6 +27,8 @@ class LearnIn(Strict):
     is the first component of the family, unless ``component`` names another one.
     ``params`` are the parameters of an anomaly family the person changed (``steps``, ``coreset_ratio``,
     ``shots``...); they are checked against its schema, and ``size`` is the ``resolution`` among them.
+    ``again`` learns even when no label changed since the newest version of the same family and head (409
+    ``nothing_new`` otherwise, so a click never adds a copy by mistake).
     """
 
     consent: bool = False
@@ -39,6 +41,7 @@ class LearnIn(Strict):
     head: HeadName = "auto"
     no_orientation: bool = False
     symmetries: Literal[4, 8] = 4
+    again: bool = False
 
 
 class LearnStateOut(BaseModel):

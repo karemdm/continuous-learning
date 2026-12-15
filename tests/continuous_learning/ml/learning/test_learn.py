@@ -8,6 +8,7 @@ import pytest
 
 from continuous_learning.core.errors_ml import (
     NotEnoughExamples,
+    NothingNew,
     WeightsConsentRequired,
 )
 from continuous_learning.core.scheduler import Scheduler
@@ -209,7 +210,7 @@ def test_learning_again_makes_a_new_card_and_leaves_the_old_one_as_it_was(stack)
     first = stack.learn()
     project = stack.images.projects.path_of(stack.pid)
     before = card_path(project, 1).read_bytes()
-    second = stack.learn()
+    second = stack.learn(again=True)
     assert (first.result["model"], second.result["model"]) == (1, 2)
     assert card_path(project, 1).read_bytes() == before
     assert [card["number"] for card in list_cards(project)] == [1, 2]
@@ -221,7 +222,7 @@ def test_learning_again_makes_a_new_card_and_leaves_the_old_one_as_it_was(stack)
 
 def test_the_same_examples_give_the_same_model_and_the_same_numbers(stack):
     stack.populate(per_class=14, teach=4, references=10)
-    first, second = stack.learn().result, stack.learn().result
+    first, second = stack.learn().result, stack.learn(again=True).result
     for key in ("head", "support", "per_class", "levels", "suggested", "measure", "extractor_fp"):
         assert first[key] == second[key]
     cards = list_cards(stack.images.projects.path_of(stack.pid))
@@ -312,6 +313,7 @@ def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows
         stack.devices,
         stack.pid,
         component_id="fakenet",
+        again=True,
     )
     assert again.kind == LEARN  # everything has an embedding now: no second embedding job
     stack.scheduler.wait(again.id, WAIT)
@@ -471,7 +473,7 @@ def test_the_answers_are_kept_and_only_the_current_version_writes_suggestions(st
     first = stack.learn().result
     assert first["suggested"] == 24 and len(read_answers(project, 1)) == 24
     write_current(project, "classification", 1)
-    second = stack.learn().result
+    second = stack.learn(again=True).result
     assert second["model"] == 2 and second["suggested"] == 0  # version 1 is current: nothing replaced
     open_image = next(image for image in ids if stack.labels.get(stack.pid, image).suggestions)
     assert stack.labels.get(stack.pid, open_image).suggestions[0]["model"] == 1
@@ -536,7 +538,7 @@ def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monke
     assert run["step"] == learn_module.WRITING and run["support"] == {"images": 12} and run["finished"]
     assert run["family"] == FAMILY_ID and run["params"]["head"] == "auto" and run["history"] == []
     monkeypatch.setattr(learn_module, "fit", broken_fit)
-    failed = stack.learn()
+    failed = stack.learn(again=True)
     assert failed.state == "failed" and failed.error_code == "not_enough_examples"
     latest = list_runs(project_dir, "classification")[0]
     assert (latest["seq"], latest["state"], latest["error"], latest["model"]) == (
@@ -568,3 +570,18 @@ def test_the_head_leaves_out_the_near_duplicate_group_of_each_example(stack, mon
     assert stack.learn().state == "done"
     (_, _, _, groups) = seen[0]
     assert groups.count("g1") == 2 and len(set(groups)) == len(groups) - 1
+
+
+def test_learning_with_nothing_new_adds_no_copy_unless_asked_again(stack):
+    ids, truth = stack.populate(per_class=12, teach=4, references=6)
+    assert stack.learn().result["model"] == 1
+    with pytest.raises(NothingNew) as caught:
+        stack.learn()
+    assert caught.value.params == {"model": 1}
+    assert stack.learn(head="knn").result["model"] == 2  # another head is another setting
+    unlabeled = next(iter(stack.labels.list_images(stack.pid, "unlabeled", 0, 1)[1]))[0].id
+    stack.labels.set_class(stack.pid, unlabeled, truth[unlabeled], 0)
+    assert stack.learn().result["model"] == 3  # a label changed: something new
+    assert stack.learn(again=True).result["model"] == 4
+    project = stack.images.projects.path_of(stack.pid)
+    assert [card["number"] for card in list_cards(project)] == [1, 2, 3, 4]

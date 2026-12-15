@@ -163,6 +163,13 @@ class NotEnoughExamples(AppError):
         )
 
 
+class NothingNew(AppError):
+    """No label changed since the newest version of the same family and settings: learning would copy it."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__("nothing_new", {"model": version})
+
+
 class DetectionVersionMissing(AppError):
     """A family that derives its masks from the boxes of a detection version has none to read."""
 
