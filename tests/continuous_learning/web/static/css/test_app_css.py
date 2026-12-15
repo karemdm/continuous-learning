@@ -62,3 +62,11 @@ def test_on_touch_the_info_button_the_crumbs_and_the_link_buttons_are_at_least_2
     assert ".crumb a { display: inline-flex; align-items: center; min-block-size: 24px; }" in read_static(
         *css, "shell.css"
     )
+
+
+def test_the_buttons_of_an_empty_state_share_a_row_and_its_link_lines_up_with_the_text():
+    css = read_static("css", "app.css")
+    assert (
+        ".empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }" in css
+    )
+    assert ".empty > .btn-link { padding-inline: 0; }" in css
