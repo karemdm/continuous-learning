@@ -3,7 +3,7 @@
  * @module components/shapes/brush-dom
  */
 
-import { el } from "../../shell/dom.js";
+import { el, svg } from "../../shell/dom.js";
 import { writeSetting } from "../../shell/store.js";
 import { FINGER_KEY, SMOOTH_KEY } from "./brush-config.js";
 import { paintOptions, screenPerPixel, setSize, setTool } from "./brush-ring.js";
@@ -11,14 +11,19 @@ import { fillHolesOfTarget } from "./brush-stroke.js";
 import { PRESETS, presetSize, SIZE_MAX, SIZE_MIN, sizeOfSlider, SLIDER_STEPS, SMOOTH_MAX } from "./mask-pixels.js";
 
 /**
- * Build the ring, the leader line and the option strip (the tool buttons, the size, the presets, the smoothing and the
+ * Build the ring, the leader line, the string of a smoothed stroke and the option strip (the tool buttons, the size, the presets, the smoothing and the
  * rest of the options).
  * @param {Object} s - the state of the brush.
  */
 export function buildBrushDom(s) {
   s.ring = el("span", { class: "brush-ring", hidden: true, "aria-hidden": "true" });
   s.leader = el("span", { class: "brush-leader", hidden: true, "aria-hidden": "true" });
-  s.surface.append(s.leader, s.ring);
+  // while a smoothed stroke trails the pointer, a line joins the ring (where the brush paints) to the pointer
+  s.stringLine = svg("line", { class: "brush-string-line", "vector-effect": "non-scaling-stroke" });
+  s.string = svg("svg", { class: "brush-string", viewBox: "0 0 1 1", preserveAspectRatio: "none", "aria-hidden": "true" });
+  s.string.append(s.stringLine);
+  s.string.style.display = "none";
+  s.surface.append(s.string, s.leader, s.ring);
   s.brushButton = el("button", { type: "button", class: "segmented-btn brush-mode", "data-tool": "brush", "aria-pressed": "true" });
   s.eraserButton = el("button", { type: "button", class: "segmented-btn brush-mode", "data-tool": "eraser", "aria-pressed": "false" });
   s.modes = el("div", { class: "segmented brush-modes", role: "group" }, s.brushButton, s.eraserButton);

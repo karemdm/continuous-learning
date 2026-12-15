@@ -432,6 +432,9 @@
   pointer-events: none;
 }
 .brush-ring[hidden], .brush-leader[hidden] { display: none; }
+/* Smooth strokes: the ring stays where the brush paints and this string joins it to the pointer it follows */
+.brush-string { position: absolute; inset: 0; z-index: 3; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
+.brush-string-line { stroke: var(--handle-fill); stroke-width: 1.5px; stroke-dasharray: 4 3; filter: drop-shadow(0 0 1px var(--handle-ring)); }
 
 /* ---------- click-to-segment (components/shapes/mask-sam.js) ---------- */
 /* the markers: a black glyph on white, 2 px black ring and 1 px white halo, never a colour accent; a circle adds,

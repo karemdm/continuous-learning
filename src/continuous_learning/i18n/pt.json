@@ -3570,7 +3570,7 @@
   "ui.brush.preset.medium": "Pincel médio",
   "ui.brush.preset.large": "Pincel grande",
   "ui.brush.smooth": "Suavizar traços",
-  "ui.brush.smooth_hint": "Firma o traço. As máscaras são salvas com bordas nítidas.",
+  "ui.brush.smooth_hint": "O pincel segue o ponteiro por uma linha curta, e uma mão trêmula pinta um traço mais firme; 0 segue o ponteiro exatamente. A máscara mantém as bordas que você pinta.",
   "ui.brush.under_finger": "Pintar sob o dedo",
   "ui.brush.holes": "Preencher buracos",
   "ui.brush.holes_hint": "Preencher os buracos da máscara (Shift+F)",
