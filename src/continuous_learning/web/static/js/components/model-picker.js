@@ -8,7 +8,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
+import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, licenceParts, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
@@ -193,7 +193,17 @@ function familyChips(family, kind, advised = false) {
  */
 function familyMeta(family) {
   const warnings = licenceChips(family).filter((chip) => WARNED.has(chip.key)).map((chip) => t(`ui.models.licence.${chip.key}`, chip.params));
-  return [sizeRange(family), family.licence?.code ?? "", ...warnings, t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical")].filter(Boolean).join(" · ");
+  return [sizeRange(family), ...licenceText(family), ...warnings, t(MATURITY_TEXT[family.maturity] ?? "ui.models.maturity.practical")].filter(Boolean).join(" · ");
+}
+
+/**
+ * Write the licence of a family: the code licence, then the weights licence when it differs.
+ * @param {Object} family - a family of the catalogue.
+ * @returns {Array<string>} for example ["Apache-2.0", "weights dinov3-license"] (empty strings are left out by the caller).
+ */
+function licenceText(family) {
+  const { code, weights } = licenceParts(family);
+  return [code, weights ? t("ui.models.licence.weights", { weights }) : ""];
 }
 
 /**
@@ -204,7 +214,7 @@ function familyMeta(family) {
 export function networkFacts(family) {
   const range = sizeRange(family);
   const names = (family.variants ?? []).map((variant) => variant.label).filter(Boolean).join(", ");
-  return [range, names, family.licence?.code ?? ""].filter(Boolean).join(" · ");
+  return [range, names, ...licenceText(family)].filter(Boolean).join(" · ");
 }
 
 /**

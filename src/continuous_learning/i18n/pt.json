@@ -2702,6 +2702,7 @@
   "ui.models.licence.gated": "Com acesso restrito {code}",
   "ui.models.licence.research_only": "Só para pesquisa",
   "ui.models.licence.not_verified": "Licença não verificada",
+  "ui.models.licence.weights": "pesos {weights}",
   "ui.models.train.box_count.one": "{shown} caixa em {images} imagens",
   "ui.models.train.box_count.other": "{shown} caixas em {images} imagens",
   "ui.models.train.again_images.one": "{count} imagem rotulada desde a m{model}.",
