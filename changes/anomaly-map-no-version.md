@@ -1,0 +1,1 @@
+- Label (anomaly): before the first version the screen no longer asks for the score map of each image, so the browser console stays free of not-found errors.
