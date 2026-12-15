@@ -165,4 +165,6 @@ def test_an_error_on_screen_names_no_internal_detail(lang):
     # what happened and what to do; the details stay in the log and in the params
     for code in ("worker_crashed", "worker_timeout", "worker_protocol", "damaged_file", "workspace_in_use"):
         text = message(code, {"exit_code": 9, "seconds": 30, "reason": "x", "pid": 42, "host": "h"}, lang)
-        assert not any(word in text for word in ("worker", "JSON", "42", "CONTINUOUS_LEARNING_HOME", "protoc"))
+        assert not any(
+            word in text for word in ("worker", "JSON", "42", "CONTINUOUS_LEARNING_HOME", "protoc")
+        )
