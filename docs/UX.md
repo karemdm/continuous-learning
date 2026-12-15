@@ -267,9 +267,9 @@ classes, labeled and a bar, and apart, under **Types you can add**, a quiet list
 **Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
 added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes**, **Geometry checks** (only when the project has a boxes or masks type: the thresholds of
 the checks of 4.1 that its types read, each with its default written under it, "Very small object, under this % of
-the image" 0.05 %, then for boxes "Duplicate boxes of one class, overlap (IoU) above" 0.9 and "Cut by the edge, within
-this many pixels" 0, and for masks "Tiny bit of a mask, under this many pixels" 16 and "Mask in tiny bits, from this
-many bits" 5; **Save** and **Back to the defaults**;
+the image" 0.05 %, then for boxes "Boxes of one class that overlap more than" 0.9 and "Cut by the edge, within
+this many pixels" 0, and for masks "Tiny piece of a mask, under this many pixels" 16 and "Mask in tiny pieces, from this
+many pieces" 5; **Save** and **Back to the defaults**;
 the Label strip, the Data chip and the import reports read them) and, last, the
 **Danger zone** with **Delete project...** (the same confirmation as the Projects row menu, see **Deleting**
 below). Nothing on these pages is a card inside a card. Annotation types, Classes and the danger zone appear together, once the page has read what the types need, so nothing moves under the pointer after it is shown.
@@ -1303,8 +1303,8 @@ page on a phone), so the picker and the rest of the app never disagree. A type w
    Each row has its name, its chips read from the manifest (its maturity, its licence: *Permissive*, *Gated*,
    *Research only*, *Licence not verified*, **Recommended**, and the neutral tag **Requires a GPU** for a family that
    runs only on a GPU, which stays choosable), one line on when to use it, **Details** for the rest, and the facts line
-   ("22 to 86 M parameters (the size of the network) · ViT-S/14, ViT-B/14 · Apache-2.0"); the maturity is said in
-   words a newcomer reads without a legend (*Proven method*, *Works in practice*, *Experimental: results may vary*),
+   ("22 to 86 M parameters · ViT-S/14, ViT-B/14 · Apache-2.0"); the maturity is said in
+   words a newcomer reads without a legend (*Proven method*, *Tested*, *Experimental: results may vary*),
    the group lines say what the image models are in plain words (no "backbone" or "self-supervised"), and the way a
    version learns is its technical name with what it does ("ridge: a boundary between the classes", "prototype: the
    average of each class", "k-NN: the most similar examples"), the same in the result sentence, the version card and
@@ -1810,8 +1810,8 @@ enough data" ring and no number.
 no bar and no command; each cache and the trash name their folder). It says that only what the app can install again or rebuild is removed: labels,
 versions, images and datasets never are. Four parts, in this order; the Caches part starts with a checkbox, off by default, **Clear downloaded weights no version needs after each learning** (saved on change): when a learning ends and no other job runs, the app deletes the weights no version needs, and a version you fine-tuned does not count as needing its pretrained file.
 
-- **Environment of the models**: the kind (Managed by the app, Set outside the app, or Same Python as the app), the
-  Python version and, only when the app manages it, **Rebuild** and **Delete environment**. Each opens a dialog that
+- **Environment of the models**: the kind (Managed by the app, Set outside the app, or Runs with the app), the
+  Python version (for developers) and, only when the app manages it, **Rebuild** and **Delete environment**. Each opens a dialog that
   says what stops working (the families that need additional components, until they are installed again; their
   versions show "Needs reinstall") and that labels, versions and images are kept. An environment set outside the app
   shows one line saying the app does not change it.

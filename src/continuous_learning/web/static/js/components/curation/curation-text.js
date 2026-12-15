@@ -28,6 +28,27 @@ export function checkLabel(check) {
 }
 
 /**
+ * Give the short line under the label of a tile: what the check finds, in plain words.
+ * @param {string} check - the check.
+ * @returns {string} the translated line.
+ */
+export function checkFind(check) {
+  const find = {
+    leaks: t("ui.curation.find.leaks"),
+    duplicates: t("ui.curation.find.duplicates"),
+    similar: t("ui.curation.find.similar"),
+    mislabels: t("ui.curation.find.mislabels"),
+    unusable: t("ui.curation.find.unusable"),
+    odd: t("ui.curation.find.odd"),
+    exposure: t("ui.curation.find.exposure"),
+    blurry: t("ui.curation.find.blurry"),
+    picks: t("ui.curation.find.picks"),
+    excluded: t("ui.curation.find.excluded"),
+  };
+  return find[check];
+}
+
+/**
  * Give the one-sentence help of a check, shown at the top of its panel.
  * @param {string} check - the check.
  * @returns {string} the translated help.
