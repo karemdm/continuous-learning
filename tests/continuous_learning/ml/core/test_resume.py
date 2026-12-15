@@ -18,7 +18,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.resume import clean_interrupted, drop_run, left_behind
+from continuous_learning.ml.core.resume import clean_interrupted, drop_finished_run, drop_run
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import predict as segment_predict
@@ -230,10 +230,14 @@ def job_in(state: str, number: int, code: str | None = None) -> Job:
     )
 
 
-def test_only_interrupted_and_cancelled_jobs_leave_a_folder_to_remove():
-    assert left_behind(job_in("failed", 1, "interrupted")) and left_behind(job_in("cancelled", 2))
-    assert not left_behind(job_in("failed", 3, "worker_crashed")) and not left_behind(job_in("done", 4))
-    assert not left_behind(job_in("queued", 5))
+def test_a_job_that_ended_in_any_way_loses_its_run_folder(tmp_path):
+    for number, state in enumerate(("done", "failed", "cancelled"), 1):
+        folder = run_dir(tmp_path, f"j{number:04d}")
+        (folder / "out").mkdir(parents=True)
+        (folder / "out" / "model.onnx").write_bytes(b"x")
+        drop_finished_run(tmp_path, job_in(state, number, "worker_crashed" if state == "failed" else None))
+        assert not folder.exists()
+    drop_finished_run(tmp_path, job_in("failed", 9, "unknown"))  # no folder: nothing to do
 
 
 def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version_is_never(tmp_path):
@@ -245,14 +249,17 @@ def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version
             job_in("queued", 2),
             job_in("done", 3),
             job_in("cancelled", 4),
+            job_in("failed", 5, "worker_crashed"),
         ]
         for job in jobs:
             run_dir(workspace.root, job.id).mkdir(parents=True)
+        run_dir(workspace.root, "j0099").mkdir()  # a job no longer in the queue
+        (workspace.root / "runs" / "stray.txt").write_text("x")
         reserve_number(project_dir, "j0001")  # m1: unfinished, its job will not resume
         reserve_number(project_dir, "j0002")  # m2: its job goes back to the queue
         reserve_number(project_dir, "j0003")  # m3: finished
         write_card(project_dir, 3, {"type": SEGMENTATION})
         removed = clean_interrupted(workspace.root, projects, jobs)
-        assert sorted(path.name for path in (workspace.root / "runs").iterdir()) == ["j0002", "j0003"]
-        assert numbers(project_dir) == [2, 3] and len(removed) == 3
+        assert sorted(path.name for path in (workspace.root / "runs").iterdir()) == ["j0002"]
+        assert numbers(project_dir) == [2, 3] and len(removed) == 7
         assert read_card(project_dir, 3)["number"] == 3

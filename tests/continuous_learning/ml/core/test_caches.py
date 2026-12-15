@@ -24,6 +24,8 @@ def home(tmp_path):
         (root / "cache" / name / "sub").mkdir(parents=True)
         (root / "cache" / name / "sub" / "f.bin").write_bytes(b"x")
         (root / "cache" / name / "top.bin").write_bytes(b"x")
+    (root / "runs" / "j0001" / "out").mkdir(parents=True)
+    (root / "runs" / "j0001" / "out" / "model.onnx").write_bytes(b"x")
     (root / "projects").mkdir()
     (root / "projects" / "keep.txt").write_text("labels")
     return root
@@ -35,7 +37,7 @@ FAMILIES = Families()
 
 
 def test_the_allowlist_is_closed(home):
-    assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs")
+    assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs", "runs")
     with pytest.raises(ValueError):
         caches.clear(IDLE, home, IMAGES, FAMILIES, "projects")
 
@@ -63,7 +65,7 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
     assert first == {
         "busy": None,
         "weights": {"used": 0, "unused": 0},
-        "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True},
+        "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True, "runs": True},
         "paths": first["paths"],
     }
     assert first["paths"] == {
@@ -71,11 +73,19 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
         "hub": [str(home / "cache" / "hf"), str(home / "cache" / "torch")],
         "embeddings": [str(home / "cache" / "embeddings")],
         "thumbs": [str(home / "cache" / "thumbs")],
+        "runs": [str(home / "runs")],
         "weights": [str(home / "cache" / "weights")],
         "trash": [str(home / "trash")],
     }
     caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
     assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["pip"] is False
+
+
+def test_the_run_folders_left_by_jobs_are_cleared_and_the_caches_stay(home):
+    assert caches.clear(IDLE, home, IMAGES, FAMILIES, "runs") == {"kind": "runs"}
+    assert (home / "runs").is_dir() and not any((home / "runs").iterdir())
+    assert (home / "cache" / "thumbs" / "top.bin").is_file()
+    assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["runs"] is False
 
 
 def test_a_missing_folder_is_nothing_to_clear(tmp_path):
@@ -145,5 +155,6 @@ def test_a_cache_that_is_a_file_is_refused(home):
 
 
 def test_the_person_pip_cache_is_not_a_folder_of_the_allowlist():
-    assert all(relative.parts[0] == "cache" for folders in caches.FOLDERS.values() for relative in folders)
+    inside = {"cache", "runs"}  # the caches, and the run folders of the jobs
+    assert all(relative.parts[0] in inside for folders in caches.FOLDERS.values() for relative in folders)
     assert os.path.isabs(str(caches.FOLDERS["pip"][0])) is False
