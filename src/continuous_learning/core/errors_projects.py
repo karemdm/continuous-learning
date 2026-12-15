@@ -43,10 +43,13 @@ class DiskFull(AppError):
 
 
 class InvalidPort(AppError):
-    """The configured port is not a valid port number."""
+    """The configured port is not a valid port number.
 
-    def __init__(self, value: str) -> None:
-        super().__init__("invalid_port", {"value": value})
+    ``where`` names where it was given: the ``--port`` option or the environment variable.
+    """
+
+    def __init__(self, value: str, where: str = "CONTINUOUS_LEARNING_PORT") -> None:
+        super().__init__("invalid_port", {"value": value, "where": where})
 
 
 class InvalidLanguage(AppError):
@@ -68,6 +71,13 @@ class WorkspaceInUse(AppError):
 
     def __init__(self, path: Path, pid: int, host: str) -> None:
         super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host})
+
+
+class ServerNotListening(AppError):
+    """No server answers on the port a command was given, and the workspace is held by another instance."""
+
+    def __init__(self, port: int, pid: object, host: object) -> None:
+        super().__init__("server_not_listening", {"port": port, "pid": pid, "host": host})
 
 
 class ProjectNotFound(AppError):

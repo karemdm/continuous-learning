@@ -1,0 +1,1 @@
+- `--port` errors name the option, and a command whose port has no server while another instance holds the workspace says that nothing answers on that port.

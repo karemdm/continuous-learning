@@ -55,7 +55,7 @@ def test_invalid_port(value):
     with pytest.raises(InvalidPort) as raised:
         config.load_settings({config.ENV_PORT: value})
     assert raised.value.code == "invalid_port"
-    assert raised.value.params == {"value": value}
+    assert raised.value.params == {"value": value, "where": config.ENV_PORT}
 
 
 @pytest.mark.parametrize("value", ["1024", "8095", "65535"])

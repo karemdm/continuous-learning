@@ -6,6 +6,7 @@ import pytest
 from continuous_learning.cli_api.runner import common_options, fail, port_option, run_command
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
+from continuous_learning.core.workspace import Workspace
 
 
 def test_port_option_accepts_a_port_and_refuses_the_rest():
@@ -13,6 +14,9 @@ def test_port_option_accepts_a_port_and_refuses_the_rest():
     for bad in ("80", "x", "70000"):
         with pytest.raises(argparse.ArgumentTypeError):
             port_option(bad)
+    with pytest.raises(argparse.ArgumentTypeError) as raised:
+        port_option("1")
+    assert "--port" in str(raised.value) and "CONTINUOUS_LEARNING_PORT" not in str(raised.value)
 
 
 def test_common_options_default_to_plain_text_and_the_settings_port():
@@ -33,3 +37,14 @@ def test_run_command_prints_the_formatted_result_and_returns_0(tmp_path, monkeyp
     args = argparse.Namespace(json=False, port=None)
     assert run_command(args, lambda transport, options: {"n": 1}, lambda result: f"n={result['n']}") == 0
     assert capsys.readouterr().out.strip() == "n=1"
+
+
+def test_a_port_where_nothing_answers_says_so_when_the_workspace_is_held(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    monkeypatch.setenv(ENV_HOME, str(home))
+    args = argparse.Namespace(json=True, port=18393)
+    with Workspace.open(home):  # another instance holds the workspace, and nothing listens on the port
+        assert run_command(args, lambda transport, options: {}, str) == 1
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == "server_not_listening" and error["params"]["port"] == 18393
+    assert "18393" in error["detail"] and "--port" in error["detail"]
