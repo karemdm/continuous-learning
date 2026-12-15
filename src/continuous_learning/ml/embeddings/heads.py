@@ -11,7 +11,8 @@ Heads (every one gives a score per class; the largest is the answer):
 - **ridge**: ridge regression to the one-hot classes, closed form in float64, solved with a Cholesky
   factorisation (the dual form ``(K + lambda I) a = Y`` when there are fewer examples than dimensions, else
   the primal one), with an unpenalised intercept. ``lambda`` is chosen from ``LAMBDAS`` by leave-one-out: the
-  leave-one-out residuals of a ridge are exact in closed form (``e_i / (1 - H_ii)``), so no refit is needed.
+  leave-one-out residuals of a ridge are exact in closed form (``(I - H_gg)^-1 e_g`` for a left-out group,
+  ``e_i / (1 - H_ii)`` for one image), so no refit is needed (``head_fit.py``).
 - **k-NN**: the k most similar examples vote, each with the weight ``max(cosine, 0)``; the score of a class is
   its share of the votes. ``k = min(5, smallest class - 1)``, at least 1.
 
@@ -21,6 +22,11 @@ simpler one: prototype, ridge, k-NN). With fewer examples the comparison is nois
 automatic choice lost accuracy against plain ridge at 5 examples per class), and ridge was the best or tied
 head everywhere. The ridge ``lambda`` is still chosen by leave-one-out when every class has two examples;
 below that ``DEFAULT_LAMBDA`` is used.
+
+Every leave-one-out leaves out the whole near-duplicate group of the example (``ml/core/groups.py``), not
+only the example: a video frame or a burst shot left out alone still has its copies among the others, so the
+head would look better on the support than on new scenes. A class with fewer than ``MIN_PER_CLASS`` groups
+has no leave-one-out, as a class with a single example.
 
 Levels of one answer (never a percentage):
 
@@ -388,55 +394,6 @@ def ridge_fit(x: np.ndarray, y: np.ndarray, classes: int, lam: float) -> tuple[n
     else:
         coef = centred.T @ cholesky_solve(centred @ centred.T + lam * np.eye(count), centred_y)
     return coef, mean_y - mean_x @ coef
-
-
-def ridge_loo_scores(x: np.ndarray, y: np.ndarray, classes: int, lam: float) -> np.ndarray:
-    """Give the leave-one-out scores of a ridge without refitting it.
-
-    For a ridge with an unpenalised intercept the fitted values are ``H y`` with
-    ``H = 11'/n + Kc (Kc + lam I)^-1`` (``Kc`` the Gram matrix of the centred examples), and the answer for an
-    example left out is ``y_i - (y_i - fit_i) / (1 - H_ii)``.
-
-    Args:
-        x: the support, ``(n, dim)``.
-        y: the class index of each example.
-        classes: the number of classes.
-        lam: the ridge penalty.
-
-    Returns:
-        The score of every class for every example when it is left out, ``(n, classes)``.
-    """
-    data = x.astype(np.float64)
-    targets = one_hot(y, classes)
-    centred = data - data.mean(axis=0)
-    gram = centred @ centred.T
-    count = len(data)
-    inverse = cholesky_solve(gram + lam * np.eye(count), np.eye(count))
-    hat = gram @ inverse + 1.0 / count
-    residual = (targets - hat @ targets) / (1.0 - np.diag(hat))[:, None]
-    return np.asarray(targets - residual)
-
-
-def choose_lambda(x: np.ndarray, y: np.ndarray, classes: int) -> tuple[float, np.ndarray]:
-    """Choose the ridge penalty by leave-one-out (the smallest squared error; a tie goes to the larger one).
-
-    Args:
-        x: the support, ``(n, dim)``.
-        y: the class index of each example.
-        classes: the number of classes.
-
-    Returns:
-        The penalty and the leave-one-out scores with it.
-    """
-    targets = one_hot(y, classes)
-    best: tuple[float, float, np.ndarray] | None = None
-    for lam in LAMBDAS:
-        scores = ridge_loo_scores(x, y, classes, lam)
-        error = float(np.mean((scores - targets) ** 2))
-        if best is None or error <= best[0] + 1e-12:
-            best = (error, lam, scores)
-    assert best is not None
-    return best[1], best[2]
 
 
 def knn_k(counts: Sequence[int], support: int) -> int:

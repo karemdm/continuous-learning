@@ -11,7 +11,8 @@ fitted in the server) and does:
    queues this one when it finishes; otherwise this job is queued at once.
 2. **Support.** The examples are the labels a person made, corrected or confirmed (``Labels.support``): never
    a reference label, never a guess of a model.
-3. **Head.** ``head_fit.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels.
+3. **Head.** ``head_fit.fit`` picks prototype, ridge or k-NN by leave-one-out and calibrates the levels;
+   each example is left out with its near-duplicate group (``groups.json``).
    When a person chose a Likely level in Evaluate, its target share right becomes the level of this version on
    its own images kept to measure (``ml/measure/likely_target.py``); without a level that reaches it, the
    version keeps its own.
@@ -413,7 +414,10 @@ def predict_unlabelled(run: LearnRun) -> None:
         run: the state; it gets the head, the entries and the predictions.
     """
     run.log.write(step=LEARNING, support={"images": len(run.support_ids)})
-    run.model = fit(run.vectors, run.support_classes, run.head)
+    stored = load_groups(run.project_dir)
+    near = {} if stored is None else stored.by_image
+    groups = [near.get(image_id, image_id) for image_id in run.support_ids]
+    run.model = fit(run.vectors, run.support_classes, run.head, groups)
     _, page = run.labels.list_images(
         run.project_id, "all", 0, EVERYTHING, annotation_type=run.annotation_type
     )

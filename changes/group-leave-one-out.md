@@ -1,0 +1,1 @@
+- Classification by examples leaves out the whole near-duplicate group of each example in its leave-one-out (head choice, ridge penalty, Likely and Don't know levels, accuracy on its own examples), so video frames and burst shots no longer make the head look better than on new scenes. A class with a single group has no leave-one-out.

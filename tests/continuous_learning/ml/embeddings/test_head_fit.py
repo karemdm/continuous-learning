@@ -29,15 +29,15 @@ def clusters(per_class, classes=3, dim=12, spread=0.25, seed=1):
 
 def test_the_leave_one_out_distance_is_the_mean_cosine_distance_to_the_nearest_others():
     x = np.array([[1, 0], [0, 1], [-1, 0]], dtype=np.float32)
-    np.testing.assert_allclose(f.loo_distance(x), [1.5, 1.0, 1.5])
-    assert f.loo_distance(x[:1]).tolist() == [0.0]
+    np.testing.assert_allclose(f.loo_distance(x, np.arange(3)), [1.5, 1.0, 1.5])
+    assert f.loo_distance(x[:1], np.arange(1)).tolist() == [0.0]
 
 
 @pytest.mark.parametrize("lam", [0.01, 1.0, 100.0])
 def test_ridge_leave_one_out_equals_refitting_without_each_example(lam):
     x, names = clusters(6, classes=3, dim=9)
     _, y = h.class_index(names)
-    fast = h.ridge_loo_scores(x, y, 3, lam)
+    fast = f.ridge_loo_scores(x, y, 3, lam, np.arange(len(y)))
     slow = np.zeros_like(fast)
     for left in range(len(y)):
         keep = np.arange(len(y)) != left
@@ -49,8 +49,8 @@ def test_ridge_leave_one_out_equals_refitting_without_each_example(lam):
 def test_prototype_and_knn_leave_one_out_equal_a_refit():
     x, names = clusters(5, classes=3, dim=8)
     _, y = h.class_index(names)
-    fast_proto = f.loo_prototype_scores(x, y, 3)
-    fast_knn = f.loo_knn_scores(x, y, 3, 3)
+    fast_proto = f.loo_prototype_scores(x, y, 3, np.arange(len(y)))
+    fast_knn = f.loo_knn_scores(x, y, 3, 3, np.arange(len(y)))
     for left in range(len(y)):
         keep = np.arange(len(y)) != left
         proto = h.make_prototypes(x[keep], y[keep], 3)
@@ -61,7 +61,7 @@ def test_prototype_and_knn_leave_one_out_equal_a_refit():
 
 def test_the_ridge_lambda_comes_from_the_grid():
     x, names = clusters(6)
-    lam, scores = h.choose_lambda(x, h.class_index(names)[1], 3)
+    lam, scores = f.choose_lambda(x, h.class_index(names)[1], 3, np.arange(18))
     assert lam in h.LAMBDAS and scores.shape == (18, 3)
 
 
@@ -165,3 +165,64 @@ def test_every_head_can_be_asked_for(head):
     assert (model.lam is not None) == (head == h.HEAD_RIDGE)
     assert model.describe()["head"] == head
     assert (model.predict(x).top == model.y).all()
+
+
+# --- near-duplicate groups are left out whole --------------------------------------------------------
+
+
+def scenes(scenes_per_class, frames, classes=3, dim=64, seed=0):
+    centres = np.random.default_rng(0).normal(size=(classes, dim))
+    rng = np.random.default_rng(seed)
+    rows, names, groups = [], [], []
+    for label in range(classes):
+        for scene in range(scenes_per_class):
+            base = centres[label] + 2.5 * rng.normal(size=dim)
+            for _ in range(frames):
+                rows.append(base + 0.05 * rng.normal(size=dim))
+                names.append(f"c{label}")
+                groups.append(f"c{label}-s{scene}")
+    return unit(rows), names, groups
+
+
+@pytest.mark.parametrize("lam", [0.01, 1.0])
+def test_grouped_leave_one_out_equals_refitting_without_each_group(lam):
+    x, names, groups = scenes(3, 3, dim=9)
+    _, y = h.class_index(names)
+    group = f.group_index(groups, len(y))
+    ridge = f.ridge_loo_scores(x, y, 3, lam, group)
+    proto = f.loo_prototype_scores(x, y, 3, group)
+    knn = f.loo_knn_scores(x, y, 3, 2, group)
+    for left in range(len(y)):
+        keep = group != group[left]
+        coef, intercept = h.ridge_fit(x[keep], y[keep], 3, lam)
+        np.testing.assert_allclose(ridge[left], x[left].astype(np.float64) @ coef + intercept, atol=1e-8)
+        prototypes = h.make_prototypes(x[keep], y[keep], 3)
+        np.testing.assert_allclose(proto[left], x[left].astype(np.float64) @ prototypes.T, atol=1e-6)
+        sims = (x[left : left + 1] @ x[keep].T).astype(np.float64)
+        np.testing.assert_allclose(knn[left], h.knn_scores(sims, y[keep], 3, 2)[0], atol=1e-9)
+
+
+def test_the_distance_skips_the_own_group_and_an_example_without_other_groups_gives_zero():
+    x = np.array([[1, 0], [1, 0], [0, 1]], dtype=np.float32)
+    np.testing.assert_allclose(f.loo_distance(x, np.array([0, 0, 1])), [1.0, 1.0, 1.0])
+    np.testing.assert_allclose(f.loo_distance(x[:2], np.array([0, 0])), [0.0, 0.0])
+
+
+def test_frames_of_a_few_scenes_give_the_accuracy_of_new_scenes_not_of_their_copies():
+    x, names, groups = scenes(12, 5, seed=5)
+    fresh, fresh_names, _ = scenes(40, 1, seed=105)
+    alone = f.fit(x, names, h.HEAD_RIDGE)
+    grouped = f.fit(x, names, h.HEAD_RIDGE, groups)
+    answers = [alone.classes[index] for index in alone.predict(fresh).top]
+    new = float(np.mean([answer == name for answer, name in zip(answers, fresh_names, strict=True)]))
+    assert alone.loo_accuracy > new + 0.1  # one frame left out still has its copies
+    assert abs(grouped.loo_accuracy - new) < 0.1
+    assert grouped.distance_threshold > alone.distance_threshold
+
+
+def test_a_class_with_a_single_group_has_no_leave_one_out():
+    x, names, groups = scenes(1, 10)
+    model = f.fit(x, names, groups=groups)
+    assert model.loo_accuracy is None and model.likely["status"] == h.LIKELY_TOO_FEW
+    with pytest.raises(ValueError):
+        f.fit(x, names, groups=groups[:3])
