@@ -1,7 +1,8 @@
-"""Routes that change the tasks of a project after they exist: the state of a job and tasks from images.
+"""Routes that change the tasks of a project after they exist: job states, tasks from images, moving images.
 
 ``PATCH /api/projects/{id}/tasks/{tid}/jobs/{n}`` marks a job ``new``, ``in_progress`` or ``done``; the jobs
 route (``GET .../tasks/{tid}/jobs``) gives the state of every job.
+``POST /api/projects/{id}/tasks/{tid}/images`` moves images to the end of a task and
 ``POST /api/projects/{id}/tasks/from-images`` makes a task of images the project already has (they leave
 the tasks they were in).
 """
@@ -41,6 +42,12 @@ class TaskFromImages(Strict):
     image_ids: list[str] = Field(min_length=1)
     name: str | None = None
     job_size: int | None = None
+
+
+class ImagesIn(Strict):
+    """Body of ``POST /api/projects/{id}/tasks/{tid}/images``."""
+
+    image_ids: list[str] = Field(min_length=1)
 
 
 @router.patch("/projects/{project_id}/tasks/{task_id}/jobs/{number}")
@@ -96,6 +103,40 @@ def create_task_from_images(
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
     """
     task = TaskEdits(tasks).create_from(project_id, body.image_ids, body.name, body.job_size)
+    return task_out(
+        task,
+        labels.labeled_ids(project_id, annotation_type),
+        labels.reference_ids(project_id, annotation_type),
+    )
+
+
+@router.post("/projects/{project_id}/tasks/{task_id}/images")
+def move_images_to_task(
+    project_id: str,
+    task_id: int,
+    body: ImagesIn,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
+) -> TaskOut:
+    """Move images to the end of a task; they leave the tasks they were in (a task left empty is removed).
+
+    Args:
+        project_id: the project id.
+        task_id: the task that receives the images.
+        body: ``image_ids``, in the order they are appended; images the task has already stay where they are.
+        tasks: the task store.
+        labels: the label store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled``.
+
+    Returns:
+        The task after the change.
+
+    Raises:
+        TaskNotFound: (404) if the project has no such task.
+        ImageNotFound: (404) if an id is not an image of the project.
+    """
+    task = TaskEdits(tasks).move_images(project_id, task_id, body.image_ids)
     return task_out(
         task,
         labels.labeled_ids(project_id, annotation_type),
