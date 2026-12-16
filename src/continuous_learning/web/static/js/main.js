@@ -36,6 +36,7 @@ import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
 import { dismissActionToasts, showToast } from "./shell/toast.js";
+import { initTooltips } from "./shell/tooltip.js";
 
 const view = document.getElementById("view");
 /** The key to press after `g` for the sections that have one. */
@@ -295,6 +296,7 @@ async function boot() {
   initSidebar();
   initTopbar();
   initActivity();
+  initTooltips();
   registerShortcuts();
   initHotkeys();
   document.addEventListener("cl:theme", syncControls);

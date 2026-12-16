@@ -1,0 +1,1 @@
+- The help of a control that was only a mouse tooltip now also shows on a keyboard focus and on a long press on a touch screen, in one shared tooltip that Escape hides and the pointer can rest on.
