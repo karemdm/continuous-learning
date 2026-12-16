@@ -9,6 +9,7 @@
  */
 
 import { showStorage } from "./components/storage-card.js";
+import { showLearningPace } from "./components/learning-pace.js";
 import { showTrash } from "./components/trash-page.js";
 import { showTemplates } from "./components/template-list.js";
 import { showData } from "./pages/data.js";
@@ -107,6 +108,7 @@ function bindSettings(page) {
   showTemplates(page.querySelector("#templates-card"));
   showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
   showSettingsSections(page);
+  showLearningPace(page.querySelector("#pace-card"));
 }
 
 /**

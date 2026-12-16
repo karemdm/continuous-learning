@@ -18,7 +18,6 @@ The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job end
 its ``worker.log``.
 """
 
-import os
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -30,6 +29,7 @@ from continuous_learning.core.phases import download_progress
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.threads import cpu_threads
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Component, Components, Variant, check_installed
 from continuous_learning.ml.catalog.weights import (
@@ -129,7 +129,7 @@ def build_spec(
         "worker": str(component.worker),
         "variant": variant.id,
         "device": device,
-        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "threads": cpu_threads() if device == CPU else 0,
         "seed": 0,
         "params": {"precision": choice.precision},
         "component": {

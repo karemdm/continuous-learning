@@ -107,7 +107,8 @@ def clear_weights(
 class StorageSettingsIn(Strict):
     """Body of ``PUT /api/storage/settings``."""
 
-    clear_weights_after_learning: bool
+    clear_weights_after_learning: bool | None = None
+    learning_pace: Literal["balanced", "fastest"] | None = None
 
 
 @storage_router.get("/settings")
@@ -118,7 +119,8 @@ def storage_settings(request: Request) -> JsonObject:
         request: the request.
 
     Returns:
-        ``{"clear_weights_after_learning": bool}`` (off by default).
+        ``{"clear_weights_after_learning": bool, "learning_pace": "balanced" | "fastest"}`` (off and
+        ``balanced`` by default).
     """
     settings: AppSettings = request.app.state.app_settings
     return settings.read()
@@ -126,7 +128,7 @@ def storage_settings(request: Request) -> JsonObject:
 
 @storage_router.put("/settings")
 def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonObject:
-    """Change the settings of the caches.
+    """Change the settings of the caches and the learning pace (a value left out stays as it is).
 
     Args:
         body: the new values.
@@ -136,7 +138,7 @@ def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonOb
         The settings after the change.
     """
     settings: AppSettings = request.app.state.app_settings
-    return settings.update(body.clear_weights_after_learning)
+    return settings.update(body.clear_weights_after_learning, body.learning_pace)
 
 
 @storage_router.get("")
