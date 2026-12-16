@@ -156,6 +156,8 @@ class ExportOptions:
         include_reference: also export the boxes, polygons and masks an import kept to measure (the reference
             of a type of objects), so a dataset leaves the app whole; an image whose label has objects keeps
             them.
+        exact_outlines: for YOLO-seg and LabelMe, trace masks along every edge of their pixels instead of the
+            simplified outline.
     """
 
     scope: str = ALL
@@ -167,6 +169,7 @@ class ExportOptions:
     format: str = ""
     output: str = shape_formats.INSTANCE
     include_reference: bool = False
+    exact_outlines: bool = False
 
 
 @dataclass(frozen=True)
@@ -485,7 +488,9 @@ def plan_export(
     return ExportPlan(project, options, items, listed_tasks, held_back)
 
 
-def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> shape_formats.ShapeItem:
+def _shape_item(
+    item: JsonObject, number: int, folder: Path, image_id: str, exact: bool
+) -> shape_formats.ShapeItem:
     """Read a polygon or mask of a label as an item of the export.
 
     Args:
@@ -493,12 +498,14 @@ def _shape_item(item: JsonObject, number: int, folder: Path, image_id: str) -> s
         number: the position of its class among the classes of the type.
         folder: the folder of the project (the mask files are inside).
         image_id: the id of the image.
+        exact: True to write the outline of a mask along every edge of its pixels.
 
     Returns:
         The item; a mask carries the path of its file (None when the stored path is not a valid one).
     """
     if item.get("kind") == MASK:
-        return shape_formats.ShapeItem(number, MASK, png=resolve(folder, image_id, str(item.get("png", ""))))
+        png = resolve(folder, image_id, str(item.get("png", "")))
+        return shape_formats.ShapeItem(number, MASK, png=png, exact=exact)
     polygon = polygon_of(item)
     return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes, flags=flags_of(item))
 
@@ -543,7 +550,7 @@ def plan_objects(
         if options.annotation_type in SHAPE_TYPES:
             folder = images.projects.path_of(project.id)
             drawn = tuple(
-                _shape_item(item, numbers[str(item["class"])], folder, record.id)
+                _shape_item(item, numbers[str(item["class"])], folder, record.id, options.exact_outlines)
                 for item in label_boxes
                 if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
             )

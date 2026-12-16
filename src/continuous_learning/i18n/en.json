@@ -1025,6 +1025,7 @@
   "ui.export.menu.cvat": "CVAT XML (for images)",
   "ui.export.menu.masks": "Mask PNG (one file per image)",
   "ui.export.menu.mask_classes": "Mask PNG (one per class)",
+  "ui.export.exact_outlines": "Trace masks along every pixel edge (exact, many more points)",
   "ui.export.output.title": "Output",
   "ui.export.output.instance": "Separate objects",
   "ui.export.output.instance_hint": "Each object apart, for instance segmentation: COCO, YOLO, CVAT, LabelMe or mask PNG with the id of each object.",

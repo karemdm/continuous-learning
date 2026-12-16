@@ -27,8 +27,10 @@ from continuous_learning.data.formats.cvat import cvat_shapes_text
 from continuous_learning.data.formats.masks import binary_pngs, class_png, instance_png
 from continuous_learning.data.formats.shapes import (
     FORMATS,
+    OUTLINE_IOU,
     ShapeImage,
     ShapeItem,
+    mask_outlines,
     multipart_count,
     overlap_count,
     shape_mask,
@@ -197,6 +199,44 @@ def test_the_masks_with_several_parts_and_the_objects_under_a_later_one_are_coun
     assert overlap_count(ShapeImage("c.jpg", WIDTH, HEIGHT)) == 0
 
 
+def blob(width=640, height=480):
+    y, x = np.mgrid[0:height, 0:width]
+    angle = np.arctan2(y - height / 2, x - width / 2)
+    return np.hypot(x - width / 2, (y - height / 2) / 1.4) < 150 + 20 * np.sin(5 * angle)
+
+
+def filled_iou(polygons, mask):
+    height, width = mask.shape
+    rings = [ring for polygon in polygons for ring in (polygon.points, *polygon.holes)]
+    filled = rasterize([[(x * width, y * height) for x, y in ring] for ring in rings], width, height)
+    return (filled & mask).sum() / (filled | mask).sum()
+
+
+@pytest.mark.parametrize("name", ["blob", "small", "thin", "holed"])
+def test_mask_outlines_are_simplified_while_they_keep_the_pixels(name):
+    y, x = np.mgrid[0:480, 0:640]
+    masks = {
+        "blob": blob(),
+        "small": np.hypot(x - 50, y - 50) < 12,
+        "thin": (abs(y - 0.5 * x - 50) < 3) & (x > 100) & (x < 500),
+        "holed": blob() & ~(np.hypot(x - 320, y - 240) < 40),
+    }
+    mask = masks[name]
+    simple = mask_outlines(mask)
+    exact = mask_outlines(mask, exact=True)
+    assert filled_iou(simple, mask) >= OUTLINE_IOU and filled_iou(exact, mask) == 1.0
+    assert sum(len(p.points) for p in simple) <= sum(len(p.points) for p in exact)
+    assert mask_outlines(np.zeros((4, 4), dtype=bool)) == []
+
+
+def test_yolo_writes_a_short_outline_of_a_mask_unless_exact(tmp_path):
+    path = tmp_path / "blob.png"
+    path.write_bytes(encode_png(blob()))
+    (short,) = yolo_lines(ShapeItem(0, MASK, png=path), 640, 480)
+    (exact,) = yolo_lines(ShapeItem(0, MASK, png=path, exact=True), 640, 480)
+    assert len(short.split()) * 5 < len(exact.split())
+
+
 # ---------- the job, and the round trip through the import ----------
 
 
@@ -326,6 +366,14 @@ def test_the_images_are_flat_and_an_export_can_be_limited_to_the_labelled_ones(s
     assert (root / "labels" / "b.txt").read_text(encoding="utf-8") == ""  # complete: No object
     assert (root / "classes.txt").read_text(encoding="utf-8") == "Cell\nDust\n"
     assert "names:" in (root / "data.yaml").read_text(encoding="utf-8")
+
+
+def test_exact_outlines_reach_the_masks_of_the_plan(stack, instances):
+    _, images, labels, _, _ = stack
+    for exact in (False, True):
+        options = ExportOptions(annotation_type=SEGMENTATION, format="yolo", exact_outlines=exact)
+        masks = [s for item in plan_export(images, labels, instances, options).items for s in item.shapes]
+        assert {item.exact for item in masks if item.kind == MASK} == {exact}
 
 
 def test_an_unknown_format_for_shapes_is_refused(stack, instances):

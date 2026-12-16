@@ -1025,6 +1025,7 @@
   "ui.export.menu.cvat": "CVAT XML (para imagens)",
   "ui.export.menu.masks": "Máscaras PNG (um arquivo por imagem)",
   "ui.export.menu.mask_classes": "Máscaras PNG (uma por classe)",
+  "ui.export.exact_outlines": "Traçar as máscaras por todas as bordas dos pixels (exato, muito mais pontos)",
   "ui.export.output.title": "Saída",
   "ui.export.output.instance": "Objetos separados",
   "ui.export.output.instance_hint": "Cada objeto à parte, para segmentação de instâncias: COCO, YOLO, CVAT, LabelMe ou máscaras PNG com o id de cada objeto.",
