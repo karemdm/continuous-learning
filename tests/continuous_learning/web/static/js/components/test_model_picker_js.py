@@ -190,3 +190,9 @@ def test_a_way_filter_keeps_the_chosen_family_only_while_it_shows_it_else_picks_
         ("components", "model-picker.js"), "familyAfterWay", expression
     )
     assert (kept, recommended, first, none) == ("fine-b", "fine-b", "fine-a", None)
+
+
+def test_the_families_of_boxes_and_shapes_are_one_list_without_backbone_groups():
+    picker = read_static("js", "components", "model-picker.js")
+    assert "const objects = BOX_TYPES.has(options.type) || SHAPE_TYPES.has(options.type);" in picker
+    assert "grouped: !objects && shouldGroup(list)" in picker
