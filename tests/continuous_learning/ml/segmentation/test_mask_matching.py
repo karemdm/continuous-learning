@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.labeling.shapes.mask_pixels import iou as shape_iou
-from continuous_learning.ml.detection.box_matching import IGNORED, UNMATCHED, summarize
+from continuous_learning.ml.detection.box_matching import IGNORED, IOU_THRESHOLDS, UNMATCHED, summarize
 from continuous_learning.ml.segmentation.mask_matching import (
     CHUNK,
     ImageMasks,
@@ -225,8 +225,8 @@ def test_random_fixtures_match_the_naive_evaluator() -> None:
         assert value == pytest.approx(naive_ap50(images, label))
 
 
-def coco_ap50(images: list[ImageMasks], label: str) -> float:
-    """The AP at IoU 0.5 of the real COCO API (pycocotools) on the same masks."""
+def coco_ap50(images: list[ImageMasks], label: str, thresholds: tuple[float, ...] = (0.5,)) -> float:
+    """The AP at IoU 0.5 (or the mean over ``thresholds``) of the COCO API (pycocotools) on the same masks."""
     mask_api = pytest.importorskip("pycocotools.mask")
     coco_module = pytest.importorskip("pycocotools.coco")
     cocoeval = pytest.importorskip("pycocotools.cocoeval")
@@ -265,12 +265,12 @@ def coco_ap50(images: list[ImageMasks], label: str) -> float:
         return 0.0
     found = reference.loadRes(results)
     evaluator = cocoeval.COCOeval(reference, found, "segm")
-    evaluator.params.iouThrs = np.array([0.5])
+    evaluator.params.iouThrs = np.array(thresholds)
     evaluator.params.areaRng = [[0.0, 1e10]]
     evaluator.params.areaRngLbl = ["all"]
     evaluator.evaluate()
     evaluator.accumulate()
-    precision = evaluator.eval["precision"][0, :, 0, 0, 2]
+    precision = evaluator.eval["precision"][:, :, 0, 0, 2]
     return float(np.mean(np.where(precision > -1, precision, 0.0)))
 
 
@@ -283,8 +283,10 @@ def test_golden_against_the_coco_api() -> None:
             MaskPrediction("a", random_rect(rng), float(rng.random())) for _ in range(rng.integers(0, 5))
         ]
         images.append(ImageMasks(f"c{number}", refs, preds))
-    ours = summarize(match_masks(images).classes).classes[0].ap50
-    assert ours == pytest.approx(coco_ap50(images, "a"), abs=1e-9)
+    ours = summarize(match_masks(images).classes).classes[0]
+    assert ours.ap50 == pytest.approx(coco_ap50(images, "a"), abs=1e-9)
+    assert ours.ap50_95 == pytest.approx(coco_ap50(images, "a", IOU_THRESHOLDS), abs=1e-9)
+    assert match_masks(images).classes[0].reference.shape[0] == len(IOU_THRESHOLDS)
     assert coco_ap50(worked_images(), "a") == pytest.approx(56 / 101)
 
 

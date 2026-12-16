@@ -3,6 +3,7 @@
 import pytest
 from tests.continuous_learning.ml.segmentation.test_mask_matching import rect
 
+from continuous_learning.ml.detection.box_matching import IOU_THRESHOLDS
 from continuous_learning.ml.measure.boxes import choose_subset
 from continuous_learning.ml.measure.masks import (
     CHECK_SET,
@@ -11,7 +12,12 @@ from continuous_learning.ml.measure.masks import (
     measure_instance_masks,
 )
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA
-from continuous_learning.ml.segmentation.mask_matching import ImageMasks, MaskPrediction, MaskReference
+from continuous_learning.ml.segmentation.mask_matching import (
+    ImageMasks,
+    MaskPrediction,
+    MaskReference,
+    mask_iou_matrix,
+)
 
 TRUTH = rect(0, 0, 4, 4)
 
@@ -71,6 +77,24 @@ def test_measured_with_interval_and_seed() -> None:
     other = measure_instance_masks(only_a, lambda name: loaded[name], resamples=200, seed=3, source=CHECK_SET)
     assert other.summary["source"] == CHECK_SET
     assert other.summary["seed"] == 3
+
+
+def test_mask_map50_95_averages_the_iou_thresholds() -> None:
+    index, loaded = fixture(groups=True)
+    only_a = [item for item in index if item.image_id.startswith("a")]
+    summary = measure_instance_masks(only_a, lambda name: loaded[name], resamples=50).summary
+    partial = float(mask_iou_matrix([rect(1, 0, 4, 4)], [TRUTH])[0, 0])
+    loose = sum(1 for threshold in IOU_THRESHOLDS if partial >= threshold)  # the two partial masks count
+    expected = (loose * 84 + (len(IOU_THRESHOLDS) - loose) * 67) / (101 * len(IOU_THRESHOLDS))
+    strict = summary["map50_95"]
+    assert 0 < loose < len(IOU_THRESHOLDS)
+    assert (
+        strict["value"] == pytest.approx(expected, abs=1e-4) and strict["value"] < summary["map50"]["value"]
+    )
+    assert strict["low"] <= strict["value"] <= strict["high"]
+    row = summary["classes"][0]
+    assert row["ap50_95"]["value"] == pytest.approx(expected, abs=1e-4)
+    assert summary["primary"] == "map50" and summary["iou"] == 0.5
 
 
 def test_views_list_the_worst_images_first() -> None:

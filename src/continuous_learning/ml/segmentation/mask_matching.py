@@ -3,7 +3,8 @@
 The instance segmentation measure of the core (``ml/measure/masks.py``) is built on this module. The
 matching is the one of the boxes (``ml/detection/box_matching.py``) with the IoU of the pixels instead of
 the IoU of the boxes: per image and class the predictions are taken from the best score down (at most
-``MAX_DETECTIONS``) and each one takes the free reference mask with the highest IoU if it reaches 0.5, so a
+``MAX_DETECTIONS``) and each one takes the free reference mask with the highest IoU if it reaches the
+threshold, at each IoU threshold of COCO (0.50, 0.55 ... 0.95, so the mask mAP50-95 can be computed), so a
 mask is matched once and a crowd of duplicates gives one hit and false positives. A region marked as a crowd
 (``iscrowd`` of COCO) does not exist here: every reference mask is one object.
 
@@ -25,6 +26,7 @@ from numpy.typing import NDArray
 
 from continuous_learning.ml.detection.box_matching import (
     IGNORED,
+    IOU_THRESHOLDS,
     MAX_DETECTIONS,
     UNMATCHED,
     ClassMatches,
@@ -33,7 +35,7 @@ from continuous_learning.ml.detection.box_matching import (
 )
 
 Mask = NDArray[np.bool_]
-IOU_THRESHOLD = 0.5
+IOU_THRESHOLD = IOU_THRESHOLDS[0]  # the threshold of the pairs, the views, recall and precision (0.5)
 CHUNK = 1 << 16  # pixels multiplied at a time, so the IoU of many masks does not copy them all as floats
 
 __all__ = [
@@ -175,9 +177,10 @@ def match_image_masks(
 
     Returns:
         The part of the class (``box_matching.gather_class``: kept predictions, their scores, the matched
-        reference positions ``(1, P)`` and the number of reference masks) and the ``(class, prediction,
-        reference, iou)`` of every kept prediction (the ones on a left-out mask are not listed; the count of
-        reference masks leaves the left-out ones out).
+        reference positions ``(T, P)`` at each of ``IOU_THRESHOLDS`` (row 0 is IoU 0.5) and the number of
+        reference masks) and the ``(class, prediction, reference, iou)`` of every kept prediction at IoU 0.5
+        (the ones on a left-out mask are not listed; the count of reference masks leaves the left-out ones
+        out).
     """
     own = [index for index, item in enumerate(image.references) if item.label == label]
     found = [index for index, item in enumerate(image.predictions) if item.label == label]
@@ -188,14 +191,14 @@ def match_image_masks(
         [image.predictions[index].mask for index in kept], [image.references[index].mask for index in own]
     )
     left_out = np.array([image.references[index].difficult for index in own], dtype=bool)
-    partner = match_boxes(iou, (IOU_THRESHOLD,), left_out)
+    partner = match_boxes(iou, IOU_THRESHOLDS, left_out)
     sentinel = np.array([*own, UNMATCHED], dtype=np.int64)  # index -1 reads the last item: UNMATCHED
     taken = np.where(partner == IGNORED, IGNORED, sentinel[partner])
     strong = scores[order] >= score_threshold
     if strong.any():
         for column, position in enumerate(own):
             best[position] = float(iou[strong, column].max())
-    used = set(partner[partner >= 0].tolist())
+    used = set(partner[0][partner[0] >= 0].tolist())
     free = [column for column in range(len(own)) if column not in used and not left_out[column]]
     pairs: list[tuple[str, int, int, float]] = []
     for row, prediction in enumerate(kept):
@@ -265,10 +268,10 @@ def match_masks(
         bests.append(
             [value for value, item in zip(best, image.references, strict=True) if not item.difficult]
         )
-    empty = (np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros((1, 0), dtype=np.int64), 0)
+    empty = (np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros((len(IOU_THRESHOLDS), 0), dtype=np.int64), 0)
     names = sorted(parts if labels is None else labels)
     classes = [
-        gather_class(label, [parts.get(label, {}).get(number, empty) for number in range(len(ids))], 1)
+        gather_class(label, [parts.get(label, {}).get(number, empty) for number in range(len(ids))])
         for label in names
     ]
     return MaskMatches(classes, ids, groups, complete, pairs, misses, scores, bests, left)

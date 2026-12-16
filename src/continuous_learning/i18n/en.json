@@ -3766,6 +3766,7 @@
   "ui.models.versions.measured_regions": "mIoU {value} · n {n}",
   "ui.models.versions.col_reference_masks": "Mask mAP50 or mIoU on kept images (interval, n images)",
   "ui.evaluate.mask.map": "Mask mAP50",
+  "ui.evaluate.mask.map_strict": "Mask mAP50-95",
   "ui.evaluate.groups.title": "By group",
   "ui.evaluate.groups.intro": "The same measure, split by the groups chosen in Group by. A group with a much lower score shows where the model fails.",
   "ui.evaluate.groups.by_label": "Group by",
