@@ -2,9 +2,11 @@
 
 Everything heavy (``torch``, ``torchvision``, ``safetensors``) is imported when the network is built, so this
 module loads, and its helpers are tested, without them. Nothing is downloaded: the COCO weights are the file
-of the component, verified by the server (``component.detector.weights``, a ``.pth`` state dict read with
-``weights_only``). The box head and the mask head are replaced by new ones with ``classes + 1`` outputs (the
-background is class 0); the rest keeps the COCO weights. The batch norm layers are frozen, as in the recipe
+of the component, verified by the server (``component.detector.weights``, a ``.pth`` state dict). A zip
+file is read with ``weights_only``; the official COCO file is an older pickle that ``weights_only`` refuses,
+so it is read in full only when its SHA-256 is the one pinned in ``maskrcnn.json`` (``read_state``). The box
+head and the mask head are replaced by new ones with ``classes + 1`` outputs (the background is class 0); the
+rest keeps the COCO weights. The batch norm layers are frozen, as in the recipe
 of torchvision, and the stem and the first residual stage do not train.
 
 The images keep their size: the network resizes them inside (``min_size`` is the ``resolution`` parameter),
@@ -14,7 +16,9 @@ The ONNX export (``export``) is the whole network as it predicts, on one image o
 region proposals, the suppression and the pasting of the masks are traced with it (opset 11 or later).
 """
 
+import hashlib
 import importlib
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +37,46 @@ WEIGHTS_FILE = "model.safetensors"
 CHECK_SIZE = 64
 HIDDEN = 256  # the width of the mask head
 OUTPUTS = ("scores", "labels", "boxes", "masks")  # the outputs of the exported file, in this order
+# the SHA-256 of the official COCO file, as pinned in components/maskrcnn.json
+COCO_SHA256 = "bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0"
+CHUNK = 1 << 20
+
+
+def sha256_of(path: Path) -> str:
+    """Return the SHA-256 of a file, read in chunks.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The hex digest.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_state(path: Path, torch: Any) -> Any:
+    """Read a state dict: a zip file with ``weights_only``, the older pickle only when it is the pinned file.
+
+    Args:
+        path: the ``.pth`` file.
+        torch: the ``torch`` module.
+
+    Returns:
+        The state dict.
+
+    Raises:
+        ValueError: if the file is an older pickle that is not the official COCO file.
+    """
+    if zipfile.is_zipfile(path):
+        return torch.load(str(path), map_location="cpu", weights_only=True)
+    if sha256_of(path) != COCO_SHA256:
+        raise ValueError("the weights file is not a zip state dict nor the official COCO file")
+    return torch.load(str(path), map_location="cpu", weights_only=False)
+
 
 Target = tuple[np.ndarray, np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
@@ -161,7 +205,7 @@ class MaskRcnnEngine:
         if not self.weights or not Path(str(self.weights)).is_file():
             raise FileNotFoundError(f"weights file not found: {self.weights}")
         torch = importlib.import_module("torch")
-        state = torch.load(str(self.weights), map_location="cpu", weights_only=True)
+        state = read_state(Path(str(self.weights)), torch)
         found = self.net.load_state_dict(state, strict=False)
         if found.missing_keys:
             raise ValueError(f"the weights file lacks {len(found.missing_keys)} weights of the network")

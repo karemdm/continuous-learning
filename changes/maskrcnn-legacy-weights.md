@@ -1,0 +1,1 @@
+- The Mask R-CNN fine-tune reads the official COCO weights again: the file is an older PyTorch pickle, read in full only when its SHA-256 matches the pinned one.
