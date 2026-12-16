@@ -1,0 +1,60 @@
+"""Tests of outlines_api."""
+
+import numpy as np
+
+from continuous_learning.labeling.shapes.mask_pixels import rle_encode
+from continuous_learning.web.api.labels.outlines_api import POINTS_MAX, outline_of, thin_ring
+
+WAIT = 10
+
+
+def segmentation_images(client, tmp_path, make_image):
+    pid = client.post("/api/projects", json={"name": "Cells", "types": ["segmentation"]}).json()["id"]
+    added = client.post(f"/api/projects/{pid}/types/segmentation/classes", json={"name": "Cell"})
+    assert added.status_code == 201
+    folder = tmp_path / "photos"
+    for number in range(2):
+        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
+    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+    return pid, added.json()["id"], ids
+
+
+def test_outlines_give_polygons_and_mask_boxes_by_image(client, tmp_path, make_image):
+    pid, cell, ids = segmentation_images(client, tmp_path, make_image)
+    pixels = np.zeros((60, 80), dtype=bool)
+    pixels[30:60, 40:80] = True
+    shapes = [
+        {"class_id": cell, "kind": "polygon", "points": [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]},
+        {"class_id": cell, "kind": "mask", "rle": rle_encode(pixels)},
+    ]
+    url = f"/api/projects/{pid}/types/segmentation"
+    assert client.put(f"{url}/labels/{ids[0]}/shapes", json={"rev": 0, "shapes": shapes}).status_code == 200
+    answer = client.get(f"{url}/outlines", params={"ids": f"{ids[0]},{ids[1]},gone"})
+    assert answer.status_code == 200
+    items = answer.json()["items"]
+    assert set(items) == {ids[0], ids[1]}  # an id the project does not list is left out
+    assert items[ids[1]] == []
+    polygon, mask = items[ids[0]]
+    assert (polygon["kind"], polygon["class_id"], polygon["points"][0]) == ("polygon", cell, [0.1, 0.1])
+    assert mask["kind"] == "mask" and mask["bbox"] == [0.5, 0.5, 0.5, 0.5]
+
+
+def test_outlines_need_ids_and_a_known_project(client, tmp_path, make_image):
+    pid, _, _ = segmentation_images(client, tmp_path, make_image)
+    assert client.get(f"/api/projects/{pid}/types/segmentation/outlines").status_code == 422
+    missing = client.get("/api/projects/p9999/types/segmentation/outlines", params={"ids": "a"})
+    assert missing.status_code == 404
+
+
+def test_thin_ring_keeps_at_most_the_limit():
+    ring = [[index / 1000, 0.5] for index in range(500)]
+    kept = thin_ring(ring)
+    assert len(kept) <= POINTS_MAX and kept[0] == [0.0, 0.5]
+
+
+def test_outline_of_skips_an_object_with_nothing_to_draw():
+    assert outline_of({"kind": "polygon", "class": "c1", "points": [[0, 0]]}) is None
+    box = outline_of({"kind": "box", "class": "c1", "bbox": [0.123456, 0.2, 0.3, 0.4]})
+    assert box is not None and box.bbox == [0.1235, 0.2, 0.3, 0.4]
