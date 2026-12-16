@@ -29,8 +29,6 @@
 /* the panel of the active check */
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-panel-title { margin: 0; font-size: var(--text-md); }
-.cur-embed-block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.cur-embed-block p { margin: 0; }
 .cur-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-3); }
 .cur-group { display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-group-head { margin: 0; font-weight: 600; }
@@ -88,6 +86,12 @@
 .cur-maprow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: var(--space-4); align-items: start; }
 .cur-side { display: grid; gap: var(--space-3); min-inline-size: 0; }
 .cur-side > .cur-clusters:empty { display: none; }
+/* before the images are embedded: the map card is one empty state on the full width, with no side column */
+.cur-side[hidden] { display: none; }
+.cur-maprow:has(> .cur-side[hidden]) { grid-template-columns: 1fr; }
+.cur-head .text-search[hidden] { display: none; }
+.cur-embed-block { justify-items: center; text-align: center; background: var(--surface-2); border: none; }
+.cur-embed-block p { max-inline-size: 36rem; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 /* the toolbar of the map: tools | view | map, on one row */
 .cur-map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
@@ -193,6 +197,7 @@
   .cur-bar-host { grid-area: bar; }
   .cur-grid-line { grid-area: line; }
   .cur-grid { grid-area: grid; }
+  .curation:has(.cur-side[hidden]) { grid-template-rows: none; grid-template-areas: "head head" "tiles tiles" "map map" "summary summary" "panel panel" "bar bar" "line line" "grid grid"; }
 }
 
 @media (max-width: 767px) {

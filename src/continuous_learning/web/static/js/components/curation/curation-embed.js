@@ -1,23 +1,26 @@
 /**
- * The embed job as Curation starts it: the button of the "not embedded" state, the consent step when the weights
- * are not downloaded yet, and the wait for the job, after which the screen reads its findings again.
+ * The embed job as Curation starts it: the empty state of the map with its button, the sentence of a check that needs
+ * the embeddings, the consent step when the weights are not downloaded yet, and the wait for the job, after which the
+ * screen reads its findings again.
  * @module components/curation/curation-embed
  */
 
 import { ApiError, api, codeText, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
+import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { askConsent } from "../learn-panel.js";
 import { waitForJob } from "./curation-jobs.js";
 
 /**
- * Draw the sentence of the "not embedded" state with the button that embeds the images.
+ * Draw the one empty state of the map before the images are embedded: an icon, what the map shows, the button
+ * that embeds the images and a note on the weights.
  * @param {Function} run - called when the button is pressed; it resolves when the job ended.
  * @returns {HTMLElement} the block.
  */
 export function embedBlock(run) {
-  const button = el("button", { type: "button", class: "btn btn-primary btn-sm cur-embed", text: t("ui.curation.embed_run") });
+  const button = el("button", { type: "button", class: "btn btn-primary cur-embed", text: t("ui.curation.embed_run") });
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
@@ -26,7 +29,22 @@ export function embedBlock(run) {
       button.disabled = false;
     }
   });
-  return el("div", { class: "cur-embed-block" }, el("p", { class: "muted", text: t("ui.curation.not_embedded") }), button);
+  return el(
+    "div",
+    { class: "empty cur-embed-block" },
+    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
+    el("p", { text: t("ui.curation.map.empty_lead") }),
+    button,
+    el("p", { class: "muted cur-embed-note", text: t("ui.curation.map.empty_note") }),
+  );
+}
+
+/**
+ * Draw the sentence of a check that needs the embeddings while there are none: they are made from the map.
+ * @returns {HTMLElement} the sentence.
+ */
+export function embedNote() {
+  return el("p", { class: "muted", text: t("ui.curation.embed_on_map") });
 }
 
 /**

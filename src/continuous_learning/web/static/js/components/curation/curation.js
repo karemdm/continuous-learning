@@ -100,7 +100,8 @@ function buildMap(s) {
     onOpenGroup: (group) => openGroup(s, group),
   });
   s.regionsPanel = createRegionsPanel(s, { done: () => reloadRegions(s), show: (ids, source) => select(s, ids, source), open: (group) => openGroup(s, group), repaint: () => repaintMap(s) });
-  s.mapRow.append(s.map.element, el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element));
+  s.side = el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element);
+  s.mapRow.append(s.map.element, s.side);
 }
 
 /**
@@ -169,6 +170,10 @@ async function openGroup(s, group) {
 function repaintMap(s) {
   s.map.repaint();
   s.regionsPanel.paint();
+  const bare = s.map.m.data?.reason === "not_embedded";  // the map shows one empty state; nothing to search or draw yet
+  s.side.hidden = bare;
+  s.search.element.hidden = bare;
+  s.summaryLine.hidden = bare && (s.summary?.count ?? 0) === 0;
 }
 
 /**
@@ -336,7 +341,6 @@ function paintPanel(s) {
     runHealth: () => runHealth(s),
     setLimit: (name, value) => setLimit(s, name, value),
     pick: (count) => pick(s, count),
-    embed: () => embed(s),
   };
   const body = bodyOf(s, act);
   s.panel.replaceChildren(el("h3", { class: "cur-panel-title", text: checkLabel(s.check) }), el("p", { class: "muted", text: checkHelp(s.check) }), body);
