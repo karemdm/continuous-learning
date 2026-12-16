@@ -1,0 +1,1 @@
+- Activity keeps the last finished, failed and canceled jobs under the running ones, with chips to filter them, the time each ended, the error of a failed one and a link to the run or page it changed.
