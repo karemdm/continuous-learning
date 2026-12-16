@@ -37,7 +37,7 @@ FAMILIES = Families()
 
 
 def test_the_allowlist_is_closed(home):
-    assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs", "runs")
+    assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash")
     with pytest.raises(ValueError):
         caches.clear(IDLE, home, IMAGES, FAMILIES, "projects")
 
@@ -65,7 +65,14 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
     assert first == {
         "busy": None,
         "weights": {"used": 0, "unused": 0},
-        "caches": {"pip": True, "hub": True, "embeddings": True, "thumbs": True, "runs": True},
+        "caches": {
+            "pip": True,
+            "hub": True,
+            "embeddings": True,
+            "thumbs": True,
+            "runs": True,
+            "trash": False,
+        },
         "paths": first["paths"],
     }
     assert first["paths"] == {
@@ -155,6 +162,6 @@ def test_a_cache_that_is_a_file_is_refused(home):
 
 
 def test_the_person_pip_cache_is_not_a_folder_of_the_allowlist():
-    inside = {"cache", "runs"}  # the caches, and the run folders of the jobs
+    inside = {"cache", "runs", "trash"}  # the caches, the run folders of the jobs and the deleted projects
     assert all(relative.parts[0] in inside for folders in caches.FOLDERS.values() for relative in folders)
     assert os.path.isabs(str(caches.FOLDERS["pip"][0])) is False

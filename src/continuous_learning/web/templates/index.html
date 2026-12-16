@@ -547,4 +547,17 @@
     </section>
   </div>
 </template>
+
+<template id="view-trash">
+  <header class="page-head">
+    <h1 class="area-title" tabindex="-1" data-i18n="ui.trash.title">{{ t["ui.trash.title"] }}</h1>
+  </header>
+  <div class="cards cards-column">
+    <section class="card card-wide" id="trash-card" aria-labelledby="trash-heading">
+      <h2 id="trash-heading" data-i18n="ui.trash.heading">{{ t["ui.trash.heading"] }}</h2>
+      <p class="muted" data-i18n="ui.trash.intro">{{ t["ui.trash.intro"] }}</p>
+      <div data-trash-body></div>
+    </section>
+  </div>
+</template>
 {% endblock %}

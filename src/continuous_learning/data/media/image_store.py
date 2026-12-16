@@ -22,6 +22,7 @@ from continuous_learning.data.media.image_records import (
     _Run,
 )
 from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
+from continuous_learning.data.media.store_sweep import unlisted
 from continuous_learning.data.media.thumbnails import read_image, thumb_name
 from continuous_learning.projects.project_models import TRASH_FOLDER
 from continuous_learning.projects.projects import Projects
@@ -388,6 +389,32 @@ class ImageStore:
         """
         self._free(gone)
 
+    def free_orphans(self) -> list[str]:
+        """Delete every original, mask and thumbnail no project lists, in the workspace or in the trash.
+
+        Run it only while no import runs: an import copies a file before its index lists it. A file that
+        cannot be deleted (another program has it open) stays.
+
+        Returns:
+            The ids of the images whose original or thumbnail went, sorted; none when an index cannot be read
+            (nothing goes then).
+        """
+        used = self._used_elsewhere()
+        if used is None:
+            return []
+        images, masks = used
+        freed: set[str] = set()
+        found = [*unlisted(self.store, images), *unlisted(self.thumbs, images)]
+        for image_id, path in found:
+            if _unlink(path):
+                freed.add(image_id)
+        for _, path in unlisted(self.store / MASKS_FOLDER, masks):
+            _unlink(path)
+        if freed:
+            for listener in self._free_listeners:
+                listener(sorted(freed))
+        return sorted(freed)
+
     def _free(self, gone: Sequence[ImageRecord]) -> None:
         """Delete the files of removed images that no project lists, and tell the free listeners.
 
@@ -443,3 +470,19 @@ class ImageStore:
         write_json(path, data, backup=True)
         stat = path.stat()
         self._cache[project_id] = ((stat.st_mtime_ns, stat.st_size), dict(records))
+
+
+def _unlink(path: Path) -> bool:
+    """Delete a file of the store.
+
+    Args:
+        path: the file.
+
+    Returns:
+        True when it is gone; False when another program keeps it open.
+    """
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        return False
+    return True

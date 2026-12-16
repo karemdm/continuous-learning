@@ -3,7 +3,8 @@
 The id (``p0001``, ``p0002``, ...) comes from a counter of the workspace, so it never changes when the project
 is renamed and is never given to another project, not even after a delete. Names are unique ignoring case.
 Every change of a project runs under the lock of that project; a delete is refused while the project is marked
-busy (the job queue marks a project while a job uses it) and moves the folder to ``trash/``, not removing it.
+busy (the job queue marks a project while a job uses it) and moves the folder to ``trash/``, not removing it;
+``restore`` moves it back under its own id (the Trash page of the application settings).
 
 A project is a dataset (its images are shared) with one or more **annotation types**. An annotation type id is
 the name of its functionality (``classification``, ``detection``, ``segmentation``, ``anomaly``), so a
@@ -38,6 +39,7 @@ from continuous_learning.core.errors_projects import (
     LastType,
     NameTaken,
     ProjectBusy,
+    ProjectInList,
     ProjectNotFound,
     UnsupportedFormatVersion,
     WriteFailed,
@@ -357,7 +359,7 @@ class Projects:
         return self.update(project_id, partial(self._without_type, annotation_type))
 
     def delete(self, project_id: str) -> Path:
-        """Delete a project by moving its folder to ``trash/``, where it can be recovered by hand.
+        """Delete a project by moving its folder to ``trash/``, from where ``restore`` can bring it back.
 
         Args:
             project_id: the project id.
@@ -386,6 +388,40 @@ class Projects:
             except PermissionError as error:
                 raise WriteFailed(self.path_of(project_id)) from error
             return target
+
+    def restore(self, source: Path, project_id: str) -> str:
+        """Move a project folder from the trash back to the list, under its own id.
+
+        Args:
+            source: the folder in the trash.
+            project_id: the id the folder had in the list.
+
+        Returns:
+            The name of the project (its id when its file cannot be read: it is listed as damaged then).
+
+        Raises:
+            ProjectInList: if a project with the id is in the list again.
+            NameTaken: if another project took its name meanwhile.
+            WriteFailed: if another program keeps the folder open.
+        """
+        with self._registry, self.lock(project_id):
+            target = self.path_of(project_id)
+            if target.exists():
+                raise ProjectInList(project_id)
+            try:
+                name = from_json(read_json(source / PROJECT_FILE, FORMAT_VERSION, MIGRATIONS)).name
+            except (DamagedFile, UnsupportedFormatVersion, KeyError, TypeError, ValueError, OSError):
+                name = None
+            if name is None:
+                name = project_id
+            else:
+                self._ensure_free(name, ignore=None)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.replace(source, target)
+            except PermissionError as error:
+                raise WriteFailed(source) from error
+            return name
 
     @contextmanager
     def lock(self, project_id: str) -> Iterator[None]:

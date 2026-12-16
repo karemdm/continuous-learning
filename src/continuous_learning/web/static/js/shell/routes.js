@@ -1,7 +1,7 @@
 /**
  * The addresses of the interface and how to read them.
  *
- * Application pages: `#/projects` (the list, the home) and `#/settings`. Everything about one project lives under
+ * Application pages: `#/projects` (the list, the home), `#/settings` and `#/settings/trash` (the deleted projects). Everything about one project lives under
  * `#/p/<id>/<section>`: `overview`, `data`, `label[/<task>[/<job>]]`, `models[/<tab>]` (`train`, `runs` or
  * `versions`), `evaluate` and `settings`.
  * The first addresses of the application (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`, ...) are still
@@ -12,6 +12,8 @@
 
 /** The sections of a project, in the order of the navigation. */
 const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
+/** The pages under `#/settings/`, given as the `tab` of the settings route. */
+export const SETTINGS_PAGES = ["trash"];
 /** The tabs of Models, in order: the address `#/p/<id>/models/<tab>` opens one of them. */
 export const MODELS_TABS = ["train", "runs", "versions"];
 
@@ -99,7 +101,8 @@ export function withQueryKey(hash, key, value) {
  * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null, tab: string|null, query: Object<string, string>}}
  *   `kind` is "projects", "settings" (the settings of the application), "project" (a section of a project) or
  *   "not-found" (an address under `#/p/` that names no valid project); `scope` is the task and job of a Label
- *   address, or null; `tab` is the tab of a Models address (its old `?tab=` counts too), or null; `query` is what
+ *   address, or null; `tab` is the tab of a Models address (its old `?tab=` counts too) or the page under
+ *   `#/settings/` (`trash`), else null; `query` is what
  *   follows the "?" of the address.
  */
 export function parseHash(hash) {
@@ -107,7 +110,7 @@ export function parseHash(hash) {
   const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
   const none = { projectId: null, section: null, scope: null, tab: null, query };
   if (parts[0] === "settings") {
-    return { kind: "settings", ...none };
+    return { kind: "settings", ...none, tab: SETTINGS_PAGES.includes(parts[1]) && parts.length === 2 ? parts[1] : null };
   }
   if (parts[0] !== "p") {
     return { kind: "projects", ...none };
@@ -158,6 +161,9 @@ export function legacyRedirect(hash, currentId) {
   }
   if (first === "") {
     return null;  // no address yet: the list opens as it is
+  }
+  if (first === "settings" && parts.length === 2 && SETTINGS_PAGES.includes(second)) {
+    return null;
   }
   if (first === "settings" || first === "projects") {
     return parts.length === 1 ? null : `#/${first}`;  // a tail the page does not know is dropped

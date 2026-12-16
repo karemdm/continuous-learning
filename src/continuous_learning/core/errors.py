@@ -310,6 +310,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "server_not_listening",
         "project_not_found",
         "project_busy",
+        "trash_copy_not_found",
+        "project_in_list",
         "template_not_found",
         "template_name_taken",
         "import_in_progress",

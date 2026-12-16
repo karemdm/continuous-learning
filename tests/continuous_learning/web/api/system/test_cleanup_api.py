@@ -89,7 +89,7 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
 def test_the_storage_report_names_the_folders_and_has_no_size(client):
     data = client.get("/api/storage").json()
     assert set(data) == {"busy", "weights", "caches", "paths"}
-    assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs", "runs"}
+    assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     assert set(data["paths"]) == {"weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     root = str(client.app.state.workspace.root)
     assert all(path.startswith(root) for paths in data["paths"].values() for path in paths)
@@ -110,6 +110,7 @@ def test_a_kind_clears_only_its_own_cache(client):
         "embeddings": False,
         "thumbs": True,
         "runs": False,
+        "trash": False,
     }
 
 

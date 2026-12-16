@@ -8,7 +8,9 @@ A *kind* is one of an allowlist; the interface never names a folder:
 - ``embeddings``: one vector per image and extractor (``<home>/cache/embeddings``);
 - ``thumbs``: the thumbnails (``<home>/cache/thumbs``), made again when an image is shown;
 - ``runs``: the run folders of the jobs (``<home>/runs``); each job removes its own when it ends, so what is
-  left there belongs to no job once the queue is idle.
+  left there belongs to no job once the queue is idle;
+- ``trash``: the deleted projects (``<home>/trash``); emptying it also deletes the originals, masks and
+  thumbnails no project lists any more (``purge.free_store``).
 
 Only folders inside the home are cleared: each folder is resolved and must stay inside the resolved home and
 must not be a symbolic link or a junction (``CacheNotClearable``); a link found inside a folder is removed as
@@ -29,7 +31,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
 from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
-from continuous_learning.ml.core import cleanup
+from continuous_learning.ml.core import cleanup, purge
 from continuous_learning.ml.core.run_folder import RUNS_DIR
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 from continuous_learning.projects.project_models import TRASH_FOLDER
@@ -40,13 +42,15 @@ HUB = "hub"
 EMBEDDINGS = "embeddings"
 THUMBS = "thumbs"
 RUNS = "runs"
-KINDS: tuple[str, ...] = (WEIGHTS, PIP, HUB, EMBEDDINGS, THUMBS, RUNS)
+TRASH = "trash"
+KINDS: tuple[str, ...] = (WEIGHTS, PIP, HUB, EMBEDDINGS, THUMBS, RUNS, TRASH)
 FOLDERS: dict[str, tuple[Path, ...]] = {
     PIP: (Path(*CACHE_FOLDER),),
     HUB: (Path("cache") / "hf", Path("cache") / "torch"),
     EMBEDDINGS: (EMBEDDINGS_FOLDER,),
     THUMBS: (THUMBS_FOLDER,),
     RUNS: (Path(RUNS_DIR),),
+    TRASH: (Path(TRASH_FOLDER),),
 }
 
 
@@ -95,7 +99,7 @@ def has_content(root: Path, kind: str) -> bool:
 
     Args:
         root: the home of the application.
-        kind: ``pip``, ``hub``, ``embeddings``, ``thumbs`` or ``runs``.
+        kind: ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` or ``trash``.
 
     Returns:
         True when one of its folders exists, is a plain folder and is not empty.
@@ -140,7 +144,6 @@ def folder_paths(root: Path) -> dict[str, list[str]]:
     """
     paths = {kind: [str(root / relative) for relative in relatives] for kind, relatives in FOLDERS.items()}
     paths[WEIGHTS] = [str(root / WEIGHTS_FOLDER)]
-    paths["trash"] = [str(root / TRASH_FOLDER)]
     return paths
 
 
@@ -155,8 +158,8 @@ def report(scheduler: Scheduler, root: Path, images: Images, families: Families)
 
     Returns:
         ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
-        files); ``caches``: for ``pip``, ``hub``, ``embeddings``, ``thumbs`` and ``runs``, whether each
-        ``has_content``.
+        files); ``caches``: for ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether
+        each ``has_content``.
     """
     files = cleanup.weights_files(root, images, families)
     return {
@@ -198,4 +201,6 @@ def clear(scheduler: Scheduler, root: Path, images: Images, families: Families, 
     for folder in folders:
         if folder is not None:
             empty_folder(folder)
+    if kind == TRASH:
+        purge.free_store(root, images)
     return {"kind": kind}

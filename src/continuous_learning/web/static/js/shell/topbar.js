@@ -26,6 +26,9 @@ import { chosenType, loadTypes } from "./types.js";
  */
 function crumbsFor(route, name) {
   const projects = { text: t("area.projects"), href: "#/projects" };
+  if (route.kind === "settings" && route.tab === "trash") {
+    return [{ text: t("ui.nav.app_settings"), href: "#/settings" }, { text: t("ui.trash.title"), href: null }];
+  }
   if (route.kind === "settings") {
     return [{ text: t("ui.nav.app_settings"), href: null }];
   }

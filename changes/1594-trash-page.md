@@ -1,0 +1,1 @@
+- A Trash page in the application settings lists the deleted projects with their name and date, and restores one, deletes one for good or empties the trash; deleting for good frees the image files no project lists. Components and caches gains Empty the trash, and the command line gains `trash list|restore|purge`.

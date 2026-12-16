@@ -129,3 +129,20 @@ def test_the_tab_of_models_is_part_of_its_address():
         "#/p/p0001/models/versions",
         "#/p/p0001/models",
     ]
+
+
+@needs_node
+def test_the_trash_page_lives_under_the_settings():
+    names = "parseHash, legacyRedirect"
+    expression = """(() => ({
+  tabs: ["#/settings", "#/settings/trash", "#/settings/trash/x", "#/settings/nope"].map((hash) => [parseHash(hash).kind, parseHash(hash).tab]),
+  redirect: ["#/settings/trash", "#/settings/trash/x", "#/settings/nope"].map((hash) => legacyRedirect(hash, null)),
+}))()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("shell", "routes.js"), names, expression)
+    assert result["tabs"] == [
+        ["settings", None],
+        ["settings", "trash"],
+        ["settings", None],
+        ["settings", None],
+    ]
+    assert result["redirect"] == [None, "#/settings", "#/settings"]

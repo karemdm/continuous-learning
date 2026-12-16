@@ -48,6 +48,24 @@ def image_records(images: Images, project_id: str) -> list[ImageRecord]:
         return []
 
 
+def free_store(workspace_root: Path, images: Images) -> list[str]:
+    """Delete the originals, masks and thumbnails no project lists, with their embeddings and patch grids.
+
+    Call it only while the queue is idle (an import copies a file before its index lists it).
+
+    Args:
+        workspace_root: the workspace.
+        images: the image store.
+
+    Returns:
+        The ids of the images whose files went.
+    """
+    ids = images.free_orphans()
+    drop_everywhere(workspace_root, ids)
+    drop_patches(workspace_root, ids)
+    return ids
+
+
 def delete_project(
     scheduler: Scheduler,
     workspace_root: Path,

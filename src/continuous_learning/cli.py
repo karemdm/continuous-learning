@@ -17,6 +17,7 @@ from continuous_learning.cli_api import (
     jobs_cmd,
     learn_cmd,
     projects_cmd,
+    trash_cmd,
     versions_cmd,
 )
 from continuous_learning.cli_api.runner import port_option
@@ -92,6 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     versions_cmd.add_parser(commands)
     export_cmd.add_parser(commands)
     jobs_cmd.add_parser(commands)
+    trash_cmd.add_parser(commands)
     return parser
 
 
@@ -273,6 +275,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return versions_cmd.run(args)
     if args.command == "jobs":
         return jobs_cmd.run(args)
+    if args.command == "trash":
+        return trash_cmd.run(args)
     if args.command in ("learn", "measure"):
         return learn_cmd.run(args)
     parser.print_help()
