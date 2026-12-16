@@ -1,0 +1,1 @@
+- Dependency updates are no longer opened as automatic pull requests; security alerts stay on.
