@@ -1,0 +1,162 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("shell", "keymap-settings.js")
+HOTKEYS = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+
+PAGE = """
+const hotkeys = await import("HOTKEYS_URL");
+hotkeys.declareHotkeys([
+  { id: "t_one", codes: ["KeyQ"], label: "Q", description: () => "One" },
+  { id: "t_two", codes: ["KeyW"], label: "W", description: () => "Two" },
+]);
+const host = document.createElement("div");
+document.body.append(host);
+mod.showKeymap(host);
+const rows = () => host.querySelectorAll("li.keymap-row");
+const row = (index) => rows()[index];
+const buttons = (index) => row(index).querySelectorAll("button");
+const status = () => host.querySelector(".keymap-status").textContent;
+const keys = (index) => row(index).querySelector("kbd").textContent;
+const press = (code) => document.dispatchEvent({
+  type: "keydown", code, preventDefault() {}, stopPropagation() {},
+});
+const remap = (index, code) => { buttons(index)[0].click(); press(code); };
+""".replace("HOTKEYS_URL", HOTKEYS)
+
+
+@needs_node
+def test_the_list_shows_each_command_with_its_keys_and_nothing_to_reset():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+return {
+  names: rows().map((r) => r.querySelector(".keymap-name").textContent),
+  keys: [keys(0), keys(1)],
+  resetOff: buttons(0)[1].hasAttribute("disabled"),
+  resetAllOff: host.querySelector("button.btn-secondary:last-child") !== null,
+  intro: host.querySelector("p.muted").textContent,
+  change: buttons(0)[0].getAttribute("data-change"),
+};
+""",
+    )
+    assert seen["names"] == ["One", "Two"]
+    assert seen["keys"] == ["Q", "W"]
+    assert seen["resetOff"] is True
+    assert seen["intro"] == "ui.keymap.intro"
+    assert seen["change"] == "t_one"
+
+
+@needs_node
+def test_choosing_change_waits_for_a_key_and_the_next_key_becomes_the_shortcut():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+buttons(0)[0].click();
+const waiting = { keys: keys(0), status: status(), pressed: buttons(0)[0].getAttribute("aria-pressed") };
+press("ShiftLeft");
+const stillWaiting = keys(0);
+press("Semicolon");
+return {
+  waiting, stillWaiting, keys: keys(0), status: status(), changed: !buttons(0)[1].hasAttribute("disabled"),
+  stored: localStorage.getItem("cl.keymap"), other: keys(1),
+};
+""",
+    )
+    assert seen["waiting"] == {"keys": "ui.keymap.press", "status": "ui.keymap.press", "pressed": "true"}
+    assert seen["stillWaiting"] == "ui.keymap.press"
+    assert seen["keys"] == ";"
+    assert seen["status"] == "ui.keymap.saved"
+    assert seen["changed"] is True
+    assert seen["stored"] == '{"t_one":"Semicolon"}'
+    assert seen["other"] == "W"
+
+
+@needs_node
+def test_a_key_another_command_has_is_refused_and_so_is_a_fixed_label_key():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+remap(0, "KeyW");
+const command = { status: status(), keys: keys(0) };
+remap(0, "KeyD");
+const page = { status: status(), keys: keys(0) };
+return { command, page, stored: localStorage.getItem("cl.keymap") };
+""",
+    )
+    assert seen["command"] == {"status": "ui.keymap.conflict", "keys": "Q"}
+    assert seen["page"] == {"status": "ui.keymap.conflict_page", "keys": "Q"}
+    assert seen["stored"] in (None, "{}")
+
+
+@needs_node
+def test_escape_cancels_a_reserved_key_is_refused_and_tab_keeps_moving_the_focus():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+remap(0, "Escape");
+const escape = { status: status(), keys: keys(0) };
+remap(0, "Space");
+const reserved = { status: status(), keys: keys(0) };
+remap(0, "Tab");
+const tab = { status: status(), keys: keys(0) };
+press("Semicolon");
+return { escape, reserved, tab, after: keys(0) };
+""",
+    )
+    assert seen["escape"] == {"status": "", "keys": "Q"}
+    assert seen["reserved"] == {"status": "ui.keymap.reserved", "keys": "Q"}
+    assert seen["tab"]["keys"] == "Q"
+    assert seen["after"] == "Q"
+
+
+@needs_node
+def test_reset_gives_one_key_back_and_reset_all_gives_every_key_back():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+remap(0, "Semicolon");
+remap(1, "Quote");
+const changed = [keys(0), keys(1)];
+buttons(0)[1].click();
+const one = { keys: [keys(0), keys(1)], status: status() };
+const resetAll = host.querySelectorAll("button").at(-1);
+resetAll.click();
+return {
+  changed, one, all: [keys(0), keys(1)], status: status(), stored: localStorage.getItem("cl.keymap"),
+  off: buttons(1)[1].hasAttribute("disabled"),
+};
+""",
+    )
+    assert seen["changed"] == [";", "'"]
+    assert seen["one"] == {"keys": ["Q", "'"], "status": "ui.keymap.reset_done"}
+    assert seen["all"] == ["Q", "W"]
+    assert seen["status"] == "ui.keymap.reset_all_done"
+    assert seen["stored"] == "{}"
+    assert seen["off"] is True
+
+
+@needs_node
+def test_the_list_is_drawn_again_when_the_language_changes_while_it_is_on_screen():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const before = host.querySelector("p.muted").textContent;
+host.querySelector("p.muted").textContent = "stale";
+document.dispatchEvent(new Event("cl:language"));
+const redrawn = host.querySelector("p.muted").textContent;
+host.remove();
+host.querySelector("p.muted").textContent = "stale";
+document.dispatchEvent(new Event("cl:language"));
+return { before, redrawn, detached: host.querySelector("p.muted").textContent };
+""",
+    )
+    assert seen == {"before": "ui.keymap.intro", "redrawn": "ui.keymap.intro", "detached": "stale"}

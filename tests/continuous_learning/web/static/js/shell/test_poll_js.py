@@ -1,0 +1,161 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("shell", "poll.js")
+
+PAGE = """
+const delays = [];
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms) => { delays.push(ms); return realTimeout(fn, 0); };
+const urls = [];
+let answers = [];
+globalThis.fetch = async (url) => {
+  urls.push(String(url));
+  const { status = 200, body = {} } = answers.shift() ?? { status: 500 };
+  return { ok: status < 300, status, json: async () => body, headers: new Headers() };
+};
+const job = (state, extra = {}) => ({ body: { id: "j1", state, ...extra } });
+"""
+
+
+@needs_node
+def test_a_job_is_followed_until_it_ends_and_every_answer_reaches_the_caller():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [job("queued"), job("running", { progress: 0.5 }), job("done")];
+const updates = [];
+const result = await mod.pollJob("j1", (item) => updates.push(item.state), new AbortController().signal);
+return { result: result.state, updates, urls, delays };
+""",
+    )
+    assert seen["result"] == "done"
+    assert seen["updates"] == ["queued", "running", "done"]
+    assert seen["urls"] == ["/api/jobs/j1"] * 3
+    assert seen["delays"] == [500, 500]
+
+
+@needs_node
+def test_every_finished_state_ends_the_loop():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const states = {};
+for (const state of ["done", "failed", "cancelled"]) {
+  answers = [job(state)];
+  states[state] = (await mod.pollJob("j1", () => {}, new AbortController().signal)).state;
+}
+return { states, listed: mod.FINISHED_STATES };
+""",
+    )
+    assert seen["states"] == {"done": "done", "failed": "failed", "cancelled": "cancelled"}
+    assert seen["listed"] == ["done", "failed", "cancelled"]
+
+
+@needs_node
+def test_a_failed_request_is_retried_more_slowly_and_the_pace_recovers_after_an_answer():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ status: 503, body: { code: "busy" } }, job("running"), job("running"), job("done")];
+const updates = [];
+await mod.pollJob("j1", (item) => updates.push(item.state), new AbortController().signal);
+return { delays, updates, calls: urls.length };
+""",
+    )
+    assert seen["delays"] == [2000, 500, 500]
+    assert seen["updates"] == ["running", "running", "done"]
+    assert seen["calls"] == 4
+
+
+@needs_node
+def test_a_job_that_does_not_exist_ends_the_loop_with_the_error():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ status: 404, body: { code: "job_not_found", params: {}, detail: "no job" } }];
+try {
+  await mod.pollJob("gone", () => {}, new AbortController().signal);
+} catch (error) {
+  return { name: error.constructor.name, status: error.status, code: error.code };
+}
+return null;
+""",
+    )
+    assert seen == {"name": "ApiError", "status": 404, "code": "job_not_found"}
+
+
+@needs_node
+def test_an_aborted_signal_stops_the_loop_with_null_and_without_a_request():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const before = new AbortController();
+before.abort();
+const first = await mod.pollJob("j1", () => {}, before.signal);
+const during = new AbortController();
+answers = [job("running"), job("running"), job("done")];
+const second = await mod.pollJob("j1", () => during.abort(), during.signal);
+return { first, second, calls: urls.length };
+""",
+    )
+    assert seen == {"first": None, "second": None, "calls": 1}
+
+
+@needs_node
+def test_pause_ends_at_once_when_the_signal_aborts():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+globalThis.setTimeout = () => 0;
+const control = new AbortController();
+let done = false;
+const waiting = mod.pause(1e9, control.signal).then(() => { done = true; });
+await Promise.resolve();
+const early = done;
+control.abort();
+await waiting;
+return { early, done };
+""",
+    )
+    assert seen == {"early": False, "done": True}
+
+
+@needs_node
+def test_the_active_job_is_the_first_unfinished_one_that_matches():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ body: { jobs: [
+  { id: "a", state: "done", kind: "import" }, { id: "b", state: "running", kind: "train" },
+  { id: "c", state: "queued", kind: "import" }, { id: "d", state: "running", kind: "import" },
+] } }];
+const found = await mod.findActiveJob("p 1/x", (item) => item.kind === "import");
+answers = [{ body: { jobs: [{ id: "a", state: "failed", kind: "import" }] } }];
+const none = await mod.findActiveJob("p1", () => true);
+return { found: found.id, none, url: urls[0] };
+""",
+    )
+    assert seen["found"] == "c"
+    assert seen["none"] is None
+    assert seen["url"] == "/api/jobs?project=p%201%2Fx"
+
+
+@needs_node
+def test_an_unreadable_list_of_jobs_means_there_is_nothing_to_reattach():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ status: 500, body: { code: "boom" } }];
+return await mod.findActiveJob("p1", () => true);
+""",
+    )
+    assert seen is None

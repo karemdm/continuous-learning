@@ -1,0 +1,150 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("shell", "api.js")
+
+PAGE = """
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const calls = [];
+const reply = (status, data, headers = {}) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => data,
+  headers: new Headers(headers),
+});
+let next = reply(200, {});
+globalThis.fetch = async (url, init) => {
+  calls.push({ url, init });
+  if (next instanceof Error) {
+    throw next;
+  }
+  return next;
+};
+const caught = async (promise) => {
+  try {
+    await promise;
+    return null;
+  } catch (error) {
+    return error;
+  }
+};
+"""
+
+
+@needs_node
+def test_a_call_sends_the_language_and_a_json_body_and_returns_the_answer():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = reply(200, { id: "p1" });
+const data = await mod.api("/api/projects", { method: "POST", body: { name: "x" } });
+const init = calls[0].init;
+return { data, url: calls[0].url, method: init.method, body: init.body, headers: init.headers };
+""",
+    )
+    assert seen["data"] == {"id": "p1"}
+    assert (seen["url"], seen["method"]) == ("/api/projects", "POST")
+    assert seen["body"] == '{"name":"x"}'
+    assert seen["headers"]["Accept-Language"] == "en"
+    assert seen["headers"]["Content-Type"] == "application/json"
+    assert seen["headers"]["X-Consent-Probe"] == "1"
+
+
+@needs_node
+def test_a_get_has_no_body_or_content_type_and_no_content_gives_null():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = reply(204, null);
+const data = await mod.api("/api/x");
+const init = calls[0].init;
+return { data, method: init.method, body: init.body ?? null, type: init.headers["Content-Type"] ?? null };
+""",
+    )
+    assert seen == {"data": None, "method": "GET", "body": None, "type": None}
+
+
+@needs_node
+def test_an_error_answer_throws_an_api_error_and_shows_its_detail_as_a_toast():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = reply(409, { code: "name_taken", params: { name: "a" }, detail: "Name taken" });
+const error = await caught(mod.api("/api/projects"));
+return {
+  isApiError: error instanceof mod.ApiError, status: error.status, code: error.code,
+  params: error.params, message: error.message, toast: toasts.textContent,
+  kind: toasts.firstElementChild.className,
+};
+""",
+    )
+    assert seen["isApiError"] is True
+    assert (seen["status"], seen["code"], seen["params"]) == (409, "name_taken", {"name": "a"})
+    assert seen["message"] == "Name taken"
+    assert "Name taken" in seen["toast"]
+    assert "toast-error" in seen["kind"]
+
+
+@needs_node
+def test_a_quiet_call_throws_without_a_toast_and_a_missing_code_becomes_unknown():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = reply(500, {});
+const error = await caught(mod.api("/api/x", { quiet: true }));
+return { code: error.code, params: error.params, message: error.message, toast: toasts.textContent };
+""",
+    )
+    assert seen == {"code": "unknown", "params": {"code": "500"}, "message": "unknown", "toast": ""}
+
+
+@needs_node
+def test_an_unreachable_server_is_status_zero_and_a_consent_question_is_a_409():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = new TypeError("fetch failed");
+const down = await caught(mod.api("/api/x", { quiet: true }));
+next = reply(200, { code: "consent_needed", params: {} }, { "X-Consent-Needed": "1" });
+const consent = await caught(mod.api("/api/x", { quiet: true }));
+return { down: [down.status, down.code], consent: [consent.status, consent.code] };
+""",
+    )
+    assert seen == {"down": [0, "network"], "consent": [409, "consent_needed"]}
+
+
+@needs_node
+def test_helpers_report_only_api_errors_and_say_when_a_retry_is_pointless():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const gone = new mod.ApiError(404, "project_not_found", {}, "gone");
+const busy = new mod.ApiError(409, "job_running", { reason: "import, ml_train" }, "busy");
+mod.report(busy);
+const reported = toasts.textContent;
+let bug = null;
+try { mod.report(new RangeError("bug")); } catch (error) { bug = error.name; }
+const quiet = await mod.quietly(Promise.reject(new Error("x")));
+return {
+  retry: [mod.canRetry(gone), mod.canRetry(busy), mod.canRetry(undefined)],
+  reported, bug, quiet: quiet ?? null,
+  reason: mod.reasonText("import, ml_train"), code: mod.codeText("corrupted_image"),
+  text: mod.errorText(busy),
+};
+""",
+    )
+    assert seen["retry"] == [False, True, True]
+    assert "busy" in seen["reported"]
+    assert seen["bug"] == "RangeError"
+    assert seen["quiet"] is None
+    assert seen["reason"] == "import, ml_train"
+    assert seen["text"] == "busy"
+    assert seen["code"] == "error.unknown"
