@@ -1,0 +1,278 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "boxes", "box-paint.js")
+
+SETUP = """
+const node = (tag, attrs = {}, ...kids) => {
+  const made = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) made.setAttribute(key, value);
+  made.append(...kids);
+  return made;
+};
+const root = node(
+  "div", {},
+  node("div", { id: "label-save" }),
+  node("div", { id: "label-note", hidden: "" }),
+  node("span", { id: "label-next-ready", hidden: "" }),
+  node("span", { id: "label-zoom" }),
+  node("button", { id: "label-fit" }),
+  node("button", { id: "label-zoom-out" }),
+  node("div", { id: "label-live" }),
+);
+const make = (extra = {}) => ({
+  q: (selector) => root.querySelector(selector),
+  say: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+  session: { flush: () => "flushed", state: (id) => ({ id, complete: false, absent: false }) },
+  queue: { current: () => ({ id: "i1" }) },
+  retryLast: null,
+  ...extra,
+});
+"""
+
+
+@needs_node
+def test_go_to_changes_the_address_of_the_page():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        globalThis.location = { hash: "#/old" };
+        mod.goTo("#/projects");
+        return location.hash;
+        """,
+    )
+    assert shown == "#/projects"
+
+
+@needs_node
+def test_the_state_of_the_image_comes_from_the_session_and_is_null_before_it_is_read():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const known = mod.currentState(make());
+        const none = mod.currentState(make({ queue: { current: () => null } }));
+        return { known, none };
+        """,
+    )
+    assert shown == {"known": {"id": "i1", "complete": False, "absent": False}, "none": None}
+
+
+@needs_node
+def test_the_save_state_shows_saving_then_saved_and_keeps_the_draw_bar_in_step():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const draw = { save: node("span") };
+        const s = make({ draw });
+        const holder = root.querySelector("#label-save");
+        mod.paintSave(s, "saving");
+        const saving = [holder.dataset.state, holder.textContent, draw.save.getAttribute("data-state"),
+          draw.save.querySelectorAll(".draw-saving").length];
+        mod.paintSave(s, "saved");
+        const saved = [holder.dataset.state, holder.textContent, draw.save.getAttribute("data-state"),
+          holder.querySelectorAll("svg").length];
+        return { saving, saved, retry: s.retryLast };
+        """,
+    )
+    assert shown["saving"] == ["saving", "ui.label.save.saving", "saving", 1]
+    assert shown["saved"] == ["saved", "ui.label.save.saved", "saved", 1]
+    assert shown["retry"] is None
+
+
+@needs_node
+def test_a_failed_save_offers_a_retry_that_flushes_the_session():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const draw = { save: node("span") };
+        const s = make({ draw });
+        const holder = root.querySelector("#label-save");
+        mod.paintSave(s, "error", { status: 0, code: "network", message: "offline" });
+        const button = holder.querySelector("button");
+        return {
+          state: holder.dataset.state,
+          text: holder.children[1].textContent,
+          button: button.textContent,
+          draw: draw.save.getAttribute("data-state"),
+          retry: s.retryLast(),
+        };
+        """,
+    )
+    assert shown == {
+        "state": "error",
+        "text": "ui.label.save.offline",
+        "button": "ui.retry",
+        "draw": "error",
+        "retry": "flushed",
+    }
+
+
+@needs_node
+def test_a_save_that_failed_because_the_project_is_gone_links_to_the_projects():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make();
+        const holder = root.querySelector("#label-save");
+        mod.paintSave(s, "error", { status: 404, code: "project_not_found", message: "gone" });
+        const link = holder.querySelector("a");
+        return {
+          buttons: holder.querySelectorAll("button").length,
+          link: [link.textContent, link.getAttribute("href")],
+        };
+        """,
+    )
+    assert shown == {"buttons": 0, "link": ["ui.soon.go_projects", "#/projects"]}
+
+
+@needs_node
+def test_the_help_note_is_rewritten_with_a_button_that_hides_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const note = root.querySelector("#label-note");
+        note.hidden = false;
+        mod.paintHelp(make());
+        const before = [note.children.map((c) => c.textContent), note.hidden];
+        note.querySelector("button").click();
+        return { before, after: note.hidden };
+        """,
+    )
+    assert shown["before"] == [["ui.boxes.help", "ui.close"], False]
+    assert shown["after"] is True
+
+
+@needs_node
+def test_next_image_ready_shows_and_hides_its_mark():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const mark = root.querySelector("#label-next-ready");
+        mod.paintNextReady(make(), true);
+        const on = [mark.hidden, mark.textContent];
+        mod.paintNextReady(make(), false);
+        return { on, off: [mark.hidden, mark.children.length] };
+        """,
+    )
+    assert shown == {"on": [False, "ui.sam.next_ready"], "off": [True, 0]}
+
+
+@needs_node
+def test_zoom_is_written_and_the_fit_and_zoom_out_buttons_follow_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const zooms = [];
+        const s = make({
+          editor: { setZoom: (z) => zooms.push(["editor", z]) },
+          review: { setZoom: (z) => zooms.push(["review", z]) },
+          errorLayer: { setZoom: (z) => zooms.push(["errors", z]) },
+        });
+        const buttons = () => ["#label-fit", "#label-zoom-out"].map((id) => root.querySelector(id).disabled);
+        mod.paintZoom(s, 1);
+        const fit = buttons();
+        mod.paintZoom(s, 2);
+        return { fit, zoomed: buttons(), text: root.querySelector("#label-zoom").textContent, zooms };
+        """,
+    )
+    assert shown["fit"] == [True, True]
+    assert shown["zoomed"] == [False, False]
+    assert shown["text"] != ""
+    assert shown["zooms"][-3:] == [["editor", 2], ["review", 2], ["errors", 2]]
+
+
+@needs_node
+def test_announce_writes_the_sentence_in_the_live_strip():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.announce(make(), "Box added");
+        return root.querySelector("#label-live").textContent;
+        """,
+    )
+    assert shown == "Box added"
+
+
+BUTTONS = """
+const span = (cls = "") => node("span", cls ? { class: cls } : {});
+const clear = node("button", { id: "label-clear" }, span());
+root.append(clear);
+const item = node("button", { class: "menu-item" }, span());
+const menu = node("div", {}, node("button"), node("div", { class: "menu-list" }, item));
+const complete = node("button", { class: "btn btn-primary" }, span("label-full"), span("label-short"));
+const withButtons = (boxes, state) => make({
+  redo: node("button", {}, span()),
+  fillButton: node("button", {}, span()),
+  fill: 40,
+  moreMenu: menu,
+  completeButton: complete,
+  editor: { boxes: () => boxes },
+  session: { state: () => state },
+});
+"""
+
+
+@needs_node
+def test_the_buttons_say_why_delete_all_is_off_when_the_image_has_no_box():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + BUTTONS
+        + """
+        const s = withButtons([], { complete: false });
+        mod.paintButtons(s);
+        const more = menu.querySelector("button");
+        return {
+          off: more.disabled,
+          title: more.title,
+          all: menu.querySelector(".menu-item span").textContent,
+          fill: [s.fillButton.querySelector("span").textContent, s.fillButton.title],
+          clear: [clear.title, clear.getAttribute("aria-label")],
+          redo: s.redo.title,
+        };
+        """,
+    )
+    assert shown["off"] is True
+    assert shown["title"] == "ui.boxes.more_empty"
+    assert shown["all"].startswith("ui.boxes.delete_all")
+    assert shown["fill"][1] == "ui.boxes.fill_hint"
+    assert shown["clear"] == ["ui.boxes.delete_hint", "ui.boxes.delete"]
+    assert shown["redo"] == "ui.boxes.redo"
+
+
+@needs_node
+def test_the_complete_button_follows_whether_the_image_is_marked_complete():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + BUTTONS
+        + """
+        const read = () => [
+          complete.disabled,
+          complete.getAttribute("aria-pressed"),
+          complete.classList.contains("btn-primary"),
+          complete.classList.contains("btn-secondary"),
+          complete.querySelector(".label-full").textContent,
+        ];
+        mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
+        const open = read();
+        const more = menu.querySelector("button").disabled;
+        mod.paintButtons(withButtons([{ id: "b1" }], { complete: true }));
+        const done = read();
+        mod.paintButtons(withButtons([], null));
+        return { open, more, done, unknown: complete.disabled };
+        """,
+    )
+    assert shown["open"] == [False, "false", True, False, "ui.boxes.complete.mark"]
+    assert shown["more"] is False
+    assert shown["done"] == [False, "true", False, True, "ui.boxes.complete.undo"]
+    assert shown["unknown"] is True
