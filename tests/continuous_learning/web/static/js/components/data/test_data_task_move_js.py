@@ -11,4 +11,12 @@ def test_the_selection_bar_makes_a_new_task_of_the_selected_images():
     assert "s.taskPanel.reload();" in move and "s.grid.reload(s.filter);" in move
     assert "buildTaskMove(s);" in read_static("js", "components", "data-library.js")
     assert texts("pt")["ui.data.task_move.button"] == "Mover para task"
-    assert texts("en")["ui.data.task_move.title.other"] == "Move {count} images to a new task"
+    assert texts("en")["ui.data.task_move.title.other"] == "Move {count} images to a task"
+
+
+def test_the_selected_images_can_go_to_a_task_that_exists():
+    move = read_static("js", "components", "data", "data-task-move.js")
+    assert "/tasks/${target.value}/images?type=" in move and "body: { image_ids: ids }" in move
+    assert 'el("option", { value: NEW_TASK, text: t("ui.data.task_move.new") })' in move
+    assert "fields.element.hidden = target.value !== NEW_TASK;" in move
+    assert texts("pt")["ui.data.task_move.moved.other"] == "{count} imagens movidas para “{name}”."

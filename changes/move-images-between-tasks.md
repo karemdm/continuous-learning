@@ -1,0 +1,1 @@
+- Data: Move to task can also move the selected images to the end of a task that exists; they leave the task they were in.

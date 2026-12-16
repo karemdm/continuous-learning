@@ -95,3 +95,26 @@ def test_a_task_from_images_is_refused_when_wrong(client, pid, body, status, cod
     response = client.post(f"/api/projects/{pid}/tasks/from-images", json=body)
     assert (response.status_code, response.json()["code"]) == (status, code)
     assert image_ids(client, pid) == ids
+
+
+def test_images_move_to_a_task_that_exists(client, pid):
+    ids = image_ids(client, pid)
+    client.post(f"/api/projects/{pid}/tasks/from-images", json={"image_ids": ids[:2], "name": "Picked"})
+    response = client.post(f"/api/projects/{pid}/tasks/2/images", json={"image_ids": [ids[6], ids[0]]})
+    assert response.status_code == 200, response.text
+    assert (response.json()["name"], response.json()["images"]) == ("Picked", 3)
+    assert image_ids(client, pid, 2) == [ids[0], ids[1], ids[6]]
+    assert image_ids(client, pid, 1) == ids[2:6]
+
+
+@pytest.mark.parametrize(
+    ("url", "body", "status", "code"),
+    [
+        ("tasks/9/images", {"image_ids": ["x"]}, 404, "task_not_found"),
+        ("tasks/1/images", {"image_ids": ["f" * 16]}, 404, "image_not_found"),
+        ("tasks/1/images", {"image_ids": []}, 422, "invalid_request"),
+    ],
+)
+def test_a_move_is_refused_when_wrong(client, pid, url, body, status, code):
+    response = client.post(f"/api/projects/{pid}/{url}", json=body)
+    assert (response.status_code, response.json()["code"]) == (status, code)

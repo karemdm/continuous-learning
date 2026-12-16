@@ -93,3 +93,28 @@ def test_without_images_keeps_the_order_and_drops_the_empty_tasks():
     two = Task(2, "b", "t", None, ("z",))
     assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",))]
     assert without_images([one, two], set()) == [one, two]
+
+
+def test_images_move_to_the_end_of_a_task_and_leave_theirs(setup):
+    tasks, pid = setup
+    edits = TaskEdits(tasks)
+    edits.create_from(pid, [image_id(4), image_id(5)], "Second")
+    edits.set_job_state(pid, 1, 1, "done")
+    moved = edits.move_images(pid, 2, [image_id(1), image_id(5), image_id(1)])
+    assert moved.images == (image_id(4), image_id(5), image_id(1))
+    assert tasks.get(pid, 1).images == (image_id(2), image_id(3)) and tasks.get(pid, 1).job_states == (
+        (1, "done"),
+    )
+    assert edits.move_images(pid, 2, [image_id(4)]) == moved  # already there: nothing changes
+    edits.move_images(pid, 2, [image_id(2), image_id(3)])
+    assert [item.id for item in tasks.load(pid)] == [2]
+
+
+def test_a_move_to_a_missing_task_or_of_an_unknown_image_changes_nothing(setup):
+    tasks, pid = setup
+    edits = TaskEdits(tasks)
+    with pytest.raises(TaskNotFound):
+        edits.move_images(pid, 9, [image_id(1)])
+    with pytest.raises(ImageNotFound):
+        edits.move_images(pid, 1, ["f" * 16])
+    assert len(tasks.get(pid, 1).images) == 5
