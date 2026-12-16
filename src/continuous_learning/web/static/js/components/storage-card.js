@@ -309,11 +309,12 @@ function trashBlock(hasContent, busy, reload, paths) {
 }
 
 /**
- * Fill the card: the components, then the caches.
+ * Fill the card: the components, then the caches. The components go in a card of their own when one is given.
  * @param {HTMLElement} card - the card element of the Settings page.
+ * @param {HTMLElement|null} [componentsBody] - where the components are drawn (null: in the card, above the caches).
  * @returns {Promise<void>} resolves when drawn.
  */
-export async function showStorage(card) {
+export async function showStorage(card, componentsBody = null) {
   const body = card.querySelector("[data-storage-body]");
   let aborter = new AbortController();
   /** Read everything and draw it again. */
@@ -339,7 +340,11 @@ export async function showStorage(card) {
     if (busy) {
       body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(report.busy) }) }));
     }
-    body.append(...sections);
+    if (componentsBody === null) {
+      body.append(...sections);
+    } else {
+      componentsBody.replaceChildren(...sections);
+    }
     body.append(
       el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
       el("p", { class: "muted", text: t("ui.storage.caches.help") }),
