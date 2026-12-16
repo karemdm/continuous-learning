@@ -13,6 +13,9 @@ Two kinds of files are cleared, and nothing else:
   including a half-downloaded ``.part`` file, is *unused* and can go. The next job that
   needs it downloads it again (and asks for consent again).
 
+``verify_weights`` hashes every downloaded file of the catalogue again and deletes the ones that are no longer
+the pinned file; the next job that needs one downloads it again.
+
 Labels, images, versions, runs and projects are never touched. Nothing is cleared while a job is queued or
 running (``CacheBusy``): a job may be reading the cache.
 """
@@ -26,8 +29,10 @@ from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER
+from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER, weights_path
+from continuous_learning.ml.catalog.weights_check import is_intact
 from continuous_learning.ml.core.delete import folder_bytes
 from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
@@ -311,3 +316,32 @@ def clear_weights(
         freed += item.bytes
         removed += 1
     return {"bytes": freed, "files": removed}
+
+
+def verify_weights(scheduler: Scheduler, workspace_root: Path, components: Components) -> JsonObject:
+    """Hash every downloaded weights file of the catalogue again and delete the damaged ones.
+
+    Args:
+        scheduler: the job queue.
+        workspace_root: the workspace.
+        components: the component catalogue.
+
+    Returns:
+        ``{"checked": files hashed, "damaged": files that did not match and were deleted}``.
+
+    Raises:
+        CacheBusy: if a job is queued or running.
+    """
+    ensure_idle(scheduler)
+    checked = 0
+    damaged = 0
+    for component in components.components.values():
+        for variant in component.variants:
+            path = weights_path(workspace_root, component, variant)
+            if path is None or variant.weights is None or not path.is_file():
+                continue
+            checked += 1
+            if not is_intact(workspace_root, path, variant.weights.sha256, force=True):
+                path.unlink(missing_ok=True)
+                damaged += 1
+    return {"checked": checked, "damaged": damaged}

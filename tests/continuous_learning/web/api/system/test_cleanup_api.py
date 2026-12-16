@@ -174,3 +174,7 @@ def test_the_setting_that_clears_weights_after_learning_is_off_until_changed(cli
     assert changed.json() == {"clear_weights_after_learning": True}
     assert client.get("/api/storage/settings").json() == {"clear_weights_after_learning": True}
     assert client.put("/api/storage/settings", json={"other": 1}).status_code == 422
+
+
+def test_verify_answers_what_it_checked(client):
+    assert client.post("/api/storage/weights/verify", json={}).json() == {"checked": 0, "damaged": 0}

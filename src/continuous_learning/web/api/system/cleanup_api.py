@@ -10,7 +10,8 @@ which caches hold something and where each folder is (no size) and ``POST
 /api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/core/caches.py``): the weights no version
 uses, the package cache of the installs, the caches of the hubs and of torch, the embeddings, the
 thumbnails, the run folders the jobs left and the trash of deleted projects (with the store files no
-project lists). ``GET/PUT /api/storage/settings`` read and change the setting
+project lists). ``POST /api/storage/weights/verify`` hashes the downloaded weights again and deletes the
+damaged ones. ``GET/PUT /api/storage/settings`` read and change the setting
 that clears the weights no version needs after each learning (``core/app_settings.py``,
 ``ml/core/auto_clear.py``).
 """
@@ -23,7 +24,7 @@ from fastapi import APIRouter, Request
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
-from continuous_learning.web.api.deps import FamiliesDep, ImagesDep, SchedulerDep
+from continuous_learning.web.api.deps import ComponentsDep, FamiliesDep, ImagesDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api/cache")
@@ -155,6 +156,21 @@ def storage_report(
         content) and ``paths`` (the folders of each kind and of the trash), from ``caches.report``.
     """
     return caches.report(scheduler, workspace_root(request), images, families)
+
+
+@storage_router.post("/weights/verify")
+def verify_weights(request: Request, scheduler: SchedulerDep, components: ComponentsDep) -> JsonObject:
+    """Hash the downloaded weights again and delete the ones that are not the pinned file.
+
+    Args:
+        request: the request.
+        scheduler: the job queue.
+        components: the component catalogue.
+
+    Returns:
+        ``{"checked", "damaged"}`` (``cleanup.verify_weights``); 409 ``cache_busy`` while a job runs.
+    """
+    return cleanup.verify_weights(scheduler, workspace_root(request), components)
 
 
 @storage_router.post("/{kind}/clear")
