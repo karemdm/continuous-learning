@@ -24,6 +24,7 @@ import { paintGeometryWords } from "../geometry-strip.js";
 import { paintCheck, paintWhich } from "../label-check.js";
 import { wireGoto } from "../label-goto.js";
 import { labelFlagSection } from "../label-flags.js";
+import { labelNotes, notesTab } from "../label-notes.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
@@ -257,7 +258,8 @@ export function buildPanels(s) {
   s.q("#label-queue").append(s.queue.element);
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   s.flag = labelFlagSection(s, s.q("#label-flag-badge"));
-  s.info = createLabelInfo({ onForget: (classId) => forgetRejected(s, classId), tags: labelTagSection(s), flag: s.flag });
+  s.notes = labelNotes(s, s.q("#label-flag-badge"), { selected: () => s.editor.selected()?.id ?? null, describeShape: (id) => shapeWords(s, id) });
+  s.info = createLabelInfo({ onForget: (classId) => forgetRejected(s, classId), tags: labelTagSection(s), flag: s.flag, notes: s.notes });
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,
@@ -297,6 +299,7 @@ export function buildPanels(s) {
       { id: "classes", label: "ui.label.classes", panel: s.q("#label-panel-classes") },
       { id: "shapes", label: "ui.boxes.shapes.tab", panel: s.shapes.element, count: () => s.shapes.total() },
       { id: "info", label: "ui.label.tab.info", panel: s.info.element },
+      notesTab(s),
     ],
     initial: readSetting(TAB_KEY, "classes"),
     onChange: (id) => writeSetting(TAB_KEY, id),
@@ -317,6 +320,18 @@ export function buildPanels(s) {
   s.q("#label-picker-host").append(s.picker.element);
   s.draw.setPicker(s.picker.element, s.q("#label-picker-host"));
   s.progress.update(s.summary);
+}
+
+/**
+ * Give the words of a shape of the image on screen, for the notes about it.
+ * @param {Object} s - the state of the screen (`editor`).
+ * @param {string} id - the shape id.
+ * @returns {string|null} the class and the place in the Shapes list ("Car #2"), or null when the shape is gone.
+ */
+function shapeWords(s, id) {
+  const boxes = s.editor.boxes();
+  const index = boxes.findIndex((item) => item.id === id);
+  return index < 0 ? null : t("ui.notes.shape_name", { name: s.byId.get(boxes[index].class_id)?.name ?? "", n: index + 1 });
 }
 
 /**

@@ -17,7 +17,7 @@ def test_label_flags_the_image_on_screen_with_a_badge_the_info_tab_and_shift_m()
         (("boxes", "box-build.js"), 'labelFlagSection(s, s.q("#label-flag-badge"))'),
     ):
         built = read_static("js", "components", *module)
-        assert badge in built and "flag: s.flag });" in built
+        assert badge in built and "flag: s.flag, notes: s.notes });" in built
     wire = read_static("js", "components", "label", "label-wire.js")
     assert wire.index("flagKey(s),") < wire.index("match: isLetter")  # Shift + M before the class search
     assert "flagKey(s)," in read_static("js", "components", "boxes", "box-shortcuts.js")

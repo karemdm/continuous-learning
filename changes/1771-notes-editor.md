@@ -1,0 +1,1 @@
+- The Label screens have a Note button and a Notes tab: write a note on the image or the selected shape (Shift + T), resolve it, and open the other images of the job that have open notes.

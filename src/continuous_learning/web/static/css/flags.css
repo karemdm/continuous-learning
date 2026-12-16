@@ -96,3 +96,23 @@
 .mark-line-icon { display: inline-flex; color: var(--warn); }
 .mark-line-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 @media (prefers-reduced-motion: reduce) { .label-check-fill { transition: none; } }
+
+/* Label: the Note button beside the name of the image and the Notes tab (the notes of the image, of the job) */
+.label-note-button { flex: none; align-self: center; min-block-size: var(--control-row); }
+.label-note-button[hidden], .note-count[hidden], .note-form[hidden], .note-done[hidden], .note-others[hidden], .note-empty[hidden] { display: none; }
+.label-notes { display: flex; flex-direction: column; gap: var(--space-3); }
+.note-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.note-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--space-2); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.note-item .note-text { margin: 0; overflow-wrap: anywhere; }
+.note-item .note-meta { grid-column: 1; margin: 0; font-size: var(--text-sm); }
+.note-item .btn { grid-column: 2; grid-row: 1 / span 2; }
+.note-item.is-resolved .note-text { color: var(--muted); }
+.note-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.note-form .field-label { flex-basis: 100%; margin: 0; }
+.note-form .input { flex: 1; min-inline-size: 0; }
+.note-done summary { cursor: pointer; color: var(--text-2); }
+.note-done .note-list { margin-block-start: var(--space-2); }
+.label-notes .field-error:empty { display: none; }
+@media (max-width: 767px) {
+  .label-note-button, .note-item .btn, .note-form .btn, .notes-input { min-block-size: 44px; }
+}

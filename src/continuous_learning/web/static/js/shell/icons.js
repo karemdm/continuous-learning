@@ -61,6 +61,7 @@ const PATHS = {
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   bookmark: "M6 3h12v18l-6-4.5L6 21z",  // the views of the Data page (filters saved with a name)
   flag: "M5 21V4M5 4h12l-2.5 4.5L17 13H5",  // an image flagged to look at again
+  note: "M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 13h5",  // a note of an annotator on an image
   x_circle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.8h.01",
   spinner: "M12 3a9 9 0 1 0 9 9",

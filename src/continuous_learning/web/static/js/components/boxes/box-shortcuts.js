@@ -10,6 +10,7 @@ import { keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { enterAction } from "../box-keys.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
+import { noteKey } from "../label-notes.js";
 import { FLAG_NAMES } from "../object-flags.js";
 import { answerSuggestion, deleteSelection } from "./box-answers.js";
 import { copyKey } from "./box-copy.js";
@@ -323,6 +324,7 @@ export function registerKeys(s) {
       copyKey(s),
       copyPickKey(s),
       flagKey(s),
+      noteKey(s),
       ...FLAG_NAMES.map((name) => flagToggle(s, name)),
       { ...pageKey("box.fill"), description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
       { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },

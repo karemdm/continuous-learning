@@ -9,6 +9,7 @@ import { keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
+import { noteKey } from "../label-notes.js";
 import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, hasSuggestion, reject, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
@@ -73,6 +74,7 @@ export function registerKeys(s) {
       ...(s.region ? [{ ...pageKey("label.region"), description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
       { ...keyMatch("label.confirm", () => isChecking(s)), description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
       flagKey(s),  // Shift + M, before the letters that start the class search
+      noteKey(s),  // Shift + T, likewise
       { ...keyMatch("label.type", () => true), match: isLetter, description: () => t("ui.label.keys.type"), handler: (event) => openSearch(s, event.key) },
     ],
     s.signal,
