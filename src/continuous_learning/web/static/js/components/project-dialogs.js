@@ -18,6 +18,7 @@ import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
 import { busyText, impactList, readImpact } from "./delete-impact.js";
 import { startFromField } from "./template-start.js";
+import { typeCard } from "./type-card.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
  *  cannot be read; the server's catalogue says which ones can be chosen). */
@@ -176,21 +177,8 @@ function typeCards(catalogue) {
     el("p", { class: "muted", id: "np-types-hint", text: t("ui.project.field.types_hint") }),
   );
   for (const item of catalogue) {
-    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, disabled: !item.available, "aria-label": t(`ui.type.${item.id}.title`), "aria-labelledby": `np-type-${item.id}-title` });
-    cards.append(
-      el(
-        "label",
-        { class: item.available ? "type-card" : "type-card is-soon" },
-        checkbox,
-        el(
-          "span",
-          { class: "type-text" },
-          el("strong", { id: `np-type-${item.id}-title`, text: t(`ui.type.${item.id}.title`) }),
-          el("span", { class: "muted", text: t(`ui.type.${item.id}.hint`) }),
-          item.available ? null : el("span", { class: "chip chip-warn type-soon", text: t("ui.type.soon") }),
-        ),
-      ),
-    );
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, disabled: !item.available, "aria-labelledby": `np-type-${item.id}-title` });
+    cards.append(typeCard({ id: item.id, input: checkbox, titleId: `np-type-${item.id}-title`, soon: !item.available }));
   }
   return cards;
 }

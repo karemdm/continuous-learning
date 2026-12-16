@@ -293,16 +293,22 @@ textarea.input { resize: vertical; }
 .picker-area:focus-visible, .picker-hue:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 @media (pointer: coarse), (max-width: 767px) { .color-picker { --handle: 28px; } .picker-area { block-size: 12rem; } .picker-hue { block-size: var(--hit-min); } }
 
-/* ---------- types of the New project dialog: a compact list with rules, no boxes ---------- */
+/* ---------- annotation types of New project and Change type: one card per type (icon, name, sentence) ---------- */
 
-.type-cards { display: grid; gap: 0; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.type-cards legend { padding: 0; }
-.type-card { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-1); border-block-end: 1px solid var(--border); cursor: pointer; }
-.type-card:last-child { border-block-end: 0; }
-.type-card input { inline-size: 16px; block-size: 16px; margin-block-start: 2px; accent-color: var(--brand); flex: none; }
+.type-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.type-cards legend, .type-cards > p { grid-column: 1 / -1; padding: 0; }
+.type-cards > p { margin: 0; }
+.type-card { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }
+.type-card:hover { border-color: var(--control-border); }
+.type-card:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.type-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.type-icon { display: grid; place-items: center; flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-md); background: var(--brand-soft); color: var(--brand); }
+.type-card input { inline-size: 16px; block-size: 16px; margin: 2px 0 0 auto; accent-color: var(--brand); flex: none; }
 .type-card:has(input:checked) .type-text strong { color: var(--brand); }
 .type-card.is-soon { cursor: not-allowed; opacity: 0.8; }
-.type-text { display: grid; gap: 2px; justify-items: start; font-size: var(--text-base); }
+.type-card.is-soon .type-icon { background: var(--surface-2); color: var(--muted); }
+.type-text { display: grid; gap: 2px; justify-items: start; min-inline-size: 0; font-size: var(--text-base); }
+.type-text .muted { font-size: var(--text-sm); }
 .chip.type-soon { margin-block-start: var(--space-1); min-block-size: 0; padding-block: 0; font-size: var(--text-sm); }
 
 /* ---------- project pages: Overview and Settings share one template; each shows its own parts ---------- */
