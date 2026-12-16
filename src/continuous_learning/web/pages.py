@@ -6,7 +6,9 @@ script reads the same texts from ``GET /api/i18n/{lang}`` to translate the page 
 The texts come from the route, not from a copy under ``static/``, so ``i18n/*.json`` stays the only source.
 """
 
+import hashlib
 import mimetypes
+from pathlib import PurePath
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -22,6 +24,10 @@ from continuous_learning.paths import WEB_DIR
 from continuous_learning.web.errors import request_language
 
 STATIC_DIR = WEB_DIR / "static"
+VERSIONED_PREFIX = "/static/v"
+CACHE_FOREVER = "public, max-age=31536000, immutable"
+BUILD_DIGITS = 12
+HTTP_OK = 200
 TEMPLATES = Jinja2Templates(directory=WEB_DIR / "templates")
 
 # The sections of a project, in the order of the sidebar (each has an icon in templates/_icons.html and a name
@@ -36,16 +42,35 @@ for _extension, _type in ((".js", "text/javascript"), (".css", "text/css"), (".j
 router = APIRouter()
 
 
-class RevalidatedStaticFiles(StaticFiles):
-    """Static files the browser must check again before using a copy it kept.
+def static_build() -> str:
+    """Name the current state of the static files, for the addresses the page loads them from.
 
-    The modules import each other without a version in the URL, so a browser that kept old copies after an
-    update could run old and new modules together. ``no-cache`` keeps the copies but makes the browser ask
-    first; an unchanged file costs a 304 answer (the files carry ``ETag`` and ``Last-Modified``).
+    The name changes whenever a file is added, removed or written (its size or time changes), so a browser
+    never mixes old and new copies.
+
+    Returns:
+        Twelve hexadecimal digits.
+    """
+    digest = hashlib.sha1(usedforsecurity=False)
+    for path in sorted(STATIC_DIR.rglob("*")):
+        if path.is_file():
+            info = path.stat()
+            digest.update(
+                f"{path.relative_to(STATIC_DIR).as_posix()}:{info.st_size}:{info.st_mtime_ns};".encode()
+            )
+    return digest.hexdigest()[:BUILD_DIGITS]
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    """Static files at their plain address, which the browser must check again before using a copy it kept.
+
+    ``no-cache`` keeps the copies but makes the browser ask first; an unchanged file costs a 304 answer (the
+    files carry ``ETag`` and ``Last-Modified``). An address with ``?v=<build>`` (the stylesheets and the first
+    script of the page) names one state of the files, so its copy is kept for a year without asking.
     """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        """Serve a static file with ``Cache-Control: no-cache``.
+        """Serve a static file with the cache header of its address.
 
         Args:
             path: the path of the file under the static folder.
@@ -55,7 +80,44 @@ class RevalidatedStaticFiles(StaticFiles):
             The response of :class:`StaticFiles` with the cache header added.
         """
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "no-cache"
+        versioned = b"v=" in scope.get("query_string", b"")
+        response.headers["Cache-Control"] = CACHE_FOREVER if versioned else "no-cache"
+        return response
+
+
+class VersionedStaticFiles(StaticFiles):
+    """Static files under ``/static/v/<build>/``: the modules of the page, kept by the browser for a year.
+
+    The modules import each other by relative addresses, so once the page loads ``main.js`` from
+    ``/static/v/<build>/js/``, every module comes from the same build and an update changes all the addresses
+    at once. The build part only names the state; the file served is the current one.
+    """
+
+    def get_path(self, scope: Scope) -> str:
+        """Give the path of the file asked for, without its build part.
+
+        Args:
+            scope: the ASGI scope of the request.
+
+        Returns:
+            The path under the static folder (empty when the address has no file after the build).
+        """
+        parts = PurePath(super().get_path(scope)).parts
+        return str(PurePath(*parts[1:])) if len(parts) > 1 else ""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Serve a static file with a long immutable cache.
+
+        Args:
+            path: the path of the file under the static folder.
+            scope: the ASGI scope of the request.
+
+        Returns:
+            The response of :class:`StaticFiles` with the cache header added.
+        """
+        response = await super().get_response(path, scope)
+        if response.status_code == HTTP_OK:
+            response.headers["Cache-Control"] = CACHE_FOREVER
         return response
 
 
@@ -70,8 +132,17 @@ def index(request: Request) -> HTMLResponse:
         The HTML page; the script then applies the language and theme the user chose.
     """
     lang = request_language(request)
-    context = {"lang": lang, "t": texts(lang), "sections": PROJECT_SECTIONS, "version": __version__}
-    return TEMPLATES.TemplateResponse(request, "index.html", context)
+    context = {
+        "lang": lang,
+        "t": texts(lang),
+        "sections": PROJECT_SECTIONS,
+        "version": __version__,
+        "build": static_build(),
+        "versioned": VERSIONED_PREFIX,
+    }
+    response = TEMPLATES.TemplateResponse(request, "index.html", context)
+    response.headers["Cache-Control"] = "no-cache"  # the page names the build: it is always read again
+    return response
 
 
 @router.get("/favicon.ico", include_in_schema=False)

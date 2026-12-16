@@ -342,5 +342,9 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(cleanup_api.storage_router)
     app.include_router(trash_api.router)
     app.include_router(pages.router)
+    # the versioned address goes first: ``/static`` would take it as a file named ``v/...``
+    app.mount(
+        pages.VERSIONED_PREFIX, pages.VersionedStaticFiles(directory=pages.STATIC_DIR), name="versioned"
+    )
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app

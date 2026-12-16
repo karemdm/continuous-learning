@@ -7,28 +7,28 @@
   <meta name="color-scheme" content="light dark">
   <title>{{ t["ui.app_name"] }}</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <link rel="stylesheet" href="/static/css/tokens.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/shell.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/projects.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/templates.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/data.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/curation.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label-panel.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label-responsive.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label-learn.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label-side.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/label-shapes.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/overlays.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/draw.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/models.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/tags.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/flags.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/checks.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/tokens.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/shell.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/projects.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/templates.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/data.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/curation.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label-panel.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label-responsive.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label-learn.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label-side.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/label-shapes.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/overlays.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/draw.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/models.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/tags.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/flags.css?v={{ build }}">
+  <link rel="stylesheet" href="/static/css/checks.css?v={{ build }}">
   {#- sets data-theme before the first paint (no flash); a classic script, the modules load later -#}
-  <script src="/static/js/theme-init.js?v={{ version }}"></script>
-  <script type="module" src="/static/js/main.js?v={{ version }}"></script>
+  <script src="/static/js/theme-init.js?v={{ build }}"></script>
+  <script type="module" src="{{ versioned }}/{{ build }}/js/main.js"></script>
 </head>
 <body data-area="projects">
   <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>

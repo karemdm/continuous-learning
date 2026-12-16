@@ -7,7 +7,8 @@ from continuous_learning.web.pages import STATIC_DIR
 
 def test_every_file_the_page_loads_is_served(client):
     paths = set(ASSET.findall(client.get("/").text))
-    assert {"/static/css/tokens.css", "/static/css/app.css", "/static/js/main.js"} <= paths
+    assert {"/static/css/tokens.css", "/static/css/app.css"} <= paths
+    assert any(path.startswith("/static/v/") and path.endswith("/js/main.js") for path in paths)
     for path in paths:
         assert client.get(path).status_code == 200, path
 

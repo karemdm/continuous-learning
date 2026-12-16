@@ -1517,6 +1517,11 @@ i18n/pt.json en.json   (in the package root, not under web/)
   under `static/`, so `i18n/*.json` is the only source and the wheel carries one copy. File types for `.js` and
   `.css` are fixed in code because a Windows registry can map `.js` to `text/plain`, which browsers refuse for
   modules. Everything is served locally: no CDN, no web fonts (system font stack).
+- **Caching**: the page names the build of the static files (`static_build()`, a digest of their names, sizes and
+  times). It loads `main.js` from `/static/v/<build>/js/`, so every module it imports by a relative address comes
+  from the same build, and the stylesheets with `?v=<build>`; both are served with a one-year immutable cache, so a
+  reload asks for none of them and any change of a file changes every address. `/` and the plain `/static/...`
+  addresses are `no-cache`.
 - **i18n**: flat keys `area.name`, plural keys `x.one` / `x.other` (`Intl.PluralRules`); a text with more than one
   count chooses its words inline, `{done} of {total} {total:image|images}`; numbers and dates via `Intl`, pt-BR and en pure, technical terms kept in English in pt (dataset, embedding, batch, epoch, frame, grid,
   checkpoint, few-shot, fine-tuning). Key and placeholder parity tested; one glossary tested.
