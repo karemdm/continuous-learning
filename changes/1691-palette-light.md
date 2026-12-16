@@ -1,0 +1,1 @@
+- Command palette: a light panel with the search box, the results and their keys; no title bar, X or footer, and the kind of a result shows only when the list mixes kinds. Esc and a click outside close it.

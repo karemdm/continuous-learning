@@ -2,11 +2,13 @@
  * The command palette (Ctrl or Command + K, or the button of the top bar): one search box over the projects and the
  * commands of the screen on display (go to an area, Settings, Help, the shortcuts, the page's own actions). Typing
  * filters by name (accents and case ignored, best matches first), the arrow keys move through the results, Enter runs
- * the highlighted one and a click runs one. Every command shows its keys. The list is a `listbox` driven from the
- * search box (`aria-activedescendant`), so a screen reader hears the count and the highlighted result.
+ * the highlighted one and a click runs one. Every command shows its keys; the kind of a result (command, project,
+ * class, image) shows only when the list mixes kinds. The list is a `listbox` driven from the search box
+ * (`aria-activedescendant`), so a screen reader hears the count and the highlighted result.
  *
- * It is a dialog like the others: a visible Close, Esc, a backdrop click and Back close it, and the focus returns to
- * where it was. It is written again when the language changes while it is open.
+ * It opens as a light panel: the search box, the results and their keys, with no visible title, X or footer (the
+ * title stays for screen readers). Esc, a click outside and Back close it, and the focus returns to where it was.
+ * It is written again when the language changes while it is open.
  * @module shell/palette
  */
 
@@ -70,14 +72,15 @@ export function buildResults({ projects, classes, images, projectId }, go) {
  * @param {{id: string, name: string, kind: string, keys: string}} item - the result.
  * @param {string} prefix - the id prefix of this palette.
  * @param {number} index - its place in the list.
+ * @param {boolean} mixed - the list mixes kinds, so the kind of each result is written.
  * @returns {HTMLElement} the option.
  */
-function optionFor(item, prefix, index) {
+function optionFor(item, prefix, index, mixed) {
   return el(
     "div",
     { class: "palette-option", role: "option", id: `${prefix}-${index}`, "aria-selected": "false", "data-index": index },
     el("span", { class: "palette-name", text: item.name }),
-    el("span", { class: "palette-kind muted", text: t(KINDS[item.kind]) }),
+    mixed ? el("span", { class: "palette-kind muted", text: t(KINDS[item.kind]) }) : null,
     item.keys === "" ? null : el("kbd", { text: item.keys }),
   );
 }
@@ -106,7 +109,9 @@ function draw(p) {
   const found = [...searchByName(all.filter((item) => !item.matched), p.input.value), ...all.filter((item) => item.matched)];
   p.shown = found.slice(0, MAX_RESULTS);
   p.active = 0;
-  p.list.replaceChildren(...p.shown.map((item, index) => optionFor(item, p.prefix, index)));
+  const mixed = new Set(p.shown.map((item) => item.kind)).size > 1;
+  p.list.replaceChildren(...p.shown.map((item, index) => optionFor(item, p.prefix, index, mixed)));
+  p.status.classList.toggle("sr-only", p.shown.length > 0);  // the count is for screen readers; "No results" shows
   p.status.textContent = p.shown.length === 0 ? t("ui.palette.none") : t("ui.palette.count", { count: p.shown.length });
   mark(p);
 }
@@ -177,14 +182,12 @@ function onKey(p, event) {
 }
 
 /**
- * Write the texts of the palette (title, buttons, search box) in the language in use.
+ * Write the texts of the palette (title for screen readers, search box) in the language in use.
  * @param {Object} p - the state of the palette (see `showPalette`).
  */
 function writeTexts(p) {
   const { element } = p.dialog;
   element.querySelector(".dialog-title").textContent = t("ui.palette.title");
-  element.querySelector(".dialog-head .btn").setAttribute("aria-label", t("ui.close"));
-  element.querySelector(".dialog-foot .btn").textContent = t("ui.close");
   p.input.setAttribute("aria-label", t("ui.palette.search"));
   p.input.placeholder = t("ui.palette.search");
 }
@@ -220,7 +223,9 @@ export function showPalette({ go = openAddress } = {}) {
   const input = el("input", { type: "search", class: "input palette-input", role: "combobox", autocomplete: "off", "aria-expanded": "true", "aria-controls": `${prefix}-list`, "aria-autocomplete": "list", enterkeyhint: "go" });
   const list = el("div", { class: "palette-list", role: "listbox", id: `${prefix}-list` });
   const status = el("p", { class: "muted palette-status", role: "status" });
-  const dialog = openDialog({ title: t("ui.palette.title"), body: el("div", { class: "palette" }, input, list, status), initialFocus: ".palette-input" });
+  const dialog = openDialog({ title: t("ui.palette.title"), body: el("div", { class: "palette" }, input, list, status), initialFocus: ".palette-input", closeButton: false });
+  dialog.element.classList.add("dialog-palette");
+  dialog.element.querySelector(".dialog-head .btn")?.remove();  // Esc and a click outside close it
   const projectId = currentProject()?.id ?? null;
   const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], timer: 0, shown: [], active: 0 };
   input.addEventListener("input", () => {
