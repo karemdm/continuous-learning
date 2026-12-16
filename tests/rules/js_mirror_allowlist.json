@@ -97,18 +97,5 @@
   "web/static/js/components/verdict-text.js",
   "web/static/js/components/version-data.js",
   "web/static/js/components/weights-clear.js",
-  "web/static/js/shell/api.js",
-  "web/static/js/shell/current-project.js",
-  "web/static/js/shell/dom.js",
-  "web/static/js/shell/folder-warning.js",
-  "web/static/js/shell/icons.js",
-  "web/static/js/shell/key-catalog.js",
-  "web/static/js/shell/keymap-settings.js",
-  "web/static/js/shell/poll.js",
-  "web/static/js/shell/recent-classes.js",
-  "web/static/js/shell/search.js",
-  "web/static/js/shell/store.js",
-  "web/static/js/shell/theme.js",
-  "web/static/js/shell/upload.js",
   "web/static/js/theme-init.js"
 ]
