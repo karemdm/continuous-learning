@@ -54,7 +54,7 @@ def world(tmp_path):
         return target
 
     projects = SimpleNamespace(
-        list_projects=lambda: [SimpleNamespace(id=pid) for pid in folders],
+        list_projects=lambda: [SimpleNamespace(id=pid, name=pid) for pid in folders],
         path_of=lambda pid: folders[pid],
         get=lambda pid: folders[pid],
         delete=delete,

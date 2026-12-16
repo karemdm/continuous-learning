@@ -17,6 +17,10 @@ import { componentSections } from "./components-card.js";
 
 /** The caches that are one folder of the app, before the embeddings (`POST /api/storage/{kind}/clear`). */
 const FOLDER_CACHES = ["pip", "hub"];
+/** Versions named on the line of a weights file before "and N more". */
+const SHOWN_VERSIONS = 3;
+/** Hex digits of a revision shown on the line of a weights file. */
+const REVISION_DIGITS = 7;
 
 /**
  * Build one line of a list: the name and the numbers on the left, the action on the right (below on a phone).
@@ -168,6 +172,21 @@ function verifyButton(disabled, reload) {
 }
 
 /**
+ * Say what one weights file is: its pinned revision and the versions that need it.
+ * @param {{revision: (string|null), versions: Array<{project_name: string, type: string, number: number}>}} file - one
+ *   file of the `weights` part of `GET /api/cache`.
+ * @returns {string} the words, empty when the file has neither.
+ */
+export function weightsDetail(file) {
+  const versions = file.versions ?? [];
+  const names = versions.slice(0, SHOWN_VERSIONS).map((version) => `${version.project_name} · ${t(`ui.type.${version.type}.chip`)} ${t("ui.learn.info.model_name", { model: version.number })}`);
+  if (versions.length > SHOWN_VERSIONS) {
+    names.push(t("ui.storage.weights.more", { count: versions.length - SHOWN_VERSIONS }));
+  }
+  return [file.revision ? t("ui.storage.weights.revision", { revision: file.revision.slice(0, REVISION_DIGITS) }) : "", names.length > 0 ? t("ui.storage.weights.needed_by", { versions: names.join(", ") }) : ""].filter(Boolean).join(" · ");
+}
+
+/**
  * Draw the weights block.
  * @param {Object} data - the `weights` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs.
@@ -194,7 +213,7 @@ function weightsBlock(data, busy, reload, paths) {
   });
   const list = el("ul", { class: "storage-list" });
   for (const file of data.files) {
-    list.append(line(file.network, "", null, file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused")));
+    list.append(line(file.network, weightsDetail(file), null, file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused")));
   }
   return el(
     "div",

@@ -93,7 +93,7 @@ def test_a_family_version_uses_the_networks_its_variant_runs(tmp_path):
     projects = {"p1": one, "p2": two, "p3": three}
     images = SimpleNamespace(
         projects=SimpleNamespace(
-            list_projects=lambda: [SimpleNamespace(id=pid) for pid in projects],
+            list_projects=lambda: [SimpleNamespace(id=pid, name=pid) for pid in projects],
             path_of=lambda pid: projects[pid],
         ),
     )
@@ -106,7 +106,9 @@ def test_a_card_of_an_unknown_family_or_variant_names_no_network(tmp_path):
     card(one, 1, family="gone-family", variant="x")
     card(one, 2, family="sem-memory-dense", variant="gone-variant")
     images = SimpleNamespace(
-        projects=SimpleNamespace(list_projects=lambda: [SimpleNamespace(id="p1")], path_of=lambda pid: one),
+        projects=SimpleNamespace(
+            list_projects=lambda: [SimpleNamespace(id="p1", name="p1")], path_of=lambda pid: one
+        ),
     )
     assert networks_in_use(images, FAMILIES) == set()
 
@@ -224,7 +226,7 @@ def test_a_finetuned_version_does_not_pin_its_pretrained_weights(tmp_path):
     projects = {"p1": one, "p2": two, "p3": three}
     images = SimpleNamespace(
         projects=SimpleNamespace(
-            list_projects=lambda: [SimpleNamespace(id=pid) for pid in projects],
+            list_projects=lambda: [SimpleNamespace(id=pid, name=pid) for pid in projects],
             path_of=lambda pid: projects[pid],
         ),
     )
@@ -245,3 +247,38 @@ def test_verify_hashes_every_downloaded_file_and_deletes_the_damaged_ones(tmp_pa
     assert not path.exists()
     with pytest.raises(CacheBusy):
         verify_weights(queue(("ml_train", "running")), root, components)
+
+
+def test_each_weights_file_names_the_versions_that_need_it(world):
+    root, images = world
+    card(
+        root / "projects" / "p1", 2, type="detection", extractor={"component": "dinov2", "variant": "vits14"}
+    )
+    found = {item.name: item.versions for item in weights_files(root, images, FAMILIES)}
+    assert [(v["project"], v["number"]) for v in found["dinov2-vits14-04d27f34.safetensors"]] == [
+        ("p1", 1),
+        ("p1", 2),
+    ]
+    assert found["dinov2-vits14-04d27f34.safetensors"][1] == {
+        "project": "p1",
+        "project_name": "Name p1",
+        "type": "detection",
+        "number": 2,
+    }
+    assert found["siglip2-base-aaaa1111.safetensors"] == ()
+    assert found["dinov2-large-bbbb2222.safetensors.part"] == ()
+
+
+def test_a_weights_file_of_the_catalogue_gives_its_revision(tmp_path, component_kit):
+    component, variant = catalogue(tmp_path, component_kit)
+    components = SimpleNamespace(components={component.id: component})
+    root = tmp_path / "ws"
+    path = weights_path(root, component, variant)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PAYLOAD)
+    (path.parent / "other-net-12345678.bin").write_bytes(b"x")
+    images = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: [], path_of=lambda pid: root))
+    data = report(queue(), root, SimpleNamespace(**vars(images), load=lambda pid: {}), FAMILIES, components)
+    revisions = {item["name"]: item["revision"] for item in data["weights"]["files"]}
+    assert revisions == {path.name: variant.weights.revision, "other-net-12345678.bin": None}
+    assert all(item["versions"] == [] for item in data["weights"]["files"])

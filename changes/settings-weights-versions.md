@@ -1,0 +1,1 @@
+- Settings: each downloaded weights file names its pinned revision and the versions that need it, so you can see why a file is in use before deleting the unused ones.

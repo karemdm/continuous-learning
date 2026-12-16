@@ -37,7 +37,9 @@ def world(tmp_path):
     for name in ("dinov2-vits14-04d27f34.bin", "timm-small-11112222.bin", "siglip2-base-aaaa1111.bin"):
         (weights / name).write_bytes(b"x")
     images = SimpleNamespace(
-        projects=SimpleNamespace(list_projects=lambda: [SimpleNamespace(id="p1")], path_of=lambda _: folder)
+        projects=SimpleNamespace(
+            list_projects=lambda: [SimpleNamespace(id="p1", name="p1")], path_of=lambda _: folder
+        )
     )
     settings = AppSettings(root)
     return root, images, settings, weights
