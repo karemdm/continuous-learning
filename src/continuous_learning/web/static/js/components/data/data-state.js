@@ -17,6 +17,8 @@ import { WHOLE, scopeQuery } from "../scope-bar.js";
 export const SIZE_KEY = "thumb_size";
 export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 export const TAB_KEY = "data_tab";
+/** The tabs of Data, in order; the address names the open one with `?tab=` (none for Images). */
+export const DATA_TABS = ["images", "curation", "tasks"];
 
 /**
  * Give the key the tab of Data (Tasks, Images or Curation) is remembered under: one per project, so a project never
@@ -26,6 +28,28 @@ export const TAB_KEY = "data_tab";
  */
 export function tabKey(projectId) {
   return `${TAB_KEY}_${projectId}`;
+}
+
+/**
+ * Choose the tab the page opens on: the one the address names (`?tab=curation` of a link or a reload), else the one
+ * the person left last in this project, else Images.
+ * @param {string} hash - `window.location.hash`.
+ * @param {string} saved - the tab remembered for the project ("" when none).
+ * @returns {string} one of `DATA_TABS`.
+ */
+export function tabFromRoute(hash, saved) {
+  const asked = readQuery(hash).tab;
+  return [asked, saved].find((tab) => DATA_TABS.includes(tab)) ?? "images";
+}
+
+/**
+ * Give the address of Data with the tab open in it: Images, the first tab, leaves `?tab=` out.
+ * @param {string} hash - `window.location.hash`.
+ * @param {string} tab - the open tab.
+ * @returns {string} the address.
+ */
+export function routeWithTab(hash, tab) {
+  return withQueryKey(hash, "tab", tab === "images" ? "" : tab);
 }
 
 /**
@@ -105,7 +129,8 @@ export function createState({ root, project, signal }) {
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
     issueCount: undefined,  // how many images have a geometry issue, as last read
     nameText: "",  // what the file name search applies ("" is no search)
-    tab: ["tasks", "curation"].includes(readSetting(tabKey(project.id), "images")) ? readSetting(tabKey(project.id), "images") : "images",
+    tab: tabFromRoute(window.location.hash, readSetting(tabKey(project.id), "")),
+    tabRouted: DATA_TABS.includes(readQuery(window.location.hash).tab),  // a link named the tab: an ended import does not move to Images
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
     tasks: [],
