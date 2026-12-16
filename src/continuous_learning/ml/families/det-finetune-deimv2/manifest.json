@@ -210,6 +210,50 @@
         },
         "x-advanced": true
       },
+      "augmentation": {
+        "type": "string",
+        "enum": [
+          "none",
+          "light",
+          "strong"
+        ],
+        "default": "light",
+        "x-label": {
+          "pt": "Aumento de dados",
+          "en": "Augmentation"
+        },
+        "x-enum-labels": {
+          "none": {
+            "pt": "Nenhum",
+            "en": "None"
+          },
+          "light": {
+            "pt": "Leve",
+            "en": "Light"
+          },
+          "strong": {
+            "pt": "Forte",
+            "en": "Strong"
+          }
+        },
+        "x-help": {
+          "pt": "Recorte, espelho e brilho aleatórios; as caixas e máscaras acompanham a imagem. Forte recorta mais e muda também a saturação.",
+          "en": "Random crop, mirror and brightness; the boxes and masks follow the image. Strong crops more and also changes the saturation."
+        },
+        "x-advanced": true
+      },
+      "rotations": {
+        "type": "boolean",
+        "default": false,
+        "x-label": {
+          "pt": "Imagens sem lado certo (vista de cima, células, peças)",
+          "en": "Images with no right side up (top views, cells, parts)"
+        },
+        "x-help": {
+          "pt": "Também gira em 90 graus e espelha de cima para baixo as imagens de treino.",
+          "en": "Also rotates the training images by 90 degrees and mirrors them top to bottom."
+        }
+      },
       "patience": {
         "type": "integer",
         "minimum": 0,

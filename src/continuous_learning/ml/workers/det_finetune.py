@@ -14,7 +14,8 @@ the same contract, so the loop, the files and the protocol are tested without Py
 **fit** (``inputs.dataset``, ``inputs.validation_dataset``, ``inputs.validation``, ``inputs.predict``):
 
 1. The training images (the dataset view: every box a person drew, corrected or confirmed; full replay) are
-   decoded batch by batch, squashed to the input size and mirrored at random; nothing is kept in memory
+   decoded batch by batch as random views (``_det_augment``: ``augmentation`` and ``rotations``) and squashed
+   to the input size; nothing is kept in memory
    between batches, so a large project does not fill the RAM. The optimiser steps after about
    ``EFFECTIVE_BATCH`` images, fewer on a small set (``accumulation``), and a training makes at least
    ``MIN_STEPS`` steps: on a small project it runs more epochs than asked (``planned_epochs``), and it never
@@ -50,6 +51,7 @@ from typing import Any
 
 import _checkpoint
 import _common
+import _det_augment
 import _det_engine
 import _det_metrics
 import _embedding
@@ -133,12 +135,11 @@ class Family:
         # the stand-in needs no minimum of steps; ``test.min_steps`` sets one to test the plan
         self.min_steps = int((spec.get("test") or {}).get("min_steps", 0 if fake else MIN_STEPS))
 
-    def pixels(self, path: str, mirror: bool = False) -> np.ndarray:
+    def pixels(self, path: str) -> np.ndarray:
         """Decode an image into the input of the network.
 
         Args:
             path: the file.
-            mirror: flip it left to right.
 
         Returns:
             float32 ``(3, size, size)``.
@@ -146,14 +147,47 @@ class Family:
         Raises:
             OSError: if the file cannot be read.
         """
-        image = _embedding.decode(path)
-        if mirror:
-            image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        return self.prepare(_embedding.decode(path))
+
+    def prepare(self, image: Image.Image) -> np.ndarray:
+        """Squash a decoded image to the input of the network.
+
+        Args:
+            image: the RGB image.
+
+        Returns:
+            float32 ``(3, size, size)``.
+        """
         engine = self.engine
         pixels: np.ndarray = _embedding.preprocess(
             image, engine.size, engine.mean, engine.std, engine.interpolation
         )
         return pixels
+
+    def training_view(
+        self, path: str, boxes: np.ndarray, labels: np.ndarray, rng: np.random.Generator
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Decode a training image as a random view (``_det_augment``) with its boxes moved along.
+
+        An engine that cannot learn from moved images (the stand-in of the tests) gets the image as it is.
+
+        Args:
+            path: the file.
+            boxes: relative ``x, y, w, h``.
+            labels: the class number of each box.
+            rng: the random generator of the epoch.
+
+        Returns:
+            The pixels, the kept boxes as relative ``cx, cy, w, h`` and their class numbers.
+
+        Raises:
+            OSError: if the file cannot be read.
+        """
+        image = _embedding.decode(path)
+        if not self.engine.mirror:
+            return self.prepare(image), _det_metrics.to_centres(boxes), labels
+        image, moved, kept = _det_augment.augment_boxes(image, boxes, labels, rng, self.params)
+        return self.prepare(image), _det_metrics.to_centres(moved), kept
 
     def samples(self, lines: list[dict[str, Any]]) -> list[tuple[dict[str, Any], np.ndarray, np.ndarray]]:
         """Keep the boxes of the job's classes of each line of a dataset view.
@@ -184,7 +218,7 @@ class Family:
         epochs: int,
         session: Any,
     ) -> list[float]:
-        """Run one epoch over the training images, in a seeded order, each mirrored at random.
+        """Run one epoch over the training images, in a seeded order, each as a random view.
 
         Args:
             samples: the training images and their boxes.
@@ -204,17 +238,14 @@ class Family:
             pixels, targets = [], []
             for row in rows:
                 line, boxes, labels = samples[int(row)]
-                mirror = self.engine.mirror and bool(rng.random() < 0.5)
                 try:
-                    pixels.append(self.pixels(str(line["path"]), mirror))
+                    one, centres, kept = self.training_view(str(line["path"]), boxes, labels, rng)
                 except (OSError, ValueError, Image.DecompressionBombError) as error:
                     image_id = str(line["image_id"])
                     session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
                     continue
-                centres = _det_metrics.to_centres(boxes)
-                if mirror:
-                    centres[:, 0] = 1.0 - centres[:, 0]
-                targets.append((centres, labels))
+                pixels.append(one)
+                targets.append((centres, kept))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
             session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
@@ -319,7 +350,7 @@ class Family:
             if not len(boxes):
                 continue
             try:
-                pixels = self.pixels(str(line["path"]), False)
+                pixels = self.pixels(str(line["path"]))
             except (OSError, ValueError, Image.DecompressionBombError):
                 continue
             examples.append((pixels, (_det_metrics.to_centres(boxes), labels)))

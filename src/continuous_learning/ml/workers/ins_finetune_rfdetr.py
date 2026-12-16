@@ -13,11 +13,11 @@ polygons already rasterised: every mask a person drew, corrected or confirmed, o
 ``inputs.validation`` and ``inputs.predict`` (``[{id, path}]``), ``inputs.start_weights``, ``inputs.weights``,
 ``device``, ``threads``, ``seed``, ``out_dir``.
 
-**fit.** The images are squashed to the input size (and mirrored at random) and each object goes in with its
-mask on the grid of the mask logits and the box that surrounds it. After every epoch the validation images are
-predicted and their mask mAP50 (mask IoU 0.5, on that grid, every class with an object) goes in an ``epoch``
-line; the weights of the best epoch are kept, and the training stops after ``patience`` epochs without a
-better one. The validation only picks the epoch; the measure is on the reference masks, apart. Then
+**fit.** The images are squashed to the input size (as random views, ``_det_augment``) and each object goes in
+with its mask on the grid of the mask logits and the box that surrounds it. After every epoch the validation
+images are predicted and their mask mAP50 (mask IoU 0.5, on that grid, every class with an object) goes in an
+``epoch`` line; the weights of the best epoch are kept, and the training stops after ``patience`` epochs
+without a better one. The validation only picks the epoch; the measure is on the reference masks, apart. Then
 ``weights/model.json`` and the weights, ``validation.instances/`` and ``instances/``.
 
 **predict** loads ``inputs.weights`` and writes ``instances/``. There is no export.
@@ -34,6 +34,7 @@ from typing import Any
 
 import _checkpoint
 import _common
+import _det_augment
 import _det_metrics
 import _embedding
 import _instances
@@ -299,34 +300,63 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
             if item.get("kind") in ("mask", "polygon") and str(item.get("class")) in self.classes
         ]
 
-    def truth_of(self, line: dict[str, Any], mirror: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    def truth_of(
+        self, line: dict[str, Any], view: _det_augment.View | None = None
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Paint the objects of an image on the grid of the mask logits.
 
         Args:
             line: the line of an image (``w``, ``h`` and ``objects``).
-            mirror: flip them left to right.
+            view: the random view of the image the objects follow (``_det_augment``), or None.
 
         Returns:
-            Booleans ``(n, grid, grid)`` and class numbers ``(n,)``; an object with no pixel on the grid is
-            left out.
+            Booleans ``(n, grid, grid)`` and class numbers ``(n,)``; an object with no pixel on the grid, or
+            mostly out of the crop of the view, is left out.
         """
         grid = self.engine.grid()
         size = (int(line["w"]), int(line["h"]))
+        found = [(item, _mask_view.object_pixels(item, size)) for item in self.objects_of(line)]
+        found = [(item, pixels) for item, pixels in found if pixels is not None]
+        full = np.asarray([pixels for _, pixels in found], dtype=bool).reshape(-1, size[1], size[0])
+        numbers = [self.classes.index(str(item["class"])) for item, _ in found]
+        if view is not None:
+            full, keep = _det_augment.apply_masks(full, view)
+            numbers = [number for number, kept in zip(numbers, keep, strict=True) if kept]
         masks, labels = [], []
-        for item in self.objects_of(line):
-            pixels = _mask_view.object_pixels(item, size)
-            if pixels is None:
-                continue
-            small = Image.fromarray((pixels * 255).astype(np.uint8)).resize(
-                (grid, grid), Image.Resampling.BOX
-            )
+        for pixels, number in zip(full, numbers, strict=True):
+            small = Image.fromarray(pixels.astype(np.uint8) * 255).resize((grid, grid), Image.Resampling.BOX)
             mask = np.asarray(small) >= 128
-            if mirror:
-                mask = mask[:, ::-1]
             if mask.any():
                 masks.append(mask)
-                labels.append(self.classes.index(str(item["class"])))
+                labels.append(number)
         return np.asarray(masks, dtype=bool).reshape(-1, grid, grid), np.asarray(labels, np.int64)
+
+    def training_view(
+        self, line: dict[str, Any], rng: np.random.Generator
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Decode a training image as a random view (``_det_augment``) with its objects moved along.
+
+        An engine that cannot learn from moved images (the stand-in of the tests) gets the image as it is.
+
+        Args:
+            line: the line of the image.
+            rng: the random generator of the epoch.
+
+        Returns:
+            The pixels, the masks on the grid and their class numbers.
+
+        Raises:
+            OSError: if the image or a mask cannot be read.
+        """
+        image = _embedding.decode(str(line["path"]))
+        if not self.engine.mirror:
+            return self.prepare(image), *self.truth_of(line)
+        view = _det_augment.draw(rng, _det_augment.level_of(self.params), bool(self.params.get("rotations")))
+        masks, labels = self.truth_of(line, view)
+        if not len(labels):
+            view = _det_augment.uncropped(view)
+            masks, labels = self.truth_of(line, view)
+        return self.prepare(_det_augment.apply_image(image, view)), masks, labels
 
     def samples(self, lines: list[dict[str, Any]]) -> list[Sample]:
         """Pair each line of a dataset view with its objects of the job's classes.
@@ -340,7 +370,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
         return [(line, self.objects_of(line)) for line in lines]
 
     def train_epoch(self, samples: list[Sample], epoch: int, epochs: int, session: Any) -> list[float]:
-        """Run one epoch over the training images, in a seeded order, each mirrored at random.
+        """Run one epoch over the training images, in a seeded order, each as a random view.
 
         Args:
             samples: the training images and their objects.
@@ -361,16 +391,13 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
             targets: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
             for row in rows:
                 line, _ = samples[int(row)]
-                mirror = self.engine.mirror and bool(rng.random() < 0.5)
                 try:
-                    pixels.append(self.pixels(str(line["path"]), mirror))
-                    masks, labels = self.truth_of(line, mirror)
+                    one, masks, labels = self.training_view(line, rng)
                 except (OSError, ValueError, Image.DecompressionBombError) as error:
                     image_id = str(line["image_id"])
                     session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
-                    if len(pixels) > len(targets):
-                        pixels.pop()
                     continue
+                pixels.append(one)
                 targets.append((surround(masks), labels, masks))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
@@ -485,7 +512,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 masks, labels = self.truth_of(line)
                 if not len(labels):
                     continue
-                pixels = self.pixels(str(line["path"]), False)
+                pixels = self.pixels(str(line["path"]))
             except (OSError, ValueError, Image.DecompressionBombError):
                 continue
             examples.append((pixels, (surround(masks), labels)))
