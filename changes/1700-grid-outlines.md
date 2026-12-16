@@ -1,0 +1,1 @@
+- Data > Images draws the boxes and shapes of each image on its thumbnail, in the colors of the classes, with an Outlines switch in the grid toolbar that is remembered per project; the corner mark shows the object count without the polygon icon.

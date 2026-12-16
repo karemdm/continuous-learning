@@ -107,6 +107,7 @@ export function paintLanguage(s) {
   s.progress.refresh();
   s.exportCard.refresh();
   s.grid.refresh();
+  s.outlines.refresh();
   if (s.shownReport) {
     showReport(s, s.shownReport.report, s.shownReport.skipped, s.shownReport.collapsed);
   }

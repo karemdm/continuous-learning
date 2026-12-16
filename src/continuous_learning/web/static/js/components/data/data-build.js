@@ -15,6 +15,7 @@ import { createImageSearch } from "../image-search.js";
 import { createTextSearch } from "../text-search.js";
 import { createExportCard } from "../export-card.js";
 import { createImageGrid } from "../image-grid.js";
+import { createOutlines } from "../grid/grid-outlines.js";
 import { createImportCard } from "../import-card.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
@@ -35,6 +36,17 @@ import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
 /**
+ * Draw the tags, the flag and the outlines of a tile of the grid.
+ * @param {Object} s - the state of the page.
+ * @param {HTMLElement} cell - the tile.
+ * @param {Object} image - its image.
+ */
+function decorateTile(s, cell, image) {
+  markDecorate(cell, image);
+  s.outlines?.decorate(cell, image);
+}
+
+/**
  * Build the import card, the grid, the export card, the scope selects, the one search field (file name, or text whose
  * ranked ids are the ids filter, best first), the ids chip and the Tasks panel.
  * @param {Object} s - the state of the page.
@@ -49,10 +61,14 @@ export function buildTop(s) {
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),
-    decorate: markDecorate,
+    decorate: (cell, image) => decorateTile(s, cell, image),
     onOpen: (index) => openAt(s, index),
   });
   q("#data-grid").append(s.grid.element);
+  s.outlines = createOutlines({ projectId: project.id, type: project.type, classes: s.classes, grid: s.grid.element });
+  if (s.outlines.button) {
+    q("#thumb-size").before(s.outlines.button);
+  }
   s.exportCard = createExportCard({ onCancel: (jobId) => cancelExportJob(s, jobId), onDismiss: (jobId) => dismissExport(s, jobId) });
   q("#data-export").append(s.exportCard.element);
   s.scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => showScope(s, next, false, false) });
