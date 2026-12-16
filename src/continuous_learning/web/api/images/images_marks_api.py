@@ -7,7 +7,7 @@ measures, so these routes are allowed while a job uses the project. See ``data/m
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, MarksDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, MarksDep, NotesDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.images.images_trash_api import IdsOut
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
@@ -35,12 +35,13 @@ class MarkIdsIn(BaseModel):
 
 
 class MarkCountsOut(BaseModel):
-    """How many images are flagged, and how many labelled images of an annotation type are checked or not."""
+    """Counts of flagged images, images with open notes, and labelled images checked or not."""
 
     flagged: int
     labeled: int
     checked: int
     not_checked: int
+    open_notes: int = 0
 
 
 @router.post("/projects/{project_id}/flags/add")
@@ -118,14 +119,17 @@ def remove_checked(
 
 
 @router.get(TYPE_PATH + "/marks")
-def count_marks(project_id: str, annotation_type: str, labels: LabelsDep, marks: MarksDep) -> MarkCountsOut:
-    """Count the flagged images and the labelled images of an annotation type that are checked or not.
+def count_marks(
+    project_id: str, annotation_type: str, labels: LabelsDep, marks: MarksDep, notes: NotesDep
+) -> MarkCountsOut:
+    """Count the flagged images, the labelled images of a type that are checked or not, and the noted images.
 
     Args:
         project_id: the project id.
         annotation_type: the annotation type.
         labels: the label store.
         marks: the mark store.
+        notes: the note store (``open_notes`` counts the images with an open note in the type).
 
     Returns:
         The counts (the excluded images are left out); 404 ``project_not_found`` or ``type_not_found``.
@@ -134,6 +138,11 @@ def count_marks(project_id: str, annotation_type: str, labels: LabelsDep, marks:
     listed = labels.images.active(project_id)
     checked = len(marks.checked(project_id, annotation_type, revisions))
     flagged = sum(1 for image in marks.flags(project_id) if image in listed)
+    noted = sum(1 for image in notes.open_images(project_id, annotation_type) if image in listed)
     return MarkCountsOut(
-        flagged=flagged, labeled=len(revisions), checked=checked, not_checked=len(revisions) - checked
+        flagged=flagged,
+        labeled=len(revisions),
+        checked=checked,
+        not_checked=len(revisions) - checked,
+        open_notes=noted,
     )

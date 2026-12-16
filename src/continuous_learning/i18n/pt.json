@@ -3979,6 +3979,8 @@
   "ui.notes.elsewhere": "Notas abertas em outras imagens ({count})",
   "ui.notes.go": "Abrir",
   "ui.notes.go_named": "Abrir {name}",
+  "ui.notes.filter": "Notas abertas",
+  "ui.notes.filter_help": "Só as imagens com uma nota para olhar de novo",
   "ui.check.open": "Conferir rótulos",
   "ui.check.open_count": "Conferir rótulos ({number})",
   "ui.check.open_help": "Percorre as imagens rotuladas cujo rótulo ainda não foi conferido: confirme, troque a classe ou marque cada uma. Não muda o modelo.",

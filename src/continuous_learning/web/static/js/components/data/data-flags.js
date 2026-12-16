@@ -1,5 +1,5 @@
 /**
- * The flags and checks of the Data page: the chips Flagged / Checked / Not checked (with their counts) after the
+ * The flags and checks of the Data page: the chips Flagged / Checked / Not checked / Open notes (with their counts) after the
  * saved filters and, on a type of boxes or of polygons and masks, the chip "Geometry issues (n)" (the images whose
  * objects the geometry checks flag, less the ignored ones; `?issues=1` of an import report presses it), the Flag button of the selection bar (a dialog with an optional one-line note, and Unflag), the
  * flag row of the viewer and the badge on each tile. A change made in one place is written into the images already
@@ -24,6 +24,7 @@ const CHIPS = [
   { id: "flagged", marks: { flagged: true }, text: "ui.flags.filter_flagged", count: "flagged" },
   { id: "checked", marks: { checked: true }, text: "ui.flags.filter_checked", count: "checked" },
   { id: "not_checked", marks: { checked: false }, text: "ui.flags.filter_not_checked", count: "not_checked" },
+  { id: "notes", marks: { notes: true }, text: "ui.notes.filter", count: "open_notes" },
 ];
 
 /**
@@ -90,9 +91,30 @@ function paintChips(s) {
     const count = s.markCounts?.[chip.count];
     const name = t(chip.text);
     button.querySelector(".flag-chip-text").textContent = count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(count) });
-    const pressed = chip.marks.flagged ? s.marks.flagged : s.marks.checked === chip.marks.checked;
-    button.setAttribute("aria-pressed", String(pressed));
+    button.title = t(chip.marks.notes ? "ui.notes.filter_help" : "ui.flags.filter_help");
+    button.setAttribute("aria-pressed", String(chipPressed(s, chip)));
   }
+  paintIssues(s);
+}
+
+/**
+ * Tell whether a chip is pressed: Flagged and Open notes alone, Checked and Not checked by the check chosen.
+ * @param {Object} s - the state of the page.
+ * @param {{marks: Object}} chip - the chip.
+ * @returns {boolean} true when the list is filtered by it.
+ */
+function chipPressed(s, chip) {
+  if (chip.marks.notes) {
+    return Boolean(s.marks.notes);
+  }
+  return chip.marks.flagged ? s.marks.flagged : s.marks.checked === chip.marks.checked;
+}
+
+/**
+ * Write the chip of the geometry issues, with its count, pressed when chosen.
+ * @param {Object} s - the state of the page.
+ */
+function paintIssues(s) {
   if (s.issuesChip) {
     const name = t("ui.checks.chip");
     s.issuesChip.querySelector(".flag-chip-text").textContent = s.issueCount === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(s.issueCount) });
@@ -101,11 +123,15 @@ function paintChips(s) {
 }
 
 /**
- * Press or release a chip: Flagged adds to the other filters; Checked and Not checked take each other's place.
+ * Press or release a chip: Flagged and Open notes add to the other filters; Checked and Not checked take each other's place.
  * @param {Object} s - the state of the page.
  * @param {{marks: Object}} chip - the chip.
  */
 function toggleChip(s, chip) {
+  if (chip.marks.notes) {
+    setMarks(s, { ...s.marks, notes: !s.marks.notes });
+    return;
+  }
   if (chip.marks.flagged) {
     setMarks(s, { ...s.marks, flagged: !s.marks.flagged });
     return;
@@ -116,10 +142,10 @@ function toggleChip(s, chip) {
 /**
  * Filter the list by flag and check.
  * @param {Object} s - the state of the page.
- * @param {{flagged: boolean, checked: boolean|null, issues?: boolean}} marks - the marks chosen.
+ * @param {{flagged: boolean, checked: boolean|null, issues?: boolean, notes?: boolean}} marks - the marks chosen.
  */
 export function setMarks(s, marks) {
-  s.marks = { flagged: Boolean(marks.flagged), checked: marks.checked ?? null, issues: Boolean(marks.issues) };
+  s.marks = { flagged: Boolean(marks.flagged), checked: marks.checked ?? null, issues: Boolean(marks.issues), notes: Boolean(marks.notes) };
   paintChips(s);
   s.grid.setScope(gridScope(s, s.scope));
 }
