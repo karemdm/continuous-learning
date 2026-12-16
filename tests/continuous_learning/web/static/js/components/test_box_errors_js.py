@@ -23,3 +23,8 @@ def test_the_errors_view_asks_for_what_is_filtered_and_moves_with_j_and_k():
 def test_the_errors_view_never_offers_to_promote_or_save_a_threshold():
     view = read_static("js", "components", "box-errors.js")
     assert "labels/promote" not in view and 'method: "POST"' not in view and "method:" not in view
+
+
+def test_the_errors_view_loads_the_8_bit_view_of_each_image():
+    view = read_static("js", "components", "box-errors.js")
+    assert "/view`" in view and "/file`" not in view

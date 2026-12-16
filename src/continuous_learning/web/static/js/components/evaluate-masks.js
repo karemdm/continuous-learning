@@ -220,7 +220,7 @@ function drawViewer({ base, number, view, regions }) {
     canvas.hidden = !toggle.checked;
   });
   const legend = el("ul", { class: "mask-legend", "aria-label": t("ui.evaluate.mask.legend.title") }, ...LEGEND.map(([key, label]) => el("li", { class: `mask-legend-item mask-legend-${key}` }, el("span", { class: "mask-swatch", "aria-hidden": "true" }), el("span", { text: t(label) }))));
-  const stage = el("div", { class: "mask-stage" }, el("img", { src: `/api/images/${view.image_id}/file`, alt: "", decoding: "async" }), canvas);
+  const stage = el("div", { class: "mask-stage" }, el("img", { src: `/api/images/${view.image_id}/view`, alt: "", decoding: "async" }), canvas);
   if (regions) {
     paintOverlay(canvas, `${base}/models/${number}/measure/images/${view.image_id}/overlay`).catch(() => {
       canvas.hidden = true;
