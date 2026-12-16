@@ -1,0 +1,1 @@
+- CI: the package check builds the sdist too, which now leaves out the changelog fragments and the GitHub settings, checks that the wheel holds every tracked file of the app, and starts the server from the wheel to request its pages and every static file of the main page.
