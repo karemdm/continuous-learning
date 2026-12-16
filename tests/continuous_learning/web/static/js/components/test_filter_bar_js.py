@@ -17,8 +17,15 @@ def test_the_kept_to_measure_chip_has_a_count_and_goes_away_at_zero():
     """The chip of Data carries the number and the sentence shows while it is on."""
     bar = read_static("js", "components", "filter-bar.js")
     assert 'referenceCount !== 0 || filter.kind === "reference"' in bar and "setReferenceCount(count)" in bar
-    assert "note.hidden = data.total + data.seen > 0 && !active" in read_static(
-        "js", "components", "reference-bar.js"
+    reference = read_static("js", "components", "reference-bar.js")
+    assert "const quiet = data.total + data.seen > 0 && !active;" in reference
+    assert "note.hidden = quiet && reserve.hidden;" in reference
+
+
+def test_keep_some_to_measure_never_stands_alone_without_a_sentence():
+    reference = read_static("js", "components", "reference-bar.js")
+    assert (
+        't("ui.reference.kept_short", { count: data.total, images: formatNumber(data.total) })' in reference
     )
 
 

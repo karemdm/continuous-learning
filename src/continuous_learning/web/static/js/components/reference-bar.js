@@ -84,10 +84,16 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve,
     reserve.textContent = t("ui.reference.reserve.button");
     reserve.hidden = labeled === 0;
     toggle.hidden = data.total + data.seen === 0;
-    note.hidden = data.total + data.seen > 0 && !active;  // the sentence about them is the answer to the chip
+    const quiet = data.total + data.seen > 0 && !active;  // the long sentence about them is the answer to the chip
+    note.hidden = quiet && reserve.hidden;
     if (data.total + data.seen === 0) {
       note.textContent = t("ui.reference.none");
       note.title = note.textContent;
+      return;
+    }
+    if (quiet) {  // a short sentence, so "Keep some to measure..." never stands alone
+      note.textContent = t("ui.reference.kept_short", { count: data.total, images: formatNumber(data.total) });
+      note.removeAttribute("title");
       return;
     }
     const parts = [t("ui.reference.total", { count: data.total, images: formatNumber(data.total) })];

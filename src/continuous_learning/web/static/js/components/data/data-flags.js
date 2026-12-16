@@ -20,7 +20,7 @@ import { paintTileTags } from "../image-tags.js";
 import { gridScope } from "./data-state.js";
 
 /** The chips of the filter: what each asks for, and the key of its name and of its count in `readMarks`. */
-const CHIPS = [
+export const CHIPS = [
   { id: "flagged", marks: { flagged: true }, text: "ui.flags.filter_flagged", count: "flagged" },
   { id: "checked", marks: { checked: true }, text: "ui.flags.filter_checked", count: "checked" },
   { id: "not_checked", marks: { checked: false }, text: "ui.flags.filter_not_checked", count: "not_checked" },
@@ -120,7 +120,7 @@ function paintChips(s) {
  * @param {{marks: Object}} chip - the chip.
  * @returns {boolean} true when the list is filtered by it.
  */
-function chipPressed(s, chip) {
+export function chipPressed(s, chip) {
   if (chip.marks.notes) {
     return Boolean(s.marks.notes);
   }
@@ -144,7 +144,7 @@ function paintIssues(s) {
  * @param {Object} s - the state of the page.
  * @param {{marks: Object}} chip - the chip.
  */
-function toggleChip(s, chip) {
+export function toggleChip(s, chip) {
   if (chip.marks.notes) {
     setMarks(s, { ...s.marks, notes: !s.marks.notes });
     return;
