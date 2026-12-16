@@ -126,10 +126,14 @@ jobs:
           cache-dependency-path: |
             pyproject.toml
             constraints.txt
-      - name: Build the wheel
+      - name: Build the wheel and the sdist
         run: |
-          python -m pip install --upgrade pip
-          python -m pip wheel . --no-deps -w dist
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: The wheel holds every tracked file of the package, the sdist no repository-only folder
+        run: |
+          python tools/dev/check_package.py wheel dist/*.whl
+          if tar tzf dist/*.tar.gz | grep -E '^[^/]+/(changes|\.github)/'; then exit 1; fi
       - name: Install the wheel in a new environment and run the command line
         run: |
           python -m venv "$RUNNER_TEMP/clean"
@@ -137,6 +141,12 @@ jobs:
           cd "$RUNNER_TEMP"
           clean/bin/continuous-learning --version
           clean/bin/cl --version
+      - name: Start the server from the wheel and request its pages and static files
+        env:
+          CONTINUOUS_LEARNING_HOME: ${{ runner.temp }}/home
+        run: |
+          (cd "$RUNNER_TEMP" && exec clean/bin/continuous-learning serve --port 8765) &
+          python tools/dev/check_package.py serve http://127.0.0.1:8765
 
   latest:
     # Weekly (or on demand): the newest release of every dependency, without constraints.txt, so a release that
