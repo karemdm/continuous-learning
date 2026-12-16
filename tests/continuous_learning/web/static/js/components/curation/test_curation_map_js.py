@@ -29,3 +29,11 @@ def test_the_hover_tip_asks_for_a_thumbnail_only_where_the_pointer_rests():
     assert "const TIP_REST_MS = 120;" in code and "m.tipTimer = window.setTimeout(() => {" in code
     assert "m.tipName.textContent = m.data.ids[index];" in code  # the name shows at once
     assert code.count("/thumb`") == 1
+
+
+def test_the_map_writes_its_toolbar_again_when_the_language_changes():
+    code = read_static("js", "components", "curation", "curation-map.js")
+    assert "if (m.language === currentLanguage()) {" in code
+    assert code.count("buildToolbar(m, {") == 1 and code.count("buildZoomControls(m)") == 1
+    repaint = code[code.index("function repaint(m) {") :]
+    assert repaint.index("paintTexts(m);") < repaint.index("syncToolbar(m);")
