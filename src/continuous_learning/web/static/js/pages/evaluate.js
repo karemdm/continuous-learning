@@ -11,7 +11,9 @@
  */
 
 import { createBoxErrors } from "../components/box-errors.js";
+import { foundOf, missesMost } from "../components/evaluate-anomaly.js";
 import { createEvaluateOptions, readLeaveOut } from "../components/evaluate-options.js";
+import { createThreshold, showThreshold } from "../components/evaluate-threshold.js";
 import { measureAgain } from "../components/measure-again.js";
 import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { createGroups, showGroups } from "../components/evaluate-groups.js";
@@ -110,10 +112,12 @@ function drawNext(project, card, current, cards) {
   const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
   // a measure with images but nothing to score would not get better with more images kept to measure
   const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
-  const step = evaluateNext({ status, shown: card.number, current, measured });
+  const missed = status === "measured" && missesMost(card.measure);
+  const step = evaluateNext({ status, shown: card.number, current, measured, missed });
   // the sentence, the address and the button of each step
   const target = {
     reserve: ["ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
+    missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
     label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
     compare: ["ui.evaluate.next.compare", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
@@ -121,7 +125,7 @@ function drawNext(project, card, current, cards) {
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }
@@ -170,6 +174,7 @@ function mountEvaluate(root, project, data, signal) {
     paintMeasure();
   }, shapes) : null;
   const likely = objects ? null : createLikely(project, data.base);  // the Likely level of classification and anomaly
+  const threshold = project.type === ANOMALY ? createThreshold(data.base) : null;  // the threshold chosen by a goal
   drawFlaggedReference(flagLine, project);
 
   /**
@@ -225,6 +230,9 @@ function mountEvaluate(root, project, data, signal) {
     }
     subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
     showLikely(likely, card);
+    if (threshold) {
+      showThreshold(threshold, card);
+    }
     measure.replaceChildren(drawMeasure(card, project.classes, view, paintMeasure));
   }
 
@@ -233,7 +241,7 @@ function mountEvaluate(root, project, data, signal) {
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
   const points = shapes ? [] : curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, errorsHost, groups.element, ...(likely ? [likely.element] : []), ...(shapes ? [] : [curveSection]), nextHost);
+  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groups.element, ...(likely ? [likely.element] : []), ...(shapes ? [] : [curveSection]), nextHost);
   paintMeasure();
 }
 

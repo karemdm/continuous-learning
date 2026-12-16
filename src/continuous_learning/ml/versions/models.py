@@ -53,6 +53,8 @@ RETIRED_FILE = "retired.json"
 LIKELY_FILE = (
     "likely_level.json"  # the Likely level a person chose for the next round (``measure/likely_choice.py``)
 )
+# the anomaly threshold goal a person chose for the next version (``anomaly/threshold_choice.py``)
+THRESHOLD_FILE = "threshold.json"
 RESERVED_FILE = (
     "reserved.json"  # in the folder of a version whose card is not written yet: the job holding it
 )
@@ -424,8 +426,9 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
         number: the model number.
 
     Returns:
-        The card, with the newest measure and, when a person chose one, ``likely_choice`` (the Likely level
-        kept for the next round).
+        The card, with the newest measure and, when a person chose them, ``likely_choice`` (the Likely level
+        kept for the next round) and ``threshold_choice`` (the anomaly threshold goal kept for the next
+        version).
 
     Raises:
         DamagedFile: if the file is missing, cannot be read or has no ``number``.
@@ -447,6 +450,9 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
     chosen = path.with_name(LIKELY_FILE)
     if chosen.is_file():
         card = {**card, "likely_choice": read_json(chosen, FORMAT_VERSION)["choice"]}
+    threshold = path.with_name(THRESHOLD_FILE)
+    if threshold.is_file():
+        card = {**card, "threshold_choice": read_json(threshold, FORMAT_VERSION)["choice"]}
     return with_primary({**card, **not_comparable(project_dir, recorded, basis)})
 
 

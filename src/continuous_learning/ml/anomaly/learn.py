@@ -81,6 +81,7 @@ from continuous_learning.ml.anomaly.scores import (
     read_scores,
     read_vectors,
 )
+from continuous_learning.ml.anomaly.threshold_choice import saved_goal, sides_of, threshold_used
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
@@ -427,27 +428,34 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
 
     The Likely abnormal level is the one of the target share right chosen last in Evaluate, on the images kept
     to measure of this version, or its own without a level that reaches it (``ml/measure/likely_target.py``).
+    The threshold is the one that meets the goal chosen last in Evaluate on the images kept to measure of this
+    version, or its own below the floor of the measure (``threshold_choice.py``).
 
     Args:
-        run: the state; it gets the images to predict, the levels, the Likely level used, the threshold
-            and the measure.
+        run: the state; it gets the images to predict, the levels, the Likely level and the threshold used,
+            the threshold and the measure.
     """
     announce(run.context, MEASURE)
     scores, entries = run.scores, run.entries
     run.to_predict = [
         image_id for image_id in run.todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
     ]
+    kept, left_out = kept_apart(entries, run.support, run.near)  # nearly the same as an example: not measured
+    run.measured_ids = kept_ids(kept, run.todo, scores)
+    measured = ({image_id: scores[image_id] for image_id in run.measured_ids}, measured_entries(kept))
+    chosen, run.threshold_level = threshold_used(
+        saved_goal(run.project_dir),
+        sides_of(measured[0], measured[1], run.normal),
+    )
     run.levels = calibrate_levels(
         list(run.leave_one_out.values()),
         [scores[image_id] for image_id in run.defects if image_id in scores],
         [scores[image_id] for image_id in run.to_predict],
+        chosen,
     )
     run.threshold = run.levels.threshold.value
-    kept, left_out = kept_apart(entries, run.support, run.near)  # nearly the same as an example: not measured
-    run.measured_ids = kept_ids(kept, run.todo, scores)
     folders = {i: run.records[i].group for i in run.measured_ids if i in run.records}
     parts = part_groups(run.measured_ids, folders, run.near, run.left_out == BY_PART)
-    measured = ({image_id: scores[image_id] for image_id in run.measured_ids}, measured_entries(kept))
     run.levels, run.likely_level = anomaly_level(
         run.project_dir, run.annotation_type, run.levels, measured, parts, run.normal
     )

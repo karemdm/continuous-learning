@@ -340,7 +340,7 @@ versions, which must be the same (`models_not_comparable`, reason `different_out
 | Detection | mAP50 | mAP50-95, recall at the chosen score threshold, per class | false positives and misses, side by side with the reference boxes |
 | Instance segmentation | mask mAP50 | per class | worst images by mask IoU |
 | Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |
-| Anomaly | image AUROC | AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold, share of right answers among Likely normal and Likely abnormal ([anomaly.md](anomaly.md)) | score distribution of normal vs defective, the threshold on it |
+| Anomaly | defects found and Normal images flagged at the threshold, each with its 95% Wilson interval (Evaluate leads with them; the image AUROC, "how well it ranks", is in the details) | image AUROC, AUPRO at FPR 30% and pixel AUROC (only with reference masks), F1 at the chosen threshold, share of right answers among Likely normal and Likely abnormal ([anomaly.md](anomaly.md)) | score distribution of normal vs defective, the threshold on it |
 
 Floors (see [RESEARCH.md](../RESEARCH.md)) apply to the reference. A large reference of detection or segmentation is
 always capped to a frozen, stratified evaluation subset of at most 300 images, and Measure again predicts only the

@@ -1533,6 +1533,11 @@ Three levels plus one state, each with icon, word and position:
   under "Advanced".
 - Thresholds are fixed and documented and are active from 5 examples per class; below that only Likely and
   Uncertain exist.
+- **Anomaly threshold, chosen by a goal** (Evaluate): the measure leads with "finds 1 of 12 defect images, flags 0
+  of 20 Normal images" at the threshold in use, with intervals; the image AUROC is a detail ("how well it ranks").
+  The Threshold card takes "Catch at least 90% of the defect images" or "Flag at most 10% of the Normal images",
+  previews what that threshold finds and flags on the images kept to measure, and "Use this threshold" keeps the goal
+  for the next version, never making a version current. A version that misses most defects says so as its next step.
 - **Likely level, chosen on purpose** (classification and anomaly, in Evaluate): the level a version calibrated can be
   replaced by one a person picks on the coverage curve of the images kept to measure, saying what it costs ("139 of
   150 images (92%) answered as Likely, 98% right (96 to 100%)"). The shares are rounded down and always follow their
