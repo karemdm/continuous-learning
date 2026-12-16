@@ -1,7 +1,7 @@
 /**
  * Entry point of the interface: starts the theme, the texts, the shell (sidebar, top bar, shortcuts) and the router.
  *
- * The address picks the page. Application pages: `#/projects` and `#/settings`. A project has its own pages under
+ * The address picks the page. Application pages: `#/projects`, `#/settings` and `#/settings/trash`. A project has its own pages under
  * `#/p/<id>/<section>` (overview, data, label[/<task>/<job>], models, evaluate, settings); the old addresses
  * (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`) are rewritten to these using the project opened last
  * (see `shell/routes.js`). The section sets `data-area` on `<body>`, which only tints the navigation icon and marker.
@@ -9,6 +9,7 @@
  */
 
 import { showStorage } from "./components/storage-card.js";
+import { showTrash } from "./components/trash-page.js";
 import { showTemplates } from "./components/template-list.js";
 import { showData } from "./pages/data.js";
 import { showEvaluate } from "./pages/evaluate.js";
@@ -113,7 +114,7 @@ function bindSettings(page) {
 function updateTitle() {
   let name = t("area.projects");
   if (route.kind === "settings") {
-    name = t("ui.nav.app_settings");
+    name = route.tab === "trash" ? t("ui.trash.title") : t("ui.nav.app_settings");
   } else if (route.kind === "project") {
     const known = currentProject()?.id === route.projectId ? currentProject().name : "";
     name = known === "" ? t(`area.${route.section}`) : `${t(`area.${route.section}`)} · ${known}`;
@@ -180,7 +181,8 @@ async function renderRoute(moveFocus) {
   drawChrome();
   drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
-  const id = { projects: "view-projects", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
+  const settingsView = route.tab === "trash" ? "view-trash" : "view-settings";
+  const id = { projects: "view-projects", settings: settingsView, "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
@@ -210,6 +212,8 @@ async function renderRoute(moveFocus) {
     leavePage = showEvaluate(page, () => renderRoute(false));
   } else if (id === "view-settings") {
     bindSettings(page);
+  } else if (id === "view-trash") {
+    showTrash(page);
   }
   syncControls();
   if (moveFocus) {
@@ -295,7 +299,8 @@ async function boot() {
     syncControls();
     drawChrome();
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
-    if (["projects", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
+    const trash = route.kind === "settings" && route.tab === "trash";
+    if (trash || ["projects", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
     }
   });

@@ -9,7 +9,8 @@ while a job is queued or running. Labels, images, versions and projects are neve
 which caches hold something and where each folder is (no size) and ``POST
 /api/storage/{kind}/clear`` clears one kind of an allowlist (``ml/core/caches.py``): the weights no version
 uses, the package cache of the installs, the caches of the hubs and of torch, the embeddings, the
-thumbnails and the run folders the jobs left. ``GET/PUT /api/storage/settings`` read and change the setting
+thumbnails, the run folders the jobs left and the trash of deleted projects (with the store files no
+project lists). ``GET/PUT /api/storage/settings`` read and change the setting
 that clears the weights no version needs after each learning (``core/app_settings.py``,
 ``ml/core/auto_clear.py``).
 """
@@ -158,7 +159,7 @@ def storage_report(
 
 @storage_router.post("/{kind}/clear")
 def clear_cache(
-    kind: Literal["weights", "pip", "hub", "embeddings", "thumbs", "runs"],
+    kind: Literal["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"],
     request: Request,
     scheduler: SchedulerDep,
     images: ImagesDep,

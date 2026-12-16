@@ -109,6 +109,20 @@ class CacheBusy(AppError):
         super().__init__("cache_busy", {"reason": reason})
 
 
+class TrashCopyNotFound(AppError):
+    """The trash holds no deleted project under that name (it was restored or deleted for good)."""
+
+    def __init__(self, copy_id: str) -> None:
+        super().__init__("trash_copy_not_found", {"copy": copy_id})
+
+
+class ProjectInList(AppError):
+    """A copy in the trash cannot go back: a project with its id is in the list again."""
+
+    def __init__(self, project: str) -> None:
+        super().__init__("project_in_list", {"project": project})
+
+
 class CacheNotClearable(AppError):
     """A cache folder is a link or lies outside the home of the application, so nothing is deleted."""
 

@@ -3,7 +3,8 @@
  * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
  * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
  * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks first and is refused by the server while a job runs. Each block names its
- * folder, and the trash of deleted projects is listed last. Nothing here shows a size.
+ * folder; the trash of deleted projects comes last, with Empty the trash and a link to the Trash page
+ * (`trash-page.js`). Nothing here shows a size.
  * @module components/storage-card
  */
 
@@ -52,15 +53,16 @@ function pathLine(paths) {
  * @param {string} options.label - the confirm button.
  * @param {string} options.path - the clear route.
  * @param {Object} [options.body] - the JSON body of the request.
+ * @param {string} [options.note] - the line under what goes (by default: the app makes it again).
  * @param {Function} options.done - called after a successful clear (to read the lists again).
  */
-function confirmClear({ title, what, label, path, body, done }) {
+function confirmClear({ title, what, label, path, body, note, done }) {
   const error = el("p", { class: "field-error", role: "alert" });
   const content = el(
     "div",
     {},
     el("p", { text: what }),
-    el("p", { class: "muted", text: t("ui.storage.confirm.rebuilt") }),
+    el("p", { class: "muted", text: note ?? t("ui.storage.confirm.rebuilt") }),
     error,
   );
   /** @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal. */
@@ -246,17 +248,38 @@ function folderBlock(kind, hasContent, busy, reload, paths) {
 }
 
 /**
- * Draw the block of the trash, where a deleted project stays until it is removed by hand.
+ * Draw the block of the trash: the deleted projects stay there until they are restored or deleted for good.
+ * @param {boolean} hasContent - whether the trash holds anything.
+ * @param {boolean} busy - whether a job runs.
+ * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the trash folder.
  * @returns {HTMLElement} the block.
  */
-function trashBlock(paths) {
+function trashBlock(hasContent, busy, reload, paths) {
+  const button = el("button", {
+    type: "button",
+    class: "btn btn-secondary",
+    "data-storage": "clear-trash",
+    text: t("ui.trash.empty"),
+    disabled: busy || !hasContent,
+    onclick: () =>
+      confirmClear({
+        title: t("ui.trash.confirm.all_title"),
+        what: t("ui.storage.trash.what"),
+        label: t("ui.trash.empty"),
+        path: "/api/storage/trash/clear",
+        note: t("ui.trash.confirm.final"),
+        done: reload,
+      }),
+  });
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "trash" },
-    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.trash.title") })),
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.trash.title") }), button),
     el("p", { class: "muted", text: t("ui.storage.trash.help") }),
     pathLine(paths),
+    hasContent ? null : el("p", { class: "storage-empty", text: t("ui.trash.none") }),
+    el("p", {}, el("a", { href: "#/settings/trash", "data-storage": "open-trash", text: t("ui.storage.trash.open") })),
   );
 }
 
@@ -301,7 +324,7 @@ export async function showStorage(card) {
       embeddingsBlock(report.embeddings, busy, load, storage.paths.embeddings),
       folderBlock("thumbs", storage.caches.thumbs, busy, load, storage.paths.thumbs),
       folderBlock("runs", storage.caches.runs, busy, load, storage.paths.runs),
-      trashBlock(storage.paths.trash),
+      trashBlock(storage.caches.trash, busy, load, storage.paths.trash),
     );
   }
   /** Draw again in the new language; stop listening once the card left the page. */

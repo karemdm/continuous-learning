@@ -535,3 +535,24 @@ def test_free_unlisted_deletes_the_files_of_a_deleted_project_when_no_other_list
     store.free_unlisted(records)
     assert not store.original_path(own.id, own.extension).exists() and not store.thumb_path(own.id).exists()
     assert store.original_path(shared.id, shared.extension).is_file()
+
+
+def test_free_orphans_deletes_only_the_files_no_project_lists(store, projects, pid, src, make_image):
+    other = projects.create("Other").id
+    make_image(src / "a.png", seed=1)
+    make_image(src / "b.png", seed=2)
+    import_files(store, pid, src)
+    import_files(store, other, src / "b.png")
+    records = {item.name: item for item in store.load(pid).values()}
+    stray = store.store / "zz" / "notes.txt"
+    stray.parent.mkdir(parents=True)
+    stray.write_text("kept")
+    log = []
+    store.add_free_listener(log.append)
+    trashed = projects.delete(pid)
+    assert store.free_orphans() == []  # a project in the trash still lists its images
+    shutil.rmtree(trashed)
+    own, shared = records["a.png"], records["b.png"]
+    assert store.free_orphans() == [own.id] and log == [[own.id]]
+    assert not store.original_path(own.id, own.extension).exists() and not store.thumb_path(own.id).exists()
+    assert store.original_path(shared.id, shared.extension).is_file() and stray.read_text() == "kept"

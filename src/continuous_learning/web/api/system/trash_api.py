@@ -1,0 +1,76 @@
+"""Routes of the trash of deleted projects (``ml/core/project_trash.py``).
+
+``GET /api/trash`` lists the deleted projects with their name and the date they were deleted (no size);
+``POST /api/trash/{copy_id}/restore`` puts one back in the list; ``DELETE /api/trash/{copy_id}`` deletes one
+for good, with the store files no project lists any more. Emptying the whole trash is the ``trash`` kind of
+``POST /api/storage/{kind}/clear``.
+"""
+
+from pathlib import Path
+
+from fastapi import APIRouter, Request, Response, status
+
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.core import project_trash
+from continuous_learning.web.api.deps import ImagesDep, SchedulerDep
+
+router = APIRouter(prefix="/api/trash")
+
+
+def workspace_root(request: Request) -> Path:
+    """Give the folder of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The workspace folder.
+    """
+    root: Path = request.app.state.workspace.root
+    return root
+
+
+@router.get("")
+def list_trash(request: Request) -> JsonObject:
+    """List the deleted projects, the last deleted first.
+
+    Args:
+        request: the request.
+
+    Returns:
+        ``{"projects": [{"id", "project_id", "name", "deleted_at"}]}``.
+    """
+    return {"projects": [item.to_json() for item in project_trash.list_trash(workspace_root(request))]}
+
+
+@router.post("/{copy_id}/restore")
+def restore(copy_id: str, request: Request, images: ImagesDep) -> JsonObject:
+    """Put a deleted project back in the list, under its own id.
+
+    Args:
+        copy_id: the copy in the trash.
+        request: the request.
+        images: the image store.
+
+    Returns:
+        ``{"id", "name"}`` of the project; 404 ``trash_copy_not_found``, 409 ``project_in_list`` or
+        ``name_taken``.
+    """
+    return project_trash.restore(workspace_root(request), images, copy_id)
+
+
+@router.delete("/{copy_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_copy(copy_id: str, request: Request, scheduler: SchedulerDep, images: ImagesDep) -> Response:
+    """Delete a copy for good, with the store files no project lists any more.
+
+    Args:
+        copy_id: the copy in the trash.
+        request: the request.
+        scheduler: the job queue.
+        images: the image store.
+
+    Returns:
+        An empty 204 response; 404 ``trash_copy_not_found``, 409 ``cache_busy``.
+    """
+    project_trash.delete_copy(scheduler, workspace_root(request), images, copy_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

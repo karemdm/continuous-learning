@@ -1,0 +1,54 @@
+import pytest
+
+from continuous_learning.cli import build_parser
+from continuous_learning.cli_api.trash_cmd import (
+    list_text,
+    list_trash,
+    purge_copy,
+    purge_text,
+    restore_copy,
+    restore_text,
+)
+
+
+class FakeTransport:
+    def __init__(self, answer=None):
+        self.answer = answer
+        self.calls = []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path))
+        return self.answer
+
+
+COPY = "p0002-20261215T100000000000"
+
+
+def test_each_action_asks_its_route():
+    transport = FakeTransport({"projects": []})
+    list_trash(transport, build_parser().parse_args(["trash", "list"]))
+    restore_copy(transport, build_parser().parse_args(["trash", "restore", COPY]))
+    purge_copy(transport, build_parser().parse_args(["trash", "purge", COPY]))
+    purge_copy(transport, build_parser().parse_args(["trash", "purge", "--all"]))
+    assert transport.calls == [
+        ("GET", "/api/trash"),
+        ("POST", f"/api/trash/{COPY}/restore"),
+        ("DELETE", f"/api/trash/{COPY}"),
+        ("POST", "/api/storage/trash/clear"),
+    ]
+
+
+def test_purge_needs_one_copy_or_all(capsys):
+    for argv in (["trash", "purge"], ["trash", "purge", COPY, "--all"]):
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(argv)
+
+
+def test_the_texts():
+    item = {"id": COPY, "project_id": "p0002", "name": "Flowers", "deleted_at": "2026-12-15T10:00:00Z"}
+    lines = list_text({"projects": [item]}).splitlines()
+    assert lines[0].split() == ["ID", "Project", "Name", "Deleted"]
+    assert lines[1].split() == [COPY, "p0002", "Flowers", "2026-12-15T10:00:00Z"]
+    assert list_text({"projects": []}) == "The trash is empty."
+    assert restore_text({"id": "p0002", "name": "Flowers"}) == "Restored p0002  Flowers"
+    assert purge_text(None) == "Deleted for good." and purge_text({"kind": "trash"}) == "Trash emptied."

@@ -100,7 +100,7 @@ from continuous_learning.web.api.projects import (
     templates_api,
     types_api,
 )
-from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api
+from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api, trash_api
 from continuous_learning.web.guard import LocalOnly
 
 LOGGER = logging.getLogger(__name__)
@@ -330,6 +330,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(examples_api.router)
     app.include_router(cleanup_api.router)
     app.include_router(cleanup_api.storage_router)
+    app.include_router(trash_api.router)
     app.include_router(pages.router)
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     return app
