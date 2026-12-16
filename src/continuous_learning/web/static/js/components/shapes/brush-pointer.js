@@ -5,10 +5,11 @@
 
 import { PEN_MS } from "./brush-config.js";
 import { placeRing } from "./brush-ring.js";
-import { begin, brushPoint, cancel, extend, fillAt, finish } from "./brush-stroke.js";
+import { begin, brushPoint, cancel, extend, fillAt, finish, lineTo } from "./brush-stroke.js";
 
 /**
- * Press: a pen is noted, a finger or button starts a stroke (Shift: a line from the last stamp; Alt: fill a hole).
+ * Press: a pen is noted, a finger or button starts a stroke (Shift: added to the selected mask, and a click draws a
+ * line from the last stamp; Alt: fill a hole).
  * @param {Object} s - the state of the brush.
  * @param {PointerEvent} event - the press.
  */
@@ -49,12 +50,10 @@ function onPointerDown(s, event) {
     finish(s);
   }
   const mode = erase || s.tool === "eraser" ? "eraser" : "brush";
-  const from = event.shiftKey && s.lastStamp !== null && event.pointerType !== "touch" ? s.lastStamp : null;
-  if (!begin(s, mode, from ?? point, { id: event.pointerId, touch: event.pointerType === "touch", keyboard: false })) {
+  const lineFrom = event.shiftKey && s.lastStamp !== null && event.pointerType !== "touch" ? s.lastStamp : null;
+  const how = { id: event.pointerId, touch: event.pointerType === "touch", keyboard: false, join: event.shiftKey, lineFrom };
+  if (!begin(s, mode, point, how)) {
     return;
-  }
-  if (from !== null) {
-    extend(s, point, true);
   }
   s.surface.setPointerCapture(event.pointerId);
   placeRing(s, finger);
@@ -99,6 +98,8 @@ function onPointerEnd(s, event) {
   } else {
     if (s.stroke.moved) {
       extend(s, brushPoint(s, event).point, true);  // the smoothed stroke catches up with where the pointer let go
+    } else if (s.stroke.how.lineFrom) {
+      lineTo(s, s.stroke.how.lineFrom);  // Shift+click: a straight line from the last stamp; Shift+drag adds a piece
     }
     finish(s);
   }

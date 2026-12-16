@@ -142,6 +142,7 @@ export function buildEditor(s) {
     hasRegion: () => s.review.list().some((item) => item.kind === "region"),
     useRegion: () => useRegionSuggestion(s),
     onNextReady: (on) => paintNextReady(s, on),
+    onMaskRead: () => s.shapes.refresh(),
   }) : createBoxEditor({
     host: s.canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(s, boxes, kind),

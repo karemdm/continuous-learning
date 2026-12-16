@@ -30,6 +30,7 @@ export function createState(options) {
     hasRegion: options.hasRegion ?? (() => false),
     useRegion: options.useRegion ?? noop,
     onNextReady: options.onNextReady ?? noop,
+    onMaskRead: options.onMaskRead ?? noop,
     uid: editors,
     shapes: [],
     hiddenIds: new Set(),

@@ -79,7 +79,7 @@ export function shapesApi(s) {
       s.brush.cancel();
       for (const shape of s.shapes) {
         if (shape.kind === "mask" && !shape.bits) {
-          s.layer.load(shape, s.maskUrl(shape.id), () => drawMasks(s));  // the stored pixels, read once
+          s.layer.load(shape, s.maskUrl(shape.id), () => { drawMasks(s); s.onMaskRead(); });  // the stored pixels, read once
         }
       }
       render(s);
