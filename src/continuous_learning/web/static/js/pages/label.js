@@ -37,6 +37,7 @@ export function showLabel(root, restart, scope = null) {
     { signal },
   );
   root.querySelector("#label-keys").addEventListener("click", showShortcuts);
+  root.querySelector("#label-head-more").addEventListener("click", (event) => toggleHead(root, event.currentTarget));
   const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
   document.addEventListener("cl:language", splitter.refresh, { signal });
 
@@ -67,4 +68,18 @@ export function showLabel(root, restart, scope = null) {
     stopLoading();
     controller.abort();
   };
+}
+
+/**
+ * Show or hide the folded rows of the header on a phone (learning, the goal, the order and Check labels). The
+ * header and the work area carry the state, so the stylesheet shows the rows; wider screens always show them.
+ * @param {HTMLElement} root - the page.
+ * @param {HTMLButtonElement} button - the ⋯ button of the header.
+ */
+function toggleHead(root, button) {
+  const open = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(open));
+  for (const part of root.querySelectorAll(".label-head, #label-app")) {
+    part.dataset.head = open ? "open" : "closed";
+  }
 }

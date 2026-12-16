@@ -2103,6 +2103,7 @@
   "ui.label.tool.classify": "Classify: one class for the whole image (keys 1 to 9)",
   "ui.label.tool.classify_short": "Classify",
   "ui.label.queue.show": "Show the list of images",
+  "ui.label.head_more": "More: learn, learn on its own, check labels and order",
   "ui.label.queue.hide": "Hide the list of images",
   "ui.label.queue.caption": "Images",
   "ui.label.tune.open": "Adjust brightness, contrast and gamma (only on screen)",

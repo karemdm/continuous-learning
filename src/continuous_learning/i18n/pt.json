@@ -2103,6 +2103,7 @@
   "ui.label.tool.classify": "Classificar: uma classe para a imagem toda (teclas 1 a 9)",
   "ui.label.tool.classify_short": "Classificar",
   "ui.label.queue.show": "Mostrar a lista de imagens",
+  "ui.label.head_more": "Mais: aprender, aprender sozinho, conferir rótulos e ordem",
   "ui.label.queue.hide": "Esconder a lista de imagens",
   "ui.label.queue.caption": "Imagens",
   "ui.label.tune.open": "Ajustar brilho, contraste e gama (só na tela)",

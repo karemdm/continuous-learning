@@ -48,6 +48,8 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-stage { grid-column: 1; grid-row: 1; }
 }
 
+.label-head-more { display: none; }  /* the ⋯ of the header exists on a phone only */
+
 /* under 768: one column; the image (about half of the screen) stays on top while the classes scroll under it */
 @media (max-width: 767px) {
   .label-layout, .label-layout[data-queue="open"] { display: flex; flex-direction: column; }
@@ -97,4 +99,28 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .tab { min-block-size: 2.25rem; }
   body[data-workspace] .topbar { padding-block: var(--space-1); }
   #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
+  /* the header is one row, the title, the task and ⋯, over a line of progress. The goal, Learn, Learn again on its
+     own, the order, Check labels and the hint to learn first wait behind ⋯, as the overflow menu of a mobile app */
+  .label-head > .area-title { order: -3; }
+  .label-head > .label-scope-host { order: -2; flex: 1 1 0; }
+  .label-head-more { display: inline-flex; order: -1; flex: none; margin-inline-start: auto; inline-size: var(--hit-min); min-block-size: var(--hit-min); }
+  .label-head:has(~ .label-app[hidden]) > .label-head-more { display: none; }  /* nothing to show while the page loads */
+  .label-head-more[aria-expanded="true"] { background: var(--surface-2); }
+  .label-head > .label-progress { flex: 1 1 100%; }
+  .label-head:not([data-head="open"]) > :is(#label-goal, #label-learn, #label-auto) { display: none; }
+  .label-app:not([data-head="open"]) :is(.review-order, .label-check-open, .review-learn-first) { display: none; }
+  /* classes of the whole image: the class buttons are a strip fixed above the bottom bar, so one image and its
+     classes fit the screen; the bar of the image keeps one row (a pinch zooms, Fit goes back) */
+  .label-app[data-kind="classes"] { --picture-min: 40dvh; padding-block-end: 8rem; }
+  .label-app[data-kind="classes"] .label-stage { grid-template-rows: auto auto auto 40dvh auto auto auto; }
+  .label-app[data-kind="classes"] .label-picker-host {
+    position: fixed; inset-inline: 0; inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+    max-block-size: 30dvh; overflow-y: auto; padding: var(--space-2) var(--space-3);
+    background: var(--surface); border-block-start: 1px solid var(--border); box-shadow: var(--elev-2);
+  }
+  .label-app[data-kind="classes"] .label-classes .picker-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .label-app[data-kind="classes"] .label-classes .picker-option { flex: 0 1 auto; min-block-size: var(--hit-min); padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: 999px; }
+  .label-app[data-kind="classes"] .picker:not(:has(.picker-option:nth-child(7), .picker-input:not(:placeholder-shown))) .picker-search { display: none; }  /* a few classes need no search */
+  .label-app[data-kind="classes"] .label-toolbar :is(#label-first, #label-last, #label-zoom-in, #label-zoom-out, .toolbar-break) { display: none; }
+  .label-app[data-kind="classes"] .label-toolbar > .label-goto-cluster { flex: 0 1 auto; }
 }

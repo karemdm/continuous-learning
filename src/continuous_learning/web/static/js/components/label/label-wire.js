@@ -163,6 +163,7 @@ export function wireEvents(s) {
  */
 export function showScreen(s) {
   q(s, "#label-app").hidden = false;
+  q(s, "#label-app").dataset.kind = "classes";  // on a phone the stylesheet docks the classes above the bottom bar
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
   s.signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
   anchorToasts(q(s, ".label-toolbar"), s.signal);  // the messages (and their Undo) sit above the toolbar, left, off the class panel
