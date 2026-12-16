@@ -271,12 +271,13 @@ export function licenceChips(family) {
  * Apache-2.0 code and weights under the DINOv3 licence), as the manifest says them.
  * @param {Object} family - a family of the catalogue (`licence.code`, `licence.weights`).
  * @returns {{code: string, weights: string|null}} the code licence ("" when unknown) and the weights licence, or null
- *   when it is the same as the code licence or not given.
+ *   when it is the same as the code licence, not given or "none" (a family that downloads no weights).
  */
 export function licenceParts(family) {
   const code = family.licence?.code ?? "";
   const weights = family.licence?.weights ?? null;
-  return { code: licenceName(code), weights: weights && weights !== code ? licenceName(weights) : null };
+  const own = weights && weights !== code && weights !== "none";
+  return { code: licenceName(code), weights: own ? licenceName(weights) : null };
 }
 
 /**

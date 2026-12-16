@@ -1,0 +1,1 @@
+- Models > Train no longer shows a raw "weights: none" on a family that downloads no weights, such as boxes from maps.
