@@ -1,10 +1,12 @@
 """The log of the application: one rotating file in the workspace and the console, with time, level and job.
 
 ``setup_logging`` is called once by ``serve``. Every record goes to ``<workspace>/logs/app.log`` (rotated at
-``MAX_BYTES``, ``BACKUPS`` older files kept) and to the console, as one line with the time, the level, the
-logger, the job being run (``-`` outside a job) and the message; a traceback follows its line. The server's
-own lines (start, access, unexpected failures) go the same way, because ``serve`` leaves the logging of
-uvicorn to this set-up. The level comes from ``--log-level`` or ``CONTINUOUS_LEARNING_LOG_LEVEL``.
+``MAX_BYTES``, ``BACKUPS`` older files kept) as one line with the time, the level, the logger, the job being
+run (``-`` outside a job) and the message; a traceback follows its line. The server's own lines (start,
+access, unexpected failures) go the same way, because ``serve`` leaves the logging of uvicorn to this set-up.
+The console is quieter: it shows the lines of the server's start and stop, the warnings and the errors, and
+the rest only at the level ``debug``. The level comes from ``--log-level`` or
+``CONTINUOUS_LEARNING_LOG_LEVEL``.
 """
 
 import logging
@@ -20,6 +22,7 @@ LEVELS: tuple[str, ...] = ("debug", "info", "warning", "error")
 DEFAULT_LEVEL = "info"
 LINE = "%(asctime)s %(levelname)s %(name)s [%(job)s] %(message)s"
 NO_JOB = "-"
+SERVER_LOGGER = "uvicorn.error"
 
 CURRENT_JOB: ContextVar[str] = ContextVar("current_job", default=NO_JOB)
 
@@ -40,6 +43,24 @@ class JobFilter(logging.Filter):
         return True
 
 
+class ConsoleFilter(logging.Filter):
+    """Keep the console readable: the server's start and stop lines, the warnings and the errors.
+
+    The lines of each request and the information of the application stay in the log file.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Tell whether a record is shown in the console.
+
+        Args:
+            record: the record.
+
+        Returns:
+            True for a warning or worse, or a line of the server's start or stop.
+        """
+        return record.levelno >= logging.WARNING or record.name == SERVER_LOGGER
+
+
 def log_file(workspace: Path) -> Path:
     """Name the current log file of a workspace.
 
@@ -54,6 +75,8 @@ def log_file(workspace: Path) -> Path:
 
 def setup_logging(workspace: Path, level: str = DEFAULT_LEVEL) -> Path:
     """Send the records of the application to the log file of the workspace and to the console.
+
+    At a level other than ``debug`` the console shows only what ``ConsoleFilter`` keeps.
 
     Calling it again replaces the handlers it added before, so the records are never written twice.
 
@@ -81,6 +104,8 @@ def setup_logging(workspace: Path, level: str = DEFAULT_LEVEL) -> Path:
     for handler in [item for item in root.handlers if getattr(item, "continuous_learning", False)]:
         root.removeHandler(handler)
         handler.close()
+    if level != "debug":
+        handlers[1].addFilter(ConsoleFilter())
     for handler in handlers:
         handler.setFormatter(formatter)
         handler.addFilter(JobFilter())

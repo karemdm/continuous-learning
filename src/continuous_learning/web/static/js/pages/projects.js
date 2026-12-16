@@ -20,7 +20,7 @@ import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { typePath, withTypes } from "../shell/types.js";
+import { CLASSIFICATION } from "../shell/types.js";
 import { projectHref } from "../shell/routes.js";
 
 
@@ -48,49 +48,19 @@ function openProject(id) {
 }
 
 /**
- * Read how many images a project has.
- * @param {string} id - the project id.
- * @param {string} type - an annotation type the project has (the call fails for one it does not have).
- * @returns {Promise<number|null>} the total, or null when it cannot be read (the list still draws).
- */
-async function imageTotal(id, type) {
-  try {
-    return (await api(`/api/projects/${id}/images?limit=1&type=${encodeURIComponent(type)}`, { quiet: true })).total;
-  } catch (error) {
-    return null;
-  }
-}
-
-/**
- * Count the images of a type that are kept to measure the model: the list leaves them out of the share labeled, as
- * Overview, Data and Label do.
- * @param {string} id - the project id.
- * @param {string} type - an annotation type the project has.
- * @returns {Promise<number>} how many (0 when it cannot be read).
- */
-async function referenceTotal(id, type) {
-  try {
-    return (await api(`${typePath(id, type)}/labels/summary`, { quiet: true })).reference?.total ?? 0;
-  } catch (error) {
-    return 0;
-  }
-}
-
-/**
- * Read a project for the list: its types, the counts of its first (primary) type and how many images it has and how many of them are kept to measure.
+ * Shape a project of the list: its types and the counts of its first (primary) type, as the API gave them.
  * The list always speaks of the first type, so the classes and the labeled count do not depend on the type last
  * chosen in a project.
- * @param {Object} project - the project as the API gave it.
- * @returns {Promise<Object>} the project with `typeList`, `type`, `classes` and `images`.
+ * @param {Object} card - the project as `GET /api/project-cards` gave it (`type_list`, `images`, `references`).
+ * @returns {Object} the project with `typeList`, `type`, `classes`, `images` and `references`.
  */
-async function listedProject(project) {
-  const full = await withTypes(project);
-  const primary = full.typeList[0];
+function listedProject(card) {
+  const { type_list: typeList, ...project } = card;
+  const primary = typeList[0];
   if (!primary) {
-    return { ...full, images: null };
+    return { ...project, typeList, type: CLASSIFICATION, classes: [], images: null };
   }
-  const [images, references] = await Promise.all([imageTotal(project.id, primary.id), referenceTotal(project.id, primary.id)]);
-  return { ...full, type: primary.id, classes: primary.classes, images, references };
+  return { ...project, typeList, type: primary.id, classes: primary.classes };
 }
 
 /**
@@ -171,8 +141,8 @@ export async function showProjects(root) {
    */
   async function refresh(highlight) {
     try {
-      const listing = await api("/api/projects", { quiet: true });
-      const projects = await Promise.all(listing.projects.map(listedProject));
+      const listing = await api("/api/project-cards", { quiet: true });
+      const projects = listing.projects.map(listedProject);
       loaded = { ...listing, projects };
       render(root, loaded, actions, highlight);
     } catch (error) {

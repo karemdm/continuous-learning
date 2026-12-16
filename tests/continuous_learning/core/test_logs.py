@@ -63,3 +63,40 @@ def test_an_unknown_level_is_refused(tmp_path, root_logger):
     with pytest.raises(ValueError):
         logs.setup_logging(tmp_path, "loud")
     assert not (tmp_path / "logs").exists()
+
+
+def console_of(root):
+    """Give the console handler ``setup_logging`` added."""
+    return next(
+        item
+        for item in root.handlers
+        if getattr(item, "continuous_learning", False) and not isinstance(item, logging.FileHandler)
+    )
+
+
+def record(name, level):
+    """Build a record of a logger at a level."""
+    return logging.LogRecord(name, level, __file__, 1, "line", None, None)
+
+
+def test_the_console_shows_the_start_warnings_and_errors_only(tmp_path, root_logger):
+    logs.setup_logging(tmp_path, "info")
+    console = console_of(root_logger)
+    assert not console.filter(record("uvicorn.access", logging.INFO))
+    assert not console.filter(record("continuous_learning.test", logging.INFO))
+    assert console.filter(record("uvicorn.error", logging.INFO))
+    assert console.filter(record("continuous_learning.test", logging.WARNING))
+    assert console.filter(record("uvicorn.access", logging.ERROR))
+
+
+def test_the_access_lines_still_go_to_the_file(tmp_path, root_logger):
+    path = logs.setup_logging(tmp_path, "info")
+    logging.getLogger("uvicorn.access").info("GET /api/jobs 200")
+    for handler in root_logger.handlers:
+        handler.flush()
+    assert "GET /api/jobs 200" in path.read_text(encoding="utf-8")
+
+
+def test_at_debug_the_console_shows_every_line(tmp_path, root_logger):
+    logs.setup_logging(tmp_path, "debug")
+    assert console_of(root_logger).filter(record("uvicorn.access", logging.INFO))
