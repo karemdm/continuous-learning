@@ -86,6 +86,7 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
+from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
 from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED
@@ -310,6 +311,7 @@ def submit_import_boxes(
     per_class: int = DEFAULT_PER_CLASS,
     seed: int | None = None,
     all_listed: bool = True,
+    unlabeled: Sequence[Candidate] = (),
 ) -> Job:
     """Create the new classes and queue the import of a scan with its boxes.
 
@@ -334,6 +336,8 @@ def submit_import_boxes(
         seed: the seed of the draw; None takes the one of the project.
         all_listed: True (the default) when the files list every object of each image: the images are marked
             complete (No object when an image has no box). False leaves them In progress.
+        unlabeled: more images to import with no box and no mark, so they wait to be labelled (an example
+            project keeps most of its images this way).
 
     Returns:
         The queued ``import_images`` job.
@@ -354,7 +358,15 @@ def submit_import_boxes(
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, boxes=True)
     drawn = default_seed(project_id) if seed is None else seed
     plan = build_box_plan(
-        scan, resolved.by_name, resolved.created, replace_existing, purpose, per_class, drawn, all_listed
+        scan,
+        resolved.by_name,
+        resolved.created,
+        replace_existing,
+        purpose,
+        per_class,
+        drawn,
+        all_listed,
+        unlabeled,
     )
     run = partial(run_import_boxes, images, labels, project_id, plan, target=target)
     shown = labeled_params(params, target, annotation_type, replace_existing, purpose, per_class, drawn)

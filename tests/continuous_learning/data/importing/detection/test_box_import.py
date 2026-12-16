@@ -115,6 +115,24 @@ def test_the_same_image_listed_twice_joins_the_boxes_and_names_the_other_listing
     assert len(label.objects) == 3 and label.complete
 
 
+def test_images_without_labels_come_in_with_the_boxes_and_wait_to_be_labelled(
+    stack, pid, tmp_path, make_image
+):
+    one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
+    rest = [make_image(tmp_path / "rest" / f"r{n}.jpg", seed=10 + n, size=SIZE) for n in range(2)]
+    scan = BoxScan(
+        "voc", [ImageBoxes(Candidate(one, "one.jpg", str(tmp_path)), [RawBox("Crack", (0.1, 0.1, 0.3, 0.3))])]
+    )
+    extra = [Candidate(path, path.name, str(path.parent)) for path in rest]
+    result = run(stack, pid, scan, new_choices(), purpose="teach_all", unlabeled=extra)
+    labels = result.result["labels"]
+    assert result.result["counts"]["added"] == 3 and labels["taught"] == 1 and labels["unlabeled"] == 2
+    assert boxes_of(stack, pid, "one").complete
+    for name in ("r0", "r1"):
+        label = boxes_of(stack, pid, name)
+        assert not label.objects and not label.complete and label.state == "unlabeled"
+
+
 def test_a_refused_box_is_listed_under_the_name_the_file_gave(stack, pid, tmp_path, make_image):
     one = make_image(tmp_path / "one.jpg", seed=1, size=SIZE)
     two = tmp_path / "Two.jpg"

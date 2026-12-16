@@ -400,3 +400,12 @@ def test_the_preview_counts_the_images_that_would_be_marked_complete(stack, pid,
     classes = stack[0].get(pid).classes_of(DETECTION)
     preview = build_box_preview(coco_scan(tmp_path, make_image), classes)
     assert (preview.images, preview.with_boxes, preview.without_boxes, preview.complete) == (3, 2, 1, 2)
+
+
+def test_the_plan_adds_the_images_without_labels_last_with_no_box_and_no_mark(yolo, tmp_path):
+    scan = scan_boxes(yolo, "yolo")
+    extra = Candidate(tmp_path / "x.jpg", "x.jpg", str(tmp_path))
+    plan = build_box_plan(scan, {"crack": "c001", "free": "c002"}, (), False, unlabeled=[extra])
+    assert len(plan.images) == len(scan.images) + 1
+    last = plan.images[-1]
+    assert last.candidate == extra and last.boxes == [] and not last.complete and last.refused == []
