@@ -1,0 +1,1 @@
+- Each version keeps an editable note (`PUT .../models/{number}/note`), and `GET /api/projects/{id}/version-history` lists, newest first, when each version was made (and whether on its own), made current or deleted, and when learning on its own was switched on or off; the history outlives the jobs of the queue.

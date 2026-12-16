@@ -18,6 +18,7 @@ from continuous_learning.ml.learning.auto_learn import (
     read_auto_learn,
     write_auto_learn,
 )
+from continuous_learning.ml.versions.history import AUTO_LEARN_OFF, AUTO_LEARN_ON, record_event
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
 from continuous_learning.web.api.models.auto_learn_state import auto_learn_of
@@ -84,10 +85,12 @@ def put_auto_learn(
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_learning_type(annotation_type)
+    project_dir = images.projects.path_of(project_id)
     with images.projects.lock(project_id):
-        write_auto_learn(
-            images.projects.path_of(project_id), annotation_type, AutoLearnSetting(body.enabled, body.every)
-        )
+        was_on = read_auto_learn(project_dir, annotation_type).enabled
+        write_auto_learn(project_dir, annotation_type, AutoLearnSetting(body.enabled, body.every))
+        if was_on != body.enabled:
+            record_event(project_dir, AUTO_LEARN_ON if body.enabled else AUTO_LEARN_OFF, annotation_type)
     if body.enabled:
         try:
             auto_learn_of(request).check(project_id, annotation_type)
