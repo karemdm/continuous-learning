@@ -1,7 +1,9 @@
 """The map job: lay the embedded images of a project out in 2D and cluster them, once per change.
 
-PCA to 50 dimensions (``projection.py``) feeds the clusters (``clusters.py``) and, in a worker of the ML
-Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). If UMAP is not installed there,
+PCA to 50 dimensions (``projection.py``) feeds the clusters, by the method chosen for the project
+(``clustering.py``: k-means in ``clusters.py``, or HDBSCAN and Ward in ``ml/workers/curation_cluster.py``,
+which fall back to k-means with k chosen by silhouette when scikit-learn is missing) and, in a worker of the
+ML Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). Without UMAP there,
 or the worker fails, the PCA layout is stored instead and the map says ``pca``. The result is written to
 ``<project>/curation/map-<extractor_fp>.npz`` (``map_store.py``). At least ``MIN_POINTS`` embedded images are
 needed. The job runs in the light lane and follows one already active.
@@ -19,7 +21,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker
-from continuous_learning.ml.curation.clusters import cluster
+from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, min_cluster_size, read_choice
+from continuous_learning.ml.curation.clusters import cluster, join_noise
 from continuous_learning.ml.curation.map_store import MIN_POINTS, StoredMap, embedded_points, write_map
 from continuous_learning.ml.curation.projection import layout_2d, pca
 from continuous_learning.ml.envs.devices import DeviceProbe
@@ -28,6 +31,8 @@ from continuous_learning.paths import WORKERS_DIR
 MAP_JOB = "curation_map"
 WORKER = WORKERS_DIR / "curation_umap.py"
 FAMILY = "curation-umap"
+CLUSTER_WORKER = WORKERS_DIR / "curation_cluster.py"
+CLUSTER_FAMILY = "curation-cluster"
 N_NEIGHBORS = 15
 MIN_DIST = 0.1
 
@@ -71,6 +76,64 @@ def umap_spec(job_id: str, folder: Path) -> JsonObject:
     }
 
 
+def cluster_spec(job_id: str, folder: Path, choice: Choice, count: int) -> JsonObject:
+    """Write down what the cluster worker needs.
+
+    Args:
+        job_id: the job id.
+        folder: the run folder (it holds ``vectors.npy`` and receives ``labels.npy``).
+        choice: the method (``hdbscan`` or ``ward``) and its k.
+        count: the number of images.
+
+    Returns:
+        The spec.
+    """
+    params: JsonObject = {"method": choice.method, "k": choice.k, "min_cluster_size": min_cluster_size(count)}
+    return {
+        "protocol": PROTOCOL_VERSION,
+        "job": job_id,
+        "op": "cluster",
+        "family": CLUSTER_FAMILY,
+        "family_version": 1,
+        "worker": str(CLUSTER_WORKER),
+        "device": "cpu",
+        "threads": 0,
+        "seed": 0,
+        "params": params,
+        "inputs": {"vectors": str(folder / "vectors.npy"), "labels": str(folder / "labels.npy")},
+    }
+
+
+def cluster_points(
+    reduced: np.ndarray, choice: Choice, python: Path, folder: Path, context: JobContext
+) -> tuple[np.ndarray | None, Choice, str | None]:
+    """Cluster the reduced embeddings by the method chosen, k-means when scikit-learn cannot run it.
+
+    Args:
+        reduced: ``(n, dim)``; already saved as ``vectors.npy`` in ``folder``.
+        choice: the method chosen.
+        python: the ML Python.
+        folder: the run folder.
+        context: the job context.
+
+    Returns:
+        The cluster of each point (None when the job was cancelled), the method used and why the choice
+        was not used (an error code, or None).
+    """
+    if choice.method not in NEEDS_SKLEARN:
+        return cluster(reduced, choice.k), choice, None
+    try:
+        outcome = run_worker(
+            python, cluster_spec(context.job_id, folder, choice, len(reduced)), folder, context
+        )
+        if outcome.cancelled:
+            return None, choice, None
+        return join_noise(reduced, np.load(folder / "labels.npy", allow_pickle=False)), choice, None
+    except (AppError, OSError, ValueError) as error:
+        fallback = getattr(error, "code", type(error).__name__)  # scikit-learn missing or failed
+    return cluster(reduced), Choice(), fallback
+
+
 def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobContext) -> JsonObject:
     """Make the map of a project.
 
@@ -82,7 +145,9 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
 
     Returns:
         ``status`` (``done``, ``cancelled``, ``not_embedded`` or ``too_few``), and for a map ``method``
-        (``umap`` or ``pca``), ``fallback`` (why UMAP was not used, or None), ``count`` and ``clusters``.
+        (``umap`` or ``pca``), ``fallback`` (why UMAP was not used, or None), ``count``, ``clusters``,
+        ``clustering`` (the method used, ``auto`` or ``kmeans:8`` for example) and ``clustering_fallback``
+        (why the method chosen was not used, or None).
     """
     points = embedded_points(images, project_id)
     if points is None:
@@ -90,11 +155,14 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
     if len(points.ids) < MIN_POINTS:
         return {"status": "too_few", "count": len(points.ids)}
     reduced = pca(points.vectors)
-    clusters = cluster(reduced)
     xy, method, fallback = layout_2d(reduced), "pca", None
     folder = run_dir(images.projects.workspace.root, context.job_id)
     folder.mkdir(parents=True, exist_ok=True)
     np.save(folder / "vectors.npy", reduced, allow_pickle=False)
+    chosen = read_choice(images.projects.path_of(project_id))
+    clusters, used, cluster_fallback = cluster_points(reduced, chosen, devices.python, folder, context)
+    if clusters is None:
+        return {"status": "cancelled"}
     try:
         outcome = run_worker(devices.python, umap_spec(context.job_id, folder), folder, context)
         if outcome.cancelled:
@@ -105,7 +173,7 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
     write_map(
         images.projects.path_of(project_id),
         points.extractor_fp,
-        StoredMap(points.key, points.ids, xy, clusters, method),
+        StoredMap(points.key, points.ids, xy, clusters, method, used.label()),
     )
     return {
         "status": "done",
@@ -113,6 +181,8 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
         "fallback": fallback,
         "count": len(points.ids),
         "clusters": int(clusters.max()) + 1,
+        "clustering": used.label(),
+        "clustering_fallback": cluster_fallback,
     }
 
 

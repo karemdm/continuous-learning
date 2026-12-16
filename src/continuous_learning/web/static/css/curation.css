@@ -117,6 +117,13 @@
 .cur-options-help { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--text-sm); }
 .cur-option-text { display: grid; text-align: start; }
 .cur-option-reason { font-size: var(--text-xs); }
+/* the clustering method in the Map options panel: the method, its number of clusters, its one-line help and Apply */
+.cur-clustering { display: grid; gap: var(--space-1_5); padding: var(--space-2) var(--space-3) var(--space-2); border-block-start: 1px solid var(--border); }
+.cur-clustering .cur-options-line, .cur-clustering .cur-options-help { padding: 0; }
+.cur-cluster-count { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); }
+.cur-cluster-count[hidden] { display: none; }
+.cur-cluster-k { inline-size: 5rem; }
+.cur-clustering .btn { justify-self: start; }
 /* the toolbar keeps one row as the map narrows: first the short forms of the phone (Colour by shows its select,
    the switch reads Clusters), then the tools show their icon only, the name staying in the tooltip */
 .cur-map { container: cur-map / inline-size; }

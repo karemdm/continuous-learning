@@ -1,7 +1,7 @@
 /**
  * The toolbar of the Curation map, in three groups on one row: the tools (Select, Box, Lasso, Pan), the view
- * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map and
- * Install UMAP layout). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
+ * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map,
+ * Install UMAP layout and the clustering method, map-clustering.js). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
  * The keys work only while the map has the focus: V, B, L and H pick a tool (holding Space pans), 0 fits the map
  * to the view, + and − zoom, C shows or hides the clusters and ? shows the keys.
  * @module components/curation/map-toolbar
@@ -12,6 +12,7 @@ import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { createPopover } from "../popover.js";
+import { clusteringPart } from "./map-clustering.js";
 import { homeView, zoomAt } from "./map-geometry.js";
 
 /** The tools, their icon and their key. */
@@ -72,7 +73,7 @@ export function mapShortcuts() {
 /**
  * Build the toolbar once; `syncToolbar` keeps it in step with the map afterwards.
  * @param {Object} m - the map state (`toolbar`, `tool`, `colorBy`, `hooks`).
- * @param {{install: Function, recompute: Function}} actions - what the Map options menu runs.
+ * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the Map options menu runs.
  */
 export function buildToolbar(m, actions) {
   m.toolButtons = TOOLS.map((tool) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-tool", "data-tool": tool.id, "aria-pressed": "false", "aria-keyshortcuts": tool.key.toUpperCase(), title: toolTexts(tool.id).tip, onclick: () => setTool(m, tool.id) }, icon(tool.icon), el("span", { text: toolTexts(tool.id).label })));
@@ -135,9 +136,9 @@ export function toggleClusters(m) {
 }
 
 /**
- * Build the Map options menu: the layout line with its help, Recompute map and Install UMAP layout.
+ * Build the Map options menu: the layout line with its help, Recompute map, Install UMAP layout and Clustering.
  * @param {Object} m - the map state.
- * @param {{install: Function, recompute: Function}} actions - what the items run.
+ * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the items run.
  * @returns {HTMLElement} the menu (button and panel).
  */
 function optionsMenu(m, actions) {
@@ -151,7 +152,7 @@ function optionsMenu(m, actions) {
 /**
  * Fill the Map options panel for the map now shown.
  * @param {Object} m - the map state (`data`: `method`, `fresh`, `umap.installable`).
- * @param {{install: Function, recompute: Function}} actions - what the items run.
+ * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the items run.
  * @param {HTMLElement} panel - the panel.
  * @param {Function} close - closes the panel.
  */
@@ -168,6 +169,10 @@ function paintOptions(m, actions, panel, close) {
     data.umap?.installable ? optionItem("download", t("ui.curation.map.install"), null, () => {
       close();
       actions.install();
+    }) : null,
+    data.ready ? clusteringPart(data.clustering, (choice) => {
+      close();
+      actions.cluster(choice);
     }) : null,
   ];
   panel.replaceChildren(...parts.filter(Boolean));

@@ -1,7 +1,8 @@
 """Routes of Curation: what the app finds about the images of a project (read only, but for the health job).
 
 ``POST /api/projects/{id}/curation/map`` queues the map job and ``GET`` gives the points of the similarity
-map (UMAP when installed, else PCA) in a scope: all images or one task. ``POST
+map (UMAP when installed, else PCA) in a scope: all images or one task. ``PUT
+/api/projects/{id}/curation/clustering`` keeps the clustering method of the map and queues the map job. ``POST
 /api/projects/{id}/curation/health`` queues the health job (one decode per image, once) and ``GET`` reads what
 it found (unreadable, missing or changed files, tiny, odd shape, flat, dark, bright and blurry images) at
 thresholds the caller moves. ``GET /api/projects/{id}/curation/picks`` picks diverse images to label next
@@ -15,11 +16,13 @@ embed job, so before the first embed the answer says ``ready: false``. Nothing h
 excluding or moving one is a person's action (``images_exclusions_api.py``).
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
+from pydantic import Field
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.curation.clustering import K_HIGH, K_LOW, make_choice, write_choice
 from continuous_learning.ml.curation.health import Thresholds
 from continuous_learning.ml.curation.health_job import submit_health
 from continuous_learning.ml.curation.health_report import build_health
@@ -37,6 +40,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -111,8 +115,39 @@ def curation_map(
     """
     project = images.projects.get(project_id)
     kind = annotation_type or default_type(project)
-    installed = bool(devices.get().modules.get("umap"))
-    return build_map(images, labels, tasks, project_id, kind, task, installed)
+    modules = devices.get().modules
+    return build_map(
+        images, labels, tasks, project_id, kind, task, bool(modules.get("umap")), bool(modules.get("sklearn"))
+    )
+
+
+class ClusteringIn(Strict):
+    """Body of ``PUT .../curation/clustering``: the method and, for ``kmeans`` and ``ward``, its k."""
+
+    method: Literal["auto", "kmeans", "hdbscan", "ward"]
+    k: int | None = Field(default=None, ge=K_LOW, le=K_HIGH)
+
+
+@router.put("/projects/{project_id}/curation/clustering", status_code=ACCEPTED)
+def set_clustering(
+    project_id: str, body: ClusteringIn, images: ImagesDep, scheduler: SchedulerDep, devices: DevicesDep
+) -> JobOut:
+    """Keep the clustering method of the map and queue the map job that applies it.
+
+    Args:
+        project_id: the project id.
+        body: the method and its k.
+        images: the image store.
+        scheduler: the job queue.
+        devices: the device probe (it gives the ML Python).
+
+    Returns:
+        The map job (202); poll ``/api/jobs/{id}``. 404 ``project_not_found``. HDBSCAN and Ward fall back to
+        k-means when scikit-learn is missing (the map says which method its clusters come from).
+    """
+    images.projects.get(project_id)
+    write_choice(images.projects.path_of(project_id), make_choice(body.method, body.k))
+    return job_out(submit_map(scheduler, images, devices, project_id))
 
 
 @router.post("/projects/{project_id}/curation/health", status_code=ACCEPTED)

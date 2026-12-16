@@ -5,7 +5,15 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.curation import map_job
-from continuous_learning.ml.curation.map_job import MAP_JOB, run_map, scale_to_box, submit_map, umap_spec
+from continuous_learning.ml.curation.clustering import Choice, write_choice
+from continuous_learning.ml.curation.map_job import (
+    MAP_JOB,
+    cluster_spec,
+    run_map,
+    scale_to_box,
+    submit_map,
+    umap_spec,
+)
 from continuous_learning.ml.curation.map_store import read_map
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
@@ -95,3 +103,55 @@ def test_the_scale_and_the_spec_and_the_queue(tmp_path):
         and submit_map(scheduler, images, None, "p1") is twin
     )
     assert queued == [(MAP_JOB, "light")]
+
+
+def test_a_chosen_k_is_kept_with_the_map(tmp_path, monkeypatch):
+    images, folder, _ = world(tmp_path)
+    write_choice(folder, Choice("kmeans", 5))
+    monkeypatch.setattr(
+        map_job, "run_worker", lambda *_a: (_ for _ in ()).throw(AppError("worker_error", {}))
+    )
+    result = run_map(images, SimpleNamespace(python="python"), "p1", Context())
+    assert result["clusters"] == 5 and result["clustering"] == "kmeans:5"
+    assert result["clustering_fallback"] is None and read_map(folder, "fp1").clustering == "kmeans:5"
+
+
+def test_hdbscan_runs_in_the_worker_and_its_noise_joins_a_cluster(tmp_path, monkeypatch):
+    images, folder, ids = world(tmp_path)
+    write_choice(folder, Choice("hdbscan"))
+    specs = []
+
+    def fake_worker(python, spec, run_folder, context):
+        specs.append(spec)
+        if spec["op"] == "cluster":
+            np.save(run_folder / "labels.npy", np.array([0, 1, -1] * (len(ids) // 3)))
+            return SimpleNamespace(cancelled=False)
+        raise AppError("worker_error", {})
+
+    monkeypatch.setattr(map_job, "run_worker", fake_worker)
+    result = run_map(images, SimpleNamespace(python="python"), "p1", Context())
+    assert specs[0]["family"] == "curation-cluster" and specs[0]["params"]["method"] == "hdbscan"
+    assert specs[0]["params"]["min_cluster_size"] == 5
+    assert result["clusters"] == 2 and result["clustering"] == "hdbscan"
+    assert set(read_map(folder, "fp1").cluster.tolist()) == {0, 1}
+
+
+def test_without_scikit_learn_ward_falls_back_to_k_means_and_says_why(tmp_path, monkeypatch):
+    images, folder, _ = world(tmp_path)
+    write_choice(folder, Choice("ward", 3))
+
+    def failing(python, spec, run_folder, context):
+        raise AppError("worker_error", {})
+
+    monkeypatch.setattr(map_job, "run_worker", failing)
+    result = run_map(images, SimpleNamespace(python="python"), "p1", Context())
+    assert result["clustering"] == "auto" and result["clustering_fallback"] == "worker_error"
+    assert cluster_spec("j1", tmp_path, Choice("ward", 3), 40)["inputs"]["labels"].endswith("labels.npy")
+
+
+def test_a_cancelled_cluster_worker_stores_nothing(tmp_path, monkeypatch):
+    images, folder, _ = world(tmp_path)
+    write_choice(folder, Choice("hdbscan"))
+    monkeypatch.setattr(map_job, "run_worker", lambda *_a: SimpleNamespace(cancelled=True))
+    assert run_map(images, SimpleNamespace(python="python"), "p1", Context()) == {"status": "cancelled"}
+    assert read_map(folder, "fp1") is None

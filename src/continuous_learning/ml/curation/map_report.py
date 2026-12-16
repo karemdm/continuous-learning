@@ -17,9 +17,10 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, parse_label, read_choice
 from continuous_learning.ml.curation.clusters import cluster
 from continuous_learning.ml.curation.duplicates import members_of
-from continuous_learning.ml.curation.map_store import MIN_POINTS, Points, embedded_points, read_map
+from continuous_learning.ml.curation.map_store import MIN_POINTS, Points, StoredMap, embedded_points, read_map
 from continuous_learning.ml.curation.projection import layout_2d, pca
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.projects.tasks import Tasks
@@ -32,24 +33,26 @@ _GUARD = threading.Lock()
 _LAYOUTS: "OrderedDict[str, tuple[np.ndarray, np.ndarray]]" = OrderedDict()
 
 
-def instant_layout(points: Points) -> tuple[np.ndarray, np.ndarray]:
-    """Lay the points out with PCA and cluster them, remembering the answer for the same images.
+def instant_layout(points: Points, choice: Choice) -> tuple[np.ndarray, np.ndarray]:
+    """Lay the points out with PCA and cluster them with k-means, remembering the answer for the same images.
 
     Args:
         points: the embedded images.
+        choice: the clustering (``auto`` or ``kmeans``; the methods of scikit-learn wait for the map job).
 
     Returns:
         The 2D coordinates and the cluster of each point.
     """
+    key = f"{points.key}:{choice.label()}"
     with _GUARD:
-        kept = _LAYOUTS.get(points.key)
+        kept = _LAYOUTS.get(key)
         if kept is not None:
-            _LAYOUTS.move_to_end(points.key)
+            _LAYOUTS.move_to_end(key)
             return kept
     reduced = pca(points.vectors)
-    made = (layout_2d(reduced), cluster(reduced))
+    made = (layout_2d(reduced), cluster(reduced, choice.k))
     with _GUARD:
-        _LAYOUTS[points.key] = made
+        _LAYOUTS[key] = made
         while len(_LAYOUTS) > KEPT:
             _LAYOUTS.popitem(last=False)
     return made
@@ -87,6 +90,26 @@ def cluster_summaries(
     return out
 
 
+def pick_layout(
+    points: Points, stored: StoredMap | None, wanted: Choice
+) -> tuple[list[str], np.ndarray, np.ndarray, str, Choice]:
+    """Give the layout to show: the stored map when it is up to date, else the instant PCA layout.
+
+    Args:
+        points: the embedded images.
+        stored: the stored map when it is made for these images, else None.
+        wanted: the clustering chosen (k-means stands in for HDBSCAN and Ward until the map job runs them).
+
+    Returns:
+        The ids, the 2D coordinates, the clusters, the layout method and the clustering of the clusters.
+    """
+    if stored is not None:
+        return stored.ids, stored.xy, stored.cluster, stored.method, parse_label(stored.clustering)
+    shown = Choice() if wanted.method in NEEDS_SKLEARN else wanted
+    xy, clusters = instant_layout(points, shown)
+    return points.ids, xy, clusters, "pca", shown
+
+
 def build_map(
     images: Images,
     labels: Labels,
@@ -95,6 +118,7 @@ def build_map(
     annotation_type: str,
     task: int | None = None,
     umap_installed: bool = False,
+    sklearn_installed: bool = False,
 ) -> JsonObject:
     """Give the points of the similarity map of a project in a scope.
 
@@ -106,11 +130,14 @@ def build_map(
         annotation_type: the annotation type whose labels give the roles and classes.
         task: only the images of this task, or None for all.
         umap_installed: whether the ML Python has ``umap-learn`` (the screen offers to install it if not).
+        sklearn_installed: whether the ML Python has scikit-learn (HDBSCAN and Ward can be chosen).
 
     Returns:
         ``ready``, ``reason`` (``not_embedded`` or ``too_few``), ``umap`` (``installed``, and ``installable``
         by ``POST /api/ml/install-extra``), ``method`` (``umap`` or ``pca``), ``layout`` (its name, kept by a
-        region), ``fresh`` (the map is made for the images embedded now), ``count`` and, in columns of equal
+        region), ``fresh`` (the map is made for the images embedded now), ``clustering`` (``method`` and
+        ``k`` of the clusters shown, ``chosen`` (the same for the method chosen) and ``sklearn`` (HDBSCAN and
+        Ward can run)), ``count`` and, in columns of equal
         length, ``ids``,
         ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure`` or ``unlabeled``), ``label`` (class id of
         a taught image), ``task`` and ``group`` (the duplicate group of an image that has copies); then
@@ -132,17 +159,14 @@ def build_map(
         "count": 0,
         "umap": {"installed": umap_installed, "installable": not umap_installed},
     }
+    wanted = read_choice(images.projects.path_of(project_id))
     points = embedded_points(images, project_id)
     if points is None or len(points.ids) < MIN_POINTS:
         answer["reason"] = NOT_EMBEDDED if points is None else TOO_FEW
         return answer
     stored = read_map(images.projects.path_of(project_id), points.extractor_fp)
     fresh = stored is not None and stored.key == points.key
-    if stored is not None and fresh:
-        ids, xy, clusters, method = stored.ids, stored.xy, stored.cluster, stored.method
-    else:
-        xy, clusters = instant_layout(points)
-        ids, method = points.ids, "pca"
+    ids, xy, clusters, method, shown = pick_layout(points, stored if fresh else None, wanted)
     layout = f"{points.key}:{method}"
     keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
     measure = labels.reference_ids(project_id, annotation_type)
@@ -162,6 +186,7 @@ def build_map(
         method=method,
         layout=layout,
         fresh=fresh,
+        clustering={**shown.as_json(), "chosen": wanted.as_json(), "sklearn": sklearn_installed},
         count=len(chosen),
         ids=chosen,
         x=[round(float(xy[row, 0]), 4) for row in keep],

@@ -1,0 +1,1 @@
+- The Curation map lets you choose how its clusters are made, in Map options: k-means with k chosen by the app (the default), k-means with a chosen k, HDBSCAN or agglomerative (Ward), each with one line of help. HDBSCAN and Ward come with the UMAP layout extra, which now declares scikit-learn; without it they show disabled and say which install adds them.
