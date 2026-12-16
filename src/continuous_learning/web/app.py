@@ -94,6 +94,7 @@ from continuous_learning.web.api.models import (
     sam_api,
     segment_measure_api,
     unknown_api,
+    version_history_api,
 )
 from continuous_learning.web.api.projects import (
     archive_api,
@@ -338,6 +339,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(model_threshold_api.router)
     app.include_router(model_groups_api.router)
     app.include_router(models_api.router)
+    app.include_router(version_history_api.router)
     app.include_router(model_errors_api.router)
     app.include_router(segment_measure_api.router)
     app.include_router(unknown_api.router)

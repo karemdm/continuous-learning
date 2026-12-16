@@ -20,6 +20,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.drop import is_model
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.train_run import MEASURE, PREDICT
+from continuous_learning.ml.versions.history import DELETED, drop_note, record_event
 from continuous_learning.ml.versions.model_export import EXPORT
 from continuous_learning.ml.versions.models import retire_number, version_card, version_dir
 from continuous_learning.ml.versions.promote import APPLY
@@ -142,5 +143,7 @@ def delete_version(
         freed = folder_bytes(folder)
         retire_number(project_dir, number, annotation_type)
         shutil.rmtree(folder)
+        record_event(project_dir, DELETED, annotation_type, number)
+        drop_note(project_dir, number)
         removed = labels.drop_suggestions(project_id, annotation_type, partial(is_model, number))
     return {"deleted": number, "bytes": freed, "suggestions": removed}

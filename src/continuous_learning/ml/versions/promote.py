@@ -26,6 +26,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation.predict import submit_predict
+from continuous_learning.ml.versions.history import CURRENT, record_event
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers, write_current, writes_suggestions
 from continuous_learning.projects.project_models import require_type
@@ -148,6 +149,7 @@ def make_current(
     version_card(project_dir, annotation_type, number)
     with images.projects.lock(project_id):
         write_current(project_dir, annotation_type, number)
+        record_event(project_dir, CURRENT, annotation_type, number)
     if annotation_type in SHAPE_TYPES:
         return predict_masks(
             scheduler, images, labels, families, devices, project_id, annotation_type, number
