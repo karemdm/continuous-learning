@@ -13,7 +13,6 @@ The ranking itself is read afterwards (``text_report.search``); the job result s
 the same project, backbone and text that is already waiting or running is followed instead of queued twice.
 """
 
-import os
 import shutil
 from dataclasses import replace
 from functools import partial
@@ -25,6 +24,7 @@ from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.threads import cpu_threads
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Component, Components, Variant, check_installed
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, missing_weights
@@ -71,7 +71,7 @@ def text_spec(
         "family_version": 1,
         "worker": str(WORKER),
         "device": device,
-        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "threads": cpu_threads() if device == CPU else 0,
         "seed": 0,
         "params": {},
         "component": {

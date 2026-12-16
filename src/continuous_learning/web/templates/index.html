@@ -536,6 +536,17 @@
             {%- endfor %}
           </div>
         </section>
+        <section class="card" id="pace-card" aria-labelledby="set-pace">
+          <h2 id="set-pace" data-i18n="ui.settings.learning">{{ t["ui.settings.learning"] }}</h2>
+          <p class="field-label" id="set-pace-label" data-i18n="ui.pace.label">{{ t["ui.pace.label"] }}</p>
+          <div class="chips" role="group" aria-labelledby="set-pace-label">
+            <button type="button" class="chip" data-pace-choice="balanced" aria-pressed="false"
+                    data-i18n="ui.pace.balanced">{{ t["ui.pace.balanced"] }}</button>
+            <button type="button" class="chip" data-pace-choice="fastest" aria-pressed="false"
+                    data-i18n="ui.pace.fastest">{{ t["ui.pace.fastest"] }}</button>
+          </div>
+          <p class="muted" data-i18n="ui.pace.help">{{ t["ui.pace.help"] }}</p>
+        </section>
         <section class="card" aria-labelledby="set-api">
           <h2 id="set-api" data-i18n="ui.settings.api">{{ t["ui.settings.api"] }}</h2>
           <p><span data-i18n="ui.settings.api_address">{{ t["ui.settings.api_address"] }}</span>: <code>{{ request.base_url }}api</code></p>

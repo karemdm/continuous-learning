@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +12,7 @@ from continuous_learning.core.errors_ml import (
     FamilyParamsInvalid,
 )
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.threads import cpu_threads
 from continuous_learning.ml.catalog.components import Component, Components, Variant
 from continuous_learning.ml.catalog.families import (
     Families,
@@ -249,7 +249,7 @@ def worker_spec(
         "worker": str(family.worker),
         "variant": variant,
         "device": device,
-        "threads": (os.cpu_count() or 1) if device == CPU else 0,
+        "threads": cpu_threads() if device == CPU else 0,
         "seed": int(params.get("seed", 0)),
         "params": params,
         "component": component,
