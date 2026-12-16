@@ -1,0 +1,1 @@
+- Version: a build that is not exactly a release shows the number of the last release plus its short commit (for example 0.5.1+g1a2b3c4) in --version and in the app, so a development build is no longer mistaken for the release.

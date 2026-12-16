@@ -1,7 +1,9 @@
 # Releasing
 
 The version is never typed in the code: it is read from the git tag (setuptools-scm,
-`[tool.setuptools_scm]` in pyproject.toml). Without a tag a build carries a placeholder version.
+`[tool.setuptools_scm]` in pyproject.toml). A build of the tagged commit is the plain number (`0.5.1`); a
+build of any later commit adds the short commit (`0.5.1+g1a2b3c4`), shown by `--version` and in the app.
+Without any tag a build carries a placeholder version.
 The team may tag a release.
 
 1. **Check `main`.** The last CI run of `main` is green.
