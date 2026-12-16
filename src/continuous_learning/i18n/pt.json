@@ -2819,6 +2819,7 @@
   "ui.goal.missing": "{count:falta|faltam} {count}",
   "ui.goal.reached": "Meta atingida",
   "ui.goal.label_class": "Rotular esta classe",
+  "ui.goal.hint": "Conta as imagens rotuladas de cada classe: uma imagem conta uma vez para cada classe que contém, então uma classe pode passar da meta. A meta só define quais classes mostram “Rotular esta classe” aqui e são indicadas primeiro em Rotular; salvar nunca muda o aprendizado.",
   "ui.goal.under.one": "{count} classe está abaixo da meta de {goal}.",
   "ui.goal.under.other": "{count} classes estão abaixo da meta de {goal}.",
   "ui.goal.met": "Todas as classes atingiram a meta de {goal}.",
