@@ -13,15 +13,16 @@ thumbnails, the run folders the jobs left and the trash of deleted projects (wit
 project lists). ``POST /api/storage/weights/verify`` hashes the downloaded weights again and deletes the
 damaged ones. ``GET/PUT /api/storage/settings`` read and change the setting
 that clears the weights no version needs after each learning (``core/app_settings.py``,
-``ml/core/auto_clear.py``).
+``ml/core/auto_clear.py``), the learning pace and the time limit of a job.
 """
 
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
+from pydantic import Field
 
-from continuous_learning.core.app_settings import AppSettings
+from continuous_learning.core.app_settings import MAX_JOB_MINUTES, AppSettings
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
 from continuous_learning.web.api.deps import ComponentsDep, FamiliesDep, ImagesDep, SchedulerDep
@@ -109,6 +110,7 @@ class StorageSettingsIn(Strict):
 
     clear_weights_after_learning: bool | None = None
     learning_pace: Literal["balanced", "fastest"] | None = None
+    job_max_minutes: int | None = Field(default=None, ge=0, le=MAX_JOB_MINUTES)
 
 
 @storage_router.get("/settings")
@@ -119,8 +121,8 @@ def storage_settings(request: Request) -> JsonObject:
         request: the request.
 
     Returns:
-        ``{"clear_weights_after_learning": bool, "learning_pace": "balanced" | "fastest"}`` (off and
-        ``balanced`` by default).
+        ``{"clear_weights_after_learning": bool, "learning_pace": "balanced" | "fastest",
+        "job_max_minutes": int}`` (off, ``balanced`` and 0, no limit, by default).
     """
     settings: AppSettings = request.app.state.app_settings
     return settings.read()
@@ -128,7 +130,9 @@ def storage_settings(request: Request) -> JsonObject:
 
 @storage_router.put("/settings")
 def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonObject:
-    """Change the settings of the caches and the learning pace (a value left out stays as it is).
+    """Change the settings of the caches, the learning pace and the time limit of a job.
+
+    A value left out stays as it is.
 
     Args:
         body: the new values.
@@ -138,7 +142,7 @@ def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonOb
         The settings after the change.
     """
     settings: AppSettings = request.app.state.app_settings
-    return settings.update(body.clear_weights_after_learning, body.learning_pace)
+    return settings.update(body.clear_weights_after_learning, body.learning_pace, body.job_max_minutes)
 
 
 @storage_router.get("")

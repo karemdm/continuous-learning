@@ -11,6 +11,10 @@ watch the time. stderr goes to a log file. Outcomes:
   step (one forward pass on a slow CPU) does not count as silence. A gap longer than ``Limits.heartbeat``
   between two turns of the watchdog itself (the computer slept, so the worker was frozen too) does not count
   as silence or stall either.
+- more than ``Limits.max_seconds`` since the start (``job_max_minutes`` of the settings of the workspace,
+  ``core/app_settings.py``; 0 for no limit) -> the process tree is stopped and ``worker_time_limit`` is
+  raised.
+- an out-of-memory error, reported or in the last log lines of a crash -> ``worker_out_of_memory``.
 - only ``heartbeat`` lines for ``Limits.stall`` seconds -> the worker is alive but stuck: the process tree is
   stopped and ``worker_stalled`` is raised.
 - a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
@@ -37,13 +41,16 @@ from typing import IO, Protocol
 
 import psutil
 
+from continuous_learning.core.app_settings import job_max_seconds
 from continuous_learning.core.errors import ERROR_CODES, AppError
 from continuous_learning.core.errors_ml import (
     WorkerCrashed,
     WorkerError,
+    WorkerOutOfMemory,
     WorkerProtocol,
     WorkerProtocolMismatch,
     WorkerStalled,
+    WorkerTimeLimit,
     WorkerTimeout,
 )
 from continuous_learning.core.storage import JsonObject
@@ -81,6 +88,7 @@ LOG_FILE = "worker.log"
 STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
 KILL_TIMEOUT = 5.0  # seconds to wait for terminated processes before killing them
 SECRET = re.compile(r"hf_[A-Za-z0-9]+")
+OUT_OF_MEMORY = re.compile(r"\b(?:MemoryError|OutOfMemoryError)\b|out of memory", re.IGNORECASE)
 # Windows: no console window for the worker when the server runs without one.
 CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
@@ -118,6 +126,7 @@ class Limits:
         cancel_grace: how long a worker has to end after ``cancel`` before its tree is stopped.
         exit_grace: how long a worker has to exit after its final line.
         poll: how often the loop checks the clock and the cancel flag.
+        max_seconds: the longest a worker may run, 0 for no limit.
         clock: the monotonic clock of the watchdog in seconds; tests replace it to take real time out.
     """
 
@@ -127,6 +136,7 @@ class Limits:
     cancel_grace: float = 5.0
     exit_grace: float = 10.0
     poll: float = 0.1
+    max_seconds: float = 0.0
     clock: Callable[[], float] = time.monotonic
 
 
@@ -217,6 +227,18 @@ def pump(stream: IO[bytes], lines: "queue.Queue[bytes | None]") -> None:
         lines.put(None)
 
 
+def out_of_memory(*texts: str) -> bool:
+    """Tell whether an exception name or a log says the worker ran out of memory.
+
+    Args:
+        texts: exception names, messages or log lines.
+
+    Returns:
+        True for ``MemoryError``, ``OutOfMemoryError`` or a text that says "out of memory".
+    """
+    return any(OUT_OF_MEMORY.search(text) for text in texts)
+
+
 def failure(message: Message) -> AppError:
     """Turn a fatal ``error`` line into the error of the job.
 
@@ -228,6 +250,10 @@ def failure(message: Message) -> AppError:
         ``worker_error`` line, whose ``params.error`` names the exception).
     """
     code = str(message.fields["code"])
+    if code == WORKER_ERROR and out_of_memory(
+        str(message.fields["params"].get("error", "")), str(message.fields["message"])
+    ):
+        return WorkerOutOfMemory()
     if code in ERROR_CODES and code != WORKER_ERROR:
         return AppError(code, dict(message.fields["params"]))
     if code == WORKER_ERROR:
@@ -264,6 +290,19 @@ def workspace_of(folder: Path) -> Path | None:
         if (place / WORKSPACE_FILE).is_file():
             return place
     return None
+
+
+def default_limits(run_dir: Path) -> Limits:
+    """Give the watchdog times of a run: the defaults, with the time limit of the settings of its workspace.
+
+    Args:
+        run_dir: the run folder.
+
+    Returns:
+        The limits (no time limit outside a workspace).
+    """
+    workspace = workspace_of(run_dir)
+    return Limits(max_seconds=0.0 if workspace is None else job_max_seconds(workspace))
 
 
 def worker_caches(root: Path) -> dict[str, str]:
@@ -333,10 +372,11 @@ class _Run:
         Raises:
             WorkerTimeout: on a silence longer than the heartbeat.
             WorkerStalled: on heartbeats alone for longer than the stall limit.
+            WorkerTimeLimit: when the worker runs longer than ``Limits.max_seconds``.
             WorkerProtocol: on a malformed line.
             WorkerProtocolMismatch: when ``hello`` names another protocol version.
         """
-        last_line = last_activity = before = self.limits.clock()
+        last_line = last_activity = before = started = self.limits.clock()
         while True:
             try:
                 raw = self.lines.get(timeout=self.limits.poll)
@@ -362,6 +402,8 @@ class _Run:
                 self.cancel_sent_at = now
             if self.cancel_sent_at is not None and now - self.cancel_sent_at > self.limits.cancel_grace:
                 return True
+            if self.limits.max_seconds and now - started > self.limits.max_seconds:
+                raise WorkerTimeLimit(self.limits.max_seconds)
             if now - last_line > self.limits.heartbeat:
                 raise WorkerTimeout(self.limits.heartbeat)
             if now - last_activity > self.limits.stall:
@@ -443,7 +485,7 @@ def run_worker(
         run_dir: the run folder (keep it short: Windows paths are limited); ``spec.json``, ``worker.log``
             (stderr) and the cancel file go there.
         context: where progress goes and the cancel comes from.
-        limits: the watchdog times; None uses the defaults.
+        limits: the watchdog times; None uses the defaults, with the time limit of the workspace settings.
         on_message: called with every valid line (the tests and the log use it).
 
     Returns:
@@ -453,11 +495,13 @@ def run_worker(
         AppError: the error the worker reported (its own code, or ``worker_error``).
         WorkerTimeout: the worker was silent too long; its process tree was stopped.
         WorkerStalled: the worker sent only heartbeats too long; its process tree was stopped.
+        WorkerTimeLimit: the worker ran longer than the limit; its process tree was stopped.
+        WorkerOutOfMemory: the worker ran out of memory.
         WorkerProtocol: a malformed line; the worker was stopped.
         WorkerProtocolMismatch: the worker speaks another protocol version.
         WorkerCrashed: the process ended without a final line, or could not be started.
     """
-    limits = limits or Limits()
+    limits = limits or default_limits(run_dir)
     cancel_file = run_dir / CANCEL_FILE
     cancel_file.unlink(missing_ok=True)  # left by an earlier attempt the app stopped: this one resumes
     spec_path = write_spec(
@@ -527,6 +571,7 @@ def _outcome(run: _Run, exit_code: int | None, log_path: Path) -> Outcome:
 
     Raises:
         AppError: the fatal error the worker reported.
+        WorkerOutOfMemory: no final line came and the last log lines say the memory ran out.
         WorkerCrashed: no final line came and no cancel explains it.
     """
     if run.fatal is not None:
@@ -535,4 +580,7 @@ def _outcome(run: _Run, exit_code: int | None, log_path: Path) -> Outcome:
         return Outcome(run.result, bool(run.result.get("cancelled")), run.hello, run.warnings)
     if run.cancel_sent_at is not None:
         return Outcome({}, True, run.hello, run.warnings)
-    raise WorkerCrashed(exit_code, log_tail(log_path))
+    tail = log_tail(log_path)
+    if out_of_memory(tail):
+        raise WorkerOutOfMemory()
+    raise WorkerCrashed(exit_code, tail)

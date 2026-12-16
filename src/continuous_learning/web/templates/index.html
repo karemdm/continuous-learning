@@ -556,6 +556,10 @@
                     data-i18n="ui.pace.fastest">{{ t["ui.pace.fastest"] }}</button>
           </div>
           <p class="muted" data-i18n="ui.pace.help">{{ t["ui.pace.help"] }}</p>
+          <label class="field-label" for="job-limit" data-i18n="ui.job_limit.label">{{ t["ui.job_limit.label"] }}</label>
+          <input class="input num" id="job-limit" type="number" inputmode="numeric" min="0" max="10080" step="1"
+                 autocomplete="off" aria-describedby="job-limit-help">
+          <p class="muted" id="job-limit-help" data-i18n="ui.job_limit.help">{{ t["ui.job_limit.help"] }}</p>
         </section>
         <section class="card" aria-labelledby="set-api">
           <h2 id="set-api" data-i18n="ui.settings.api">{{ t["ui.settings.api"] }}</h2>

@@ -35,6 +35,20 @@ class WorkerTimeout(AppError):
         super().__init__("worker_timeout", {"seconds": round(seconds)})
 
 
+class WorkerTimeLimit(AppError):
+    """A worker ran longer than the limit of the settings, so its process tree was stopped."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("worker_time_limit", {"minutes": round(seconds / 60)})
+
+
+class WorkerOutOfMemory(AppError):
+    """A worker ran out of memory (of the system or of the graphics card)."""
+
+    def __init__(self) -> None:
+        super().__init__("worker_out_of_memory", {})
+
+
 class WorkerStalled(AppError):
     """A worker sent only heartbeats for longer than the watchdog allows: stuck, so it was stopped."""
 
