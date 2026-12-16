@@ -50,7 +50,7 @@
 .pick-reason::before { content: "\26A0\FE0E  "; }
 .pick-reason:empty { display: none; }
 .picker-badges { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
-.picker-step .pick-list:has(.pick-row-small) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+.picker-step .pick-list:has(.pick-row-small) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }  /* the sizes share the row */
 .pick-row-small { min-block-size: 72px; }
 .pick-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); inline-size: 100%; }
 .pick-row-small .pick-body { align-items: flex-start; flex-direction: column; gap: var(--space-0_5); }
@@ -65,7 +65,7 @@
 .param-field .param-label { margin-block: 0; }
 .param-help { font-size: var(--text-sm); }
 .param-default { font-size: var(--text-sm); }
-.param-field-check { align-self: end; }
+.param-field-check { grid-column: 1 / -1; align-self: end; }  /* a check and its help use the width of the step */
 .param-more { margin-block-start: var(--space-3); }
 .param-more > summary { cursor: pointer; min-block-size: var(--hit-min); display: flex; align-items: center; color: var(--brand); font-weight: var(--weight-medium); }
 .param-more > .param-grid { margin-block-start: var(--space-2); }

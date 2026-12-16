@@ -107,3 +107,9 @@ def test_a_bar_below_the_floor_of_the_measure_is_drawn_in_the_warning_colour():
     assert ".mini-bar.is-below { accent-color: var(--warn); }" in css
     assert ".mini-bar.is-below::-webkit-progress-value { background: var(--warn); }" in css
     assert ".mini-bar.is-below::-moz-progress-bar { background: var(--warn); }" in css
+
+
+def test_the_size_cards_share_the_row_and_a_parameter_check_uses_the_width_of_the_step():
+    css = read_static("css", "models.css")
+    assert ".pick-list:has(.pick-row-small) { grid-template-columns: repeat(auto-fit, " in css
+    assert ".param-field-check { grid-column: 1 / -1; align-self: end; }" in css

@@ -1,0 +1,1 @@
+- Models > Train: the Size cards share the row and a parameter check with its help uses the width of the step, so short help no longer wraps into a narrow column.
