@@ -4,7 +4,8 @@
 ``POST /api/examples/{id}/download`` queues the download job (``example_download``; the job is cancelled with
 ``POST /api/jobs/{id}/cancel``) and answers 409 ``example_consent_required`` when the person did not agree.
 ``POST /api/examples/{id}/project`` makes a classification project from the downloaded folder: one class per
-folder, then the usual labelled import (the job is the ``import_images`` job that every import queues).
+folder, then the usual labelled import (the job is the ``import_images`` job that every import queues); the
+images of ``_unlabeled`` come in with no label.
 """
 
 from pathlib import Path
@@ -17,6 +18,7 @@ from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.data.examples import Example, folder_of, is_ready, submit_example_download
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_names import NEW, UNLABELED, UNLABELED_NAME
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS, TEACH_ALL, TEACH_SOME
 from continuous_learning.projects.project_models import CLASSIFICATION
@@ -209,7 +211,8 @@ def create_example_project(
     project = projects.create(free_name(projects, (body.name or shown).strip()), "", types=[CLASSIFICATION])
     folder = folder_of(root, example)
     found = scan_folder(folder, "root", 1)
-    choices = [ClassChoice(name, "new") for name in dict.fromkeys(key for key in found.scan.keys if key)]
+    names = dict.fromkeys(key for key in found.scan.keys if key)
+    choices = [ClassChoice(name, UNLABELED if name == UNLABELED_NAME else NEW) for name in names]
     params: dict[str, str | int] = {"source": "example", "example": example.id}
     job = submit_import_labeled(
         scheduler,
