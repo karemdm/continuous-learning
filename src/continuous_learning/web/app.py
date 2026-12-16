@@ -15,6 +15,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.geometry_ignores import GeometryIgnores
 from continuous_learning.data.media.image_marks import ImageMarks
+from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.checks.settings import CheckSettings
@@ -57,6 +58,7 @@ from continuous_learning.web.api.images import (
     images_exclusions_api,
     images_import_api,
     images_marks_api,
+    images_notes_api,
     images_saved_views_api,
     images_tags_api,
     images_trash_api,
@@ -204,6 +206,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         marks = ImageMarks(projects)
         images.add_removal_listener(marks.discard)
         app.state.marks = marks
+        notes = ImageNotes(projects)
+        images.add_removal_listener(notes.discard)
+        app.state.notes = notes
         geometry_ignores = GeometryIgnores(projects)
         images.add_removal_listener(geometry_ignores.discard)
         app.state.geometry_ignores = geometry_ignores
@@ -292,6 +297,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(images_exclusions_api.router)
     app.include_router(images_tags_api.router)
     app.include_router(images_marks_api.router)
+    app.include_router(images_notes_api.router)
     app.include_router(images_saved_views_api.router)
     app.include_router(curation_api.router)
     app.include_router(curation_selection_api.router)
