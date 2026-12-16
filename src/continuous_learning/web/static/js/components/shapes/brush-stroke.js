@@ -17,13 +17,15 @@ import {
   smoothPoint,
   stampSegment,
 } from "./mask-pixels.js";
+import { bitsTouch } from "./mask-pieces.js";
 
 /**
  * Start a stroke at a point.
  * @param {Object} s - the state of the editor.
  * @param {"brush"|"eraser"} mode - paint or erase.
  * @param {number[]} point - relative, where it starts.
- * @param {Object} how - the pointer: `{id, touch, keyboard}`.
+ * @param {Object} how - the pointer: `{id, touch, keyboard, join, lineFrom}`; `join` (Shift held) adds the stroke to
+ *   the selected mask even when it does not touch it, `lineFrom` is the last stamp a Shift+click draws a line from.
  * @returns {boolean} true when the stroke started.
  */
 export function begin(s, mode, point, how) {
@@ -161,6 +163,15 @@ export function extend(s, point, exact = false) {
 }
 
 /**
+ * Paint a straight line from a point to where the stroke began (Shift+click: a line from the last stamp).
+ * @param {Object} s - the state of the editor.
+ * @param {number[]} from - relative, where the line starts.
+ */
+export function lineTo(s, from) {
+  paintSegment(s, onGrid(s, from), s.stroke.last);
+}
+
+/**
  * Clear the stroke from the buffer and its canvas.
  * @param {Object} s - the state of the editor.
  */
@@ -234,11 +245,15 @@ export function finish(s) {
   let select;
   if (done.mode === "brush") {
     const target = done.targets[0] ?? null;
-    if (target) {
+    const joined = target !== null && (done.how.join === true || bitsTouch(s.host.pixels(target), painted));
+    if (joined) {
       const next = combine(s.host.pixels(target), painted, "union");
       list = next === s.host.pixels(target) ? list : withBits(s, list, target, next);
       select = target.id;
     } else if (painted) {
+      if (target) {
+        s.host.say("ui.brush.new_shape");  // a stroke apart from the selected mask is a new object of its class
+      }
       const made = { id: s.host.newId(), kind: "mask", class_id: done.classId, source: "human", bits: painted, ...bitsExtent(painted) };
       list = [...list, made];
       select = made.id;

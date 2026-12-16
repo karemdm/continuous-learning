@@ -1206,7 +1206,9 @@ field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 
 "Smooth strokes" 0–10 (default 3) steadies the line: while painting, the ring stays where the brush paints and a dashed line joins it to the pointer it trails (masks keep the edges painted). A click stamps, Shift+click
 draws a straight line from the last stamp, Alt+click fills inside a closed outline (the HUD says so only with the
 brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. The first stroke makes a
-mask, a stroke on the selected mask extends it, and Done or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
+mask, a stroke that touches the selected mask extends it, and a stroke apart from it is a new object of the same class
+with its own box (a toast says so). Holding Shift while dragging adds the stroke to the selected mask anyway, for an
+object seen in pieces (a Shift+click still draws the straight line); its box spans every piece and its row in the list says "2 pieces". Done or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
 at the size of the image. Masks are drawn on a canvas under the polygons, on a working grid of at most 4096 × 4096
 pixels: a bigger image paints at reduced detail (the strip says so when the grid is under half the image) and is
 saved at full size. Digits change the class between strokes, never during one; the HUD says "Brush: X" or "Selected

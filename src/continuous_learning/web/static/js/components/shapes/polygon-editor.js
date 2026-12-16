@@ -47,6 +47,7 @@ import { createState } from "./polygon-state.js";
  * @param {Function} [options.hasRegion] - tells whether the image has a suggested region (click-to-segment offers it).
  * @param {Function} [options.useRegion] - accepts the suggested region and moves to the brush.
  * @param {Function} [options.onNextReady] - called with true when the next image is encoded, false when it is not.
+ * @param {Function} [options.onMaskRead] - called when the pixels of a stored mask are read (its row can count its pieces).
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
  *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `setFlag`, `cancel`, `walk`,

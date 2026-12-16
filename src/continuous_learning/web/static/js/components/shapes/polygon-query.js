@@ -8,6 +8,7 @@ import { toImage as imagePoint } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { TOUCH_HIT_PX } from "../boxes/box-editor.js";
+import { pieceCount } from "./mask-pieces.js";
 import { bitsHas } from "./mask-pixels.js";
 import { COARSE, MESSAGE_MS, VERTEX_REACH_PX } from "./polygon-config.js";
 import { insideShape } from "./polygon-geometry.js";
@@ -107,10 +108,12 @@ export function describe(s, shape) {
  * Give the size of a shape for a row of the Shapes list: the box around it, short enough for one line of the panel.
  * @param {Object} s - the state of the editor.
  * @param {Object} shape - the polygon or mask.
- * @returns {string} for example "142 × 96 px".
+ * @returns {string} for example "142 × 96 px", or "142 × 96 px, 2 pieces" for a mask of separate regions.
  */
 export function sizeText(s, shape) {
-  return t("ui.boxes.size", { width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+  const size = t("ui.boxes.size", { width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+  const pieces = shape.kind === "mask" ? pieceCount(s.layer.stored(shape, s.maskUrl(shape.id))) : 0;
+  return pieces > 1 ? t("ui.shapes.size.pieces", { count: pieces, size }) : size;
 }
 
 /**
