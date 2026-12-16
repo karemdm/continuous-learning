@@ -17,7 +17,7 @@ import { wordsFor } from "../shape-words.js";
 import { clearMarks } from "./data-flags.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
-import { routeWithTab } from "./data-state.js";
+import { FILTER_SEGMENTS, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintViews } from "./data-views.js";
 
@@ -47,6 +47,25 @@ function placeTab(s) {
   }
 }
 
+/** On a phone the segments sit in the panel of the filters as well (see data.css). */
+const PHONE = "(max-width: 767px)";
+
+/**
+ * Count the filters of the panel behind the Filters button that narrow the list (the task or job, the classes, the
+ * images kept to measure, the tags, the flags and checks, and on a phone the segment) and write the count on the
+ * button.
+ * @param {Object} s - the state of the page.
+ */
+function paintFiltersCount(s) {
+  const segment = FILTER_SEGMENTS.has(s.filter.kind) && window.matchMedia(PHONE).matches;
+  const groups = [segment, s.scope.task !== null, (s.filter.classIds ?? []).length > 0, s.filter.kind === "reference", s.tags.names.length > 0, marksChosen(s.marks)];
+  const active = groups.filter(Boolean).length;
+  const badge = s.q("#filters-count");
+  badge.hidden = active === 0;
+  badge.textContent = active > 0 ? formatNumber(active) : "";
+  badge.setAttribute("aria-label", active > 0 ? t("ui.data.filters_active", { count: active }) : "");
+}
+
 /**
  * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
  * @param {Object} s - the state of the page.
@@ -58,9 +77,8 @@ export function paint(s) {
   const searching = s.nameText !== "";
   const tagged = s.tags.names.length > 0 || marksChosen(s.marks);
   const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || tagged;
-  const active = (s.filter.kind !== "all" ? 1 : 0) + (s.scope.task !== null ? 1 : 0) + (searching ? 1 : 0) + (s.ids.length > 0 ? 1 : 0) + (tagged ? 1 : 0);
   s.referenceBar?.setActive(s.filter.kind === "reference");
-  q("#filters-count").textContent = active > 0 ? ` (${active})` : "";  // how many filters narrow the list, on the button that hides them
+  paintFiltersCount(s);
   if (!narrowed && !loading) {
     s.projectImages = total;
   }
