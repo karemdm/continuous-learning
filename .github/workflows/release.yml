@@ -59,9 +59,9 @@ jobs:
         with:
           name: dist
           path: dist
-      - name: Create the draft release with the wheel and the sdist
+      - name: Create the draft release with the wheel, the sdist and the tested constraints
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+          gh release create "$GITHUB_REF_NAME" dist/* constraints.txt --repo "$GITHUB_REPOSITORY" --draft \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

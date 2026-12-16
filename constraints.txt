@@ -1,0 +1,63 @@
+# Tested versions of the core and `dev` dependencies (and of their dependencies), used by CI:
+#   pip install -e ".[dev]" -c constraints.txt
+# It only pins versions that pyproject.toml allows; an install without it (pip install .) still takes the newest
+# release of each package. The weekly `latest` CI job tests that newest resolution, so a breaking release shows
+# there first. To refresh it: in a new virtual environment run `pip install -e ".[dev]"`, then
+# `pip freeze --exclude-editable`, and keep the lines of the packages below (plus any new one). A package that a
+# platform does not need (pywin32-ctypes on Linux) is ignored by pip there.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+ast-serialize==0.13.1
+certifi==2026.11.20
+cfgv==3.5.0
+click==8.5.1
+colorama==0.4.6
+coverage==7.18.0
+distlib==0.4.4
+execnet==2.1.2
+fastapi==0.165.0
+filelock==4.2.4
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.29.0
+identify==2.6.20
+idna==3.20
+iniconfig==2.3.1
+jaraco-classes==3.4.0
+jaraco-context==6.1.2
+jaraco-functools==4.6.0
+jinja2==3.1.6
+keyring==25.7.0
+librt==0.17.0
+markupsafe==3.0.3
+more-itertools==11.2.1
+mypy==2.4.1
+mypy-extensions==1.2.0
+nodeenv==1.12.0
+numpy==2.5.4
+opentelemetry-api==1.45.3
+packaging==26.4
+pathspec==1.1.1
+pillow==13.0.0
+platformdirs==4.14.9
+pluggy==1.7.0
+pre-commit==4.7.0
+psutil==7.2.2
+pycocotools==2.0.11
+pydantic==2.14.4
+pydantic-core==2.50.5
+pygments==2.21.0
+pytest==9.2.0
+pytest-cov==7.1.0
+pytest-xdist==3.8.0
+python-discovery==1.9.9
+python-multipart==0.0.34
+pywin32-ctypes==0.2.3
+pyyaml==6.0.4
+ruff==0.17.6
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.55.0
+virtualenv==21.15.14
