@@ -352,7 +352,7 @@ function paint(s) {
   const boxes = state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
   const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
   paintExamples(s, state, words, boxes, total);
-  s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
+  s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
   const chosen = boxes ? null : latestChoice(s.ctx.info().models);
   s.likely.show(chosen?.model ?? null, chosen?.choice);
   s.problem.hidden = s.usable;
