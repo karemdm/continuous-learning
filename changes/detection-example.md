@@ -1,0 +1,1 @@
+- Examples: a detection example project (fridge objects, MIT licence) joins the catalogue: 40 images with their boxes, of which 10 per class teach and the rest is kept to measure, and 85 images to label.

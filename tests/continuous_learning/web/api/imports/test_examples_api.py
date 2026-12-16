@@ -30,7 +30,9 @@ def test_the_catalogue_shows_the_source_and_the_licence_and_never_a_size(client,
 
 def test_the_package_catalogue_is_served_without_any_download(client):
     data = client.get("/api/examples").json()["examples"]
-    assert [item["id"] for item in data] == ["concrete-surface"] and data[0]["ready"] is False
+    assert [item["id"] for item in data] == ["concrete-surface", "fridge-objects"]
+    assert not any(item["ready"] for item in data)
+    assert [item["type"] for item in data] == ["classification", "detection"]
 
 
 def test_a_download_without_consent_is_refused_with_the_licence_to_ask_about(client, kit):
@@ -121,3 +123,23 @@ def test_an_example_teaches_a_few_keeps_a_few_to_measure_and_leaves_the_rest_to_
     assert sorted(item["name"] for item in classes["classes"]) == ["cracked", "healthy"]
     listing = client.get(f"/api/projects/{made['project']['id']}/images?limit=1&type=classification").json()
     assert listing["total"] == 12
+
+
+def test_a_detection_example_makes_a_detection_project_with_boxes_and_images_to_label(client, example_kit):
+    pinned = {"labeled": [f"img_{number}.jpg" for number in range(6)], "teach": 1}
+    unlabeled = ["img_6.jpg", "img_7.jpg"]
+    client.app.state.examples = example_kit.build_boxes(count=8, images=8, unlabeled=unlabeled, **pinned)
+    client.app.state.examples_url = example_kit.url
+    wait_for(client, download(client).json()["id"])
+    made = client.post("/api/examples/tiles/project", json={"name": "Boxes"})
+    assert made.status_code == 201, made.text
+    project = made.json()["project"]
+    assert project["types"] == ["detection"]
+    done = wait_for(client, made.json()["job"]["id"])
+    assert done["state"] == "done", done
+    labels = done["result"]["labels"]
+    assert (labels["taught"], labels["reference"], labels["unlabeled"]) == (2, 4, 2)
+    classes = client.get(f"/api/projects/{project['id']}/types/detection/classes").json()["classes"]
+    assert sorted(item["name"] for item in classes) == ["cat", "dog"]
+    listing = client.get(f"/api/projects/{project['id']}/images?limit=1&type=detection").json()
+    assert listing["total"] == 8

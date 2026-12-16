@@ -3,7 +3,8 @@
 The archive of an example (``examples.py``) is downloaded to ``<workspace>/cache/examples/<id>/`` only when
 the person agreed (``consent``), checked against the pinned size and SHA-256, and only the images of the
 chosen folder are unpacked, with their class folders; the pinned ``unlabeled`` images go into
-``_unlabeled``. Then ``folder_of`` gives the folder the labelled import reads.
+``_unlabeled``. A detection example keeps its images folder and, for the labelled images only, their
+Pascal VOC files. Then ``folder_of`` gives the folder the import reads.
 
 A cancel stops between two chunks and deletes the partial file. An archive that is not the pinned one, or that
 holds unsafe names or too much, is deleted and the example stays not downloaded.
@@ -26,12 +27,14 @@ from continuous_learning.core.storage import JsonObject, replace_file
 from continuous_learning.data.examples import Example, ExampleError
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.ml.catalog.weights import Cancelled, DownloadCancelled, Progress, stream_download
+from continuous_learning.projects.project_models import DETECTION
 
 EXAMPLES_FOLDER = Path("cache") / "examples"
 DATA = "data"
 READY = "ready.json"
 PART = ".part"
 IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
+VOC_SUFFIX = ".xml"
 MAX_FILES = 5_000
 MAX_UNPACKED = 200_000_000  # bytes the chosen entries may unpack to: a pinned archive never comes near it
 
@@ -78,7 +81,7 @@ def is_ready(workspace_root: Path, example: Example) -> bool:
 
 
 def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
-    """Decide whether an entry of the archive is an image in a class folder of the chosen folder.
+    """Decide whether an entry of the archive is an image or a VOC file in a sub-folder of the chosen folder.
 
     Args:
         info: the entry.
@@ -96,11 +99,34 @@ def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
     if path.is_absolute() or ".." in path.parts or "\\" in info.filename or ":" in path.parts[0]:
         raise ExampleError("archive", "an entry leaves the folder")
     inside = path.is_relative_to(PurePosixPath(folder)) and len(path.relative_to(folder).parts) == 2
-    return path if inside and path.suffix.lower() in IMAGE_SUFFIXES else None
+    return path if inside and path.suffix.lower() in IMAGE_SUFFIXES | {VOC_SUFFIX} else None
+
+
+def _box_target(inner: PurePosixPath, example: Example) -> PurePosixPath | None:
+    """Give where a file of a detection example is unpacked: images, VOC files of labelled images, or neither.
+
+    Args:
+        inner: the entry inside the folder (``sub-folder/file``).
+        example: the detection example.
+
+    Returns:
+        ``images/file`` for a labelled image (every image when none is pinned), ``_unlabeled/file`` for a
+        pinned unlabelled one, ``annotations/file`` for the VOC file of a labelled image; None otherwise.
+    """
+    pinned = bool(example.labeled or example.unlabeled)
+    image = inner.suffix.lower() in IMAGE_SUFFIXES
+    if inner.parent.name == example.images_folder and image:
+        if inner.name in example.unlabeled:
+            return PurePosixPath(UNLABELED_NAME, inner.name)
+        return inner if not pinned or inner.name in example.labeled else None
+    if inner.parent.name == example.annotations_folder and inner.suffix.lower() == VOC_SUFFIX:
+        stems = {PurePosixPath(name).stem for name in example.labeled}
+        return inner if not pinned or inner.stem in stems else None
+    return None
 
 
 def _target(path: PurePosixPath, example: Example) -> PurePosixPath | None:
-    """Give where an image of a class folder is unpacked, inside the folder of the classes.
+    """Give where a file of the chosen folder is unpacked, inside that folder.
 
     Args:
         path: the entry in the archive.
@@ -108,8 +134,13 @@ def _target(path: PurePosixPath, example: Example) -> PurePosixPath | None:
 
     Returns:
         ``class/file`` for every image, or for a pinned labelled one; ``_unlabeled/file`` for a pinned
-        unlabelled one; None for an image the example does not pin.
+        unlabelled one; None for an image the example does not pin or a VOC file of a classification
+        example. A detection example is ruled by ``_box_target``.
     """
+    if example.type == DETECTION:
+        return _box_target(path.relative_to(example.folder), example)
+    if path.suffix.lower() not in IMAGE_SUFFIXES:
+        return None
     inner = path.relative_to(example.folder).as_posix()
     if inner in example.unlabeled:
         return PurePosixPath(UNLABELED_NAME, path.name)
@@ -127,7 +158,7 @@ def unpack(archive: Path, target: Path, example: Example) -> int:
         example: the example (its ``folder`` says which entries to take).
 
     Returns:
-        How many images were written.
+        How many images were written (a VOC file is not counted).
 
     Raises:
         ExampleError: if an entry leaves the folder, the archive holds too much, or it is not a zip.
@@ -145,7 +176,7 @@ def unpack(archive: Path, target: Path, example: Example) -> int:
                     shutil.copyfileobj(source, handle)
     except zipfile.BadZipFile as error:
         raise ExampleError("archive", "is not a zip file") from error
-    return len(chosen)
+    return sum(1 for _, place in chosen if place.suffix.lower() in IMAGE_SUFFIXES)
 
 
 def _finish(workspace_root: Path, part: Path, example: Example) -> Path:

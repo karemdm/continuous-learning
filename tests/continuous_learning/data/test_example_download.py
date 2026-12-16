@@ -153,3 +153,25 @@ def test_only_the_pinned_images_are_unpacked_and_the_unlabelled_ones_have_their_
         "cracked/cracked_0.jpg",
         "healthy/healthy_1.jpg",
     ]
+
+
+def test_a_detection_example_keeps_the_voc_files_of_its_labelled_images_only(tmp_path, example_kit):
+    pinned = {"labeled": ["img_0.jpg", "img_1.jpg"], "unlabeled": ["img_2.jpg", "img_3.jpg"], "images": 4}
+    example = example_kit.build_boxes(**pinned).get("tiles")
+    folder = fetch(tmp_path / "ws", example, example_kit.url)
+    found = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*.*"))
+    assert found == [
+        "_unlabeled/img_2.jpg",
+        "_unlabeled/img_3.jpg",
+        "annotations/img_0.xml",
+        "annotations/img_1.xml",
+        "images/img_0.jpg",
+        "images/img_1.jpg",
+    ]
+
+
+def test_a_detection_example_without_pins_keeps_every_image_and_voc_file(tmp_path, example_kit):
+    example = example_kit.build_boxes(count=3).get("tiles")
+    folder = fetch(tmp_path / "ws", example, example_kit.url)
+    assert sorted(path.name for path in folder.iterdir()) == ["annotations", "images"]
+    assert [len(list((folder / name).iterdir())) for name in ("annotations", "images")] == [3, 3]
