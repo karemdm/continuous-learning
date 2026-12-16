@@ -1,7 +1,8 @@
 /**
  * The card "Progress" of Overview: for each class the images labeled now, the goal (one number for every class,
  * 10 until the person changes it), a bar and how many are missing; the classes under the goal link to Label on that
- * class. A goal is a plan, never a rule: nothing waits for it.
+ * class. A line under the title says what is counted and what the goal sets. A goal is a plan, never a rule: nothing
+ * waits for it and saving it never changes learning.
  * @module components/goal-card
  */
 
@@ -157,6 +158,7 @@ export function drawGoalCard(host, data) {
     el(
       "div",
       { class: "goal-card" },
+      el("p", { class: "muted goal-hint", text: t("ui.goal.hint") }),
       el(
         "div",
         { class: "goal-project" },
