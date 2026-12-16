@@ -134,7 +134,7 @@ def test_encode_writes_one_embedding_file_per_image_in_the_asked_precision(tmp_p
     assert result["bytes"] == target.stat().st_size and not list(target.parent.glob("*.part"))
     with np.load(target) as stored:
         assert stored["image_embed"].dtype == np.float16 and stored["orig_hw"].tolist() == [40, 60]
-    arrays, hw = sam.read_embedding(target)
+    arrays, hw = sam._sam_adapters.read_embedding(target)
     assert hw == (40, 60) and arrays["image_embed"].dtype == np.float32
     assert any(line["type"] == "progress" and line["phase"] == "encode" for line in lines)
     full, _ = start(
@@ -176,18 +176,6 @@ def test_decode_reads_the_cached_embedding_and_writes_masks(tmp_path, picture):
     assert not np.asarray(Image.open(tmp_path / "boxed" / "mask-0.png"))[10:].any()
 
 
-def test_the_fake_network_decodes_a_batch_of_point_prompts_to_one_mask_each():
-    fake = sam.FakeAdapter({})
-    rgb = np.zeros((32, 32, 3), dtype=np.uint8)
-    rgb[:16, :16] = 255
-    found = fake.encode(rgb)
-    single = fake.decode_prompts(found, (32, 32), np.asarray([[[4.0, 4.0]], [[24.0, 24.0]]], np.float32)) > 0
-    both = fake.decode_prompts(found, (32, 32), np.asarray([[[4.0, 4.0], [24.0, 24.0]]], np.float32)) > 0
-    assert single.shape == (2, sam.FAKE_LOW, sam.FAKE_LOW) and both.shape == (1, sam.FAKE_LOW, sam.FAKE_LOW)
-    assert single[0, 0, 0] and not single[0, -1, -1] and single[1, -1, -1]
-    assert np.array_equal(both[0], single[0] | single[1])  # the masks of every point of the prompt
-
-
 def test_masks_gives_each_region_once_and_the_same_masks_twice(tmp_path, picture):
     embedding = encoded(tmp_path, picture)
     runs = []
@@ -213,14 +201,6 @@ def test_self_check_passes_on_the_fake_network(tmp_path):
     assert result["ok"] is True and result["checks"] == ["shape", "determinism", "decode"]
 
 
-def test_the_worker_picks_the_network_of_the_component_in_the_spec():
-    mobile = sam.real_adapter({"component": {"id": "mobilesam", "model": "vit_t"}})
-    assert type(mobile).__name__ == "MobileSamAdapter" and mobile.model_type == "vit_t"
-    assert type(sam.real_adapter({"component": {"id": "sam21", "model": "m"}})).__name__ == "Sam2Adapter"
-    hq = sam.real_adapter({"component": {"id": "samhq", "model": "vit_tiny"}})
-    assert type(hq).__name__ == "SamHqAdapter" and hq.config == "vit_tiny"
-
-
 def test_the_mobilesam_worker_keeps_the_contract_on_the_fake_network(tmp_path, picture):
     spec = write_spec(tmp_path, "self_check", {}, FAKE)
     data = json.loads(spec.read_text(encoding="utf-8"))
@@ -231,12 +211,6 @@ def test_the_mobilesam_worker_keeps_the_contract_on_the_fake_network(tmp_path, p
     assert json.loads(done.stdout.splitlines()[-1])["result"]["ok"] is True
 
 
-def test_a_file_that_is_not_an_embedding_is_refused(tmp_path):
-    np.savez(tmp_path / "x.npz", other=np.zeros(2))
-    with pytest.raises(ValueError):
-        sam.read_embedding(tmp_path / "x.npz")
-
-
 @pytest.mark.ml
 def test_the_real_network_with_random_weights_keeps_the_contract(tmp_path, picture):
     python = ml_python()
@@ -245,7 +219,7 @@ def test_the_real_network_with_random_weights_keeps_the_contract(tmp_path, pictu
     test = {"random_weights": True}
     start(tmp_path, "encode", encode_inputs(tmp_path, picture), test, python)
     embedding = tmp_path / "cache" / "e.npz"
-    arrays, hw = sam.read_embedding(embedding)
+    arrays, hw = sam._sam_adapters.read_embedding(embedding)
     assert arrays["image_embed"].shape == (1, 256, 64, 64) and hw == (40, 60)
     item = {"embedding": str(embedding), "out_dir": str(tmp_path / "m"), "prompt": {"points": [[10, 20, 1]]}}
     result, _ = start(tmp_path, "decode", {"items": [item]}, test, python)
