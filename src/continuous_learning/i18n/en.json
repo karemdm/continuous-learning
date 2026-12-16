@@ -3765,7 +3765,7 @@
   "ui.models.versions.col_reference_masks": "Mask mAP50 or mIoU on kept images (interval, n images)",
   "ui.evaluate.mask.map": "Mask mAP50",
   "ui.evaluate.groups.title": "By group",
-  "ui.evaluate.groups.intro": "The same measure split by group of images kept to measure, from what the version kept when it was measured, so a group of every image gives the number of Measure. A group with a much lower number shows where the model fails.",
+  "ui.evaluate.groups.intro": "The same measure, split by the groups chosen in Group by. A group with a much lower score shows where the model fails.",
   "ui.evaluate.groups.by_label": "Group by",
   "ui.evaluate.groups.by.tag": "Tag",
   "ui.evaluate.groups.by.batch": "Import batch",

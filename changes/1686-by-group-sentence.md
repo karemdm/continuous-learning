@@ -1,0 +1,1 @@
+- Evaluate > By group: the opening sentence is one plain line about what the groups show.

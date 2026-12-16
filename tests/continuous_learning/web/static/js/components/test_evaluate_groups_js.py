@@ -56,3 +56,12 @@ def test_a_group_says_when_the_whole_measure_is_short_and_when_its_number_is_a_r
     )
     assert whole == "ui.evaluate.groups.short_whole" and dash == "–"
     assert recall.startswith(plain) and recall != plain
+
+
+def test_the_by_group_heading_opens_with_one_plain_sentence():
+    for language, start in (
+        ("en", "The same measure, split by the groups chosen in Group by."),
+        ("pt", "A mesma medida, separada pelos grupos escolhidos em Agrupar por."),
+    ):
+        intro = texts(language)["ui.evaluate.groups.intro"]
+        assert intro.startswith(start) and intro.count(".") == 2
