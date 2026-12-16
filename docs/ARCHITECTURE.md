@@ -761,6 +761,14 @@ shared (`data/importing/labeled_import.py`).
   `shares`, `units`, `parts` (per part `images`, `classes`: images per class id, `no_object`), `classes` (`id`,
   `name`) and `few`: `{class, part, images}` for each class with fewer than `minimum` (3) images in a part with a
   share. An empty type gives zeros and no warning.
+- **Results export** (`data/export/results.py`, `data/export/results_objects.py`,
+  `POST /projects/{id}/export/results`, job `export_dataset` with `params.layout: results`): the answers of the
+  model for the images nobody labelled, read from their suggestions, for `scope` `all` or `selected` (`ids`),
+  narrowed by `task` and `tag`. It copies no image and writes `results.csv` (`image_id`, `file`, `answer`,
+  `level` in words, `score`, `anomaly_score` for anomaly, `version`; for boxes, polygons and masks the objects
+  per level) and `results.json`; boxes, polygons and masks also get `results_coco.json` (COCO with `score` and,
+  for masks, `segmentation` traced from the PNG). An image kept to measure never gives its answer: the result
+  counts it as `kept_to_measure_left_out`, and the chosen images without an answer as `without_answer`.
 - **Training set export** (`data/export/training_set.py`, `data/export/training_manifest.py`,
   `POST /projects/{id}/export/training-set`, job `export_dataset` with `params.layout: training_set`): the body of
   the preview plus `folder` and `confirmed` (the folder is checked as for the export: new or empty, outside the

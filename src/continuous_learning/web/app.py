@@ -69,6 +69,7 @@ from continuous_learning.web.api.imports import (
     export_api,
     labeled_import_api,
     masks_import_api,
+    results_export_api,
     shapes_import_api,
 )
 from continuous_learning.web.api.labels import (
@@ -319,6 +320,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(masks_import_api.router)
     app.include_router(shapes_import_api.router)
     app.include_router(export_api.router)
+    app.include_router(results_export_api.router)
     app.include_router(archive_api.router)
     app.include_router(jobs_api.router)
     app.include_router(ml_api.router)
