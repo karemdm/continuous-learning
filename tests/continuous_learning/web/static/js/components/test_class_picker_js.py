@@ -46,3 +46,10 @@ def test_the_list_of_classes_has_a_name_that_follows_the_language():
     picker = read_static("js", "components", "class-picker.js")
     render = picker[picker.index('input.setAttribute("placeholder"') :]
     assert 's.list.setAttribute("aria-label", t("ui.picker.list"))' in render
+
+
+def test_a_class_with_a_description_shows_it_in_its_tooltip():
+    picker = read_static("js", "components", "class-picker.js")
+    assert "return item.description ? `${item.name}: ${item.description}` : item.name;" in picker
+    assert picker.count("title: classTitle(item)") == 2  # the list and the recent classes
+    assert picker.count('"aria-description": item.description || null') == 2

@@ -137,6 +137,15 @@ function pick(s, item, how) {
 }
 
 /**
+ * Give the tooltip of a class: its name, and its description when Settings gave it one.
+ * @param {{name: string, description?: string}} item - the class.
+ * @returns {string} the text.
+ */
+export function classTitle(item) {
+  return item.description ? `${item.name}: ${item.description}` : item.name;
+}
+
+/**
  * Build the row or chip of one class.
  * @param {Object} s - the state of the picker.
  * @param {{id: string, name: string, color: string}} item - the class.
@@ -154,7 +163,8 @@ function buildOption(s, item) {
       "data-id": item.id,
       "aria-selected": String(item.id === s.currentId),
       "aria-label": s.describe(item, count, place),
-      title: item.name,
+      "aria-description": item.description || null,
+      title: classTitle(item),
       style: `--c: ${item.color}`,
     },
     s.numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
@@ -186,8 +196,9 @@ function recentItem(s, item, index) {
         type: "button",
         class: "picker-recent-item",
         style: `--c: ${item.color}`,
-        title: item.name,
+        title: classTitle(item),
         "aria-label": s.describe(item, s.counts[item.id] ?? 0, s.positions.get(item.id) ?? 0),
+        "aria-description": item.description || null,
         onclick: () => pick(s, item, "click"),
       },
       el("span", { class: "picker-key picker-key-shift", "aria-hidden": "true", text: `⇧${index + 1}` }),

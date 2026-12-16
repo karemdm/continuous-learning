@@ -6,6 +6,7 @@
  */
 
 import { mountBoxes } from "../components/boxes/box-screen.js";
+import { mountInstructions } from "../components/label-instructions.js";
 import { mountLabel } from "../components/label/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
@@ -47,6 +48,7 @@ export function showLabel(root, restart, scope = null) {
       if (signal.aborted) {
         return undefined;
       }
+      mountInstructions(root.querySelector("#label-instructions"), project, signal);
       // boxes, and the polygons and masks of segmentation, share the workspace of shapes
       const drawn = BOX_TYPES.has(project.type) || SHAPE_TYPES.has(project.type);
       return drawn ? mountBoxes(root, project, signal, scope, restart) : mountLabel(root, project, signal, scope);

@@ -32,7 +32,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 
 /* 768 to 1099: a narrower tool rail (icons) and the queue as a filmstrip under the image */
 @media (max-width: 1099px) {
-  #label-keys span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
+  :is(#label-keys, #label-instructions) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
   .label-queue { grid-column: 1; grid-row: 2; }
   .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
@@ -106,6 +106,9 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-head-more { display: inline-flex; order: -1; flex: none; margin-inline-start: auto; inline-size: var(--hit-min); min-block-size: var(--hit-min); }
   .label-head:has(~ .label-app[hidden]) > .label-head-more { display: none; }  /* nothing to show while the page loads */
   .label-head-more[aria-expanded="true"] { background: var(--surface-2); }
+  /* the instructions stay one tap away, as an icon left of ⋯ */
+  .label-head > #label-instructions { order: -1; flex: none; margin-inline-start: auto; min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
+  .label-head > #label-instructions:not([hidden]) ~ .label-head-more { margin-inline-start: 0; }
   .label-head > .label-progress { flex: 1 1 100%; }
   .label-head:not([data-head="open"]) > :is(#label-goal, #label-learn, #label-auto) { display: none; }
   .label-app:not([data-head="open"]) :is(.review-order, .label-check-open, .review-learn-first) { display: none; }
