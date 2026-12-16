@@ -93,7 +93,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
         picture.classList.remove("is-loading");
       }
     });
-    original.src = `/api/images/${image.id}/file`;
+    original.src = `/api/images/${image.id}/view`;
     marks?.show(image);
     extra?.show(image);
     previous.disabled = current === 0;

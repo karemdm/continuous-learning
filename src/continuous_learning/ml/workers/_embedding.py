@@ -5,7 +5,7 @@ real backbone (``backbone.py``, torch) and the fake backbone of the tests. A bac
 ``encode``, that turns a float32 batch ``(B, 3, size, size)`` into float32 L2-normalised rows ``(B, dim)``.
 
 - **Decode** (``rgb8_exif``): Pillow, EXIF orientation applied, converted to 8-bit RGB (a grey image repeats
-  its channel; 16-bit and float images are scaled to 8 bits).
+  its channel; 16-bit and float images are scaled to 8 bits by the range of their pixels, ``eight_bits``).
 - **Resize** (``squash``): the whole image to ``size x size`` with the chosen interpolation (Pillow filters
   the image when it shrinks it). Nothing is cropped: a defect near the border stays in the input.
 - **Normalise**: ``(pixel / 255 - mean) / std`` per channel, channels first.
@@ -34,11 +34,47 @@ SEGMENT_PREFIX = "seg-"
 FILTERS = {"bicubic": Image.Resampling.BICUBIC, "bilinear": Image.Resampling.BILINEAR}
 EIGHT_BITS = 255.0
 SIXTEEN_BITS = 65535.0
+LOW_PERCENTILE = 0.5
+HIGH_PERCENTILE = 99.5
+SAMPLE = 1_000_000  # pixels: the percentiles of a bigger picture are taken on an even grid of about this many
 QUARTER_TURNS = 4
 DIHEDRAL = 8  # the 4 rotations and the 4 rotations of the mirror image
 
 Encode = Callable[[np.ndarray], np.ndarray]
 Prepare = Callable[[str], np.ndarray]
+
+
+def eight_bits(values: np.ndarray, sixteen: bool) -> np.ndarray:
+    """Scale the pixels of a 16-bit, 32-bit or float picture to 8 bits by the range of the pixels.
+
+    The same rule as ``continuous_learning.data.media.display.eight_bits`` (the thumbnail and Label), kept
+    here because the workers do not import the program: the 0.5 and 99.5 percentiles, the minimum and maximum
+    when those are equal, the full range of the format for a flat picture; values of a 32-bit or float picture
+    that already fit in 0 to 255 are kept.
+
+    Args:
+        values: the pixels, one channel.
+        sixteen: True for a 16-bit picture.
+
+    Returns:
+        ``uint8`` pixels of the same shape.
+    """
+    data = np.nan_to_num(values.astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    if data.size == 0:
+        return data.astype(np.uint8)
+    low, high = float(data.min()), float(data.max())
+    if not sixteen and low >= 0 and high <= EIGHT_BITS:
+        return data.astype(np.uint8)
+    step = max(1, int((data.size / SAMPLE) ** 0.5))
+    sample = data[::step, ::step] if data.ndim == 2 else data.reshape(-1)[:: step * step]
+    window = np.percentile(sample, (LOW_PERCENTILE, HIGH_PERCENTILE))
+    if window[1] > window[0]:
+        low, high = float(window[0]), float(window[1])
+    if high <= low:
+        low, high = 0.0, SIXTEEN_BITS if sixteen or high > EIGHT_BITS else EIGHT_BITS
+    scaled = (data - low) * (EIGHT_BITS / (high - low))
+    result: np.ndarray = scaled.clip(0, EIGHT_BITS).astype(np.uint8)
+    return result
 
 
 def decode(path: str) -> Image.Image:
@@ -57,10 +93,7 @@ def decode(path: str) -> Image.Image:
         image = ImageOps.exif_transpose(opened)
         image.load()
     if image.mode.startswith("I;16") or image.mode in ("I", "F"):
-        data = np.asarray(image, dtype=np.float32)
-        if image.mode.startswith("I;16") or float(data.max(initial=0)) > EIGHT_BITS:
-            data = data / SIXTEEN_BITS * EIGHT_BITS
-        image = Image.fromarray(np.clip(data, 0, EIGHT_BITS).astype(np.uint8))
+        image = Image.fromarray(eight_bits(np.asarray(image), image.mode.startswith("I;16")))
     return image.convert("RGB")
 
 

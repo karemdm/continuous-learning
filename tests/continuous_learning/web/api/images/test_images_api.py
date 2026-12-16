@@ -4,6 +4,7 @@ import hashlib
 import io
 import os
 
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -436,3 +437,30 @@ def test_more_than_five_hundred_ids_are_a_422(client, pid, folder):
     response = client.get(url, params={"ids": ",".join(many)})
     assert response.status_code == 422 and response.json()["params"] == {"fields": "ids"}
     assert client.get(url, params={"ids": ",".join(many[:500])}).status_code == 200
+
+
+def test_view_is_the_original_for_a_browser_picture(client, pid, folder):
+    import_done(client, pid, folder)
+    image_id = first_id(client, pid)
+    view = client.get(f"/api/images/{image_id}/view")
+    assert view.content == client.get(f"/api/images/{image_id}/file").content
+    assert view.headers["content-type"] == "image/jpeg"
+
+
+def test_view_of_a_sixteen_bit_picture_is_a_bright_png(client, pid, tmp_path):
+    folder = tmp_path / "deep"
+    folder.mkdir()
+    values = (np.arange(60 * 40) % 4096).reshape(40, 60).astype(np.uint16)
+    Image.fromarray(values).save(folder / "xray.tif")
+    import_done(client, pid, folder)
+    image_id = first_id(client, pid)
+    response = client.get(f"/api/images/{image_id}/view")
+    assert response.headers["content-type"] == "image/png"
+    with Image.open(io.BytesIO(response.content)) as shown:
+        assert shown.size == (60, 40) and np.asarray(shown).max() == 255
+    etag = response.headers["etag"]
+    assert etag == f'"{image_id}-view"'
+    again = client.get(f"/api/images/{image_id}/view", headers={"If-None-Match": etag})
+    assert again.status_code == 304 and again.content == b""
+    with Image.open(io.BytesIO(client.get(f"/api/images/{image_id}/thumb").content)) as thumb:
+        assert np.asarray(thumb.convert("L")).max() > 200
