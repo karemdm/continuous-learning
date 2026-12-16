@@ -11,7 +11,7 @@ import { ApiError, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
-import { t } from "../../shell/i18n.js";
+import { currentLanguage, t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock } from "./curation-embed.js";
 import { waitForJob } from "./curation-jobs.js";
@@ -105,17 +105,39 @@ function buildParts(m) {
   m.tipName = el("span");
   m.tip = el("div", { class: "cur-tip", hidden: true }, m.tipImage, m.tipName);
   m.tipTimer = 0;
-  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.keys, m.tip, buildZoomControls(m));
-  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar", "aria-label": t("ui.curation.map.toolbar") });
-  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
+  m.zoom = el("div");  // the zoom controls take its place in paintTexts
+  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.keys, m.tip, m.zoom);
+  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar" });
   m.legendList = el("ul", { class: "cur-legend" });
-  m.clusterList = el("ul", { class: "cur-clusters", "aria-label": t("ui.curation.map.clusters") });
+  m.clusterList = el("ul", { class: "cur-clusters" });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
-  m.clustersNote = el("p", { class: "muted cur-clusters-note", text: t("ui.curation.map.clusters_hidden"), hidden: true });
-  m.element = el("section", { class: "cur-map", "aria-label": t("ui.curation.map.title") }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
+  m.clustersNote = el("p", { class: "muted cur-clusters-note", hidden: true });
+  m.element = el("section", { class: "cur-map" }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
+  paintTexts(m);
   m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
   m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
   m.clusterList.addEventListener("keydown", (event) => clusterKey(m, event));
+}
+
+/**
+ * Write the fixed texts of the map in the language now in use: the toolbar and the zoom controls are built again,
+ * the names of the map, the toolbar and the cluster list and the note of hidden clusters are written again. It
+ * does nothing when the language has not changed since the last time.
+ * @param {Object} m - the map state.
+ */
+function paintTexts(m) {
+  if (m.language === currentLanguage()) {
+    return;
+  }
+  m.language = currentLanguage();
+  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
+  const zoom = buildZoomControls(m);
+  m.zoom.replaceWith(zoom);
+  m.zoom = zoom;
+  m.toolbar.setAttribute("aria-label", t("ui.curation.map.toolbar"));
+  m.clusterList.setAttribute("aria-label", t("ui.curation.map.clusters"));
+  m.clustersNote.textContent = t("ui.curation.map.clusters_hidden");
+  m.element.setAttribute("aria-label", t("ui.curation.map.title"));
 }
 
 /**
@@ -189,6 +211,7 @@ async function load(m) {
  */
 function repaint(m) {
   const ready = m.data?.ready === true;
+  paintTexts(m);
   m.regions = m.getRegions();
   if (window.matchMedia(NARROW).matches && m.gesture === null) {
     m.tool = "click";

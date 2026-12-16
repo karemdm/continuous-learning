@@ -1,0 +1,1 @@
+- The Curation map toolbar, its zoom buttons and the key list follow a change of language without reloading the page.
