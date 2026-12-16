@@ -230,34 +230,34 @@
 
   <section class="library" id="data-library" role="tabpanel" aria-labelledby="data-tab-images" hidden>
     <h2 class="sr-only" id="library-title" data-i18n="ui.data.library">{{ t["ui.data.library"] }}</h2>
-    {#- one toolbar: the scope (task, job), the filters as one segmented control, the count and the size -#}
+    {#- three rows at most: the segments, "Review in Label" and the size; the search, the Filters button with how many
+        filters it holds, Select all shown and the count; the panel of the filters, open on demand -#}
     <div class="library-bar">
-      {#- on a phone the controls sit behind one "Filters" button (a sheet of controls under the toolbar) -#}
-      <button type="button" class="btn btn-secondary btn-sm filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="library-controls">
-        {{ icon("settings") }}<span data-i18n="ui.data.filters">{{ t["ui.data.filters"] }}</span><span id="filters-count"></span>
-      </button>
-      <div class="library-controls" id="library-controls">
-        <div class="data-row data-row-top">
-          <div class="data-review" id="data-filters"></div>
-          <div class="data-row-end">
-            <span id="data-in-label"></span>
-            <div class="segmented size-control" id="thumb-size" role="group" aria-label="{{ t['ui.data.size'] }}" data-i18n-aria-label="ui.data.size">
-              <button type="button" data-size="6" aria-pressed="false" title="{{ t['ui.data.size.small'] }}" data-i18n-title="ui.data.size.small">S</button>
-              <button type="button" data-size="8" aria-pressed="true" title="{{ t['ui.data.size.medium'] }}" data-i18n-title="ui.data.size.medium">M</button>
-              <button type="button" data-size="12" aria-pressed="false" title="{{ t['ui.data.size.large'] }}" data-i18n-title="ui.data.size.large">L</button>
-            </div>
+      <div class="data-row data-row-top">
+        <div class="data-review" id="data-filters"></div>
+        <div class="data-row-end">
+          <span id="data-in-label"></span>
+          <div class="segmented size-control" id="thumb-size" role="group" aria-label="{{ t['ui.data.size'] }}" data-i18n-aria-label="ui.data.size">
+            <button type="button" data-size="6" aria-pressed="false" title="{{ t['ui.data.size.small'] }}" data-i18n-title="ui.data.size.small">S</button>
+            <button type="button" data-size="8" aria-pressed="true" title="{{ t['ui.data.size.medium'] }}" data-i18n-title="ui.data.size.medium">M</button>
+            <button type="button" data-size="12" aria-pressed="false" title="{{ t['ui.data.size.large'] }}" data-i18n-title="ui.data.size.large">L</button>
           </div>
         </div>
-        <div class="data-row data-row-filters">
-          <div id="data-scope"></div>
-          <div id="data-search"></div>
-          <div id="data-text-search"></div>
-          <div id="data-ids"></div>
-          <div id="data-class-filters"></div>
-        </div>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" id="select-all"></button>
-      <p class="library-count" id="library-count" role="status"></p>
+      <div class="data-row data-row-search">
+        <div id="data-search"></div>
+        <div id="data-text-search"></div>
+        <button type="button" class="btn btn-secondary btn-sm filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="library-controls">
+          {{ icon("settings") }}<span data-i18n="ui.data.filters">{{ t["ui.data.filters"] }}</span><span class="filters-count" id="filters-count" hidden></span>
+        </button>
+        <div id="data-ids"></div>
+        <button type="button" class="btn btn-secondary btn-sm" id="select-all"></button>
+        <p class="library-count" id="library-count" role="status"></p>
+      </div>
+      <div class="library-controls" id="library-controls">
+        <div id="data-scope"></div>
+        <div id="data-class-filters"></div>
+      </div>
     </div>
     <div id="data-text-status"></div>
     <div id="data-reference"></div>

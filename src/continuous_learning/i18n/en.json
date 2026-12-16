@@ -488,6 +488,7 @@
   "ui.data.tabs": "Sections of Data",
   "ui.data.tab_images": "Images",
   "ui.data.filters": "Filters",
+  "ui.data.filters_active": "{count} {count:filter|filters} active",
   "ui.data.import": "Import",
   "ui.data.context.importing": "Importing: the images, tasks and labels are counted when it ends.",
   "ui.data.context": "{images} · {tasks} · {progress}",

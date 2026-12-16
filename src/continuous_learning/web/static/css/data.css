@@ -235,26 +235,26 @@
 .library-bar .btn-sm { min-block-size: var(--control-row); }
 /* the select says what it is by its first option ("All tasks"); the caption stays for screen readers */
 .library-bar .scope-field .input { min-block-size: var(--control-row); font-size: var(--text-base); }
-.library-controls { display: flex; flex-direction: column; gap: var(--space-2); flex: 1 1 100%; min-inline-size: 0; }
-/* row 1: the segments at the left, "Review in Label" and the size at the right; row 2: the task and the filters; both start at the gutter */
-.data-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+/* row 1: the segments at the left, "Review in Label" and the size at the right; row 2: the search, the Filters button,
+   Select all shown and the count; the panel of the filters opens under them */
+.data-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1 1 100%; min-inline-size: 0; }
 .data-row-top { align-items: flex-start; justify-content: space-between; }
 .data-review { flex: 1 1 0; min-inline-size: min(100%, 24rem); }
 .data-row-end { display: flex; flex: none; align-items: center; gap: var(--space-2); }
-.data-row-filters { column-gap: var(--space-3); }
-.filters-toggle { display: none; }
-/* from 1100 px (no Filters button) Select all shown and the count end the row of the filters */
-@media (min-width: 1100px) {
-  .library-controls { display: contents; }
-  .library-controls > .data-row-top { flex: 1 1 100%; }
-  .library-controls > .data-row-filters { flex: 1 1 0; min-inline-size: min(100%, 36rem); }
-  .data-row-filters > #data-search { flex-basis: 12rem; }  /* the search grows into what is left, after the chips */
-}
+.filters-toggle { gap: var(--space-1_5); }
+.filters-toggle[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+.filters-count { min-inline-size: 1.25rem; padding: 0 var(--space-1_5); border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: var(--text-sm); font-variant-numeric: tabular-nums; line-height: 1.25rem; text-align: center; }
+.filters-count[hidden] { display: none; }
+.library-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.library-bar[data-open] .library-controls { display: flex; }
+#data-class-filters { flex: 1 1 24rem; }
+.library-controls > * { min-inline-size: 0; max-inline-size: 100%; }  /* a long row of class chips scrolls inside itself, never past the screen */
 /* the "learn first" line sits beside the segments when there is room, not on a row of its own */
 @media (min-width: 1280px) {
   .data-review .review-filter > .review-learn-first { flex: 1 1 auto; }
 }
-.library-count { margin: 0 0 0 auto; font-size: var(--text-base); color: var(--text-2); font-variant-numeric: tabular-nums; }
+#select-all { margin-inline-start: auto; }
+.library-count { margin: 0; font-size: var(--text-base); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .size-control > button[aria-pressed="true"]::before { content: none; }
 .size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); font-weight: var(--weight-medium); }  /* no width change */
 
@@ -278,13 +278,13 @@
   .selection-count { flex-basis: 100%; }
   .library-count { margin-inline-start: 0; }
 }
-/* up to a tablet the filters sit behind one button; above it they are one row of two groups */
-@media (max-width: 1099px) {
-  .filters-toggle { display: inline-flex; }
-  .library-controls { display: none; inline-size: 100%; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
-  .library-bar[data-open] .library-controls { display: flex; }
+/* on a phone the segments, "Review in Label" and the size join the panel too: the toolbar is the search and one row */
+@media (max-width: 767px) {
+  .data-row-search { order: 1; }
+  .data-row-top { order: 2; }
+  .library-controls { order: 3; flex-direction: column; align-items: flex-start; }
+  .library-bar:not([data-open]) .data-row-top { display: none; }
   .library-controls .filter-bar { flex-wrap: wrap; }
-  .library-controls > * { min-inline-size: 0; max-inline-size: 100%; }  /* a long row of class chips scrolls inside itself, never past the screen */
   .library-controls .chip-group-label { flex-basis: 100%; padding-inline: 0; }
 }
 

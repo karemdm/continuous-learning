@@ -488,6 +488,7 @@
   "ui.data.tabs": "Seções de Dados",
   "ui.data.tab_images": "Imagens",
   "ui.data.filters": "Filtros",
+  "ui.data.filters_active": "{count} {count:filtro ativo|filtros ativos}",
   "ui.data.import": "Importar",
   "ui.data.context.importing": "Importando: as imagens, as tasks e os rótulos são contados quando terminar.",
   "ui.data.context": "{images} · {tasks} · {progress}",
