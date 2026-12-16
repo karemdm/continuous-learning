@@ -1,0 +1,1 @@
+- A new route gives the outlines of the boxes, polygons and masks of many images at once, light enough to draw them on the thumbnails of the grid.

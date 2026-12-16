@@ -75,6 +75,7 @@ from continuous_learning.web.api.labels import (
     geometry_issues_api,
     geometry_settings_api,
     labels_api,
+    outlines_api,
     shape_labels_api,
     suggestions_api,
 )
@@ -310,6 +311,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(tasks_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)
+    app.include_router(outlines_api.router)
     app.include_router(geometry_issues_api.router)
     app.include_router(geometry_settings_api.router)
     app.include_router(labeled_import_api.router)
