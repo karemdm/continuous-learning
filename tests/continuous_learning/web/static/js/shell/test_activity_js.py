@@ -29,8 +29,8 @@ def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the
     """`resumed` of the job is a sentence in the Activity row and in the card of the run."""
     activity = read_static("js", "shell", "activity.js")
     assert (
-        'job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") })'
-        in activity
+        "job.resumed > 0 && ACTIVE.includes(job.state) ? "
+        'el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") })' in activity
     )
     detail = read_static("js", "components", "run-detail.js")
     assert (
@@ -54,3 +54,22 @@ def test_activity_names_the_learning_not_its_preparation_and_shows_the_step_as_a
     assert 'job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest"' in activity
     assert '"activity-phase muted"' in activity
     assert ".activity-phase {" in read_static("css", "shell.css")
+
+
+def test_activity_keeps_the_finished_jobs_with_filters_their_error_and_a_link_to_what_they_made():
+    """Done, failed and cancelled jobs stay under the running ones; chips filter them; a training links to
+    its run."""
+    activity = read_static("js", "shell", "activity.js")
+    assert 'done: ["done"], failed: ["failed", "cancelled"] };' in activity
+    assert 'modelsHref(job.project, "runs", { run: job.id })' in activity
+    assert 'job.state === "failed" && job.error_code' in activity
+    assert "codeText(job.error_code, job.error_params)" in activity
+    assert "formatDate(job.finished)" in activity and "count.textContent = String(running);" in activity
+    css = read_static("css", "shell.css")
+    assert ".activity-filters {" in css and ".activity-error {" in css
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for name in ("all", "active", "done", "failed", "label"):
+            assert texts[f"ui.activity.filter.{name}"]
+        for state in ("done", "failed", "cancelled"):
+            assert texts[f"ui.activity.state.{state}"]
