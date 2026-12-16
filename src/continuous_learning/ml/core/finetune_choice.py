@@ -127,7 +127,9 @@ def trainable_support(support: dict[str, str], minimum: int) -> tuple[dict[str, 
 
 
 def data_fingerprint(family: str, variant: str, support: dict[str, str]) -> str:
-    """Fingerprint the training data: the same examples and classes give the same text.
+    """Fingerprint the training data of one class per image: the same images and classes give the same text.
+
+    An image id is the hash of its bytes, so a changed image is another id.
 
     Args:
         family: the family id.
@@ -138,6 +140,55 @@ def data_fingerprint(family: str, variant: str, support: dict[str, str]) -> str:
         The first 16 hex digits of a SHA-256.
     """
     text = json.dumps([family, variant, sorted(support.items())], separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+GEOMETRY_DIGITS = 1  # decimals kept of a coordinate: a move below a tenth of a pixel is the same label
+
+
+def rounded(value: Any) -> Any:
+    """Round every number of a label to ``GEOMETRY_DIGITS`` decimals, inside lists and objects too.
+
+    Args:
+        value: a value of a dataset view line.
+
+    Returns:
+        The same value with its numbers as rounded floats and the keys of its objects sorted.
+    """
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return round(float(value), GEOMETRY_DIGITS)
+    if isinstance(value, dict):
+        return {str(key): rounded(value[key]) for key in sorted(value)}
+    if isinstance(value, list | tuple):
+        return [rounded(item) for item in value]
+    return value
+
+
+def lines_fingerprint(family: str, variant: str, lines: list[JsonObject]) -> str:
+    """Fingerprint the labels of a set of objects: equal text means the same images and the same labels.
+
+    An image id is the hash of its bytes, so a changed image is another id. Each line keeps its objects (class
+    and geometry, rounded), the classes marked absent and the complete mark, so moving, adding or deleting a
+    box or a mask gives another fingerprint.
+
+    Args:
+        family: the family id.
+        variant: the variant id.
+        lines: the dataset view lines (``{image_id, objects, absent, complete}``).
+
+    Returns:
+        The first 16 hex digits of a SHA-256.
+    """
+    canonical = sorted(
+        (
+            str(line["image_id"]),
+            bool(line.get("complete")),
+            sorted(str(name) for name in line.get("absent", [])),
+            sorted(json.dumps(rounded(item), separators=(",", ":")) for item in line.get("objects", [])),
+        )
+        for line in lines
+    )
+    text = json.dumps([family, variant, canonical], separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
