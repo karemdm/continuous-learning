@@ -3,7 +3,8 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 MAKE = (
     "const make = (x, y, rows) => { const w = rows[0].length; const h = rows.length;"
     " const packed = new Uint8Array(Math.ceil((w * h) / 8));"
-    ' rows.join("").split("").forEach((c, i) => { if (c === "1") { packed[i >> 3] |= 1 << (7 - (i & 7)); } });'
+    ' rows.join("").split("").forEach((c, i) => {'
+    ' if (c === "1") { packed[i >> 3] |= 1 << (7 - (i & 7)); } });'
     " return { x, y, w, h, packed }; };"
 )
 
@@ -25,7 +26,8 @@ def test_a_stroke_touches_a_mask_when_it_overlaps_or_lies_next_to_it():
 def test_a_mask_counts_its_separate_regions_with_corners_joining_them():
     expression = (
         f"(() => {{ {MAKE}"
-        " return [pieceCount(make(0, 0, ['110', '110', '001'])), pieceCount(make(0, 0, ['1001', '0000', '1001'])),"
+        " return [pieceCount(make(0, 0, ['110', '110', '001'])),"
+        " pieceCount(make(0, 0, ['1001', '0000', '1001'])),"
         " pieceCount(make(0, 0, ['1'])), pieceCount(null)]; })()"
     )
     found = node_json(("components", "shapes", "mask-pieces.js"), "pieceCount", expression)
@@ -34,7 +36,8 @@ def test_a_mask_counts_its_separate_regions_with_corners_joining_them():
 
 def test_a_stroke_apart_from_the_selected_mask_is_a_new_object_unless_shift_joins_it():
     stroke = read_static("js", "components", "shapes", "brush-stroke.js")
-    finish = stroke[stroke.index("export function finish") : stroke.index("export function fillHolesOfTarget")]
+    start = stroke.index("export function finish")
+    finish = stroke[start : stroke.index("export function fillHolesOfTarget")]
     assert "done.how.join === true || bitsTouch(s.host.pixels(target), painted)" in finish
     assert 's.host.say("ui.brush.new_shape");' in finish and 'kind: "mask", class_id: done.classId' in finish
     pointer = read_static("js", "components", "shapes", "brush-pointer.js")

@@ -9,7 +9,8 @@ def test_a_row_of_the_shapes_list_gives_the_size_and_its_tooltip_adds_the_points
     state = "{size: {width: 1000, height: 500}, layer: {stored: (item) => item.bits}, maskUrl: () => ''}"
     polygon = "{kind: 'polygon', bbox: [0, 0, 0.612, 0.572], points: Array(12).fill([0, 0])}"
     mask = "{kind: 'mask', bbox: [0, 0, 0.5, 0.5]}"
-    apart = "{kind: 'mask', bbox: [0, 0, 0.5, 0.5], bits: {x: 0, y: 0, w: 3, h: 1, packed: new Uint8Array([160])}}"
+    bits = "{x: 0, y: 0, w: 3, h: 1, packed: new Uint8Array([160])}"
+    apart = f"{{kind: 'mask', bbox: [0, 0, 0.5, 0.5], bits: {bits}}}"
     calls = f"sizeText({state}, {polygon}), detailText({state}, {polygon}), detailText({state}, {mask})"
     expression = f"[{calls}, sizeText({state}, {apart})]"
     row, tooltip, masked, pieces = node_json(QUERY, "sizeText, detailText", expression)
