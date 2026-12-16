@@ -82,7 +82,7 @@ export function isShapeCard(card) {
 
 /** The tiles of the measure of a segmentation version, by the output of the model: the key of the measure and its label. */
 const SHAPE_TILES = {
-  instance_masks: [["map50", "ui.evaluate.mask.map"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
+  instance_masks: [["map50", "ui.evaluate.mask.map"], ["map50_95", "ui.evaluate.mask.map_strict"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
   region_probs: [["miou", "ui.evaluate.region.miou"], ["dice", "ui.evaluate.region.dice"], ["pixel_accuracy", "ui.evaluate.region.accuracy"]],
 };
 
@@ -97,7 +97,7 @@ function shapeN(measure) {
 }
 
 /**
- * Make the tiles of a segmentation version: mask mAP50 with recall and precision for separate objects, mIoU with
+ * Make the tiles of a segmentation version: mask mAP50 and mAP50-95 with recall and precision for separate objects, mIoU with
  * Dice and pixel accuracy for the class of each pixel, each with its interval and n.
  * @param {Object} measure - the measure of the card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.

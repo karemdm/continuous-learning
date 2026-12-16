@@ -1,12 +1,13 @@
-"""Measure an instance segmentation model on the reference masks: mask mAP50 with a 95% interval (NumPy only).
+"""Measure an instance segmentation model on the reference masks: mask mAP50 and mAP50-95 with intervals.
 
 It is the instance segmentation counterpart of ``ml/measure/boxes.py`` and keeps its rules; only the
 IoU is the one of the pixels (``ml/segmentation/mask_matching.py``):
 
 - The primary figure is **mask mAP50**: the mean over classes of the AP at mask IoU 0.5 (COCO rules: 101
   recall points, the precision envelope, a reference mask matched once). Recall and precision are given at
-  one score threshold, all masks together and per class, each with its interval; precision counts only
-  the images whose reference lists every object (``complete``).
+  one score threshold, all masks together and per class, each with its interval; precision counts only the
+  images whose reference lists every object (``complete``). **Mask mAP50-95** (the AP averaged over the IoU
+  thresholds 0.50 to 0.95, as COCO) is given next to it, for information.
 - The interval is a seeded **group bootstrap** of the near-duplicate groups (``ml/core/groups.py``): the same
   predictions give the same interval. ``n`` (images and instances) goes with every number; the reference masks
   flagged difficult are left out of it when the caller marked them (``left_out`` says how many).
@@ -199,10 +200,11 @@ def measure_instance_masks(
 
     Returns:
         A ``MaskMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, subset, ...}`` as in
-        ``measure_boxes`` but at mask IoU 0.5 only: ``status`` is ``none`` without any reference mask,
+        ``measure_boxes``: ``status`` is ``none`` without any reference mask,
         ``not_enough_data`` when a class has fewer than ``FLOOR_PER_CLASS`` reference masks and ``measured``
-        otherwise, with ``map50``, ``recall``, ``precision`` and ``curve``; each class that is at or above
-        the floor has its ``ap50``, ``recall`` and ``precision`` with interval. ``images`` is ``image_views``.
+        otherwise, with ``map50``, ``map50_95`` (informative), ``recall``, ``precision`` and ``curve`` (the
+        last three and ``iou`` at mask IoU 0.5); each class that is at or above the floor has its ``ap50``,
+        ``ap50_95``, ``recall`` and ``precision`` with interval. ``images`` is ``image_views``.
 
     Raises:
         ValueError: if ``source`` is not one of ``SOURCES``.
@@ -257,13 +259,16 @@ def measure_instance_masks(
         tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
         units = groups_in(used, match.references > 0)
         row["ap50"] = steady_estimate(class_ap[:, 0], summary.classes[position].ap50, units)
+        row["ap50_95"] = steady_estimate(class_ap.mean(axis=1), summary.classes[position].ap50_95, units)
         row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights, used)
     views = image_views(found, score_threshold)
     if any(not row["enough"] for row in rows):
         result["status"] = NOT_ENOUGH_DATA
         return MaskMeasure(result, views, found)
-    map50_b = np.nanmean(np.stack(class_aps, axis=1)[:, :, 0], axis=1)
-    result["map50"] = steady_estimate(map50_b, summary.map50, groups_in(used, ref_all > 0))
+    stacked = np.stack(class_aps, axis=1)
+    units = groups_in(used, ref_all > 0)
+    result["map50"] = steady_estimate(np.nanmean(stacked[:, :, 0], axis=1), summary.map50, units)
+    result["map50_95"] = steady_estimate(np.nanmean(stacked.mean(axis=2), axis=1), summary.map50_95, units)
     result["recall"], result["precision"] = recall_precision(tp_all, fp_all, ref_all, mask, weights, used)
     result["curve"] = precision_recall_curve(found.classes, complete) if complete.any() else None
     return MaskMeasure(result, views, found)

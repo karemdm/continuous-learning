@@ -28,7 +28,7 @@ const LEGEND = [["match", "ui.evaluate.mask.legend.match"], ["extra", "ui.evalua
 const HATCH = { line: 2, companion: 4, period: 8 };
 /** The tiles of each output: the key of the measure and its label. */
 const TILES = {
-  instance_masks: [["map50", "ui.evaluate.mask.map"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
+  instance_masks: [["map50", "ui.evaluate.mask.map"], ["map50_95", "ui.evaluate.mask.map_strict"], ["recall", "ui.evaluate.box.recall"], ["precision", "ui.evaluate.box.precision"]],
   region_probs: [["miou", "ui.evaluate.region.miou"], ["dice", "ui.evaluate.region.dice"], ["pixel_accuracy", "ui.evaluate.region.accuracy"]],
 };
 
