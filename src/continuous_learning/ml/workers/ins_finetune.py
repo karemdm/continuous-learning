@@ -14,14 +14,13 @@ polygon per object; every object a person drew, corrected or confirmed: full rep
 ``seed``, ``out_dir``.
 
 **fit.** Every image keeps its size (the network resizes it inside to ``resolution`` on the short side); a
-batch is decoded when it is used, mirrored at random, with the box of each object taken from its mask. After
-every epoch the validation images are predicted and their mask AP50 (IoU 0.5 between masks, every class that
-has an object) goes in an ``epoch`` line; the weights of the best epoch are kept and the training stops after
-``patience`` epochs without a better one. The validation only picks the epoch; the measure is on the reference
-masks, apart. Then ``weights/model.json`` and the weights, ``validation.instances/`` and ``instances/``. With
-``inputs.start_weights`` and the same classes the training starts from that version (a warm start);
-otherwise a
-``warm_start_skipped`` warning says why.
+batch is decoded when it is used, as random views (``_det_augment``), with the box of each object taken from
+its mask. After every epoch the validation images are predicted and their mask AP50 (IoU 0.5 between masks,
+every class that has an object) goes in an ``epoch`` line; the weights of the best epoch are kept and the
+training stops after ``patience`` epochs without a better one. The validation only picks the epoch; the
+measure is on the reference masks, apart. Then ``weights/model.json`` and the weights,
+``validation.instances/`` and ``instances/``. With ``inputs.start_weights`` and the same classes the training
+starts from that version (a warm start); otherwise a ``warm_start_skipped`` warning says why.
 
 **predict** loads ``inputs.weights`` and writes ``instances/``. There is no ``export``: the detection heads of
 Mask R-CNN (the region proposals, the non-maximum suppression and the pasting of the masks) are not a plain
@@ -40,6 +39,7 @@ from typing import Any, Protocol
 
 import _checkpoint
 import _common
+import _det_augment
 import _embedding
 import _instances
 import _mask_view
@@ -314,7 +314,7 @@ class Family:
         return result
 
     def sample(self, line: dict[str, Any], rng: np.random.Generator) -> tuple[np.ndarray, Target] | None:
-        """Read one training image and its objects, mirrored at random.
+        """Read one training image and its objects as a random view (``_det_augment``).
 
         Args:
             line: a line of the dataset view.
@@ -332,11 +332,9 @@ class Family:
             return None
         masks = np.stack([mask for _, mask in found])
         labels = np.array([index + 1 for index, _ in found], np.int64)
-        pixels = self.pixels(image)
-        if self.engine.mirror and rng.random() < 0.5:
-            pixels, masks = pixels[:, :, ::-1], masks[:, :, ::-1]
-        masks = np.ascontiguousarray(masks)
-        return np.ascontiguousarray(pixels), (_maskrcnn.boxes_of(masks), labels, masks)
+        if self.engine.mirror:  # the stand-in of the tests learns from the image as it is
+            image, masks, labels = _det_augment.augment_masks(image, masks, labels, rng, self.params)
+        return self.pixels(image), (_maskrcnn.boxes_of(masks), labels, masks)
 
     def train_epoch(self, lines: list[dict[str, Any]], epoch: int, epochs: int, session: Any) -> list[float]:
         """Run one epoch over the training images, in a seeded order.

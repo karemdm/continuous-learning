@@ -160,13 +160,15 @@ def test_a_mask_that_cannot_be_read_skips_its_image_and_a_batch_of_none_trains_n
     assert '"bad_image"' in out.getvalue()
 
 
-def test_the_truth_is_painted_on_the_grid_and_flipped_with_the_image(tmp_path):
+def test_the_truth_is_painted_on_the_grid_and_moved_with_the_view_of_the_image(tmp_path):
     family = worker.Family(spec_of(tmp_path))
     line = read_lines(Path(family.inputs["dataset"]))[0]
     masks, labels = family.truth_of(line)
     assert masks.shape == (1, worker.FAKE_GRID, worker.FAKE_GRID) and labels.tolist() == [0]
-    flipped, _ = family.truth_of(line, mirror=True)
+    flipped, _ = family.truth_of(line, worker._det_augment.View(mirror=True))
     assert np.array_equal(flipped[0], masks[0][:, ::-1]) and not np.array_equal(flipped, masks)
+    turned, _ = family.truth_of(line, worker._det_augment.View(turns=1))
+    assert np.array_equal(turned[0], np.rot90(masks[0]))
     polygon = {**line, "objects": [{"kind": "polygon", "class": "c002", "points": [[0, 0], [1, 0], [1, 1]]}]}
     assert family.truth_of(polygon)[1].tolist() == [1]
     other = {**line, "objects": [{"kind": "mask", "class": "other", "png": "none"}, {"kind": "box"}]}
