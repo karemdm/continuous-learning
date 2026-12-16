@@ -16,7 +16,7 @@
 
 import { ApiError, api, errorText, report } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatNumber, formatPercent } from "../shell/format.js";
+import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestTask } from "../shell/image-filter.js";
@@ -29,6 +29,7 @@ import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { createMenu } from "./menu.js";
+import { primaryOf } from "./run-list.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -125,6 +126,31 @@ function stepLink(step, projectId, counts) {
   return el("a", { class: "btn btn-primary", href: link.href(projectId) }, link.icon ? icon(link.icon) : null, words);
 }
 
+/** The steps that follow a learning with no current version: the band says how good the newest version is. */
+const RESULT_STEPS = new Set(["version", "versions"]);
+
+/**
+ * Say how good a version is in one sentence, with a link to Evaluate: its main metric with the 95% interval and the
+ * images kept to measure it, or that there is not enough to measure it yet.
+ * @param {Object} card - the version card (`number`, `measure`).
+ * @returns {HTMLElement} the paragraph.
+ */
+function resultLine(card) {
+  const primary = primaryOf(card.measure);
+  const measured = measureStatus(card.measure) === "measured" && primary.estimate;
+  const words = measured
+    ? t("ui.next.result.measured", {
+        model: card.number,
+        metric: t(primary.key),
+        value: formatDecimal(primary.estimate.value),
+        low: formatDecimal(primary.estimate.low),
+        high: formatDecimal(primary.estimate.high),
+        n: formatNumber(primary.n),
+      })
+    : t("ui.next.result.not_enough", { model: card.number });
+  return el("p", { class: "next-step-result" }, `${words} `, el("a", { href: sectionHref("evaluate"), text: t("ui.next.result.evaluate") }));
+}
+
 /**
  * Draw the next step: a band with the title, one sentence and the buttons.
  * @param {HTMLElement} host - the element to fill.
@@ -133,9 +159,11 @@ function stepLink(step, projectId, counts) {
  *   (the sentence that asks to make the only version current names it).
  * @param {string} data.kind - "boxes" or "shapes" for a type whose sentences speak of boxes or regions and not of a class, else "".
  * @param {string} data.projectId - the project (for the link to its versions).
+ * @param {Object|null} data.newest - the card of the newest version (null when none): after a learning with no current
+ *   version, the band says how good it is.
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
  */
-function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
+function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
   const boxed = kind && BOX_STEP_TEXTS.has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
@@ -160,6 +188,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
       { class: "next-step-text" },
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
+      newest && RESULT_STEPS.has(step) ? resultLine(newest) : null,
     ),
     el("div", { class: "next-step-actions" }, action),
   );
@@ -429,6 +458,15 @@ async function readVersions(project) {
 }
 
 /**
+ * Find the newest version of the type.
+ * @param {{models: Object[]}} versions - the versions of the type.
+ * @returns {Object|null} the card with the highest number, null when there is none.
+ */
+function newestVersion({ models }) {
+  return models.reduce((best, card) => (best === null || card.number > best.number ? card : best), null);
+}
+
+/**
  * Tell whether the current version has a measure.
  * @param {{models: Object[], current: number|null}} versions - the versions of the type and the current number.
  * @returns {boolean} false when the current version ended without a measure (true when none is current).
@@ -482,7 +520,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null);  // what the card "Labels" counts
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
-  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, onAddClasses });
+  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
