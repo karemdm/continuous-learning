@@ -16,7 +16,7 @@ colorama==0.4.6
 coverage==7.18.0
 distlib==0.4.4
 execnet==2.1.2
-fastapi==0.165.0
+fastapi==0.168.0
 filelock==4.2.4
 h11==0.16.0
 httpcore==1.0.9
