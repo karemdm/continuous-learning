@@ -1,0 +1,1 @@
+- Release: a tag runs the whole CI first and stops on a red result, the package metadata is checked and carries the README as its description, and the notes of the draft release are the section of the version in CHANGELOG.md instead of a list of pull request titles.

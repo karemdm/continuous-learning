@@ -18,8 +18,10 @@ The team may tag a release.
    git push origin vX.Y.Z
    ```
 
-4. **Wait for the `release` workflow** (Actions tab). It builds the wheel and the sdist, checks that the
-   version is the tag and creates a **draft** release with both files.
+4. **Wait for the `release` workflow** (Actions tab). It runs the whole CI on the tagged commit and stops when
+   it is red. Then it builds the wheel and the sdist, checks their metadata (`twine check`) and that the
+   version is the tag, and creates a **draft** release with both files. The notes of the draft are the
+   `## X.Y.Z` section of CHANGELOG.md (`python tools/dev/changelog.py notes X.Y.Z` prints them).
 5. **Review the draft** in **Releases**, try the wheel in a clean environment and publish it.
 
 If the workflow fails before the draft, nothing was published: fix `main`, delete and recreate the tag. A
