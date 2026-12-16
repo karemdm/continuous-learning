@@ -9,6 +9,7 @@ parameters of a job carry the file name only, never its folder.
 from functools import partial
 from pathlib import Path
 
+from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
@@ -78,6 +79,7 @@ def submit_export(
         The queued job.
 
     Raises:
+        DiskSpaceLow: if the drive it writes to has too little free space.
         ProjectNotFound: if there is no such project.
         ArchiveFolderNotFound: if the folder of the target does not exist.
         ArchiveExists: if the target already exists.
@@ -88,6 +90,7 @@ def submit_export(
         raise ArchiveFolderNotFound(str(target.parent))
     if target.exists():
         raise ArchiveExists(str(target))
+    require_free_space(target)
     run = partial(run_export, projects, project_id, target, chosen, families)
     params = {"file": target.name, "images": chosen.images, "weights": chosen.weights}
     return scheduler.submit(EXPORT_PROJECT, run, project_id, params)

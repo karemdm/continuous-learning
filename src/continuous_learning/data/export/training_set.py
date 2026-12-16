@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
 
+from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
     ExportOutputFormat,
@@ -438,6 +439,9 @@ def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan
     Returns:
         The queued ``export_dataset`` job: ``layout`` ``training_set``, the ``type``, and the ``seed`` and
         ``shares`` of a split or the ``version`` whose data it is; ``format`` and ``output`` when they apply.
+
+    Raises:
+        DiskSpaceLow: if the drive it writes to has too little free space.
     """
     options = plan.split
     params: dict[str, str | int] = {
@@ -456,4 +460,5 @@ def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan
     if plan.export.options.format == shape_formats.MASKS:
         params["output"] = plan.export.options.output
     run = partial(run_training_export, images, plan, folder)
+    require_free_space(folder)
     return scheduler.submit(EXPORT_DATASET, run, plan.project.id, params)

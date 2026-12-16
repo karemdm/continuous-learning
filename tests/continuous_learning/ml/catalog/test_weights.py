@@ -6,8 +6,10 @@ from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, Thread
 
 import pytest
 
+from continuous_learning.core import disk_space
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
+from continuous_learning.core.errors_projects import DiskSpaceLow
 from continuous_learning.ml.catalog.code import Code, CodeFile, code_folder, code_ready
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
@@ -272,3 +274,13 @@ def test_a_code_file_that_is_not_the_pinned_one_is_refused_and_not_kept(tmp_path
         ensure_code(tmp_path / "ws", component, True, lambda *_: None, lambda: False)
     assert not code_ready(tmp_path / "ws", component.id, component.code)
     assert not list((tmp_path / "ws").rglob("*.part"))
+
+
+def test_a_download_that_would_not_fit_is_refused_before_any_byte(tmp_path, component_kit, hub, monkeypatch):
+    component, variant = catalogue(tmp_path, component_kit)
+    monkeypatch.setattr(disk_space, "free_bytes", lambda _: disk_space.MIN_FREE_BYTES + len(PAYLOAD) - 1)
+    with pytest.raises(DiskSpaceLow):
+        require_consent_all(tmp_path / "ws", [(component, variant)], True)
+    with pytest.raises(DiskSpaceLow):
+        ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub)
+    assert not (tmp_path / "ws" / "cache" / "weights").exists()

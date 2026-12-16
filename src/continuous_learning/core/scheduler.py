@@ -27,6 +27,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from continuous_learning.core.disk_space import WRITING_KINDS, require_free_space
 from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
@@ -263,6 +264,7 @@ class Scheduler:
 
         Raises:
             ValueError: if the lane does not exist (a programming error).
+            DiskSpaceLow: if a new job that writes (``WRITING_KINDS``) finds the drive of the workspace short.
         """
         if not is_lane(lane):
             raise ValueError(f"unknown lane {lane}")
@@ -271,6 +273,8 @@ class Scheduler:
             if remade is not None and remade.job.kind == kind:
                 remade.run, remade.cleanup = run, cleanup
                 return self._view(remade)
+            if kind in WRITING_KINDS:
+                require_free_space(self.workspace.root)
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = None if lane == LIGHT else lane

@@ -60,6 +60,7 @@ from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
+from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
@@ -256,6 +257,7 @@ def submit_export(
         The queued ``export_dataset`` job.
 
     Raises:
+        DiskSpaceLow: if the drive it writes to has too little free space.
         ProjectNotFound: if there is no such project.
         TaskNotFound: if ``options.task`` is not a task of the project.
         TypeNotFound: if the project does not have the annotation type.
@@ -278,4 +280,5 @@ def submit_export(
         params["output"] = options.output
     if options.task is not None:
         params["task"] = options.task
+    require_free_space(folder)
     return scheduler.submit(EXPORT_DATASET, run, project_id, params)

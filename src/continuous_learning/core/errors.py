@@ -302,6 +302,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "unsupported_format_version",
         "write_failed",
         "disk_full",
+        "disk_space_low",
         "invalid_port",
         "invalid_language",
         "invalid_log_level",

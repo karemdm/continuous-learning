@@ -131,6 +131,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "damaged_file": HTTPStatus.CONFLICT,
     "write_failed": HTTPStatus.SERVICE_UNAVAILABLE,
     "disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
+    "disk_space_low": HTTPStatus.INSUFFICIENT_STORAGE,
     "family_not_found": HTTPStatus.NOT_FOUND,
     "device_unavailable": HTTPStatus.CONFLICT,
     "family_not_installed": HTTPStatus.CONFLICT,

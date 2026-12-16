@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import IO
 from urllib.parse import urlsplit
 
+from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
@@ -316,6 +317,7 @@ def ensure_weights(
 
     Raises:
         WeightsConsentRequired: if a download is needed without consent.
+        DiskSpaceLow: if the file would not fit on the drive with a margin left.
         WeightsDownloadFailed: if the network or the disk failed.
         WeightsChecksumMismatch: if the file is not the pinned one.
         DownloadCancelled: if the job was cancelled during the download.
@@ -330,6 +332,7 @@ def ensure_weights(
         if is_intact(workspace_root, path, weights.sha256):
             return path
         path.unlink(missing_ok=True)  # damaged on disk: downloaded again, as the person agreed before
+    require_free_space(path.parent, weights.bytes)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + PART)
     try:
@@ -383,11 +386,16 @@ def require_consent_all(
         consent: whether the person agreed to the downloads.
 
     Raises:
+        DiskSpaceLow: if the files to download would not fit on the drive with a margin left.
         WeightsConsentRequired: if a download is needed and ``consent`` is false.
     """
+    missing = missing_weights(workspace_root, parts)
+    needed = sum(variant.weights.bytes for _, variant in missing if variant.weights is not None)
+    if needed:
+        require_free_space(workspace_root, needed)
     if consent:
         return
-    refusal = consent_error(workspace_root, parts, missing_weights(workspace_root, parts))
+    refusal = consent_error(workspace_root, parts, missing)
     if refusal is not None:
         raise refusal
 
