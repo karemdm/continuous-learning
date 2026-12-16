@@ -60,7 +60,7 @@ def test_the_list_filters_by_geometry_issues_without_the_ignored_ones(client, pi
     bolt = client.post(f"/api/projects/{pid}/types/detection/classes", json={"name": "Bolt"}).json()["id"]
     url = f"/api/projects/{pid}/types/detection"
     for image_id, bbox in zip(
-        ids, ([0.0, 0.2, 0.3, 0.3], [0.2, 0.2, 0.3, 0.3], [0.5, 0.5, 0.5, 0.2]), strict=True
+        ids, ([0.1, 0.2, 0.02, 0.02], [0.2, 0.2, 0.3, 0.3], [0.5, 0.5, 0.02, 0.02]), strict=True
     ):
         client.put(
             f"{url}/labels/{image_id}/boxes", json={"rev": 0, "boxes": [{"class_id": bolt, "bbox": bbox}]}

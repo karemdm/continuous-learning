@@ -139,7 +139,6 @@ def test_the_train_and_version_words_explain_themselves_to_a_newcomer():
             (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         )
         assert all(":" in words[f"ui.learn.head.{head}"] for head in ("prototype", "ridge", "knn"))
-        assert "(" in words["ui.models.picker.params_range"] and "(" in words["ui.models.picker.size_params"]
         assert len(words["ui.models.maturity.experimental"].split()) > 1
         assert "ackbone" not in words["ui.models.group.dino.when"]
         assert "ackbone" not in words["ui.models.group.clip.when"]

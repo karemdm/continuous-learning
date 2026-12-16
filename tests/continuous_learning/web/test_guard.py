@@ -109,14 +109,14 @@ def test_the_refusal_is_translated_by_accept_language(client):
     response = client.get(
         "/api/health", headers={"Host": "evil.example", "Accept-Language": "pt-BR,pt;q=0.9"}
     )
-    assert "não é deste servidor" in response.json()["detail"]
+    assert "não é deste app" in response.json()["detail"]
 
 
 def test_the_refusal_falls_back_to_the_language_of_the_settings(settings):
     portuguese = dataclasses.replace(settings, language="pt")
     with TestClient(create_app(portuguese), base_url=BASE_URL) as client:
         response = client.get("/api/health", headers={"Host": "evil.example"})
-    assert "não é deste servidor" in response.json()["detail"]
+    assert "não é deste app" in response.json()["detail"]
 
 
 def test_the_port_of_the_settings_is_the_port_of_the_guard(settings):

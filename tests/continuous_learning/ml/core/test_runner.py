@@ -289,8 +289,9 @@ def test_a_hello_with_another_protocol_is_a_mismatch(tmp_path):
 
 def test_the_first_line_must_be_hello():
     run = make_run(['{"v":1,"type":"log","job":"j","ts":"t","message":"m"}'])
-    with pytest.raises(WorkerProtocol, match="hello"):
+    with pytest.raises(WorkerProtocol) as refused:
         run.follow()
+    assert "hello" in refused.value.params["reason"]
 
 
 def test_a_non_fatal_error_is_a_warning_and_a_registered_code_keeps_its_code():

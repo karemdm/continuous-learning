@@ -90,11 +90,13 @@ def test_unreadable_and_incomplete_files_are_refused(tmp_path):
     folder = tmp_path / "instances"
     folder.mkdir()
     (folder / "a.npz").write_bytes(b"not an archive")
-    with pytest.raises(WorkerProtocol, match="not a readable"):
+    with pytest.raises(WorkerProtocol) as refused:
         read_instances(folder / "a.npz", {"c1"}, SIZE)
+    assert "not a readable" in refused.value.params["reason"]
     np.savez(folder / "b.npz", size=np.array([4, 6]))
-    with pytest.raises(WorkerProtocol, match="missing classes"):
+    with pytest.raises(WorkerProtocol) as refused:
         read_instances(folder / "b.npz", {"c1"}, SIZE)
+    assert "missing classes" in refused.value.params["reason"]
 
 
 def test_the_files_of_a_folder_must_be_for_images_that_were_asked(tmp_path):
@@ -103,12 +105,14 @@ def test_the_files_of_a_folder_must_be_for_images_that_were_asked(tmp_path):
     write_instances(folder, "a", [], [], [])
     assert check_files(folder, {"a", "b"}) == {"a"}
     write_instances(folder, "z", [], [], [])
-    with pytest.raises(WorkerProtocol, match="unexpected file"):
+    with pytest.raises(WorkerProtocol) as refused:
         check_files(folder, {"a", "b"})
+    assert "unexpected file" in refused.value.params["reason"]
     (folder / "z.npz").unlink()
     (folder / "notes.txt").write_text("x")
-    with pytest.raises(WorkerProtocol, match="unexpected file"):
+    with pytest.raises(WorkerProtocol) as refused:
         check_files(folder, {"a"})
+    assert "unexpected file" in refused.value.params["reason"]
 
 
 def test_suppression_keeps_the_best_mask_of_each_class_and_every_other_class():
@@ -162,8 +166,9 @@ def test_a_region_file_that_breaks_the_format_is_refused(tmp_path, change):
 def test_a_region_file_over_the_value_cap_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr("continuous_learning.ml.segmentation.mask_predictions.MAX_REGION_VALUES", 3)
     path = write_regions(tmp_path / "regions", "a", np.zeros((1, 2, 2)), ["c1"])
-    with pytest.raises(WorkerProtocol, match="size outside"):
+    with pytest.raises(WorkerProtocol) as refused:
         read_regions(path, ["c1"])
+    assert "size outside" in refused.value.params["reason"]
 
 
 def test_the_class_map_has_the_size_of_the_image_and_the_background_where_no_class_passes():
