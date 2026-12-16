@@ -141,3 +141,16 @@ def test_each_step_has_one_button_named_like_its_action():
         for step in (*steps, "current", "unmeasured"):
             assert words[f"ui.next.{step}.action"]
             assert f"  {step}: {{ href:" in summary
+
+
+def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
+    """The make-current step shows the main metric with its interval, or that it cannot be measured yet."""
+    summary = read_static("js", "components", "project-summary.js")
+    assert 'const RESULT_STEPS = new Set(["version", "versions"])' in summary
+    assert "newest: newestVersion(versions)" in summary and "primaryOf(card.measure)" in summary
+    assert 'el("a", { href: sectionHref("evaluate"), text: t("ui.next.result.evaluate") })' in summary
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        measured = words["ui.next.result.measured"]
+        assert all(f"{{{name}}}" in measured for name in ("model", "metric", "value", "low", "high", "n"))
+        assert "{model}" in words["ui.next.result.not_enough"] and words["ui.next.result.evaluate"]
