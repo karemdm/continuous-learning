@@ -529,6 +529,7 @@
   "ui.data.trash.moved.one": "{count} image moved to the trash.",
   "ui.data.trash.moved.other": "{count} images moved to the trash.",
   "ui.data.trash.open": "Trash",
+  "ui.data.more": "More actions",
   "ui.data.trash.title": "Trash",
   "ui.data.trash.help": "Images moved to the trash keep their labels and suggestions. Restoring puts them back in a new task; deleting for good removes their labels and, when no other project lists them, their files.",
   "ui.data.trash.none": "The trash is empty.",
