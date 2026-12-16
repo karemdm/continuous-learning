@@ -37,6 +37,15 @@
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
   .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }  /* 44 px tap targets on a phone */
+  /* one row: Import, Export and a "more" menu that holds Trash and Learn */
+  .data-actions { flex-wrap: wrap; }
+  .data-actions > #data-trash, .data-actions .learn-button { display: none; }
+  .data-actions > [data-more-menu] { flex: 0 0 auto; }
+  .data-actions [data-more-menu] .menu, .data-actions [data-more-menu] .menu > .btn { inline-size: var(--hit-min); }
+  .data-actions [data-more-menu] .menu-list { inset-inline: auto 0; }
+}
+@media (min-width: 768px) {
+  .data-actions > [data-more-menu] { display: none; }
 }
 @media (max-width: 899px) {
   .add-buttons { display: none; }
