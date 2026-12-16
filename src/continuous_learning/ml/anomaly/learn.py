@@ -106,6 +106,7 @@ from continuous_learning.ml.learning.learn import (
 from continuous_learning.ml.learning.state import IMAGES_UNIT, LearnState
 from continuous_learning.ml.measure.coverage_read import measured_entries
 from continuous_learning.ml.measure.likely_target import anomaly_level
+from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import (
     check_ids,
     list_cards,
@@ -521,6 +522,9 @@ def write_version(run: AnomalyRun) -> JsonObject:
         The result of the job.
     """
     card = learn_card(run)
+    card["lineage"] = version_lineage(
+        run.python, [(run.choice.component, run.choice.component_variant), *run.choice.extras]
+    )
     project_dir, number, guesses = run.project_dir, run.number, dict(run.guesses)
     write_card(project_dir, number, card, list(run.support), check_ids(run.entries))
     write_answers(project_dir, number, guesses)

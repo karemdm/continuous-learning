@@ -134,6 +134,7 @@ from continuous_learning.ml.segmentation.state import (
     reading_of,
     write_answers_and_suggestions,
 )
+from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import check_ids, reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
     TRAIN_ORIGIN,
@@ -376,6 +377,7 @@ def write_version(run: SegmentRun) -> JsonObject:
         write_order(run.project_dir, run.number, ordered)
     run.levels = level_counts(run.answers, run.entries, "masks")
     card = segment_card(run)
+    card["lineage"] = version_lineage(run.python, run.choice.parts)
     write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries))
     measured = run.measured
     write_views(run.project_dir, run.number, measured.images, measured.maps)

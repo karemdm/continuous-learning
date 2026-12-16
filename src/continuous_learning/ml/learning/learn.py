@@ -84,6 +84,7 @@ from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_resu
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.likely_target import classification_level
 from continuous_learning.ml.measure.measure import measure
+from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import (
     check_ids,
     reserve_number,
@@ -510,6 +511,7 @@ def write_version(run: LearnRun) -> JsonObject:
         excluded_in(project_dir),
     )
     card = learn_card(run)
+    card["lineage"] = version_lineage(None, [(run.extractor.component, run.extractor.variant)])
     write_card(project_dir, number, card, run.support_ids, check_ids(run.entries))
     write_answers(project_dir, number, dict(run.guesses))
     ordered = useful_order(

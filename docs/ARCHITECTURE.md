@@ -1150,6 +1150,11 @@ the person asked; `GET .../models`, `GET .../models/{n}` and the runs add `warne
 worker used instead (the batch of `batch_reduced`). A training that resumes with a batch it had halved says so again,
 so the card keeps it.
 
+`lineage` (`ml/versions/lineage.py`) is on the card of every version: `app_version`, `packages` (the versions of
+the main packages installed in the ML Python, read without importing them) and `weights` (`component`, `variant`,
+`repo`, `revision`, `sha256` of each pinned network the version started from). The labels are not kept: the data
+export of a version writes the labels the images have now, and its dialog says so.
+
 `status`: `candidate -> current -> archived`, `candidate -> rejected`. Artefacts: `examples` (kB to MB), `finetune`
 (+ `weights/`), `bank` (the patch bank of the anomaly type, with its score maps). Same card for all; the registry does not care about the family. The card of
 a version made by a pluggable family adds the family id, version and variant
