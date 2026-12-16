@@ -34,6 +34,8 @@ const BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
 export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks", "mask_classes"];
 const FORMAT_KEY = "export_format";
 const OUTPUT_KEY = "export_output";
+/** The formats that write a mask as an outline (simplified unless the person asks for every pixel edge). */
+const OUTLINE_FORMATS = ["yolo", "labelme"];
 /** The outputs of an export of polygons and masks and the formats that write each; the first is the default. */
 export const OUTPUT_FORMATS = { instance: ["coco", "yolo", "cvat", "labelme", "masks"], semantic: ["masks", "mask_classes"] };
 const OUTPUT_TEXT = { instance: "ui.export.output.instance", semantic: "ui.export.output.semantic" };
@@ -97,10 +99,14 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
  * @param {string|null} [form.format] - `coco`, `yolo`, `cvat`, `voc` or `labelme` for a type of boxes (`labelme` also for polygons), and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
+ * @param {boolean} [form.exact] - for YOLO-seg and LabelMe, trace masks along every edge of their pixels.
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false }) {
+function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false, exact = false }) {
   const body = { folder, scope, layout, masks, confirmed, type };
+  if (exact) {
+    body.exact_outlines = true;
+  }
   if (reference) {
     body.reference = true;
   }
@@ -186,6 +192,8 @@ function createState(options) {
   s.masks = el("input", { type: "checkbox", id: "export-masks" });
   s.masks.checked = readSetting(MASKS_KEY, "off") === "on";
   s.reference = el("input", { type: "checkbox", id: "export-reference" });
+  s.exact = el("input", { type: "checkbox", id: "export-exact" });
+  s.exactLine = el("label", { class: "check", for: "export-exact", hidden: true }, s.exact, el("span", { text: t("ui.export.exact_outlines") }));
   s.layoutHelp = el("p", { class: "muted" });
   s.layoutDetail = el("p", { class: "muted" });
   s.switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
@@ -216,6 +224,7 @@ function paintLayout(s) {
     button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
     button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
   }
+  s.exactLine.hidden = !s.shapes || !OUTLINE_FORMATS.includes(chosen.layout);
   const heading = document.querySelector("dialog[open] .dialog-title");
   if (boxes && heading) {
     heading.textContent = t(FORMAT_TITLE[chosen.layout]);
@@ -292,6 +301,7 @@ function bodyOf(s) {
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     scopeBlock(s),
     layoutBlock(s),
+    s.exactLine,
     s.shapes ? null : el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t(boxes ? "ui.export.reference" : "ui.export.reference_images") })),
     el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, s.masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
@@ -334,7 +344,7 @@ async function start(s) {
   try {
     const job = await api(`/api/projects/${project.id}/export`, {
       method: "POST",
-      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked }),
+      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked, exact: !s.exactLine.hidden && s.exact.checked }),
       quiet: true,
     });
     remember(s, typed);

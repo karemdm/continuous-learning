@@ -56,6 +56,7 @@ class ExportBody(Strict):
     confirmed: bool = False
     type: str | None = None
     task: int | None = Field(default=None, ge=1)
+    exact_outlines: bool = False
 
 
 @router.post("/projects/{project_id}/export", status_code=status.HTTP_202_ACCEPTED)
@@ -87,7 +88,9 @@ def export_project(
             with ``masks`` or ``mask_classes``), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
-            type of a project that has no classification) and ``task`` (only the images of this task).
+            type of a project that has no classification), ``task`` (only the images of this task) and
+            ``exact_outlines`` (for ``yolo`` and ``labelme``, trace masks along every edge of their pixels;
+            by default the outline is simplified while it keeps an IoU of 0.99 with the mask).
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -115,6 +118,7 @@ def export_project(
         body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES | SHAPE_TYPES else ""),
         body.output,
         include_reference=body.reference,
+        exact_outlines=body.exact_outlines,
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks, tags))
 

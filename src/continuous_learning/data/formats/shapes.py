@@ -23,9 +23,11 @@ How a shape is written:
 - **COCO**: a polygon without holes is a ``segmentation`` of one polygon in pixels; a polygon with holes and
   a mask are an uncompressed run-length (``{"size": [height, width], "counts": [...]}``, which the COCO API
   reads too), so the holes survive. ``iscrowd`` is 0: the import takes an object, not a crowd.
-- **YOLO-seg** has only outlines: a mask is traced along the edges of its pixels (a line per part) and the
-  holes of a polygon or a mask are joined to the outer ring by a seam, which fills the same pixels again when
-  it is read back. Several parts of a mask become several lines.
+- **YOLO-seg** has only outlines: a mask is traced along the edges of its pixels (a line per part) and
+  simplified with the largest tolerance of ``OUTLINE_TOLERANCES`` whose outline still fills the mask with an
+  IoU of at least ``OUTLINE_IOU`` (``exact`` keeps every edge of the pixels), and the holes of a polygon or
+  a mask are joined to the outer ring by a seam, which fills the same pixels again when it is read back.
+  Several parts of a mask become several lines.
 
 - **CVAT XML**: a polygon without holes is a ``<polygon points="x,y;...">`` in pixels; a polygon with holes
   and a mask are a ``<mask>``: the runs of the pixels inside their bounding box, row by row, the first of
@@ -51,7 +53,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.labeling.shapes.geometry import Mask, Ring, mask_to_polygons, rasterize
+from continuous_learning.labeling.shapes.geometry import Mask, Polygon, Ring, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import decode_png
 from continuous_learning.labeling.shapes.shapes import MASK
 
@@ -83,6 +85,9 @@ INSTANCES_FILE = "instances.json"
 BACKGROUND = "background"
 BYTE_MAX = 255
 WORD_MAX = 65_535
+# Tolerances (pixels) tried, largest first, when a mask is written as outlines; 0 keeps every pixel edge
+OUTLINE_TOLERANCES: tuple[float, ...] = (2.0, 1.5, 1.0, 0.75, 0.5, 0.0)
+OUTLINE_IOU = 0.99  # the least IoU between a simplified outline, filled again, and its mask
 ON = 255
 
 
@@ -97,6 +102,7 @@ class ShapeItem:
         holes: the rings cut out of a polygon, relative to the image.
         png: the file of a mask (None for a polygon, or for a mask whose path was not valid).
         flags: the flags that are on (a polygon only).
+        exact: True to write the outline of a mask along every edge of its pixels, without simplifying.
     """
 
     class_number: int
@@ -105,6 +111,7 @@ class ShapeItem:
     holes: tuple[Ring, ...] = ()
     png: Path | None = None
     flags: frozenset[str] = frozenset()
+    exact: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,6 +179,30 @@ def _seam(outer: Ring, hole: Ring) -> Ring:
     return (*outer[: at + 1], *hole[to:], *hole[:to], hole[to], *outer[at:])
 
 
+def mask_outlines(mask: Mask, exact: bool = False) -> list[Polygon]:
+    """Trace a mask into polygons with the largest tolerance that keeps its pixels.
+
+    Args:
+        mask: ``(height, width)`` booleans.
+        exact: True to keep every edge of the pixels (no simplifying).
+
+    Returns:
+        The polygons of ``mask_to_polygons`` (relative to the image), traced with the largest tolerance of
+        ``OUTLINE_TOLERANCES`` whose polygons, filled again, cover the mask with an IoU of ``OUTLINE_IOU`` or
+        more; with no tolerance when ``exact`` or when none does.
+    """
+    height, width = mask.shape
+    area = int(mask.sum())
+    for tolerance in () if exact or not area else OUTLINE_TOLERANCES[:-1]:
+        polygons = mask_to_polygons(mask, tolerance)
+        rings = [ring for polygon in polygons for ring in (polygon.points, *polygon.holes)]
+        filled = rasterize([[(x * width, y * height) for x, y in ring] for ring in rings], width, height)
+        common = int((filled & mask).sum())
+        if common / (area + int(filled.sum()) - common) >= OUTLINE_IOU:
+            return polygons
+    return mask_to_polygons(mask, 0.0)
+
+
 def outlines(item: ShapeItem, width: int, height: int) -> list[Ring]:
     """Give the rings that draw a shape when filled with the even-odd rule.
 
@@ -181,8 +212,9 @@ def outlines(item: ShapeItem, width: int, height: int) -> list[Ring]:
         height: the height of the image in pixels.
 
     Returns:
-        One ring for a polygon, one per part for a mask (traced with ``mask_to_polygons`` without simplifying,
-        so the rings hold the edges of the pixels); the holes are joined to their outer ring by a seam.
+        One ring for a polygon, one per part for a mask (traced with ``mask_outlines``: simplified while the
+        outline keeps the pixels, or along every edge of the pixels when the item is ``exact``); the holes are
+        joined to their outer ring by a seam.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -190,7 +222,7 @@ def outlines(item: ShapeItem, width: int, height: int) -> list[Ring]:
     if item.kind == MASK:
         parts = [
             (polygon.points, polygon.holes)
-            for polygon in mask_to_polygons(shape_mask(item, width, height), 0.0)
+            for polygon in mask_outlines(shape_mask(item, width, height), item.exact)
         ]
     else:
         parts = [(item.points, item.holes)]
