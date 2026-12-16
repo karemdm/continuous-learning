@@ -31,7 +31,7 @@ class Family:
         self.vectors = Path(str(inputs["vectors"]))
         self.labels = Path(str(inputs["labels"]))
         self.method = str(params.get("method", "hdbscan"))
-        self.k = int(params.get("k", 8))
+        self.k = int(params.get("k") or 8)  # a method without k (HDBSCAN) sends None
         self.min_size = int(params.get("min_cluster_size", 5))
 
     def cluster(self, session: Any) -> dict[str, Any]:

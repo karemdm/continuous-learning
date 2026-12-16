@@ -69,3 +69,10 @@ def test_without_scikit_learn_the_worker_does_not_load(monkeypatch):
     monkeypatch.delitem(sys.modules, MODULE, raising=False)
     with pytest.raises(ImportError):
         importlib.import_module(MODULE)
+
+
+def test_hdbscan_takes_the_k_the_app_sends_as_none(tmp_path, monkeypatch):
+    worker = load_worker(monkeypatch)
+    np.save(tmp_path / "v.npy", np.arange(60, dtype=np.float32).reshape(20, 3))
+    result = worker.Family(spec(tmp_path, method="hdbscan", k=None)).cluster(Session())
+    assert result["method"] == "hdbscan"

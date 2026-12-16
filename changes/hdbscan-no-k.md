@@ -1,0 +1,1 @@
+- Curation map: HDBSCAN clustering runs again instead of failing and falling back to k-means.
