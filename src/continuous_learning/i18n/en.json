@@ -3715,7 +3715,7 @@
   "ui.sam.decoding_first": "Loading the network for the first mask…",
   "ui.sam.preparing.waiting.one": "Waiting for {count} job before this image",
   "ui.sam.preparing.waiting.other": "Waiting for {count} jobs before this image",
-  "ui.sam.preparing.runs": "See runs",
+  "ui.sam.preparing.activity": "See the jobs",
   "ui.sam.marker.positive": "Point {index} of {total}, adds. Click to remove",
   "ui.sam.marker.negative": "Point {index} of {total}, removes. Click to remove",
   "ui.sam.marker.remove": "Click to remove this point",

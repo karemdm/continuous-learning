@@ -111,9 +111,8 @@ function paintPill(s) {
   const ahead = s.job?.ahead ?? 0;
   const text = preparingText(s.seconds, ahead);
   s.pillText.textContent = t(text.key, text.params);
-  s.pillRuns.hidden = ahead === 0 || !s.job?.project;
-  s.pillRuns.textContent = t("ui.sam.preparing.runs");
-  s.pillRuns.href = s.job?.project ? `#/p/${encodeURIComponent(s.job.project)}/models/runs` : "#";
+  s.pillRuns.hidden = ahead === 0;
+  s.pillRuns.textContent = t("ui.sam.preparing.activity");
   s.pillCancel.textContent = t("ui.sam.cancel");
   s.pillCancel.hidden = s.job === null;
 }
