@@ -45,6 +45,20 @@ right labelled answers beyond the cut (`precision`) and the weighted bound (`exp
 answer on that side is Uncertain and Label says about how many more defect or Normal images are missing, as for
 boxes; with no image labelled with a defect class nothing is Likely abnormal. Below 5 Normal images there is no
 threshold and no suggestion. There is no "Don't know": an image unlike everything is what the type looks for.
+
+**Threshold chosen by a goal** (`ml/anomaly/threshold_choice.py`): Evaluate leads with what the threshold of a
+version catches on the images kept to measure (the defect images found and the Normal images flagged, each with its
+95% Wilson interval); the image AUROC says how well the scores rank the images at any threshold and sits in the
+details. A person can choose the threshold by what matters more: catch at least N% of the defect images, or flag at
+most N% of the Normal images. The preview reads the scores the version kept (`reference_scores.json`), so no model
+runs: the highest threshold that meets the goal on the images kept to measure, with what it finds and flags there.
+Below 10 images on either side there is no preview. "Use this threshold" keeps the goal with the version
+(`models/m<n>/threshold.json`, read with the card as `threshold_choice`); it never makes a version current and the
+version keeps its answers. The next anomaly version turns the goal chosen last into its own threshold on its own
+images kept to measure, so its shares at the threshold are counted on the images the threshold was chosen on, as
+for a Likely level chosen on purpose; it keeps what it used in its card as `threshold_level` (`source` `target`, or
+`own` with `reason` `not_enough_data` below the floor). When a version finds fewer than half of the defect images at
+its threshold, the next step of Evaluate says so and suggests more Normal examples, a larger size or a goal.
 The score map is drawn on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped,
 never stretched per image.
 

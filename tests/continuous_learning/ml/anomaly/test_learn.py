@@ -30,6 +30,7 @@ from continuous_learning.ml.anomaly.learn import (
     normal_class,
     submit_learn,
 )
+from continuous_learning.ml.anomaly.threshold_choice import write_choice
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.versions.models import list_cards
@@ -321,3 +322,21 @@ def test_read_scores_without_the_files_is_empty(tmp_path):
     np.save(tmp_path / "s.npy", np.zeros(1))
     (tmp_path / "ids.json").write_text(json.dumps({"no": "list"}), encoding="utf-8")
     assert anomaly_learn.read_scores(tmp_path, "s.npy", "ids.json") == {}
+
+
+def test_the_goal_chosen_last_sets_the_threshold_of_the_next_version(kit):
+    populate(kit, kept=20)
+    assert kit.learn().state == "done"
+    first = list_cards(kit.project_dir, TYPE)[-1]
+    assert first["threshold_level"] is None
+    goal = {"goal": "false_alarms", "target": 0.0, "chosen_at": "2026-01-01T00:00:00Z"}
+    write_choice(kit.project_dir, first["number"], goal)
+    assert kit.learn().state == "done"
+    second = list_cards(kit.project_dir, TYPE)[-1]
+    assert second["threshold_level"] == {
+        "goal": "false_alarms",
+        "target": 0.0,
+        "model": 1,
+        "source": "target",
+    }
+    assert second["measure"]["at_threshold"]["normal_flagged"]["hits"] == 0

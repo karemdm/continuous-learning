@@ -233,3 +233,10 @@ def test_the_card_says_when_the_labelled_normal_and_defect_scores_overlap():
     stored = anomaly.calibrate_levels(normal, mixed).to_json()["separation"]
     assert stored["status"] == anomaly.OVERLAP and stored["auroc"] < anomaly.OVERLAP_AUROC
     assert anomaly.calibrate_levels(normal[:4], apart).to_json()["separation"]["status"] == anomaly.SEPARATED
+
+
+def test_a_chosen_threshold_replaces_the_one_auto_only_when_there_is_one():
+    chosen = anomaly.calibrate_levels(NORMAL_SCORES, [0.9] * 20, chosen=0.05)
+    assert chosen.threshold.value == 0.05
+    assert chosen.threshold.median == anomaly.calibrate_levels(NORMAL_SCORES, [0.9] * 20).threshold.median
+    assert anomaly.calibrate_levels([0.1, 0.2], [0.9], chosen=0.05).threshold.value is None

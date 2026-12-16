@@ -85,6 +85,7 @@ from continuous_learning.web.api.models import (
     model_coverage_api,
     model_errors_api,
     model_groups_api,
+    model_threshold_api,
     models_api,
     sam_api,
     segment_measure_api,
@@ -320,6 +321,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     # the static ``models/compare`` goes before ``models/{number}``
     app.include_router(model_compare_api.router)
     app.include_router(model_coverage_api.router)
+    app.include_router(model_threshold_api.router)
     app.include_router(model_groups_api.router)
     app.include_router(models_api.router)
     app.include_router(model_errors_api.router)

@@ -11,8 +11,9 @@ import { formatDecimal, formatList, formatNumber, formatPercent } from "../shell
 import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureStatus, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
+import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { reserveLink } from "./reserve-link.js";
-import { measureTiles, similarNote } from "./version-card.js";
+import { similarNote } from "./version-card.js";
 
 /**
  * Find the name and colour of a class.
@@ -106,14 +107,19 @@ export function intervalHow(measure) {
  * Choose the next step Evaluate suggests for the version shown, by a fixed rule (never automatic): a version that
  * could not be measured asks for more images kept to measure; a version that is not the current one asks whether to
  * make it current; with one measured version only, more examples and another version show whether they help; with
- * several, Compare tells two of them apart.
- * @param {{status: string, shown: number, current: number|null, measured: number}} state - the measure status of the
- *   version shown, its number, the current version and how many versions have a measure.
- * @returns {"reserve"|"current"|"label"|"compare"} the step.
+ * several, Compare tells two of them apart. An anomaly version that misses most defects at its threshold says so
+ * first, with what to try.
+ * @param {{status: string, shown: number, current: number|null, measured: number, missed?: boolean}} state - the
+ *   measure status of the version shown, its number, the current version, how many versions have a measure and
+ *   whether it misses most defects at its threshold.
+ * @returns {"reserve"|"missed"|"current"|"label"|"compare"} the step.
  */
-export function evaluateNext({ status, shown, current, measured }) {
+export function evaluateNext({ status, shown, current, measured, missed = false }) {
   if (status === "not_enough_data" || status === "none") {
     return "reserve";
+  }
+  if (missed) {
+    return "missed";
   }
   if (shown !== current) {
     return "current";
@@ -154,7 +160,8 @@ export function likelyText(likely, dont, target) {
  * @param {{mode: string}} view - the mode of the matrix.
  * @param {Function} redraw - called after the mode of the matrix changed.
  * @returns {HTMLElement} the tiles, the likely line, the per-class table and the matrix; or the honest sentence (for the
- *   anomaly type, which measures Normal against abnormal and has no list of classes, the sentence with both counts).
+ *   anomaly type, which measures Normal against abnormal and has no list of classes, the sentence with both counts,
+ *   and once measured what its threshold catches).
  */
 export function drawMeasure(card, classes, view, redraw) {
   const measure = card.measure ?? { status: "none", n: 0, classes: [] };
@@ -171,8 +178,8 @@ export function drawMeasure(card, classes, view, redraw) {
     return el("div", { class: "eval-measure" }, el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: formatList(below.map((item) => classOf(classes, item.class).name)) }) }), similarNote(measure), drawPerClass(measure, classes));
   }
   if (measure.auroc) {
-    // the anomaly type measures Normal against abnormal: the AUROC, not the scores of a classification
-    return el("div", { class: "eval-measure" }, measureTiles(card), intervalHow(measure), similarNote(measure));
+    // the anomaly type leads with what its threshold catches; how well it ranks (the AUROC) is a detail
+    return drawAnomalyMeasure(card, [intervalHow(measure), similarNote(measure)]);
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));

@@ -29,7 +29,7 @@ measures them:
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -329,7 +329,10 @@ def _side(
 
 
 def calibrate_levels(
-    normal_scores: Sequence[float], defect_scores: Sequence[float], predicted_scores: Sequence[float] = ()
+    normal_scores: Sequence[float],
+    defect_scores: Sequence[float],
+    predicted_scores: Sequence[float] = (),
+    chosen: float | None = None,
 ) -> Levels:
     """Choose the threshold and calibrate both levels on the out-of-sample answers.
 
@@ -338,6 +341,8 @@ def calibrate_levels(
         defect_scores: the score of each image labelled with a defect class (never one kept to measure).
         predicted_scores: the scores of the images to predict, only to estimate their share of defect images
             (``expected_defect_share``).
+        chosen: a threshold that replaces the one ``auto`` (``threshold_choice.threshold_used``); it still
+            needs ``MIN_NORMAL`` Normal scores.
 
     Returns:
         The levels. Below ``MIN_NORMAL`` Normal scores both sides are ``no_threshold`` and
@@ -346,6 +351,8 @@ def calibrate_levels(
     """
     normal, defect = _finite(normal_scores), _finite(defect_scores)
     threshold = choose_threshold(normal.tolist())
+    if threshold.value is not None and chosen is not None:
+        threshold = replace(threshold, value=float(chosen))
     apart = separation(normal, defect)
     if threshold.value is None:
         empty: JsonObject = {"status": NO_THRESHOLD, "answers": 0, "precision": None}
