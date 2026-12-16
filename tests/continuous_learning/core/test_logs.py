@@ -89,9 +89,14 @@ def test_the_console_shows_the_start_warnings_and_errors_only(tmp_path, root_log
     assert console.filter(record("uvicorn.access", logging.ERROR))
 
 
-def test_the_access_lines_still_go_to_the_file(tmp_path, root_logger):
+def test_the_access_lines_still_go_to_the_file(tmp_path, root_logger, monkeypatch):
+    access = logging.getLogger("uvicorn.access")
+    # another test may have run uvicorn, which sets this logger up on its own
+    monkeypatch.setattr(access, "propagate", True)
+    monkeypatch.setattr(access, "disabled", False)
+    monkeypatch.setattr(access, "level", logging.NOTSET)
     path = logs.setup_logging(tmp_path, "info")
-    logging.getLogger("uvicorn.access").info("GET /api/jobs 200")
+    access.info("GET /api/jobs 200")
     for handler in root_logger.handlers:
         handler.flush()
     assert "GET /api/jobs 200" in path.read_text(encoding="utf-8")

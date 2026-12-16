@@ -10,7 +10,7 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
     assert "labelableImages(project.images ?? 0, project.references ?? 0)" in card
     assert "labeledCount(project) / project.images" not in card
     projects = read_static("js", "pages", "projects.js")
-    assert "/labels/summary" in projects and ".reference?.total" in projects
+    assert '"/api/project-cards"' in projects  # the route counts the references of the first type
 
 
 @needs_node
