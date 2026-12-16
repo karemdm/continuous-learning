@@ -96,13 +96,15 @@ Issues = "https://github.com/karemdm/continuous-learning/issues"
 continuous-learning = "continuous_learning.cli:main"
 cl = "continuous_learning.cli:main"
 
-# The single source of the version is the git tag (vMAJOR.MINOR.PATCH), read by setuptools-scm. The version is
-# always the plain number of the last tag (no ".devN", no "+gHASH"), also between two releases. Builds from a
-# checkout need the tags (actions/checkout with fetch-depth: 0). Before the first tag a checkout builds 0.0;
-# without any git data (a source archive) the build uses the fallback below.
+# The single source of the version is the git tag (vMAJOR.MINOR.PATCH), read by setuptools-scm. A build of a
+# tagged commit is the plain number of the tag (0.5.1); any other build is the number of the last tag plus the
+# short commit (0.5.1+g1a2b3c4, and .dYYYYMMDD with uncommitted changes), so --version and the app tell a
+# release from a development build. Builds from a checkout need the tags (actions/checkout with fetch-depth: 0).
+# Before the first tag a checkout builds 0.0; without any git data (a source archive) the build uses the
+# fallback below.
 [tool.setuptools_scm]
 version_scheme = "only-version"
-local_scheme = "no-local-version"
+local_scheme = "node-and-date"
 fallback_version = "0.0.0+unknown"
 tag_regex = '^v(?P<version>\d+(?:\.\d+)*.*)$'
 
