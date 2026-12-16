@@ -100,3 +100,24 @@ def test_the_access_lines_still_go_to_the_file(tmp_path, root_logger):
 def test_at_debug_the_console_shows_every_line(tmp_path, root_logger):
     logs.setup_logging(tmp_path, "debug")
     assert console_of(root_logger).filter(record("uvicorn.access", logging.INFO))
+
+
+def asyncio_record(
+    error, message="Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)"
+):
+    """Build the record asyncio writes when a callback fails with an error."""
+    return logging.LogRecord("asyncio", logging.ERROR, __file__, 1, message, None, (type(error), error, None))
+
+
+def test_a_connection_the_browser_closed_leaves_no_traceback(tmp_path, root_logger):
+    logs.setup_logging(tmp_path, "info")
+    logs.setup_logging(tmp_path, "info")
+    asyncio_logger = logging.getLogger("asyncio")
+    resets = [item for item in asyncio_logger.filters if isinstance(item, logs.ResetFilter)]
+    assert len(resets) == 1
+    assert not asyncio_logger.filter(asyncio_record(ConnectionResetError(10054, "reset")))
+    assert asyncio_logger.filter(asyncio_record(ValueError("real")))
+    assert asyncio_logger.filter(
+        asyncio_record(ConnectionResetError(10054, "reset"), "Exception in callback other()")
+    )
+    asyncio_logger.removeFilter(resets[0])
