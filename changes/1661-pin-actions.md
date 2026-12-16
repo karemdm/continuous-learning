@@ -1,0 +1,1 @@
+- CI: every GitHub Action is pinned to a commit SHA, the CI token can only read the repository, and Dependabot proposes weekly updates of the actions and of the Python packages.
