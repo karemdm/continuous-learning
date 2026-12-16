@@ -2,7 +2,8 @@
 
 Both workers take their ``export`` from here: it loads the version of ``inputs.weights``, writes
 ``model.onnx`` with the engine, then runs it once in ONNX Runtime, when installed, on the same input and
-compares every output with PyTorch (``check``: ``passed`` up to ``ONNX_TOLERANCE``, ``failed`` above it or
+compares every output with PyTorch (``check``: ``passed`` up to ``ONNX_TOLERANCE``, the masks up to
+``MASK_TOLERANCE``, ``failed`` above it or
 when the file finds another number of objects, ``skipped`` without ONNX Runtime). An engine with no
 ``export`` (the NumPy stand-in of the tests) writes a stand-in file and skips the check.
 
@@ -25,6 +26,27 @@ from _common import ONNX_OPSET, ONNX_TOLERANCE
 MODEL_FILE = "model.onnx"
 EXPORT_BATCH = 2  # images in the example batch of a file with a batch axis
 FAKE_REASON = "fake engine"
+MASKS = "masks"  # the output of the masks: probabilities or logits, thresholded by the app
+# A mask pasted on the image (bilinear resize) can differ by a few thousandths at its edge pixels between
+# PyTorch and ONNX Runtime; far from the threshold, it draws the same mask.
+MASK_TOLERANCE = 1e-2
+
+
+def relative_difference(got: Any, want: np.ndarray) -> float:
+    """Give the largest difference between two outputs, on the scale of the output.
+
+    Scores, probabilities and logits up to 1 are compared as they are; boxes in pixels are divided by their
+    largest coordinate, so a file that moves a box by a thousandth of the image still passes.
+
+    Args:
+        got: the output of ONNX Runtime.
+        want: the output of PyTorch.
+
+    Returns:
+        The largest absolute difference over ``max(1, max |want|)``.
+    """
+    scale = max(1.0, float(np.max(np.abs(want))))
+    return float(np.max(np.abs(np.asarray(got, np.float64) - want))) / scale
 
 
 def runtime_check(target: Path, feed: np.ndarray, expected: tuple[np.ndarray, ...]) -> dict[str, Any]:
@@ -36,24 +58,27 @@ def runtime_check(target: Path, feed: np.ndarray, expected: tuple[np.ndarray, ..
         expected: the outputs of the network, in the order of the outputs of the file.
 
     Returns:
-        ``{check, check_reason, max_difference}``; ``check`` is ``passed``, ``failed`` or ``skipped``.
+        ``{check, check_reason, max_difference, mask_difference}``; ``check`` is ``passed`` when every
+        output but the masks is within ``ONNX_TOLERANCE`` and the masks within ``MASK_TOLERANCE``, ``failed``
+        otherwise, ``skipped`` without ONNX Runtime.
     """
     if importlib.util.find_spec("onnxruntime") is None:  # optional: the check is skipped without it
         return {"check": "skipped", "check_reason": "onnxruntime is not installed"}
     onnxruntime = importlib.import_module("onnxruntime")
     runtime = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
     exported = runtime.run(None, {"image": feed})
-    pairs = list(zip(exported, expected, strict=True))
-    if any(np.asarray(got).shape != want.shape for got, want in pairs):
+    names = [item.name for item in runtime.get_outputs()]
+    pairs = list(zip(names, exported, expected, strict=True))
+    if any(np.asarray(got).shape != want.shape for _, got, want in pairs):
         return {"check": "failed", "check_reason": "the file finds another number of objects"}
-    difference = max(
-        (float(np.max(np.abs(np.asarray(got, np.float64) - want))) for got, want in pairs if want.size),
-        default=0.0,
-    )
+    found = {name: relative_difference(got, want) for name, got, want in pairs if want.size}
+    difference = max((value for name, value in found.items() if name != MASKS), default=0.0)
+    masks = found.get(MASKS, 0.0)
     return {
-        "check": "passed" if difference <= ONNX_TOLERANCE else "failed",
+        "check": "passed" if difference <= ONNX_TOLERANCE and masks <= MASK_TOLERANCE else "failed",
         "check_reason": "",
         "max_difference": difference,
+        "mask_difference": masks,
     }
 
 
