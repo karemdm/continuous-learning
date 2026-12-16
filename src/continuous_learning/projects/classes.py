@@ -22,11 +22,13 @@ from continuous_learning.core.errors_projects import (
     ProjectBusy,
 )
 from continuous_learning.projects.project_models import (
+    CLASS_DESCRIPTION_MAX,
     CLASSIFICATION,
     NORMAL_NAME,
     Project,
     ProjectClass,
     clean_name,
+    clean_text,
     name_key,
     require_type,
 )
@@ -264,6 +266,35 @@ class Classes:
         chosen = None if color is None else clean_color(color)
         project = self.projects.update(
             project_id, partial(self._edited, annotation_type, class_id, clean, chosen)
+        )
+        return find(project, class_id, annotation_type)
+
+    def describe(
+        self, project_id: str, class_id: str, description: str, *, annotation_type: str = CLASSIFICATION
+    ) -> ProjectClass:
+        """Set how to label a class (an empty text clears it).
+
+        Args:
+            project_id: the project id.
+            class_id: the class id.
+            description: the description, at most ``CLASS_DESCRIPTION_MAX`` characters.
+            annotation_type: the annotation type of the class.
+
+        Returns:
+            The updated class.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            ClassNotFound: if the annotation type has no such class.
+            NameTooLong: if the description is too long.
+        """
+        text = clean_text(description, CLASS_DESCRIPTION_MAX)
+        project = self.projects.update(
+            project_id,
+            lambda current: swap(
+                current, replace(find(current, class_id, annotation_type), description=text)
+            ),
         )
         return find(project, class_id, annotation_type)
 

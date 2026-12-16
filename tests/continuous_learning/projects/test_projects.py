@@ -9,6 +9,7 @@ from continuous_learning.core.errors_projects import (
     DamagedFile,
     NameEmpty,
     NameTaken,
+    NameTooLong,
     ProjectBusy,
     ProjectNotFound,
     TypeExists,
@@ -17,6 +18,7 @@ from continuous_learning.core.errors_projects import (
 )
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import project_models as projects_module
+from continuous_learning.projects.project_models import INSTRUCTIONS_MAX
 from continuous_learning.projects.projects import Projects
 
 
@@ -349,3 +351,14 @@ def test_a_busy_source_adds_its_reasons_to_the_marks(projects):
     assert projects.busy_reason("p9999") is None
     with pytest.raises(ProjectBusy):
         projects.delete(project.id)
+
+
+def test_instruct_keeps_the_labeling_instructions_and_an_empty_text_clears_them(projects, workspace):
+    created = projects.create("Flowers")
+    assert projects.instruct(created.id, " Box every open flower.\nSkip buds. ").instructions == (
+        "Box every open flower.\nSkip buds."
+    )
+    assert projects.get(created.id).instructions == "Box every open flower.\nSkip buds."
+    with pytest.raises(NameTooLong):
+        projects.instruct(created.id, "x" * (INSTRUCTIONS_MAX + 1))
+    assert projects.instruct(created.id, "").instructions == ""

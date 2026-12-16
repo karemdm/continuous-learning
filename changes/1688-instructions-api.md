@@ -1,0 +1,1 @@
+- A project keeps optional labeling instructions and each class an optional description: `PATCH /api/projects/{id}` takes `instructions` and `PATCH .../classes/{class_id}` takes `description`, and both are returned with the project and its classes.

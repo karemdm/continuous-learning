@@ -15,7 +15,15 @@ from continuous_learning import __version__
 from continuous_learning.core.errors import texts
 from continuous_learning.core.logs import log_file
 from continuous_learning.ml.core import purge
-from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass, require_type
+from continuous_learning.projects.project_models import (
+    CLASS_DESCRIPTION_MAX,
+    CLASSIFICATION,
+    INSTRUCTIONS_MAX,
+    Project,
+    ProjectClass,
+    clean_text,
+    require_type,
+)
 from continuous_learning.web.api.deps import (
     ClassesDep,
     FamiliesDep,
@@ -54,6 +62,7 @@ class ClassOut(BaseModel):
     color: str
     type: str
     reserved: bool = False
+    description: str = ""
 
 
 class ClassListOut(BaseModel):
@@ -71,6 +80,7 @@ class ProjectOut(BaseModel):
     types: list[str]
     created: str
     updated: str
+    instructions: str = ""
 
 
 class DamagedOut(BaseModel):
@@ -129,6 +139,7 @@ class ProjectPatch(Strict):
 
     name: str | None = None
     description: str | None = None
+    instructions: str | None = None
 
 
 class ClassCreate(Strict):
@@ -143,6 +154,7 @@ class ClassPatch(Strict):
 
     name: str | None = None
     color: str | None = None
+    description: str | None = None
 
 
 class ClassOrder(Strict):
@@ -161,7 +173,12 @@ def class_out(item: ProjectClass) -> ClassOut:
         The response model.
     """
     return ClassOut(
-        id=item.id, name=item.name, color=item.color, type=item.annotation_type, reserved=item.reserved
+        id=item.id,
+        name=item.name,
+        color=item.color,
+        type=item.annotation_type,
+        reserved=item.reserved,
+        description=item.description,
     )
 
 
@@ -181,6 +198,7 @@ def project_out(project: Project) -> ProjectOut:
         types=list(project.types),
         created=project.created,
         updated=project.updated,
+        instructions=project.instructions,
     )
 
 
@@ -267,7 +285,7 @@ def get_project(project_id: str, projects: ProjectsDep) -> ProjectOut:
 
 @router.patch("/projects/{project_id}")
 def patch_project(project_id: str, body: ProjectPatch, projects: ProjectsDep) -> ProjectOut:
-    """Change the name and/or the description of a project.
+    """Change the name, the description and/or the labeling instructions of a project.
 
     Args:
         project_id: the project id.
@@ -275,9 +293,14 @@ def patch_project(project_id: str, body: ProjectPatch, projects: ProjectsDep) ->
         projects: the project store.
 
     Returns:
-        The updated project.
+        The updated project; 422 ``name_too_long`` for instructions over ``INSTRUCTIONS_MAX`` characters.
     """
-    return project_out(projects.edit(project_id, body.name, body.description))
+    if body.instructions is not None:
+        clean_text(body.instructions, INSTRUCTIONS_MAX)  # refused before the name or description is written
+    project = projects.edit(project_id, body.name, body.description)
+    if body.instructions is not None:
+        project = projects.instruct(project_id, body.instructions)
+    return project_out(project)
 
 
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -369,7 +392,7 @@ def reorder_type_classes(
 def patch_type_class(
     project_id: str, annotation_type: str, class_id: str, body: ClassPatch, classes: ClassesDep
 ) -> ClassOut:
-    """Change the name and/or the colour of a class of an annotation type.
+    """Change the name, the colour and/or the description of a class of an annotation type.
 
     Args:
         project_id: the project id.
@@ -379,11 +402,14 @@ def patch_type_class(
         classes: the class store.
 
     Returns:
-        The updated class.
+        The updated class; 422 ``name_too_long`` for a description over ``CLASS_DESCRIPTION_MAX`` characters.
     """
-    return class_out(
-        classes.edit(project_id, class_id, body.name, body.color, annotation_type=annotation_type)
-    )
+    if body.description is not None:
+        clean_text(body.description, CLASS_DESCRIPTION_MAX)  # refused before the name or colour is written
+    item = classes.edit(project_id, class_id, body.name, body.color, annotation_type=annotation_type)
+    if body.description is not None:
+        item = classes.describe(project_id, class_id, body.description, annotation_type=annotation_type)
+    return class_out(item)
 
 
 @router.delete(TYPE_PATH + "/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
