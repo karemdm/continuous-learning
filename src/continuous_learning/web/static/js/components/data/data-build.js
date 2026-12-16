@@ -1,6 +1,6 @@
 /**
  * Builds the widgets of the Data page and puts them in the holes of the template: the import card, the grid, the
- * export card, the scope selects, the name search, the search by text, the ids chip, the Tasks panel, the filters
+ * export card, the scope selects, the one search field (file name or content), the ids chip, the Tasks panel, the filters
  * and the Learn panel.
  * @module components/data/data-build
  */
@@ -24,6 +24,7 @@ import { createScopeBar } from "../scope-bar.js";
 import { wordsFor } from "../shape-words.js";
 import { createTaskList } from "../task-list.js";
 import { createCuration } from "../curation/curation.js";
+import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
 import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
@@ -34,7 +35,7 @@ import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
 /**
- * Build the import card, the grid, the export card, the scope selects, the name search, the search by text (its
+ * Build the import card, the grid, the export card, the scope selects, the one search field (file name, or text whose
  * ranked ids are the ids filter, best first), the ids chip and the Tasks panel.
  * @param {Object} s - the state of the page.
  */
@@ -57,9 +58,16 @@ export function buildTop(s) {
   s.scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => showScope(s, next, false, false) });
   q("#data-scope").append(s.scopeBar.element);
   s.imageSearch = createImageSearch({ onChange: (text) => onSearch(s, text) });
-  q("#data-search").append(s.imageSearch.element);
-  s.textSearch = createTextSearch({ projectId: project.id, idPrefix: "data-text", signal, onResults: (ids, query) => setIds(s, ids, query), onClear: () => setIds(s, []) });
-  q("#data-text-search").append(s.textSearch.element);
+  s.textSearch = createTextSearch({
+    projectId: project.id,
+    idPrefix: "data-text",
+    signal,
+    onResults: (ids, query) => setIds(s, ids, query),
+    onClear: () => setIds(s, []),
+    onOptions: (options, chosen) => s.search?.onOptions(options, chosen),  // the backbones are entries of the menu of the field
+  });
+  s.search = createDataSearch({ projectId: project.id, imageSearch: s.imageSearch, textSearch: s.textSearch });
+  q("#data-search").append(s.search.element);
   q("#data-text-status").append(s.textSearch.status);
   s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
   s.idsChip.set(s.ids, s.idsText);

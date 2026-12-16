@@ -551,7 +551,12 @@
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 
-#data-search { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: min(10rem, 100%); }
+/* one search field: the menu of what it searches, then the box of the choice (and Search for the content) */
+#data-search { flex: 1 1 26rem; max-inline-size: 40rem; min-inline-size: min(16rem, 100%); }
+.data-search { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.data-search > .image-search, .data-search > .text-search { flex: 1 1 0; min-inline-size: 0; }
+.data-search > [hidden] { display: none; }
+.data-search-mode { flex: none; inline-size: auto; max-inline-size: 13rem; min-block-size: var(--control-row); font-size: var(--text-base); }
 .library-bar .image-search .input { inline-size: 100%; min-block-size: var(--control-row); font-size: var(--text-base); }
 .scope-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .scope-field { flex-direction: row; align-items: center; gap: var(--space-2); }
@@ -600,7 +605,6 @@
 .text-search-status[hidden] { display: none; }
 .text-search-status[data-tone="danger"] { color: var(--danger); }
 .text-search-bar { inline-size: 10rem; }
-#data-text-search { flex: 1 1 23rem; max-inline-size: 36rem; min-inline-size: min(23rem, 100%); }  /* backbone, box and Search never overflow */
 #data-text-status .text-search-status { margin-block-end: var(--space-2); }
 .cur-head .text-search { flex: 1 1 24rem; max-inline-size: 36rem; }
 .cur-head .text-search-status { flex: 1 1 100%; }
@@ -608,6 +612,10 @@
   .text-search .btn, .text-search .input { min-block-size: var(--hit-min); }
   .text-search { flex-wrap: wrap; }
   .text-search-backbone { flex: 1 1 100%; inline-size: auto; }
+  /* the menu shows the start of its choice and the box keeps the rest of the row */
+  .data-search-mode { max-inline-size: 7.5rem; min-block-size: var(--hit-min); }
+  .data-search .text-search { flex-wrap: nowrap; }
+  .data-search .text-search-input { min-inline-size: 0; }
 }
 
 .trash-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-2); max-block-size: 50vh; overflow: auto; }

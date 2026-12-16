@@ -1,0 +1,1 @@
+- Data > Images has one search field: a menu at its start chooses the file name or the content with one of the backbones, and only that box is shown (#1677).

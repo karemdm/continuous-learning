@@ -157,6 +157,9 @@ function putView(s, view) {
   s.tagFilter.set(s.tags);
   s.nameText = filter.search.trim();
   s.imageSearch.set(s.nameText);
+  if (s.nameText !== "") {
+    s.search.showName();  // the name of the view is in the file name box: the field shows that box
+  }
   s.viewId = view.id;
   s.grid.setScope(gridScope(s, s.scope));
 }

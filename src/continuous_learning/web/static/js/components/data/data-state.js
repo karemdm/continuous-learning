@@ -148,6 +148,7 @@ export function createState({ root, project, signal }) {
     scopeBar: null,
     imageSearch: null,
     textSearch: null,
+    search: null,
     idsChip: null,
     taskPanel: null,
     referenceBar: null,  // the line about the images kept to measure, once it is made
