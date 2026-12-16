@@ -4373,5 +4373,17 @@
   "ui.export.format.labelme_help_shapes": "images/<arquivo> e annotations/<arquivo>.json, um por imagem, com cada polígono em pixels. Uma máscara é gravada como os polígonos das suas partes e um buraco como uma emenda. A imagem não é copiada para dentro do .json.",
   "ui.export.format.voc_line": "Grava images/, annotations/ (um .xml por imagem) e manifest.json.",
   "ui.export.format.labelme_line": "Grava images/, annotations/ (um .json por imagem) e manifest.json.",
-  "ui.export.format.labelme_line_shapes": "Grava images/, annotations/ (um .json por imagem) e manifest.json."
+  "ui.export.format.labelme_line_shapes": "Grava images/, annotations/ (um .json por imagem) e manifest.json.",
+  "ui.export.menu.results": "Resultados (as respostas do modelo)",
+  "ui.export.card.format.results": "Resultados",
+  "ui.export.layout.results": "Resultados: results.csv e results.json, com um arquivo COCO para caixas e formas",
+  "ui.export.card.without_answer.one": "{count} imagem escolhida não tinha resposta: foi rotulada, ou o modelo ainda não a respondeu.",
+  "ui.export.card.without_answer.other": "{count} imagens escolhidas não tinham resposta: foram rotuladas, ou o modelo ainda não as respondeu.",
+  "ui.export.results.title": "Exportar resultados",
+  "ui.export.results.intro": "Grava as respostas do modelo para as imagens de {name} que ninguém rotulou: uma linha por imagem, com o nível e a pontuação.",
+  "ui.export.results.intro_task": "Grava as respostas do modelo para as imagens da task {name} que ninguém rotulou: uma linha por imagem, com o nível e a pontuação.",
+  "ui.export.results.written": "results.csv e results.json: o arquivo, a resposta (a classe), o nível em palavras, em inglês (Likely, Uncertain, Don't know), a pontuação de 0 a 1 e a versão que respondeu. Nenhuma imagem é copiada.",
+  "ui.export.results.written_anomaly": "results.csv e results.json: o arquivo, a resposta (Normal ou o defeito), o nível em palavras, em inglês (Likely, Uncertain, Don't know), a pontuação, a pontuação de anomalia (0,5 é o limiar) e a versão que respondeu. Nenhuma imagem é copiada.",
+  "ui.export.results.written_objects": "results.csv (os objetos de cada imagem por nível), results.json (cada objeto com a classe, a caixa em pixels, o nível e a pontuação) e results_coco.json (COCO com um campo de pontuação). Nenhuma imagem é copiada.",
+  "ui.export.results.kept": "As imagens reservadas para medir nunca dão a resposta, para a medida continuar às cegas."
 }
