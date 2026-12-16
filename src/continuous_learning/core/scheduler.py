@@ -2,10 +2,12 @@
 
 A job is a function that gets a ``JobContext`` (to report progress and to ask whether it should stop) and
 returns a JSON result. Each lane has one worker thread, so a lane runs one job at a time and runs the jobs in
-the order they were submitted. Lanes: ``light`` (short work in the server) and one lane per device (``cpu``,
-``mps``, ``cuda:N``) for the heavy jobs that run a worker, so a computer with a GPU runs one heavy job on the
-GPU and one on the CPU at the same time, never two on the same device. A device lane starts with its first
-job; a heavy job records its ``device`` (the lane), never the project configuration.
+the order they were submitted, except that a job submitted with ``first`` (one a person is waiting for, such
+as the image encoding of click-to-segment) runs before the queued jobs without it. Lanes: ``light`` (short
+work in the server) and one lane per device (``cpu``, ``mps``, ``cuda:N``) for the heavy jobs that run a
+worker, so a computer with a GPU runs one heavy job on the GPU and one on the CPU at the same time, never two
+on the same device. A device lane starts with its first job; a heavy job records its ``device`` (the lane),
+never the project configuration.
 
 State of a job: ``queued -> running -> done | failed | cancelled``.
 
@@ -149,6 +151,7 @@ class _Entry:
         cancel_requested: a cancel was asked.
         cancel_seen: the job saw the cancel through ``cancelled()`` (so it really stopped early).
         started_at: clock value when it began to run.
+        first: a person waits for it: it runs before the queued jobs of its lane that are not ``first``.
         steps: the steps the job reported, by phase, unit and total (the ETA of the current one counts from
             its first report). Two phases that alternate on every image (``masks`` and ``matching``) or once
             per epoch (``train`` and ``validate``) each keep their own start, so the estimate stays steady.
@@ -163,6 +166,7 @@ class _Entry:
     cancel_seen: bool = False
     started_at: float = 0.0
     steps: dict[StepKey, _Step] = field(default_factory=dict)
+    first: bool = False
 
 
 def is_lane(name: str) -> bool:
@@ -246,6 +250,7 @@ class Scheduler:
         lane: str = LIGHT,
         cleanup: Cleanup | None = None,
         resume: Resume | None = None,
+        first: bool = False,
     ) -> Job:
         """Add a job to the end of its lane; a device lane gets its worker with its first job.
 
@@ -258,6 +263,7 @@ class Scheduler:
                 recorded as the ``device`` of the job.
             cleanup: called once when the job is over (any outcome) or cancelled before it started.
             resume: how to make the job again after a restart (``core/restart.py``); None: never by itself.
+            first: a person waits for it: it runs before the queued jobs of the lane submitted without it.
 
         Returns:
             The new job, ``queued`` (or the job of ``queue.json`` that the remake on this thread fills).
@@ -271,14 +277,14 @@ class Scheduler:
         with self._cond:
             remade = self._entries.get(self.remakes.claim() or "")
             if remade is not None and remade.job.kind == kind:
-                remade.run, remade.cleanup = run, cleanup
+                remade.run, remade.cleanup, remade.first = run, cleanup, first
                 return self._view(remade)
             if kind in WRITING_KINDS:
                 require_free_space(self.workspace.root)
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = None if lane == LIGHT else lane
-            self._entries[job.id] = _Entry(job, run, cleanup, resume)
+            self._entries[job.id] = _Entry(job, run, cleanup, resume, first=first)
             if self._started and not self._stopping:
                 self._start_lane(lane)
             self._save()
@@ -651,7 +657,7 @@ class Scheduler:
             self._execute(entry)
 
     def _take(self, lane: str) -> _Entry | None:
-        """Wait for the oldest queued job of a lane and mark it running.
+        """Wait for the next queued job of a lane (``_next``) and mark it running.
 
         Args:
             lane: the lane.
@@ -661,16 +667,66 @@ class Scheduler:
         """
         with self._cond:
             while not self._stopping:
-                for entry in self._entries.values():
-                    if entry.job.state == QUEUED and entry.job.lane == lane:
-                        entry.job.state = RUNNING
-                        entry.job.started = utc_now()
-                        entry.started_at = self._clock()
-                        self._save()
-                        self._cond.notify_all()
-                        return entry
+                entry = self._next(lane)
+                if entry is not None:
+                    entry.job.state = RUNNING
+                    entry.job.started = utc_now()
+                    entry.started_at = self._clock()
+                    self._save()
+                    self._cond.notify_all()
+                    return entry
                 self._cond.wait()
             return None
+
+    def _queued(self, lane: str) -> Sequence[_Entry]:
+        """List the queued jobs of a lane in the order they will run. The caller holds the lock.
+
+        Args:
+            lane: the lane.
+
+        Returns:
+            The ``first`` jobs, then the others, each in the order they were submitted.
+        """
+        queued = [
+            entry for entry in self._entries.values() if entry.job.state == QUEUED and entry.job.lane == lane
+        ]
+        return sorted(queued, key=lambda entry: not entry.first)
+
+    def _next(self, lane: str) -> _Entry | None:
+        """Give the queued job of a lane that runs next. The caller holds the lock.
+
+        Args:
+            lane: the lane.
+
+        Returns:
+            The job, or None when nothing is queued in the lane.
+        """
+        queued = self._queued(lane)
+        return queued[0] if queued else None
+
+    def ahead(self, job_id: str) -> int:
+        """Count the jobs that run before a queued job: the one running in its lane and those queued first.
+
+        Args:
+            job_id: the job.
+
+        Returns:
+            How many jobs it waits for (0 for a job that is not queued).
+
+        Raises:
+            JobNotFound: if the job does not exist.
+        """
+        with self._cond:
+            entry = self._entries.get(job_id)
+            if entry is None:
+                raise JobNotFound(job_id)
+            if entry.job.state != QUEUED:
+                return 0
+            lane = entry.job.lane
+            running = sum(
+                1 for other in self._entries.values() if other.job.lane == lane and other.job.state == RUNNING
+            )
+            return running + [other.job.id for other in self._queued(lane)].index(job_id)
 
     def _execute(self, entry: _Entry) -> None:
         """Run a job and record how it ended.

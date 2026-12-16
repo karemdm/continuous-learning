@@ -67,11 +67,16 @@ export function decodeBody(imageId, points, box, component = DEFAULT_ENGINE) {
 }
 
 /**
- * Give the sentence of the pill while the encoder runs.
+ * Give the sentence of the pill while the encoder runs or waits for the jobs before it.
  * @param {number|null} seconds - the encoder time `bench` measured for this variant and device, or null.
- * @returns {{key: string, params: Object}} "about N s" only when it was measured.
+ * @param {number} [ahead=0] - the jobs the encoding waits for (`ahead` of `GET /api/jobs/{id}`).
+ * @returns {{key: string, params: Object}} "waiting for N jobs" while it waits, else "about N s" only when it was
+ *   measured.
  */
-export function preparingText(seconds) {
+export function preparingText(seconds, ahead = 0) {
+  if (ahead > 0) {
+    return { key: "ui.sam.preparing.waiting", params: { count: ahead } };
+  }
   if (typeof seconds === "number" && seconds > 0) {
     return { key: "ui.sam.preparing.about", params: { seconds: formatNumber(Math.max(1, Math.round(seconds))) } };
   }

@@ -76,6 +76,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "error_params": {},
         "device": None,
         "resumed": 0,
+        "ahead": 0,
     }
     assert body["created"] and body["started"]
     gate.set()
@@ -248,3 +249,14 @@ def test_clearing_takes_the_finished_jobs_only(client, scheduler):
     assert client.delete("/api/jobs").json() == {"removed": [other.id]}
     assert [item["id"] for item in client.get("/api/jobs").json()["jobs"]] == [running.id]
     gate.set()
+
+
+def test_a_queued_job_says_how_many_jobs_it_waits_for(client, scheduler):
+    started, gate = threading.Event(), threading.Event()
+    running = scheduler.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    waiting = scheduler.submit("demo", partial(hold, threading.Event(), gate))
+    assert client.get(f"/api/jobs/{waiting.id}").json()["ahead"] == 1
+    assert client.get(f"/api/jobs/{running.id}").json()["ahead"] == 0
+    gate.set()
+    assert poll(client, waiting.id, "done")["ahead"] == 0
