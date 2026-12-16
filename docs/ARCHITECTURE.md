@@ -1785,7 +1785,7 @@ GitHub Actions jobs:
 | `ml-workers` | torch CPU, `-m ml`, no skip for missing packages, own coverage of at least 75%; Windows weekly and non-blocking |
 | `slow` | weekly statistical tests |
 
-CI is CPU-only with fake backbones; real-model tests are opt-in. Python >= 3.12. No secrets in logs or cards.
+CI is CPU-only with fake backbones; real-model tests are opt-in. Python 3.12 only (`requires-python`), the version the CI tests. No secrets in logs or cards.
 
 Tests marked `gpu` never run in CI. They cover what a CPU run cannot: the probe and `auto` with a CUDA device,
 a backbone worker on `cuda:0` that gives the vectors of the CPU, and a fine-tuning on `cuda:0` whose saved
