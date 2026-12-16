@@ -95,6 +95,7 @@ from continuous_learning.web.api.models import (
 )
 from continuous_learning.web.api.projects import (
     archive_api,
+    cards_api,
     evaluate_options_api,
     goal_api,
     projects_api,
@@ -288,6 +289,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     errors.install(app)
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
+    app.include_router(cards_api.router)
     app.include_router(evaluate_options_api.router)
     app.include_router(goal_api.router)
     app.include_router(templates_api.router)
