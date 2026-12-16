@@ -3,7 +3,7 @@
 import time
 
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.ml.core.finetune_choice import data_fingerprint
+from continuous_learning.ml.core.finetune_choice import lines_fingerprint
 from continuous_learning.ml.core.review_counts import reviewable_images
 from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.embeddings.heads import finite_or_none
@@ -77,7 +77,7 @@ def segment_card(run: SegmentRun) -> JsonObject:
             "n": counts["support_images"],
             "per_class": counts["per_class"],
             "left_out": support.left_out,
-            "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), run.main),
+            "fingerprint": lines_fingerprint(family.id, str(choice.variant["id"]), support.lines),
         },
         "split": run.split.describe(run.main, run.groups),
         "levels": {
