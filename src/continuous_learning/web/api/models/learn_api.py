@@ -7,13 +7,19 @@ annotation type (accept, correct or reject, with the provenance copied from the 
 ``POST .../suggestions/{image_id}/undo`` takes the last one back; ``.../accept`` is kept as an alias.
 """
 
+from collections.abc import Mapping
+from typing import Any
+
 from fastapi import APIRouter, Request
 
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
     CLASSIFIER_TYPES,
     SHAPE_TYPES,
 )
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
@@ -28,6 +34,7 @@ from continuous_learning.ml.learning.state import LearnState, learn_state
 from continuous_learning.ml.segmentation.derived import is_stale
 from continuous_learning.ml.segmentation.state import segment_learn_state
 from continuous_learning.ml.versions.card_warnings import shown_warnings
+from continuous_learning.ml.versions.data_state import data_changed, labels_fingerprint
 from continuous_learning.ml.versions.models import list_cards, read_support
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
@@ -176,6 +183,7 @@ def models(
     Returns:
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
         ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again;
+        ``data_changed``: the labels of the type changed since it learned;
         ``stale``: a version that derives boxes follows an older region version; ``warned`` and
         ``params_used``: the warnings it kept and the parameters they changed, ``card_warnings``), the
         state (examples, per class, whether it can learn now and how many came after the newest model) and
@@ -206,38 +214,19 @@ def models(
     else:
         state = learn_state(images, labels, project_id, annotation_type)
     project_dir = images.projects.path_of(project_id)
-    project_types = images.projects.get(project_id).types
-    known = images.active(project_id)
-    made_by = run_of(list_runs(project_dir, annotation_type))
     stored = list_cards(project_dir, annotation_type)
+    entries = open_entries(labels, project_id, annotation_type)
     advice = None
     if annotation_type in CLASSIFIER_TYPES:
         found = load_groups(project_dir)
-        entries = open_entries(labels, project_id, annotation_type)
         groups = {} if found is None else found.by_image
         advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
-    reinstall = families_to_reinstall(families, devices.get())
     source = (
         derived.availability(images.projects.get(project_id), project_dir, families, annotation_type)
         if annotation_type in BOX_TYPES
         else None
     )
-    cards = []
-    for card in stored:
-        support = read_support(project_dir, int(card["number"]))
-        # how many of the images it learned from the project no longer has (None: the list was not kept)
-        gone = None if support is None else sum(1 for image_id in support if image_id not in known)
-        cards.append(
-            {
-                **card,
-                "support_missing": gone,
-                "run": made_by.get(int(card["number"])),
-                "needs_reinstall": card.get("family") in reinstall,
-                "source_stale": is_stale(project_dir, card, DETECTION in project_types),
-                "stale": derived.stale(project_dir, families, card),
-                **shown_warnings(card),
-            }
-        )
+    cards = shown_cards(images, families, devices, project_id, annotation_type, stored, entries)
     return ModelsOut(
         models=list(reversed(cards)),
         state=state_out(state).model_copy(
@@ -250,3 +239,54 @@ def models(
         current=read_current(project_dir, annotation_type),
         suggesting=suggesting_version(project_dir, annotation_type),
     )
+
+
+def shown_cards(
+    images: ImagesDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
+    project_id: str,
+    annotation_type: str,
+    stored: list[JsonObject],
+    entries: Mapping[str, LabelEntry | None],
+) -> list[dict[str, Any]]:
+    """Add to each card what Models shows about it now.
+
+    Args:
+        images: the image store.
+        families: the family catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type.
+        stored: the cards, oldest first.
+        entries: image id to its label index entry now.
+
+    Returns:
+        The cards, oldest first, each with ``support_missing`` (how many of the images it learned from the
+        project no longer has; None when the list was not kept), ``data_changed`` (the labels of the type
+        changed since it learned; None when the card kept no fingerprint), ``run``, ``needs_reinstall``,
+        ``source_stale``, ``stale`` and the warnings it kept.
+    """
+    project_dir = images.projects.path_of(project_id)
+    project_types = images.projects.get(project_id).types
+    known = images.active(project_id)
+    made_by = run_of(list_runs(project_dir, annotation_type))
+    reinstall = families_to_reinstall(families, devices.get())
+    now = labels_fingerprint(entries, excluded_in(project_dir))
+    cards = []
+    for card in stored:
+        support = read_support(project_dir, int(card["number"]))
+        gone = None if support is None else sum(1 for image_id in support if image_id not in known)
+        cards.append(
+            {
+                **card,
+                "support_missing": gone,
+                "data_changed": data_changed(card, now),
+                "run": made_by.get(int(card["number"])),
+                "needs_reinstall": card.get("family") in reinstall,
+                "source_stale": is_stale(project_dir, card, DETECTION in project_types),
+                "stale": derived.stale(project_dir, families, card),
+                **shown_warnings(card),
+            }
+        )
+    return cards

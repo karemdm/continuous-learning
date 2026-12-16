@@ -22,8 +22,8 @@ behind in ``retired.json``: the numbers are never reused, so "m2" always means t
 A card is written once, after the learning finished, and never changed (``measure.json`` only replaces the
 ``measure`` it shows, so the card of the day it was made stays on disk): a new learning (after new labels)
 makes the next card, so the history of what the model was and how well it did stays as it was. The card holds
-numbers only (family, head or network, examples per class, the fingerprint of the support, what was
-measured), never the embeddings or the images.
+numbers only (family, head or network, examples per class, the fingerprint of the support and of the labels,
+what was measured), never the embeddings or the images.
 """
 
 import re
@@ -41,6 +41,7 @@ from continuous_learning.data.media.exclusions import excluded_in, exclusion_fin
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import role_changed_at
 from continuous_learning.ml.measure.primary import with_primary
+from continuous_learning.ml.versions.data_state import data_block
 
 FORMAT_VERSION = 1
 MODELS_FOLDER = "models"
@@ -328,6 +329,7 @@ def write_card(
     card: JsonObject,
     support_ids: Sequence[str] | None = None,
     check: Sequence[str] | None = None,
+    entries: Mapping[str, LabelEntry | None] | None = None,
 ) -> None:
     """Write the card of a model, and the ids of the images it learned from. A card is never replaced.
 
@@ -339,6 +341,8 @@ def write_card(
             later how many of them no longer exist; None writes no list.
         check: the ids of the images kept to measure when the model was made (``check_ids``), kept so that
             its data can be exported again; None writes no list.
+        entries: the label index entries the learning read, kept as the ``data`` fingerprint so that Models
+            can say later when the labels changed (``data_state.py``); None keeps none.
 
     Raises:
         FileExistsError: if the model already has a card.
@@ -353,6 +357,8 @@ def write_card(
         if excluded
         else {}
     )
+    if entries is not None:
+        kept["data"] = data_block(entries, excluded)
     write_json(path, {"format_version": FORMAT_VERSION, "number": number, **kept, **card})
     if support_ids is not None:
         write_json(

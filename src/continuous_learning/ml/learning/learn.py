@@ -512,7 +512,7 @@ def write_version(run: LearnRun) -> JsonObject:
     )
     card = learn_card(run)
     card["lineage"] = version_lineage(None, [(run.extractor.component, run.extractor.variant)])
-    write_card(project_dir, number, card, run.support_ids, check_ids(run.entries))
+    write_card(project_dir, number, card, run.support_ids, check_ids(run.entries), run.entries)
     write_answers(project_dir, number, dict(run.guesses))
     ordered = useful_order(
         run.ids, run.targets, run.vectors, run.predictions, run.entries, run.by_image, number

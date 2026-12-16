@@ -378,7 +378,7 @@ def write_version(run: SegmentRun) -> JsonObject:
     run.levels = level_counts(run.answers, run.entries, "masks")
     card = segment_card(run)
     card["lineage"] = version_lineage(run.python, run.choice.parts)
-    write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries))
+    write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries), run.entries)
     measured = run.measured
     write_views(run.project_dir, run.number, measured.images, measured.maps)
     write_matches(run.project_dir, run.number, measured.matches)

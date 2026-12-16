@@ -398,7 +398,7 @@ def write_version(run: DetectRun) -> JsonObject:
     run.levels = level_counts(run.answers, run.entries, "boxes")
     card = detect_card(run)
     card["lineage"] = version_lineage(run.python, run.choice.parts)
-    write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries))
+    write_card(run.project_dir, run.number, card, list(run.by_image), check_ids(run.entries), run.entries)
     if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one
         announce(run.context, SUGGEST)
         pairs = iter(run.answers.items())

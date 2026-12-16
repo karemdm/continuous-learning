@@ -9,6 +9,7 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.media.exclusions import Exclusions
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import record_role_change
+from continuous_learning.ml.versions.data_state import labels_fingerprint
 from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
     card_path,
@@ -102,6 +103,14 @@ def test_the_images_kept_to_measure_are_kept_next_to_the_card_to_export_its_data
     assert read_check(tmp_path, 2) is None  # made before the list was kept
     (version_dir(tmp_path, 1) / "check.json").write_text("[]", encoding="utf-8")
     assert read_check(tmp_path, 1) is None
+
+
+def test_a_card_keeps_the_fingerprint_of_the_labels_it_learned_from(tmp_path):
+    entries = {"a" * 16: LabelEntry("a" * 16, 1, "c001", "human"), "b" * 16: None}
+    write_card(tmp_path, 1, {"type": "classification"}, entries=entries)
+    write_card(tmp_path, 2, {"type": "classification"})
+    assert read_card(tmp_path, 1)["data"] == {"fingerprint": labels_fingerprint(entries)}
+    assert "data" not in read_card(tmp_path, 2)
 
 
 def test_the_check_images_are_the_entries_kept_to_measure():

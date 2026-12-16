@@ -526,7 +526,7 @@ def write_version(run: AnomalyRun) -> JsonObject:
         run.python, [(run.choice.component, run.choice.component_variant), *run.choice.extras]
     )
     project_dir, number, guesses = run.project_dir, run.number, dict(run.guesses)
-    write_card(project_dir, number, card, list(run.support), check_ids(run.entries))
+    write_card(project_dir, number, card, list(run.support), check_ids(run.entries), run.entries)
     write_answers(project_dir, number, guesses)
     write_reference_scores(project_dir, number, {i: run.scores[i] for i in run.measured_ids})
     if WRITES_ORDER:

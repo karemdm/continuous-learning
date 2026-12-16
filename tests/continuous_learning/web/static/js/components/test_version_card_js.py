@@ -208,3 +208,11 @@ def test_the_agreement_of_the_examples_is_a_percentage_named_by_what_it_counts()
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         names[language] = texts["ui.models.card.own_examples"]
     assert names == {"en": "Examples answered right by the others", "pt": "Exemplos acertados pelos outros"}
+
+
+def test_the_current_version_says_when_the_labels_changed_since_it_learned():
+    card = read_static("js", "components", "version-card.js")
+    assert '(isCurrent || suggesting === card.number) && card.data_changed === true ? el("span"' in card
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.models.versions.data_changed"] and texts["ui.models.versions.data_changed_help"]
