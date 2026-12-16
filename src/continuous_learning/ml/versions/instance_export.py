@@ -200,7 +200,7 @@ def instance_description(
         names: class id to class name.
         component: the network (``component_specs``: ``detector``).
         check: the result of the worker (``layout``, ``size``, ``grid``, ``check``, ``check_reason``,
-            ``max_difference``, ``opset``).
+            ``max_difference``, ``mask_difference``, ``opset``).
 
     Returns:
         The content of ``model.json``.
@@ -231,6 +231,7 @@ def instance_description(
             "status": check.get("check"),
             "reason": check.get("check_reason", ""),
             "max_difference": check.get("max_difference"),
+            "mask_difference": check.get("mask_difference"),
         },
         "card": card,
     }

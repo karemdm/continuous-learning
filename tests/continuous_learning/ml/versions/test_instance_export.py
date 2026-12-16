@@ -147,7 +147,12 @@ def test_the_rfdetr_file_is_described_with_scores_boxes_and_mask_logits(train_ki
         described["postprocessing"]["likely_from"] == 0.7
         and described["postprocessing"]["mask_threshold"] is None
     )
-    assert described["check"] == {"status": "passed", "reason": "", "max_difference": 1e-5}
+    assert described["check"] == {
+        "status": "passed",
+        "reason": "",
+        "max_difference": 1e-5,
+        "mask_difference": None,
+    }
 
 
 def test_the_maskrcnn_file_is_described_with_objects_and_pasted_masks(train_kit, tmp_path, monkeypatch):
