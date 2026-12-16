@@ -9,6 +9,11 @@
 .area-title { overflow-wrap: anywhere; }
 .page-head-actions { align-items: center; justify-content: space-between; }
 .page-head-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+/* on a phone the primary action comes first, right under the title, and the others follow it */
+@media (max-width: 767px) {
+  .page-head-buttons { justify-content: flex-start; }
+  .page-head-buttons > .btn-primary { order: -1; }
+}
 
 /* the export and import of a whole project: the card under the head, the boxes and the licences of the dialog */
 .archive-slot { margin-block-end: var(--space-4); }
@@ -319,6 +324,9 @@ textarea.input { resize: vertical; }
 .next-step-text > * { margin: 0; }
 .next-step-text p { max-inline-size: var(--measure); color: var(--text-2); }
 .next-step-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 767px) {
+  .next-step-actions > .btn-primary { order: -1; flex: 1 1 100%; justify-content: center; }
+}
 
 /* four numbers: tiles are units, so they get a frame */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }

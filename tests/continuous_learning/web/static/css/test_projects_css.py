@@ -38,3 +38,9 @@ def test_the_number_tiles_use_the_system_face_and_a_speed_is_a_neutral_badge():
     assert "var(--mono)" not in models_css[models_css.index(".box-tile .metric-value") :].splitlines()[0]
     picker = read_static("js", "components", "model-picker.js")
     assert 'badge-warn"' not in picker and 'speed === "good" ?' not in picker
+
+
+def test_on_a_phone_the_primary_page_action_comes_first():
+    css = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
+    assert ".page-head-buttons > .btn-primary { order: -1; }" in css
+    assert ".next-step-actions > .btn-primary { order: -1; flex: 1 1 100%;" in css
