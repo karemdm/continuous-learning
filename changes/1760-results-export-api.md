@@ -1,0 +1,1 @@
+- Data > Export can write the model's answers: each image's answer with its level and score (anomaly score for anomaly) as CSV and JSON, and boxes and shapes as COCO with a score.
