@@ -1,0 +1,1 @@
+- The weights hosted by PyTorch (Mask R-CNN, ResNet) download again: the redirect of download.pytorch.org to download-r2.pytorch.org is allowed.

@@ -56,6 +56,7 @@ ALLOWED_DOMAINS = (  # a redirect may lead to these hosts or their subdomains, o
     "github.com",  # the releases of ``DIRECT_HOSTS``
     "githubusercontent.com",  # where they redirect
     "download.pytorch.org",
+    "download-r2.pytorch.org",  # where download.pytorch.org now redirects its model files
     "amazonaws.com",  # S3, and the storage the examples redirect to
     "storage.googleapis.com",
     "data.mendeley.com",
