@@ -3765,7 +3765,7 @@
   "ui.models.versions.col_reference_masks": "mAP50 de máscaras ou mIoU nas imagens reservadas (intervalo, n imagens)",
   "ui.evaluate.mask.map": "mAP50 de máscaras",
   "ui.evaluate.groups.title": "Por grupo",
-  "ui.evaluate.groups.intro": "A mesma medida separada por grupo de imagens reservadas para medir, a partir do que a versão guardou ao ser medida, então um grupo com todas as imagens dá o número da Medida. Um grupo com número bem menor mostra onde o modelo erra.",
+  "ui.evaluate.groups.intro": "A mesma medida, separada pelos grupos escolhidos em Agrupar por. Um grupo com nota bem menor mostra onde o modelo erra.",
   "ui.evaluate.groups.by_label": "Agrupar por",
   "ui.evaluate.groups.by.tag": "Tag",
   "ui.evaluate.groups.by.batch": "Batch de importação",
