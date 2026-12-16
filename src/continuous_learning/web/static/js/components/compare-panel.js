@@ -111,6 +111,20 @@ function leftOutLine(result) {
 }
 
 /**
+ * Draw a comparison with no verdict: the strip, what is missing with the link that keeps images to measure, and the
+ * classes or sides behind the n, open; the numbers of both versions are left out, since there is nothing to weigh.
+ * @param {Object} result - the answer of `GET .../models/compare` (`verdict` is `not_enough_data`).
+ * @param {string} help - the key of the sentence that says what is missing.
+ * @param {HTMLDetailsElement} table - the classes or sides with their images.
+ * @returns {HTMLElement} the empty state.
+ */
+function drawNoVerdict(result, help, table) {
+  table.open = true;
+  const text = t(help, { a: `m${result.a.model}`, b: `m${result.b.model}`, floor: result.floor });
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), el("p", { class: "compare-help" }, text, " ", reserveLink()), table);
+}
+
+/**
  * Draw the verdict of a comparison of classification.
  * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `macro_f1`).
  * @param {Array<Object>} families - the family catalogue (names of the two sides).
@@ -137,6 +151,9 @@ function drawClassVerdict(result, families, cards, classes) {
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  if (result.verdict === "not_enough_data") {
+    return drawNoVerdict(result, VERDICT_HELP.not_enough_data, table);
+  }
   return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
@@ -161,6 +178,9 @@ function drawAnomalyVerdict(result, families, cards) {
   const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const rows = result.sides.map((item) => el("tr", {}, el("td", { text: t(SIDE_TEXT[item.side]) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: item.n < result.floor ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  if (result.verdict === "not_enough_data") {
+    return drawNoVerdict(result, help, table);
+  }
   return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
@@ -577,7 +597,9 @@ async function compare(s, mine) {
     }
     if (mine === s.token && answer && !answer.job) {
       s.result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
-      showCompareGroups(s.groups, s.a, s.b, s.asked);
+      if (answer.verdict !== "not_enough_data") {  // with no verdict the groups have nothing to weigh either
+        showCompareGroups(s.groups, s.a, s.b, s.asked);
+      }
     }
   } catch (error) {
     if (mine === s.token) {
