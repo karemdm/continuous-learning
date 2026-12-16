@@ -2,13 +2,15 @@
 
 The catalogue is a set of static files ``ml/examples/<id>.json`` (next to the family manifests): where the
 archive is, its ``sha256`` and ``bytes``, its ``licence``, its ``source`` and which folder of the archive
-holds the classes (one folder per class). Nothing is inside the installed package except these small files;
+holds the images. A ``classification`` example has one sub-folder per class; a ``detection`` example names
+the sub-folder of its images (``images_folder``) and the one of its Pascal VOC files
+(``annotations_folder``). Nothing is inside the installed package except these small files;
 ``example_download.py`` downloads and unpacks an archive once the person agreed.
 
-An entry can pin the images it keeps: ``labeled`` (``class/file`` inside the folder) keep their class, and
-``unlabeled`` are imported with no label so the person has images to label and suggestions to review. The
-pinned images hold no near-copies of each other, so the images that teach and the ones kept to measure never
-share a near-copy group.
+An entry can pin the images it keeps: ``labeled`` (``class/file`` inside the folder, or the image file name
+for detection) keep their class or boxes, and ``unlabeled`` are imported with no label so the person has
+images to label and suggestions to review. The pinned images hold no near-copies of each other, so the images
+that teach and the ones kept to measure never share a near-copy group.
 """
 
 import json
@@ -22,10 +24,12 @@ from continuous_learning.core.errors import LANGUAGES
 from continuous_learning.core.errors_install import ExampleNotFound
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.paths import EXAMPLES_DIR
+from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION
 
 LOGGER = logging.getLogger(__name__)
 
 HEX64 = 64
+TYPES = (CLASSIFICATION, DETECTION)
 
 
 class ExampleError(Exception):
@@ -48,7 +52,7 @@ class Example:
 
     Attributes:
         id: the stable id (also the file name).
-        type: the annotation type of the project it makes (``classification``).
+        type: the annotation type of the project it makes (``classification`` or ``detection``).
         name: its name per language.
         description: what it is, per language.
         author: who made the dataset.
@@ -59,12 +63,14 @@ class Example:
         file: the file name of the archive.
         sha256: the SHA-256 of the archive.
         bytes: the size of the archive.
-        folder: the folder inside the archive whose sub-folders are the classes.
+        folder: the folder inside the archive whose sub-folders are the classes (or images and annotations).
         images: how many images the example keeps (``labeled`` and ``unlabeled`` when it pins them).
-        classes: the names of the class folders.
-        labeled: the images kept with their class (``class/file``), empty for every image of the folder.
-        unlabeled: the images kept with no label (``class/file``), unpacked into ``_unlabeled``.
+        classes: the names of the class folders, or the object names of the annotations.
+        labeled: the images kept with their class (``class/file``) or boxes (``file``), empty for every image.
+        unlabeled: the images kept with no label (``class/file`` or ``file``), unpacked into ``_unlabeled``.
         teach: how many labelled images of each class teach (0 for all); the rest is kept to measure.
+        images_folder: for detection, the sub-folder of ``folder`` that holds the images.
+        annotations_folder: for detection, the sub-folder of ``folder`` with one Pascal VOC file per image.
     """
 
     id: str
@@ -85,6 +91,8 @@ class Example:
     labeled: tuple[str, ...] = ()
     unlabeled: tuple[str, ...] = ()
     teach: int = 0
+    images_folder: str = ""
+    annotations_folder: str = ""
 
     @property
     def teach_per_class(self) -> int | None:
@@ -100,9 +108,11 @@ class Example:
         """Give the folders the unpacked example holds.
 
         Returns:
-            The classes, sorted, with ``_unlabeled`` when the example keeps images with no label.
+            The classes (or the images and annotations folders of a detection example), sorted, with
+            ``_unlabeled`` when the example keeps images with no label.
         """
-        return sorted([*self.classes, *([UNLABELED_NAME] if self.unlabeled else [])])
+        named = [self.images_folder, self.annotations_folder] if self.type == DETECTION else self.classes
+        return sorted([*named, *([UNLABELED_NAME] if self.unlabeled else [])])
 
 
 def _text(data: dict[str, Any], key: str) -> str:
@@ -182,28 +192,56 @@ def _teach(data: dict[str, Any]) -> int:
     return value
 
 
-def _pinned(data: dict[str, Any], key: str, classes: Sequence[str]) -> tuple[str, ...]:
-    """Read an optional list of pinned images, each ``class/file`` inside the folder.
+def _pinned(data: dict[str, Any], key: str, classes: Sequence[str] | None) -> tuple[str, ...]:
+    """Read an optional list of pinned images, each ``class/file`` inside the folder (or ``file``).
 
     Args:
         data: the JSON object.
         key: ``labeled`` or ``unlabeled``.
-        classes: the class folders.
+        classes: the class folders, or None when the images sit in one folder (detection).
 
     Returns:
         The paths (empty when the field is not given).
 
     Raises:
-        ExampleError: if it is not a list of distinct paths of a class folder and a plain file name.
+        ExampleError: if it is not a list of distinct paths of a class folder and a plain file name (or of
+            plain file names).
     """
     value = data.get(key, [])
     if not isinstance(value, list) or len(set(map(str, value))) != len(value):
         raise ExampleError(key, "must be a list of distinct paths")
     for item in value:
         parts = item.split("/") if isinstance(item, str) else []
-        if len(parts) != 2 or parts[0] not in classes or not parts[1] or parts[1].startswith("."):
-            raise ExampleError(key, "each path is a class folder and a file name")
+        folder_ok = len(parts) == 1 if classes is None else len(parts) == 2 and parts[0] in classes
+        if not folder_ok or not parts[-1] or parts[-1].startswith("."):
+            raise ExampleError(key, "each path is a class folder and a file name, or a file name")
     return tuple(value)
+
+
+def _sub_folders(data: dict[str, Any], kind: str) -> tuple[str, str]:
+    """Read the sub-folders of the images and the annotations of a detection example.
+
+    Args:
+        data: the JSON object.
+        kind: the annotation type of the example.
+
+    Returns:
+        ``(images_folder, annotations_folder)``, empty for a classification example.
+
+    Raises:
+        ExampleError: if the type is not offered, or a detection example lacks two distinct plain names.
+    """
+    if kind not in TYPES:
+        raise ExampleError("type", f"must be one of {', '.join(TYPES)}")
+    if kind != DETECTION:
+        return "", ""
+    names = (_text(data, "images_folder"), _text(data, "annotations_folder"))
+    for key, name in zip(("images_folder", "annotations_folder"), names, strict=True):
+        if "/" in name or "\\" in name or name.startswith(".") or name == UNLABELED_NAME:
+            raise ExampleError(key, "must be a plain folder name")
+    if names[0] == names[1]:
+        raise ExampleError("annotations_folder", "must differ from images_folder")
+    return names
 
 
 def validate_example(data: Any, path: Path) -> Example:
@@ -244,12 +282,15 @@ def validate_example(data: Any, path: Path) -> Example:
     if folder.is_absolute() or ".." in folder.parts or "\\" in str(folder):
         raise ExampleError("folder", "must be a relative folder inside the archive")
     names = tuple(str(item) for item in classes)
-    labeled, unlabeled = _pinned(data, "labeled", names), _pinned(data, "unlabeled", names)
+    kind = _text(data, "type")
+    images_folder, annotations_folder = _sub_folders(data, kind)
+    folders = None if kind == DETECTION else names
+    labeled, unlabeled = _pinned(data, "labeled", folders), _pinned(data, "unlabeled", folders)
     if (labeled or unlabeled) and len(labeled) + len(unlabeled) != _count(data, "images"):
         raise ExampleError("images", "must count the pinned images")
     return Example(
         id=example_id,
-        type=_text(data, "type"),
+        type=kind,
         name=_per_language(data, "name"),
         description=_per_language(data, "description"),
         author=_text(data, "author"),
@@ -266,6 +307,8 @@ def validate_example(data: Any, path: Path) -> Example:
         labeled=labeled,
         unlabeled=unlabeled,
         teach=_teach(data),
+        images_folder=images_folder,
+        annotations_folder=annotations_folder,
     )
 
 

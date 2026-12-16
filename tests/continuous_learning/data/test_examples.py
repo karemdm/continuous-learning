@@ -27,7 +27,40 @@ def test_the_catalogue_entry_of_the_package_is_valid_and_pins_what_it_downloads(
     )
     assert not set(example.labeled) & set(example.unlabeled)
     assert example.folders == ["_unlabeled", "cracked", "healthy"]
-    assert [path.name for path in EXAMPLES_DIR.glob("*.json")] == ["concrete-surface.json"]
+    assert sorted(path.name for path in EXAMPLES_DIR.glob("*.json")) == [
+        "concrete-surface.json",
+        "fridge-objects.json",
+    ]
+
+
+def test_the_detection_entry_of_the_package_pins_labelled_and_unlabelled_images_by_file_name():
+    example = Examples().get("fridge-objects")
+    assert example.type == "detection" and example.licence == "MIT" and example.images == 125
+    assert sorted(example.classes) == ["can", "carton", "milk_bottle", "water_bottle"]
+    assert (len(example.labeled), len(example.unlabeled), example.teach_per_class) == (40, 85, 10)
+    assert not set(example.labeled) & set(example.unlabeled)
+    assert {"127.jpg", "33.jpg", "34.jpg"}.isdisjoint({*example.labeled, *example.unlabeled})  # near-copies
+    assert example.folders == ["_unlabeled", "annotations", "images"]
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"type": "anomaly"}, "type"),
+        ({"images_folder": ""}, "images_folder"),
+        ({"annotations_folder": "a/b"}, "annotations_folder"),
+        ({"annotations_folder": "images"}, "annotations_folder"),
+        ({"images_folder": "_unlabeled"}, "images_folder"),
+        ({"labeled": ["cat/img_0.jpg"], "images": 1}, "labeled"),
+    ],
+)
+def test_a_detection_entry_names_two_plain_folders_and_pins_file_names(example_kit, change, field):
+    example_kit.build_boxes()
+    path = example_kit.folder / "tiles.json"
+    data = {**json.loads(path.read_text(encoding="utf-8")), **change}
+    with pytest.raises(ExampleError) as raised:
+        validate_example(data, path)
+    assert raised.value.field == field
 
 
 def test_an_example_that_is_not_in_the_catalogue_is_not_found(example_kit):

@@ -485,10 +485,7 @@ class ExampleKit:
 
     def build(self, counts=None, bad=None, **changes) -> Examples:
         counts = counts or {"cracked": 3, "healthy": 4}
-        served = self.root / "site"
-        served.mkdir(exist_ok=True)
-        archive = served / "archive.zip"
-        with zipfile.ZipFile(archive, "w") as bundle:
+        with self._archive() as bundle:
             for index, (name, count) in enumerate(counts.items()):
                 for number in range(count):
                     image = write_image(self.root / "one.jpg", seed=number + 100 * index)
@@ -497,7 +494,31 @@ class ExampleKit:
             bundle.writestr("top/other/ignored.jpg", b"never read")
             if bad:
                 bundle.writestr(bad, b"x")
-        data = archive.read_bytes()
+        return self._entry(sum(counts.values()), sorted(counts), changes)
+
+    def build_boxes(self, count=6, **changes) -> Examples:
+        """A detection archive: ``top/processed/images/img_<n>.jpg`` with a Pascal VOC file each."""
+        with self._archive() as bundle:
+            for number in range(count):
+                bundle.write(
+                    write_image(self.root / "one.jpg", seed=number), f"top/processed/images/img_{number}.jpg"
+                )
+                name = ("cat", "dog")[number % 2]
+                box = "<xmin>4</xmin><ymin>4</ymin><xmax>30</xmax><ymax>30</ymax>"
+                voc = f"<annotation><filename>img_{number}.jpg</filename><size><width>64</width>"
+                voc += f"<height>48</height></size><object><name>{name}</name><bndbox>{box}</bndbox></object>"
+                voc += "</annotation>"
+                bundle.writestr(f"top/processed/annotations/img_{number}.xml", voc)
+            bundle.writestr("top/processed/readme.txt", "not an image")
+        folders = {"type": "detection", "images_folder": "images", "annotations_folder": "annotations"}
+        return self._entry(count, ["cat", "dog"], {**folders, **changes})
+
+    def _archive(self) -> zipfile.ZipFile:
+        (self.root / "site").mkdir(exist_ok=True)
+        return zipfile.ZipFile(self.root / "site" / "archive.zip", "w")
+
+    def _entry(self, images, classes, changes) -> Examples:
+        data = (self.root / "site" / "archive.zip").read_bytes()
         entry = {
             "id": "tiles",
             "type": "classification",
@@ -512,8 +533,8 @@ class ExampleKit:
             "sha256": hashlib.sha256(data).hexdigest(),
             "bytes": len(data),
             "folder": "top/processed",
-            "images": sum(counts.values()),
-            "classes": sorted(counts),
+            "images": images,
+            "classes": classes,
             **changes,
         }
         self.folder.mkdir(exist_ok=True)

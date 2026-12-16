@@ -3,11 +3,13 @@
 ``GET /api/examples`` lists what is offered with its source and licence and whether it is downloaded.
 ``POST /api/examples/{id}/download`` queues the download job (``example_download``; the job is cancelled with
 ``POST /api/jobs/{id}/cancel``) and answers 409 ``example_consent_required`` when the person did not agree.
-``POST /api/examples/{id}/project`` makes a classification project from the downloaded folder: one class per
-folder, then the usual labelled import (the job is the ``import_images`` job that every import queues); the
-images of ``_unlabeled`` come in with no label.
+``POST /api/examples/{id}/project`` makes a project of the example's type from the downloaded folder, then the
+usual import (the job is the ``import_images`` job that every import queues): for classification one class per
+folder (the labelled import), for detection one class per object name of the Pascal VOC files (the box
+import). In both, the images of ``_unlabeled`` come in with no label.
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import APIRouter, Request, status
@@ -15,14 +17,23 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_install import ExampleNotDownloaded
 from continuous_learning.core.errors_projects import NameTaken
+from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.data.example_download import folder_of, is_ready, submit_example_download
 from continuous_learning.data.examples import Example
+from continuous_learning.data.formats.box_scan import VOC
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW, UNLABELED, UNLABELED_NAME
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
+from continuous_learning.data.importing.detection.box_import import submit_import_boxes
+from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS, TEACH_ALL, TEACH_SOME
-from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.data.media.image_collect import collect
+from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION
+from continuous_learning.projects.tasks import ImportTarget
 from continuous_learning.web.api.deps import (
     ClassesDep,
     ExamplesDep,
@@ -169,6 +180,116 @@ def free_name(projects: ProjectsDep, wanted: str) -> str:
     raise NameTaken(wanted)
 
 
+@dataclass(frozen=True)
+class Stores:
+    """What an example import writes to.
+
+    Attributes:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        classes: the classes of the workspace.
+    """
+
+    scheduler: Scheduler
+    images: Images
+    labels: Labels
+    classes: Classes
+
+
+def purpose_of(example: Example) -> tuple[str, int]:
+    """Give what the labels of an example are for.
+
+    Args:
+        example: the example.
+
+    Returns:
+        ``teach_some`` with the images per class that teach, or ``teach_all`` with the default number.
+    """
+    if example.teach_per_class:
+        return TEACH_SOME, example.teach_per_class
+    return TEACH_ALL, DEFAULT_PER_CLASS
+
+
+def import_classes(
+    stores: Stores, project_id: str, folder: Path, example: Example, target: ImportTarget
+) -> Job:
+    """Queue the labelled import of a classification example: one class per folder.
+
+    Args:
+        stores: what the import writes to.
+        project_id: the new project.
+        folder: the unpacked folder of the classes.
+        example: the example.
+        target: the task that gets the images.
+
+    Returns:
+        The queued ``import_images`` job.
+    """
+    found = scan_folder(folder, "root", 1)
+    names = dict.fromkeys(key for key in found.scan.keys if key)
+    choices = [ClassChoice(name, UNLABELED if name == UNLABELED_NAME else NEW) for name in names]
+    purpose, per_class = purpose_of(example)
+    params: dict[str, str | int] = {"source": "example", "example": example.id}
+    return submit_import_labeled(
+        stores.scheduler,
+        stores.images,
+        stores.labels,
+        stores.classes,
+        project_id,
+        found.scan,
+        choices,
+        False,
+        False,
+        params,
+        False,
+        CLASSIFICATION,
+        target,
+        purpose,
+        per_class,
+        SAMPLE_SEED,
+    )
+
+
+def import_boxes(
+    stores: Stores, project_id: str, folder: Path, example: Example, target: ImportTarget
+) -> Job:
+    """Queue the box import of a detection example: one class per object name, the rest to label.
+
+    Args:
+        stores: what the import writes to.
+        project_id: the new project.
+        folder: the unpacked folder (images, Pascal VOC files and ``_unlabeled``).
+        example: the example.
+        target: the task that gets the images.
+
+    Returns:
+        The queued ``import_images`` job.
+    """
+    scan = scan_boxes(folder / example.annotations_folder, VOC, folder / example.images_folder)
+    names = dict.fromkeys(box.name for entry in scan.images for box in entry.boxes)
+    unlabeled = folder / UNLABELED_NAME
+    extra = collect([unlabeled]).candidates if unlabeled.is_dir() else []
+    purpose, per_class = purpose_of(example)
+    return submit_import_boxes(
+        stores.scheduler,
+        stores.images,
+        stores.labels,
+        stores.classes,
+        project_id,
+        scan,
+        [ClassChoice(name, NEW) for name in names],
+        False,
+        {"source": "example", "example": example.id},
+        DETECTION,
+        target,
+        purpose,
+        per_class,
+        SAMPLE_SEED,
+        unlabeled=extra,
+    )
+
+
 @router.post("/examples/{example_id}/project", status_code=status.HTTP_201_CREATED)
 def create_example_project(
     example_id: str,
@@ -182,7 +303,7 @@ def create_example_project(
     scheduler: SchedulerDep,
     tasks: TasksDep,
 ) -> ExampleProjectOut:
-    """Make a classification project from a downloaded example and import its images with their classes.
+    """Make a project of the example's type from a downloaded example and import its images with their labels.
 
     Args:
         example_id: the example id.
@@ -209,28 +330,9 @@ def create_example_project(
     if not is_ready(root, example):
         raise ExampleNotDownloaded(example.id)
     shown = example.name.get(body.language) or example.name["en"]
-    project = projects.create(free_name(projects, (body.name or shown).strip()), "", types=[CLASSIFICATION])
-    folder = folder_of(root, example)
-    found = scan_folder(folder, "root", 1)
-    names = dict.fromkeys(key for key in found.scan.keys if key)
-    choices = [ClassChoice(name, UNLABELED if name == UNLABELED_NAME else NEW) for name in names]
-    params: dict[str, str | int] = {"source": "example", "example": example.id}
-    job = submit_import_labeled(
-        scheduler,
-        images,
-        labels,
-        classes,
-        project.id,
-        found.scan,
-        choices,
-        False,
-        False,
-        params,
-        False,
-        CLASSIFICATION,
-        tasks.target(project.id, None, None),
-        TEACH_SOME if example.teach_per_class else TEACH_ALL,
-        example.teach_per_class or DEFAULT_PER_CLASS,
-        SAMPLE_SEED,
-    )
+    kind = DETECTION if example.type == DETECTION else CLASSIFICATION
+    project = projects.create(free_name(projects, (body.name or shown).strip()), "", types=[kind])
+    start = import_boxes if kind == DETECTION else import_classes
+    stores = Stores(scheduler, images, labels, classes)
+    job = start(stores, project.id, folder_of(root, example), example, tasks.target(project.id, None, None))
     return ExampleProjectOut(project=project_out(project), job=job_out(job))
