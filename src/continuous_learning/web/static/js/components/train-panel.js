@@ -31,6 +31,7 @@ import { createModelPicker } from "./model-picker.js";
 import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
+import { briefText, createTrainBrief, startsBrief } from "./train-brief.js";
 import { readTrainChoice, saveTrainChoice } from "./train-choice.js";
 
 
@@ -223,7 +224,28 @@ function buildElements(s) {
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
   const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
-  s.element = el("div", { class: "train" }, el("div", { class: "train-layout" }, s.picker.element, side), s.run);
+  s.layout = el("div", { class: "train-layout" }, s.picker.element, side);
+  s.element = el("div", { class: "train" }, s.layout, s.run);
+  s.brief = createTrainBrief({ projectId: project.id, onOpen: () => showBrief(s, false) });
+  side.firstElementChild.after(s.brief.element);
+  showBrief(s, s.picker.family() !== null && startsBrief(project.id, ctx.info().models ?? [], readQuery(window.location.hash)));
+}
+
+/**
+ * Start Train short (the sentence and the Learn button first, the chooser closed) or show the full chooser, with the
+ * button back at the end of the side column.
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} brief - true for the short start.
+ */
+function showBrief(s, brief) {
+  const actions = s.layout.querySelector(".side-actions");
+  s.layout.classList.toggle("is-brief", brief);
+  s.brief.element.hidden = !brief;
+  if (brief) {
+    s.brief.element.after(actions);
+  } else {
+    actions.parentElement.append(actions);
+  }
 }
 
 /**
@@ -330,6 +352,7 @@ function paint(s) {
   const boxes = state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
   const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
   paintExamples(s, state, words, boxes, total);
+  s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
   const chosen = boxes ? null : latestChoice(s.ctx.info().models);
   s.likely.show(chosen?.model ?? null, chosen?.choice);
   s.problem.hidden = s.usable;

@@ -21,6 +21,12 @@
 
 .train-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 @media (min-width: 960px) { .train-layout { grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 30rem); } }
+/* a first learning starts short: the sentence and the Learn button, the chooser closed until "Choose another network" */
+.train-layout.is-brief { grid-template-columns: minmax(0, 48rem); }
+.train-layout.is-brief > .picker { display: none; }
+.train-brief { display: grid; gap: var(--space-1); justify-items: start; }
+.train-brief[hidden] { display: none; }
+.train-brief-text { margin: 0; }
 .picker, .train-side { border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 .picker { display: grid; gap: 0; }
 .picker-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--border); background: var(--surface-2); border-start-start-radius: var(--radius-md); border-start-end-radius: var(--radius-md); }

@@ -1,0 +1,1 @@
+- Models > Train: a first learning starts short, with one sentence on what will happen (the examples and the recommended network) and the Learn button first; Choose another network opens the full chooser, which then stays open in that project.
