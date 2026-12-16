@@ -3,7 +3,8 @@ from tests.continuous_learning.web.page_helpers import read_static
 
 def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_later():
     dialog = read_static("js", "components", "project-dialogs.js")
-    assert "types }" in dialog and "disabled: !item.available" in dialog and "ui.type.soon" in dialog
+    assert "types }" in dialog and "disabled: !item.available" in dialog and "soon: !item.available" in dialog
+    assert "ui.type.soon" in read_static("js", "components", "type-card.js")
     assert "loadCatalogue" in dialog and 'codeText("type_required")' in dialog
 
 
