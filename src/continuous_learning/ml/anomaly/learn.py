@@ -81,7 +81,12 @@ from continuous_learning.ml.anomaly.scores import (
     read_scores,
     read_vectors,
 )
-from continuous_learning.ml.anomaly.threshold_choice import saved_goal, sides_of, threshold_used
+from continuous_learning.ml.anomaly.threshold_choice import (
+    counted_apart,
+    saved_goal,
+    sides_of,
+    threshold_used,
+)
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
@@ -429,7 +434,9 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
     The Likely abnormal level is the one of the target share right chosen last in Evaluate, on the images kept
     to measure of this version, or its own without a level that reaches it (``ml/measure/likely_target.py``).
     The threshold is the one that meets the goal chosen last in Evaluate on the images kept to measure of this
-    version, or its own below the floor of the measure (``threshold_choice.py``).
+    version, or its own below the floor of the measure (``threshold_choice.py``); the shares at a threshold
+    that came from a goal, and the Likely level that came from a target, are counted with cross-fitting
+    (``ml/measure/crossfit.py``).
 
     Args:
         run: the state; it gets the images to predict, the levels, the Likely level and the threshold used,
@@ -460,6 +467,7 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
         run.project_dir, run.annotation_type, run.levels, measured, parts, run.normal
     )
     run.measured = measure_kept(kept, run.measured_ids, scores, run.normal, parts, run.threshold)
+    counted_apart(run.measured, run.threshold_level, measured, run.normal, parts)
     run.measured["similar_to_example"] = left_out
 
 

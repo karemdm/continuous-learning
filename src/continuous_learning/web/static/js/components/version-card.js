@@ -206,7 +206,7 @@ export function measureTiles(card) {
       {},
       el("div", { class: "metrics" }, part(t("ui.models.compare.auroc"), "auroc")),
       shares
-        ? el("p", { class: "muted anomaly-shares", text: t("ui.models.card.anomaly_at_threshold", {
+        ? el("p", { class: "muted anomaly-shares", text: t(shares.counted === "cross_fitted" ? "ui.models.card.anomaly_at_threshold_cross_fitted" : "ui.models.card.anomaly_at_threshold", {
           found: formatNumber(shares.defects_found.hits), defects: formatNumber(shares.defects_found.n),
           flagged: formatNumber(shares.normal_flagged.hits), normal: formatNumber(shares.normal_flagged.n),
         }) })

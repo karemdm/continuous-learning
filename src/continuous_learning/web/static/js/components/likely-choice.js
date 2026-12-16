@@ -83,7 +83,9 @@ const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data
 
 /**
  * Write the Likely level a version used: the one that reaches the target chosen on an earlier version, or its own
- * with the reason the target could not be used.
+ * with the reason the target could not be used. The counts are the cross-fitted ones (`cross_fitted`: each image
+ * answered with the level the target gives on the other images); with too few answers for those, the counts on the
+ * images that chose the level are given and said to be so.
  * @param {number} model - the version.
  * @param {Object|null|undefined} used - `likely_level` of its card.
  * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
@@ -97,9 +99,15 @@ export function usedText(model, used, type) {
     return t("ui.likely.used_own", { model });
   }
   const words = { model, from: used.from_model, target: targetPercent(used.target) };
+  const apart = used.cross_fitted;
+  if (used.source === "target" && apart?.accuracy) {
+    const key = type === "anomaly" ? "ui.likely.used_target_cross_fitted_anomaly" : "ui.likely.used_target_cross_fitted";
+    return t(key, { ...words, cover: coverText(apart, used.measured), right: rightText(apart.accuracy) });
+  }
   if (used.source === "target" && used.accuracy) {
     const key = type === "anomaly" ? "ui.likely.used_target_anomaly" : "ui.likely.used_target";
-    return t(key, { ...words, cover: coverText(used, used.measured), right: rightText(used.accuracy) });
+    const same = apart ? ` ${t("ui.likely.same_images")}` : "";  // too few answers to count apart: said plainly
+    return t(key, { ...words, cover: coverText(used, used.measured), right: rightText(used.accuracy) }) + same;
   }
   return t(OWN_REASONS[used.reason] ?? OWN_REASONS.unreachable, words);
 }

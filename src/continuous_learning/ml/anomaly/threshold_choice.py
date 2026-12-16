@@ -11,14 +11,16 @@ as ``threshold_choice``. Choosing creates nothing by itself: no job, no suggesti
 current. The choice is kept as a goal and a target, never as a raw score (a score of one version means nothing
 for the next one). The next anomaly version of the type turns the goal chosen last into its own threshold on
 its own images kept to measure (``threshold_used``), and its card says which threshold it used
-(``threshold_level``).
+(``threshold_level``). Its shares at that threshold are then counted with cross-fitting (``crossfit_at``,
+``ml/measure/crossfit.py``): each image is counted with a threshold the goal chose on the other images kept to
+measure, never on the threshold it helped to choose.
 
 Only the images kept to measure count, as in Measure: an image nearly the same as an example of the version is
 left out. Below ``FLOOR_PER_SIDE`` images on either side there is no preview.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +35,7 @@ from continuous_learning.ml.anomaly.scores import share
 from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.coverage_read import measured_entries
+from continuous_learning.ml.measure.crossfit import CROSS_FITTED, FOLDS, split
 from continuous_learning.ml.versions.models import FORMAT_VERSION, THRESHOLD_FILE, numbers, version_dir
 
 DEFECTS = "defects"  # catch at least the target share of the defect images
@@ -131,6 +134,61 @@ def at(sides: Sides, threshold: float) -> JsonObject:
         "defects_found": share(int((above & abnormal).sum()), int(abnormal.sum())),
         "normal_flagged": share(int((above & ~abnormal).sum()), int((~abnormal).sum())),
     }
+
+
+def crossfit_at(sides: Sides, groups: Sequence[str], goal: str, target: float) -> JsonObject:
+    """Count the shares of a goal with cross-fitting: each image by a threshold chosen without it.
+
+    Args:
+        sides: ``sides_of`` the images kept to measure, with ``enough`` images on both sides.
+        groups: the physical part of each image, kept whole in a part of the split.
+        goal: ``defects`` or ``false_alarms``.
+        target: the share, from 0 to 1.
+
+    Returns:
+        ``at`` counted part by part, with ``counted`` ``cross_fitted`` and ``folds``.
+    """
+    scores, abnormal = sides
+    part = split(groups, abnormal)
+    above = np.zeros(scores.size, dtype=bool)
+    for held in range(FOLDS):
+        rows = part == held
+        threshold = threshold_for((scores[~rows], abnormal[~rows]), goal, target)
+        if threshold is not None:  # the split leaves both sides in every training part
+            above[rows] = scores[rows] > threshold
+    return {
+        "defects_found": share(int((above & abnormal).sum()), int(abnormal.sum())),
+        "normal_flagged": share(int((above & ~abnormal).sum()), int((~abnormal).sum())),
+        "counted": CROSS_FITTED,
+        "folds": FOLDS,
+    }
+
+
+def counted_apart(
+    measure: JsonObject,
+    level: JsonObject | None,
+    measured: tuple[Mapping[str, float], Mapping[str, str]],
+    normal: str,
+    parts: Mapping[str, str],
+) -> None:
+    """Count the shares at a threshold that came from a goal with cross-fitting, in place.
+
+    A threshold the version chose from its Normal examples never saw the images kept to measure, so its shares
+    stay as counted.
+
+    Args:
+        measure: the measure of the version (``measure_anomaly``); its ``at_threshold`` is replaced.
+        level: the ``threshold_level`` of the version, or None.
+        measured: the score of each measured image and its reference class.
+        normal: the id of the reserved Normal class.
+        parts: image id to physical part.
+    """
+    if not level or level.get("source") != TARGET or "at_threshold" not in measure:
+        return
+    scores, reference = measured
+    sides = sides_of(scores, reference, normal)
+    groups = [parts.get(i, i) for i in reference if i in scores and math.isfinite(float(scores[i]))]
+    measure["at_threshold"] = crossfit_at(sides, groups, str(level["goal"]), float(level["target"]))
 
 
 def preview(sides: Sides, goal: str, target: float) -> JsonObject:

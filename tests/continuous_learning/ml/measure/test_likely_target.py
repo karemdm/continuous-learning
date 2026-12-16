@@ -171,3 +171,23 @@ def test_a_fine_tuned_version_without_a_target_keeps_its_own_level(tmp_path):
     assert (
         cut == float("inf") and used["source"] == "own" and used["level"] is None and used["target"] is None
     )
+
+
+def test_a_level_from_a_target_is_counted_with_cross_fitting(tmp_path):
+    chosen(tmp_path, target=0.85)
+    names, found = finetune_answers()
+    _, used = lt.finetune_level(tmp_path, "classification", found, 0.9, entries_of(names), {}, [])
+    apart = used["cross_fitted"]
+    assert apart["counted"] == "cross_fitted" and apart["folds"] == 5
+    assert apart["n"] >= apart["right"] and 0 <= apart["coverage"] <= 1
+
+
+def test_cross_fitting_below_the_floor_has_no_accuracy():
+    points = (
+        [0.9, 0.8, 0.1, 0.2] * 2,
+        [True, True, False, False] * 2,
+        [f"g{n}" for n in range(8)],
+        ["a"] * 8,
+    )
+    apart = lt.crossfit_likely(points, None, 0.9)
+    assert apart["accuracy"] is None and apart["n"] <= 8

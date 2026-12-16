@@ -16,6 +16,12 @@ keeps what it used (``likely_level``):
 
 The choice made last (``chosen_at``) among the versions of the type is the one used. Only the images kept to
 measure count, as in Measure: an image nearly the same as an example of the version is left out.
+
+The row of the curve at the level is counted on the images that chose it, so it is optimistic. With
+``source`` ``target`` the card also keeps ``cross_fitted`` (``crossfit_likely``): each image kept to measure
+is answered with the level the target gives on the other images (``ml/measure/crossfit.py``), and ``n``,
+``coverage``, ``right`` and ``accuracy`` (a 95% Wilson interval, none below ``LIKELY_MIN_ANSWERS`` answers)
+say what to expect on new images.
 """
 
 from collections.abc import Mapping, Sequence
@@ -28,9 +34,17 @@ from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import Levels
+from continuous_learning.ml.anomaly.scores import share
 from continuous_learning.ml.core.groups import kept_apart
-from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, UNCERTAIN, Model, Predictions
-from continuous_learning.ml.measure.coverage import coverage_curve
+from continuous_learning.ml.embeddings.heads import (
+    DONT_KNOW,
+    LIKELY,
+    LIKELY_MIN_ANSWERS,
+    UNCERTAIN,
+    Model,
+    Predictions,
+)
+from continuous_learning.ml.measure.coverage import NEVER, coverage_curve
 from continuous_learning.ml.measure.coverage_read import (
     anomaly_points,
     classes_enough,
@@ -38,8 +52,10 @@ from continuous_learning.ml.measure.coverage_read import (
     measured_entries,
     sides_enough,
 )
+from continuous_learning.ml.measure.crossfit import CROSS_FITTED, FOLDS, split
 from continuous_learning.ml.measure.likely_choice import TOLERANCE, target_of
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
+from continuous_learning.ml.measure.measure import number as rounded
 from continuous_learning.ml.versions.models import LIKELY_FILE, numbers, version_card, version_dir
 
 TARGET = "target"  # the level reaches the target chosen
@@ -90,6 +106,65 @@ def exact_cut(scores: Sequence[float], level: float) -> float:
     return float(values[values >= level - TOLERANCE].min())
 
 
+def fold_cut(points: Points, rows: np.ndarray, own: float | None, target: float) -> float | None:
+    """Give the Likely level the target reaches on the images outside one part, or the own level.
+
+    Args:
+        points: the confidence, the correctness, the group and the reference class of each measured image.
+        rows: the images of the part left out.
+        own: the level the version calibrated on its examples.
+        target: the share right wanted.
+
+    Returns:
+        The cut that part is answered with (None: nothing is Likely).
+    """
+    scores, right, groups, _ = points
+    rest = [index for index in range(len(scores)) if not rows[index]]
+    found = coverage_curve(
+        [scores[i] for i in rest], [right[i] for i in rest], [groups[i] for i in rest], True, own, target
+    )
+    reached = found.get("target")
+    if not isinstance(reached, dict) or not reached["reachable"]:
+        return own
+    return exact_cut([scores[i] for i in rest], float(reached["level"]["level"]))
+
+
+def crossfit_likely(points: Points, own: float | None, target: float) -> JsonObject:
+    """Count the Likely answers of a target with cross-fitting: each image by a level chosen without it.
+
+    Args:
+        points: the confidence, the correctness, the group and the reference class of each measured image.
+        own: the level the version calibrated on its examples (used by a part where the target is out of
+            reach).
+        target: the share right wanted.
+
+    Returns:
+        ``{counted, folds, n, coverage, right, accuracy}``; ``accuracy`` (``{value, low, high}``) is None
+        below ``LIKELY_MIN_ANSWERS`` Likely answers.
+    """
+    values = np.asarray(points[0], dtype=np.float64)
+    values = np.where(np.isnan(values), NEVER, values)
+    flags = np.asarray(points[1], dtype=bool)
+    part = split(points[2], flags)
+    likely = np.zeros(values.size, dtype=bool)
+    for held in range(FOLDS):
+        rows = part == held
+        cut = fold_cut(points, rows, own, target) if rows.any() else None
+        if cut is not None:
+            likely[rows] = values[rows] >= cut
+    count, hits = int(likely.sum()), int((likely & flags).sum())
+    found = share(hits, count)
+    accuracy = None if count < LIKELY_MIN_ANSWERS else {key: found[key] for key in ("value", "low", "high")}
+    return {
+        "counted": CROSS_FITTED,
+        "folds": FOLDS,
+        "n": count,
+        "coverage": rounded(count / values.size) if values.size else None,
+        "right": hits,
+        "accuracy": accuracy,
+    }
+
+
 def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject | None) -> JsonObject:
     """Decide the Likely level of a version: the one that reaches the target, or its own.
 
@@ -101,7 +176,8 @@ def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject
 
     Returns:
         ``{source, target, from_model, reason, level, own}``; with ``source`` ``target`` also ``n``,
-        ``coverage``, ``measured`` and ``accuracy`` (the row of the curve at that level).
+        ``coverage``, ``measured`` and ``accuracy`` (the row of the curve at that level, on the images that
+        chose it) and ``cross_fitted`` (``crossfit_likely``).
     """
     used: JsonObject = {
         "source": OWN,
@@ -131,6 +207,7 @@ def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject
         coverage=row["coverage"],
         measured=found["n"],
         accuracy=row["accuracy"],
+        cross_fitted=crossfit_likely(points, own, float(saved["target"])),
     )
     return used
 

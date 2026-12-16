@@ -339,4 +339,6 @@ def test_the_goal_chosen_last_sets_the_threshold_of_the_next_version(kit):
         "model": 1,
         "source": "target",
     }
-    assert second["measure"]["at_threshold"]["normal_flagged"]["hits"] == 0
+    at = second["measure"]["at_threshold"]
+    assert at["counted"] == "cross_fitted"  # each image counted by a threshold chosen without it
+    assert at["normal_flagged"]["hits"] <= at["normal_flagged"]["n"] // 4

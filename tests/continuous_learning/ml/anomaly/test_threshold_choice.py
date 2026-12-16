@@ -75,3 +75,26 @@ def test_the_goal_chosen_last_sets_the_threshold_of_the_next_version(tmp_path, m
 def test_two_scores_a_rounding_apart_still_keep_the_defect_above_the_threshold():
     close = sides([0.59], [0.3 + 0.25 + 0.04])  # 0.5900000000000001
     assert preview(close, DEFECTS, 1.0)["defects_found"]["hits"] == 1
+
+
+def test_shares_at_a_goal_threshold_are_cross_fitted():
+    normal = [0.1 * n / 20 for n in range(20)]
+    defects = [0.05 + 0.1 * n / 20 for n in range(20)]
+    both = sides(normal, defects)
+    groups = [f"g{n}" for n in range(40)]
+    at = threshold_choice.crossfit_at(both, groups, DEFECTS, 0.9)
+    assert at["counted"] == "cross_fitted" and at["folds"] == 5
+    assert at["defects_found"]["n"] == 20 and at["normal_flagged"]["n"] == 20
+    assert at["defects_found"]["hits"] <= preview(both, DEFECTS, 0.9)["defects_found"]["hits"] + 2
+
+
+def test_only_a_goal_threshold_is_counted_apart():
+    scores = {"n0": 0.1, "n1": 0.2, "n2": 0.15, "d0": 0.6, "d1": 0.7, "d2": 0.65}
+    reference = {key: NORMAL if key.startswith("n") else "defect" for key in scores}
+    own = {"at_threshold": {"defects_found": "kept"}}
+    threshold_choice.counted_apart(own, {"source": "own"}, (scores, reference), NORMAL, {})
+    assert own["at_threshold"] == {"defects_found": "kept"}
+    goal = {"source": "target", "goal": DEFECTS, "target": 1.0}
+    threshold_choice.counted_apart(own, goal, (scores, reference), NORMAL, {})
+    assert own["at_threshold"]["counted"] == "cross_fitted"
+    assert own["at_threshold"]["defects_found"]["hits"] == 3
