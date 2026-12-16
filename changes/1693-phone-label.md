@@ -1,0 +1,1 @@
+- Label on a phone: the header is one row (title, task and a ⋯ that shows learning, the goal, the order and Check labels), and the class buttons are a strip fixed above the bottom bar, so an image and its classes fit the screen.

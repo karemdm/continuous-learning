@@ -57,3 +57,14 @@ def test_label_of_a_segmentation_type_opens_the_workspace_of_shapes_with_the_pol
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert not {"ui.type_soon.title.label", "ui.type_soon.text.label"} & set(texts)
+
+
+def test_the_more_button_of_the_header_folds_and_unfolds_its_rows():
+    page = read_static("js", "pages", "label.js")
+    assert 'root.querySelector("#label-head-more").addEventListener("click"' in page
+    toggle = page.split("function toggleHead(root, button)")[1]
+    assert 'button.setAttribute("aria-expanded", String(open));' in toggle
+    assert 'root.querySelectorAll(".label-head, #label-app")' in toggle
+    assert 'q(s, "#label-app").dataset.kind = "classes";' in read_static(
+        "js", "components", "label", "label-wire.js"
+    )

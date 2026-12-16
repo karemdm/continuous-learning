@@ -25,3 +25,21 @@ def test_the_shapes_editor_lowers_the_picture_floor_so_the_image_bar_fits():
     shapes = ".label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }"
     assert shapes in css
     assert css.index(".label-app { --picture-min: max(320px, 60dvh); }") < css.index(shapes)
+
+
+def test_a_phone_folds_the_label_header_and_docks_the_classes_above_the_bottom_bar():
+    """Under 768 px the header is one row with a ⋯, and the class buttons stay above the bottom bar."""
+    css = read_static("css", "label-responsive.css")
+    phone = css[css.index("@media (max-width: 767px)") :]
+    assert ".label-head-more { display: none; }" in css[: css.index("@media (max-width: 767px)")]
+    assert (
+        '.label-head:not([data-head="open"]) > :is(#label-goal, #label-learn, #label-auto) { display: none; }'
+        in phone
+    )
+    assert (
+        '.label-app:not([data-head="open"]) :is(.review-order, .label-check-open, .review-learn-first)'
+        in phone
+    )
+    dock = phone[phone.index('.label-app[data-kind="classes"] .label-picker-host {') :]
+    assert "position: fixed;" in dock
+    assert "inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));" in dock
