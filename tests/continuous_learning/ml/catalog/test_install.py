@@ -133,8 +133,8 @@ def matching():
 
 
 def test_the_requirements_of_an_extra_come_from_the_table():
-    assert extra_requirements("onnx") == ["onnx>=1.16", "onnxruntime>=1.17"]
-    assert extra_requirements("sam")[0] == "torch>=2.5.1" and len(extra_requirements("sam")) == 5
+    assert extra_requirements("onnx") == ["onnx>=1.17", "onnxruntime>=1.17"]
+    assert extra_requirements("sam")[0] == "torch>=2.8" and len(extra_requirements("sam")) == 5
     assert extra_requirements("none") == []
 
 
@@ -156,10 +156,10 @@ def test_pip_does_not_inherit_the_pip_variables():
 
 def test_the_install_runs_pip_with_the_ml_python_and_asks_the_probe_again(pip, matching):
     devices, context = Probes(), Context()
-    result = run_install(Path("ml-python"), devices, matching, ["torch>=2.5.1", "x"], context)
+    result = run_install(Path("ml-python"), devices, matching, ["torch>=2.8", "x"], context)
     assert result == {"extra": "sam", "cancelled": False, "installed": True}
     ((command, options),) = pip.commands
-    assert command[:4] == ["ml-python", "-m", "pip", "install"] and command[-2:] == ["torch>=2.5.1", "x"]
+    assert command[:4] == ["ml-python", "-m", "pip", "install"] and command[-2:] == ["torch>=2.8", "x"]
     assert options["stderr"] == subprocess.STDOUT and "--no-input" in command
     assert devices.refreshed == 1
     assert context.steps[0] == (0, 3, "steps") and context.steps[-1][0] == context.steps[-1][1]

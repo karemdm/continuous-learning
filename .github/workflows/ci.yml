@@ -45,6 +45,10 @@ jobs:
           python -m ruff format --check .
       - name: Mypy
         run: python -m mypy
+      - name: Audit of the tested versions (constraints.txt; fails on any known vulnerability)
+        run: |
+          python -m pip install pip-audit
+          python -m pip_audit -r constraints.txt --no-deps --disable-pip
 
   tests:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
@@ -107,6 +111,13 @@ jobs:
           python -m pip install -e ".[dev,ml]" -c constraints.txt
       - name: Check that torch and timm import (the ml tests skip without them)
         run: python -c "import torch, timm, torchvision; print(torch.__version__, torchvision.__version__, timm.__version__)"
+      - name: Audit of the installed ml dependencies, PyTorch included (fails on any known vulnerability)
+        run: |
+          # frozen before pip-audit is installed, so only the app's packages are checked; the +cpu local tag
+          # of the PyTorch wheels is dropped so the advisories of the public release apply
+          python -m pip freeze --exclude-editable | grep -vE '^(pip|setuptools|wheel)==' | sed -E 's/\+cpu$//' > "$RUNNER_TEMP/ml-installed.txt"
+          python -m pip install pip-audit
+          python -m pip_audit -r "$RUNNER_TEMP/ml-installed.txt" --no-deps --disable-pip
       - name: Tests marked ml
         run: python -m pytest -q -n auto -m ml -rs
 
