@@ -15,7 +15,7 @@ import { currentLanguage, t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock } from "./curation-embed.js";
 import { waitForJob } from "./curation-jobs.js";
-import { installUmap, readMap, startMap } from "./map-api.js";
+import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
 import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, syncToolbar } from "./map-toolbar.js";
@@ -130,7 +130,7 @@ function paintTexts(m) {
     return;
   }
   m.language = currentLanguage();
-  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
+  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m), cluster: (choice) => update(m, () => setClustering(m.project.id, choice)) });
   const zoom = buildZoomControls(m);
   m.zoom.replaceWith(zoom);
   m.zoom = zoom;
@@ -309,11 +309,12 @@ async function runInstall(m, failure) {
 /**
  * Run the map job (it uses UMAP when installed) and read the map again.
  * @param {Object} m - the map state.
+ * @param {Function} [start] - queues the job (by default the map job as it is; a new clustering method queues it too).
  * @returns {Promise<void>} resolves when drawn.
  */
-async function update(m) {
+async function update(m, start = () => startMap(m.project.id)) {
   try {
-    const job = await startMap(m.project.id);
+    const job = await start();
     showToast(t("ui.curation.map.updating"), { kind: "ok" });
     await waitForJob(job.id);
   } catch (error) {

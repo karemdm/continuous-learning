@@ -53,7 +53,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "segformer": ("torch>=2.2", "transformers>=5.9,<6", "safetensors>=0.4"),
     "owl": ("torch>=2.2", "transformers>=5.9,<6"),
     "seggpt": ("torch>=2.2", "transformers>=5.9,<6", "safetensors>=0.4"),
-    "umap": ("umap-learn>=0.5",),
+    "umap": ("umap-learn>=0.5", "scikit-learn>=1.3"),
     "openclip": (
         "torch>=2.2",
         "torchvision>=0.17",
@@ -81,7 +81,7 @@ class StandaloneExtra:
 
 
 STANDALONE_EXTRAS: dict[str, StandaloneExtra] = {
-    "umap": StandaloneExtra("umap", ("umap",), {"code": "BSD-3-Clause"}),
+    "umap": StandaloneExtra("umap", ("umap", "sklearn"), {"code": "BSD-3-Clause"}),
 }
 
 

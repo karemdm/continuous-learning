@@ -1,6 +1,6 @@
 import numpy as np
 
-from continuous_learning.ml.curation.clusters import cluster, kmeans, silhouette
+from continuous_learning.ml.curation.clusters import biggest_first, cluster, join_noise, kmeans, silhouette
 
 
 def blobs(per=15, centres=((0, 0), (10, 0), (0, 10), (10, 10)), seed=0):
@@ -30,3 +30,18 @@ def test_the_number_of_clusters_follows_the_data_and_the_biggest_comes_first():
 
 def test_too_few_points_are_one_cluster():
     assert cluster(np.random.default_rng(0).normal(size=(5, 3))).tolist() == [0] * 5
+
+
+def test_a_chosen_k_gives_that_many_clusters_within_half_the_points():
+    x, _ = blobs()
+    assert len(set(cluster(x, 7).tolist())) == 7
+    assert np.array_equal(cluster(x, 7), cluster(x, 7))  # seeded
+    assert len(set(cluster(x[:8], 30).tolist())) <= 4
+
+
+def test_noise_joins_the_nearest_cluster_and_the_biggest_comes_first():
+    x = np.array([[0.0, 0], [0.1, 0], [0.2, 0], [10, 0], [10.1, 0], [9.0, 0], [0.5, 0]])
+    labels = np.array([4, 4, 4, 7, 7, -1, -1])
+    assert join_noise(x, labels).tolist() == [0, 0, 0, 1, 1, 1, 0]
+    assert join_noise(x, np.full(7, -1)).tolist() == [0] * 7
+    assert biggest_first(np.array([1, 1, 0, 2, 2, 2])).tolist() == [1, 1, 2, 0, 0, 0]

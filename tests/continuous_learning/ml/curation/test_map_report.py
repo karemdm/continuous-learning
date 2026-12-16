@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_report import build_map, cluster_summaries
 from continuous_learning.ml.curation.map_store import StoredMap, map_key, write_map
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -78,3 +79,24 @@ def test_the_clusters_are_named_by_their_dominant_class():
     out = cluster_summaries([0, 0, 0, 1, 1], ["A", "A", "B", None, None], {"A": "Rose", "B": "Tulip"})
     assert out[0] == {"id": 0, "size": 3, "class": "Rose", "share": 0.667}
     assert out[1] == {"id": 1, "size": 2, "class": None, "share": None}
+
+
+def test_the_map_says_which_clustering_its_clusters_come_from(tmp_path):
+    images, labels, tasks, ids, folder = world(tmp_path)
+    data = build_map(images, labels, tasks, "p1", "classification", sklearn_installed=True)
+    assert data["clustering"] == {
+        "method": "auto",
+        "k": None,
+        "chosen": {"method": "auto", "k": None},
+        "sklearn": True,
+    }
+    write_choice(folder, Choice("kmeans", 3))
+    instant = build_map(images, labels, tasks, "p1", "classification")
+    assert instant["clustering"]["method"] == "kmeans" and len(instant["clusters"]) == 3
+    write_choice(folder, Choice("hdbscan"))  # HDBSCAN waits for the map job: k-means stands in
+    assert build_map(images, labels, tasks, "p1", "classification")["clustering"]["method"] == "auto"
+    xy = np.zeros((24, 2), dtype=np.float32)
+    clusters = np.zeros(24, dtype=np.int64)
+    write_map(folder, "fp1", StoredMap(map_key("fp1", ids), ids, xy, clusters, "umap", "hdbscan"))
+    stored = build_map(images, labels, tasks, "p1", "classification")["clustering"]
+    assert stored["method"] == "hdbscan" and stored["chosen"] == {"method": "hdbscan", "k": None}

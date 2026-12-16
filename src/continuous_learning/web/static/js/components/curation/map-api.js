@@ -1,6 +1,6 @@
 /**
- * The calls of the map and its regions to the server: the points, the map job, the install of the better layout,
- * the saved regions and the tag a region can become.
+ * The calls of the map and its regions to the server: the points, the map job, the clustering method, the install of
+ * the better layout, the saved regions and the tag a region can become.
  * @module components/curation/map-api
  */
 
@@ -25,6 +25,16 @@ export function readMap(projectId, type, task) {
  */
 export function startMap(projectId) {
   return api(`/api/projects/${projectId}/curation/map`, { method: "POST", quiet: true });
+}
+
+/**
+ * Keep the clustering method of the map for a project and queue the map job that applies it.
+ * @param {string} projectId - the project.
+ * @param {{method: string, k: number|null}} choice - the method and its number of clusters.
+ * @returns {Promise<Object>} the job.
+ */
+export function setClustering(projectId, choice) {
+  return api(`/api/projects/${projectId}/curation/clustering`, { method: "PUT", body: choice, quiet: true });
 }
 
 /**

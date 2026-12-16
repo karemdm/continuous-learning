@@ -28,6 +28,9 @@ def test_a_map_is_written_and_read_back_and_a_damaged_one_reads_none(tmp_path):
     found = read_map(tmp_path, "fp")
     assert found is not None and found.key == "k1" and found.ids == ["a", "b"] and found.method == "umap"
     assert np.array_equal(found.xy, stored.xy) and found.cluster.tolist() == [0, 1]
+    assert found.clustering == "auto"  # a map made before the choice of method
+    write_map(tmp_path, "fp", StoredMap("k1", ["a", "b"], stored.xy, stored.cluster, "umap", "ward:6"))
+    assert read_map(tmp_path, "fp").clustering == "ward:6"
     map_path(tmp_path, "fp").write_bytes(b"not a map")
     assert read_map(tmp_path, "fp") is None
 

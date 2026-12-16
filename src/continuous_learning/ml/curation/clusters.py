@@ -1,9 +1,11 @@
-"""Clusters of the similarity map: k-means on the reduced embeddings, k chosen by a silhouette score.
+"""Clusters of the similarity map: k-means on the reduced embeddings, k chosen by a silhouette score or given.
 
 The clusters are computed on the high-dimensional (PCA) vectors, not on the 2D points, so they are real
 groups of alike images and not artefacts of the picture. The number of clusters is the one between
 ``K_MIN`` and ``K_MAX`` with the best mean silhouette on a sample of at most ``SAMPLE`` images; the start of
-k-means and the sample are seeded, so the same images give the same clusters.
+k-means and the sample are seeded, so the same images give the same clusters. HDBSCAN and agglomerative
+(Ward) come from scikit-learn in a worker of the ML Python (``ml/workers/curation_cluster.py``);
+``join_noise`` turns its labels into clusters here.
 """
 
 import numpy as np
@@ -86,11 +88,51 @@ def silhouette(x: np.ndarray, assigned: np.ndarray) -> float:
     return float(np.mean(scores))
 
 
-def cluster(x: np.ndarray) -> np.ndarray:
-    """Cluster points, choosing the number of clusters by silhouette.
+def biggest_first(assigned: np.ndarray) -> np.ndarray:
+    """Number the clusters from 0, the biggest first (a tie keeps the order of the old numbers).
+
+    Args:
+        assigned: the cluster of each point, ints from 0.
+
+    Returns:
+        The same clusters, numbered again.
+    """
+    order = np.argsort(-np.bincount(assigned), kind="stable")
+    rename = np.empty(len(order), dtype=np.int64)
+    rename[order] = np.arange(len(order))
+    return np.asarray(rename[assigned])
+
+
+def join_noise(x: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """Give each point left as noise (label -1) the cluster of the nearest centre, then number the clusters.
 
     Args:
         x: ``(n, dim)`` reduced embeddings.
+        labels: the label of each point, -1 for noise (HDBSCAN).
+
+    Returns:
+        The cluster of each point, biggest first; all zeros when every point is noise.
+    """
+    labels = np.asarray(labels, dtype=np.int64)
+    found = np.unique(labels[labels >= 0])
+    if len(found) == 0:
+        return np.zeros(len(labels), dtype=np.int64)
+    data = np.asarray(x, dtype=np.float64)
+    centres = np.array([data[labels == number].mean(axis=0) for number in found])
+    dense = np.searchsorted(found, np.where(labels >= 0, labels, found[0]))
+    noise = labels < 0
+    if noise.any():
+        dense[noise] = squared_distances(data[noise], centres).argmin(axis=1)
+    return biggest_first(dense)
+
+
+def cluster(x: np.ndarray, k: int | None = None) -> np.ndarray:
+    """Cluster points with k-means, with the number of clusters asked for or chosen by silhouette.
+
+    Args:
+        x: ``(n, dim)`` reduced embeddings.
+        k: the number of clusters (at most half the points), or None to choose it between ``K_MIN`` and
+            ``K_MAX`` by the best mean silhouette.
 
     Returns:
         The cluster of each point (``(n,)`` ints from 0, the biggest cluster first); all zeros when there are
@@ -99,15 +141,14 @@ def cluster(x: np.ndarray) -> np.ndarray:
     data = np.asarray(x, dtype=np.float64)
     if len(data) < 2 * K_MIN:
         return np.zeros(len(data), dtype=np.int64)
+    if k is not None:
+        return biggest_first(kmeans(data, max(2, min(k, len(data) // 2))))
     sample = np.random.default_rng(SEED).permutation(len(data))[:SAMPLE]
     best: tuple[float, np.ndarray] | None = None
-    for k in range(K_MIN, min(K_MAX, len(data) // 2) + 1):
-        assigned = kmeans(data, k)
+    for count in range(K_MIN, min(K_MAX, len(data) // 2) + 1):
+        assigned = kmeans(data, count)
         score = silhouette(data[sample], assigned[sample])
         if best is None or score > best[0] + 1e-12:
             best = (score, assigned)
     assert best is not None
-    order = np.argsort(-np.bincount(best[1]), kind="stable")
-    rename = np.empty(len(order), dtype=np.int64)
-    rename[order] = np.arange(len(order))
-    return np.asarray(rename[best[1]])
+    return biggest_first(best[1])

@@ -31,6 +31,7 @@ class StoredMap:
         xy: float32 ``(n, 2)``.
         cluster: the cluster of each image.
         method: ``umap`` or ``pca``.
+        clustering: how the clusters were made (``Choice.label`` of ``clustering.py``: ``auto`` by default).
     """
 
     key: str
@@ -38,6 +39,7 @@ class StoredMap:
     xy: np.ndarray
     cluster: np.ndarray
     method: str
+    clustering: str = "auto"
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,7 @@ def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap) -> None:
             xy=stored.xy.astype(np.float32),
             cluster=stored.cluster.astype(np.int64),
             method=np.array(stored.method),
+            clustering=np.array(stored.clustering),
         )
     part.replace(path)
 
@@ -171,6 +174,7 @@ def read_map(project_dir: Path, extractor_fp: str) -> StoredMap | None:
                 np.asarray(data["xy"], dtype=np.float32),
                 np.asarray(data["cluster"], dtype=np.int64),
                 str(data["method"]),
+                str(data["clustering"]) if "clustering" in data.files else "auto",
             )
     except (OSError, ValueError, KeyError):
         return None

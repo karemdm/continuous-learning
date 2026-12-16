@@ -428,7 +428,7 @@ def test_a_python_that_cannot_receive_packages_is_refused_and_nothing_runs(queue
 
 def test_a_standalone_extra_installs_with_the_same_job_and_no_family(queue, pip):
     umap = STANDALONE_EXTRAS["umap"]
-    devices = Probes(before={"umap": None}, after={"umap": "0.5"})
+    devices = Probes(before={"umap": None}, after={"umap": "0.5", "sklearn": "1.5"})
     with pytest.raises(InstallConsentRequired):
         submit_install(queue, devices, umap, False)
     job = submit_install(queue, devices, umap, True)

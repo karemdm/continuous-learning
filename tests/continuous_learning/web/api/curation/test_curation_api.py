@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.ml.core.groups import near_duplicate_groups, save_groups
+from continuous_learning.ml.curation.clustering import Choice, read_choice
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
@@ -192,3 +193,15 @@ def test_the_map_says_when_umap_is_not_installed(client, pid, ids):
         "installed": True,
         "installable": False,
     }
+
+
+def test_the_clustering_method_is_kept_and_queues_the_map_job(client, pid):
+    url = f"/api/projects/{pid}/curation/clustering"
+    job = client.put(url, json={"method": "kmeans", "k": 6})
+    assert job.status_code == 202 and job.json()["kind"] == "curation_map"
+    client.app.state.scheduler.wait(job.json()["id"], WAIT)
+    folder = client.app.state.images.projects.path_of(pid)
+    assert read_choice(folder) == Choice("kmeans", 6)
+    assert client.put(url, json={"method": "spectral"}).status_code == 422
+    assert client.put(url, json={"method": "ward", "k": 1}).status_code == 422
+    assert client.put("/api/projects/p9/curation/clustering", json={"method": "auto"}).status_code == 404
