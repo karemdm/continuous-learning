@@ -3715,7 +3715,7 @@
   "ui.sam.decoding_first": "Carregando a rede para a primeira máscara…",
   "ui.sam.preparing.waiting.one": "Aguardando {count} job antes desta imagem",
   "ui.sam.preparing.waiting.other": "Aguardando {count} jobs antes desta imagem",
-  "ui.sam.preparing.runs": "Ver execuções",
+  "ui.sam.preparing.activity": "Ver os jobs",
   "ui.sam.marker.positive": "Ponto {index} de {total}, adiciona. Clique para remover",
   "ui.sam.marker.negative": "Ponto {index} de {total}, remove. Clique para remover",
   "ui.sam.marker.remove": "Clique para remover este ponto",
