@@ -199,6 +199,7 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
         "color": "#1f5fbf",
         "type": "classification",
         "reserved": False,
+        "description": "",
     }
     second = client.post(
         f"/api/projects/{project_id}/types/classification/classes", json={"name": "Tulip", "color": "#112233"}
@@ -209,6 +210,7 @@ def test_create_class_with_the_next_palette_colour_or_a_chosen_one(client):
         "color": "#112233",
         "type": "classification",
         "reserved": False,
+        "description": "",
     }
     listed = client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
     assert [c["id"] for c in listed] == ["c001", "c002"]
@@ -247,6 +249,7 @@ def test_patch_class_name_and_colour(client):
         "color": "#1f5fbf",
         "type": "classification",
         "reserved": False,
+        "description": "",
     }
     assert client.patch(url, json={"color": "#445566"}).json() == {
         "id": "c001",
@@ -254,6 +257,7 @@ def test_patch_class_name_and_colour(client):
         "color": "#445566",
         "type": "classification",
         "reserved": False,
+        "description": "",
     }
     both = client.patch(url, json={"name": "Daisy", "color": "#ABCDEF"})
     assert both.json()["color"] == "#abcdef"  # lower case
@@ -384,4 +388,30 @@ def test_the_classes_of_a_type_are_listed_changed_ordered_and_deleted(client):
     assert (
         client.post(f"/api/projects/{project_id}/types/detection/classes", json={"name": "X"}).status_code
         == 404
+    )
+
+
+def test_patch_sets_the_labeling_instructions_and_the_description_of_a_class(client):
+    project_id = create(client)["id"]
+    client.post(f"/api/projects/{project_id}/types/classification/classes", json={"name": "Rose"})
+    saved = client.patch(f"/api/projects/{project_id}", json={"instructions": "Label the main flower."})
+    assert saved.status_code == 200 and saved.json()["instructions"] == "Label the main flower."
+    assert client.get(f"/api/projects/{project_id}").json()["instructions"] == "Label the main flower."
+    url = f"/api/projects/{project_id}/types/classification/classes/c001"
+    assert client.patch(url, json={"description": "Red petals"}).json()["description"] == "Red petals"
+    listed = client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"]
+    assert listed[0]["description"] == "Red petals"
+
+
+def test_too_long_instructions_or_description_change_nothing(client):
+    project_id = create(client)["id"]
+    client.post(f"/api/projects/{project_id}/types/classification/classes", json={"name": "Rose"})
+    refused = client.patch(f"/api/projects/{project_id}", json={"name": "Other", "instructions": "x" * 5001})
+    assert refused.status_code == 422
+    assert client.get(f"/api/projects/{project_id}").json()["name"] != "Other"
+    url = f"/api/projects/{project_id}/types/classification/classes/c001"
+    assert client.patch(url, json={"name": "Tulip", "description": "x" * 301}).status_code == 422
+    assert (
+        client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"][0]["name"]
+        == "Rose"
     )

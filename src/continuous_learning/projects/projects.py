@@ -51,6 +51,7 @@ from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     DEFECT_NAME,
     FORMAT_VERSION,
+    INSTRUCTIONS_MAX,
     MIGRATIONS,
     PROJECT_COUNTER,
     PROJECT_FILE,
@@ -62,6 +63,7 @@ from continuous_learning.projects.project_models import (
     ProjectListing,
     clean_description,
     clean_name,
+    clean_text,
     clean_types,
     ensure_available,
     from_json,
@@ -278,6 +280,23 @@ class Projects:
                     description=project.description if text is None else text,
                 ),
             )
+
+    def instruct(self, project_id: str, instructions: str) -> Project:
+        """Set the labeling instructions of a project (an empty text clears them).
+
+        Args:
+            project_id: the project id.
+            instructions: the text, at most ``INSTRUCTIONS_MAX`` characters.
+
+        Returns:
+            The updated project.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            NameTooLong: if the text is too long.
+        """
+        text = clean_text(instructions, INSTRUCTIONS_MAX)
+        return self.update(project_id, lambda project: replace(project, instructions=text))
 
     def rename(self, project_id: str, name: str) -> Project:
         """Change the name of a project; its id stays the same.

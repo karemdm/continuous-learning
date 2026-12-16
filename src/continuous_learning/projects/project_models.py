@@ -46,6 +46,8 @@ FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
 DESCRIPTION_MAX = 500
+CLASS_DESCRIPTION_MAX = 300  # the description of a class: how to label it, shown as a hint
+INSTRUCTIONS_MAX = 5000  # the labeling instructions of a project
 
 
 CLASSIFICATION = "classification"
@@ -105,12 +107,14 @@ class ProjectClass:
         name: the visible name, unique in its annotation type ignoring case.
         color: ``#rrggbb``.
         annotation_type: the annotation type the class belongs to.
+        description: how to label it (optional), shown where the class is picked.
     """
 
     id: str
     name: str
     color: str
     annotation_type: str = CLASSIFICATION
+    description: str = ""
 
     @property
     def reserved(self) -> bool:
@@ -136,6 +140,7 @@ class Project:
         classes: the classes of every annotation type; the order of the classes of one type is their display
             order.
         next_class: the number of the next class id; only grows and is shared by the annotation types.
+        instructions: the labeling instructions (optional), shown from Label.
     """
 
     id: str
@@ -146,6 +151,7 @@ class Project:
     updated: str
     classes: tuple[ProjectClass, ...] = ()
     next_class: int = 1
+    instructions: str = ""
 
     def classes_of(self, annotation_type: str) -> tuple[ProjectClass, ...]:
         """Give the classes of one annotation type.
@@ -228,6 +234,25 @@ def clean_name(text: str) -> str:
     if not name.strip("."):
         raise InvalidName(name)
     return name
+
+
+def clean_text(text: str, limit: int) -> str:
+    """Validate a free text (the labeling instructions, the description of a class).
+
+    Args:
+        text: the text as typed.
+        limit: the most characters it may have.
+
+    Returns:
+        The text without spaces at the ends.
+
+    Raises:
+        NameTooLong: if it has more than ``limit`` characters.
+    """
+    clean = text.strip()
+    if len(clean) > limit:
+        raise NameTooLong(len(clean), limit)
+    return clean
 
 
 def clean_description(text: str) -> str:
@@ -408,11 +433,14 @@ def class_json(item: ProjectClass) -> JsonObject:
         item: the class.
 
     Returns:
-        ``{id, name, color}``, plus ``type`` when it is not ``classification`` (the shape of format 1).
+        ``{id, name, color}``, plus ``type`` when it is not ``classification`` (the shape of format 1) and
+        ``description`` when it has one.
     """
     data: JsonObject = {"id": item.id, "name": item.name, "color": item.color}
     if item.annotation_type != CLASSIFICATION:
         data["type"] = item.annotation_type
+    if item.description:
+        data["description"] = item.description
     return data
 
 
@@ -439,9 +467,10 @@ def to_json(project: Project) -> JsonObject:
         project: the project.
 
     Returns:
-        The JSON object, with ``format_version`` (see ``written_version``).
+        The JSON object, with ``format_version`` (see ``written_version``); ``instructions`` only when the
+        project has some.
     """
-    return {
+    data: JsonObject = {
         "format_version": written_version(project),
         "id": project.id,
         "name": project.name,
@@ -452,6 +481,9 @@ def to_json(project: Project) -> JsonObject:
         "classes": [class_json(c) for c in project.classes],
         "next_class": project.next_class,
     }
+    if project.instructions:
+        data["instructions"] = project.instructions
+    return data
 
 
 def from_json(data: JsonObject) -> Project:
@@ -471,7 +503,9 @@ def from_json(data: JsonObject) -> Project:
             texts.
     """
     classes = tuple(
-        ProjectClass(c["id"], c["name"], c["color"], str(c.get("type", CLASSIFICATION)))
+        ProjectClass(
+            c["id"], c["name"], c["color"], str(c.get("type", CLASSIFICATION)), str(c.get("description", ""))
+        )
         for c in data.get("classes", [])
     )
     found = data["types"] if "types" in data else data.get(LEGACY_TYPES_KEY, [CLASSIFICATION])
@@ -491,4 +525,5 @@ def from_json(data: JsonObject) -> Project:
         updated=str(data.get("updated", data["created"])),
         classes=classes,
         next_class=int(data.get("next_class", len(classes) + 1)),
+        instructions=str(data.get("instructions", "")),
     )

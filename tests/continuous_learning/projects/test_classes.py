@@ -9,6 +9,7 @@ from continuous_learning.core.errors_projects import (
     InvalidName,
     NameEmpty,
     NameTaken,
+    NameTooLong,
     ProjectBusy,
     ProjectNotFound,
     TypeNotFound,
@@ -16,7 +17,7 @@ from continuous_learning.core.errors_projects import (
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
-from continuous_learning.projects.project_models import ANOMALY, NORMAL_NAME
+from continuous_learning.projects.project_models import ANOMALY, CLASS_DESCRIPTION_MAX, NORMAL_NAME
 from continuous_learning.projects.projects import Projects
 
 
@@ -364,3 +365,18 @@ def test_a_classification_class_called_normal_is_not_reserved(projects, classes)
     item = classes.add(project.id, "Normal")
     assert item.reserved is False
     classes.rename(project.id, item.id, "Fine")
+
+
+def test_describe_sets_and_clears_the_description_of_a_class_and_keeps_it_on_disk(classes, projects, project):
+    rose = classes.add(project.id, "Rose")
+    described = classes.describe(project.id, rose.id, "  Whole flower, stem not included  ")
+    assert described.description == "Whole flower, stem not included"
+    assert projects.get(project.id).classes[0].description == "Whole flower, stem not included"
+    assert classes.edit(project.id, rose.id, name="Red rose").description == "Whole flower, stem not included"
+    assert classes.describe(project.id, rose.id, "").description == ""
+
+
+def test_describe_refuses_a_text_over_the_limit(classes, project):
+    rose = classes.add(project.id, "Rose")
+    with pytest.raises(NameTooLong):
+        classes.describe(project.id, rose.id, "x" * (CLASS_DESCRIPTION_MAX + 1))
