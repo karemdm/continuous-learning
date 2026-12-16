@@ -15,6 +15,7 @@ from tests.continuous_learning.web.page_helpers import (
 
 from continuous_learning.core.errors import texts
 from continuous_learning.data.media.image_records import EXTENSIONS
+from continuous_learning.web import pages
 from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 
 
@@ -394,3 +395,32 @@ def test_the_favicon_path_serves_the_icon_of_the_page(client):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/svg+xml")
     assert response.content == client.get("/static/favicon.svg").content
+
+
+def test_the_modules_load_from_a_build_address_kept_for_a_year(client):
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-cache"
+    entry = re.search(r'src="(/static/v/([0-9a-f]{12})/js/main\.js)"', page.text)
+    assert entry is not None
+    module = client.get(entry.group(1))
+    assert module.status_code == 200
+    assert module.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert module.content == client.get("/static/js/main.js").content
+    imported = client.get(f"/static/v/{entry.group(2)}/js/shell/api.js")  # a relative import of a module
+    assert imported.headers["cache-control"].endswith("immutable")
+    assert client.get(f"/static/v/{entry.group(2)}/js/nothing.js").status_code == 404
+
+
+def test_a_stylesheet_with_its_build_is_kept_and_without_it_is_checked_again(client):
+    build = re.search(r"/static/css/app\.css\?v=([0-9a-f]{12})", client.get("/").text).group(1)
+    assert client.get(f"/static/css/app.css?v={build}").headers["cache-control"].endswith("immutable")
+    assert client.get("/static/css/app.css").headers["cache-control"] == "no-cache"
+
+
+def test_the_build_changes_when_a_static_file_changes(monkeypatch, tmp_path):
+    (tmp_path / "a.js").write_text("one", encoding="utf-8")
+    monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
+    first = pages.static_build()
+    assert pages.static_build() == first
+    (tmp_path / "a.js").write_text("three", encoding="utf-8")
+    assert pages.static_build() != first

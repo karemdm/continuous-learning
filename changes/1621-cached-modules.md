@@ -1,0 +1,1 @@
+- The page loads its modules and stylesheets from addresses that name the build, kept by the browser for a year: a reload makes no request for them, and an update changes every address at once.
