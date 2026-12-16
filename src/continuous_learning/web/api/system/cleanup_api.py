@@ -1,6 +1,7 @@
 """Routes of the caches of the workspace: see what they hold, clear what can be rebuilt.
 
-``GET /api/cache`` reports the embeddings cache (per project) and the weights (in use or not);
+``GET /api/cache`` reports the embeddings cache (per project) and the weights (in use or not, with their
+revision and the versions that need each);
 ``POST /api/cache/embeddings/clear`` clears the embeddings of one project or of all; ``POST
 /api/cache/weights/clear`` deletes the weights no version uses. Clearing is refused with 409 ``cache_busy``
 while a job is queued or running. Labels, images, versions and projects are never touched.
@@ -53,7 +54,11 @@ def workspace_root(request: Request) -> Path:
 
 @router.get("")
 def cache_report(
-    request: Request, scheduler: SchedulerDep, images: ImagesDep, families: FamiliesDep
+    request: Request,
+    scheduler: SchedulerDep,
+    images: ImagesDep,
+    families: FamiliesDep,
+    components: ComponentsDep,
 ) -> JsonObject:
     """Say what the caches hold.
 
@@ -62,11 +67,12 @@ def cache_report(
         scheduler: the job queue.
         images: the image store.
         families: the family catalogue.
+        components: the component catalogue (the revision of each weights file).
 
     Returns:
         ``busy`` and the ``embeddings`` and ``weights`` sections of ``cleanup.report``.
     """
-    return cleanup.report(scheduler, workspace_root(request), images, families)
+    return cleanup.report(scheduler, workspace_root(request), images, families, components)
 
 
 @router.post("/embeddings/clear")

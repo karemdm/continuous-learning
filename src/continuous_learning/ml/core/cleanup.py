@@ -11,7 +11,8 @@ Two kinds of files are cleared, and nothing else:
   that backbone; a fine-tuned classification version does not count, see ``keeps_own_weights``) or names a
   family variant that runs it (a segmentation or anomaly version); every other file,
   including a half-downloaded ``.part`` file, is *unused* and can go. The next job that
-  needs it downloads it again (and asks for consent again).
+  needs it downloads it again (and asks for consent again). The report names, for each file, its pinned
+  revision and the versions that need it.
 
 ``verify_weights`` hashes every downloaded file of the catalogue again and deletes the ones that are no longer
 the pinned file; the next job that needs one downloads it again.
@@ -51,12 +52,17 @@ class WeightsFile:
         network: ``<component>-<variant>``, or the name itself when it does not follow that pattern.
         bytes: the size on disk.
         used: whether a version card names this network.
+        revision: the pinned revision of the file in the catalogue, or None when the catalogue does not name
+            the file (or downloads it from a direct address without one).
+        versions: the versions that need it (``{project, project_name, type, number}``), oldest project first.
     """
 
     name: str
     network: str
     bytes: int
     used: bool
+    revision: str | None = None
+    versions: tuple[JsonObject, ...] = ()
 
 
 def busy_reason(scheduler: Scheduler) -> str | None:
@@ -134,6 +140,59 @@ def keeps_own_weights(card: JsonObject) -> bool:
     return card.get("approach") == FINETUNE
 
 
+def card_networks(card: JsonObject, families: Families) -> set[str]:
+    """List the networks (``<component>-<variant>``) one version needs to predict.
+
+    Args:
+        card: the version card.
+        families: the family catalogue.
+
+    Returns:
+        The names; empty for a version that keeps its own weights.
+    """
+    if keeps_own_weights(card):
+        return set()
+    found: set[str] = set()
+    extractor = card.get("extractor")
+    component = card.get("component")
+    if isinstance(extractor, dict):
+        found.add(f"{extractor.get('component')}-{extractor.get('variant')}")
+    if isinstance(component, dict):
+        found.add(f"{component.get('id')}-{component.get('variant')}")
+    return found | family_networks(card, families)
+
+
+def versions_by_network(
+    images: Images, families: Families, skip: str | None = None
+) -> dict[str, list[JsonObject]]:
+    """Give, for each network (``<component>-<variant>``), the versions of any project that need it.
+
+    Args:
+        images: the image store (it reaches the projects).
+        families: the family catalogue (a version of a family names its variant, not its networks).
+        skip: a project whose versions are not counted (the one that is about to be deleted).
+
+    Returns:
+        Network name to its versions (``{project, project_name, type, number}``); a card that cannot be read
+        is left out by ``list_cards``.
+    """
+    found: dict[str, list[JsonObject]] = {}
+    projects = images.projects
+    for project in projects.list_projects():
+        if project.id == skip:
+            continue
+        for card in list_cards(projects.path_of(project.id)):
+            version = {
+                "project": project.id,
+                "project_name": project.name,
+                "type": card.get("type"),
+                "number": card.get("number"),
+            }
+            for network in sorted(card_networks(card, families)):
+                found.setdefault(network, []).append(version)
+    return found
+
+
 def networks_in_use(images: Images, families: Families, skip: str | None = None) -> set[str]:
     """List the networks (``<component>-<variant>``) that a version of any project names.
 
@@ -143,36 +202,45 @@ def networks_in_use(images: Images, families: Families, skip: str | None = None)
         skip: a project whose versions are not counted (the one that is about to be deleted).
 
     Returns:
-        The names; a card that cannot be read is left out by ``list_cards``.
+        The names.
     """
-    found: set[str] = set()
-    projects = images.projects
-    for project in projects.list_projects():
-        if project.id == skip:
-            continue
-        for card in list_cards(projects.path_of(project.id)):
-            if keeps_own_weights(card):
-                continue
-            extractor = card.get("extractor")
-            component = card.get("component")
-            if isinstance(extractor, dict):
-                found.add(f"{extractor.get('component')}-{extractor.get('variant')}")
-            if isinstance(component, dict):
-                found.add(f"{component.get('id')}-{component.get('variant')}")
-            found |= family_networks(card, families)
+    return set(versions_by_network(images, families, skip))
+
+
+def revisions(workspace_root: Path, components: Components) -> dict[str, str]:
+    """Give the pinned revision of every weights file the catalogue names, by its file name in the cache.
+
+    Args:
+        workspace_root: the workspace.
+        components: the component catalogue.
+
+    Returns:
+        File name to revision; a file downloaded from a direct address without a revision is left out.
+    """
+    found: dict[str, str] = {}
+    for component in components.components.values():
+        for variant in component.variants:
+            path = weights_path(workspace_root, component, variant)
+            if path is not None and variant.weights is not None and variant.weights.revision:
+                found[path.name] = variant.weights.revision
     return found
 
 
 def weights_files(
-    workspace_root: Path, images: Images, families: Families, skip: str | None = None
+    workspace_root: Path,
+    images: Images,
+    families: Families,
+    skip: str | None = None,
+    components: Components | None = None,
 ) -> list[WeightsFile]:
-    """List the files of the weights cache and whether a version uses each.
+    """List the files of the weights cache, whether a version uses each and which versions need it.
 
     Args:
         workspace_root: the workspace.
         images: the image store.
         families: the family catalogue.
         skip: a project whose versions are not counted (the one that is about to be deleted).
+        components: the component catalogue, to give each file its revision; None gives none.
 
     Returns:
         The files in name order (empty when nothing was downloaded).
@@ -180,7 +248,8 @@ def weights_files(
     folder = workspace_root / WEIGHTS_FOLDER
     if not folder.is_dir():
         return []
-    used = networks_in_use(images, families, skip)
+    needed = versions_by_network(images, families, skip)
+    pinned = {} if components is None else revisions(workspace_root, components)
     found: list[WeightsFile] = []
     for path in sorted(folder.iterdir()):
         if not path.is_file():
@@ -188,7 +257,17 @@ def weights_files(
         match = WEIGHTS_NAME.match(path.name)
         network = match.group("network") if match else path.name
         partial = path.name.endswith(PART)
-        found.append(WeightsFile(path.name, network, path.stat().st_size, network in used and not partial))
+        versions = () if partial else tuple(needed.get(network, ()))
+        found.append(
+            WeightsFile(
+                path.name,
+                network,
+                path.stat().st_size,
+                bool(versions),
+                None if partial else pinned.get(path.name),
+                versions,
+            )
+        )
     return found
 
 
@@ -218,7 +297,13 @@ def project_vectors(workspace_root: Path, image_ids: set[str]) -> tuple[int, int
     return vectors, size
 
 
-def report(scheduler: Scheduler, workspace_root: Path, images: Images, families: Families) -> JsonObject:
+def report(
+    scheduler: Scheduler,
+    workspace_root: Path,
+    images: Images,
+    families: Families,
+    components: Components | None = None,
+) -> JsonObject:
     """Say what the caches hold and what clearing would free.
 
     Args:
@@ -226,11 +311,13 @@ def report(scheduler: Scheduler, workspace_root: Path, images: Images, families:
         workspace_root: the workspace.
         images: the image store.
         families: the family catalogue.
+        components: the component catalogue, to give each weights file its revision; None gives none.
 
     Returns:
         ``busy`` (why nothing can be cleared now, or None); ``embeddings``: ``bytes``, ``vectors`` and
         ``projects`` (``id``, ``name``, ``vectors``, ``bytes`` of the vectors of its images); ``weights``:
-        ``files`` (``name``, ``network``, ``bytes``, ``used``), ``used_bytes`` and ``unused_bytes``.
+        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision`` and ``versions``, the versions
+        that need it), ``used_bytes`` and ``unused_bytes``.
     """
     base = workspace_root / EMBEDDINGS_FOLDER
     folders = sorted(item for item in base.iterdir() if item.is_dir()) if base.is_dir() else []
@@ -239,13 +326,20 @@ def report(scheduler: Scheduler, workspace_root: Path, images: Images, families:
     for project in images.projects.list_projects():
         count, size = project_vectors(workspace_root, set(images.load(project.id)))
         projects.append({"id": project.id, "name": project.name, "vectors": count, "bytes": size})
-    files = weights_files(workspace_root, images, families)
+    files = weights_files(workspace_root, images, families, components=components)
     return {
         "busy": busy_reason(scheduler),
         "embeddings": {"bytes": folder_bytes(base), "vectors": vectors, "projects": projects},
         "weights": {
             "files": [
-                {"name": item.name, "network": item.network, "bytes": item.bytes, "used": item.used}
+                {
+                    "name": item.name,
+                    "network": item.network,
+                    "bytes": item.bytes,
+                    "used": item.used,
+                    "revision": item.revision,
+                    "versions": list(item.versions),
+                }
                 for item in files
             ],
             "used_bytes": sum(item.bytes for item in files if item.used),
