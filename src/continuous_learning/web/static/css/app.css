@@ -430,3 +430,17 @@ span.chip, .badge {
 @media (forced-colors: active) {
   .nav-item[aria-current="page"], button.chip[aria-pressed="true"], .segmented > button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+/* app settings: a side list of sections beside one short page; a row of tabs over it on a phone */
+.settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.settings-nav { position: sticky; inset-block-start: var(--space-2); display: flex; flex-direction: column; gap: 2px; }
+.settings-tab { display: block; inline-size: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--text-2); font: inherit; font-size: var(--text-base); text-align: start; cursor: pointer; }
+.settings-tab:hover { background: var(--surface-2); color: var(--text); }
+.settings-tab[aria-selected="true"] { background: var(--brand-soft); color: var(--brand); font-weight: var(--weight-medium); }
+.settings-panels > [hidden] { display: none; }
+@media (max-width: 767px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .settings-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; border-block-end: 1px solid var(--border); }
+  .settings-tab { flex: none; inline-size: auto; min-block-size: var(--hit-min); border-radius: 0; }
+  .settings-tab[aria-selected="true"] { background: none; box-shadow: inset 0 -2px 0 var(--brand); }
+}

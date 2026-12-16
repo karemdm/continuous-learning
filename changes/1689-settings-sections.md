@@ -1,0 +1,1 @@
+- App settings is split into sections (General, Shortcuts, Templates, Components, Storage) in a side list, a row of tabs on a phone; the page opens on the section seen last (#1689).

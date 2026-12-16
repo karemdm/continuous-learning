@@ -30,6 +30,7 @@ import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showHelp } from "./shell/help-dialog.js";
 import { showPalette } from "./shell/palette.js";
 import { showKeymap } from "./shell/keymap-settings.js";
+import { showSettingsSections } from "./components/settings-sections.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
@@ -104,7 +105,8 @@ function bindSettings(page) {
   page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
   showKeymap(page.querySelector("#keymap-card"));
   showTemplates(page.querySelector("#templates-card"));
-  showStorage(page.querySelector("#storage-card"));
+  showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
+  showSettingsSections(page);
 }
 
 /**
