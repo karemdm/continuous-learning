@@ -53,3 +53,27 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         words = texts(language)
         for key in ("used_target", "used_target_anomaly", "used_unreachable", "used_short"):
             assert "{target}" in words[f"ui.likely.{key}"] and "{from}" in words[f"ui.likely.{key}"]
+
+
+@needs_node
+def test_a_level_from_a_target_says_its_cross_fitted_counts_or_that_they_came_from_its_own_images():
+    accuracy = "{value: 0.9, low: 0.8, high: 0.95}"
+    base = "source: 'target', target: 0.95, from_model: 3, n: 40, coverage: 0.5, measured: 80"
+    apart = f"cross_fitted: {{counted: 'cross_fitted', n: 30, coverage: 0.4, accuracy: {accuracy}}}"
+    few = "cross_fitted: {counted: 'cross_fitted', n: 3, coverage: 0.1, accuracy: null}"
+    found = node_json(
+        ("components", "likely-choice.js"),
+        "usedText",
+        f"[usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'classification'),"
+        f" usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'anomaly'),"
+        f" usedText(4, {{{base}, accuracy: {accuracy}, {few}}}, 'classification')]",
+    )
+    assert found == [
+        "ui.likely.used_target_cross_fitted",
+        "ui.likely.used_target_cross_fitted_anomaly",
+        "ui.likely.used_target ui.likely.same_images",
+    ]
+    for language in ("en", "pt"):
+        words = texts(language)
+        for key in ("used_target_cross_fitted", "used_target_cross_fitted_anomaly", "same_images"):
+            assert words[f"ui.likely.{key}"]

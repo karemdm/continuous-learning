@@ -55,9 +55,12 @@ runs: the highest threshold that meets the goal on the images kept to measure, w
 Below 10 images on either side there is no preview. "Use this threshold" keeps the goal with the version
 (`models/m<n>/threshold.json`, read with the card as `threshold_choice`); it never makes a version current and the
 version keeps its answers. The next anomaly version turns the goal chosen last into its own threshold on its own
-images kept to measure, so its shares at the threshold are counted on the images the threshold was chosen on, as
-for a Likely level chosen on purpose; it keeps what it used in its card as `threshold_level` (`source` `target`, or
-`own` with `reason` `not_enough_data` below the floor). When a version finds fewer than half of the defect images at
+images kept to measure. Counting its shares on the same images would be optimistic, so they are cross-fitted
+(`ml/measure/crossfit.py`): the images kept to measure are split in 5 parts, whole physical parts together, and
+each part is counted with the threshold the goal gives on the other four (`at_threshold.counted` `cross_fitted`).
+A Likely level that came from a target share right is counted the same way (`likely_level.cross_fitted`). The
+version keeps what it used in its card as `threshold_level` (`source` `target`, or `own` with `reason`
+`not_enough_data` below the floor). When a version finds fewer than half of the defect images at
 its threshold, the next step of Evaluate says so and suggests more Normal examples, a larger size or a goal.
 The score map is drawn on one scale per version, 0 at the median Normal score `m` and 1 at `t + (t - m)`, clipped,
 never stretched per image.

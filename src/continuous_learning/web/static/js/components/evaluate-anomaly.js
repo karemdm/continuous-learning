@@ -74,7 +74,8 @@ export function drawAnomalyMeasure(card, notes) {
   const flagged = shares.normal_flagged;
   const tiles = el("div", { class: "metrics" }, shareTile(t("ui.evaluate.anomaly.found"), found, t("ui.evaluate.anomaly.of_defects", { n: formatNumber(found.n) })), shareTile(t("ui.evaluate.anomaly.flagged"), flagged, t("ui.evaluate.anomaly.of_normal", { n: formatNumber(flagged.n) })));
   const missed = missesMost(measure) ? el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.anomaly.misses", { found: formatNumber(found.hits), defects: formatNumber(found.n) }) }) : null;
-  return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.anomaly.gloss") }), tiles, missed, rankDetails(measure, notes));
+  const apart = shares.counted === "cross_fitted" ? el("p", { class: "muted", "data-anomaly-counted": "cross_fitted", text: t("ui.evaluate.anomaly.cross_fitted") }) : null;
+  return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.anomaly.gloss") }), tiles, apart, missed, rankDetails(measure, notes));
 }
 
 /**
