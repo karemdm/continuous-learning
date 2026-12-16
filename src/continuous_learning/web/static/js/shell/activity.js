@@ -1,12 +1,14 @@
 /**
  * The activity button of the top bar: how many jobs of the queue are running or waiting, and a list of the jobs (what
  * and which step, which project, how far in that step) with the last finished, failed and cancelled ones under them,
- * each with its time, the error of a failed one and a link to what it made. Chips filter the list. It asks
+ * each with its time, the error of a failed one and a link to what it made. Chips filter the list; the chip Versions
+ * shows the history of the versions of the project open (`activity-versions.js`). It asks
  * `GET /api/jobs` every few seconds while the page is visible; a failed request is ignored, the next one tries again.
  * @module shell/activity
  */
 
 import { createPopover } from "../components/popover.js";
+import { drawVersionHistory } from "./activity-versions.js";
 import { api, codeText } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate } from "./format.js";
@@ -17,9 +19,9 @@ const EVERY_MS = 3000;
 const ACTIVE = ["queued", "running"];
 const MAX_ROWS = 30;
 /** The chips of the list and the states each one keeps. */
-const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"] };
+const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"], versions: [] };
 /** The text of each chip. */
-const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed" };
+const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
 /** The text of the state of a finished job. */
 const STATE_TEXTS = { done: "ui.activity.state.done", failed: "ui.activity.state.failed", cancelled: "ui.activity.state.cancelled" };
 /** The jobs whose result is a page of the project, and that page. */
@@ -166,9 +168,12 @@ function drawFilters() {
 }
 
 /**
- * Draw the count on the button, the chips and the list in the panel.
+ * Draw the count on the button, the chips and the list in the panel. The chip Versions lists the history of the
+ * versions of the project open instead of the jobs; it is read when the chip is chosen or the panel opens, not at
+ * every refresh of the queue.
+ * @param {boolean} [fresh=true] - false for a refresh of the queue.
  */
-function drawActivity() {
+function drawActivity(fresh = true) {
   const running = activeJobs(jobs).length;
   const button = document.getElementById("activity-button");
   const count = document.getElementById("activity-count");
@@ -178,6 +183,13 @@ function drawActivity() {
   button.setAttribute("title", t("ui.activity.running", { count: running }));
   drawFilters();
   const list = document.getElementById("activity-list");
+  list.dataset.showing = filter;
+  if (filter === "versions") {
+    if (fresh) {
+      drawVersionHistory(list);
+    }
+    return;
+  }
   const shown = shownJobs();
   if (shown.length === 0) {
     list.replaceChildren(el("li", { class: "menu-empty muted", text: t(filter === "all" ? "ui.activity.none" : "ui.activity.none_here") }));
@@ -201,7 +213,7 @@ async function refreshActivity() {
   } catch (error) {
     return;
   }
-  drawActivity();
+  drawActivity(false);
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Models > Versions: the table of the versions of the type (family and size, examples, when it was made, the
- * reference macro-F1 with its interval and n, and which one is current), the card of the one
+ * reference macro-F1 with its interval and n, which one is current and the note a person kept), the card of the one
  * opened, and the comparison of two. Making a version current always asks first and is never done by itself.
  * @module components/version-list
  */
@@ -18,6 +18,7 @@ import { createWeightsClear } from "./weights-clear.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
 import { openVersionData } from "./version-data.js";
+import { editNote, noteLine, readNotes } from "./version-note.js";
 
 /**
  * Create the Versions tab.
@@ -27,7 +28,7 @@ import { openVersionData } from "./version-data.js";
  *   that opens the card of a version.
  */
 export function createVersionList(ctx) {
-  const s = { ctx, opened: null, predicting: null, rounds: new Map(), view: { open: false } };
+  const s = { ctx, opened: null, predicting: null, rounds: new Map(), notes: new Map(), view: { open: false } };
   s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   s.banner = el("p", { class: "versions-line", hidden: true });
   s.table = el("div", { class: "table-frame versions-table" });
@@ -48,6 +49,7 @@ export function createVersionList(ctx) {
   const element = el("div", { class: "runs" }, s.empty, s.banner, s.table, s.detail, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
   paint(s);
   readRounds(s);
+  refreshNotes(s);
   s.weights.refresh();
   return { element, repaint: () => repaint(s), open: (number) => openVersion(s, number) };
 }
@@ -132,6 +134,32 @@ async function readRounds(s) {
 }
 
 /**
+ * Read the notes of the versions and draw again.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function refreshNotes(s) {
+  s.notes = await readNotes(s.ctx.project.id);
+  paint(s);
+}
+
+/**
+ * Open the dialog of the note of a version and draw the note kept.
+ * @param {Object} s - the state of the tab.
+ * @param {number} number - the version.
+ */
+function askNote(s, number) {
+  editNote(s.ctx.base, number, s.notes.get(number), (note) => {
+    if (note) {
+      s.notes.set(number, note);
+    } else {
+      s.notes.delete(number);
+    }
+    paint(s);
+  });
+}
+
+/**
  * Build the row of a version in the table.
  * @param {Object} s - the state of the tab.
  * @param {Object} card - the version.
@@ -143,12 +171,13 @@ function versionRow(s, card, current) {
   const boxes = isObjectType(ctx.project.type);
   const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
   const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === s.opened ? "true" : null, text: `m${card.number}`, onclick: () => openVersion(s, card.number) });
+  const note = s.notes.has(card.number) ? el("span", { class: "version-row-note muted", text: s.notes.get(card.number) }) : null;
   const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
   const items = [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => s.actions.remove(card.number) }];
   if (card.number !== current) {
     items.unshift({ label: t("ui.models.versions.make_current"), icon: "check", onSelect: () => ask(s, card.number) });
   }
-  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
+  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, note, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make), el("td", { class: "row-menu" }, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items })));
 }
 
 /**
@@ -187,7 +216,9 @@ function paint(s) {
   s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
   s.table.replaceChildren(versionTable(s, cards, current));
   const card = cards.find((item) => item.number === s.opened);
-  s.detail.replaceChildren(drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting }));
+  const drawn = drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting });
+  drawn.querySelector(".run-head").after(noteLine(card.number, s.notes.get(card.number), () => askNote(s, card.number)));
+  s.detail.replaceChildren(drawn);
 }
 
 /**
@@ -198,6 +229,7 @@ function repaint(s) {
   paint(s);
   s.compare.repaint();
   readRounds(s);
+  refreshNotes(s);
   s.weights.refresh();
   s.unknown?.refresh();
 }
