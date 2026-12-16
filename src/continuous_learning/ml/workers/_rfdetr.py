@@ -109,6 +109,7 @@ class RfDetrEngine:
     LAYER_DECAY = LAYER_DECAY
     KEEP_CLASS_ROWS = True  # the class heads of another size start from the pretrained rows
     BACKBONE_PREFIX = BACKBONE_PREFIX  # the names of the parameters of the backbone start with it
+    OUTPUTS: tuple[str, ...] = ("scores", "boxes")  # the outputs of the exported file, in this order
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
@@ -426,15 +427,16 @@ class RfDetrEngine:
         load_file = importlib.import_module("safetensors.torch").load_file
         self.model.load_state_dict(load_file(str(folder / file)))
 
-    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Write ``model.onnx`` (input ``image``, outputs ``scores`` and ``boxes``) from the loaded version.
+    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, ...]:
+        """Write ``model.onnx`` (input ``image``, the outputs of ``OUTPUTS``) from the loaded version.
 
         Args:
             target: the ``model.onnx`` path.
             example: a normalised batch ``(N, 3, size, size)``, float32.
 
         Returns:
-            ``(scores, boxes)`` of the network on the example, to compare with the exported file.
+            The outputs of the network on the example, in the order of ``OUTPUTS`` (``scores`` and ``boxes``),
+            to compare with the exported file.
         """
         torch, _ = self.modules()
         module = type("DetrExport", (torch.nn.Module,), {"forward": self.export_function()})()
@@ -447,14 +449,14 @@ class RfDetrEngine:
             (tensor,),
             str(target),
             input_names=["image"],
-            output_names=["scores", "boxes"],
-            dynamic_axes={"image": {0: "batch"}, "scores": {0: "batch"}, "boxes": {0: "batch"}},
+            output_names=list(self.OUTPUTS),
+            dynamic_axes={name: {0: "batch"} for name in ("image", *self.OUTPUTS)},
             opset_version=ONNX_OPSET,
             dynamo=False,
         )
         with torch.inference_mode():
-            scores, boxes = module(tensor)
-        return scores.float().cpu().numpy(), boxes.float().cpu().numpy()
+            outputs = module(tensor)
+        return tuple(item.float().cpu().numpy() for item in outputs)
 
     def export_function(self) -> Any:
         """Give the ``forward`` of the exported module.

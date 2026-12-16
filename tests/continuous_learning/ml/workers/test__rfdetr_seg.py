@@ -55,6 +55,10 @@ def test_a_step_with_masks_gives_a_finite_loss_and_the_prediction_gives_a_mask_p
     assert np.all(np.diff(scores) <= 1e-6)  # the best queries first
 
 
-def test_there_is_no_export(engine, tmp_path):
-    with pytest.raises(NotImplementedError):
-        engine.export(Path(tmp_path / "model.onnx"), np.zeros((1, 3, 8, 8), np.float32))
+def test_the_export_gives_the_mask_logits_after_the_scores_and_the_boxes(engine, tmp_path):
+    pytest.importorskip("onnx")
+    pixels = np.random.default_rng(2).standard_normal((1, 3, engine.size, engine.size)).astype(np.float32)
+    scores, boxes, masks = engine.export(Path(tmp_path / "model.onnx"), pixels)
+    assert engine.OUTPUTS == ("scores", "boxes", "masks") and (tmp_path / "model.onnx").is_file()
+    assert scores.shape[:2] == boxes.shape[:2] == masks.shape[:2] and boxes.shape[2] == 4
+    assert masks.shape[2:] == (engine.grid(), engine.grid())

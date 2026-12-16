@@ -40,4 +40,5 @@ Separate objects by fine-tuning the instance segmentation head of RF-DETR on the
 - Experimental: it needs more masks than the matching families and a long training without a GPU.
 - Every new class needs a new training.
 - Thin or small objects are limited by the grid of the mask logits.
-- No ONNX export.
+- ONNX export with the scores, boxes and mask logits of every query; the masks are stretched and thresholded by
+  the program that reads the file, as `model.json` says.

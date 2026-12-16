@@ -22,9 +22,9 @@ measure is on the reference masks, apart. Then ``weights/model.json`` and the we
 ``validation.instances/`` and ``instances/``. With ``inputs.start_weights`` and the same classes the training
 starts from that version (a warm start); otherwise a ``warm_start_skipped`` warning says why.
 
-**predict** loads ``inputs.weights`` and writes ``instances/``. There is no ``export``: the detection heads of
-Mask R-CNN (the region proposals, the non-maximum suppression and the pasting of the masks) are not a plain
-graph, so the model stays in its own weights file.
+**predict** loads ``inputs.weights`` and writes ``instances/``. **export** (``_ins_export.export_maskrcnn``)
+writes ``model.onnx``: the whole network on one image of any size (the region proposals, the suppression and
+the pasting of the masks included), checked against PyTorch in ONNX Runtime.
 
 Each ``instances/<image id>.npz`` is the format of the core (run-lengths, one score per object, the size of
 the image). An unreadable image gives a ``bad_image`` warning and no file; the cancel is checked between
@@ -41,6 +41,7 @@ import _checkpoint
 import _common
 import _det_augment
 import _embedding
+import _ins_export
 import _instances
 import _mask_view
 import _maskrcnn
@@ -285,6 +286,8 @@ class Family:
     Args:
         spec: the content of ``spec.json``.
     """
+
+    export = _ins_export.export_maskrcnn
 
     def __init__(self, spec: dict[str, Any]) -> None:
         params: dict[str, Any] = spec.get("params") or {}

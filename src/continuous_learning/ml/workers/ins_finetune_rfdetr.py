@@ -20,7 +20,9 @@ images are predicted and their mask mAP50 (mask IoU 0.5, on that grid, every cla
 without a better one. The validation only picks the epoch; the measure is on the reference masks, apart. Then
 ``weights/model.json`` and the weights, ``validation.instances/`` and ``instances/``.
 
-**predict** loads ``inputs.weights`` and writes ``instances/``. There is no export.
+**predict** loads ``inputs.weights`` and writes ``instances/``. **export** (``_ins_export.export_rfdetr``)
+writes ``model.onnx`` with the scores, boxes and mask logits of every query, checked against PyTorch in ONNX
+Runtime.
 
 Each ``instances/<image id>.npz`` is the file of the ``instance_masks`` output
 (``_instances.write_instances``):
@@ -37,6 +39,7 @@ import _common
 import _det_augment
 import _det_metrics
 import _embedding
+import _ins_export
 import _instances
 import _mask_view
 import _memory
@@ -278,6 +281,8 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
     Args:
         spec: the content of ``spec.json``.
     """
+
+    export = _ins_export.export_rfdetr
 
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)

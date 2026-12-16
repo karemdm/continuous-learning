@@ -219,3 +219,41 @@ def test_the_coco_mask_rcnn_learns_two_blocks_on_a_few_epochs(tmp_path):
     spec = real_spec(tmp_path, weights, epochs=6)
     result = worker.Family(spec).fit(session()[0])
     assert result["validation"]["ap50"] > 0.5
+
+
+def test_export_writes_a_stand_in_and_skips_the_check_with_the_numpy_engine(tmp_path):
+    worker.Family(spec_of(tmp_path / "a")).fit(session()[0])
+    spec = {
+        **FAKE,
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "a" / "out" / "weights" / "model.npz")},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert (result["file"], result["layout"], result["check"]) == ("model.onnx", "objects", "skipped")
+    assert (tmp_path / "x" / "model.onnx").is_file() and result["check_reason"] == "fake engine"
+
+
+@pytest.mark.ml
+def test_the_real_mask_rcnn_exports_objects_that_onnx_runtime_reproduces_at_any_size(tmp_path):
+    for name in ("torch", "torchvision", "safetensors", "onnx", "onnxruntime"):
+        pytest.importorskip(name)
+    made = worker.Family({"test": {"random_weights": True}, "out_dir": str(tmp_path / "v"), "params": {}})
+    made.classes = list(CLASSES)
+    made.engine.size = 128
+    made.engine.build(made.classes, pretrained=False)
+    made.write_model()
+    spec = {
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "v" / "weights" / "model.json")},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert result["check"] == "passed", result
+    assert (result["layout"], result["size"], result["opset"]) == ("objects", 128, 17)
+    onnxruntime = pytest.importorskip("onnxruntime")
+    runtime = onnxruntime.InferenceSession(
+        str(tmp_path / "x" / "model.onnx"), providers=["CPUExecutionProvider"]
+    )
+    image = np.random.default_rng(1).random((3, 96, 160)).astype(np.float32)
+    scores, labels, boxes, masks = runtime.run(None, {"image": image})
+    assert [item.name for item in runtime.get_outputs()] == ["scores", "labels", "boxes", "masks"]
+    assert masks.shape[1:] == (96, 160) and len(scores) == len(labels) == len(boxes) == len(masks)
