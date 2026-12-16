@@ -4127,7 +4127,7 @@
   "ui.versiondata.intro": "Writes the images m{model} learned from and the images it was measured on in a folder, in the format of a training set.",
   "ui.versiondata.train": "Train: the images it learned from.",
   "ui.versiondata.test": "Test: the images it was measured on. Validation stays empty.",
-  "ui.versiondata.labels": "The images have the labels they have now. An image deleted since is left out, and manifest.json says how many.",
+  "ui.versiondata.labels": "The images have the labels they have now, not the ones m{model} learned from: a box moved since is exported where it is now. An image deleted since is left out, and manifest.json says how many.",
   "ui.versiondata.working": "Exporting the data of m{model}. A message tells when it is done.",
   "ui.versiondata.done": "The data of m{model} was exported to {folder} (train {train}, test {test}).",
   "ui.project.menu.export_archive": "Export project",

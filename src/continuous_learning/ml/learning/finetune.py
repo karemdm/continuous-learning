@@ -91,6 +91,7 @@ from continuous_learning.ml.embeddings.heads import (
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.finetune_card import train_card, train_result
 from continuous_learning.ml.measure.likely_target import finetune_level
+from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import (
     check_ids,
     reserve_number,
@@ -282,6 +283,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         target=run.target,
         warnings=run.outcome.warnings,
     )
+    card["lineage"] = version_lineage(run.python, [(run.choice.component, run.choice.component_variant)])
     write_card(run.project_dir, run.number, card, list(run.support), check_ids(run.entries))
     shutil.rmtree(run.folder, ignore_errors=True)
     run.log.write(state="done", finished=utc_now(), model=run.number)

@@ -4127,7 +4127,7 @@
   "ui.versiondata.intro": "Grava numa pasta as imagens com que m{model} aprendeu e as imagens em que foi medida, no formato de um conjunto de treinamento.",
   "ui.versiondata.train": "Treinamento: as imagens com que aprendeu.",
   "ui.versiondata.test": "Teste: as imagens em que foi medida. Validação fica vazia.",
-  "ui.versiondata.labels": "As imagens vão com os rótulos que têm agora. Uma imagem apagada desde então fica de fora, e o manifest.json diz quantas.",
+  "ui.versiondata.labels": "As imagens vão com os rótulos que têm agora, não os que m{model} aprendeu: uma caixa movida desde então é exportada onde está agora. Uma imagem apagada desde então fica de fora, e o manifest.json diz quantas.",
   "ui.versiondata.working": "Exportando os dados de m{model}. Uma mensagem avisa quando terminar.",
   "ui.versiondata.done": "Os dados de m{model} foram exportados para {folder} (treinamento {train}, teste {test}).",
   "ui.project.menu.export_archive": "Exportar projeto",
