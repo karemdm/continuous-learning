@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
+from continuous_learning.cli_api.results_cmd import export_results, results_text
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
@@ -47,6 +48,22 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         action="store_true",
         help="export the labeled images of --type split into train, val and test instead",
     )
+    what.add_argument(
+        "--results",
+        action="store_true",
+        help="export the model's answers of --type instead: results.csv and results.json, COCO for objects",
+    )
+    export.add_argument(
+        "--task", type=int, default=None, metavar="N", help="--results: only the images of task N"
+    )
+    export.add_argument("--tag", default=None, help="--results: only the images with this tag")
+    export.add_argument(
+        "--run-on",
+        type=Path,
+        default=None,
+        metavar="IMAGES",
+        help="--results: import this folder into a new task, answer its images and export their answers",
+    )
     export.add_argument(
         "--output",
         choices=("semantic", "instance"),
@@ -57,7 +74,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
 
 def export_project(transport: Transport, args: argparse.Namespace) -> object:
-    """Queue the export of the project, its training set (``--training-set``) or a version (``--model``).
+    """Queue the export of the project, its training set, a version (``--model``) or answers (``--results``).
 
     Args:
         transport: the connection to the API.
@@ -67,6 +84,9 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
         The job when it ended, or as queued with ``--no-wait``.
     """
     folder = str(args.folder.resolve())
+    if args.results or args.run_on is not None:
+        args.type = args.type or first_type(transport, args.project)
+        return export_results(transport, args)
     if args.model is not None:
         kind = args.type or first_type(transport, args.project)
         route = f"/api/projects/{args.project}/types/{kind}/models/{args.model}/export"
@@ -138,10 +158,13 @@ def export_text(job: object) -> str:
 
     Returns:
         The line of ``job_text`` and, when the scope ``labeled`` left images kept to measure out, a line that
-        says how many and that ``--reference`` exports them.
+        says how many and that ``--reference`` exports them; for the answers, the line of ``results_text``.
     """
     line = job_text(job)
     assert isinstance(job, dict)
+    answers = results_text(job)
+    if answers:
+        return f"{line}\n{answers}"
     result = job.get("result")
     counts = result.get("counts", {}) if isinstance(result, dict) else {}
     left_out = counts.get(LEFT_OUT_KEY, 0) if isinstance(counts, dict) else 0
