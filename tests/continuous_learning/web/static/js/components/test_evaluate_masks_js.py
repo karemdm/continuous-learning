@@ -69,3 +69,8 @@ def test_the_overlay_of_regions_hatches_the_differences_in_two_tones_and_tints_t
     assert missed == [0, 200, 0, 235] and missed_companion == [0, 0, 0, 235] and missed_gap == [0, 0, 0, 0]
     assert (regions, objects) == (True, False)
     assert tinted == [0, 200, 0, 56, 0, 0, 0, 0]
+
+
+def test_the_mask_view_loads_the_8_bit_view_of_each_image():
+    view = read_static("js", "components", "evaluate-masks.js")
+    assert "/view`" in view and "/file`" not in view
