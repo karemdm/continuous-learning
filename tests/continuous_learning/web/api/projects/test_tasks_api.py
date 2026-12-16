@@ -195,14 +195,14 @@ def test_the_jobs_of_a_task_come_with_their_progress(client, two):
         "job_size": 2,
         "type": "classification",
         "jobs": [
-            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2, "references": 0},
-            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0, "references": 0},
-            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1, "references": 0},
+            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2, "references": 0, "notes": 0},
+            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0, "references": 0, "notes": 0},
+            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1, "references": 0, "notes": 0},
         ],
     }
     single = client.get(f"/api/projects/{two}/tasks/2/jobs").json()
     assert single["job_size"] is None and single["jobs"] == [
-        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0, "references": 0}
+        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0, "references": 0, "notes": 0}
     ]
     assert client.get(f"/api/projects/{two}/tasks/9/jobs").json()["code"] == "task_not_found"
     assert client.get(f"/api/projects/{two}/tasks/1/jobs", params={"type": "x"}).status_code == 404
@@ -470,3 +470,14 @@ def test_a_delete_is_refused_while_a_job_of_the_queue_uses_the_project(client, t
         gate.set()
     client.app.state.scheduler.wait(job.id, WAIT)
     assert client.delete(f"/api/projects/{two}/tasks/2", params={"confirm": 3}).status_code == 200
+
+
+def test_tasks_and_jobs_count_the_open_notes_of_their_images(client, two):
+    images = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
+    url = f"/api/projects/{two}/types/classification/notes"
+    for item in (images[0], images[0], images[4]):
+        client.post(url, json={"image": item["id"], "text": "look again"})
+    client.post(f"{url}/3/resolve", json={})
+    jobs = client.get(f"/api/projects/{two}/tasks/1/jobs").json()["jobs"]
+    assert [job["notes"] for job in jobs] == [2, 0, 0]
+    assert [task["notes"] for task in tasks_of(client, two)] == [2, 0]

@@ -29,3 +29,10 @@ def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name(
     assert '"aria-labelledby": ts.text.id' in read_static(*base, "text-search.js")
     assert texts("pt")["ui.progress.named"] == "Progresso do rótulo: {name}"
     assert '"aria-labelledby": "import-title"' in read_static(*base, "import-card.js")
+
+
+def test_tasks_and_jobs_show_their_open_notes_as_a_chip():
+    tasks = read_static("js", "components", "task-list.js")
+    assert "export function notesChip(count)" in tasks and 't("ui.notes.open_count", { count })' in tasks
+    assert "notesChip(task.notes ?? 0)" in tasks and "notesChip(job.notes ?? 0)" in tasks
+    assert ".notes-chip {" in read_static("css", "data.css")

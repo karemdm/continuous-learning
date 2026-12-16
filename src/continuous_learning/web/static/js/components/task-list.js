@@ -107,7 +107,7 @@ async function loadJobs(s, id) {
  * @returns {HTMLElement[]} the badges.
  */
 function badgesOf(task) {
-  const badges = [];
+  const badges = [notesChip(task.notes ?? 0)].filter(Boolean);
   if (task.incomplete) {
     badges.push(el("span", { class: "chip chip-warn", title: t("ui.tasks.incomplete_help") }, icon("warning"), t("ui.tasks.incomplete")));
   }
@@ -115,6 +115,19 @@ function badgesOf(task) {
     badges.push(el("span", { class: "chip chip-warn" }, t("ui.tasks.receiving")));
   }
   return badges;
+}
+
+/**
+ * Build the chip of the open notes annotators left on the images of a task or a job.
+ * @param {number} count - the open notes.
+ * @returns {HTMLElement|null} the chip ("2" with the note icon, named "2 open notes"), or null without open notes.
+ */
+export function notesChip(count) {
+  if (count <= 0) {
+    return null;
+  }
+  const name = t("ui.notes.open_count", { count });
+  return el("span", { class: "chip notes-chip", role: "img", title: name, "aria-label": name }, icon("note"), formatNumber(count));
 }
 
 /**
@@ -133,7 +146,7 @@ function progressCell(done, total, text, name) {
  * Build the row of a job.
  * @param {Object} s - the state of the panel.
  * @param {Object} task - the task.
- * @param {{n: number, first: number, last: number, images: number, labeled: number, references?: number}} job - the job.
+ * @param {{n: number, first: number, last: number, images: number, labeled: number, references?: number, notes?: number}} job - the job.
  * @returns {HTMLElement} the `<tr>`.
  */
 function jobRow(s, task, job) {
@@ -146,7 +159,7 @@ function jobRow(s, task, job) {
   return el(
     "tr",
     { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
-    el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) })),
+    el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) }), job.notes ? " " : null, notesChip(job.notes ?? 0)),
     el("td", { class: "num", text: formatNumber(job.images) }),
     el("td", {}),
     progressCell(job.labeled, work, text, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),

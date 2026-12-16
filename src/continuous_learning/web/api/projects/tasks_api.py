@@ -11,7 +11,7 @@ task and of its jobs is the number of images with a label in one annotation type
 different thing.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
@@ -27,7 +27,14 @@ from continuous_learning.projects.task_models import (
     jobs_of,
     parse_job_size,
 )
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.deps import (
+    ImagesDep,
+    LabelsDep,
+    NotesDep,
+    ProjectsDep,
+    SchedulerDep,
+    TasksDep,
+)
 from continuous_learning.web.api.images.images_import_api import queue_upload
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut
@@ -54,6 +61,7 @@ class TaskOut(BaseModel):
     jobs: int
     labeled: int
     references: int = 0
+    notes: int = 0
 
 
 class TaskListOut(BaseModel):
@@ -63,7 +71,10 @@ class TaskListOut(BaseModel):
 
 
 class JobCountOut(BaseModel):
-    """A job of a task: ``first`` and ``last`` are positions in the task, from 1."""
+    """A job of a task.
+
+    ``first`` and ``last`` are positions in the task, from 1; ``notes`` counts open notes.
+    """
 
     n: int
     first: int
@@ -71,6 +82,7 @@ class JobCountOut(BaseModel):
     images: int
     labeled: int
     references: int = 0
+    notes: int = 0
 
 
 class JobListOut(BaseModel):
@@ -133,13 +145,19 @@ def impact_out(project_id: str, image_ids: Collection[str], labels: Labels, proj
     )
 
 
-def task_out(task: Task, labeled: set[str], references: set[str] | None = None) -> TaskOut:
+def task_out(
+    task: Task,
+    labeled: set[str],
+    references: set[str] | None = None,
+    notes: Mapping[str, int] | None = None,
+) -> TaskOut:
     """Turn a task of the domain into its JSON shape.
 
     Args:
         task: the task.
         labeled: the ids of the images that have a label in the annotation type.
         references: the ids of the images that keep a hidden reference label (none when not given).
+        notes: how many open notes each image has in the annotation type (none when not given).
 
     Returns:
         The response model.
@@ -155,12 +173,17 @@ def task_out(task: Task, labeled: set[str], references: set[str] | None = None) 
         jobs=len(jobs_of(task)),
         labeled=sum(1 for item in task.images if item in labeled),
         references=sum(1 for item in task.images if item in (references or ())),
+        notes=sum((notes or {}).get(item, 0) for item in task.images),
     )
 
 
 @router.get("/projects/{project_id}/tasks")
 def list_tasks(
-    project_id: str, tasks: TasksDep, labels: LabelsDep, annotation_type: TypeQuery = CLASSIFICATION
+    project_id: str,
+    tasks: TasksDep,
+    labels: LabelsDep,
+    notes: NotesDep,
+    annotation_type: TypeQuery = CLASSIFICATION,
 ) -> TaskListOut:
     """List the tasks of a project; the first read of a project made before tasks existed makes ``Task 1``.
 
@@ -170,15 +193,18 @@ def list_tasks(
         project_id: the project id.
         tasks: the task store.
         labels: the label store.
-        annotation_type: the query parameter ``type``: whose labels give ``labeled`` (``classification``).
+        notes: the note store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled`` and whose open notes
+            give ``notes`` (``classification``).
 
     Returns:
-        The tasks in creation order, each with its image, job and labelled counts.
+        The tasks in creation order, each with its image, job, labelled and open note counts.
     """
     tasks.close_stale(project_id, STALE_UPLOAD_SECONDS)
     labeled = labels.labeled_ids(project_id, annotation_type)
     references = labels.reference_ids(project_id, annotation_type)
-    return TaskListOut(tasks=[task_out(task, labeled, references) for task in tasks.load(project_id)])
+    found = notes.open_images(project_id, annotation_type)
+    return TaskListOut(tasks=[task_out(task, labeled, references, found) for task in tasks.load(project_id)])
 
 
 @router.post("/projects/{project_id}/tasks", status_code=status.HTTP_202_ACCEPTED)
@@ -392,6 +418,7 @@ def list_task_jobs(
     tasks: TasksDep,
     labels: LabelsDep,
     projects: ProjectsDep,
+    notes: NotesDep,
     annotation_type: TypeQuery = CLASSIFICATION,
 ) -> JobListOut:
     """List the jobs of a task with their progress in an annotation type (from the label index).
@@ -402,10 +429,12 @@ def list_task_jobs(
         tasks: the task store.
         labels: the label store.
         projects: the project store.
-        annotation_type: the query parameter ``type``: whose labels give ``labeled``.
+        notes: the note store.
+        annotation_type: the query parameter ``type``: whose labels give ``labeled`` and whose open notes
+            give ``notes``.
 
     Returns:
-        The jobs in order: their positions in the task, images and labelled images.
+        The jobs in order: their positions in the task, images, labelled images and open notes.
     """
     projects.get(project_id)
     task = tasks.get(project_id, task_id)
@@ -414,6 +443,8 @@ def list_task_jobs(
         labels.labeled_ids(project_id, annotation_type),
         labels.reference_ids(project_id, annotation_type),
     )
+    found = notes.open_images(project_id, annotation_type)
+    per_job = [sum(found.get(image, 0) for image in job.images) for job in jobs_of(task)]
     return JobListOut(
         task=task.id,
         job_size=task.job_size,
@@ -426,7 +457,8 @@ def list_task_jobs(
                 images=item.images,
                 labeled=item.labeled,
                 references=item.references,
+                notes=open_notes,
             )
-            for item in counts
+            for item, open_notes in zip(counts, per_job, strict=True)
         ],
     )
