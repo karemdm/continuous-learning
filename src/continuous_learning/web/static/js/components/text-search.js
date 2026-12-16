@@ -28,12 +28,15 @@ const POLL_TRIES = 2000;  // twenty minutes: the embeddings of a big project tak
  * @param {AbortSignal} options.signal - aborted when the person leaves the page.
  * @param {Function} options.onResults - called with the ranked ids (best first) and the text searched.
  * @param {Function} options.onClear - called when the person clears the search (Esc, or Enter on an empty box).
+ * @param {Function} [options.onOptions] - called with the backbones and the one chosen once they are read; given,
+ *   the screen offers the backbones in its own menu and the select of the search stays hidden.
  * @returns {Object} the search: `element` (the box), `status` (the line, placed by the screen), `reset()` (empty it
- *   without calling `onClear`: the screen cleared its filter), `say(key, values)` (write a line of the screen),
+ *   without calling `onClear`: the screen cleared its filter), `clear()` (empty it and call `onClear` when results
+ *   were shown), `pick(component)` (search with another backbone), `say(key, values)` (write a line of the screen),
  *   `text()` (the text of the results shown, "" when none) and `refresh()` (texts again after a language change).
  */
-export function createTextSearch({ projectId, idPrefix, signal, onResults, onClear }) {
-  const ts = { projectId, signal, onResults, onClear, options: [], chosen: null, line: null, shown: "", generation: 0 };
+export function createTextSearch({ projectId, idPrefix, signal, onResults, onClear, onOptions = null }) {
+  const ts = { projectId, signal, onResults, onClear, onOptions, options: [], chosen: null, line: null, shown: "", generation: 0 };
   ts.select = el("select", { id: `${idPrefix}-backbone`, class: "input text-search-backbone", hidden: true });
   ts.input = el("input", { id: `${idPrefix}-input`, type: "search", class: "input text-search-input", autocomplete: "off", spellcheck: "false", maxlength: String(QUERY_MAX), enterkeyhint: "search" });
   ts.button = el("button", { type: "button", class: "btn btn-secondary btn-sm text-search-go" });
@@ -51,6 +54,8 @@ export function createTextSearch({ projectId, idPrefix, signal, onResults, onCle
     element: ts.element,
     status: ts.status,
     reset: () => reset(ts),
+    clear: () => clearSearch(ts),
+    pick: (component) => pick(ts, component),
     say: (key, values = {}) => say(ts, { key, values }),
     text: () => ts.shown,
     refresh: () => writeTexts(ts),
@@ -114,10 +119,11 @@ async function loadOptions(ts) {
 function paintOptions(ts) {
   const lang = currentLanguage();
   ts.select.replaceChildren(...ts.options.map((option) => el("option", { value: option.component, text: backboneName(option, lang) })));
-  ts.select.hidden = ts.options.length < 2;
+  ts.select.hidden = ts.onOptions !== null || ts.options.length < 2;
   if (ts.chosen !== null) {
     ts.select.value = ts.chosen;
   }
+  ts.onOptions?.(ts.options, ts.chosen);
 }
 
 /**
@@ -134,6 +140,16 @@ function choose(ts) {
   }
   const hint = preparationHint(ts.options.find((option) => option.component === ts.chosen) ?? null);
   say(ts, hint);
+}
+
+/**
+ * Search with another backbone, chosen in the menu of the screen.
+ * @param {Object} ts - the state of the search.
+ * @param {string} component - the backbone.
+ */
+function pick(ts, component) {
+  ts.select.value = component;
+  choose(ts);
 }
 
 /**

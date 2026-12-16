@@ -96,6 +96,7 @@ export function paintLanguage(s) {
   s.imageSearch.refresh();
   s.idsChip.refresh();
   s.textSearch.refresh();
+  s.search.refresh();
   s.filters.refresh();
   paintFlagsLanguage(s);
   s.reviewFilter.refresh();

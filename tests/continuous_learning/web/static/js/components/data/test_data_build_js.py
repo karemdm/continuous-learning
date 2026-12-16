@@ -4,11 +4,15 @@ from continuous_learning.core.errors import texts
 
 
 def test_the_search_by_text_is_a_filter_of_images_and_a_selection_of_curation(client):
-    # one box in the Images toolbar and one in the head of Curation; no grid or bar of its own
+    # one field in the Images toolbar (with the file name search) and one box in the head of Curation
     page = client.get("/").text
-    assert '<div id="data-text-search"></div>' in page and '<div id="data-text-status"></div>' in page
+    assert '<div id="data-search"></div>' in page and '<div id="data-text-status"></div>' in page
+    assert '<div id="data-text-search"></div>' not in page
     build = read_static("js", "components", "data", "data-build.js")
-    assert "onResults: (ids, query) => setIds(s, ids, query), onClear: () => setIds(s, [])" in build
+    assert (
+        "onResults: (ids, query) => setIds(s, ids, query)," in build
+        and "onClear: () => setIds(s, [])," in build
+    )
     chip = read_static("js", "components", "ids-chip.js")
     assert 'export const TEXT_KEY = "text";' in chip and 't("ui.text_search.chip", { count, query })' in chip
     curation = read_static("js", "components", "curation", "curation.js")
