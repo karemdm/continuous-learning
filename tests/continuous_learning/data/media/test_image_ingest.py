@@ -13,7 +13,7 @@ from PIL import Image
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, ProjectBusy, ProjectNotFound
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media import image_ingest, thumbnails
+from continuous_learning.data.media import image_ingest, image_parallel, thumbnails
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.projects import Projects
@@ -182,6 +182,7 @@ def test_empty_import_reports_zero_total(store, pid):
 def test_a_failure_in_the_middle_keeps_what_was_done_and_clears_busy(
     store, projects, pid, src, make_image, monkeypatch
 ):
+    monkeypatch.setattr(image_parallel, "MAX_WORKERS", 1)  # one thread: the third call is the third file
     for n in range(4):
         make_image(src / f"{n}.png", seed=n)
     real = image_ingest.read_image
@@ -511,3 +512,15 @@ def test_spooled_uploads_pair_masks_by_their_relative_paths(store, pid, make_ima
     )
     assert [item.folder for item in spooled.candidates] == ["set/images", "set/masks", ""]
     assert names(spooled.candidates) == ["a.jpg", "a.png", "b.jpg"]
+
+
+def test_the_threads_keep_the_order_of_the_files_and_store_repeated_bytes_once(store, pid, src, make_image):
+    for n in range(12):
+        make_image(src / f"{n:02d}.png", seed=n)
+    for n in range(3):
+        shutil.copy(src / "00.png", src / f"copy{n}.png")
+    report = import_files(store, pid, src)
+    assert names(report.added) == [f"{n:02d}.png" for n in range(12)]
+    assert sorted(item.name for item in report.duplicates) == ["copy0.png", "copy1.png", "copy2.png"]
+    assert {item.id for item in report.duplicates} == {report.added[0].id}
+    assert list(store.store.rglob("*.tmp")) == []
