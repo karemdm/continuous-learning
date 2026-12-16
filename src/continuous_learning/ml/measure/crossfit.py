@@ -85,7 +85,9 @@ def both_sides(part: np.ndarray, flags: np.ndarray, folds: int) -> bool:
     return True
 
 
-def split(groups: Sequence[str], flags: Sequence[bool], folds: int = FOLDS, seed: int = SEED) -> np.ndarray:
+def split(
+    groups: Sequence[str], flags: Sequence[bool] | np.ndarray, folds: int = FOLDS, seed: int = SEED
+) -> np.ndarray:
     """Split the images kept to measure into the parts of the cross-fitting.
 
     Args:

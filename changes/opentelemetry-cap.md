@@ -1,1 +1,1 @@
-- Keep opentelemetry-api below 1.46, the version that breaks FastAPI's telemetry, and stop Dependabot from raising that cap.
+- Keep opentelemetry-api below 1.46, the version that breaks FastAPI's telemetry.
