@@ -218,6 +218,7 @@ function repaint(m) {
   }
   m.canvas.style.touchAction = m.tool === "click" ? "pan-y" : "none";
   m.frame.hidden = !ready;
+  m.toolbar.hidden = !ready;  // the tools work on points: none before the map is read
   m.message.hidden = ready;
   paintMessage(m);
   syncToolbar(m);

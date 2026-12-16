@@ -34,5 +34,5 @@ def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideway
     assert ".cur-bar-host { position: static; }" not in css
     assert ".cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }" in css
     curation = read_static("js", "components", "curation", "curation.js")
-    assert 'el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element)' in curation
+    assert 's.side = el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element);' in curation
     assert len(curation.splitlines()) <= 500

@@ -29,7 +29,6 @@
   "web/static/js/components/components-card.js",
   "web/static/js/components/conflict-dialog.js",
   "web/static/js/components/curation/curation-api.js",
-  "web/static/js/components/curation/curation-embed.js",
   "web/static/js/components/curation/curation-groups.js",
   "web/static/js/components/curation/curation-jobs.js",
   "web/static/js/components/curation/curation-link.js",
