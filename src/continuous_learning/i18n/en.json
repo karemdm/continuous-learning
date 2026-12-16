@@ -4375,5 +4375,17 @@
   "ui.export.format.labelme_help_shapes": "images/<file> and annotations/<file>.json, one per image, with each polygon in pixels. A mask is written as the polygons of its parts and a hole as a seam. The picture is not copied into the .json.",
   "ui.export.format.voc_line": "Writes images/, annotations/ (one .xml per image) and manifest.json.",
   "ui.export.format.labelme_line": "Writes images/, annotations/ (one .json per image) and manifest.json.",
-  "ui.export.format.labelme_line_shapes": "Writes images/, annotations/ (one .json per image) and manifest.json."
+  "ui.export.format.labelme_line_shapes": "Writes images/, annotations/ (one .json per image) and manifest.json.",
+  "ui.export.menu.results": "Results (the model's answers)",
+  "ui.export.card.format.results": "Results",
+  "ui.export.layout.results": "Results: results.csv and results.json, with a COCO file for boxes and shapes",
+  "ui.export.card.without_answer.one": "{count} chosen image had no answer: it was labeled, or the model did not answer it yet.",
+  "ui.export.card.without_answer.other": "{count} chosen images had no answer: they were labeled, or the model did not answer them yet.",
+  "ui.export.results.title": "Export results",
+  "ui.export.results.intro": "Writes the answers of the model for the images of {name} that nobody labeled: one row per image, with its level and its score.",
+  "ui.export.results.intro_task": "Writes the answers of the model for the images of the task {name} that nobody labeled: one row per image, with its level and its score.",
+  "ui.export.results.written": "results.csv and results.json: the file, the answer (the class), the level in words (Likely, Uncertain, Don't know), the score from 0 to 1 and the version that answered. No image is copied.",
+  "ui.export.results.written_anomaly": "results.csv and results.json: the file, the answer (Normal or the defect), the level in words (Likely, Uncertain, Don't know), the score, the anomaly score (0.5 is the threshold) and the version that answered. No image is copied.",
+  "ui.export.results.written_objects": "results.csv (the objects of each image per level), results.json (each object with its class, box in pixels, level and score) and results_coco.json (COCO with a score field). No image is copied.",
+  "ui.export.results.kept": "The images kept to measure never give their answer, so the measure stays blind."
 }

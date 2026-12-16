@@ -16,8 +16,8 @@ import { showToast } from "../shell/toast.js";
 
 /** The kind of job this card follows. */
 const EXPORT_KIND = "export_dataset";
-const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", voc: "ui.export.card.format.voc", labelme: "ui.export.card.format.labelme", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes", training_set: "ui.export.card.format.training_set" };
-const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", voc: "ui.export.layout.voc", labelme: "ui.export.layout.labelme", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes", training_set: "ui.export.layout.training_set" };
+const FORMAT_TEXT = { folders: "ui.export.card.format.folders", csv: "ui.export.card.format.csv", coco: "ui.export.card.format.coco", yolo: "ui.export.card.format.yolo", cvat: "ui.export.card.format.cvat", voc: "ui.export.card.format.voc", labelme: "ui.export.card.format.labelme", masks: "ui.export.card.format.masks", mask_classes: "ui.export.card.format.mask_classes", training_set: "ui.export.card.format.training_set", results: "ui.export.card.format.results" };
+const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv", coco: "ui.export.layout.coco", yolo: "ui.export.layout.yolo", cvat: "ui.export.layout.cvat", voc: "ui.export.layout.voc", labelme: "ui.export.layout.labelme", masks: "ui.export.layout.masks", mask_classes: "ui.export.layout.mask_classes", training_set: "ui.export.layout.training_set", results: "ui.export.layout.results" };
 
 /**
  * Find the export of a project that should be on screen: one still running, else the newest that ended.
@@ -216,6 +216,9 @@ function endedNotes(more, result, layout) {
   }
   if ((counts.multipart ?? 0) > 0) {
     more.append(el("p", { class: "report-note", text: t("ui.export.card.multipart", { count: counts.multipart }) }));
+  }
+  if ((counts.without_answer ?? 0) > 0) {
+    more.append(el("p", { class: "report-note muted", text: t("ui.export.card.without_answer", { count: counts.without_answer }) }));
   }
   if ((counts.failed ?? 0) > 0) {
     const items = (result.failed ?? []).map((item) => el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: item.name }), el("span", { text: codeText(item.code, item.params ?? {}) })));
