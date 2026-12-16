@@ -117,6 +117,7 @@ def worker(request):
     return python, path, model, size
 
 
+@pytest.mark.slow
 def test_fit_reports_each_epoch_keeps_weights_and_scores_then_predict_and_export(worker, tmp_path):
     python, path, model, size = worker
     items = images(tmp_path)
@@ -154,6 +155,7 @@ def test_fit_reports_each_epoch_keeps_weights_and_scores_then_predict_and_export
 
 
 @pytest.mark.ml
+@pytest.mark.slow
 def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_same(tmp_path):
     python = ml_python()
     if not has(python, "torch, timm"):

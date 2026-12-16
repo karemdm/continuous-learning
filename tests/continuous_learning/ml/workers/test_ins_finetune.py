@@ -193,6 +193,7 @@ def test_the_real_network_with_random_weights_keeps_the_contract():
 
 
 @pytest.mark.ml
+@pytest.mark.slow
 def test_the_real_mask_rcnn_fits_and_predicts_with_random_weights(tmp_path):
     pytest.importorskip("torch")
     pytest.importorskip("torchvision")
@@ -207,6 +208,7 @@ def test_the_real_mask_rcnn_fits_and_predicts_with_random_weights(tmp_path):
 
 
 @pytest.mark.ml
+@pytest.mark.slow
 def test_the_coco_mask_rcnn_learns_two_blocks_on_a_few_epochs(tmp_path):
     pytest.importorskip("torch")
     pytest.importorskip("torchvision")

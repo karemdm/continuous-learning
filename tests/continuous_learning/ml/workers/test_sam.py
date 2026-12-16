@@ -254,16 +254,18 @@ def test_the_real_network_with_random_weights_keeps_the_contract(tmp_path, pictu
 
 @pytest.mark.ml
 @pytest.mark.slow
+@pytest.mark.network
 def test_the_real_smallest_weights_download_with_consent_and_segment(tmp_path, picture):
     python = ml_python()
     if not has_sam2(python):
         pytest.skip("the ML Python has no torch and sam2 (the sam extra)")
     component = Components().get("sam21")
     variant = component.variant("tiny")
-    home = tmp_path / "home"
+    # a kept folder (CL_TEST_WEIGHTS_HOME, cached by CI) downloads the weights once; otherwise a new one
+    home = Path(os.environ.get("CL_TEST_WEIGHTS_HOME") or tmp_path / "home")
     weights = ensure_weights(home, component, variant, True, lambda *_: None, lambda: False)
     assert weights is not None and weights.stat().st_size == variant.weights.bytes
-    cache = SamCache(home, "sam21", "tiny")
+    cache = SamCache(tmp_path / "home", "sam21", "tiny")
     inputs = {"images": [{"id": "pic", "path": str(picture), "out": str(cache.path_of("pic"))}]}
     result, _ = start(tmp_path, "encode", inputs, {}, python, weights=str(weights))
     assert result["encoded"] == 1 and cache.has("pic")

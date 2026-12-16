@@ -17,7 +17,7 @@ from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
 
 WORKER = Path(RUN_SCRIPT).parent / "winclip.py"
-pytestmark = pytest.mark.ml
+pytestmark = [pytest.mark.ml, pytest.mark.slow]
 
 
 def ml_python():
