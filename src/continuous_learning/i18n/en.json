@@ -4,6 +4,7 @@
   "error.unsupported_format_version": "This data was saved by a newer version of the app. Update the app to open it.",
   "error.write_failed": "Could not write a file in the data folder: another program is using it (antivirus or sync client). Try again in a moment.",
   "error.disk_full": "There is no disk space to write the file. Free some space and try again.",
+  "error.disk_space_low": "There is not enough free disk space to start this. Free some space and try again.",
   "error.invalid_port": "The port “{value}” is not valid. Use a whole number from 1024 to 65535 in {where}.",
   "error.invalid_language": "The language “{value}” is not supported. Use one of: {allowed}.",
   "error.invalid_log_level": "The log level “{value}” is not known. Use one of: {allowed}.",

@@ -43,6 +43,13 @@ class DiskFull(AppError):
         super().__init__("disk_full", {"path": str(path)})
 
 
+class DiskSpaceLow(AppError):
+    """The drive has too little free space to start work that writes; the path stays in the log."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__("disk_space_low", {"path": str(path)})
+
+
 class InvalidPort(AppError):
     """The configured port is not a valid port number.
 
