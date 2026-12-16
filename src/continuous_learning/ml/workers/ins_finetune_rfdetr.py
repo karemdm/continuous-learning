@@ -546,8 +546,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
         history: list[dict[str, Any]] = list(saved["history"])
         best: tuple[float, int, Any] | None = saved["best"]
         session.log(f"{len(samples)} training images, {len(check_items)} validation images, {epochs} epochs")
-        if epochs > asked:
-            session.log(f"{asked} epochs asked, {epochs} run: at least {self.min_steps} optimiser steps")
+        _common.tell_extended(session, asked, epochs, self.min_steps)
         for epoch in range(epochs + 1 if saved["over"] else saved["epoch"] + 1, epochs + 1):
             if session.cancelled():
                 break

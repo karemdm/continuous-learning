@@ -1,0 +1,1 @@
+- A fine-tune on a small project that runs more epochs than asked (to reach its minimum of training steps) now says so under the epochs of its run, and its version keeps the note.

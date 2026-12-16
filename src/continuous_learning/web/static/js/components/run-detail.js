@@ -79,6 +79,7 @@ const WARNING_TEXT = {
   bad_image: (_, count) => t("ui.models.warning.bad_image", { count }),
   warm_start_skipped: (params) => t(params.reason === "classes" ? "ui.models.warning.warm_start_classes" : "ui.models.warning.warm_start_unreadable"),
   bank_sampled: (params) => t("ui.models.warning.bank_sampled", { kept: formatNumber(params.kept ?? 0), patches: formatNumber(params.patches ?? 0) }),
+  epochs_extended: (params) => t("ui.models.warning.epochs_extended", { asked: Number(params.asked ?? 0), epochs: Number(params.epochs ?? 0), steps: formatNumber(params.steps ?? 0) }),
 };
 
 /**
@@ -118,6 +119,21 @@ export function restartedNote(run) {
  */
 export function warningNotes(warned) {
   return warningTexts(warned).map((text) => el("p", { class: "muted run-warning", text }));
+}
+
+/**
+ * Say under the epochs why they are more than asked (a small project trains to a minimum of steps), or that a
+ * running training may stop earlier.
+ * @param {Object} run - a run (`state`, `params.epochs`).
+ * @param {number} total - the epochs the training runs at most.
+ * @returns {string} the note, or "" for a finished run that ran what was asked.
+ */
+export function epochNote(run, total) {
+  const asked = Number(run.params?.epochs ?? 0);
+  if (asked > 0 && total > asked) {
+    return t("ui.models.run.extended", { asked });
+  }
+  return run.state === "running" ? t("ui.models.run.at_most") : "";
 }
 
 /**
@@ -277,7 +293,7 @@ export function drawRunDetail(run, options) {
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null), cancel);
   const split = run.split ?? {};
-  const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), run.state === "running" ? t("ui.models.run.at_most") : ""), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key], 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
+  const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), epochNote(run, total)), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key], 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;

@@ -1,5 +1,6 @@
 import numpy as np
 
+from continuous_learning.ml.versions.card_warnings import KEPT
 from continuous_learning.ml.workers import _common
 from continuous_learning.ml.workers._common import (
     PART,
@@ -64,3 +65,25 @@ def test_normalise_keeps_a_zero_row_and_takes_the_epsilon_of_the_caller():
     assert np.allclose(_common.normalise(rows)[0], [0.6, 0.8]) and _common.normalise(rows).dtype == np.float32
     assert not _common.normalise(rows)[1].any()
     assert np.linalg.norm(_common.normalise(rows, 1e-6)[2]) < 0.6
+
+
+class Said:
+    def __init__(self):
+        self.logs, self.warnings = [], []
+
+    def log(self, message):
+        self.logs.append(message)
+
+    def warning(self, code, message, params):
+        self.warnings.append((code, params))
+
+
+def test_a_training_lengthened_past_the_epochs_asked_says_it_in_the_log_and_on_the_card():
+    said = Said()
+    _common.tell_extended(said, 2, 60, 300)
+    assert said.logs == ["2 epochs asked, 60 run: at least 300 optimiser steps"]
+    assert said.warnings == [(_common.EPOCHS_EXTENDED, {"asked": 2, "epochs": 60, "steps": 300})]
+    assert set(KEPT[_common.EPOCHS_EXTENDED]) == {"asked", "epochs", "steps"}  # the card keeps them
+    quiet = Said()
+    _common.tell_extended(quiet, 20, 20, 300)
+    assert quiet.logs == [] and quiet.warnings == []
