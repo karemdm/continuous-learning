@@ -1,0 +1,1 @@
+- Models > Train of a detection or segmentation project lists every family at once, with its approach and licence, instead of the backbone groups of the classifiers (DINO, CLIP-like, Efficient CNNs), so D-FINE and DEIMv2 are no longer hidden and no tab changes the chosen network.

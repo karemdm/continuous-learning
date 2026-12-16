@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { FINETUNE, changedParams, defaultsFor, groupNetworks, groupOf, licenceChips, licenceParts, localized, offered, orderNetworks, readChoice, recommendedNetwork, shouldGroup, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { showToast } from "../shell/toast.js";
 import { createInstallBox, createRemoveMenu } from "./install-extra.js";
 import { createParamForm } from "./param-form.js";
@@ -254,7 +255,10 @@ function recommendedOf(s, members) {
  */
 function createState(options) {
   const list = sortFamilies(offered(options.families, options.type), options.state);
-  const s = { ...options, list, kind: options.kind, way: "all", placing: false, form: null, numbers: stepNumbers(), grouped: shouldGroup(list) };
+  // The families of boxes and shapes differ by approach, licence and device, not by the backbone groups of the
+  // classifiers: they are one list, all shown.
+  const objects = BOX_TYPES.has(options.type) || SHAPE_TYPES.has(options.type);
+  const s = { ...options, list, kind: options.kind, way: "all", placing: false, form: null, numbers: stepNumbers(), grouped: !objects && shouldGroup(list) };
   s.asked = readChoice(options.query, list);
   const wanted = list.find((item) => item.id === s.asked.network && reasonOf(s, item) === null) ?? null;
   s.family = wanted ?? recommendedOf(s, list);
