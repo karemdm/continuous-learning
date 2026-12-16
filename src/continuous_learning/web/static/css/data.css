@@ -530,6 +530,8 @@
 .job-cell { padding-inline-start: var(--space-8) !important; font-weight: var(--weight-regular); }
 .job-name { font-weight: var(--weight-medium); }
 .job-range { font-size: var(--text-sm); }
+.notes-chip { gap: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.notes-chip .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 .job-note { padding-inline-start: var(--space-8) !important; }
 .job-done { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ok); font-weight: var(--weight-medium); }
 .job-done .icon { inline-size: 1em; block-size: 1em; }

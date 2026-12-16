@@ -1,0 +1,1 @@
+- The task and job rows of the Tasks tab show how many open notes annotators left on their images.
