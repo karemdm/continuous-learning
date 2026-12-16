@@ -1,0 +1,1 @@
+- Every page and answer of the server now carries a Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`: no other site can frame the app, and a page loads scripts and styles only from the server.

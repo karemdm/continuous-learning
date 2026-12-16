@@ -105,6 +105,7 @@ from continuous_learning.web.api.projects import (
 )
 from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api, trash_api
 from continuous_learning.web.guard import LocalOnly
+from continuous_learning.web.headers import SecurityHeaders
 
 LOGGER = logging.getLogger(__name__)
 
@@ -286,6 +287,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.state.settings = settings
     app.state.warm_probe = warm_probe
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
+    app.add_middleware(SecurityHeaders)  # added last, so it runs first and also marks the guard's refusals
     errors.install(app)
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
