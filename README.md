@@ -76,6 +76,7 @@ pip install ".[dfine]"   # adds transformers and scipy, for fine-tuning with D-F
 pip install ".[deimv2]"  # adds torchvision and scipy, for fine-tuning with DEIMv2 (experimental)
 pip install ".[onnx]"    # adds ONNX Runtime, for exporting fine-tuned models to ONNX
 pip install ".[dev]"     # tests and tools, for contributors
+pip install ".[dev]" -c constraints.txt # the same, with the versions the CI tests
 ```
 
 The core install is light (no torch); machine learning comes with the `ml` extra. The models run in worker

@@ -1,0 +1,1 @@
+- CI: the checks install the tested versions of constraints.txt (also attached to each release), and a weekly job runs the tests with the newest release of every dependency, so a breaking release is seen before an install fails.

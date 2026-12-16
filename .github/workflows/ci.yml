@@ -6,6 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:  # release.yml runs the same checks on the tagged commit before it builds
+  schedule:
+    - cron: "17 5 * * 1"  # weekly: only the `latest` job runs, with the newest release of every package
 
 permissions:
   contents: read
@@ -20,6 +22,7 @@ concurrency:
 jobs:
   lint:
     name: lint (ruff, mypy)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -29,11 +32,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev]" -c constraints.txt
       - name: Ruff
         run: |
           python -m ruff check .
@@ -50,6 +55,7 @@ jobs:
         # Windows, and macOS runs on main (each push, or on demand), where a failure is fixed in a follow-up.
         os: ${{ fromJSON(github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         python: ["3.12"]  # the only supported version: requires-python in pyproject.toml allows only these
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -59,11 +65,13 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev]" -c constraints.txt
       - name: Tests (coverage must stay at or above 80%, see [tool.coverage] in pyproject.toml)
         run: python -m pytest -q -n auto -m "not integration and not gpu" --cov --cov-report=term-missing --cov-report=xml
       - name: Coverage report
@@ -77,6 +85,7 @@ jobs:
     # Optional: the real backbone worker (DINOv2 through timm, random weights) on CPU torch, for the tests marked
     # `ml`. No model is ever downloaded. It installs PyTorch, so it is slow: it is not a required check for merge.
     name: ml workers (Linux, CPU torch, optional)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -86,14 +95,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
       - name: Install (CPU-only PyTorch first, then the ml extra)
         run: |
           python -m pip install --upgrade pip
           # torch and torchvision from the same CPU index: a torchvision from PyPI does not match torch+cpu and
           # makes `import timm` fail, which skipped every ml test
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -e ".[dev,ml]"
+          python -m pip install -e ".[dev,ml]" -c constraints.txt
       - name: Check that torch and timm import (the ml tests skip without them)
         run: python -c "import torch, timm, torchvision; print(torch.__version__, torchvision.__version__, timm.__version__)"
       - name: Tests marked ml
@@ -102,6 +113,7 @@ jobs:
   package:
     # the jobs above use an editable install: only the built wheel shows a file the build leaves out
     name: package (wheel in a clean environment)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -111,7 +123,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
       - name: Build the wheel
         run: |
           python -m pip install --upgrade pip
@@ -123,3 +137,24 @@ jobs:
           cd "$RUNNER_TEMP"
           clean/bin/continuous-learning --version
           clean/bin/cl --version
+
+  latest:
+    # Weekly (or on demand): the newest release of every dependency, without constraints.txt, so a release that
+    # breaks the app fails here before a person installs it. Update constraints.txt when it passes with new versions.
+    name: tests with the newest dependencies (Linux)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install the newest versions (no cache, no constraints)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-cache-dir --upgrade --upgrade-strategy eager -e ".[dev]"
+          python -m pip freeze --exclude-editable
+      - name: Tests
+        run: python -m pytest -q -n auto -m "not integration and not gpu"
