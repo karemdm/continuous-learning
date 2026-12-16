@@ -245,6 +245,9 @@
 .filters-toggle[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
 .filters-count { min-inline-size: 1.25rem; padding: 0 var(--space-1_5); border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: var(--text-sm); font-variant-numeric: tabular-nums; line-height: 1.25rem; text-align: center; }
 .filters-count[hidden] { display: none; }
+/* the filters in use beside the Filters button, one chip each with its "x" (the look of the chips of the class filter) */
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); min-inline-size: 0; margin: 0; padding: 0; list-style: none; }
+.active-filters[hidden] { display: none; }
 .library-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .library-bar[data-open] .library-controls { display: flex; }
 #data-class-filters { flex: 1 1 24rem; }
@@ -283,6 +286,8 @@
   .data-row-search { order: 1; }
   .data-row-top { order: 2; }
   .library-controls { order: 3; flex-direction: column; align-items: flex-start; }
+  .active-filters { flex: 1 1 12rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }  /* beside Filters, one row that scrolls inside itself */
+  .active-filters > .class-chip-item { flex: none; }
   .library-bar:not([data-open]) .data-row-top { display: none; }
   .library-controls .filter-bar { flex-wrap: wrap; }
   .library-controls .chip-group-label { flex-basis: 100%; padding-inline: 0; }

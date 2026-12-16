@@ -14,10 +14,11 @@ import { canPromote } from "../reference-promote.js";
 import { canReserve } from "../reserve-dialog.js";
 import { emptyList } from "../review-empty.js";
 import { wordsFor } from "../shape-words.js";
+import { paintActiveFilters } from "./data-chips.js";
 import { clearMarks } from "./data-flags.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
-import { FILTER_SEGMENTS, routeWithTab } from "./data-state.js";
+import { FILTER_SEGMENTS, PHONE, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintViews } from "./data-views.js";
 
@@ -46,9 +47,6 @@ function placeTab(s) {
     window.history.replaceState(null, "", wanted);
   }
 }
-
-/** On a phone the segments sit in the panel of the filters as well (see data.css). */
-const PHONE = "(max-width: 767px)";
 
 /**
  * Count the filters of the panel behind the Filters button that narrow the list (the task or job, the classes, the
@@ -79,6 +77,7 @@ export function paint(s) {
   const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || tagged;
   s.referenceBar?.setActive(s.filter.kind === "reference");
   paintFiltersCount(s);
+  paintActiveFilters(s);
   if (!narrowed && !loading) {
     s.projectImages = total;
   }

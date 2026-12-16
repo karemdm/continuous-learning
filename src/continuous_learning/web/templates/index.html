@@ -249,6 +249,8 @@
         <button type="button" class="btn btn-secondary btn-sm filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="library-controls">
           {{ icon("settings") }}<span data-i18n="ui.data.filters">{{ t["ui.data.filters"] }}</span><span class="filters-count" id="filters-count" hidden></span>
         </button>
+        {#- the filters in use, one chip each with its "x" -#}
+        <ul class="active-filters" id="filters-chips" hidden></ul>
         <div id="data-ids"></div>
         <button type="button" class="btn btn-secondary btn-sm" id="select-all"></button>
         <p class="library-count" id="library-count" role="status"></p>

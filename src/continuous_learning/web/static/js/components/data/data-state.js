@@ -69,6 +69,8 @@ export const COUNTS_RECHECK_MS = 1500;
 export const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person
 /** The kinds of filter that are a segment of the review filter (or a state of the labeled images). */
 export const FILTER_SEGMENTS = new Set(["to_label", "review", "labeled", "status"]);
+/** On a phone the segments sit in the panel of the filters as well (see data.css). */
+export const PHONE = "(max-width: 767px)";
 
 /**
  * Read a flag a link put in the address (Evaluate asks for the import dialog, a "Keep some" link for the reserve

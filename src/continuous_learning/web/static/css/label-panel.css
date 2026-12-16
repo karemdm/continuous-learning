@@ -301,6 +301,9 @@ button.chip-reference[aria-pressed="true"]::before { content: "\2713"; inline-si
   .reference-bar { flex-wrap: nowrap; gap: var(--space-3); padding-block: var(--space-1_5); }
   .reference-note { flex: 1 1 0; min-inline-size: 0; font-size: var(--text-sm, 0.8125rem); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .reference-toggle { flex: 0 0 8.5rem; min-block-size: var(--hit-min, 44px); font-size: var(--text-sm, 0.8125rem); line-height: 1.25; }
+  /* the sentence, "Keep some to measure..." and the switch: the sentence takes its own line above the two */
+  .reference-bar:has(> #reserve-open:not([hidden])):has(> .reference-toggle:not([hidden])) { flex-wrap: wrap; }
+  .reference-bar:has(> #reserve-open:not([hidden])):has(> .reference-toggle:not([hidden])) > .reference-note { flex: 1 1 100%; }
 }
 
 /* ---------- the class chip on a thumbnail of the Data grid ---------- */
