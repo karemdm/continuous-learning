@@ -13,6 +13,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, chooseType, loadCatalogue, loadTypes, typePath } from "../shell/types.js";
+import { typeCard } from "./type-card.js";
 
 /**
  * Build the choice of the type that changes: a list when the project has more than one type, else its name.
@@ -44,19 +45,8 @@ function toChoice(targets) {
     cards.append(el("p", { class: "muted", text: t("ui.project.change_type.none") }));
   }
   for (const item of targets) {
-    cards.append(
-      el(
-        "label",
-        { class: "type-card" },
-        el("input", { type: "radio", name: "ct-type", value: item.id, "aria-labelledby": `ct-type-${item.id}-title` }),
-        el(
-          "span",
-          { class: "type-text" },
-          el("strong", { id: `ct-type-${item.id}-title`, text: t(`ui.type.${item.id}.title`) }),
-          el("span", { class: "muted", text: t(`ui.type.${item.id}.hint`) }),
-        ),
-      ),
-    );
+    const radio = el("input", { type: "radio", name: "ct-type", value: item.id, "aria-labelledby": `ct-type-${item.id}-title` });
+    cards.append(typeCard({ id: item.id, input: radio, titleId: `ct-type-${item.id}-title` }));
   }
   return cards;
 }
