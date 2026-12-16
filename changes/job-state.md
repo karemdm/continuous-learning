@@ -1,0 +1,1 @@
+- Tasks: each job has a state (New, In progress, Completed) set from a menu in its row; the states move up with the jobs when a job is deleted.

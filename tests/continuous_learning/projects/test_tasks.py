@@ -1,6 +1,7 @@
 """Tests of projects.tasks."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -388,3 +389,12 @@ def test_a_job_delete_is_refused_while_a_job_uses_the_project(projects, images, 
     with pytest.raises(ProjectBusy) as error:
         tasks.delete_job(pid, task.id, 1, 2)
     assert error.value.params["reason"] == "ml_train j3" and len(images.load(pid)) == 2
+
+
+def test_deleting_a_job_moves_the_later_states_up(projects, images, tasks, pid):
+    import_into(projects, tasks, pid, 1, 6, job_size=2)
+    tasks.change(pid, 1, lambda task: replace(task, job_states=((1, "done"), (3, "in_progress"))))
+    tasks.delete_job(pid, 1, 2, confirm=2)
+    assert tasks.get(pid, 1).job_states == ((1, "done"), (2, "in_progress"))
+    tasks.delete_job(pid, 1, 2, confirm=2)
+    assert tasks.get(pid, 1).job_states == ((1, "done"),)

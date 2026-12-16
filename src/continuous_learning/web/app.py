@@ -102,6 +102,7 @@ from continuous_learning.web.api.projects import (
     evaluate_options_api,
     goal_api,
     projects_api,
+    task_edits_api,
     tasks_api,
     templates_api,
     types_api,
@@ -311,6 +312,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(curation_regions_api.router)
     app.include_router(curation_search_api.router)
     app.include_router(tasks_api.router)
+    app.include_router(task_edits_api.router)
     app.include_router(labels_api.router)
     app.include_router(shape_labels_api.router)
     app.include_router(outlines_api.router)

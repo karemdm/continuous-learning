@@ -2,7 +2,8 @@
 
 ``GET/POST /api/projects/{id}/tasks``, ``GET/PATCH/DELETE /api/projects/{id}/tasks/{tid}``,
 ``GET /api/projects/{id}/tasks/{tid}/jobs``, ``DELETE /api/projects/{id}/tasks/{tid}/jobs/{n}`` and the
-``.../impact`` routes that count what a delete would take (a task, a job or the whole project).
+``.../impact`` routes that count what a delete would take (a task, a job or the whole project). The changes to
+existing tasks (the state of a job) are in ``task_edits_api.py``.
 
 A task is made by an import, so ``POST .../tasks`` is an upload that names the task (the same as
 ``POST .../images/upload``); the other imports name it with ``task_name`` and ``job_size``. The progress of a
@@ -22,6 +23,7 @@ from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     STALE_UPLOAD_SECONDS,
+    JobState,
     Task,
     job_counts,
     jobs_of,
@@ -73,7 +75,8 @@ class TaskListOut(BaseModel):
 class JobCountOut(BaseModel):
     """A job of a task.
 
-    ``first`` and ``last`` are positions in the task, from 1; ``notes`` counts open notes.
+    ``first`` and ``last`` are positions in the task, from 1; ``notes`` counts open notes; ``state`` is what
+    the person marked (``new``, ``in_progress`` or ``done``).
     """
 
     n: int
@@ -83,6 +86,7 @@ class JobCountOut(BaseModel):
     labeled: int
     references: int = 0
     notes: int = 0
+    state: JobState = "new"
 
 
 class JobListOut(BaseModel):
@@ -434,7 +438,7 @@ def list_task_jobs(
             give ``notes``.
 
     Returns:
-        The jobs in order: their positions in the task, images, labelled images and open notes.
+        The jobs in order: their positions in the task, images, labelled images, open notes and state.
     """
     projects.get(project_id)
     task = tasks.get(project_id, task_id)
@@ -458,6 +462,7 @@ def list_task_jobs(
                 labeled=item.labeled,
                 references=item.references,
                 notes=open_notes,
+                state=item.state,
             )
             for item, open_notes in zip(counts, per_job, strict=True)
         ],

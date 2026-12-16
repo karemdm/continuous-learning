@@ -177,6 +177,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.shapes.",  # ui.shapes.<key of ui.boxes or ui.draw>: words of a segmentation type (shape-words.js)
         "ui.boxbatch.",  # ui.<boxbatch or maskbatch>.<words of the batch dialog> (box-batch.js)
         "ui.maskbatch.",
+        "ui.jobs.state.",  # ui.jobs.state.<state of a job> (task-list.js)
     )
     unused = sorted(
         key

@@ -2,7 +2,7 @@
  * The Tasks tab of the Data page: one table with a row per task (name, images, jobs, a progress bar, the creation
  * date and an "upload cut off" badge) and, when a row is opened, one row per job under it (images, progress, Label
  * and Show images). A task can be renamed, exported and deleted; a job can be labeled, shown and deleted (it opens the Label screen
- * scoped to it) and both can narrow the image grid.
+ * scoped to it), and its state (new, in progress, completed) is set from a menu in its row; both can narrow the image grid.
  *
  * It follows the structure of tasks and jobs of CVAT: a project holds tasks, a task is read in jobs of a fixed
  * size. The jobs of a task are read when it is opened, so a project with thousands of jobs stays light, and only
@@ -142,6 +142,48 @@ function progressCell(done, total, text, name) {
   return el("td", { class: "cell-progress" }, progressBar(done, total, name), el("span", { class: "progress-text" }, text));
 }
 
+const JOB_STATES = ["new", "in_progress", "done"];
+
+/**
+ * Save the state a person picked for a job; on a failure the list is read again so the menu shows the saved state.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} task - the task.
+ * @param {Object} job - the job (its `state` is updated when the API accepts).
+ * @param {string} state - `new`, `in_progress` or `done`.
+ * @returns {Promise<void>} resolves when saved.
+ */
+async function setJobState(s, task, job, state) {
+  try {
+    const answer = await api(`/api/projects/${s.project.id}/tasks/${task.id}/jobs/${job.n}`, { method: "PATCH", body: { state }, quiet: true });
+    job.state = answer.state;
+  } catch (error) {
+    report(error);
+    await loadJobs(s, task.id);
+    paint(s);
+  }
+}
+
+/**
+ * Build the menu of the state of a job (new, in progress, completed), which the person sets.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} task - the task.
+ * @param {Object} job - the job.
+ * @returns {HTMLSelectElement} the menu.
+ */
+function stateSelect(s, task, job) {
+  const current = job.state ?? "new";
+  return el(
+    "select",
+    {
+      class: "input job-state",
+      "data-key": `state-${task.id}-${job.n}`,
+      "aria-label": t("ui.jobs.state.named", { task: task.name, job: job.n }),
+      onchange: (event) => setJobState(s, task, job, event.target.value),
+    },
+    ...JOB_STATES.map((state) => el("option", { value: state, selected: state === current, text: t(`ui.jobs.state.${state}`) })),
+  );
+}
+
 /**
  * Build the row of a job.
  * @param {Object} s - the state of the panel.
@@ -163,7 +205,7 @@ function jobRow(s, task, job) {
     el("td", { class: "num", text: formatNumber(job.images) }),
     el("td", {}),
     progressCell(job.labeled, work, text, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),
-    el("td", {}),
+    el("td", {}, stateSelect(s, task, job)),
     el(
       "td",
       { class: "col-actions" },

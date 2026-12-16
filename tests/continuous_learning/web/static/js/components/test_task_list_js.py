@@ -36,3 +36,13 @@ def test_tasks_and_jobs_show_their_open_notes_as_a_chip():
     assert "export function notesChip(count)" in tasks and 't("ui.notes.open_count", { count })' in tasks
     assert "notesChip(task.notes ?? 0)" in tasks and "notesChip(job.notes ?? 0)" in tasks
     assert ".notes-chip {" in read_static("css", "data.css")
+
+
+def test_a_job_row_has_a_menu_of_its_state_saved_with_patch():
+    panel = read_static("js", "components", "task-list.js")
+    assert 'const JOB_STATES = ["new", "in_progress", "done"];' in panel
+    assert '/tasks/${task.id}/jobs/${job.n}`, { method: "PATCH", body: { state }' in panel
+    assert 'el("td", {}, stateSelect(s, task, job))' in panel and 't("ui.jobs.state.named"' in panel
+    assert texts("pt")["ui.jobs.state.in_progress"] == "Em andamento"
+    assert texts("en")["ui.jobs.state.done"] == "Completed"
+    assert ".tasks-table .job-row > :nth-child(5) { display: block; }" in read_static("css", "data.css")
