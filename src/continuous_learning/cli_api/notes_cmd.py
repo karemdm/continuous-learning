@@ -1,0 +1,90 @@
+"""``continuous-learning notes list``: list the annotator notes of a type of a project."""
+
+import argparse
+from typing import Any
+from urllib.parse import urlencode
+
+from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.transport import Transport
+
+DEFAULT_TYPE = "classification"
+STATES = ("open", "resolved", "all")
+
+
+def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Add ``notes`` with its ``list`` command.
+
+    Args:
+        commands: the sub-parsers of the program.
+    """
+    notes = commands.add_parser("notes", help="list the notes annotators left on images")
+    actions = notes.add_subparsers(dest="action", metavar="action", required=True)
+    listing = actions.add_parser(
+        "list",
+        parents=project_options(),
+        help="list the notes of a type",
+        description="List the notes of a type in the order they were written (open ones by default).",
+    )
+    listing.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    listing.add_argument("--state", choices=STATES, default="open", help="which notes (default: open)")
+    listing.add_argument("--task", type=int, default=None, help="only the images of this task (its id)")
+    listing.add_argument("--job", type=int, default=None, help="with --task, only the images of this job")
+
+
+def list_notes(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API for the notes of a type.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``, ``type``, ``state``, ``task``, ``job``).
+
+    Returns:
+        The answer of ``GET /api/projects/{id}/types/{type}/notes``.
+    """
+    query: dict[str, str | int] = {"state": args.state}
+    if args.task is not None:
+        query["task"] = args.task
+        if args.job is not None:
+            query["job"] = args.job
+    return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/notes?{urlencode(query)}")
+
+
+def note_line(note: dict[str, Any]) -> str:
+    """Write a note in one line.
+
+    Args:
+        note: the note, as the API gives it.
+
+    Returns:
+        ``#<id>``, the image file name (with the shape, if any), ``open`` or ``resolved``, then the text.
+    """
+    where = str(note.get("name") or note.get("image"))
+    if note.get("shape"):
+        where += f" [{note['shape']}]"
+    state = "open" if note.get("resolved") is None else "resolved"
+    return f"#{note.get('id')}  {where}  {state}  {note.get('text')}"
+
+
+def notes_text(result: object) -> str:
+    """Write the notes of a type.
+
+    Args:
+        result: the answer of the notes route.
+
+    Returns:
+        One line per note; ``No notes.`` when there is none.
+    """
+    assert isinstance(result, dict)
+    return "\n".join(note_line(note) for note in result["notes"]) or "No notes."
+
+
+def run(args: argparse.Namespace) -> int:
+    """Run ``notes list``.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        The exit code.
+    """
+    return run_command(args, list_notes, notes_text)

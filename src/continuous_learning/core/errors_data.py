@@ -224,6 +224,27 @@ class FlagNoteTooLong(AppError):
         super().__init__("flag_note_too_long", {"length": length, "max": maximum})
 
 
+class NoteEmpty(AppError):
+    """An annotator note with nothing in it but spaces."""
+
+    def __init__(self) -> None:
+        super().__init__("note_empty")
+
+
+class NoteTooLong(AppError):
+    """An annotator note longer than the most allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("note_too_long", {"length": length, "max": maximum})
+
+
+class NoteNotFound(AppError):
+    """The project has no annotator note with the id."""
+
+    def __init__(self, note_id: int) -> None:
+        super().__init__("note_not_found", {"note": note_id})
+
+
 class ViewNameEmpty(AppError):
     """A view name with nothing in it but spaces."""
 

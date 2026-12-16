@@ -1,0 +1,72 @@
+import json
+
+import pytest
+
+from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.media.image_notes import NOTES_FILE, TEXT_MAX, ImageNotes, note_text
+from continuous_learning.projects.projects import Projects
+
+
+@pytest.fixture
+def world(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project = projects.create("P").id
+        yield projects, ImageNotes(projects), project
+
+
+def test_a_note_is_one_clean_line_with_a_limit():
+    assert note_text("  box\n  too  wide ") == "box too wide"
+    assert note_text("x" * TEXT_MAX) == "x" * TEXT_MAX
+    with pytest.raises(NoteEmpty):
+        note_text("  \n ")
+    with pytest.raises(NoteTooLong) as long:
+        note_text("x" * (TEXT_MAX + 1))
+    assert long.value.params == {"length": TEXT_MAX + 1, "max": TEXT_MAX}
+
+
+def test_notes_are_listed_by_type_image_and_state(world):
+    _, notes, project = world
+    first = notes.add(project, "a", "detection", "unsure", shape="b1")
+    second = notes.add(project, "b", "detection", "blurry")
+    notes.add(project, "a", "segmentation", "edge")
+    assert (first.id, second.id, first.shape, first.author, first.resolved) == (1, 2, "b1", "you", None)
+    assert [note.id for note in notes.notes(project, "detection")] == [1, 2]
+    assert [note.id for note in notes.notes(project, "detection", {"b"})] == [2]
+    notes.resolve(project, 1)
+    assert [note.id for note in notes.notes(project, "detection", state="open")] == [2]
+    assert [note.id for note in notes.notes(project, "detection", state="resolved")] == [1]
+    assert notes.open_images(project, "detection") == {"b": 1}
+    assert notes.open_images(project, "segmentation") == {"a": 1}
+
+
+def test_resolve_keeps_its_time_and_can_open_again(world):
+    _, notes, project = world
+    notes.add(project, "a", "detection", "unsure")
+    resolved = notes.resolve(project, 1)
+    assert resolved.resolved is not None
+    assert notes.resolve(project, 1).resolved == resolved.resolved
+    assert notes.resolve(project, 1, resolved=False).resolved is None
+    with pytest.raises(NoteNotFound):
+        notes.resolve(project, 9)
+    with pytest.raises(NoteNotFound):
+        notes.resolve(project, 1, annotation_type="segmentation")
+
+
+def test_ids_are_never_reused_and_discard_drops_the_notes_of_deleted_images(world):
+    projects, notes, project = world
+    notes.add(project, "a", "detection", "one")
+    notes.add(project, "b", "detection", "two")
+    notes.discard(project, ["a", "b"])
+    assert notes.notes(project, "detection") == []
+    assert notes.add(project, "c", "detection", "three").id == 3
+    stored = json.loads((projects.path_of(project) / NOTES_FILE).read_text(encoding="utf-8"))
+    assert stored["next_id"] == 4 and [item["image"] for item in stored["notes"]] == ["c"]
+
+
+def test_a_damaged_file_reads_as_no_notes(world):
+    projects, notes, project = world
+    (projects.path_of(project) / NOTES_FILE).write_text("{broken", encoding="utf-8")
+    assert notes.notes(project, "detection") == []
+    assert notes.add(project, "a", "detection", "again").id == 1

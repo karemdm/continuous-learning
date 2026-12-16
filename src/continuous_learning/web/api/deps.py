@@ -14,6 +14,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.geometry_ignores import GeometryIgnores
 from continuous_learning.data.media.image_marks import ImageMarks
+from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.checks.settings import CheckSettings
@@ -96,6 +97,19 @@ def get_marks(request: Request) -> ImageMarks:
     """
     marks: ImageMarks = request.app.state.marks
     return marks
+
+
+def get_notes(request: Request) -> ImageNotes:
+    """Give the annotator notes of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The ``ImageNotes`` kept in the application state.
+    """
+    notes: ImageNotes = request.app.state.notes
+    return notes
 
 
 def get_tags(request: Request) -> Tags:
@@ -271,6 +285,7 @@ LabelsDep = Annotated[Labels, Depends(get_labels)]
 ImagesDep = Annotated[Images, Depends(get_images)]
 TagsDep = Annotated[Tags, Depends(get_tags)]
 MarksDep = Annotated[ImageMarks, Depends(get_marks)]
+NotesDep = Annotated[ImageNotes, Depends(get_notes)]
 GeometryIgnoresDep = Annotated[GeometryIgnores, Depends(get_geometry_ignores)]
 CheckSettingsDep = Annotated[CheckSettings, Depends(get_check_settings)]
 ProjectsDep = Annotated[Projects, Depends(get_projects)]
