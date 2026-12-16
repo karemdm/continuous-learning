@@ -13,7 +13,7 @@ import { requestReview } from "../../shell/image-filter.js";
 import { showToast } from "../../shell/toast.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { startBatchLabel } from "../batch-label.js";
-import { describeImage } from "../image-grid.js";
+import { describeImage } from "../grid/grid-cells.js";
 import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
@@ -36,7 +36,7 @@ export function openAt(s, index) {
     index,
     imageAt: grid.imageAt,
     total: () => grid.state().total,
-    loadMore: () => grid.loadMore(),
+    loadMore: (index) => grid.loadAt(index),
     onClose: (last) => grid.focusIndex(last),
     describe: (image) => describeImage(image, new Map(s.classes.map((item) => [item.id, item])), SHAPE_TYPES.has(project.type)),
     extra: stackParts(lightboxFlag(s), lightboxTags(s)),
@@ -61,8 +61,8 @@ function openInLabel(s, image) {
  */
 function openSelected(s) {
   const [id] = s.grid.selectedIds();
-  const index = [...Array(s.grid.state().loaded).keys()].find((i) => s.grid.imageAt(i)?.id === id);
-  if (index !== undefined) {
+  const index = s.grid.indexOf(id);
+  if (index !== -1) {
     openAt(s, index);
   }
 }

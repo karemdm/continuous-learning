@@ -33,7 +33,7 @@ function fitMarks(marks, picture) {
  * @param {number} options.index - the position of the image to open.
  * @param {Function} options.imageAt - gives the image at a position (null when it is not loaded).
  * @param {Function} options.total - gives how many images the grid has in all.
- * @param {Function} options.loadMore - asks the grid for the next page; resolves when it was added.
+ * @param {Function} options.loadMore - asks the grid for the page of a position; resolves when it was read.
  * @param {Function} options.onClose - called once when it closed, with the position last shown.
  * @param {{element: HTMLElement, control: HTMLElement, show: Function}} [options.marks] - the overlay of the label to
  *   draw over each image (`createLabelOverlay`); none draws nothing.
@@ -110,7 +110,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
       return;
     }
     if (!imageAt(target)) {
-      await loadMore();
+      await loadMore(target);
     }
     if (imageAt(target)) {
       current = target;

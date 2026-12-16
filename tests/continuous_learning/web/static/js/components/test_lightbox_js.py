@@ -5,7 +5,7 @@ def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
     lightbox = read_static("js", "components", "lightbox.js")
     assert 'role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title"' in lightbox
     assert '"aria-describedby": "lightbox-meta"' in lightbox and "describe(image)," in lightbox
-    grid = read_static("js", "components", "image-grid.js")
+    grid = read_static("js", "components", "grid", "grid-cells.js")
     assert "export function describeImage(image, classes, shaped)" in grid
     library = read_data_page()
     assert "describe: (image) => describeImage(image," in library

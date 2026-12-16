@@ -67,7 +67,7 @@ export function lightboxTags(s) {
  */
 export function onTagChange(s, change) {
   const { grid } = s;
-  const loaded = [...Array(grid.state().loaded).keys()].map((index) => grid.imageAt(index)).filter(Boolean);
+  const loaded = grid.loadedImages();
   applyTagChange(loaded, change);
   for (const image of loaded) {
     const cell = grid.element.querySelector(`[data-id="${CSS.escape(image.id)}"]`);

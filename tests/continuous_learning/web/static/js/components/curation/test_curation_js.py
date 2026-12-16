@@ -16,7 +16,7 @@ def test_the_gallery_opens_from_four_places_and_a_tile_click_opens_the_lightbox(
     assert 'if (event.key === "Enter" && chip) {' in map_js
     regions = read_static("js", "components", "curation", "curation-regions.js")
     assert regions.count('hooks.open({ kind: "region", id: region.id })') == 2
-    grid = read_static("js", "components", "image-grid.js")
+    grid = read_static("js", "components", "grid", "grid-keys.js")
     assert "} else if (s.clickOpens) {\n    setActive(s, index);\n    s.onOpen(index);" in grid.replace(
         "\r\n", "\n"
     )

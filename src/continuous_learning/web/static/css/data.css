@@ -289,7 +289,10 @@
 }
 .grid-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); margin-block: var(--space-4); }
 .grid-status { margin: 0; }
-.grid-sentinel { block-size: 1px; }
+.grid-jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-block-end: var(--space-2); }
+.grid-jump[hidden] { display: none; }
+.grid-jump-input { inline-size: 7rem; }
+.thumb.is-pending { cursor: default; background: var(--surface-2, var(--canvas)); }
 
 .thumb {
   container-type: inline-size;  /* the chip of a suggestion decides what to show by the width of its cell */
@@ -301,8 +304,6 @@
   background: var(--canvas);
   cursor: pointer;
   user-select: none;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 9rem;
 }
 .thumb:hover { border-color: var(--control-border); }
 .thumb:focus-visible { z-index: 1; }

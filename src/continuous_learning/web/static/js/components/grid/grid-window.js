@@ -1,0 +1,304 @@
+/**
+ * The window of the image grid: only the rows on screen (and a few around them) are in the page, the rows above and
+ * below are empty space of the same height, and the images come from the server by pages as their rows get near the
+ * screen. A position whose page is not read yet shows a placeholder box until it comes.
+ * @module components/grid/grid-window
+ */
+
+import { api } from "../../shell/api.js";
+import { filterQuery } from "../../shell/image-filter.js";
+import { SHAPE_TYPES } from "../../shell/types.js";
+import { buildCell, markCell, pendingCell } from "./grid-cells.js";
+
+/** The images asked of the server at once. */
+export const PAGE_SIZE = 120;
+/** The rows drawn above and below the screen, so a short scroll shows boxes at once. */
+const SPARE_ROWS = 3;
+
+/**
+ * Work out which rows and positions to draw.
+ * @param {Object} view - where the grid is.
+ * @param {number} view.top - the top of the list (of its first row, drawn or not), from the top of the screen (px).
+ * @param {number} view.viewTop - the top of the visible part of the screen (px).
+ * @param {number} view.viewBottom - its bottom (px).
+ * @param {number} view.rowHeight - the height of a row with its gap (px).
+ * @param {number} view.columns - the boxes per row.
+ * @param {number} view.total - the images of the list.
+ * @param {number} [view.spare] - the rows drawn above and below the screen.
+ * @returns {{firstRow: number, lastRow: number, rows: number, from: number, to: number}} the rows drawn (`lastRow`
+ *   excluded), the rows of the whole list and the positions drawn (`to` excluded).
+ */
+export function visibleRange({ top, viewTop, viewBottom, rowHeight, columns, total, spare = SPARE_ROWS }) {
+  const rows = Math.ceil(total / Math.max(1, columns));
+  const height = Math.max(1, rowHeight);
+  const firstRow = Math.max(0, Math.min(rows, Math.floor((viewTop - top) / height) - spare));
+  const lastRow = Math.max(firstRow, Math.min(rows, Math.ceil((viewBottom - top) / height) + spare));
+  return { firstRow, lastRow, rows, from: firstRow * columns, to: Math.min(total, lastRow * columns) };
+}
+
+/**
+ * Find the element that scrolls the grid: the closest parent that scrolls (the body of a dialog), else the page.
+ * @param {HTMLElement} node - the list.
+ * @returns {HTMLElement} the scrolling element.
+ */
+function findScroller(node) {
+  for (let at = node.parentElement; at && at !== document.body; at = at.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) {
+      return at;
+    }
+  }
+  return document.scrollingElement;
+}
+
+/**
+ * Measure the grid as the browser lays it out: the boxes per row and the height of a row (a box is square).
+ * @param {Object} s - the state of the grid.
+ * @returns {{columns: number, rowHeight: number}|null} null while the grid is hidden.
+ */
+export function measure(s) {
+  if (!s.list.isConnected || s.list.clientWidth === 0) {
+    return null;
+  }
+  const style = getComputedStyle(s.list);
+  const tracks = style.gridTemplateColumns.split(" ").filter(Boolean);
+  const width = parseFloat(tracks[0]) || s.list.clientWidth;
+  return { columns: Math.max(1, tracks.length), rowHeight: width + (parseFloat(style.rowGap) || 0) };
+}
+
+/**
+ * Give the part of the screen the grid can be seen in.
+ * @param {Object} s - the state of the grid.
+ * @returns {{viewTop: number, viewBottom: number}} its top and bottom (px from the top of the screen).
+ */
+function viewport(s) {
+  if (!s.scroller?.isConnected || !s.scroller.contains(s.list)) {
+    s.scroller = findScroller(s.list);
+  }
+  if (s.scroller === document.scrollingElement) {
+    return { viewTop: 0, viewBottom: window.innerHeight };
+  }
+  const box = s.scroller.getBoundingClientRect();
+  return { viewTop: Math.max(0, box.top), viewBottom: Math.min(window.innerHeight, box.bottom) };
+}
+
+/**
+ * Give the box drawn for a position, or null when its row is not drawn.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @returns {HTMLElement|null} the list item.
+ */
+export function cellAt(s, index) {
+  return index >= s.drawn.from && index < s.drawn.to ? s.list.children[index - s.drawn.from] ?? null : null;
+}
+
+/**
+ * Build the box of a position: the tile of its image, or a placeholder while its page is read.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @returns {HTMLElement} the list item.
+ */
+function cellFor(s, index) {
+  const image = s.images[index];
+  const cell = image ? buildCell(image, index, s.classes, SHAPE_TYPES.has(s.scope.type)) : pendingCell(index);
+  cell.setAttribute("aria-posinset", String(index + 1));
+  cell.setAttribute("aria-setsize", String(s.total));
+  if (image) {
+    cell.setAttribute("aria-selected", String(s.selected.has(image.id)));
+    s.decorate?.(cell, image);
+    if (index >= s.newFrom) {
+      markCell(cell);
+    }
+  }
+  return cell;
+}
+
+/**
+ * Put in the list the boxes of the positions `from` to `to`, keeping the boxes already drawn (their pictures and the
+ * focus stay).
+ * @param {Object} s - the state of the grid.
+ * @param {number} from - the first position.
+ * @param {number} to - the position after the last one.
+ */
+function swapCells(s, from, to) {
+  const drawn = s.drawn;
+  if (to <= drawn.from || from >= drawn.to) {
+    const cells = [];
+    for (let index = from; index < to; index += 1) {
+      cells.push(cellFor(s, index));
+    }
+    s.list.replaceChildren(...cells);
+  } else {
+    for (; drawn.from < from; drawn.from += 1) {
+      s.list.firstElementChild.remove();
+    }
+    for (; drawn.to > to; drawn.to -= 1) {
+      s.list.lastElementChild.remove();
+    }
+    const before = [];
+    for (let index = from; index < drawn.from; index += 1) {
+      before.push(cellFor(s, index));
+    }
+    const after = [];
+    for (let index = drawn.to; index < to; index += 1) {
+      after.push(cellFor(s, index));
+    }
+    s.list.prepend(...before);
+    s.list.append(...after);
+  }
+  s.drawn = { from, to };
+}
+
+/**
+ * Keep one box the Tab key lands on: the active one, or the first drawn when the active one is off screen.
+ * @param {Object} s - the state of the grid.
+ */
+export function syncTabStop(s) {
+  const active = cellAt(s, s.activeIndex);
+  for (const cell of s.list.children) {
+    cell.tabIndex = cell === active || (active === null && cell === s.list.firstElementChild) ? 0 : -1;
+  }
+}
+
+/**
+ * Draw the rows on screen and ask for the pages they need.
+ * @param {Object} s - the state of the grid.
+ */
+export function draw(s) {
+  const size = measure(s);
+  if (size === null) {
+    return;  // hidden (another tab): drawn again when it shows
+  }
+  if (s.total === 0) {
+    s.list.replaceChildren();
+    s.drawn = { from: 0, to: 0 };
+    s.list.style.paddingBlock = "";
+    return;
+  }
+  const range = visibleRange({ top: s.list.getBoundingClientRect().top, ...viewport(s), ...size, total: s.total });
+  s.list.style.paddingBlock = `${range.firstRow * size.rowHeight}px ${(range.rows - range.lastRow) * size.rowHeight}px`;
+  if (range.from !== s.drawn.from || range.to !== s.drawn.to) {
+    swapCells(s, range.from, range.to);
+    syncTabStop(s);
+  }
+  for (let page = Math.floor(range.from / PAGE_SIZE); page * PAGE_SIZE < range.to; page += 1) {
+    loadPage(s, page);
+  }
+}
+
+/**
+ * Draw again at the next frame (many scroll events make one drawing).
+ * @param {Object} s - the state of the grid.
+ */
+export function schedule(s) {
+  if (!s.frame) {
+    s.frame = window.requestAnimationFrame(() => {
+      s.frame = 0;
+      draw(s);
+    });
+  }
+}
+
+/**
+ * Put the tiles of a page that came in place of their placeholders.
+ * @param {Object} s - the state of the grid.
+ */
+function fillPending(s) {
+  for (const cell of [...s.list.querySelectorAll(".thumb.is-pending")]) {
+    const index = Number(cell.dataset.index);
+    if (s.images[index]) {
+      const focused = cell === document.activeElement;
+      const tile = cellFor(s, index);
+      cell.replaceWith(tile);
+      if (focused) {
+        tile.focus();
+      }
+    }
+  }
+  syncTabStop(s);
+}
+
+/**
+ * Read one page of images from the server (once; a page that failed is asked again).
+ * @param {Object} s - the state of the grid.
+ * @param {number} page - the page (positions `page * PAGE_SIZE` on).
+ * @returns {Promise<boolean>} true when the page came now.
+ */
+export async function loadPage(s, page) {
+  if (s.signal.aborted || (s.pages.has(page) && s.pages.get(page) !== "failed")) {
+    return false;
+  }
+  s.pages.set(page, "loading");
+  s.changed();
+  const mine = s.generation;
+  try {
+    const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
+    const path = `/api/projects/${s.projectId}/images?offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+    const data = await api(path, { quiet: true });
+    if (mine !== s.generation || s.signal.aborted) {
+      return false;
+    }
+    data.items.forEach((image, at) => {
+      s.images[page * PAGE_SIZE + at] = image;
+    });
+    s.pages.set(page, "done");
+    const total = data.items.length === 0 && page === 0 ? 0 : data.total;
+    if (total !== s.total) {
+      s.total = total;
+      s.drawn = { from: 0, to: 0 };  // the number of rows changed: every box is drawn again
+      s.list.replaceChildren();
+    }
+    draw(s);
+    fillPending(s);
+    return true;
+  } catch {
+    if (mine === s.generation) {
+      s.pages.set(page, "failed");
+    }
+    return false;
+  } finally {
+    if (mine === s.generation) {
+      s.changed();
+    }
+  }
+}
+
+/**
+ * Read the page of a position when it is not read yet.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @returns {Promise<Object|null>} the image there (null when it cannot be read).
+ */
+export async function ensureImage(s, index) {
+  if (!s.images[index] && index >= 0 && index < s.total) {
+    await loadPage(s, Math.floor(index / PAGE_SIZE));
+  }
+  return s.images[index] ?? null;
+}
+
+/**
+ * Scroll so the row of a position is on screen, and draw it.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @param {string} [block] - "nearest" moves as little as it can, "center" puts the row in the middle.
+ */
+export function scrollToIndex(s, index, block = "nearest") {
+  const size = measure(s);
+  if (size === null) {
+    return;
+  }
+  const { viewTop, viewBottom } = viewport(s);
+  const rowTop = s.list.getBoundingClientRect().top + Math.floor(index / size.columns) * size.rowHeight;
+  const rowBottom = rowTop + size.rowHeight;
+  let delta = 0;
+  if (block === "center") {
+    delta = rowTop - (viewTop + viewBottom - size.rowHeight) / 2;
+  } else if (rowTop < viewTop) {
+    delta = rowTop - viewTop;
+  } else if (rowBottom > viewBottom) {
+    delta = rowBottom - viewBottom;
+  }
+  if (delta !== 0) {
+    s.scroller.scrollBy({ top: delta, behavior: "instant" });
+  }
+  draw(s);
+}
