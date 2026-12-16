@@ -631,3 +631,9 @@
 .likely-used { margin: 0; }
 /* "View as a table" of the Likely level card and of the learning curve: a 44 px target on a phone */
 @media (max-width: 639px) { .likely-actions .btn { inline-size: 100%; } .chart-table-toggle { min-block-size: 44px; } }
+
+/* ---------- the note a person keeps on a version (under the title of its card, and in the table) ---------- */
+
+.version-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-block: var(--space-2) 0; }
+.version-note p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.version-row-note { display: block; max-inline-size: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }

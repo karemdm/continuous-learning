@@ -60,7 +60,7 @@ def test_activity_keeps_the_finished_jobs_with_filters_their_error_and_a_link_to
     """Done, failed and cancelled jobs stay under the running ones; chips filter them; a training links to
     its run."""
     activity = read_static("js", "shell", "activity.js")
-    assert 'done: ["done"], failed: ["failed", "cancelled"] };' in activity
+    assert 'done: ["done"], failed: ["failed", "cancelled"], versions: [] };' in activity
     assert 'modelsHref(job.project, "runs", { run: job.id })' in activity
     assert 'job.state === "failed" && job.error_code' in activity
     assert "codeText(job.error_code, job.error_params)" in activity
