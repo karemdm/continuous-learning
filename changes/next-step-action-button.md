@@ -1,0 +1,1 @@
+- Overview: the next step has one button named like its action (Import images, Label images, Review N suggestions, Learn and suggest, Make m1 current) instead of the same links to Data, Label and Models.
