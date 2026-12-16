@@ -69,6 +69,7 @@ export const LABEL_PAGE_KEYS = [
   fixed("label.region", "D", "ui.anomaly.region.key", { codes: ["KeyD"] }),
   fixed("label.confirm", "C", "ui.label.keys.confirm", { codes: ["KeyC"] }),
   fixed("label.flag", "Shift + M", "ui.label.keys.flag", { codes: ["KeyM"], shift: true }),
+  fixed("label.note", "Shift + T", "ui.notes.key", { codes: ["KeyT"], shift: true }),
   fixed("box.fit", "0 / F", "ui.label.keys.fit", { codes: ["Digit0", "Numpad0", "KeyF"] }),
   fixed("box.sam", "S", "ui.sam.keys.tool", { codes: ["KeyS"] }),
   fixed("box.candidates", ", / .", "ui.sam.keys.candidates", { codes: ["Comma", "Period"] }),

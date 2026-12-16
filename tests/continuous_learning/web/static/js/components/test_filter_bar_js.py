@@ -28,7 +28,7 @@ def test_both_label_screens_draw_the_tag_filter_after_the_class_filter_and_the_t
     for screen in (("label", "label-init.js"), ("boxes", "box-build.js")):
         code = read_static("js", "components", *screen)
         assert "after: queueTagFilter(s, s.queueScope)," in code
-        assert "tags: labelTagSection(s), flag: s.flag });" in code
+        assert "tags: labelTagSection(s), flag: s.flag, notes: s.notes });" in code
     for paint in (("label", "label-paint.js"), ("boxes", "box-strip.js")):
         assert "    image,\n" in read_static("js", "components", *paint).replace("\r\n", "\n")
     info = read_static("js", "components", "label-info.js")

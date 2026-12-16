@@ -26,10 +26,11 @@ const WHY = {
  * @param {Function|null} onForget - called with the class id when the person presses Forget on a rejection.
  * @param {{element: HTMLElement, show: Function}|null} tags - the tag section, or null.
  * @param {{element: HTMLElement, show: Function}|null} flag - the flag section, or null.
+ * @param {{show: Function}|null} notes - the notes of the screen (their own tab), told which image is on screen.
  * @returns {Object} the state.
  */
-function createState(onForget, tags, flag) {
-  const s = { onForget, tags, flag, tagged: undefined, facts: null };
+function createState(onForget, tags, flag, notes) {
+  const s = { onForget, tags, flag, notes, tagged: undefined, facts: null };
   if (flag) {
     flag.element.hidden = true;  // until an image is on screen
   }
@@ -230,6 +231,7 @@ function update(s, next) {
   paint(s);
   const image = next?.image ?? null;
   s.flag?.show(image);
+  s.notes?.show(image);
   if (s.tags && image?.id !== s.tagged) {
     s.tagged = image?.id;
     s.tags.element.hidden = image === null;
@@ -253,10 +255,11 @@ function focusRejected(s, index) {
  * @param {Function} [options.onForget] - called with the class id when the person presses Forget on a rejection.
  * @param {{element: HTMLElement, show: Function}} [options.tags] - the tags of the image (`labelTagSection`).
  * @param {{element: HTMLElement, show: Function}} [options.flag] - the flag of the image (`labelFlagSection`).
+ * @param {{show: Function}} [options.notes] - the notes of the screen (`label-notes.js`), told which image is on screen.
  * @returns {Object} the panel: `element`, `update(facts)`, `refresh()` (texts again) and `focusRejected(index)`.
  */
-export function createLabelInfo({ onForget = null, tags = null, flag = null } = {}) {
-  const s = createState(onForget, tags, flag);
+export function createLabelInfo({ onForget = null, tags = null, flag = null, notes = null } = {}) {
+  const s = createState(onForget, tags, flag, notes);
   paint(s);
   return {
     element: s.element,
