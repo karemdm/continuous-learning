@@ -86,8 +86,10 @@ jobs:
           path: coverage.xml
 
   ml-workers:
-    # Optional: the real backbone worker (DINOv2 through timm, random weights) on CPU torch, for the tests marked
-    # `ml`. No model is ever downloaded. It installs PyTorch, so it is slow: it is not a required check for merge.
+    # Optional: the real workers (DINOv2 through timm, random weights...) on CPU torch, for the tests marked `ml`.
+    # It installs PyTorch, so it is slow: it is not a required check for merge. A pull request skips the tests
+    # marked `slow` or `network`; main runs them all, with the pinned weights of fetch_test_weights.py kept in the
+    # Actions cache, so each file is downloaded once (the key changes only when a pinned file changes).
     name: ml workers (Linux, CPU torch, optional)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -118,8 +120,21 @@ jobs:
           python -m pip freeze --exclude-editable | grep -vE '^(pip|setuptools|wheel)==' | sed -E 's/\+cpu$//' > "$RUNNER_TEMP/ml-installed.txt"
           python -m pip install pip-audit
           python -m pip_audit -r "$RUNNER_TEMP/ml-installed.txt" --no-deps --disable-pip
-      - name: Tests marked ml
-        run: python -m pytest -q -n auto -m ml -rs
+      - name: Weights cache of the tests (main only)
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: ~/.cache/cl-test-weights
+          key: cl-test-weights-${{ hashFiles('tools/dev/fetch_test_weights.py', 'src/continuous_learning/ml/components/*.json') }}
+      - name: Pinned weights of the tests (main only; downloaded once, then read from the cache)
+        if: github.event_name != 'pull_request'
+        run: |
+          python tools/dev/fetch_test_weights.py ~/.cache/cl-test-weights >> "$GITHUB_ENV"
+          echo "CL_TEST_WEIGHTS_HOME=$HOME/.cache/cl-test-weights" >> "$GITHUB_ENV"
+      - name: Tests marked ml (a pull request skips the slow and network ones)
+        run: >-
+          python -m pytest -q -n auto -rs --durations=20
+          -m "${{ github.event_name == 'pull_request' && 'ml and not slow and not network' || 'ml' }}"
 
   package:
     # the jobs above use an editable install: only the built wheel shows a file the build leaves out

@@ -39,6 +39,7 @@ def test_the_grid_of_the_masks_is_the_input_over_the_downsample_ratio(engine):
     assert engine.grid() == engine.size // 4
 
 
+@pytest.mark.slow
 def test_a_step_with_masks_gives_a_finite_loss_and_the_prediction_gives_a_mask_per_query(engine):
     grid, size = engine.grid(), engine.size
     pixels = np.random.default_rng(0).standard_normal((2, 3, size, size)).astype(np.float32)

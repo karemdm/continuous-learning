@@ -180,5 +180,6 @@ markers = [
     "gpu: needs a GPU",
     "slow: takes more than a few seconds",
     "ml: runs a real worker in the ML Python (torch and timm, random weights); skipped without them",
+    "network: downloads real weights from the network (CL_TEST_WEIGHTS_HOME keeps them between runs)",
 ]
 addopts = "-p no:cacheprovider --import-mode=importlib"
