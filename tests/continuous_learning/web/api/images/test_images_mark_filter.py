@@ -71,3 +71,14 @@ def test_the_list_filters_by_geometry_issues_without_the_ignored_ones(client, pi
     assert listed(client, pid, "type=detection&geometry_issues=true") == ([ids[0]], 1)
     client.post(f"/api/projects/{pid}/flags/add", json={"ids": [ids[1]]})
     assert listed(client, pid, "type=detection&geometry_issues=true&flagged=true") == ([], 0)
+
+
+def test_the_list_filters_by_open_notes_of_its_type(client, pid, ids):
+    url = f"/api/projects/{pid}/types/classification/notes"
+    client.post(url, json={"image": ids[0], "text": "look again"})
+    client.post(url, json={"image": ids[2], "text": "blurry"})
+    client.post(f"{url}/2/resolve", json={})
+    assert listed(client, pid, "open_notes=true") == ([ids[0]], 1)
+    assert listed(client, pid, "open_notes=false") == ([ids[1], ids[2]], 2)
+    marks = client.get(f"/api/projects/{pid}/types/classification/marks").json()
+    assert marks["open_notes"] == 1

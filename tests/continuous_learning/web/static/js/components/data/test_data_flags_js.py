@@ -23,3 +23,12 @@ def test_the_data_page_flags_images_from_the_selection_bar_the_viewer_and_filter
     assert 'flag: "M5 21V4' in read_static("js", "shell", "icons.js")
     css = read_static("css", "flags.css")
     assert ".thumb-flag {" in css and ".selection-flag-text { display: none; }" in css
+
+
+def test_data_filters_by_open_notes_with_a_chip_and_a_link():
+    flags = read_static("js", "components", "data", "data-flags.js")
+    assert '{ id: "notes", marks: { notes: true }, text: "ui.notes.filter", count: "open_notes" }' in flags
+    assert "setMarks(s, { ...s.marks, notes: !s.marks.notes });" in flags
+    marks = read_static("js", "components", "image-flags.js")
+    assert '...(marks.notes ? { open_notes: "true" } : {})' in marks and "Boolean(marks.notes)" in marks
+    assert 'notes: takeFlag("notes", "1")' in read_static("js", "components", "data", "data-state.js")

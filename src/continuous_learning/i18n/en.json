@@ -3979,6 +3979,8 @@
   "ui.notes.elsewhere": "Open notes on other images ({count})",
   "ui.notes.go": "Open",
   "ui.notes.go_named": "Open {name}",
+  "ui.notes.filter": "Open notes",
+  "ui.notes.filter_help": "Only the images with a note to look at again",
   "ui.check.open": "Check labels",
   "ui.check.open_count": "Check labels ({number})",
   "ui.check.open_help": "Go through the labeled images whose label is not checked yet: confirm, change the class or flag each one. Does not change the model.",

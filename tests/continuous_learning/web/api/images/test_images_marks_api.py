@@ -57,9 +57,11 @@ def test_only_labelled_images_are_checked_and_a_new_label_clears_it(client, pid,
         assert label(client, pid, image_id).status_code == 200
     url = f"/api/projects/{pid}/types/classification/checked"
     assert client.post(url + "/add", json={"ids": ids}).json() == {"ids": ids[:2]}
-    assert counts(client, pid) == {"flagged": 0, "labeled": 2, "checked": 2, "not_checked": 0}
+    expected = {"flagged": 0, "labeled": 2, "checked": 2, "not_checked": 0, "open_notes": 0}
+    assert counts(client, pid) == expected
     assert label(client, pid, ids[0], "c002").status_code == 200
-    assert counts(client, pid) == {"flagged": 0, "labeled": 2, "checked": 1, "not_checked": 1}
+    expected = {"flagged": 0, "labeled": 2, "checked": 1, "not_checked": 1, "open_notes": 0}
+    assert counts(client, pid) == expected
     history = client.get(f"/api/projects/{pid}/types/classification/labels/{ids[0]}").json()
     assert [item["class"] for item in history["history"]] == ["c001"]
     assert client.post(url + "/remove", json={"ids": [ids[1]]}).json() == {"ids": [ids[1]]}

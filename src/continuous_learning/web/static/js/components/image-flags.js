@@ -16,7 +16,7 @@ import { showToast } from "../shell/toast.js";
 export const FLAG_NOTE_MAX = 200;
 
 /** No filter by flag, check or geometry issue. */
-export const NO_MARKS = Object.freeze({ flagged: false, checked: null, issues: false });
+export const NO_MARKS = Object.freeze({ flagged: false, checked: null, issues: false, notes: false });
 
 /**
  * Flag images, or change the note of images already flagged.
@@ -80,21 +80,21 @@ export async function readMarks(projectId, type) {
 
 /**
  * Give the query parameters of an image list for the marks chosen.
- * @param {{flagged: boolean, checked: boolean|null, issues?: boolean}} marks - only the flagged images, the checked
- *   ones (true), the not checked ones (false) or both (null), and only the images with a geometry issue.
- * @returns {Object<string, string>} `flagged`, `checked` and `geometry_issues`, each only when it narrows the list.
+ * @param {{flagged: boolean, checked: boolean|null, issues?: boolean, notes?: boolean}} marks - only the flagged images, the checked
+ *   ones (true), the not checked ones (false) or both (null), and only the images with a geometry issue or an open note.
+ * @returns {Object<string, string>} `flagged`, `checked`, `geometry_issues` and `open_notes`, each only when it narrows the list.
  */
 export function markQuery(marks) {
-  return { ...(marks.flagged ? { flagged: "true" } : {}), ...(marks.checked === null ? {} : { checked: String(marks.checked) }), ...(marks.issues ? { geometry_issues: "true" } : {}) };
+  return { ...(marks.flagged ? { flagged: "true" } : {}), ...(marks.checked === null ? {} : { checked: String(marks.checked) }), ...(marks.issues ? { geometry_issues: "true" } : {}), ...(marks.notes ? { open_notes: "true" } : {}) };
 }
 
 /**
  * Tell whether marks narrow the list.
- * @param {{flagged: boolean, checked: boolean|null, issues?: boolean}} marks - the marks chosen.
- * @returns {boolean} true when the flag, the check or the geometry issues filter the list.
+ * @param {{flagged: boolean, checked: boolean|null, issues?: boolean, notes?: boolean}} marks - the marks chosen.
+ * @returns {boolean} true when the flag, the check, the geometry issues or the open notes filter the list.
  */
 export function marksChosen(marks) {
-  return marks.flagged || marks.checked !== null || Boolean(marks.issues);
+  return marks.flagged || marks.checked !== null || Boolean(marks.issues) || Boolean(marks.notes);
 }
 
 /**

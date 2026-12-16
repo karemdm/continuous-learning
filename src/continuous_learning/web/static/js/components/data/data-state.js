@@ -123,7 +123,7 @@ export function createState({ root, project, signal }) {
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
-    marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1") },  // the flag, check and geometry issues the list is filtered by; a count of Overview or Evaluate, or an import report (`?issues=1`), asks for one
+    marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1"), notes: takeFlag("notes", "1") },  // the flag, check, geometry issues and open notes the list is filtered by; a count of Overview or Evaluate, an import report (`?issues=1`) or a link (`?notes=1`) asks for one
     markCounts: null,  // how many images are flagged, checked and not checked, as last read
     markChips: null,
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
