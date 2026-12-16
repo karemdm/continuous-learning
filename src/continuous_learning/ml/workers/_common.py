@@ -132,3 +132,25 @@ def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
         else:
             path.unlink(missing_ok=True)
     return kept
+
+
+EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training lengthened to its minimum of optimiser steps
+
+
+def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None:
+    """Say, in the log and as a warning the run card shows, that a training runs more epochs than asked.
+
+    A small project makes few optimiser steps per epoch, so a fine-tune runs the epochs that reach its minimum
+    of steps; nothing is said when the epochs asked are enough.
+
+    Args:
+        session: the worker session (``log`` and ``warning``).
+        asked: the epochs of the parameters.
+        epochs: the epochs the training runs.
+        min_steps: the optimiser steps it makes at least.
+    """
+    if epochs <= asked:
+        return
+    message = f"{asked} epochs asked, {epochs} run: at least {min_steps} optimiser steps"
+    session.log(message)
+    session.warning(EPOCHS_EXTENDED, message, {"asked": asked, "epochs": epochs, "steps": min_steps})

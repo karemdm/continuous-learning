@@ -29,6 +29,7 @@ KEPT: dict[str, tuple[str, ...]] = {
     "warm_start_skipped": ("reason",),  # the version to start from was not used (``classes``, ``unreadable``)
     "bank_sampled": ("kept", "patches"),  # the bank keeps some of the patches of the examples
     "bad_image": (),  # an image could not be read and was left out; its id is not kept
+    "epochs_extended": ("asked", "epochs", "steps"),  # more epochs run than asked, to the minimum
 }
 USED: dict[str, tuple[str, str]] = {BATCH_REDUCED: ("batch_size", "batch_size")}  # code: (parameter, value)
 WORD = re.compile(r"^[a-z][a-z0-9_]{0,39}$")

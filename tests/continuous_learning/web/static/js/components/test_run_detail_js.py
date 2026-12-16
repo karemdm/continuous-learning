@@ -95,3 +95,20 @@ def test_the_warnings_kept_are_said_in_words_and_the_batch_used_is_next_to_the_a
     assert used[0][0] == "batch_size" and used[0][1].startswith("ui.models.param.used")
     assert used[1] == ["epochs", "3"] and asked == [["batch_size", "4"]]
     assert len(texts) == 2 and texts[0].startswith("ui.models.warning.batch_reduced") and none == []
+
+
+@needs_node
+def test_the_epochs_tile_says_why_a_small_project_runs_more_epochs_than_asked():
+    expression = (
+        "[epochNote({state: 'running', params: {epochs: 2}}, 60),"
+        " epochNote({state: 'done', params: {epochs: 2}}, 60),"
+        " epochNote({state: 'running', params: {epochs: 20}}, 20),"
+        " epochNote({state: 'done', params: {epochs: 20}}, 12),"
+        " warningTexts([{code: 'epochs_extended', params: {asked: 2, epochs: 60, steps: 300}, count: 1}])]"
+    )
+    running, done, plain, finished, texts = node_json(
+        ("components", "run-detail.js"), "epochNote, warningTexts", expression
+    )
+    assert running.startswith("ui.models.run.extended") and done.startswith("ui.models.run.extended")
+    assert plain == "ui.models.run.at_most" and finished == ""
+    assert len(texts) == 1 and texts[0].startswith("ui.models.warning.epochs_extended")

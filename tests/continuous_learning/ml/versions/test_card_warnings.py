@@ -89,3 +89,10 @@ def test_the_batch_used_comes_from_the_warning_and_the_asked_one_stays_in_the_pa
     shown = shown_warnings(card)
     assert shown["params_used"] == {"batch_size": 2} and card["params"]["batch_size"] == 4
     assert params_used([{"code": "bad_image", "params": {}, "count": 1}]) == {}
+
+
+def test_a_training_lengthened_to_its_minimum_keeps_the_epochs_asked_and_run():
+    lines = [line("epochs_extended", {"asked": 2, "epochs": 60, "steps": 300}) for _ in range(2)]
+    assert kept_warnings(lines) == [
+        {"code": "epochs_extended", "params": {"asked": 2, "epochs": 60, "steps": 300}, "count": 1}
+    ]
