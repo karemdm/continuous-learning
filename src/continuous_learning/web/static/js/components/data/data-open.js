@@ -32,7 +32,8 @@ async function showExports(s) {
 
 /**
  * Open on the images the first time the page is opened after an import ended (the tab of the last visit, Tasks or
- * Curation, would hide what was just added). The choice is made once per import; the tab chosen after that stays.
+ * Curation, would hide what was just added). The choice is made once per import; the tab chosen after that stays, and
+ * a tab the address names (a link) is kept.
  * @param {Object} s - the state of the page.
  * @param {Object} last - the import job that ended last.
  */
@@ -41,7 +42,7 @@ function landOnImages(s, last) {
     return;
   }
   writeSetting(landedKey(s.project.id), last.id);
-  if (s.tab !== "images" && s.scope.task === null) {
+  if (s.tab !== "images" && s.scope.task === null && !s.tabRouted) {
     s.tab = "images";
     paint(s);
   }

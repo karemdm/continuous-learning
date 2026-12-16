@@ -17,6 +17,7 @@ import { wordsFor } from "../shape-words.js";
 import { clearMarks } from "./data-flags.js";
 import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
+import { routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintViews } from "./data-views.js";
 
@@ -28,6 +29,22 @@ import { paintViews } from "./data-views.js";
 export function onGridChange(s, next) {
   s.info = next;
   paint(s);
+}
+
+/**
+ * Keep the open tab in the address, so a link or a reload opens the same tab (replaced, not a step of the history).
+ * Nothing is written once the person has left the page.
+ * @param {Object} s - the state of the page.
+ */
+function placeTab(s) {
+  const hash = window.location.hash;
+  if (s.signal.aborted || hash.split("?")[0] !== `#/p/${s.project.id}/data`) {
+    return;
+  }
+  const wanted = routeWithTab(hash, s.tab);
+  if (wanted !== hash) {
+    window.history.replaceState(null, "", wanted);
+  }
 }
 
 /**
@@ -57,6 +74,7 @@ export function paint(s) {
   q("#data-curation").hidden = !s.settled || bare || s.tab !== "curation";
   s.curation?.show(!q("#data-curation").hidden);  // the Curation tab keeps its own parts
   q("#data-actions").hidden = !s.settled || empty;
+  placeTab(s);
   for (const button of s.root.querySelectorAll("[data-tab]")) {
     const chosen = button.dataset.tab === s.tab;
     button.setAttribute("aria-selected", String(chosen));

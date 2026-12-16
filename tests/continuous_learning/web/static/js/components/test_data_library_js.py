@@ -12,9 +12,9 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     # the header has the Import and Export menus (drawn by the script); the empty state has the three buttons
     assert "data-import-menu" in page and "data-export-menu" in page
     assert page.count('data-import="files"') == 1 and page.count('data-import="folder"') == 1
-    # the two tabs, Tasks and Images, and the checkbox for masks is no longer on the page
+    # the tabs Images, Curation and Tasks, and the checkbox for masks is no longer on the page
     assert (
-        re.findall(r'data-tab="(\w+)"', page) == ["tasks", "images", "curation"]
+        re.findall(r'data-tab="(\w+)"', page) == ["images", "curation", "tasks"]
         and 'id="upload-masks"' not in page
     )
     markers = (
@@ -48,7 +48,7 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
 
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
     library = read_data_page()
-    assert 'readSetting(tabKey(project.id), "images")' in library
+    assert 'tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""))' in library
     assert "writeSetting(tabKey(s.project.id), next)" in library
     assert "SIZES = [6, 8, 12]" in library and 'showTab(s, "images")' in library
     # one function builds the Import, Add images and Export menus; it also runs on a language change
