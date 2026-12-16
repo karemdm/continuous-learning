@@ -352,8 +352,8 @@ span.chip, .badge {
 .help-body p { margin: 0 0 var(--space-3); }
 .help-heading { margin: var(--space-4) 0 var(--space-1); font-size: var(--text-md); font-weight: 600; }
 .help-heading:first-child { margin-block-start: 0; }
-.help-loop { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
-.help-loop li { margin-block-end: var(--space-1); }
+.help-loop, .help-terms { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }  /* both lists share one indent */
+.help-loop li, .help-terms li { margin-block-end: var(--space-1); }
 
 /* ---------- toasts (rare: the result of something that happened out of view, or that can be undone) ---------- */
 

@@ -1,6 +1,7 @@
 /**
  * The help of the top bar ("?"): what the screen on display is for, what to do there, where the next step of the
- * project is and the loop of the app in five lines, with a button to the keyboard shortcuts. It is written for a
+ * project is, the loop of the app in five lines, the terms it uses and a link to the full guide, with a button to the
+ * keyboard shortcuts. It is written for a
  * person who opens the app for the first time, so it names screens and buttons, never internals. It is written again
  * when the language changes while it is open.
  * @module shell/help-dialog
@@ -26,7 +27,6 @@ const TERMS = [
   ["finetune", "models"],
   ["embedding", "data"],
   ["check", "label"],
-  ["shift_n", "label"],
 ];
 
 /** The steps of the loop, in order, each with the area where it is done (`ui.help.loop.<step>`). */
@@ -84,6 +84,7 @@ function buildBody(route) {
     el("p", { class: "muted", text: t("ui.help.loop.again") }),
     el("h3", { class: "help-heading", text: t("ui.help.terms.title") }),
     el("ul", { class: "help-terms" }, ...TERMS.map(([term, area]) => termItem(term, area, route))),
+    el("p", { class: "help-guide" }, el("a", { href: t("ui.help.guide_url"), target: "_blank", rel: "noopener noreferrer", text: t("ui.help.guide") })),
   );
 }
 
