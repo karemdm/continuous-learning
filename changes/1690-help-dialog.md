@@ -1,0 +1,1 @@
+- Help: a Read the guide link, the glossary holds terms only (Shift+N stays in the shortcuts) and both lists share one indent.
