@@ -17,4 +17,5 @@ def test_the_gallery_opens_with_the_whole_group_ticked_and_its_bar_acts_on_the_t
     assert "galleryIds" not in gallery
     grid = read_static("js", "components", "image-grid.js")
     assert "selectAll: (ids) => selectEverything(s, ids)," in grid
-    assert "function selectEverything(s, ids = s.images.map((image) => image.id)) {" in grid
+    keys = read_static("js", "components", "grid", "grid-keys.js")
+    assert "function selectEverything(s, ids = loadedImages(s).map((image) => image.id)) {" in keys

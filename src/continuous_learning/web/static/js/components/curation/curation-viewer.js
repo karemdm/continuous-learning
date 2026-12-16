@@ -7,7 +7,7 @@
 import { requestReview } from "../../shell/image-filter.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
-import { describeImage } from "../image-grid.js";
+import { describeImage } from "../grid/grid-cells.js";
 import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 
@@ -37,7 +37,7 @@ export function viewImage(s, grid, index, onClose = (last) => grid.focusIndex(la
     index,
     imageAt: grid.imageAt,
     total: () => grid.state().total,
-    loadMore: () => grid.loadMore(),
+    loadMore: (index) => grid.loadAt(index),
     onClose,
     describe: (image) => describeImage(image, classes, SHAPE_TYPES.has(s.project.type)),
     openInLabel: (image) => openInLabel(s, image),

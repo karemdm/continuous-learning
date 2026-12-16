@@ -145,7 +145,7 @@ export function clearMarks(s, reload = true) {
  */
 export function onFlagChange(s, change) {
   const { grid } = s;
-  const loaded = [...Array(grid.state().loaded).keys()].map((index) => grid.imageAt(index)).filter(Boolean);
+  const loaded = grid.loadedImages();
   for (const image of applyFlagChange(loaded, change)) {
     const cell = grid.element.querySelector(`[data-id="${CSS.escape(image.id)}"]`);
     if (cell) {

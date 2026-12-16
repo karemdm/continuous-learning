@@ -53,7 +53,7 @@ function placeTab(s) {
  */
 export function paint(s) {
   const q = s.q;
-  const { total, loaded, loading, failed } = s.info;
+  const { total, loading, failed } = s.info;
   s.settled = s.settled || !loading;
   const searching = s.nameText !== "";
   const tagged = s.tags.names.length > 0 || marksChosen(s.marks);
@@ -87,8 +87,7 @@ export function paint(s) {
   if (!q("#library-nomatch").hidden) {
     paintNoMatch(s);
   }
-  q("#library-count").textContent =
-    total === 0 ? t("ui.data.count", { count: 0 }) : t("ui.data.showing", { shown: loaded, count: total });
+  q("#library-count").textContent = t("ui.data.count", { count: total });  // the grid scrolls through all of them (its jump bar goes to a position)
   if (!loading) {
     s.filters?.announce(total);
   }
