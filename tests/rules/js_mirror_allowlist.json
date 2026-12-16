@@ -135,7 +135,6 @@
   "web/static/js/shell/icons.js",
   "web/static/js/shell/key-catalog.js",
   "web/static/js/shell/keymap-settings.js",
-  "web/static/js/shell/palette.js",
   "web/static/js/shell/poll.js",
   "web/static/js/shell/recent-classes.js",
   "web/static/js/shell/search.js",
