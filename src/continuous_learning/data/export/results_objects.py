@@ -93,7 +93,7 @@ def objects_of(
         if rings:
             item["segmentation"] = rings
         found.append(item)
-    versions = [str(guess["model"]) for guess in guesses if guess.get("model") is not None]
+    versions = [int(guess["model"]) for guess in guesses if guess.get("model") is not None]
     return {
         "image_id": record.id,
         "file": record.name,
