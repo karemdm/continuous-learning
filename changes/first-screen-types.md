@@ -1,0 +1,1 @@
+- Projects: the first screen says what the app does for each type (classify images, find objects, outline regions, spot defects) and that the images are never sent anywhere; its steps no longer speak of sorting pictures only.

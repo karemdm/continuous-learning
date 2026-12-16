@@ -74,3 +74,17 @@ def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an
             assert key in words, (language, key)
         for key in ("ui.goal.pace", "ui.goal.days_left.one", "ui.goal.days_left.other"):
             assert "estim" in words[key], (language, key)
+
+
+def test_the_first_screen_names_the_four_types_and_that_images_stay_local():
+    """The line above the three steps says what the app does for every type; the steps name none."""
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'data-i18n="ui.projects.empty"' in page
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        line = words["ui.projects.empty"]
+        for kind in ("classification", "detection", "segmentation", "anomaly"):
+            assert words[f"ui.type.{kind}.title"].split()[0].lower() in line.lower()
+        assert "comput" not in line.lower()  # no machine named on screen
+        for key in ("ui.onboarding.step_two.body", "ui.onboarding.step_three.body"):
+            assert "sort" not in words[key] and "organizar" not in words[key]
