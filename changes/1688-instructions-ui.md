@@ -1,0 +1,1 @@
+- Settings has a Labeling instructions section, and each class in Settings > Classes gets a Describe button whose text shows under its name.

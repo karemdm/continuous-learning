@@ -138,7 +138,7 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         'id="data-picker"' not in page and 'id="label-picker"' not in page
     )  # every project page has its project
     # Overview and Settings share one template; each marks the panels that are its own
-    assert page.count("only-overview") == 5 and page.count("only-settings") == 5
+    assert page.count("only-overview") == 5 and page.count("only-settings") == 6
 
 
 def test_the_scripts_build_every_address_with_the_route_helpers():
