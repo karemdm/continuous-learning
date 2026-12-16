@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import threading
@@ -12,9 +13,11 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     WorkerCrashed,
     WorkerError,
+    WorkerOutOfMemory,
     WorkerProtocol,
     WorkerProtocolMismatch,
     WorkerStalled,
+    WorkerTimeLimit,
     WorkerTimeout,
 )
 from continuous_learning.ml.core import runner
@@ -413,3 +416,53 @@ def test_a_worker_outside_a_workspace_keeps_the_caches_it_had(tmp_path, monkeypa
     assert environment["TORCH_HOME"] == "kept"
     assert runner.workspace_of(tmp_path / "loose") is None
     assert runner.worker_environment()["TORCH_HOME"] == "kept"
+
+
+def test_a_worker_that_runs_past_the_time_limit_is_stopped(tmp_path):
+    clock = Clock()
+    limits = Limits(
+        heartbeat=1.0,
+        beat=0.05,
+        stall=1e6,
+        cancel_grace=60.0,
+        exit_grace=60.0,
+        poll=0.02,
+        max_seconds=120.0,
+        clock=clock,
+    )
+    with pytest.raises(WorkerTimeLimit) as caught:
+        run_worker(PYTHON, spec(test={"hang_at": 2}), tmp_path / "run", Context(), limits, Beats(clock, 0.5))
+    assert caught.value.code == "worker_time_limit" and caught.value.params == {"minutes": 2}
+
+
+def test_the_time_limit_comes_from_the_settings_of_the_workspace(tmp_path):
+    (tmp_path / "workspace.json").write_text("{}")
+    (tmp_path / "settings.json").write_text('{"format_version": 1, "job_max_minutes": 3}')
+    assert runner.default_limits(tmp_path / "runs" / "j1").max_seconds == 180.0
+    assert runner.default_limits(tmp_path.parent / "elsewhere").max_seconds == 0.0
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"error": "OutOfMemoryError"}, "CUDA"),
+        ({"error": "MemoryError"}, ""),
+        ({"error": "RuntimeError"}, "CPU: out of memory"),
+    ],
+)
+def test_an_out_of_memory_error_gets_its_own_plain_code(params, message):
+    line = (
+        '{"v":1,"type":"error","job":"j","ts":"t","code":"worker_error","fatal":true,'
+        '"params":%s,"message":"%s"}'
+    )
+    found = runner.failure(runner.parse_line(line % (json.dumps(params), message)))
+    assert isinstance(found, WorkerOutOfMemory) and found.code == "worker_out_of_memory"
+    other = runner.failure(runner.parse_line(line % (json.dumps({"error": "ValueError"}), "bad")))
+    assert other.code == "worker_error"
+
+
+def test_a_crash_whose_log_says_the_memory_ran_out_is_out_of_memory(tmp_path):
+    log = tmp_path / "worker.log"
+    log.write_text("Traceback\nMemoryError\n")
+    with pytest.raises(WorkerOutOfMemory):
+        runner._outcome(make_run([]), 1, log)

@@ -1,7 +1,7 @@
 from continuous_learning.core import threads
-from continuous_learning.core.app_settings import AppSettings
+from continuous_learning.core.app_settings import AppSettings, job_max_seconds
 
-DEFAULTS = {"clear_weights_after_learning": False, "learning_pace": "balanced"}
+DEFAULTS = {"clear_weights_after_learning": False, "learning_pace": "balanced", "job_max_minutes": 0}
 
 
 def test_everything_is_off_until_the_person_changes_it(tmp_path):
@@ -32,3 +32,11 @@ def test_the_pace_is_kept_applied_on_open_and_an_unknown_one_is_ignored(tmp_path
         assert settings.update(learning_pace="turbo")["learning_pace"] == "fastest"
     finally:
         threads.set_pace("balanced")
+
+
+def test_the_time_limit_of_a_job_is_kept_in_minutes_and_read_in_seconds(tmp_path):
+    assert job_max_seconds(tmp_path) == 0.0
+    assert AppSettings(tmp_path).update(job_max_minutes=90)["job_max_minutes"] == 90
+    assert job_max_seconds(tmp_path) == 5400.0
+    assert AppSettings(tmp_path).update(job_max_minutes=-1)["job_max_minutes"] == 90
+    assert AppSettings(tmp_path).update(job_max_minutes=0)["job_max_minutes"] == 0

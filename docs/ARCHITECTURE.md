@@ -1410,7 +1410,9 @@ Rules:
    (`worker_timeout`). The `heartbeat` lines count, so one long step (a forward pass on a slow or shared CPU)
    is not a silence; a worker that sends only `heartbeat` lines for 1 hour is alive but stuck and is stopped
    the same way (`worker_stalled`). The session writes every line under one lock, so a heartbeat never cuts
-   another line.
+   another line. Settings can set a time limit per job in minutes (`job_max_minutes`, 0 for none): a worker
+   that runs longer is stopped the same way (`worker_time_limit`). An out-of-memory error, reported by the
+   worker or in the last lines of a crash, ends the job with `worker_out_of_memory` and a plain message.
 4. A line that is not valid protocol stops the worker (`worker_protocol`, with the reason).
 5. The process ends without `done` or `error` = `worker_crashed` with the exit code and the last 20 stderr lines,
    any `hf_` token masked.

@@ -173,14 +173,22 @@ def test_the_setting_that_clears_weights_after_learning_is_off_until_changed(cli
     assert client.get("/api/storage/settings").json() == {
         "clear_weights_after_learning": False,
         "learning_pace": "balanced",
+        "job_max_minutes": 0,
     }
     changed = client.put("/api/storage/settings", json={"clear_weights_after_learning": True})
-    assert changed.json() == {"clear_weights_after_learning": True, "learning_pace": "balanced"}
+    assert changed.json() == {
+        "clear_weights_after_learning": True,
+        "learning_pace": "balanced",
+        "job_max_minutes": 0,
+    }
     assert client.get("/api/storage/settings").json() == {
         "clear_weights_after_learning": True,
         "learning_pace": "balanced",
+        "job_max_minutes": 0,
     }
     assert client.put("/api/storage/settings", json={"other": 1}).status_code == 422
+    assert client.put("/api/storage/settings", json={"job_max_minutes": 30}).json()["job_max_minutes"] == 30
+    assert client.put("/api/storage/settings", json={"job_max_minutes": -1}).status_code == 422
 
 
 def test_verify_answers_what_it_checked(client):
@@ -190,7 +198,11 @@ def test_verify_answers_what_it_checked(client):
 def test_the_learning_pace_changes_alone_and_refuses_an_unknown_value(client):
     try:
         changed = client.put("/api/storage/settings", json={"learning_pace": "fastest"}).json()
-        assert changed == {"clear_weights_after_learning": False, "learning_pace": "fastest"}
+        assert changed == {
+            "clear_weights_after_learning": False,
+            "learning_pace": "fastest",
+            "job_max_minutes": 0,
+        }
         assert threads.pace() == "fastest"
         assert client.put("/api/storage/settings", json={"learning_pace": "turbo"}).status_code == 422
     finally:
