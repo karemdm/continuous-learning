@@ -1,0 +1,137 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "curation", "curation-tiles.js")
+
+PAGE = """
+const group = (task) => ({ images: [{ task }] });
+const noParts = { findings: null, labelCheck: null, health: null, ["exclu" + "ded"]: null };
+const makeState = (over = {}) => ({
+  check: "leaks",
+  task: null,
+  getTotal: () => 200,
+  picks: null,
+  parts: { ...noParts },
+  ...over,
+});
+const draw = (s, picked = []) => {
+  const row = document.createElement("div");
+  mod.drawTiles(s, row, (check) => picked.push(check));
+  return row;
+};
+const tileOf = (row, check) => row.querySelector(`[data-check="${check}"]`);
+"""
+
+
+@needs_node
+def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const row = draw(makeState());
+        const tiles = row.querySelectorAll(".cur-tile");
+        const leaks = tileOf(row, "leaks");
+        return {
+          checks: tiles.map((tile) => tile.getAttribute("data-check")),
+          figure: leaks.querySelector(".cur-tile-count").textContent,
+          notRun: leaks.querySelector(".cur-tile-count").classList.contains("is-not-run"),
+          label: leaks.querySelector(".cur-tile-label").textContent,
+          tone: leaks.getAttribute("data-tone"),
+          bar: leaks.querySelector(".cur-tile-bar span").style.cssText,
+        };
+        """,
+    )
+    assert len(shown["checks"]) == 10
+    assert shown["checks"][0] == "leaks"
+    assert shown["figure"] == "ui.curation.not_run"
+    assert shown["notRun"] is True
+    assert shown["label"] == "ui.curation.check.leaks"
+    assert shown["tone"] == "danger"
+    assert shown["bar"] == "inline-size:0%"
+
+
+@needs_node
+def test_counts_show_with_their_share_of_the_images_and_an_empty_one_is_marked():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState({
+          getTotal: () => 40,
+          parts: {
+            ...noParts,
+            findings: { ready: true, leaks: [group(1), group(1), group(2)], duplicates: [],
+                        similar_ready: false, similar: [] },
+          },
+        });
+        const row = draw(s);
+        const read = (check) => {
+          const tile = tileOf(row, check);
+          return { figure: tile.querySelector(".cur-tile-count").textContent,
+                   empty: tile.classList.contains("is-empty"),
+                   bar: tile.querySelector(".cur-tile-bar span").style.cssText };
+        };
+        return { leaks: read("leaks"), duplicates: read("duplicates"), similar: read("similar") };
+        """,
+    )
+    assert shown["leaks"] == {"figure": "3", "empty": False, "bar": "inline-size:8%"}
+    assert shown["duplicates"]["figure"] == "0"
+    assert shown["duplicates"]["empty"] is True
+    assert shown["similar"]["figure"] == "ui.curation.not_run"
+
+
+@needs_node
+def test_the_scope_narrows_the_count_and_the_share_never_passes_a_hundred():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const findings = { ready: true, leaks: [group(1), group(2), group(2)], duplicates: [],
+                           similar_ready: false, similar: [] };
+        const parts = { ...noParts, findings };
+        const scoped = draw(makeState({ task: 2, parts, getTotal: () => 100 }));
+        const crowded = draw(makeState({ parts, getTotal: () => 0 }));
+        const figure = (row) => tileOf(row, "leaks").querySelector(".cur-tile-count").textContent;
+        return { scoped: figure(scoped), crowded: figure(crowded),
+                 bar: tileOf(crowded, "leaks").querySelector(".cur-tile-bar span").style.cssText };
+        """,
+    )
+    assert shown["scoped"] == "2"
+    assert shown["crowded"] == "3"
+    assert shown["bar"] == "inline-size:100%"
+
+
+@needs_node
+def test_pressing_a_tile_picks_its_check_and_only_the_active_one_is_pressed():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const picked = [];
+        const row = draw(makeState({ check: "similar" }), picked);
+        tileOf(row, "picks").click();
+        tileOf(row, "leaks").click();
+        return {
+          picked,
+          pressed: row.querySelectorAll(".cur-tile").filter((t) => t.getAttribute("aria-pressed") === "true")
+            .map((t) => t.getAttribute("data-check")),
+        };
+        """,
+    )
+    assert shown == {"picked": ["picks", "leaks"], "pressed": ["similar"]}
+
+
+@needs_node
+def test_drawing_again_replaces_the_tiles_instead_of_adding_to_them():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const row = draw(makeState());
+        mod.drawTiles(makeState({ check: "odd" }), row, () => {});
+        return { count: row.children.length,
+                 pressed: tileOf(row, "odd").getAttribute("aria-pressed") };
+        """,
+    )
+    assert shown == {"count": 10, "pressed": "true"}
