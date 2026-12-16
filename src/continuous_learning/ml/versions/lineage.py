@@ -21,7 +21,7 @@ from pathlib import Path
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.components import Component, Variant
-from continuous_learning.ml.envs.devices import CREATION_FLAGS
+from continuous_learning.ml.core.runner import CREATION_FLAGS
 
 PACKAGES = (
     "torch",

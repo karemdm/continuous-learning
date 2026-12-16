@@ -95,6 +95,10 @@ def test_the_access_lines_still_go_to_the_file(tmp_path, root_logger, monkeypatc
     monkeypatch.setattr(access, "propagate", True)
     monkeypatch.setattr(access, "disabled", False)
     monkeypatch.setattr(access, "level", logging.NOTSET)
+    parent = logging.getLogger("uvicorn")  # uvicorn's own config stops its records at this logger
+    monkeypatch.setattr(parent, "propagate", True)
+    monkeypatch.setattr(parent, "disabled", False)
+    logging.disable(logging.NOTSET)
     path = logs.setup_logging(tmp_path, "info")
     access.info("GET /api/jobs 200")
     for handler in root_logger.handlers:
