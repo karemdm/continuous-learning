@@ -1,0 +1,1 @@
+- The map shows the name of a point at once and asks for its thumbnail only when the pointer rests on it, so sweeping over a large map stays light.

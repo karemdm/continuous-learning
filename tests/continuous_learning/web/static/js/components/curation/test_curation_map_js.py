@@ -22,3 +22,10 @@ def test_the_map_canvas_takes_keys_as_an_application_and_points_to_their_list():
     assert 'role: "application", "aria-describedby": "cur-map-keys"' in script
     assert 'id: "cur-map-keys", text: t("ui.curation.map.keys")' in script
     assert 'role: "img"' not in script
+
+
+def test_the_hover_tip_asks_for_a_thumbnail_only_where_the_pointer_rests():
+    code = read_static("js", "components", "curation", "curation-map.js")
+    assert "const TIP_REST_MS = 120;" in code and "m.tipTimer = window.setTimeout(() => {" in code
+    assert "m.tipName.textContent = m.data.ids[index];" in code  # the name shows at once
+    assert code.count("/thumb`") == 1

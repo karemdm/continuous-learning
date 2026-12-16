@@ -23,6 +23,7 @@ import { tipPlace, wireTools } from "./map-tools.js";
 
 const NARROW = "(max-width: 767px)";  // a phone: Select only
 const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
+const TIP_REST_MS = 120;  // the pointer rests this long on a point before its thumbnail is asked for
 const FILL_FROM = 1100;  // px of the window from which the map fills its height (side by side with the Regions)
 const FILL_MIN = 480;  // px, the lowest map that fills the height
 const FILL_GAP = 16;  // px kept free under the map card, so its edge shows above the bottom of the window
@@ -100,7 +101,10 @@ function createState(options) {
 function buildParts(m) {
   m.keys = el("p", { class: "sr-only", id: "cur-map-keys", text: t("ui.curation.map.keys") });
   m.canvas = el("canvas", { class: "cur-canvas", tabindex: "0", role: "application", "aria-describedby": "cur-map-keys" });
-  m.tip = el("div", { class: "cur-tip", hidden: true });
+  m.tipImage = el("img", { alt: "" });  // an empty square until the pointer rests: the tip keeps its size
+  m.tipName = el("span");
+  m.tip = el("div", { class: "cur-tip", hidden: true }, m.tipImage, m.tipName);
+  m.tipTimer = 0;
   m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.keys, m.tip, buildZoomControls(m));
   m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar", "aria-label": t("ui.curation.map.toolbar") });
   buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m) });
@@ -347,7 +351,22 @@ function pick(m, indices, additive, cluster = -1) {
 }
 
 /**
- * Show the name and thumbnail of the point under the pointer; the tip follows the pointer, 16 px away.
+ * Ask for the thumbnail of the point under the pointer once the pointer rests on it: a pointer that sweeps over
+ * thousands of points asks for none of the ones it only passes.
+ * @param {Object} m - the map state.
+ * @param {string} id - the image of the point.
+ */
+function sampleThumb(m, id) {
+  window.clearTimeout(m.tipTimer);
+  m.tipImage.removeAttribute("src");
+  m.tipTimer = window.setTimeout(() => {
+    m.tipImage.src = `/api/images/${id}/thumb`;
+  }, TIP_REST_MS);
+}
+
+/**
+ * Show the name of the point under the pointer at once and its thumbnail when the pointer rests; the tip follows the
+ * pointer, 16 px away.
  * @param {Object} m - the map state.
  * @param {number} index - the point, or -1.
  * @param {number} px - canvas x.
@@ -357,9 +376,10 @@ function hover(m, index, px, py) {
   if (index !== m.hover) {
     m.hover = index;
     m.tip.hidden = index < 0;
+    window.clearTimeout(m.tipTimer);
     if (index >= 0) {
-      const id = m.data.ids[index];
-      m.tip.replaceChildren(el("img", { src: `/api/images/${id}/thumb`, alt: "" }), el("span", { text: id }));
+      m.tipName.textContent = m.data.ids[index];
+      sampleThumb(m, m.data.ids[index]);
     }
   }
   if (index < 0) {
