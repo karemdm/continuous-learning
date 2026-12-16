@@ -231,7 +231,10 @@ def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
     assert ended.state in ("cancelled", "done")
     if ended.state == "cancelled":
         assert list_cards(kit.project_dir, TYPE) == []
-        assert list_runs(kit.project_dir, TYPE)[0]["state"] == "cancelled"
+        runs = list_runs(kit.project_dir, TYPE)
+        assert (
+            runs == [] or runs[0]["state"] == "cancelled"
+        )  # a job cancelled while queued never starts a run
 
 
 def reject(kit, image_id):
