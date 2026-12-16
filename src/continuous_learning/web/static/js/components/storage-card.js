@@ -143,6 +143,31 @@ function embeddingsBlock(data, busy, reload, paths) {
 }
 
 /**
+ * Build the button that hashes the downloaded weights again and deletes the damaged ones.
+ * @param {boolean} disabled - whether it stays off (a job runs, or nothing was downloaded).
+ * @param {Function} reload - read the lists again.
+ * @returns {HTMLElement} the button.
+ */
+function verifyButton(disabled, reload) {
+  const button = el("button", { type: "button", class: "btn btn-secondary", "data-storage": "verify-weights", text: t("ui.storage.weights.verify"), disabled });
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const answer = await api("/api/storage/weights/verify", { method: "POST", body: {}, quiet: true });
+      const damaged = answer.damaged ?? 0;
+      showToast(damaged === 0 ? t("ui.storage.weights.intact") : t("ui.storage.weights.damaged", { count: damaged }), { kind: damaged === 0 ? "ok" : "info" });
+    } catch (failure) {
+      if (!(failure instanceof ApiError)) {
+        throw failure;
+      }
+      showToast(errorText(failure), { kind: "error" });
+    }
+    reload();
+  });
+  return button;
+}
+
+/**
  * Draw the weights block.
  * @param {Object} data - the `weights` part of `GET /api/cache`.
  * @param {boolean} busy - whether a job runs.
@@ -174,7 +199,7 @@ function weightsBlock(data, busy, reload, paths) {
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "weights" },
-    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), button),
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), el("div", { class: "storage-actions" }, verifyButton(busy || data.files.length === 0, reload), button)),
     el("p", { class: "muted", text: t("ui.storage.weights.help") }),
     pathLine(paths),
     data.files.length === 0

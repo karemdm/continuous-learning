@@ -5,7 +5,9 @@ repository, pinned revision, SHA-256, size) **and** the person agreed (``consent
 is refused before it is queued with ``weights_consent_required``, whose params carry the size and the
 licence so the interface can ask. The download is streamed to ``<file>.part`` next to the target, hashed on
 the way, and moved into place only when the size and the SHA-256 match; otherwise it is deleted
-(``weights_checksum_mismatch``). A cancel stops between two chunks and deletes the partial file.
+(``weights_checksum_mismatch``). A cached file is hashed again before a job uses it once it changed on disk
+(``weights_check.py``); a file that no longer matches is deleted and downloaded again. A cancel stops between
+two chunks and deletes the partial file.
 
 **Guard.** The download stops before writing a byte past the expected size (a wrong or endless body fails
 as a size mismatch, with nothing larger than expected on disk). A redirect is followed only to an ``https``
@@ -39,6 +41,7 @@ from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.catalog.code import code_folder, code_ready
 from continuous_learning.ml.catalog.components import Component, Variant
+from continuous_learning.ml.catalog.weights_check import is_intact, record
 
 WEIGHTS_FOLDER = Path("cache") / "weights"
 HUB = "https://huggingface.co"
@@ -94,8 +97,8 @@ def is_cached(workspace_root: Path, component: Component, variant: Variant) -> b
         variant: the variant.
 
     Returns:
-        True for a variant without weights, or when the file is there with the pinned size (the SHA-256 was
-        checked when it was downloaded).
+        True for a variant without weights, or when the file is there with the pinned size (the SHA-256 is
+        checked when it is downloaded and again by ``ensure_weights`` when the file changed).
     """
     path = weights_path(workspace_root, component, variant)
     if path is None or variant.weights is None:
@@ -324,7 +327,9 @@ def ensure_weights(
     if path is None or weights is None:
         return None
     if is_cached(workspace_root, component, variant):
-        return path
+        if is_intact(workspace_root, path, weights.sha256):
+            return path
+        path.unlink(missing_ok=True)  # damaged on disk: downloaded again, as the person agreed before
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + PART)
     try:
@@ -341,6 +346,7 @@ def ensure_weights(
         expected = weights.sha256 if received == weights.bytes else f"{weights.bytes} bytes"
         raise WeightsChecksumMismatch(component.id, expected, found)
     replace_file(part, path)
+    record(workspace_root, path, weights.sha256)
     return path
 
 

@@ -5,9 +5,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.catalog.test_weights import PAYLOAD, catalogue
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.weights import weights_path
 from continuous_learning.ml.core.cleanup import (
     busy_reason,
     clear_embeddings,
@@ -15,6 +17,7 @@ from continuous_learning.ml.core.cleanup import (
     networks_in_use,
     project_vectors,
     report,
+    verify_weights,
     weights_files,
 )
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -226,3 +229,19 @@ def test_a_finetuned_version_does_not_pin_its_pretrained_weights(tmp_path):
         ),
     )
     assert networks_in_use(images, FAMILIES) == {"timm-base"}
+
+
+def test_verify_hashes_every_downloaded_file_and_deletes_the_damaged_ones(tmp_path, component_kit):
+    component, variant = catalogue(tmp_path, component_kit)
+    components = SimpleNamespace(components={component.id: component})
+    root = tmp_path / "ws"
+    assert verify_weights(queue(), root, components) == {"checked": 0, "damaged": 0}
+    path = weights_path(root, component, variant)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PAYLOAD)
+    assert verify_weights(queue(), root, components) == {"checked": 1, "damaged": 0}
+    path.write_bytes(b"X" + PAYLOAD[1:])
+    assert verify_weights(queue(), root, components) == {"checked": 1, "damaged": 1}
+    assert not path.exists()
+    with pytest.raises(CacheBusy):
+        verify_weights(queue(("ml_train", "running")), root, components)
