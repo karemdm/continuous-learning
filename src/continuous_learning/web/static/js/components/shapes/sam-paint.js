@@ -89,7 +89,8 @@ export function paintOptions(s) {
   s.discardButton.textContent = t("ui.sam.discard");
   s.discardButton.disabled = s.points.length === 0 && s.box === null;
   const wide = s.candidates.length > 0 && isWide(s.candidates[s.chosen].area);
-  const text = s.failure ?? (s.slow ? t("ui.sam.decoding") : wide ? t("ui.sam.wide") : "");
+  const slow = t(s.decoded ? "ui.sam.decoding" : "ui.sam.decoding_first");
+  const text = s.failure ?? (s.slow ? slow : wide ? t("ui.sam.wide") : "");
   s.strip.textContent = text;
   s.strip.title = text;
   s.strip.hidden = text === "";
@@ -107,8 +108,12 @@ export function paintOptions(s) {
  */
 function paintPill(s) {
   s.pill.hidden = !active(s) || s.status !== "preparing";
-  const text = preparingText(s.seconds);
+  const ahead = s.job?.ahead ?? 0;
+  const text = preparingText(s.seconds, ahead);
   s.pillText.textContent = t(text.key, text.params);
+  s.pillRuns.hidden = ahead === 0 || !s.job?.project;
+  s.pillRuns.textContent = t("ui.sam.preparing.runs");
+  s.pillRuns.href = s.job?.project ? `#/p/${encodeURIComponent(s.job.project)}/models/runs` : "#";
   s.pillCancel.textContent = t("ui.sam.cancel");
   s.pillCancel.hidden = s.job === null;
 }

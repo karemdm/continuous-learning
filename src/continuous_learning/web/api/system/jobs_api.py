@@ -34,7 +34,8 @@ class JobOut(BaseModel):
 
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
     times the job went back to the queue because the app ended abruptly while it ran (it then went on from
-    where it stopped).
+    where it stopped). ``ahead`` (only in ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in
+    its lane: the running one and those queued before it.
     """
 
     id: str
@@ -53,6 +54,7 @@ class JobOut(BaseModel):
     error_params: dict[str, str | int]
     device: str | None
     resumed: int = 0
+    ahead: int = 0
 
 
 class JobListOut(BaseModel):
@@ -68,11 +70,12 @@ class ForgottenOut(BaseModel):
     removed: list[str]
 
 
-def job_out(job: Job) -> JobOut:
+def job_out(job: Job, ahead: int = 0) -> JobOut:
     """Turn a job of the domain into its JSON shape.
 
     Args:
         job: the job.
+        ahead: the jobs it waits for in its lane.
 
     Returns:
         The response model.
@@ -94,6 +97,7 @@ def job_out(job: Job) -> JobOut:
         error_params=job.error_params,
         device=job.device,
         resumed=job.resumed,
+        ahead=ahead,
     )
 
 
@@ -167,9 +171,11 @@ def get_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
         scheduler: the job queue.
 
     Returns:
-        The job; 404 ``job_not_found`` for an id that does not exist or left the history.
+        The job with the jobs it waits for; 404 ``job_not_found`` for an id that does not exist or left the
+        history.
     """
-    return job_out(scheduler.get(job_id))
+    job = scheduler.get(job_id)
+    return job_out(job, scheduler.ahead(job_id))
 
 
 @router.post("/jobs/{job_id}/cancel")

@@ -37,7 +37,8 @@ export function buildSamDom(s) {
   s.options = el("div", { class: "sam-options", hidden: true }, s.modes, s.keeps, s.enginePicker, s.signButton, s.acceptButton, s.discardButton, s.strip, s.retryButton, s.regionButton);
   s.pillText = el("span", { class: "sam-pill-text" });
   s.pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
-  s.pill = el("div", { class: "sam-pill", role: "status", hidden: true }, el("span", { class: "sam-spin", "aria-hidden": "true" }, icon("spinner")), s.pillText, s.pillCancel);
+  s.pillRuns = el("a", { class: "btn btn-ghost btn-sm sam-pill-runs", hidden: true });
+  s.pill = el("div", { class: "sam-pill", role: "status", hidden: true }, el("span", { class: "sam-spin", "aria-hidden": "true" }, icon("spinner")), s.pillText, s.pillRuns, s.pillCancel);
   s.popoverList = el("div", { class: "sam-candidate-list", role: "radiogroup" });
   s.popoverHint = el("span", { class: "sam-candidate-hint" });
   s.popover = el("div", { class: "sam-candidates", hidden: true }, s.popoverList, s.popoverHint);

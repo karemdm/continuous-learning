@@ -262,7 +262,7 @@ def submit_encode(
     test: Mapping[str, Any] | None = None,
     image_ids: Sequence[str] | None = None,
 ) -> Job:
-    """Queue the encoding of a project on the lane of its device.
+    """Queue the encoding of a project on the lane of its device, before the batch jobs queued there.
 
     Args:
         scheduler: the job queue.
@@ -337,4 +337,5 @@ def submit_encode(
             "image_ids": None if image_ids is None else list(image_ids),
         },
     )
-    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved, resume=resume)
+    # a person waits at the click tool: the encoding runs before the batch jobs queued on its device
+    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved, resume=resume, first=True)

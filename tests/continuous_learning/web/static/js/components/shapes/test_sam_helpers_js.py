@@ -44,6 +44,14 @@ def test_click_to_segment_says_about_n_seconds_only_when_measured_and_warns_on_a
 
 
 @needs_node
+def test_the_pill_says_how_many_jobs_the_image_waits_for_before_its_time():
+    expression = "[preparingText(7.6, 2), preparingText(7.6, 0).key]"
+    waiting, alone = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert waiting == {"key": "ui.sam.preparing.waiting", "params": {"count": 2}}
+    assert alone == "ui.sam.preparing.about"
+
+
+@needs_node
 def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_outline():
     expression = (
         "(() => { const part = { points: [[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]], holes: [] };"

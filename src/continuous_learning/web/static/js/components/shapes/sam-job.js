@@ -93,6 +93,8 @@ async function poll(s, target) {
     return;
   }
   if (!ENDED.has(now.state)) {
+    s.job = now;  // its place in the queue changes while it waits
+    paint(s);
     follow(s, target);
     return;
   }
@@ -173,6 +175,7 @@ export async function decode(s) {
     return;
   }
   clearTimeout(late);
+  s.decoded = true;
   const read = await Promise.all((answer.candidates ?? []).map(async (item) => ({ area: item.area, png: item.png, bits: await s.layer.decode(`data:image/png;base64,${item.png}`) })));
   if (mine !== s.asked || s.imageId !== target) {
     return;

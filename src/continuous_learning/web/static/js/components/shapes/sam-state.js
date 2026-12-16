@@ -41,6 +41,7 @@ export function createState(host) {
     /** Counts the decodes: an answer older than the last request is dropped. */
     asked: 0,
     slow: false,
+    decoded: false,
     pollTimer: 0,
     failure: null,
     /** What the screen was last told about the next image, so it hears only a change. */

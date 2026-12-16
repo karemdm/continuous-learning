@@ -975,3 +975,20 @@ def test_a_forgotten_job_leaves_queue_json_and_an_active_one_cannot_be_forgotten
     assert queue.forget_finished("p0001") == ()
     assert queue.forget_finished() == (running.id,)
     assert queue_file(workspace)["jobs"] == []
+
+
+def test_a_job_a_person_waits_for_runs_before_the_queued_batch_jobs(queue):
+    recorder, gate, started = Recorder(), threading.Event(), threading.Event()
+    running = queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    batch = queue.submit("demo", partial(record, recorder, "batch", None))
+    later = queue.submit("demo", partial(record, recorder, "later", None))
+    urgent = queue.submit("demo", partial(record, recorder, "urgent", None), first=True)
+    assert [queue.ahead(job.id) for job in (running, urgent, batch, later)] == [0, 1, 2, 3]
+    gate.set()
+    for job in (running, urgent, batch, later):
+        assert queue.wait(job.id, WAIT).state == "done"
+    assert [name for kind, name in recorder.events if kind == "start"] == ["urgent", "batch", "later"]
+    assert queue.ahead(urgent.id) == 0
+    with pytest.raises(JobNotFound):
+        queue.ahead("j9999")
