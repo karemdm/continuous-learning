@@ -9,8 +9,11 @@ on:
 permissions:
   contents: read
 
+# A pull request keeps only its newest run. Every other run (each push to main, a manual run) has a group of its
+# own commit, so a newer push never cancels it, not even while it waits in the queue: each main commit gets the
+# full matrix, macOS included.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
