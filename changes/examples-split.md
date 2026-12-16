@@ -1,0 +1,1 @@
+- Code: the example projects are split into the catalogue (`data/examples.py`) and the download and unpack of an archive (`data/example_download.py`); nothing changes for a person.
