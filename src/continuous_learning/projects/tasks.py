@@ -11,7 +11,7 @@ The tasks of a project are saved in ``<project>/tasks.json``::
 
     {"format_version": 1, "next_id": 3, "tasks": [
         {"id": 1, "name": "Task 1", "created": "<iso>", "job_size": 20, "open": false,
-         "incomplete": false, "touched": "", "images": ["<image id>", ...]}]}
+         "incomplete": false, "touched": "", "job_states": {"2": "done"}, "images": ["<image id>", ...]}]}
 
 Rules:
 
@@ -27,7 +27,8 @@ Rules:
   that is still open when another task is created, was cut off: it is closed and marked ``incomplete``.
 - Deleting a task, or one job of it, deletes its images from the project (their labels, and the files and
   embeddings that no other project uses), after the caller confirms the number of images. The jobs after a
-  deleted one move up, because job *k* is always the *k*-th slice.
+  deleted one move up, because job *k* is always the *k*-th slice, and their states move up with them.
+- A job has a state the person marks (``new``, ``in_progress``, ``done``; see ``task_edits.py``).
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -57,6 +58,7 @@ from continuous_learning.projects.task_models import (
     check_job_size,
     clean_task_name,
     default_name,
+    fit_job_states,
     job_of,
     task_key,
     unique_name,
@@ -111,7 +113,7 @@ class Tasks:
         """
         self.projects.get(project_id)
         with self.projects.lock(project_id):
-            return list(self._state(project_id).tasks)
+            return list(self.state(project_id).tasks)
 
     def get(self, project_id: str, task_id: int) -> Task:
         """Give one task.
@@ -230,7 +232,7 @@ class Tasks:
         """
         self.projects.get(project_id)
         with self.projects.lock(project_id):
-            state = self._state(project_id, registering=added, adopt_busy=True)
+            state = self.state(project_id, registering=added, adopt_busy=True)
             ids = list(dict.fromkeys(added))
             current = next((task for task in state.tasks if task.id == target.task_id), None)
             if current is not None and current.open:
@@ -239,7 +241,7 @@ class Tasks:
                 touched = utc_now() if target.keep_open else ""
                 task = replace(current, images=joined, open=target.keep_open, touched=touched)
                 tasks = tuple(task if item.id == task.id else item for item in state.tasks)
-                self._save(project_id, state.next_id, tasks)
+                self.save(project_id, state.next_id, tasks)
                 return task
             if not ids:
                 return None
@@ -268,7 +270,7 @@ class Tasks:
         self.projects.get(project_id)
         with self.projects.lock(project_id):
             self._ensure_free(project_id, clean, own_id=task_id)
-            return self._change(project_id, task_id, partial(replace, name=clean))
+            return self.change(project_id, task_id, partial(replace, name=clean))
 
     def close(self, project_id: str, task_id: int) -> Task:
         """Close a task: no more images are appended to it (closing a closed task changes nothing).
@@ -286,7 +288,7 @@ class Tasks:
         """
         self.projects.get(project_id)
         with self.projects.lock(project_id):
-            return self._change(project_id, task_id, partial(replace, open=False, touched=""))
+            return self.change(project_id, task_id, partial(replace, open=False, touched=""))
 
     def ensure_open(self, project_id: str, task_id: int) -> Task:
         """Refuse a closed task (its images are fixed: nothing is appended and it is never reopened).
@@ -324,7 +326,7 @@ class Tasks:
         """
         self.projects.get(project_id)
         with self.projects.lock(project_id):
-            state = self._state(project_id)
+            state = self.state(project_id)
             limit = datetime.now(UTC) - timedelta(seconds=max_age)
             stale = [
                 replace(task, open=False, incomplete=True, touched="")
@@ -333,7 +335,7 @@ class Tasks:
             ]
             if stale:
                 by_id = {task.id: task for task in stale}
-                self._save(project_id, state.next_id, tuple(by_id.get(t.id, t) for t in state.tasks))
+                self.save(project_id, state.next_id, tuple(by_id.get(t.id, t) for t in state.tasks))
             return stale
 
     def delete(self, project_id: str, task_id: int, confirm: int | None) -> int:
@@ -384,10 +386,16 @@ class Tasks:
             ProjectBusy: if a job (an import included) is using the project.
         """
         with self.projects.lock(project_id):
-            images = job_of(self.get(project_id, task_id), number).images
+            task = self.get(project_id, task_id)
+            images = job_of(task, number).images
             if confirm != len(images):
                 raise JobNotEmptyConfirm(task_id, number, len(images))
-            return self._drop_images(project_id, images)
+            removed = self._drop_images(project_id, images)
+            if any(item.id == task_id for item in self.state(project_id).tasks):
+                self.change(
+                    project_id, task_id, partial(fit_job_states, removed_job=number, states=task.job_states)
+                )
+            return removed
 
     def _drop_images(self, project_id: str, image_ids: Sequence[str]) -> int:
         """Remove images from the project and from their task, and free what nothing else uses.
@@ -411,7 +419,7 @@ class Tasks:
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
         """Take images that left the project out of their tasks; a task left without images is removed.
 
-        The image store calls it as a removal listener.
+        The image store calls it as a removal listener. The job states of a task stay with their number.
 
         Args:
             project_id: the project id.
@@ -421,14 +429,16 @@ class Tasks:
         with self.projects.lock(project_id):
             if not self.projects.path_of(project_id).joinpath(TASKS_FILE).exists():
                 return
-            state = self._state(project_id)
+            state = self.state(project_id)
             kept = [
-                replace(task, images=tuple(item for item in task.images if item not in gone))
+                fit_job_states(
+                    replace(task, images=tuple(item for item in task.images if item not in gone)),
+                )
                 for task in state.tasks
             ]
             kept = [task for task in kept if task.images]
             if len(kept) != len(state.tasks) or gone & state.placed:
-                self._save(project_id, state.next_id, tuple(kept))
+                self.save(project_id, state.next_id, tuple(kept))
 
     # -- inside ------------------------------------------------------------------------------------
     def _ensure_free(self, project_id: str, name: str, own_id: int | None = None) -> None:
@@ -447,7 +457,7 @@ class Tasks:
             if task.id != own_id and task_key(task.name) == wanted:
                 raise TaskNameTaken(task.name)
 
-    def _change(self, project_id: str, task_id: int, update: Callable[[Task], Task]) -> Task:
+    def change(self, project_id: str, task_id: int, update: Callable[[Task], Task]) -> Task:
         """Change a task and save (the caller holds the lock of the project).
 
         Args:
@@ -461,13 +471,13 @@ class Tasks:
         Raises:
             TaskNotFound: if the project has no such task.
         """
-        state = self._state(project_id)
+        state = self.state(project_id)
         current = next((task for task in state.tasks if task.id == task_id), None)
         if current is None:
             raise TaskNotFound(task_id)
         task = update(current)
         tasks = tuple(task if item.id == task_id else item for item in state.tasks)
-        self._save(project_id, state.next_id, tasks)
+        self.save(project_id, state.next_id, tasks)
         return task
 
     def _create(
@@ -507,10 +517,10 @@ class Tasks:
             False,
             now if keep_open else "",
         )
-        self._save(project_id, state.next_id + 1, (*others, task))
+        self.save(project_id, state.next_id + 1, (*others, task))
         return task
 
-    def _state(self, project_id: str, registering: Iterable[str] = (), adopt_busy: bool = False) -> TaskState:
+    def state(self, project_id: str, registering: Iterable[str] = (), adopt_busy: bool = False) -> TaskState:
         """Read the tasks, putting images that are in no task into a new task (the caller holds the lock).
 
         Args:
@@ -533,7 +543,7 @@ class Tasks:
             return state
         name = default_name(state.tasks)
         task = Task(state.next_id, name, utc_now(), None, tuple(orphans))
-        self._save(project_id, state.next_id + 1, (*state.tasks, task))
+        self.save(project_id, state.next_id + 1, (*state.tasks, task))
         return self._read(project_id, path)
 
     def _read(self, project_id: str, path: Path) -> TaskState:
@@ -570,7 +580,7 @@ class Tasks:
         self._cache[project_id] = (stamp, state)
         return state
 
-    def _save(self, project_id: str, next_id: int, tasks: tuple[Task, ...]) -> None:
+    def save(self, project_id: str, next_id: int, tasks: tuple[Task, ...]) -> None:
         """Write ``tasks.json`` and refresh the copy in memory (the caller holds the lock of the project).
 
         Args:

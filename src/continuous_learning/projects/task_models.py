@@ -3,7 +3,8 @@
 import re
 import unicodedata
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Literal
 
 from continuous_learning.core.errors_jobs import (
     JobSizeInvalid,
@@ -33,6 +34,12 @@ STALE_UPLOAD_SECONDS = 1800  # an open task with no new batch for this long was 
 _DEFAULT_NAME = re.compile(r"task (\d+)", re.IGNORECASE)
 
 
+JobState = Literal["new", "in_progress", "done"]
+
+
+JOB_STATES: tuple[JobState, ...] = ("new", "in_progress", "done")
+
+
 # (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
 Stamp = tuple[int, int]
 
@@ -50,6 +57,7 @@ class Task:
         open: True while a batched upload may still append images.
         incomplete: True when the upload was cut off, so images may be missing.
         touched: ISO time (UTC) of the last batch of an open task; empty once closed.
+        job_states: ``(job number, state)`` of the jobs the person marked; a job not listed is ``new``.
     """
 
     id: int
@@ -60,6 +68,7 @@ class Task:
     open: bool = False
     incomplete: bool = False
     touched: str = ""
+    job_states: tuple[tuple[int, JobState], ...] = ()
 
     def to_json(self) -> JsonObject:
         """Give the task as it is saved.
@@ -75,6 +84,7 @@ class Task:
             "open": self.open,
             "incomplete": self.incomplete,
             "touched": self.touched,
+            "job_states": {str(number): state for number, state in self.job_states},
             "images": list(self.images),
         }
 
@@ -91,9 +101,12 @@ class Task:
         Raises:
             KeyError: if ``id``, ``name`` or ``images`` is missing.
             TypeError: if a field has the wrong type.
-            ValueError: if a number is not a number.
+            ValueError: if a number is not a number or a job state is unknown.
         """
         job_size = data.get("job_size")
+        states = data.get("job_states") or {}
+        if not isinstance(states, dict):
+            raise TypeError("job_states")
         return cls(
             id=int(data["id"]),
             name=str(data["name"]),
@@ -103,6 +116,7 @@ class Task:
             open=bool(data.get("open", False)),
             incomplete=bool(data.get("incomplete", False)),
             touched=str(data.get("touched", "")),
+            job_states=tuple(sorted((int(key), check_job_state(value)) for key, value in states.items())),
         )
 
 
@@ -134,6 +148,7 @@ class JobCount:
         images: how many images it has.
         labeled: how many of them have a label.
         references: how many of them keep a hidden reference label (they measure; they are not work).
+        state: what the person marked: ``new``, ``in_progress`` or ``done``.
     """
 
     n: int
@@ -142,6 +157,7 @@ class JobCount:
     images: int
     labeled: int
     references: int = 0
+    state: JobState = "new"
 
 
 def clean_task_name(text: str) -> str:
@@ -283,9 +299,85 @@ def job_counts(task: Task, labeled: Collection[str], references: Collection[str]
             len(job.images),
             sum(1 for item in job.images if item in labeled),
             sum(1 for item in job.images if item in references),
+            job_state(task, job.n),
         )
         for job in jobs_of(task)
     ]
+
+
+def check_job_state(value: object) -> JobState:
+    """Validate the state of a job.
+
+    Args:
+        value: the state as read or received.
+
+    Returns:
+        The state.
+
+    Raises:
+        ValueError: if it is not one of ``JOB_STATES``.
+    """
+    for state in JOB_STATES:
+        if value == state:
+            return state
+    raise ValueError(f"unknown job state: {value!r}")
+
+
+def job_state(task: Task, number: int) -> JobState:
+    """Give the state of one job of a task.
+
+    Args:
+        task: the task.
+        number: the job number, from 1.
+
+    Returns:
+        The state the person marked, or ``new``.
+    """
+    return dict(task.job_states).get(number, "new")
+
+
+def with_job_state(task: Task, number: int, state: JobState) -> Task:
+    """Mark the state of one job (``new`` is not stored: it is what every job starts as).
+
+    Args:
+        task: the task.
+        number: the job number, from 1 (the caller checked that the job exists).
+        state: the new state.
+
+    Returns:
+        The changed copy of the task.
+    """
+    states = {key: value for key, value in task.job_states if key != number}
+    if state != "new":
+        states[number] = state
+    return replace(task, job_states=tuple(sorted(states.items())))
+
+
+def fit_job_states(
+    task: Task, removed_job: int | None = None, states: tuple[tuple[int, JobState], ...] | None = None
+) -> Task:
+    """Keep the job states in step with the jobs after the images of a task changed.
+
+    States stay with their job number; a removed job takes its state with it and the later ones move up by
+    one, as the jobs do. States of numbers the task no longer has are dropped.
+
+    Args:
+        task: the task, with its images as they are now.
+        removed_job: the number of a job whose images were deleted, or None.
+        states: the states to start from (the ones before the change), or None for the states of ``task``.
+
+    Returns:
+        The task with the states that still apply.
+    """
+    count = len(jobs_of(task)) if task.images else 0
+    kept: list[tuple[int, JobState]] = []
+    for number, state in task.job_states if states is None else states:
+        if removed_job is not None and number == removed_job:
+            continue
+        moved = number - 1 if removed_job is not None and number > removed_job else number
+        if moved <= count:
+            kept.append((moved, state))
+    return replace(task, job_states=tuple(kept))
 
 
 def unique_name(name: str, tasks: Iterable[Task]) -> str:

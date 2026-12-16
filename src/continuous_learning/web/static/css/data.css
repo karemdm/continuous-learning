@@ -555,6 +555,8 @@
 .job-done .icon { inline-size: 1em; block-size: 1em; }
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
+/* the state of a job, set by the person: a small menu in the column of the date, which a job does not have */
+.tasks-table .job-state { inline-size: auto; min-block-size: var(--control-row); font-size: var(--text-base); }
 
 /* one search field: the menu of what it searches, then the box of the choice (and Search for the content) */
 #data-search { flex: 1 1 26rem; max-inline-size: 40rem; min-inline-size: min(16rem, 100%); }
@@ -588,6 +590,7 @@
   .tasks-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
   .tasks-table th, .tasks-table td { display: block; padding: 0; border: 0; white-space: normal; }
   .tasks-table tr > :nth-child(3), .tasks-table tr > :nth-child(5) { display: none; }
+  .tasks-table .job-row > :nth-child(5) { display: block; }  /* the state of a job stays */
   .tasks-table .task-cell { display: block; flex: 1 1 auto; }
   .tasks-table .job-cell { padding-inline-start: var(--space-4) !important; flex: 1 1 auto; }
   .tasks-table .cell-progress { flex: 1 1 100%; white-space: normal; }

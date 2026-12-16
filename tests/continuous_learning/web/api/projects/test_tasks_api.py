@@ -195,14 +195,14 @@ def test_the_jobs_of_a_task_come_with_their_progress(client, two):
         "job_size": 2,
         "type": "classification",
         "jobs": [
-            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2, "references": 0, "notes": 0},
-            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0, "references": 0, "notes": 0},
-            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1, "references": 0, "notes": 0},
+            {"n": 1, "first": 1, "last": 2, "images": 2, "labeled": 2, "references": 0, "notes": 0, "state": "new"},
+            {"n": 2, "first": 3, "last": 4, "images": 2, "labeled": 0, "references": 0, "notes": 0, "state": "new"},
+            {"n": 3, "first": 5, "last": 5, "images": 1, "labeled": 1, "references": 0, "notes": 0, "state": "new"},
         ],
     }
     single = client.get(f"/api/projects/{two}/tasks/2/jobs").json()
     assert single["job_size"] is None and single["jobs"] == [
-        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0, "references": 0, "notes": 0}
+        {"n": 1, "first": 1, "last": 3, "images": 3, "labeled": 0, "references": 0, "notes": 0, "state": "new"}
     ]
     assert client.get(f"/api/projects/{two}/tasks/9/jobs").json()["code"] == "task_not_found"
     assert client.get(f"/api/projects/{two}/tasks/1/jobs", params={"type": "x"}).status_code == 404

@@ -23,12 +23,16 @@ from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     Task,
     check_job_size,
+    check_job_state,
     clean_task_name,
     default_name,
+    fit_job_states,
     job_counts,
     job_of,
+    job_state,
     jobs_of,
     parse_job_size,
+    with_job_state,
 )
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
@@ -202,6 +206,35 @@ def test_the_task_round_trips_through_json_and_ignores_unknown_fields():
     assert Task.from_json({"id": 1, "name": "n", "images": ["a"]}) == Task(1, "n", "", None, ("a",))
     with pytest.raises(KeyError):
         Task.from_json({"id": 1, "name": "n"})
+
+
+def test_the_job_states_round_trip_and_an_unknown_state_is_damage():
+    task = Task(1, "n", "t", 1, ("a", "b", "c"), job_states=((1, "done"), (3, "in_progress")))
+    assert task.to_json()["job_states"] == {"1": "done", "3": "in_progress"}
+    assert Task.from_json(task.to_json()) == task
+    with pytest.raises(ValueError, match="unknown job state"):
+        Task.from_json({**task.to_json(), "job_states": {"1": "closed"}})
+    with pytest.raises(TypeError):
+        Task.from_json({**task.to_json(), "job_states": ["done"]})
+    assert check_job_state("new") == "new"
+
+
+def test_a_job_state_is_set_and_new_is_not_stored():
+    task = Task(1, "n", "t", 1, ("a", "b", "c"))
+    assert job_state(task, 2) == "new"
+    marked = with_job_state(with_job_state(task, 3, "done"), 1, "in_progress")
+    assert marked.job_states == ((1, "in_progress"), (3, "done"))
+    assert with_job_state(marked, 1, "new").job_states == ((3, "done"),)
+    assert [count.state for count in job_counts(marked, set())] == ["in_progress", "new", "done"]
+
+
+def test_the_states_follow_the_jobs_and_drop_the_jobs_that_are_gone():
+    task = Task(1, "n", "t", 1, ("a", "b", "c"), job_states=((1, "done"), (2, "in_progress"), (3, "done")))
+    shorter = Task(1, "n", "t", 1, ("a", "c"), job_states=task.job_states)
+    assert fit_job_states(shorter).job_states == ((1, "done"), (2, "in_progress"))
+    assert fit_job_states(shorter, removed_job=2).job_states == ((1, "done"), (2, "done"))
+    fresh = Task(1, "n", "t", 1, ("a", "c"))
+    assert fit_job_states(fresh, 1, task.job_states).job_states == ((1, "in_progress"), (2, "done"))
 
 
 # -- registering the images of an import ------------------------------------------------------------------
