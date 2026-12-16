@@ -1,0 +1,1 @@
+- A folder import hashes, copies and makes the thumbnails of its images on several threads (the cores but one), several times faster than before; the order of the images, the progress and the cancel stay as they were.

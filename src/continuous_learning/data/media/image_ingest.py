@@ -6,7 +6,9 @@ import io
 import os
 import shutil
 import tempfile
-from collections.abc import Sequence
+from collections import deque
+from collections.abc import Iterator, Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from typing import BinaryIO
@@ -21,6 +23,7 @@ from continuous_learning.data.media.image_collect import (
     now_group,
     upload_folder,
 )
+from continuous_learning.data.media.image_parallel import AHEAD_PER_WORKER, Prepared, Probe, worker_count
 from continuous_learning.data.media.image_records import (
     CHUNK,
     EXTENSIONS,
@@ -185,39 +188,116 @@ class ImageIngest(ImageStore):
         pairs = find_pairs(places) if detect_masks else Pairs()
         masks_of = pairs.of_image()
         run.report.masks_unsure += len(pairs.ambiguous)
-        total = len(candidates) - len(pairs.masks)  # the progress counts images; masks go with their image
-        done = 0
+        images = [position for position in range(len(candidates)) if position not in pairs.masks]
+        total = len(images)  # the progress counts images; masks go with their image
+        workers = worker_count()
+        upcoming = iter(images)
+        pending: deque[tuple[int, Future[Prepared]]] = deque()
         if progress:
             progress(0, total)
         try:
-            for position, candidate in enumerate(candidates):
-                if position in pairs.masks:
-                    continue
-                if cancelled and cancelled():
-                    run.report.cancelled = True
-                    break
-                image_id = self._ingest_one(candidate, run)
-                if image_id is not None:
-                    run.report.resolved[position] = image_id
-                done += 1
-                for mask in masks_of.get(position, []):
-                    as_image = self._ingest_mask(candidates[mask], image_id, run)
-                    if as_image is not None:
-                        run.report.resolved[mask] = as_image
-                if run.dirty >= batch_size(len(run.known)):
-                    self._commit(project_id, run)
-                if progress:
-                    progress(done, total)
+            with ThreadPoolExecutor(workers, thread_name_prefix="import") as pool:
+                try:
+                    for done in range(1, total + 1):
+                        self._submit_ahead(
+                            pool, pending, upcoming, candidates, run, workers * AHEAD_PER_WORKER
+                        )
+                        if cancelled and cancelled():
+                            run.report.cancelled = True
+                            break
+                        position, future = pending.popleft()
+                        self._take(project_id, candidates, position, future.result(), masks_of, run)
+                        if progress:
+                            progress(done, total)
+                finally:
+                    for _, future in pending:
+                        future.cancel()  # files not started; the running ones end before the pool closes
         finally:
             self._commit(project_id, run)
         return run.report
 
-    def _ingest_one(self, candidate: Candidate, run: _Run) -> str | None:
+    def _submit_ahead(
+        self,
+        pool: ThreadPoolExecutor,
+        pending: deque[tuple[int, Future[Prepared]]],
+        upcoming: Iterator[int],
+        candidates: Sequence[Candidate],
+        run: _Run,
+        ahead: int,
+    ) -> None:
+        """Give the threads the next files, so that ``ahead`` of them are prepared or being prepared.
+
+        Args:
+            pool: the threads.
+            pending: the files given and not taken yet, in order (filled here).
+            upcoming: the positions of the images not given yet.
+            candidates: every file of the import.
+            run: the state of the import (its images tell which bytes need no store).
+            ahead: how many files to keep given.
+        """
+        while len(pending) < ahead:
+            position = next(upcoming, None)
+            if position is None:
+                return
+            pending.append((position, pool.submit(self._prepare, candidates[position], run.known)))
+
+    def _prepare(self, candidate: Candidate, known: Mapping[str, ImageRecord]) -> Prepared:
+        """Hash a file and store it when the project does not have its bytes (runs on a thread of the pool).
+
+        Args:
+            candidate: the file.
+            known: the images of the project so far (only read).
+
+        Returns:
+            Its probe and what the store gave (the failure included, for the job thread to report or raise).
+        """
+        found = self._probe(candidate)
+        if found.refused is not None or found.image_id in known:
+            return Prepared(found)
+        try:
+            return Prepared(found, self._store(candidate.path, found.image_id))
+        except Exception as error:  # noqa: BLE001 - the job thread raises or reports it in the order of the files
+            return Prepared(found, error)
+
+    def _take(
+        self,
+        project_id: str,
+        candidates: Sequence[Candidate],
+        position: int,
+        ready: Prepared,
+        masks_of: dict[int, list[int]],
+        run: _Run,
+    ) -> None:
+        """Record a prepared image, then its masks, and write the index when enough changed.
+
+        Args:
+            project_id: the project id.
+            candidates: every file of the import.
+            position: the position of the image.
+            ready: what a thread found and stored for it.
+            masks_of: the positions of the masks of each image.
+            run: the state of the import.
+
+        Raises:
+            DiskFull: if the disk has no space left.
+        """
+        image_id = self._ingest_one(candidates[position], run, ready)
+        if image_id is not None:
+            run.report.resolved[position] = image_id
+        for mask in masks_of.get(position, []):
+            as_image = self._ingest_mask(candidates[mask], image_id, run)
+            if as_image is not None:
+                run.report.resolved[mask] = as_image
+        if run.dirty >= batch_size(len(run.known)):
+            self._commit(project_id, run)
+
+    def _ingest_one(self, candidate: Candidate, run: _Run, ready: Prepared | None = None) -> str | None:
         """Import one file, recording the result in the report of the run.
 
         Args:
             candidate: the file.
             run: the state of the import.
+            ready: what a thread already found and stored for it; None to do it here.
 
         Returns:
             The id of the image (new or the one it duplicates), or None when the file was refused.
@@ -226,7 +306,7 @@ class ImageIngest(ImageStore):
             DiskFull: if the disk has no space left.
         """
         try:
-            return self._import_file(candidate, run)
+            return self._import_file(candidate, run, ready)
         except ImageRefused as error:
             run.report.refused.append(Refusal(candidate.name, error.code, error.public_params))
             return None
@@ -301,12 +381,13 @@ class ImageIngest(ImageStore):
             temp.unlink(missing_ok=True)
             raise
 
-    def _import_file(self, candidate: Candidate, run: _Run) -> str:
-        """Hash a file and add it to the run as a new image or as a duplicate.
+    def _import_file(self, candidate: Candidate, run: _Run, ready: Prepared | None = None) -> str:
+        """Add a file to the run as a new image or as a duplicate.
 
         Args:
             candidate: the file.
             run: the state of the import.
+            ready: what a thread already found and stored for it; None to hash and store it here.
 
         Returns:
             The id of the image: the new one, or the one the file duplicates.
@@ -315,36 +396,63 @@ class ImageIngest(ImageStore):
             ImageRefused: if the file cannot be imported.
             DiskFull: if the disk has no space left.
         """
+        found = ready.probe if ready is not None else self._probe(candidate)
+        if found.refused is not None:
+            raise found.refused
+        existing = run.known.get(found.image_id)
+        if existing is not None:
+            self._duplicate(existing, candidate, run)
+            return found.image_id
+        stored = ready.stored if ready is not None else None
+        if isinstance(stored, Exception):
+            raise stored
+        info = stored if stored is not None else self._store(candidate.path, found.image_id)
+        self._record(candidate, found, info, run)
+        return found.image_id
+
+    def _probe(self, candidate: Candidate) -> Probe:
+        """Check the type and the size of a file and hash it.
+
+        Args:
+            candidate: the file.
+
+        Returns:
+            Its id and size, or the refusal (``unsupported_type``, ``empty_file`` or ``unreadable_file``).
+        """
         path = candidate.path
         if path.suffix.lower() not in EXTENSIONS:
-            raise ImageRefused("unsupported_type")
+            return Probe(refused=ImageRefused("unsupported_type"))
         try:
             size = path.stat().st_size
             if size == 0:
-                raise ImageRefused("empty_file")
-            image_id = hash_file(path)
-        except OSError as error:
-            raise ImageRefused("unreadable_file") from error
-        existing = run.known.get(image_id)
-        if existing is not None:
-            self._duplicate(existing, candidate, run)
-            return image_id
-        info = self._store(path, image_id)
-        run.known[image_id] = ImageRecord(
-            id=image_id,
+                return Probe(refused=ImageRefused("empty_file"))
+            return Probe(hash_file(path), size)
+        except OSError:
+            return Probe(refused=ImageRefused("unreadable_file"))
+
+    def _record(self, candidate: Candidate, found: Probe, info: ImageInfo, run: _Run) -> None:
+        """Add a stored file to the run as a new image.
+
+        Args:
+            candidate: the file.
+            found: its id and size.
+            info: its size as displayed and its format.
+            run: the state of the import.
+        """
+        run.known[found.image_id] = ImageRecord(
+            id=found.image_id,
             name=candidate.name,
             aliases=(),
             extension=info.extension,
-            source=candidate.source or str(path),
-            bytes=size,
+            source=candidate.source or str(candidate.path),
+            bytes=found.size,
             width=info.width,
             height=info.height,
             added=utc_now(),
             group=candidate.group,
         )
-        run.report.added.append(Added(image_id, candidate.name))
+        run.report.added.append(Added(found.image_id, candidate.name))
         run.dirty += 1
-        return image_id
 
     def _duplicate(self, existing: ImageRecord, candidate: Candidate, run: _Run) -> None:
         """Record a file whose bytes the project already has; a new name becomes an alias.
