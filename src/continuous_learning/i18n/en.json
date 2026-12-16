@@ -3682,7 +3682,7 @@
   "error.example_invalid": "The downloaded file is not the expected one, so it was deleted. Nothing was kept.",
   "ui.example.button": "Example project",
   "ui.example.title": "Example project",
-  "ui.example.intro": "Try the app with a small public dataset. It is downloaded only if you agree and becomes a classification project with its classes already set. Only a few dozen images are kept: about half are labeled to teach and half are kept to measure.",
+  "ui.example.intro": "Try the app with a small public dataset. It is downloaded only if you agree and becomes a classification project with its classes already set. A few images come labeled to teach, a few are kept to measure, and most are left for you to label, so you can learn and review suggestions.",
   "ui.example.facts": "Images: {images}. Classes: {names}.",
   "ui.example.author": "Author: {author}.",
   "ui.example.source": "Source",

@@ -3682,7 +3682,7 @@
   "error.example_invalid": "O arquivo baixado não é o esperado, então foi apagado. Nada foi mantido.",
   "ui.example.button": "Projeto de exemplo",
   "ui.example.title": "Projeto de exemplo",
-  "ui.example.intro": "Experimente o app com um dataset público pequeno. Ele só é baixado se você concordar e vira um projeto de classificação com as classes já definidas. Só algumas dezenas de imagens são mantidas: cerca de metade vem rotulada para ensinar e metade fica reservada para medir.",
+  "ui.example.intro": "Experimente o app com um dataset público pequeno. Ele só é baixado se você concordar e vira um projeto de classificação com as classes já definidas. Algumas imagens vêm rotuladas para ensinar, algumas ficam reservadas para medir e a maioria fica para você rotular, para aprender e revisar sugestões.",
   "ui.example.facts": "Imagens: {images}. Classes: {names}.",
   "ui.example.author": "Autoria: {author}.",
   "ui.example.source": "Fonte",

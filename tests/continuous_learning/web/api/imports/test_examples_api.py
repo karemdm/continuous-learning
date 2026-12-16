@@ -104,9 +104,11 @@ def test_the_probe_header_never_hides_a_real_error(client, kit):
     assert answer.status_code == 404 and "X-Consent-Needed" not in answer.headers
 
 
-def test_a_sample_keeps_a_few_images_of_each_class_half_to_teach_and_half_to_measure(client, example_kit):
+def test_an_example_teaches_a_few_keeps_a_few_to_measure_and_leaves_the_rest_to_label(client, example_kit):
+    labeled = [f"{name}/{name}_{number}.jpg" for name in ("cracked", "healthy") for number in range(4)]
+    unlabeled = [f"{name}/{name}_{number}.jpg" for name in ("cracked", "healthy") for number in (4, 5)]
     client.app.state.examples = example_kit.build(
-        counts={"cracked": 6, "healthy": 6}, images=8, sample_per_class=4
+        counts={"cracked": 6, "healthy": 6}, images=12, labeled=labeled, unlabeled=unlabeled, teach=2
     )
     client.app.state.examples_url = example_kit.url
     wait_for(client, download(client).json()["id"])
@@ -114,6 +116,8 @@ def test_a_sample_keeps_a_few_images_of_each_class_half_to_teach_and_half_to_mea
     done = wait_for(client, made["job"]["id"])
     assert done["state"] == "done"
     labels = done["result"]["labels"]
-    assert (labels["taught"], labels["reference"]) == (4, 4)
+    assert (labels["taught"], labels["reference"], labels["unlabeled"]) == (4, 4, 4)
+    classes = client.get(f"/api/projects/{made['project']['id']}/types/classification/classes").json()
+    assert sorted(item["name"] for item in classes["classes"]) == ["cracked", "healthy"]
     listing = client.get(f"/api/projects/{made['project']['id']}/images?limit=1&type=classification").json()
-    assert listing["total"] == 8
+    assert listing["total"] == 12

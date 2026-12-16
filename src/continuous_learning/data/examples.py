@@ -7,6 +7,11 @@ the archive is downloaded to ``<workspace>/cache/examples/<id>/`` only when the 
 checked against the pinned size and SHA-256, and only the images of the chosen folder are unpacked, with
 their class folders. Then ``folder_of`` gives the folder the labelled import reads.
 
+An entry can pin the images it keeps: ``labeled`` (``class/file`` inside the folder) keep their class, and
+``unlabeled`` are unpacked into ``_unlabeled``, imported with no label so the person has images to label and
+suggestions to review. The pinned images hold no near-copies of each other, so the images that teach and the
+ones kept to measure never share a near-copy group.
+
 A cancel stops between two chunks and deletes the partial file. An archive that is not the pinned one, or that
 holds unsafe names or too much, is deleted and the example stays not downloaded.
 """
@@ -31,6 +36,7 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, replace_file
+from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.ml.catalog.weights import Cancelled, DownloadCancelled, Progress, stream_download
 from continuous_learning.paths import EXAMPLES_DIR
 
@@ -44,7 +50,6 @@ IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 MAX_FILES = 5_000
 MAX_UNPACKED = 200_000_000  # bytes the chosen entries may unpack to: a pinned archive never comes near it
 HEX64 = 64
-MAX_SAMPLE = 100
 
 
 class ExampleError(Exception):
@@ -79,13 +84,11 @@ class Example:
         sha256: the SHA-256 of the archive.
         bytes: the size of the archive.
         folder: the folder inside the archive whose sub-folders are the classes.
-        images: how many images the example keeps (``sample_per_class`` of each class when it is a sample).
+        images: how many images the example keeps (``labeled`` and ``unlabeled`` when it pins them).
         classes: the names of the class folders.
-        sample_per_class: keep only this many images of each class (evenly spread over the file names), 0 for
-            all. A sample is small and, unless ``teach`` says otherwise, half of it is kept to measure.
-        teach: how many images of each class teach in a sample (0 for half of ``sample_per_class``); the rest
-            is kept to measure. Images that are near a teaching one do not count, so a sample of near-copies
-            teaches fewer to keep enough to measure.
+        labeled: the images kept with their class (``class/file``), empty for every image of the folder.
+        unlabeled: the images kept with no label (``class/file``), unpacked into ``_unlabeled``.
+        teach: how many labelled images of each class teach (0 for all); the rest is kept to measure.
     """
 
     id: str
@@ -103,17 +106,27 @@ class Example:
     folder: str
     images: int
     classes: tuple[str, ...]
-    sample_per_class: int = 0
+    labeled: tuple[str, ...] = ()
+    unlabeled: tuple[str, ...] = ()
     teach: int = 0
 
     @property
     def teach_per_class(self) -> int | None:
-        """Give how many images of each class teach when the example is a sample (the rest measure).
+        """Give how many labelled images of each class teach (the rest measure).
 
         Returns:
-            ``teach``, else half of ``sample_per_class``, or None when the whole folder teaches.
+            ``teach``, or None when every labelled image teaches.
         """
-        return self.teach or self.sample_per_class // 2 or None
+        return self.teach or None
+
+    @property
+    def folders(self) -> list[str]:
+        """Give the folders the unpacked example holds.
+
+        Returns:
+            The classes, sorted, with ``_unlabeled`` when the example keeps images with no label.
+        """
+        return sorted([*self.classes, *([UNLABELED_NAME] if self.unlabeled else [])])
 
 
 def _text(data: dict[str, Any], key: str) -> str:
@@ -175,41 +188,46 @@ def _count(data: dict[str, Any], key: str) -> int:
     return value
 
 
-def _sample(data: dict[str, Any]) -> int:
-    """Read the optional size of the sample per class.
+def _teach(data: dict[str, Any]) -> int:
+    """Read the optional number of labelled images per class that teach.
 
     Args:
         data: the JSON object.
 
     Returns:
-        The number (0 when the example is not a sample).
+        The number (0 when every labelled image teaches).
 
     Raises:
-        ExampleError: if it is not an even whole number from 0 to 100 (so half of it teaches).
-    """
-    value = data.get("sample_per_class", 0)
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_SAMPLE or value % 2:
-        raise ExampleError("sample_per_class", "must be an even whole number from 0 to 100")
-    return value
-
-
-def _teach(data: dict[str, Any], sample: int) -> int:
-    """Read the optional number of images per class that teach.
-
-    Args:
-        data: the JSON object.
-        sample: the size of the sample per class.
-
-    Returns:
-        The number (0 for half of the sample).
-
-    Raises:
-        ExampleError: if it is not a whole number from 0 to one less than the sample.
+        ExampleError: if it is not a whole number from 0.
     """
     value = data.get("teach", 0)
-    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < max(sample, 1):
-        raise ExampleError("teach", "must be a whole number below the sample size")
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ExampleError("teach", "must be a whole number from 0")
     return value
+
+
+def _pinned(data: dict[str, Any], key: str, classes: Sequence[str]) -> tuple[str, ...]:
+    """Read an optional list of pinned images, each ``class/file`` inside the folder.
+
+    Args:
+        data: the JSON object.
+        key: ``labeled`` or ``unlabeled``.
+        classes: the class folders.
+
+    Returns:
+        The paths (empty when the field is not given).
+
+    Raises:
+        ExampleError: if it is not a list of distinct paths of a class folder and a plain file name.
+    """
+    value = data.get(key, [])
+    if not isinstance(value, list) or len(set(map(str, value))) != len(value):
+        raise ExampleError(key, "must be a list of distinct paths")
+    for item in value:
+        parts = item.split("/") if isinstance(item, str) else []
+        if len(parts) != 2 or parts[0] not in classes or not parts[1] or parts[1].startswith("."):
+            raise ExampleError(key, "each path is a class folder and a file name")
+    return tuple(value)
 
 
 def validate_example(data: Any, path: Path) -> Example:
@@ -249,7 +267,10 @@ def validate_example(data: Any, path: Path) -> Example:
     folder = PurePosixPath(_text(data, "folder"))
     if folder.is_absolute() or ".." in folder.parts or "\\" in str(folder):
         raise ExampleError("folder", "must be a relative folder inside the archive")
-    sample = _sample(data)
+    names = tuple(str(item) for item in classes)
+    labeled, unlabeled = _pinned(data, "labeled", names), _pinned(data, "unlabeled", names)
+    if (labeled or unlabeled) and len(labeled) + len(unlabeled) != _count(data, "images"):
+        raise ExampleError("images", "must count the pinned images")
     return Example(
         id=example_id,
         type=_text(data, "type"),
@@ -265,9 +286,10 @@ def validate_example(data: Any, path: Path) -> Example:
         bytes=_count(data, "bytes"),
         folder=str(folder),
         images=_count(data, "images"),
-        classes=tuple(str(item) for item in classes),
-        sample_per_class=sample,
-        teach=_teach(data, sample),
+        classes=names,
+        labeled=labeled,
+        unlabeled=unlabeled,
+        teach=_teach(data),
     )
 
 
@@ -382,34 +404,23 @@ def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
     return path if inside and path.suffix.lower() in IMAGE_SUFFIXES else None
 
 
-def _sampled(
-    chosen: list[tuple[zipfile.ZipInfo, PurePosixPath]], per_class: int
-) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
-    """Keep ``per_class`` images of each class folder, evenly spread over its file names (all when 0).
-
-    Neighbouring file names are often crops of the same photo, so the images are taken at an even
-    step instead of from the start of the list: the teach and the measure halves then share fewer
-    near-copies.
+def _target(path: PurePosixPath, example: Example) -> PurePosixPath | None:
+    """Give where an image of a class folder is unpacked, inside the folder of the classes.
 
     Args:
-        chosen: the entries of the class folders.
-        per_class: how many to keep of each class.
+        path: the entry in the archive.
+        example: the example.
 
     Returns:
-        The kept entries.
+        ``class/file`` for every image, or for a pinned labelled one; ``_unlabeled/file`` for a pinned
+        unlabelled one; None for an image the example does not pin.
     """
-    if not per_class:
-        return chosen
-    folders: dict[str, list[tuple[zipfile.ZipInfo, PurePosixPath]]] = {}
-    for info, path in sorted(chosen, key=lambda item: item[1].as_posix()):
-        folders.setdefault(path.parent.as_posix(), []).append((info, path))
-    kept: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
-    for entries in folders.values():
-        if len(entries) <= per_class:
-            kept.extend(entries)
-        else:
-            kept.extend(entries[index * len(entries) // per_class] for index in range(per_class))
-    return kept
+    inner = path.relative_to(example.folder).as_posix()
+    if inner in example.unlabeled:
+        return PurePosixPath(UNLABELED_NAME, path.name)
+    if not (example.labeled or example.unlabeled) or inner in example.labeled:
+        return PurePosixPath(inner)
+    return None
 
 
 def unpack(archive: Path, target: Path, example: Example) -> int:
@@ -428,12 +439,12 @@ def unpack(archive: Path, target: Path, example: Example) -> int:
     """
     try:
         with zipfile.ZipFile(archive) as bundle:
-            chosen = [(info, path) for info in bundle.infolist() if (path := _wanted(info, example.folder))]
-            chosen = _sampled(chosen, example.sample_per_class)
+            found = [(info, path) for info in bundle.infolist() if (path := _wanted(info, example.folder))]
+            chosen = [(info, place) for info, path in found if (place := _target(path, example))]
             if len(chosen) > MAX_FILES or sum(info.file_size for info, _ in chosen) > MAX_UNPACKED:
                 raise ExampleError("archive", "holds too much")
-            for info, path in chosen:
-                destination = target.joinpath(*path.parts)
+            for info, place in chosen:
+                destination = target.joinpath(*PurePosixPath(example.folder).parts, *place.parts)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with bundle.open(info) as source, destination.open("wb") as handle:
                     shutil.copyfileobj(source, handle)
@@ -465,7 +476,7 @@ def _finish(workspace_root: Path, part: Path, example: Example) -> Path:
     except (ExampleError, OSError) as error:
         shutil.rmtree(root, ignore_errors=True)
         raise ExampleInvalid(example.id) from error
-    if count != example.images or found != sorted(example.classes):
+    if count != example.images or found != example.folders:
         shutil.rmtree(root, ignore_errors=True)
         raise ExampleInvalid(example.id)
     part.unlink(missing_ok=True)

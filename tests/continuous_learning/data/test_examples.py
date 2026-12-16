@@ -39,10 +39,12 @@ def test_the_catalogue_entry_of_the_package_is_valid_and_pins_what_it_downloads(
     assert example.url.startswith("https://") and len(example.sha256) == 64 and example.bytes > 0
     assert (
         sorted(example.classes) == ["cracked", "healthy"]
-        and example.images == 200
-        and example.sample_per_class == 100
-        and example.teach_per_class == 20
+        and example.images == 132
+        and example.teach_per_class == 10
+        and (len(example.labeled), len(example.unlabeled)) == (60, 72)
     )
+    assert not set(example.labeled) & set(example.unlabeled)
+    assert example.folders == ["_unlabeled", "cracked", "healthy"]
     assert [path.name for path in EXAMPLES_DIR.glob("*.json")] == ["concrete-surface.json"]
 
 
@@ -200,11 +202,49 @@ def test_a_download_job_cancelled_before_it_starts_ends_cancelled_with_nothing_k
         workspace.close()
 
 
-def test_a_sample_size_must_be_an_even_whole_number_and_half_of_it_teaches(example_kit, tmp_path):
+def test_without_pinned_images_every_labelled_image_teaches(example_kit, tmp_path):
     entry = json.loads(next(example_kit.build().roots[0].glob("*.json")).read_text(encoding="utf-8"))
     path = tmp_path / "tiles.json"
     assert validate_example(entry, path).teach_per_class is None
-    assert validate_example({**entry, "sample_per_class": 20}, path).teach_per_class == 10
-    for bad in (3, -2, 102, True, "4"):
+    assert validate_example({**entry, "teach": 2}, path).teach_per_class == 2
+    for bad in (-1, True, "4"):
         with pytest.raises(ExampleError):
-            validate_example({**entry, "sample_per_class": bad}, path)
+            validate_example({**entry, "teach": bad}, path)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"labeled": "cracked/a.jpg"},
+        {"labeled": ["other/a.jpg"], "images": 1},
+        {"labeled": ["cracked/a.jpg", "cracked/a.jpg"], "images": 2},
+        {"unlabeled": ["cracked/.hidden"], "images": 1},
+        {"unlabeled": ["cracked/x/a.jpg"], "images": 1},
+        {"labeled": ["cracked/cracked_0.jpg"], "images": 5},
+    ],
+)
+def test_pinned_images_must_be_distinct_files_of_a_class_folder_counted_in_images(
+    example_kit, tmp_path, change
+):
+    entry = json.loads(next(example_kit.build().roots[0].glob("*.json")).read_text(encoding="utf-8"))
+    with pytest.raises(ExampleError):
+        validate_example({**entry, **change}, tmp_path / "tiles.json")
+
+
+def test_only_the_pinned_images_are_unpacked_and_the_unlabelled_ones_have_their_own_folder(
+    tmp_path, example_kit
+):
+    pinned = {
+        "labeled": ["cracked/cracked_0.jpg", "healthy/healthy_1.jpg"],
+        "unlabeled": ["cracked/cracked_2.jpg", "healthy/healthy_3.jpg"],
+        "images": 4,
+    }
+    example = example_kit.build(**pinned).get("tiles")
+    folder = fetch(tmp_path / "ws", example, example_kit.url)
+    found = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*.jpg"))
+    assert found == [
+        "_unlabeled/cracked_2.jpg",
+        "_unlabeled/healthy_3.jpg",
+        "cracked/cracked_0.jpg",
+        "healthy/healthy_1.jpg",
+    ]

@@ -169,7 +169,7 @@ touch and the focus returns to the row's Change button. The remapped keys never 
 
 First open (no projects): three cards side by side (stacked on phones): "1 Pick what to find", "2 Label about 30
 images", "3 Let the model suggest". Buttons **Create my first project** and **Example project** (a
-downloadable public dataset with source and licence shown, cancel keeps nothing; not inside the wheel; see below). The example is a small sample (20 images of each class); about half is labeled to teach and half is kept to measure, so Label, Learn, Review and Evaluate can be tried in minutes.
+downloadable public dataset with source and licence shown, cancel keeps nothing; not inside the wheel; see below). The example is a small sample with no near-copies of each other: a few images teach, a few are kept to measure and most come with no label, so Label, Learn, Review and Evaluate can be tried in minutes.
 
 New-project dialog (one screen, three fields): Name; "What do you want to do?" with three large cards (image
 classes first; the other annotation types are shown disabled until they exist); Image folder (optional).
@@ -241,7 +241,7 @@ The file is checked against the pinned checksum before it is used; a file that i
 Then the app makes a classification project whose classes are the folders of the dataset, imports the images
 with their classes like any import with classes and opens its Data page. An example that is already downloaded
 shows **Create project** and needs no new download; a name that is already taken gets a number. The size is shown only in the consent dialog, not on the card.
-The catalogue is `ml/examples/<id>.json` (address, `sha256`, `bytes`, `licence`, `source`, folder of the classes).
+The catalogue is `ml/examples/<id>.json` (address, `sha256`, `bytes`, `licence`, `source`, folder of the classes, and the images it keeps: `labeled` with their class, of which `teach` per class teach and the rest is kept to measure, and `unlabeled` with no label).
 
 **New project** is one dialog: Name, Description (optional) and the annotation types (*Type*) as a compact list with a checkbox on each line. Classification, detection, segmentation and anomaly can be chosen. Segmentation is one
 type, "Outline objects and regions": the person draws each object, and whether a model gives separate objects or the

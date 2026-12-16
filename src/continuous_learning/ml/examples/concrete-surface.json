@@ -1,7 +1,10 @@
 {
   "id": "concrete-surface",
   "type": "classification",
-  "name": {"pt": "Superfície de concreto: com fissura ou íntegra", "en": "Concrete surface: cracked or healthy"},
+  "name": {
+    "pt": "Superfície de concreto: com fissura ou íntegra",
+    "en": "Concrete surface: cracked or healthy"
+  },
   "description": {
     "pt": "Fotos pequenas de superfícies de concreto, com fissura ou íntegras, já separadas em uma pasta por classe.",
     "en": "Small photos of concrete surfaces, cracked or healthy, already sorted into one folder per class."
@@ -15,8 +18,47 @@
   "sha256": "f7cac730c402f19124b3a1a86d30918e5d0ab56b4bab5aa598eda4590229b580",
   "bytes": 12604747,
   "folder": "databinary/processed",
-  "images": 200,
-  "sample_per_class": 100,
-  "teach": 20,
-  "classes": ["cracked", "healthy"]
+  "images": 132,
+  "teach": 10,
+  "classes": [
+    "cracked",
+    "healthy"
+  ],
+  "labeled": [
+    "cracked/d035_t_c_155.jpg", "cracked/d035_t_c_159.jpg", "cracked/d035_t_c_163.jpg", "cracked/d035_t_c_167.jpg",
+    "cracked/d035_t_c_171.jpg", "cracked/d035_t_c_177.jpg", "cracked/d035_t_c_182.jpg", "cracked/d035_t_c_187.jpg",
+    "cracked/d035_t_c_191.jpg", "cracked/d035_t_c_195.jpg", "cracked/d035_t_c_201.jpg", "cracked/d035_t_c_205.jpg",
+    "cracked/d035_t_c_209.jpg", "cracked/d035_t_c_216.jpg", "cracked/d035_t_c_220.jpg", "cracked/d035_t_c_228.jpg",
+    "cracked/d035_t_c_232.jpg", "cracked/d035_t_c_237.jpg", "cracked/d035_t_c_241.jpg", "cracked/d035_t_c_245.jpg",
+    "cracked/d035_t_c_251.jpg", "cracked/d035_t_c_255.jpg", "cracked/d035_t_c_260.jpg", "cracked/d035_t_c_264.jpg",
+    "cracked/d035_t_c_270.jpg", "cracked/d035_t_c_278.jpg", "cracked/d035_t_c_285.jpg", "cracked/d035_t_c_289.jpg",
+    "cracked/d035_t_c_293.jpg", "cracked/d035_t_c_297.jpg", "healthy/d035_b_h_004.jpg", "healthy/d035_b_h_007.jpg",
+    "healthy/d035_b_h_012.jpg", "healthy/d035_b_h_014.jpg", "healthy/d035_b_h_018.jpg", "healthy/d035_b_h_027.jpg",
+    "healthy/d035_b_h_029.jpg", "healthy/d035_b_h_032.jpg", "healthy/d035_b_h_036.jpg", "healthy/d035_b_h_044.jpg",
+    "healthy/d035_b_h_049.jpg", "healthy/d035_b_h_052.jpg", "healthy/d035_b_h_063.jpg", "healthy/d035_b_h_067.jpg",
+    "healthy/d035_b_h_072.jpg", "healthy/d035_b_h_082.jpg", "healthy/d035_b_h_084.jpg", "healthy/d035_b_h_088.jpg",
+    "healthy/d035_b_h_090.jpg", "healthy/d035_b_h_092.jpg", "healthy/d035_b_h_105.jpg", "healthy/d035_b_h_112.jpg",
+    "healthy/d035_b_h_114.jpg", "healthy/d035_b_h_117.jpg", "healthy/d035_b_h_125.jpg", "healthy/d035_b_h_131.jpg",
+    "healthy/d035_b_h_134.jpg", "healthy/d035_b_h_141.jpg", "healthy/d035_b_h_144.jpg", "healthy/d035_b_h_149.jpg"
+  ],
+  "unlabeled": [
+    "cracked/d035_t_c_151.jpg", "cracked/d035_t_c_153.jpg", "cracked/d035_t_c_157.jpg", "cracked/d035_t_c_161.jpg",
+    "cracked/d035_t_c_165.jpg", "cracked/d035_t_c_169.jpg", "cracked/d035_t_c_173.jpg", "cracked/d035_t_c_175.jpg",
+    "cracked/d035_t_c_179.jpg", "cracked/d035_t_c_184.jpg", "cracked/d035_t_c_189.jpg", "cracked/d035_t_c_193.jpg",
+    "cracked/d035_t_c_197.jpg", "cracked/d035_t_c_199.jpg", "cracked/d035_t_c_203.jpg", "cracked/d035_t_c_207.jpg",
+    "cracked/d035_t_c_211.jpg", "cracked/d035_t_c_218.jpg", "cracked/d035_t_c_223.jpg", "cracked/d035_t_c_226.jpg",
+    "cracked/d035_t_c_230.jpg", "cracked/d035_t_c_235.jpg", "cracked/d035_t_c_239.jpg", "cracked/d035_t_c_243.jpg",
+    "cracked/d035_t_c_247.jpg", "cracked/d035_t_c_249.jpg", "cracked/d035_t_c_253.jpg", "cracked/d035_t_c_257.jpg",
+    "cracked/d035_t_c_262.jpg", "cracked/d035_t_c_267.jpg", "cracked/d035_t_c_272.jpg", "cracked/d035_t_c_275.jpg",
+    "cracked/d035_t_c_282.jpg", "cracked/d035_t_c_287.jpg", "cracked/d035_t_c_291.jpg", "cracked/d035_t_c_295.jpg",
+    "healthy/d035_b_h_001.jpg", "healthy/d035_b_h_002.jpg", "healthy/d035_b_h_005.jpg", "healthy/d035_b_h_011.jpg",
+    "healthy/d035_b_h_013.jpg", "healthy/d035_b_h_016.jpg", "healthy/d035_b_h_020.jpg", "healthy/d035_b_h_023.jpg",
+    "healthy/d035_b_h_028.jpg", "healthy/d035_b_h_030.jpg", "healthy/d035_b_h_035.jpg", "healthy/d035_b_h_041.jpg",
+    "healthy/d035_b_h_047.jpg", "healthy/d035_b_h_048.jpg", "healthy/d035_b_h_051.jpg", "healthy/d035_b_h_054.jpg",
+    "healthy/d035_b_h_065.jpg", "healthy/d035_b_h_071.jpg", "healthy/d035_b_h_080.jpg", "healthy/d035_b_h_081.jpg",
+    "healthy/d035_b_h_083.jpg", "healthy/d035_b_h_085.jpg", "healthy/d035_b_h_089.jpg", "healthy/d035_b_h_091.jpg",
+    "healthy/d035_b_h_093.jpg", "healthy/d035_b_h_102.jpg", "healthy/d035_b_h_111.jpg", "healthy/d035_b_h_113.jpg",
+    "healthy/d035_b_h_116.jpg", "healthy/d035_b_h_119.jpg", "healthy/d035_b_h_127.jpg", "healthy/d035_b_h_128.jpg",
+    "healthy/d035_b_h_133.jpg", "healthy/d035_b_h_137.jpg", "healthy/d035_b_h_143.jpg", "healthy/d035_b_h_145.jpg"
+  ]
 }
