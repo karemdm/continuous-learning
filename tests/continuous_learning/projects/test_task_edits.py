@@ -2,13 +2,15 @@
 
 import pytest
 
-from continuous_learning.core.errors_jobs import TaskJobNotFound, TaskNotFound
+from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_jobs import JobSizeInvalid, TaskJobNotFound, TaskNameTaken, TaskNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.task_edits import TaskEdits
+from continuous_learning.projects.task_edits import TaskEdits, without_images
+from continuous_learning.projects.task_models import Task
 from continuous_learning.projects.tasks import Tasks
 
 
@@ -51,3 +53,43 @@ def test_a_missing_job_or_task_and_an_unknown_state_are_refused(setup):
     with pytest.raises(ValueError, match="unknown job state"):
         edits.set_job_state(pid, 1, 1, "closed")  # type: ignore[arg-type]
     assert tasks.get(pid, 1).job_states == ()
+
+
+def test_a_task_is_made_of_images_the_project_has_and_they_leave_their_task(setup):
+    tasks, pid = setup
+    edits = TaskEdits(tasks)
+    edits.set_job_state(pid, 1, 3, "done")
+    task = edits.create_from(pid, [image_id(5), image_id(2), image_id(5)], " Picked ", 1)
+    assert (task.id, task.name, task.job_size, task.open) == (2, "Picked", 1, False)
+    assert task.images == (image_id(5), image_id(2))
+    first = tasks.get(pid, 1)
+    assert first.images == (image_id(1), image_id(3), image_id(4)) and first.job_states == ()
+    assert edits.create_from(pid, [image_id(1)]).name == "Task 2"
+    assert [item.id for item in tasks.load(pid)] == [1, 2, 3]
+
+
+def test_a_task_that_gives_all_its_images_is_removed_and_the_name_is_the_next_default(setup):
+    tasks, pid = setup
+    task = TaskEdits(tasks).create_from(pid, [image_id(n) for n in range(1, 6)])
+    assert task.name == "Task 2" and [item.id for item in tasks.load(pid)] == [2]
+
+
+def test_a_new_task_from_images_is_checked_before_anything_changes(setup):
+    tasks, pid = setup
+    edits = TaskEdits(tasks)
+    with pytest.raises(ImageNotFound):
+        edits.create_from(pid, [image_id(1), "f" * 16])
+    with pytest.raises(TaskNameTaken):
+        edits.create_from(pid, [image_id(1)], "task 1")
+    with pytest.raises(JobSizeInvalid):
+        edits.create_from(pid, [image_id(1)], None, 0)
+    with pytest.raises(ValueError, match="at least one image"):
+        edits.create_from(pid, [])
+    assert [len(item.images) for item in tasks.load(pid)] == [5]
+
+
+def test_without_images_keeps_the_order_and_drops_the_empty_tasks():
+    one = Task(1, "a", "t", 1, ("x", "y"), job_states=((2, "done"),))
+    two = Task(2, "b", "t", None, ("z",))
+    assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",))]
+    assert without_images([one, two], set()) == [one, two]

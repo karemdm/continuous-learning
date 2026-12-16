@@ -56,3 +56,42 @@ def test_the_states_move_up_with_the_jobs_when_a_job_is_deleted(client, pid):
     response = client.delete(f"/api/projects/{pid}/tasks/1/jobs/2", params={"confirm": 2})
     assert response.status_code == 200, response.text
     assert states(client, pid) == ["done", "in_progress", "new"]
+
+
+def image_ids(client, pid, task=1):
+    return [item["id"] for item in client.get(f"/api/projects/{pid}/images?task={task}").json()["items"]]
+
+
+def test_a_task_is_made_of_images_the_project_has(client, pid):
+    ids = image_ids(client, pid)
+    url = f"/api/projects/{pid}/tasks/from-images"
+    response = client.post(url, json={"image_ids": [ids[6], ids[0]], "name": "Picked", "job_size": 1})
+    assert response.status_code == 201, response.text
+    task = response.json()
+    assert (task["id"], task["name"], task["images"], task["jobs"], task["open"]) == (
+        2,
+        "Picked",
+        2,
+        2,
+        False,
+    )
+    assert image_ids(client, pid, 2) == [ids[6], ids[0]]
+    assert image_ids(client, pid, 1) == ids[1:6]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"image_ids": ["f" * 16]}, 404, "image_not_found"),
+        ({"image_ids": "first", "name": "Task 1"}, 409, "task_name_taken"),
+        ({"image_ids": "first", "job_size": 0}, 422, "job_size_invalid"),
+        ({"image_ids": []}, 422, "invalid_request"),
+    ],
+)
+def test_a_task_from_images_is_refused_when_wrong(client, pid, body, status, code):
+    ids = image_ids(client, pid)
+    if body["image_ids"] == "first":
+        body = {**body, "image_ids": ids[:1]}
+    response = client.post(f"/api/projects/{pid}/tasks/from-images", json=body)
+    assert (response.status_code, response.json()["code"]) == (status, code)
+    assert image_ids(client, pid) == ids

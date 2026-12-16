@@ -1,0 +1,1 @@
+- Data: Move to task in the selection bar makes a new task of the selected images (a filter result or a saved view too); they leave the task they were in.
