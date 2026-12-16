@@ -42,8 +42,8 @@ import _common
 import _embedding
 import _instances
 import _matching
+import _sam_adapters
 import numpy as np
-import sam
 from PIL import Image
 
 INSTANCES = "instances"
@@ -140,8 +140,8 @@ class Family:
         self.sam_cache = Path(str(self.inputs["sam_cache"])) if self.inputs.get("sam_cache") else None
         fake = bool((spec.get("test") or {}).get("fake"))
         sam_spec = {**spec, "component": (spec.get("component") or {}).get("sam") or {}}
-        self.sam: sam.FakeAdapter | sam.Sam2Adapter = (
-            sam.FakeAdapter(sam_spec) if fake else sam.Sam2Adapter(sam_spec)
+        self.sam: _sam_adapters.FakeAdapter | _sam_adapters.Sam2Adapter = (
+            _sam_adapters.FakeAdapter(sam_spec) if fake else _sam_adapters.Sam2Adapter(sam_spec)
         )
         self.loaded = False
         self.fallbacks = 0
@@ -166,7 +166,7 @@ class Family:
         target = None if self.sam_cache is None else self.sam_cache / f"{image_id}.f16.npz"
         if target is not None and target.is_file():
             try:
-                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = sam.read_embedding(target)
+                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = _sam_adapters.read_embedding(target)
                 if stored[1] == (int(rgb.shape[0]), int(rgb.shape[1])):
                     return stored[0]
             except (OSError, ValueError):

@@ -31,7 +31,7 @@ def load_worker():
     """Import the worker module the way run.py does: its neighbours are on the path."""
     sys.path.insert(0, str(WORKERS))
     try:
-        spec = importlib.util.spec_from_file_location("sam_worker_for_helper", WORKERS / "sam.py")
+        spec = importlib.util.spec_from_file_location("sam_adapters_for_helper", WORKERS / "_sam_adapters.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     finally:

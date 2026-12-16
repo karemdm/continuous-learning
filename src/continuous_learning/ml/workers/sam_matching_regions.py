@@ -36,10 +36,10 @@ import _embedding
 import _gfsam
 import _mask_view
 import _matcher
+import _sam_adapters
 import _shots
 import det_matching
 import numpy as np
-import sam
 from PIL import Image, UnidentifiedImageError
 
 PROMPTS_FILE = "weights/prompts.npz"
@@ -157,8 +157,8 @@ class Family:
         components: dict[str, Any] = spec.get("component") or {}
         fake = bool((spec.get("test") or {}).get("fake"))
         sam_spec = {**spec, "component": components.get("sam") or {}}
-        self.sam: sam.FakeAdapter | sam.Sam2Adapter = (
-            sam.FakeAdapter(sam_spec) if fake else sam.Sam2Adapter(sam_spec)
+        self.sam: _sam_adapters.FakeAdapter | _sam_adapters.Sam2Adapter = (
+            _sam_adapters.FakeAdapter(sam_spec) if fake else _sam_adapters.Sam2Adapter(sam_spec)
         )
         self.dino: det_matching.FakeDino | PrenormDino = (
             det_matching.FakeDino(spec) if fake else PrenormDino(spec)
@@ -270,14 +270,16 @@ class Family:
         target = None if self.sam_cache is None else self.sam_cache / f"{image_id}.f16.npz"
         if target is not None and target.is_file():
             try:
-                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = sam.read_embedding(target)
+                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = _sam_adapters.read_embedding(target)
                 if stored[1] == (int(rgb.shape[0]), int(rgb.shape[1])):
                     return stored[0]
             except (OSError, ValueError):
                 pass
         arrays: dict[str, np.ndarray] = self.sam.encode(rgb)
         if keep and target is not None:
-            sam.write_embedding(target, arrays, (int(rgb.shape[0]), int(rgb.shape[1])), sam.HALF)
+            _sam_adapters.write_embedding(
+                target, arrays, (int(rgb.shape[0]), int(rgb.shape[1])), _sam_adapters.HALF
+            )
         return arrays
 
     def decode(self, found: dict[str, np.ndarray], hw: tuple[int, int], prompts: np.ndarray) -> np.ndarray:
