@@ -1,0 +1,1 @@
+- Overview: the classes are listed once, in Progress, with Manage classes in its head; a class under the goal links to Data to add images when no image is left to label.

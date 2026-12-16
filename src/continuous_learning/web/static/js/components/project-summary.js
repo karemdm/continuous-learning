@@ -463,7 +463,8 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
     drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
   }
   if (progress) {
-    drawGoalCard(progress, { project, classes: project.classes, counts, ...goalInfo });
+    const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);
+    drawGoalCard(progress, { project, classes: project.classes, counts, unlabeled, ...goalInfo });
   }
   drawTypes(types, {
     project,
@@ -473,5 +474,10 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
     onChange: (type) => changeTypeDialog(project, type, onTypeAdded),
   });
   drawTasks(tasks, { tasks: list, projectId: project.id });
-  drawClasses(classes, { classes: project.classes, counts });
+  if (progress && project.classes.length > 0) {
+    classes.hidden = true;  // the card "Progress" lists the classes
+    classes.replaceChildren();
+  } else {
+    drawClasses(classes, { classes: project.classes, counts });
+  }
 }
