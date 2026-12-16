@@ -15,16 +15,22 @@ DONE = {
 
 
 class Transport:
-    def __init__(self, refuse_predict=False):
+    def __init__(self, refuse_predict=False, current=None, refuse_export=False):
         self.calls = []
         self.refuse_predict = refuse_predict
+        self.current = current
+        self.refuse_export = refuse_export
 
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
         if method == "GET" and path.startswith("/api/jobs/"):
             return DONE
+        if method == "GET" and path.endswith("/models/current"):
+            return {"current": self.current}
         if method == "GET":
             return {"types": ["classification"]}
+        if path.endswith("/export/results") and self.refuse_export:
+            raise ApiError(422, "nothing_to_export", "none")
         if path.endswith("/predict") and self.refuse_predict:
             raise ApiError(409, "model_not_predictable", "learn again")
         if path.endswith("/current"):
@@ -54,11 +60,47 @@ def test_run_on_imports_answers_and_exports_the_new_task(tmp_path, refuse, monke
     posts = [path for method, path, _ in transport.calls if method == "POST"]
     assert posts[0] == "/api/projects/p1/images/import-folder"
     base = "/api/projects/p1/types/classification"
-    middle = (
-        [f"{base}/predict", f"{base}/learn", f"{base}/models/4/current"] if refuse else [f"{base}/predict"]
-    )
+    middle = [f"{base}/predict", f"{base}/learn"] if refuse else [f"{base}/predict"]
     assert posts[1:-1] == middle and posts[-1] == "/api/projects/p1/export/results"
     assert transport.calls[-1][2]["task"] == 7
+
+
+def test_run_on_with_a_learn_round_puts_the_current_version_back(tmp_path, monkeypatch):
+    monkeypatch.setattr("continuous_learning.cli_api.jobs.POLL_SECONDS", 0)
+    (tmp_path / "new").mkdir()
+    transport = Transport(refuse_predict=True, current=2)
+    export_project(transport, parse(tmp_path, "--type", "classification", "--run-on", str(tmp_path / "new")))
+    posts = [path for method, path, _ in transport.calls if method == "POST"]
+    base = "/api/projects/p1/types/classification"
+    export = "/api/projects/p1/export/results"
+    assert posts[1:] == [
+        f"{base}/predict",
+        f"{base}/learn",
+        f"{base}/models/4/current",
+        export,
+        f"{base}/models/2/current",
+    ]
+    assert any(method == "GET" and path == "/api/jobs/j1" for method, path, _ in transport.calls[-4:])
+
+
+def test_run_on_puts_the_current_version_back_when_the_export_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr("continuous_learning.cli_api.jobs.POLL_SECONDS", 0)
+    (tmp_path / "new").mkdir()
+    transport = Transport(refuse_predict=True, current=2, refuse_export=True)
+    with pytest.raises(ApiError):
+        export_project(
+            transport, parse(tmp_path, "--type", "classification", "--run-on", str(tmp_path / "new"))
+        )
+    posts = [path for method, path, _ in transport.calls if method == "POST"]
+    assert posts[-1] == "/api/projects/p1/types/classification/models/2/current"
+
+
+def test_run_on_in_the_live_loop_makes_no_version_current(tmp_path, monkeypatch):
+    monkeypatch.setattr("continuous_learning.cli_api.jobs.POLL_SECONDS", 0)
+    (tmp_path / "new").mkdir()
+    transport = Transport(refuse_predict=True)
+    export_project(transport, parse(tmp_path, "--type", "classification", "--run-on", str(tmp_path / "new")))
+    assert not [path for method, path, _ in transport.calls if method == "POST" and path.endswith("/current")]
 
 
 def test_the_end_says_how_many_answers_were_written():
