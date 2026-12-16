@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "continuous-learning"
 dynamic = ["version"]
 description = "Local web platform for few-shot and continual learning on abstract objects"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"  # the versions the CI tests (ci.yml matrix)
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Karem Daiane Marcomini" }]

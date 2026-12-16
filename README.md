@@ -47,8 +47,9 @@ becomes current only when you decide; every label records who made it (a person 
 
 ## Install
 
-Python 3.12 or newer, any operating system. Install it in a virtual environment inside the checkout and
-activate that environment in every terminal where you run the app:
+Python 3.12, the version the tests run on (3.13 and newer are not supported yet), any operating system.
+Install it in a virtual environment inside the checkout and activate that environment in every terminal where
+you run the app:
 
 ```
 python -m venv .venv

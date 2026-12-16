@@ -48,7 +48,7 @@ jobs:
         # macOS runners often wait long in the queue: pull requests and runs on other branches use Linux and
         # Windows, and macOS runs on main (each push, or on demand), where a failure is fixed in a follow-up.
         os: ${{ fromJSON(github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
-        python: ["3.12"]  # the only supported version (requires-python)
+        python: ["3.12"]  # the only supported version: requires-python in pyproject.toml allows only these
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
