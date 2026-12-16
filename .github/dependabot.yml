@@ -14,3 +14,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # FastAPI's telemetry breaks with opentelemetry-api 1.46; the cap is lifted by hand once FastAPI supports it.
+      - dependency-name: opentelemetry-api
