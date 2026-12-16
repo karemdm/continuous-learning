@@ -54,7 +54,7 @@ def test_the_core_table_and_pyproject_list_the_same_requirements():
 @pytest.mark.parametrize(
     ("line", "name"),
     [
-        ("torch>=2.2", "torch"),
+        ("torch>=2.8", "torch"),
         ("hydra-core>=1.3.2", "hydra-core"),
         ("SAM-2 @ git+https://github.com/facebookresearch/sam2@abc", "sam-2"),
         ("python_multipart.x>=1", "python-multipart-x"),
@@ -90,5 +90,5 @@ def test_an_unknown_extra_removes_nothing():
 
 def test_a_standalone_extra_has_requirements_and_the_probe_looks_for_its_module():
     assert STANDALONE_EXTRAS["umap"].extra == "umap"
-    assert extra_requirements("umap") == ["umap-learn>=0.5", "scikit-learn>=1.3"]
+    assert extra_requirements("umap") == ["umap-learn>=0.5", "scikit-learn>=1.5"]
     assert standalone_modules() == ["umap", "sklearn"]  # scikit-learn gives the map HDBSCAN and Ward
