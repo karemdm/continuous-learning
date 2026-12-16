@@ -476,3 +476,6 @@
   cursor: pointer;
 }
 .tune-badge:hover { background: var(--surface-2); }
+
+/* the labeling instructions of the project, as written in Settings (line breaks kept) */
+.label-instructions { white-space: pre-line; overflow-wrap: anywhere; }

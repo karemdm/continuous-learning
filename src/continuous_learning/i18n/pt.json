@@ -2128,6 +2128,8 @@
   "ui.label.tool.classify_short": "Classificar",
   "ui.label.queue.show": "Mostrar a lista de imagens",
   "ui.label.head_more": "Mais: aprender, aprender sozinho, conferir rótulos e ordem",
+  "ui.label.instructions.button": "Instruções",
+  "ui.label.instructions.title": "Instruções de rotulagem · {name}",
   "ui.label.queue.hide": "Esconder a lista de imagens",
   "ui.label.queue.caption": "Imagens",
   "ui.label.tune.open": "Ajustar brilho, contraste e gama (só na tela)",
