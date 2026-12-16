@@ -1,0 +1,1 @@
+- On Windows the log no longer fills with `ConnectionResetError` tracebacks each time the browser closes a connection (a reload, a tab closed).

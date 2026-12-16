@@ -5,7 +5,8 @@
 run (``-`` outside a job) and the message; a traceback follows its line. The server's own lines (start,
 access, unexpected failures) go the same way, because ``serve`` leaves the logging of uvicorn to this set-up.
 The console is quieter: it shows the lines of the server's start and stop, the warnings and the errors, and
-the rest only at the level ``debug``. The level comes from ``--log-level`` or
+the rest only at the level ``debug``. The harmless traceback of a connection the browser closed first
+(``ResetFilter``, Windows) is left out of both. The level comes from ``--log-level`` or
 ``CONTINUOUS_LEARNING_LOG_LEVEL``.
 """
 
@@ -23,6 +24,8 @@ DEFAULT_LEVEL = "info"
 LINE = "%(asctime)s %(levelname)s %(name)s [%(job)s] %(message)s"
 NO_JOB = "-"
 SERVER_LOGGER = "uvicorn.error"
+ASYNCIO_LOGGER = "asyncio"
+CLOSED_BY_BROWSER = "_call_connection_lost"
 
 CURRENT_JOB: ContextVar[str] = ContextVar("current_job", default=NO_JOB)
 
@@ -59,6 +62,33 @@ class ConsoleFilter(logging.Filter):
             True for a warning or worse, or a line of the server's start or stop.
         """
         return record.levelno >= logging.WARNING or record.name == SERVER_LOGGER
+
+
+class ResetFilter(logging.Filter):
+    """Drop the traceback asyncio writes on Windows when the browser closes a connection first.
+
+    The browser drops connections all the time (a reload, a tab closed); the proactor event loop then says
+    ``ConnectionResetError`` from ``_call_connection_lost``, which is harmless and buried the real errors.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Tell whether a record of the ``asyncio`` logger is kept.
+
+        Args:
+            record: the record.
+
+        Returns:
+            False for a connection reset while a closed connection is cleaned up, True for any other record.
+        """
+        error = record.exc_info[1] if record.exc_info else None
+        return not (isinstance(error, ConnectionResetError) and CLOSED_BY_BROWSER in record.getMessage())
+
+
+def quiet_resets() -> None:
+    """Put one ``ResetFilter`` on the ``asyncio`` logger (calling it again adds no second one)."""
+    asyncio_logger = logging.getLogger(ASYNCIO_LOGGER)
+    if not any(isinstance(item, ResetFilter) for item in asyncio_logger.filters):
+        asyncio_logger.addFilter(ResetFilter())
 
 
 def log_file(workspace: Path) -> Path:
@@ -112,4 +142,5 @@ def setup_logging(workspace: Path, level: str = DEFAULT_LEVEL) -> Path:
         handler.continuous_learning = True  # type: ignore[attr-defined]
         root.addHandler(handler)
     root.setLevel(level.upper())
+    quiet_resets()
     return path
