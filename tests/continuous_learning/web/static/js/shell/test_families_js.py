@@ -71,11 +71,13 @@ def test_the_weights_licence_is_given_only_when_it_differs_from_the_code_licence
     # FROST and INSID3 showed Apache-2.0 alone, their weights are under the DINOv3 licence
     expression = (
         "[licenceParts({licence: {code: 'Apache-2.0', weights: 'dinov3-license'}}),"
-        " licenceParts({licence: {code: 'MIT', weights: 'MIT'}}), licenceParts({})]"
+        " licenceParts({licence: {code: 'MIT', weights: 'MIT'}}), licenceParts({}),"
+        " licenceParts({licence: {code: 'Apache-2.0', weights: 'none'}})]"
     )
-    frost, same, none = node_json(("shell", "families.js"), "licenceParts", expression)
+    frost, same, none, derived = node_json(("shell", "families.js"), "licenceParts", expression)
     assert frost == {"code": "Apache-2.0", "weights": "dinov3-license"}
     assert same == {"code": "MIT", "weights": None} and none == {"code": "", "weights": None}
+    assert derived == {"code": "Apache-2.0", "weights": None}
 
 
 @needs_node
