@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.data.media.display import displayable_png, needs_conversion
 from continuous_learning.data.media.image_records import IMAGE_EXCLUDED
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
@@ -36,7 +37,23 @@ from continuous_learning.web.api.images.images_views import listed_items, listin
 router = APIRouter(prefix="/api")
 
 
-def file_response(request: Request, path: str, media_type: str, etag: str) -> Response:
+def is_fresh(request: Request, etag: str) -> bool:
+    """Tell whether the browser already has a file, by its ``If-None-Match``.
+
+    Args:
+        request: the request.
+        etag: the entity tag of the file, without quotes.
+
+    Returns:
+        True when the header names the tag (weak or strong) or is ``*``.
+    """
+    known = [part.strip().removeprefix("W/") for part in request.headers.get("if-none-match", "").split(",")]
+    return f'"{etag}"' in known or "*" in known
+
+
+def file_response(
+    request: Request, path: str, media_type: str, etag: str, body: bytes | None = None
+) -> Response:
     """Serve an immutable file with its cache headers, or a 304 when the browser already has it.
 
     Args:
@@ -44,15 +61,16 @@ def file_response(request: Request, path: str, media_type: str, etag: str) -> Re
         path: the file to send.
         media_type: its content type.
         etag: the entity tag, without quotes.
+        body: the bytes to send in place of the file (a converted copy); None to send ``path``.
 
     Returns:
         A 304 without body, or the file.
     """
-    quoted = '"' + etag + '"'
-    headers = {"ETag": quoted, "Cache-Control": CACHE_FOREVER, "X-Content-Type-Options": "nosniff"}
-    known = [part.strip().removeprefix("W/") for part in request.headers.get("if-none-match", "").split(",")]
-    if quoted in known or "*" in known:
+    headers = {"ETag": f'"{etag}"', "Cache-Control": CACHE_FOREVER, "X-Content-Type-Options": "nosniff"}
+    if is_fresh(request, etag):
         return Response(status_code=NOT_MODIFIED, headers=headers)
+    if body is not None:
+        return Response(body, media_type=media_type, headers=headers)
     return FileResponse(path, media_type=media_type, headers=headers)
 
 
@@ -268,3 +286,24 @@ def get_file(image_id: str, request: Request, images: ImagesDep) -> Response:
     """
     record, path = images.original_of(image_id)
     return file_response(request, str(path), content_type_of(record.extension), record.id)
+
+
+@router.api_route("/images/{image_id}/view", methods=["GET", "HEAD"])
+def get_view(image_id: str, request: Request, images: ImagesDep) -> Response:
+    """Send an image as a browser can show it: the original, or an 8-bit PNG of a 16-bit, float or TIFF one.
+
+    Args:
+        image_id: the image id.
+        request: the request.
+        images: the image store.
+
+    Returns:
+        The original file (as ``/file``), or a PNG upright and scaled to 8 bits by the range of its pixels
+        (the rule of the thumbnail and the models); cacheable forever; 404 for an id no project has.
+    """
+    record, path = images.original_of(image_id)
+    if not needs_conversion(path):
+        return file_response(request, str(path), content_type_of(record.extension), record.id)
+    etag = f"{record.id}-view"
+    body = None if is_fresh(request, etag) else displayable_png(path)
+    return file_response(request, str(path), "image/png", etag, body)

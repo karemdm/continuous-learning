@@ -19,12 +19,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, WriteFailed
 from continuous_learning.core.storage import replace_file
+from continuous_learning.data.media.display import WIDE, to_eight_bits
 
 THUMB_SIZE = 256  # pixels, long side
 THUMB_QUALITY = 80
@@ -57,7 +57,6 @@ UPRIGHT: dict[int, Image.Transpose] = {
     8: Image.Transpose.ROTATE_90,
 }
 SWAPPING = frozenset({5, 6, 7, 8})  # orientations that exchange width and height
-SIXTEEN_BIT = frozenset({"I;16", "I;16L", "I;16B", "I;16N"})
 
 
 @dataclass(frozen=True)
@@ -229,15 +228,11 @@ def _displayable(image: Image.Image) -> Image.Image:
         image: the decoded image.
 
     Returns:
-        An ``RGB`` or ``RGBA`` image; 16-bit and float images are scaled to 8 bits.
+        An ``RGB`` or ``RGBA`` image; 16-bit and float images are scaled to 8 bits by the range of their
+        pixels (``display.eight_bits``).
     """
-    if image.mode in SIXTEEN_BIT or image.mode in {"I", "F"}:
-        values = np.asarray(image, dtype=np.float64)
-        low, high = float(values.min()), float(values.max())
-        if image.mode in SIXTEEN_BIT:
-            low, high = 0.0, 65535.0
-        scale = 255.0 / (high - low) if high > low else 0.0
-        return Image.fromarray(((values - low) * scale).clip(0, 255).astype(np.uint8)).convert("RGB")
+    if image.mode in WIDE:
+        return to_eight_bits(image).convert("RGB")
     if image.mode in {"RGBA", "LA", "La", "PA", "RGBa"} or "transparency" in image.info:
         return image.convert("RGBA")
     return image.convert("RGB")

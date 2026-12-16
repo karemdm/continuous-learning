@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from continuous_learning.data.media import display
 from continuous_learning.ml.workers import _embedding
 from continuous_learning.ml.workers._common import normalise
 from continuous_learning.ml.workers._protocol import Session
@@ -25,6 +26,16 @@ def prepare(path):
     return _embedding.prepare(path, 14, MEAN, STD, "bilinear")
 
 
+@pytest.mark.parametrize("top", [255, 4095, 65535])
+def test_the_workers_use_the_same_rule(top):
+    values = np.linspace(0, top, 64 * 64).reshape(64, 64).astype(np.uint16)
+    values[3, 3] = 0
+    expected = display.eight_bits(values, sixteen=True)
+    assert np.array_equal(_embedding.eight_bits(values, sixteen=True), expected)
+    wide = values.astype(np.int32)
+    assert np.array_equal(_embedding.eight_bits(wide, False), display.eight_bits(wide, False))
+
+
 def test_decode_applies_exif_and_gives_rgb_for_grey_and_sixteen_bits(tmp_path, make_image):
     rotated = make_image(tmp_path / "r.jpg", size=(40, 20), orientation=6)
     assert _embedding.decode(str(rotated)).size == (20, 40)
@@ -36,6 +47,14 @@ def test_decode_applies_exif_and_gives_rgb_for_grey_and_sixteen_bits(tmp_path, m
     small = tmp_path / "i.tif"
     Image.fromarray(np.full((8, 8), 100, dtype=np.int32)).save(small)
     assert _embedding.decode(str(small)).getpixel((0, 0)) == (100, 100, 100)
+
+
+@pytest.mark.parametrize("name", ["d.png", "d.tif"])
+def test_decode_stretches_a_twelve_bit_picture(tmp_path, name):
+    path = tmp_path / name
+    Image.fromarray(np.linspace(0, 4080, 32 * 32).reshape(32, 32).astype(np.uint16)).save(path)
+    pixels = np.asarray(_embedding.decode(str(path)))
+    assert pixels.max() == 255 and pixels.mean() > 100
 
 
 def test_preprocess_squashes_to_a_normalised_square(tmp_path, make_image):

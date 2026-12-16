@@ -58,11 +58,11 @@ export function showImage(s, index, image) {
   const item = image.label ? s.byId.get(image.label.class_id) : null;
   s.where?.setImage(image.id);
   s.region?.setImage(image);
-  s.canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/file`, alt: item ? `${image.name}, ${item.name}` : image.name, width: image.width, height: image.height });
+  s.canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/view`, alt: item ? `${image.name}, ${item.name}` : image.name, width: image.width, height: image.height });
   for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
     const next = s.queue.itemAt(index + step);
     if (next) {
-      s.canvas.preload(`/api/images/${next.id}/file`);
+      s.canvas.preload(`/api/images/${next.id}/view`);
       quietly(s.session.load(next.id));
     }
   }
