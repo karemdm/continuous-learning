@@ -1,0 +1,172 @@
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "data", "data-trash.js")
+
+PAGE = """
+globalThis.CSS = { escape: (v) => String(v) };
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const toastText = () => toasts.textContent;
+const requests = [];
+let trash = [{ id: "i1", name: "a.png" }, { id: "i2", name: "b.png" }, { id: "i3", name: "c.png" }];
+let refuse = false;
+const answer = (ok, status, data) => ({ ok, status, json: async () => data, headers: new Headers() });
+globalThis.fetch = async (url, init = {}) => {
+  const body = init.body ? JSON.parse(init.body) : null;
+  requests.push({ url: String(url), method: init.method ?? "GET", body });
+  if (refuse) {
+    return answer(false, 409, { code: "job_running", params: {}, detail: "A job is running" });
+  }
+  if (init.method === "POST") {
+    const ids = body.ids ?? trash.map((item) => item.id);
+    trash = trash.filter((item) => !ids.includes(item.id));
+    return answer(true, 200, { ids });
+  }
+  return answer(true, 200, { items: trash, total: trash.length });
+};
+const changed = [];
+const s = { project: { id: "p1" } };
+const dialog = () => document.querySelector("dialog");
+const button = (label) => dialog().querySelectorAll("button").find((b) => b.textContent === label);
+const settle = async () => { for (let i = 0; i < 6; i++) { await tick(); } };
+const rows = () => dialog().querySelectorAll(".trash-item");
+const tick_box = (index, on = true) => {
+  const box = rows()[index].querySelector("input");
+  box.checked = on;
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+};
+const failure = () => dialog().querySelector(".field-error").textContent;
+const posts = () => requests.filter((r) => r.method === "POST");
+"""
+
+
+@needs_node
+def test_the_trash_dialog_lists_the_trashed_images_with_their_thumbnails_and_the_count():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        const items = rows().map((row) => ({ name: row.querySelector(".trash-name").textContent,
+                                              src: row.querySelector("img").getAttribute("src"),
+                                              ticked: row.querySelector("input").checked }));
+        return { title: dialog().querySelector(".dialog-title").textContent, items,
+                 summary: dialog().querySelector("[role=status]").textContent, url: requests[0].url };
+        """,
+    )
+    assert shown["title"] == "ui.data.trash.title"
+    assert shown["url"] == "/api/projects/p1/images/trash?limit=500"
+    assert shown["summary"] == "ui.data.trash.count"
+    assert [item["name"] for item in shown["items"]] == ["a.png", "b.png", "c.png"]
+    assert shown["items"][0]["src"] == "/api/images/i1/thumb"
+    assert not any(item["ticked"] for item in shown["items"])
+
+
+@needs_node
+def test_an_empty_trash_says_there_is_nothing_in_it():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        trash = [];
+        await mod.openTrash(s, () => {});
+        return { summary: dialog().querySelector("[role=status]").textContent, rows: rows().length };
+        """,
+    )
+    assert shown == {"summary": "ui.data.trash.none", "rows": 0}
+
+
+@needs_node
+def test_restoring_or_deleting_without_a_choice_asks_to_tick_images_and_sends_nothing():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        button("ui.data.trash.restore").click();
+        await settle();
+        const restore = failure();
+        button("ui.data.trash.delete").click();
+        await settle();
+        return { restore, delete: failure(), posts: posts().length, changed: changed.length,
+          open: dialog().open };
+        """,
+    )
+    assert shown == {
+        "restore": "ui.data.trash.choose",
+        "delete": "ui.data.trash.choose",
+        "posts": 0,
+        "changed": 0,
+        "open": True,
+    }
+
+
+@needs_node
+def test_restoring_the_ticked_images_sends_their_ids_reads_the_list_again_and_tells_the_page():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        tick_box(0);
+        tick_box(2);
+        button("ui.data.trash.restore").click();
+        await settle();
+        return { post: posts()[0], names: rows().map((r) => r.querySelector(".trash-name").textContent),
+                 changed: changed.length, toast: toastText(), open: dialog().open, error: failure() };
+        """,
+    )
+    assert shown["post"] == {
+        "url": "/api/projects/p1/images/trash/restore",
+        "method": "POST",
+        "body": {"ids": ["i1", "i3"]},
+    }
+    assert shown["names"] == ["b.png"]
+    assert shown["changed"] == 1 and shown["open"] is True and shown["error"] == ""
+    assert "ui.data.trash.restored" in shown["toast"]
+
+
+@needs_node
+def test_emptying_the_trash_needs_no_choice_and_deleting_for_good_sends_only_the_ticked_ones():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        tick_box(1);
+        button("ui.data.trash.delete").click();
+        await settle();
+        const forGood = { post: posts()[0],
+          names: rows().map((r) => r.querySelector(".trash-name").textContent) };
+        button("ui.data.trash.empty").click();
+        await settle();
+        return { forGood, empty: posts()[1], rows: rows().length, changed: changed.length };
+        """,
+    )
+    assert shown["forGood"]["post"]["body"] == {"ids": ["i2"]}
+    assert shown["forGood"]["post"]["url"] == "/api/projects/p1/images/trash/empty"
+    assert shown["forGood"]["names"] == ["a.png", "c.png"]
+    assert shown["empty"]["body"] == {}
+    assert shown["rows"] == 0 and shown["changed"] == 2
+
+
+@needs_node
+def test_a_refused_change_is_written_in_the_dialog_and_leaves_the_page_alone():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        tick_box(0);
+        refuse = true;
+        button("ui.data.trash.restore").click();
+        await settle();
+        return { error: failure(), changed: changed.length, rows: rows().length, open: dialog().open,
+                 toast: toastText() };
+        """,
+    )
+    assert shown["error"] != ""
+    assert shown["changed"] == 0 and shown["rows"] == 3 and shown["open"] is True
+    assert shown["toast"] == ""
