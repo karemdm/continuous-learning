@@ -7,11 +7,11 @@
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
 import { labelableImages, progressFraction } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
+import { projectCover } from "./project-cover.js";
 
 const MAX_SWATCHES = 6;
 
@@ -137,7 +137,8 @@ export function projectRow(project, actions) {
 }
 
 /**
- * Build the tile of a project: the whole tile opens it (the name is a link stretched over it).
+ * Build the tile of a project: a cover of its images, then the name; the whole tile opens it (the name is a link
+ * stretched over it).
  * @param {Object} project - the project as the API gave it, with its `typeList`, `classes` and `images`.
  * @param {Object} actions - what the buttons do (see `projectMenu`).
  * @returns {HTMLElement} the tile.
@@ -147,10 +148,10 @@ export function projectCard(project, actions) {
   return el(
     "article",
     { class: "project-card", "data-project": project.id, tabindex: "-1" },
+    projectCover(project),
     el(
       "header",
       { class: "project-card-head" },
-      el("span", { class: "project-icon", "aria-hidden": "true" }, icon("folder")),
       el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name })),
       projectMenu(project, actions),
     ),
