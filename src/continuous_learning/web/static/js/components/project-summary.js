@@ -96,6 +96,35 @@ function metric(label, value, bar = null) {
   return el("div", { class: "metric" }, el("dt", { class: "metric-label", text: label }), el("dd", { class: "metric-value" }, value, bar));
 }
 
+/** The one button of each step but "classes": the address it opens, its icon (null: none) and its words (`ui.next.<step>.action`). */
+const STEP_LINKS = {
+  images: { href: () => sectionHref("data", null, null, { import: "folder" }), icon: "upload" },
+  measure: { href: () => sectionHref("data", null, null, { import: "folder" }), icon: "upload" },
+  current: { href: () => sectionHref("data", null, null, { import: "folder" }), icon: "upload" },
+  label: { href: () => sectionHref("label"), icon: "tag" },
+  keep: { href: () => sectionHref("label"), icon: "tag" },
+  review: { href: () => sectionHref("label", null, null, { segment: "review" }), icon: "tag" },
+  ready: { href: (projectId) => modelsHref(projectId, "train"), icon: "models" },
+  done: { href: (projectId) => modelsHref(projectId, "train"), icon: "models" },
+  version: { href: (projectId) => modelsHref(projectId, "versions"), icon: "models" },
+  versions: { href: (projectId) => modelsHref(projectId, "versions"), icon: "models" },
+  unmeasured: { href: () => sectionHref("evaluate"), icon: null },
+};
+
+/**
+ * Build the one button of a step, named like what it does: import the images, label, review the suggestions, learn,
+ * make the version current. The other areas stay in the sidebar.
+ * @param {string} step - the step (see `pickNextStep`), not "classes".
+ * @param {string} projectId - the project.
+ * @param {Object} counts - the numbers (`toReview` and `firstVersion` are named in the words).
+ * @returns {HTMLElement} the link.
+ */
+function stepLink(step, projectId, counts) {
+  const link = STEP_LINKS[step];
+  const words = t(`ui.next.${step}.action`, { review: formatNumber(counts.toReview ?? 0), model: counts.firstVersion ?? 1 });
+  return el("a", { class: "btn btn-primary", href: link.href(projectId) }, link.icon ? icon(link.icon) : null, words);
+}
+
 /**
  * Draw the next step: a band with the title, one sentence and the buttons.
  * @param {HTMLElement} host - the element to fill.
@@ -121,13 +150,9 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
     review: formatNumber(counts.toReview ?? 0),
     model: counts.firstVersion ?? 1,
   });
-  const data = el("a", { class: ["images", "current"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("data") }, icon("image"), t("ui.next.open_data"));
-  const label = el("a", { class: ["label", "keep", "review"].includes(step) ? "btn btn-primary" : "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.open_label"));
-  const toVersions = ["version", "versions"].includes(step);
-  const modelsLink = toVersions ? modelsHref(projectId, "versions") : sectionHref("models");
-  const models = el("a", { class: ["ready", "done"].includes(step) || toVersions ? "btn btn-primary" : "btn btn-secondary", href: modelsLink }, icon("models"), t("ui.next.open_models"));
-  const evaluate = step === "unmeasured" ? el("a", { class: "btn btn-primary", href: sectionHref("evaluate") }, t("area.evaluate")) : null;
-  const classes = step === "classes" ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes")) : null;
+  const action = step === "classes"
+    ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes"))
+    : stepLink(step, projectId, counts);
   host.hidden = false;
   host.replaceChildren(
     el(
@@ -136,7 +161,7 @@ function drawNextStep(host, { counts, kind, projectId, onAddClasses }) {
       el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
       el("p", { text }),
     ),
-    el("div", { class: "next-step-actions" }, classes, evaluate, data, label, ["ready", "done", "measure"].includes(step) || toVersions ? models : null),
+    el("div", { class: "next-step-actions" }, action),
   );
   host.setAttribute("aria-labelledby", "next-step-title");
 }

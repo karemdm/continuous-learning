@@ -17,10 +17,12 @@ def macro(name: str) -> str:
     return text[start : text.index("{%- e", start)]
 
 
-def test_open_data_shows_the_icon_of_the_data_section():
+def test_the_next_step_imports_with_the_upload_icon_and_labels_with_the_tag():
     summary = (WEB / "static" / "js" / "components" / "project-summary.js").read_text(encoding="utf-8")
-    line = next(text for text in summary.splitlines() if 't("ui.next.open_data")' in text)
-    assert 'icon("image")' in line
+    line = next(text for text in summary.splitlines() if text.startswith("  images: {"))
+    assert 'icon: "upload"' in line
+    line = next(text for text in summary.splitlines() if text.startswith("  label: {"))
+    assert 'icon: "tag"' in line
 
 
 def test_the_tag_of_the_scripts_has_the_hole_of_the_sidebar_tag():

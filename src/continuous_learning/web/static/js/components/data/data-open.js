@@ -96,7 +96,7 @@ export async function openPage(s) {
     return;
   }
   if (s.importAsked && s.session === null) {
-    startImport(s, "labeled");
+    startImport(s, s.importAsked);
   }
   if (s.reserveAsked) {
     reserveShare(s);

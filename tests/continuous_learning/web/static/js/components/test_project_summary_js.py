@@ -8,8 +8,9 @@ from continuous_learning.web.pages import STATIC_DIR
 
 def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
     summary = read_static("js", "components", "project-summary.js")
-    assert "pickNextStep" in summary and "ui.next.open_data" in summary and "ui.next.open_label" in summary
-    assert 'sectionHref("data")' in summary and 'sectionHref("label")' in summary
+    assert "pickNextStep" in summary and "ui.next.${step}.action" in summary
+    assert 'sectionHref("data", null, null, { import: "folder" })' in summary
+    assert 'sectionHref("label")' in summary
     assert "requestTask(" in summary and "drawMetrics" in summary
     assert "ui.type.soon" not in summary  # types that arrive later are not advertised on the page
 
@@ -35,7 +36,7 @@ def test_the_next_step_points_at_the_review_when_only_suggestions_are_left():
     # suggestions wait and every image has one: review; images still to label, or none waiting: as before
     assert steps == ["review", "keep", "keep", "done", "review"]
     summary = read_static("js", "components", "project-summary.js")
-    assert '["label", "keep", "review"].includes(step)' in summary
+    assert 'sectionHref("label", null, null, { segment: "review" })' in summary
     assert "toReview: waiting?.to_review" in summary
 
 
@@ -64,14 +65,10 @@ def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon()
     summary = read_static("js", "components", "project-summary.js")
     assert "current: info.current" in summary and "versions: versions.models.length" in summary
     assert 'modelsHref(projectId, "versions")' in summary
-    assert (
-        '["version", "versions"].includes(step)' in summary
-        and "firstVersion: versions.models[0]?.number" in summary
-    )
+    assert "firstVersion: versions.models[0]?.number" in summary
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "{model}" in texts["ui.next.version.text"] and texts["ui.next.version.title"]
-    assert 'icon("tag"), t("ui.next.open_models")' not in summary
     icons = read_static("js", "shell", "icons.js")
     assert "models:" in icons
 
@@ -124,11 +121,23 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
 def test_every_image_labeled_with_no_version_points_to_models():
     """With all examples labeled and nothing to measure, Models is the primary next step."""
     summary = read_static("js", "components", "project-summary.js")
-    assert '["ready", "done"].includes(step) || toVersions ? "btn btn-primary"' in summary
-    assert '["ready", "done", "measure"].includes(step) || toVersions ? models' in summary
+    assert 'done: { href: (projectId) => modelsHref(projectId, "train")' in summary
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.next.done.title"] == words["ui.next.ready.title"]
+        assert words["ui.next.done.action"] == words["ui.learn.button"]
         for suffix in ("", "_boxes", "_shapes"):
-            text = words[f"ui.next.done.text{suffix}"]
-            assert "xport" not in text and words["ui.next.open_models"].split()[-1] in text
+            assert "xport" not in words[f"ui.next.done.text{suffix}"]
+
+
+def test_each_step_has_one_button_named_like_its_action():
+    """No step offers the same three area links: one primary button says what happens."""
+    summary = read_static("js", "components", "project-summary.js")
+    assert 'el("div", { class: "next-step-actions" }, action)' in summary
+    steps = ("images", "measure", "label", "keep", "review", "ready", "done", "version", "versions")
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        assert "{review}" in words["ui.next.review.action"] and "{model}" in words["ui.next.version.action"]
+        for step in (*steps, "current", "unmeasured"):
+            assert words[f"ui.next.{step}.action"]
+            assert f"  {step}: {{ href:" in summary

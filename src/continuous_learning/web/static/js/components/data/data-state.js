@@ -98,7 +98,7 @@ function takeFlag(key, value) {
 export function createState({ root, project, signal }) {
   const classes = project.classes ?? [];
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
-  const importAsked = takeFlag("import", "labeled");
+  const importAsked = ["labeled", "folder"].find((kind) => takeFlag("import", kind)) ?? null;  // `?import=folder` of the Overview, `?import=labeled` of Evaluate
   const reserveAsked = takeFlag("reserve", "1");
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
   const segment = segmentFromRoute(window.location.hash);  // `?segment=review`: Back to a segment, or a reload

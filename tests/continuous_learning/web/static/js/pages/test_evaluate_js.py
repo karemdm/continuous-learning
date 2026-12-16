@@ -16,10 +16,10 @@ def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_imp
     assert 'labeled > 0 ? el("a", { class: "btn btn-primary reserve-link"' in evaluate
     library = read_data_page()
     assert (
-        'takeFlag("import", "labeled")' in library
+        '["labeled", "folder"].find((kind) => takeFlag("import", kind))' in library
         and "readQuery(window.location.hash)[key] === value" in library
     )
-    assert 'startImport(s, "labeled")' in library
+    assert "startImport(s, s.importAsked)" in library
 
 
 def test_evaluate_without_a_version_says_so_and_links_to_models():
