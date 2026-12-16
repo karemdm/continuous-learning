@@ -517,6 +517,7 @@ def build_box_plan(
     per_class: int = DEFAULT_PER_CLASS,
     seed: int = 0,
     all_listed: bool = True,
+    unlabeled: Sequence[Candidate] = (),
 ) -> BoxPlan:
     """Keep the boxes whose name maps to a class.
 
@@ -529,10 +530,11 @@ def build_box_plan(
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw.
         all_listed: True when the files list every object of each image, so the images are marked complete.
+        unlabeled: more images to import with no box and no mark (to label), after the images of the scan.
 
     Returns:
-        The plan: every image of the scan, with the boxes of the names that were not ignored; boxes of an
-        ignored name are counted as skipped.
+        The plan: every image of the scan, with the boxes of the names that were not ignored, then the
+        ``unlabeled`` images; boxes of an ignored name are counted as skipped.
     """
     skipped = 0
     planned: list[PlannedImage] = []
@@ -546,6 +548,7 @@ def build_box_plan(
                 skipped += 1
         complete = all_listed and _lists_all(entry, bool(kept))
         planned.append(PlannedImage(entry.candidate, kept, complete, entry.refused))
+    planned.extend(PlannedImage(candidate, [], False, []) for candidate in unlabeled)
     return BoxPlan(
         planned,
         skipped,
