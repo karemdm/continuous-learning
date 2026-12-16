@@ -9,6 +9,9 @@ of torchvision, and the stem and the first residual stage do not train.
 
 The images keep their size: the network resizes them inside (``min_size`` is the ``resolution`` parameter),
 and its masks come back at the size of the image.
+
+The ONNX export (``export``) is the whole network as it predicts, on one image of any size: the resize, the
+region proposals, the suppression and the pasting of the masks are traced with it (opset 11 or later).
 """
 
 import importlib
@@ -16,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from _common import ONNX_OPSET
 
 DEFAULT_SIZE = 512
 TRAINABLE_LAYERS = 3  # the last three residual stages of the ResNet train
@@ -28,6 +32,7 @@ WEIGHT_DECAY = 5e-4
 WEIGHTS_FILE = "model.safetensors"
 CHECK_SIZE = 64
 HIDDEN = 256  # the width of the mask head
+OUTPUTS = ("scores", "labels", "boxes", "masks")  # the outputs of the exported file, in this order
 
 Target = tuple[np.ndarray, np.ndarray, np.ndarray]
 Found = tuple[np.ndarray, np.ndarray, np.ndarray]
@@ -282,6 +287,36 @@ class MaskRcnnEngine:
         """
         self.build(classes, pretrained=False, start=folder / file)
 
+    def export(self, target: Path, example: np.ndarray) -> tuple[np.ndarray, ...]:
+        """Write ``model.onnx`` (input ``image``, the outputs of ``OUTPUTS``) from the loaded version.
+
+        Args:
+            target: the ``model.onnx`` path.
+            example: one image ``(3, h, w)``, float32 in 0 to 1; the file takes any height and width.
+
+        Returns:
+            The outputs of the network on the example, in the order of ``OUTPUTS``, to compare with the file.
+        """
+        torch = importlib.import_module("torch")
+        module = type("MaskRcnnExport", (torch.nn.Module,), {"forward": export_forward})()
+        module.inner = self.net
+        module.eval()
+        tensor = torch.from_numpy(example).to(self.device)
+        objects = {name: {0: "objects"} for name in OUTPUTS}
+        torch.onnx.export(
+            module,
+            (tensor,),
+            str(target),
+            input_names=["image"],
+            output_names=list(OUTPUTS),
+            dynamic_axes={"image": {1: "height", 2: "width"}, **objects},
+            opset_version=ONNX_OPSET,
+            dynamo=False,
+        )
+        with torch.inference_mode():
+            outputs = module(tensor)
+        return tuple(item.cpu().numpy() for item in outputs)
+
     def versions(self) -> dict[str, str]:
         """Give the versions of the libraries that made the weights.
 
@@ -289,3 +324,19 @@ class MaskRcnnEngine:
             ``{torch, torchvision}``.
         """
         return {name: str(importlib.import_module(name).__version__) for name in ("torch", "torchvision")}
+
+
+def export_forward(self: Any, image: Any) -> tuple[Any, Any, Any, Any]:
+    """The ``forward`` of the exported module: the objects of one image, as the network predicts them.
+
+    Args:
+        self: the module (``inner`` is the network).
+        image: one image ``(3, h, w)`` in 0 to 1.
+
+    Returns:
+        ``(scores, labels, boxes, masks)``: the scores ``(n,)``, the labels ``(n,)`` from 1, the boxes
+        ``(n, 4)`` as ``x0, y0, x1, y1`` in pixels of the image and the mask probabilities ``(n, h, w)``
+        pasted on the image, best score first.
+    """
+    found = self.inner([image])[0]
+    return found["scores"], found["labels"], found["boxes"], found["masks"][:, 0]

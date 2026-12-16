@@ -84,7 +84,7 @@ recorded in every model card. Gated = needs a token kept in the OS keyring and a
 | Detection | finetune | DEIMv2 Atto to N, 0.5 to 3.6 M parameters (`det-finetune-deimv2`) | DEIMv2 License (research only), weights not gated | N, warned | GPU and CPU once there are enough boxes | available (experimental) |
 | Segmentation | finetune | U-Net with a ResNet or EfficientNet encoder (`sem-finetune-unet`) | MIT code, Apache-2.0 weights | ResNet-18, warned | GPU and CPU once there are enough masks | available (experimental) |
 | Segmentation | finetune | SegFormer B0 to B2, ADE20K weights (`sem-finetune-segformer`) | NVIDIA Source Code License (research only) | B0, warned | GPU and CPU once there are enough masks | available (experimental) |
-| Segmentation (objects) | finetune | Mask R-CNN ResNet-50 FPN with new heads (`ins-finetune-maskrcnn`) | BSD-3-Clause code, weights terms not stated [Verify] | no export | GPU and CPU once there are enough objects | available (experimental) |
+| Segmentation (objects) | finetune | Mask R-CNN ResNet-50 FPN with new heads (`ins-finetune-maskrcnn`) | BSD-3-Clause code, weights terms not stated [Verify] | slow | GPU and CPU once there are enough objects | available (experimental) |
 | Segmentation (objects) | matching | SAM 2.1 + DINOv2 (No-Time-to-Train style; `ins-matching-ntt`) | Apache-2.0 | batch only | GPU, few masks | available |
 | Segmentation (objects) | derived | one SAM 2.1 box prompt per box of the current detection version (`ins-derived-boxsam`) | Apache-2.0 plus the licence of the detector | batch only | from 30 instances per class on top of a detector; on CPU as a background job with SAM 2.1 tiny | available |
 | Segmentation (objects) | finetune | RF-DETR segmentation head, Seg Nano to Large (`ins-finetune-rfdetr`) | Apache-2.0 | Seg Nano, warned | GPU and CPU once there are enough objects | available (experimental) |
@@ -145,11 +145,12 @@ src/continuous_learning/ml/
   workers/det_owl.py         worker of det-matching-owlv2 (OWLv2 by example, over det_matching.py): fit, predict, self_check
   workers/_owl.py            its network: OWLv2 of transformers, a box, objectness and class embedding per patch
   workers/det_finetune.py    worker of the det-finetune-* families (the loop, the validation mAP50, the files): fit, predict, export, self_check
-  workers/ins_finetune_rfdetr.py  worker of ins-finetune-rfdetr (the same loop on masks, the validation mask mAP50, instances/): fit, predict, self_check
+  workers/ins_finetune_rfdetr.py  worker of ins-finetune-rfdetr (the same loop on masks, the validation mask mAP50, instances/): fit, predict, export, self_check
   workers/_rfdetr.py         its network: RF-DETR of transformers, pretrained weights, optimiser, queries to boxes
   workers/sem_finetune.py    worker of sem-finetune-unet and sem-finetune-segformer (the loop, tiles, validation mIoU and Dice, the files): fit, predict, export, self_check
-  workers/ins_finetune.py    worker of ins-finetune-maskrcnn (the loop, the validation mask AP50, the files): fit, predict, self_check
-  workers/_maskrcnn.py       its network: Mask R-CNN of torchvision, COCO weights, new heads, optimiser
+  workers/ins_finetune.py    worker of ins-finetune-maskrcnn (the loop, the validation mask AP50, the files): fit, predict, export, self_check
+  workers/_ins_export.py     the ONNX export of both instance fine-tunes and its check in ONNX Runtime
+  workers/_maskrcnn.py       its network: Mask R-CNN of torchvision, COCO weights, new heads, optimiser, ONNX export
   workers/_unet.py           its network: the U-Net of segmentation_models_pytorch over a timm encoder, optimiser, ONNX export
   workers/_segformer.py      the SegFormer network of transformers: the ADE20K checkpoint with a new class head, optimiser, ONNX export
   workers/_segformer_onnx.py its ONNX wrapper (the logits stretched to the input side, the softmax)
@@ -192,7 +193,8 @@ src/continuous_learning/ml/
   box_predictions.py         reads and checks boxes.jsonl; score threshold, NMS per class, at most 100 boxes per image
   box_levels.py              Likely / Uncertain of a suggested box: score threshold calibrated on the validation and held-out support boxes
   detect.py                  the ml_train and ml_predict jobs of the detection families: data, worker, card, measure
-  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, memory with its head, or regions with a dense head or a fine-tuned U-Net)
+  model_export.py            the ml_export_model job: ONNX + model.json in a folder (fine-tuned classifier or detector, memory with its head, regions with a dense head or a fine-tuned U-Net, or fine-tuned objects)
+  instance_export.py         the export of the fine-tuned objects (RF-DETR, Mask R-CNN): the choice from the card and model.json
   export_description.py      what model.json says for each kind of exported version
   bench.py                   continuous-learning bench: images/s and peak RAM
   families/<family_id>/

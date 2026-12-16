@@ -82,6 +82,22 @@ def test_the_card_of_a_version_asks_its_family_whether_it_exports():
         ),
         ("{type: 'detection', approach: 'finetune'}", "null", True),
         ("{type: 'classification', approach: 'memory', artefact: {kind: 'head'}}", "null", True),
+        (
+            f"{{type: 'segmentation', output: 'instance_masks', approach: 'finetune', {WEIGHTS}}}",
+            EXPORTING,
+            True,
+        ),
+        (
+            "{type: 'segmentation', output: 'instance_masks', approach: 'finetune', "
+            "artefact: {kind: 'weights'}}",
+            EXPORTING,
+            False,
+        ),
+        (
+            f"{{type: 'segmentation', output: 'instance_masks', approach: 'memory', {WEIGHTS}}}",
+            EXPORTING_HEAD,
+            False,
+        ),
     ],
     ids=[
         "fine-tuned-regions",
@@ -94,10 +110,13 @@ def test_the_card_of_a_version_asks_its_family_whether_it_exports():
         "objects-by-example",
         "detector",
         "memory-classes",
+        "fine-tuned-objects-exporting",
+        "fine-tuned-objects-without-weights",
+        "objects-with-a-head",
     ],
 )
 def test_export_is_offered_where_the_server_exports(card, family, offered):
-    """A fine-tuned U-Net version offers Export; versions that find by example still do not."""
+    """Fine-tuned U-Net, RF-DETR and Mask R-CNN versions offer Export; those that find by example do not."""
     assert (
         node_json(("components", "version-card.js"), "exportable", f"exportable({card}, {family})") is offered
     )

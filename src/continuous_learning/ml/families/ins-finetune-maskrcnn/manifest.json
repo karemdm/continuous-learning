@@ -55,6 +55,13 @@
       "where": "worker",
       "lane": "device"
     },
+    "export": {
+      "where": "worker",
+      "lane": "cpu",
+      "formats": [
+        "onnx"
+      ]
+    },
     "self_check": {
       "where": "worker",
       "lane": "device"

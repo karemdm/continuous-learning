@@ -30,8 +30,9 @@ downloads anything.
 - **Classes**: a new class changes the heads, so it needs a new training of the whole family.
 - **Warm start**: with `inputs.start_weights` of a version with the same classes the training continues from
   it; otherwise it starts from the COCO weights.
-- **Export**: none. The proposals, the non-maximum suppression and the pasting of the masks are not a plain
-  graph, so the model stays in its own weights file.
+- **Export**: ONNX (opset 17), the whole network as it predicts on one image of any size: the proposals, the
+  suppression and the pasting of the masks are in the graph. It gives the scores, labels, boxes in pixels and the
+  mask probabilities pasted on the image; the worker checks the file against PyTorch in ONNX Runtime.
 - **Limits**: a training is long on CPU; one heavy job per device.
 
 Worker: `ml/workers/ins_finetune.py`, network in `ml/workers/_maskrcnn.py` (extra `maskrcnn`). Sources: "Mask

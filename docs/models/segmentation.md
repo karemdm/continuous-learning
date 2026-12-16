@@ -157,9 +157,21 @@ the tile and the image keeps its scale: `model.json` gives, under `tiles`, how t
 (their step, the padding of a small image, the average where they overlap, and the longest side an image is brought
 down to). Its `postprocessing` says that the application leaves the background plane out and reads the planes of the
 classes as it reads those of a dense head (stretched to the image, `region_threshold`). When ONNX Runtime is
-installed the worker compares the file with PyTorch; a test does it on a small U-Net and a tiny SegFormer with random weights. The other
-families of regions (those that find by example) and the families of separate objects answer `family_not_exportable`,
-and Models > Versions does not offer them the button.
+installed the worker compares the file with PyTorch; a test does it on a small U-Net and a tiny SegFormer with random weights.
+
+A version of `ins-finetune-rfdetr` or `ins-finetune-maskrcnn` exports the same way too (opset 17). The file of
+RF-DETR takes `image`, float32 `(N, 3, size, size)` after the squash resize and the mean and std of the network, and
+gives `scores` `(N, queries, classes)`, `boxes` `(N, queries, 4)` (relative `cx, cy, w, h`) and `masks`
+`(N, queries, grid, grid)`, the mask logits of each query on a grid of the input side over 4. The file of Mask R-CNN
+is the whole network as it predicts: it takes one image, float32 `(3, height, width)` in 0 to 1 at any size (the
+network brings its short side to `resolution` inside), and gives `scores`, `labels` (label `l` is the class `l - 1`),
+`boxes` in pixels and `masks` `(objects, height, width)`, the probabilities already pasted on the image. Under
+`postprocessing`, `model.json` says how the application pastes and thresholds the masks (the logits stretched
+bilinear to the image and kept above 0; the pasted probabilities kept from `mask_threshold`), with
+`score_threshold`, `nms_iou` and the score from which a mask is *Likely*. The worker compares every output with
+PyTorch in ONNX Runtime; a test does it on both networks with random weights. The other families of polygons and
+masks (those that find by example, match or derive) answer `family_not_exportable`, and Models > Versions does not
+offer them the button.
 
 ### The family `sem-matching-patchknn` (available)
 
@@ -316,7 +328,7 @@ object is a training target with its mask and the box around it, and the network
 a class, a score and a mask. It runs on the detector training of the detection family (the same split, plan, warm
 start, early stop and weights files); the epoch is picked on the mask mAP50 of the validation images. Parameters:
 the variant, `epochs`, `batch_size`, `learning_rate`, `freeze_backbone`, `resolution`, `patience`,
-`score_threshold`, `nms_iou`. It has no export. Shown under "More families"; compare it with `ins-derived-boxsam`
+`score_threshold`, `nms_iou`. It exports to ONNX (see Export above). Shown under "More families"; compare it with `ins-derived-boxsam`
 and `ins-matching-ntt` on the same images in Evaluate. Only the Apache-2.0 checkpoints are in the catalogue.
 Method and limits: the [card](../../src/continuous_learning/ml/families/ins-finetune-rfdetr/README.md).
 

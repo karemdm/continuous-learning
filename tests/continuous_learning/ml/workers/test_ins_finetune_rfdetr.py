@@ -236,3 +236,48 @@ def test_the_real_network_with_random_weights_keeps_the_contract():
         "component": {"detector": {"config": config, "size": 312}},
     }
     assert worker.Family(spec).self_check(session()[0])["ok"] is True
+
+
+def test_export_writes_a_stand_in_and_skips_the_check_with_the_numpy_engine(tmp_path):
+    worker.Family(spec_of(tmp_path / "a")).fit(session()[0])
+    spec = {
+        **FAKE,
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "a" / "out" / "weights" / "model.npz")},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert (result["file"], result["layout"], result["check"]) == ("model.onnx", "queries", "skipped")
+    assert result["grid"] == worker.FAKE_GRID and (tmp_path / "x" / "model.onnx").is_file()
+
+
+@pytest.mark.ml
+def test_the_real_network_exports_scores_boxes_and_masks_that_onnx_runtime_reproduces(tmp_path):
+    for name in ("torch", "transformers", "scipy", "safetensors", "onnx", "onnxruntime"):
+        pytest.importorskip(name)
+    component = Components().get("rfdetr-seg")
+    config = component.variant_config(component.variant("seg_nano"))
+    config.pop("resolution")
+    made = worker.Family(
+        {
+            "test": {"random_weights": True},
+            "out_dir": str(tmp_path / "v"),
+            "inputs": {"classes": ["a", "b"]},
+            "component": {"detector": {"config": config, "size": 312}},
+        }
+    )
+    made.engine.size = made.engine.check_size()
+    made.engine.build(made.classes, pretrained=False)
+    made.write_model()
+    spec = {
+        "out_dir": str(tmp_path / "x"),
+        "inputs": {"weights": str(tmp_path / "v" / "weights" / "model.safetensors")},
+        "component": {"detector": {"config": config, "size": 312}},
+    }
+    result = worker.Family(spec).export(session()[0])
+    assert result["check"] == "passed", result
+    assert (result["layout"], result["grid"]) == ("queries", result["size"] // 4)
+    onnxruntime = pytest.importorskip("onnxruntime")
+    runtime = onnxruntime.InferenceSession(
+        str(tmp_path / "x" / "model.onnx"), providers=["CPUExecutionProvider"]
+    )
+    assert [item.name for item in runtime.get_outputs()] == ["scores", "boxes", "masks"]

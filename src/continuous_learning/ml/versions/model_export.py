@@ -46,10 +46,13 @@ of the version (``models/m<N>/weights/``): the network as it predicts, with the 
     <folder>/model.json     classes, preprocessing, the windows of the tile mode, how the app stretches and
                             thresholds the planes of the classes, the check and the model card
 
+A **fine-tuned** version of separate objects (``ins-finetune-*``) runs the ``export`` of its worker the same
+way; what its file gives is in ``instance_export.py``.
+
 A version of polygons and masks is never read as a memory version of classes: only a family of regions with a
-dense head or with a fine-tuned network whose worker exports does; any other version of polygons and masks (a
-family that finds by example, a matching family with no head, a fine-tuned family of separate objects) is
-refused with ``model_not_exportable``.
+dense head or with a fine-tuned network whose worker exports, or a fine-tuned family of separate objects whose
+worker exports, does; any other version of polygons and masks (a family that finds by example, a matching
+family with no head) is refused with ``family_not_exportable``.
 
 A memory version learned before the head was kept, and a detector that cannot be exported (a family that
 finds by example), are refused with ``model_not_exportable``. What ``model.json`` says is written by
@@ -109,6 +112,11 @@ from continuous_learning.ml.versions.export_description import (
     model_description,
     region_description,
     stamped,
+)
+from continuous_learning.ml.versions.instance_export import (
+    instance_choice,
+    instance_describer,
+    is_instance_card,
 )
 from continuous_learning.ml.versions.models import HEAD_FILE, version_card, version_dir
 from continuous_learning.projects.project_models import ANOMALY, require_type
@@ -366,15 +374,18 @@ def region_choice(families: Families, components: Components, card: JsonObject) 
         card: the card of the version.
 
     Returns:
-        The family, variant (with its backbone or encoder), ``cpu`` and the parameters of the version.
+        The family, variant (with its backbone, encoder or network), ``cpu`` and the parameters of the
+        version; a fine-tuned version of separate objects is read by ``instance_choice``.
 
     Raises:
-        FamilyNotExportable: if the family keeps nothing to export (by example, matching, separate objects,
-            derived; read from the card first, so a version whose family left the catalogue gets this answer
-            too) or has no export of regions.
+        FamilyNotExportable: if the family keeps nothing to export (by example, matching, derived; read from
+            the card first, so a version whose family left the catalogue gets this answer too) or has no
+            export.
         ModelNotExportable: if the version keeps neither the dense head nor the fine-tuned weights its family
             exports (learned before they were kept).
     """
+    if is_instance_card(card):
+        return instance_choice(families, components, card)
     artefact = card.get("artefact") or {}
     kept = REGION_ARTEFACTS.get(str(card.get("approach")))
     if kept is None:
@@ -403,7 +414,7 @@ def run_region_export(
     limits: Limits | None,
     context: JobContext,
 ) -> JsonObject:
-    """Run the export of a version of regions, dense head or fine-tuned (the function the scheduler calls).
+    """Run the export of a version of polygons and masks, regions or separate objects (for the scheduler).
 
     Args:
         images: the image store.
@@ -428,7 +439,9 @@ def run_region_export(
     spec = operation_spec(context.job_id, choice, CPU, "export", component, inputs)
     finetuned = card.get("approach") == FINETUNE
     describe_with = finetuned_region_description if finetuned else region_description
-    describe = partial(describe_with, card, names, component.get(DINO_ROLE) or {})
+    describe = instance_describer(card, names, component) or partial(
+        describe_with, card, names, component.get(DINO_ROLE) or {}
+    )
     return finish_export(python, spec, root, context, limits, folder, typed, number, describe)
 
 

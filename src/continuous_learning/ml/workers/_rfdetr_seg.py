@@ -9,8 +9,10 @@ The model computes the whole loss from the labels (focal classification, L1 and 
 the mask loss with Hungarian matching): a label is ``{class_labels, boxes, masks}``, the boxes relative
 ``(cx, cy, w, h)`` and the masks on the grid of the logits (the input side divided
 by ``mask_downsample_ratio``), which a squash resize leaves aligned with the image. The mask logits of a
-prediction are on that same grid; the worker stretches them to the image. There is no ONNX export of
-this family.
+prediction are on that same grid; the worker stretches them to the image.
+
+The ONNX export is the one of the detector with a third output, ``masks``: the mask logits of every query on
+that grid (``seg_export_forward``).
 """
 
 from typing import Any
@@ -30,6 +32,7 @@ class RfDetrSegEngine(RfDetrEngine):  # type: ignore[misc]  # a neighbour module
     """
 
     MODEL_CLASS = "RfDetrForInstanceSegmentation"
+    OUTPUTS = ("scores", "boxes", "masks")
 
     def grid(self) -> int:
         """Give the side of the grid of the mask logits.
@@ -94,14 +97,25 @@ class RfDetrSegEngine(RfDetrEngine):  # type: ignore[misc]  # a neighbour module
                 found.append((labels[order].astype(np.int64), scores[order].astype(np.float32), masks))
         return found
 
-    def export(self, target: Any, example: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Refuse: this family has no ONNX export.
+    def export_function(self) -> Any:
+        """Give the ``forward`` of the exported module.
 
-        Args:
-            target: unused.
-            example: unused.
-
-        Raises:
-            NotImplementedError: always.
+        Returns:
+            ``seg_export_forward``.
         """
-        raise NotImplementedError("ins-finetune-rfdetr has no export")
+        return seg_export_forward
+
+
+def seg_export_forward(self: Any, image: Any) -> tuple[Any, Any, Any]:
+    """The ``forward`` of the exported module: the scores, boxes and mask logits of every query.
+
+    Args:
+        self: the module (``inner`` is the network).
+        image: the normalised batch.
+
+    Returns:
+        ``(scores, boxes, masks)``: the sigmoid of the logits ``(N, queries, classes)``, the relative
+        ``(cx, cy, w, h)`` boxes ``(N, queries, 4)`` and the mask logits ``(N, queries, grid, grid)``.
+    """
+    output = self.inner(pixel_values=image)
+    return output.logits.sigmoid(), output.pred_boxes, output.pred_masks
