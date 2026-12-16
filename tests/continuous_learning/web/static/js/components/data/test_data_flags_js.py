@@ -32,3 +32,10 @@ def test_data_filters_by_open_notes_with_a_chip_and_a_link():
     marks = read_static("js", "components", "image-flags.js")
     assert '...(marks.notes ? { open_notes: "true" } : {})' in marks and "Boolean(marks.notes)" in marks
     assert 'notes: takeFlag("notes", "1")' in read_static("js", "components", "data", "data-state.js")
+
+
+def test_the_flag_chips_and_the_flag_button_follow_a_change_of_language():
+    flags = read_static("js", "components", "data", "data-flags.js")
+    assert "export function paintFlagsLanguage(s) {" in flags
+    assert 'button.querySelector(".selection-flag-text").textContent = label;' in flags
+    assert "paintFlagsLanguage(s);" in read_static("js", "components", "data", "data-controls.js")

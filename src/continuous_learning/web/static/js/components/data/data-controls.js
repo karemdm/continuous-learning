@@ -6,6 +6,7 @@
 
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
+import { paintFlagsLanguage } from "./data-flags.js";
 import { paintMenus } from "./data-menus.js";
 import { paint } from "./data-paint.js";
 import { showReport } from "./data-import.js";
@@ -96,6 +97,7 @@ export function paintLanguage(s) {
   s.idsChip.refresh();
   s.textSearch.refresh();
   s.filters.refresh();
+  paintFlagsLanguage(s);
   s.reviewFilter.refresh();
   s.legend.refresh();
   s.inLabel.textContent = t("ui.review.in_label");

@@ -61,6 +61,23 @@ export function buildFlags(s) {
 }
 
 /**
+ * Write the chips and the Flag button of the selection bar again, in the new language.
+ * @param {Object} s - the state of the page.
+ */
+export function paintFlagsLanguage(s) {
+  s.markChips?.[0]?.button.parentElement?.setAttribute("aria-label", t("ui.flags.filter"));
+  s.issuesChip?.setAttribute("title", t("ui.checks.chip_help"));
+  const button = s.q("#selection-flag");
+  if (button) {
+    const label = t("ui.flags.button");
+    button.title = t("ui.flags.tooltip");
+    button.setAttribute("aria-label", label);
+    button.querySelector(".selection-flag-text").textContent = label;
+  }
+  paintChips(s);
+}
+
+/**
  * Read the counts of the chips again.
  * @param {Object} s - the state of the page.
  * @returns {Promise<void>} resolves when they are drawn.
