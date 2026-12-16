@@ -18,18 +18,17 @@ Parameters follow a small subset of JSON Schema (``integer``, ``number``, ``bool
 ``enum``, ``minimum``, ``maximum``, ``default``) plus ``x-label`` and ``x-help`` (texts in pt and en, carried
 by the manifest so a family brings its own texts), ``x-default-by-device``, ``x-advanced``, ``x-fingerprint``
 (``extractor`` or ``config``), ``x-tuned`` and ``x-enum-labels`` (the text of each ``enum`` value, keyed by
-the value written as text).
+the value written as text). The field and parameter checks live in ``manifest_checks``.
 """
 
 import json
 import logging
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import LANGUAGES
 from continuous_learning.core.errors_ml import (
     FamilyDeviceNotSupported,
     FamilyLicenceGate,
@@ -38,6 +37,14 @@ from continuous_learning.core.errors_ml import (
     FamilyParamsInvalid,
     FamilyRequiresGpu,
     MlPythonUnavailable,
+)
+from continuous_learning.ml.catalog.manifest_checks import (
+    ManifestError,
+    require,
+    subset,
+    texts,
+    validate_params,
+    value_fits,
 )
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, Probe, device_kind
 from continuous_learning.paths import FAMILIES_DIR, ML_DIR
@@ -80,48 +87,11 @@ GROUPS: tuple[str, ...] = ("dino", "clip", "distilled", "cnn", "domain", "other"
 OTHER_GROUP = "other"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
-PARAM_TYPES: dict[str, tuple[type, ...]] = {
-    "integer": (int,),
-    "number": (int, float),
-    "boolean": (bool,),
-    "string": (str,),
-}
-PARAM_KEYS = frozenset(
-    {
-        "type",
-        "enum",
-        "minimum",
-        "maximum",
-        "default",
-        "x-label",
-        "x-help",
-        "x-default-by-device",
-        "x-advanced",
-        "x-fingerprint",
-        "x-tuned",
-        "x-enum-labels",
-    }
-)
-FINGERPRINTS = frozenset({"extractor", "config"})
 
 INSTALLED = "installed"
 NEEDS_EXTRA = "needs_extra"
 NOT_AVAILABLE = "not_available"
 LICENCE_GATE = "licence_gate"
-
-
-class ManifestError(Exception):
-    """A manifest breaks the contract.
-
-    Args:
-        field: the field at fault (``licence.kind``, ``params.dim.default``...).
-        reason: what is wrong, in English.
-    """
-
-    def __init__(self, field: str, reason: str) -> None:
-        super().__init__(f"{field}: {reason}")
-        self.field = field
-        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -211,170 +181,6 @@ class Availability:
     recommended_device: str | None = None
 
 
-def _require(data: dict[str, Any], key: str, kind: type | tuple[type, ...], prefix: str = "") -> Any:
-    """Read a required field of a given JSON type.
-
-    Args:
-        data: the JSON object.
-        key: the field.
-        kind: the accepted Python types.
-        prefix: the path of ``data`` in the manifest, for the error.
-
-    Returns:
-        The value.
-
-    Raises:
-        ManifestError: if the field is missing or of another type.
-    """
-    value = data.get(key)
-    if value is None or not isinstance(value, kind) or (isinstance(value, bool) and kind is int):
-        raise ManifestError(prefix + key, "missing or of the wrong type")
-    return value
-
-
-def _subset(values: Iterable[Any], allowed: frozenset[str], name: str) -> tuple[str, ...]:
-    """Check that every value is one of the allowed strings.
-
-    Args:
-        values: the values.
-        allowed: what is allowed.
-        name: the field, for the error.
-
-    Returns:
-        The values as a tuple.
-
-    Raises:
-        ManifestError: on a value that is not allowed.
-    """
-    items = tuple(values)
-    for item in items:
-        if item not in allowed:
-            raise ManifestError(name, f"{item!r} is not one of {sorted(allowed)}")
-    return items
-
-
-def _texts(value: Any, name: str) -> dict[str, str]:
-    """Check a text given in every language of the app.
-
-    Args:
-        value: ``{"pt": ..., "en": ...}``.
-        name: the field, for the error.
-
-    Returns:
-        The texts.
-
-    Raises:
-        ManifestError: if a language is missing or empty.
-    """
-    if not isinstance(value, dict) or not all(
-        isinstance(value.get(lang), str) and value[lang] for lang in LANGUAGES
-    ):
-        raise ManifestError(name, f"needs a text in {', '.join(LANGUAGES)}")
-    return {lang: str(value[lang]) for lang in LANGUAGES}
-
-
-def value_fits(spec: dict[str, Any], value: Any) -> bool:
-    """Tell whether a value is allowed by the schema of one parameter.
-
-    Args:
-        spec: the schema of the parameter.
-        value: the value.
-
-    Returns:
-        True when the type, the ``enum`` and the range allow it.
-    """
-    types = PARAM_TYPES[spec["type"]]
-    if not isinstance(value, types) or (isinstance(value, bool) and spec["type"] != "boolean"):
-        return False
-    if "enum" in spec and value not in spec["enum"]:
-        return False
-    if "minimum" in spec and value < spec["minimum"]:
-        return False
-    return not ("maximum" in spec and value > spec["maximum"])
-
-
-def _enum_labels(spec: dict[str, Any], where: str) -> None:
-    """Check the texts of the ``enum`` values: one per value, keyed by the value written as text.
-
-    Args:
-        spec: the schema of the parameter.
-        where: the field, for the error.
-
-    Raises:
-        ManifestError: if there is no ``enum``, a key is not one of its values, or a text misses a language.
-    """
-    labels = spec["x-enum-labels"]
-    if "enum" not in spec or not isinstance(labels, dict) or set(labels) != {str(v) for v in spec["enum"]}:
-        raise ManifestError(where, "needs one text for each enum value, keyed by the value")
-    for key, value in labels.items():
-        _texts(value, f"{where}.{key}")
-
-
-def validate_param(name: str, spec: Any) -> None:
-    """Check the schema of one parameter against the allowed subset.
-
-    Args:
-        name: the parameter.
-        spec: its schema.
-
-    Raises:
-        ManifestError: if it uses a keyword or type outside the subset, or a default it does not allow.
-    """
-    where = f"params.{name}"
-    if not isinstance(spec, dict):
-        raise ManifestError(where, "is not an object")
-    unknown = sorted(set(spec) - PARAM_KEYS)
-    if unknown:
-        raise ManifestError(where, f"keywords outside the subset: {unknown}")
-    if spec.get("type") not in PARAM_TYPES:
-        raise ManifestError(f"{where}.type", f"must be one of {sorted(PARAM_TYPES)}")
-    if "enum" in spec and (not isinstance(spec["enum"], list) or not spec["enum"]):
-        raise ManifestError(f"{where}.enum", "must be a non-empty list")
-    for bound in ("minimum", "maximum"):
-        if bound in spec and (isinstance(spec[bound], bool) or not isinstance(spec[bound], (int, float))):
-            raise ManifestError(f"{where}.{bound}", "must be a number")
-    if "default" not in spec or not value_fits(spec, spec["default"]):
-        raise ManifestError(f"{where}.default", "missing or not allowed by the schema")
-    by_device = spec.get("x-default-by-device", {})
-    if not isinstance(by_device, dict):
-        raise ManifestError(f"{where}.x-default-by-device", "is not an object")
-    for kind, value in by_device.items():
-        if kind not in DEVICE_KINDS or not value_fits(spec, value):
-            raise ManifestError(f"{where}.x-default-by-device.{kind}", "unknown device or value not allowed")
-    _texts(spec.get("x-label"), f"{where}.x-label")
-    if "x-help" in spec:
-        _texts(spec["x-help"], f"{where}.x-help")
-    if "x-enum-labels" in spec:
-        _enum_labels(spec, f"{where}.x-enum-labels")
-    if spec.get("x-fingerprint", "config") not in FINGERPRINTS:
-        raise ManifestError(f"{where}.x-fingerprint", f"must be one of {sorted(FINGERPRINTS)}")
-    for flag in ("x-advanced", "x-tuned"):
-        if not isinstance(spec.get(flag, False), bool):
-            raise ManifestError(f"{where}.{flag}", "must be true or false")
-
-
-def validate_params(schema: Any) -> dict[str, Any]:
-    """Check a parameters schema.
-
-    Args:
-        schema: the ``params`` block.
-
-    Returns:
-        The schema.
-
-    Raises:
-        ManifestError: if it is not an object schema of allowed parameters.
-    """
-    if not isinstance(schema, dict) or schema.get("type") != "object":
-        raise ManifestError("params", "must be an object schema")
-    properties = schema.get("properties", {})
-    if not isinstance(properties, dict):
-        raise ManifestError("params.properties", "is not an object")
-    for name, spec in properties.items():
-        validate_param(name, spec)
-    return dict(schema)
-
-
 def _licence(data: dict[str, Any]) -> dict[str, Any]:
     """Check the licence block.
 
@@ -387,15 +193,15 @@ def _licence(data: dict[str, Any]) -> dict[str, Any]:
     Raises:
         ManifestError: if a field is missing, or the licence is copyleft (never integrated).
     """
-    licence = _require(data, "licence", dict)
-    kind = _require(licence, "kind", str, "licence.")
+    licence = require(data, "licence", dict)
+    kind = require(licence, "kind", str, "licence.")
     if kind in REFUSED_LICENCE_KINDS:
         raise ManifestError("licence.kind", f"{kind} licences are refused")
-    _subset([kind], LICENCE_KINDS, "licence.kind")
+    subset([kind], LICENCE_KINDS, "licence.kind")
     for key in ("code", "weights", "source"):
-        _require(licence, key, str, "licence.")
+        require(licence, key, str, "licence.")
     for key in ("gated", "research_only", "verified"):
-        _require(licence, key, bool, "licence.")
+        require(licence, key, bool, "licence.")
     return dict(licence)
 
 
@@ -433,13 +239,13 @@ def _operations(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     Raises:
         ManifestError: on an unknown operation, place or lane.
     """
-    operations = _require(data, "operations", dict)
-    _subset(operations, OPERATIONS, "operations")
+    operations = require(data, "operations", dict)
+    subset(operations, OPERATIONS, "operations")
     for name, operation in operations.items():
         if not isinstance(operation, dict):
             raise ManifestError(f"operations.{name}", "is not an object")
-        _subset([operation.get("where")], WHERE, f"operations.{name}.where")
-        _subset([operation.get("lane")], OPERATION_LANES, f"operations.{name}.lane")
+        subset([operation.get("where")], WHERE, f"operations.{name}.where")
+        subset([operation.get("lane")], OPERATION_LANES, f"operations.{name}.lane")
     return {name: dict(operation) for name, operation in operations.items()}
 
 
@@ -455,7 +261,7 @@ def _variants(data: dict[str, Any]) -> tuple[dict[str, Any], ...]:
     Raises:
         ManifestError: if there is none, an id repeats, or a field is wrong.
     """
-    variants = _require(data, "variants", list)
+    variants = require(data, "variants", list)
     if not variants:
         raise ManifestError("variants", "needs at least one variant")
     seen: set[str] = set()
@@ -463,12 +269,12 @@ def _variants(data: dict[str, Any]) -> tuple[dict[str, Any], ...]:
         where = f"variants.{number}."
         if not isinstance(variant, dict):
             raise ManifestError(where.rstrip("."), "is not an object")
-        variant_id = _require(variant, "id", str, where)
+        variant_id = require(variant, "id", str, where)
         if variant_id in seen:
             raise ManifestError(where + "id", f"{variant_id} repeats")
         seen.add(variant_id)
-        _require(variant, "label", str, where)
-        _subset(variant.get("default_for", []), frozenset(DEVICE_KINDS), where + "default_for")
+        require(variant, "label", str, where)
+        subset(variant.get("default_for", []), frozenset(DEVICE_KINDS), where + "default_for")
     return tuple(variants)
 
 
@@ -487,7 +293,7 @@ def _recommended(data: dict[str, Any]) -> tuple[str, ...]:
     found = data.get("recommended_for", [])
     if not isinstance(found, list) or not all(isinstance(kind, str) for kind in found):
         raise ManifestError("recommended_for", "must list device kinds")
-    kinds = tuple(_subset(found, frozenset(DEVICE_KINDS), "recommended_for"))
+    kinds = tuple(subset(found, frozenset(DEVICE_KINDS), "recommended_for"))
     licence = data.get("licence")
     restricted = isinstance(licence, dict) and bool(licence.get("research_only") or licence.get("gated"))
     if kinds and restricted:
@@ -539,51 +345,51 @@ def validate_manifest(data: Any, folder: Path) -> Family:
         raise ManifestError("manifest", "is not a JSON object")
     if data.get("manifest_version") != MANIFEST_VERSION:
         raise ManifestError("manifest_version", f"must be {MANIFEST_VERSION}")
-    family_id = _require(data, "id", str)
-    functionality = _require(data, "functionality", str)
-    _subset([functionality], frozenset(PREFIXES), "functionality")
+    family_id = require(data, "id", str)
+    functionality = require(data, "functionality", str)
+    subset([functionality], frozenset(PREFIXES), "functionality")
     prefix = family_id.split("-")[0]
     if not ID_PATTERN.match(family_id) or prefix not in (*PREFIXES[functionality], TEST_PREFIX):
         wanted = "|".join(PREFIXES[functionality])
         raise ManifestError("id", f"must be <{wanted}>-<approach>-<network> in lower case")
     if family_id != folder.name:
         raise ManifestError("id", f"differs from the folder name {folder.name}")
-    version = _require(data, "family_version", int)
+    version = require(data, "family_version", int)
     if version < 1:
         raise ManifestError("family_version", "must be 1 or more")
-    devices = _require(data, "devices", dict)
+    devices = require(data, "devices", dict)
     if set(devices) != set(DEVICE_KINDS):
         raise ManifestError("devices", f"needs exactly {list(DEVICE_KINDS)}")
-    _subset(devices.values(), SUPPORT, "devices")
-    needs = _require(data, "needs", dict)
-    _subset(_require(needs, "data", list, "needs."), DATA, "needs.data")
-    requires = _require(data, "requires", list)
+    subset(devices.values(), SUPPORT, "devices")
+    needs = require(data, "needs", dict)
+    subset(require(needs, "data", list, "needs."), DATA, "needs.data")
+    requires = require(data, "requires", list)
     if not all(isinstance(name, str) and name for name in requires):
         raise ManifestError("requires", "must list import names")
-    produces = _subset(_require(data, "produces", list), PRODUCES, "produces")
+    produces = subset(require(data, "produces", list), PRODUCES, "produces")
     if prefix in OUTPUTS and OUTPUTS[prefix] not in produces:
         raise ManifestError("produces", f"must have {OUTPUTS[prefix]} for a family {prefix}-*")
     return Family(
         id=family_id,
         version=version,
         functionality=functionality,
-        approach=_subset([_require(data, "approach", str)], APPROACHES, "approach")[0],
-        name=_texts(data.get("name"), "name"),
-        summary=_texts(data.get("summary"), "summary"),
-        extra=_require(data, "extra", str),
+        approach=subset([require(data, "approach", str)], APPROACHES, "approach")[0],
+        name=texts(data.get("name"), "name"),
+        summary=texts(data.get("summary"), "summary"),
+        extra=require(data, "extra", str),
         requires=tuple(requires),
         licence=_licence(data),
         devices=dict(devices),
         needs=dict(needs),
         produces=produces,
         operations=_operations(data),
-        artefact=_subset([_require(data, "artefact", str)], ARTEFACTS, "artefact")[0],
+        artefact=subset([require(data, "artefact", str)], ARTEFACTS, "artefact")[0],
         variants=_variants(data),
         params=validate_params(data.get("params")),
-        maturity=_subset([_require(data, "maturity", str)], MATURITY, "maturity")[0],
+        maturity=subset([require(data, "maturity", str)], MATURITY, "maturity")[0],
         worker=_worker(data, folder),
         components=tuple(str(item) for item in data.get("components", [])),
-        group=_subset([data.get("group", OTHER_GROUP)], frozenset(GROUPS), "group")[0],
+        group=subset([data.get("group", OTHER_GROUP)], frozenset(GROUPS), "group")[0],
         recommended_for=_recommended(data),
         provides_scores=_provides_scores(data, produces),
     )

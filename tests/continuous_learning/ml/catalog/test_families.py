@@ -19,7 +19,6 @@ from continuous_learning.ml.catalog import families as families_module
 from continuous_learning.ml.catalog.families import (
     FAMILIES_DIR,
     Families,
-    ManifestError,
     availability,
     check_ready,
     families_to_reinstall,
@@ -27,6 +26,7 @@ from continuous_learning.ml.catalog.families import (
     resolve_params,
     validate_manifest,
 )
+from continuous_learning.ml.catalog.manifest_checks import ManifestError
 from continuous_learning.ml.envs.devices import Device, Probe
 
 FAKE = FAMILIES_DIR / "fake-memory"
@@ -257,23 +257,6 @@ def test_enum_parameters():
     assert resolve_params(family, {"dim": 16}, "cpu")["dim"] == 16
     with pytest.raises(FamilyParamsInvalid):
         resolve_params(family, {"dim": 12}, "cpu")
-
-
-def test_enum_labels_need_one_text_per_value_in_every_language():
-    label = {"pt": "a", "en": "b"}
-    spec = {"type": "integer", "enum": [4, 8], "default": 4, "x-label": label}
-    texts = {"4": label, "8": {"pt": "c", "en": "d"}}
-    family = validate_manifest(changed(params__properties__dim={**spec, "x-enum-labels": texts}), FAKE)
-    assert family.params["properties"]["dim"]["x-enum-labels"]["8"] == {"pt": "c", "en": "d"}
-    wrong = (
-        {**spec, "x-enum-labels": {"4": label}},
-        {**spec, "x-enum-labels": {**texts, "16": label}},
-        {**spec, "x-enum-labels": {"4": label, "8": {"pt": "c"}}},
-        {"type": "integer", "default": 4, "x-label": label, "x-enum-labels": texts},
-    )
-    for bad in wrong:
-        with pytest.raises(ManifestError, match="x-enum-labels"):
-            validate_manifest(changed(params__properties__dim=bad), FAKE)
 
 
 def test_the_options_of_images_with_no_right_side_up_say_what_they_do():
