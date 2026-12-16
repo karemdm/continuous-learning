@@ -7,7 +7,8 @@
  * Build an element.
  * @param {string} tag - the tag name, for example "div".
  * @param {Object} [props] - attributes and handlers. `class` sets the class list, `text` sets the text,
- *   `on<event>` adds a listener (`onclick`), `true` writes a bare attribute, `false`, `null` and `undefined`
+ *   `style` sets the inline style through the CSSOM (the page refuses a style attribute), `on<event>` adds a
+ *   listener (`onclick`), `true` writes a bare attribute, `false`, `null` and `undefined`
  *   skip it, and any other value is written as an attribute.
  * @param {...(Node|string|null|undefined|false)} children - nodes or text to append (empty values are skipped).
  * @returns {HTMLElement} the element.
@@ -22,6 +23,8 @@ export function el(tag, props = {}, ...children) {
       node.className = value;
     } else if (name === "text") {
       node.textContent = value;
+    } else if (name === "style") {
+      node.style.cssText = value;  // through the CSSOM: the Content-Security-Policy refuses a style attribute
     } else if (name.startsWith("on")) {
       node.addEventListener(name.slice(2), value);
     } else {

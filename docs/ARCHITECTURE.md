@@ -69,6 +69,11 @@ Arrows mean "calls or uses". Rules that shape the design:
 - One instance per workspace: `workspace.lock` (PID + start time, orphan lock detected with `psutil`). The server
   listens on `127.0.0.1` only; `LocalOnly` rejects foreign `Host` and `Origin` (403 `host_not_allowed` /
   `origin_not_allowed`).
+- Every answer carries the security headers of `web/headers.py`: a Content-Security-Policy that allows scripts,
+  styles and requests only from the server (images also from `data:` and `blob:`) and no framing, `X-Frame-Options:
+  DENY`, `nosniff` and `Referrer-Policy: same-origin` (`no-referrer` would send `Origin: null` on the app's own
+  changes, which `LocalOnly` refuses). The interface has no inline script or style attribute: `el()` sets `style`
+  through the CSSOM.
 - Errors are `{detail, code, params}` on the API and `error_code` / `error_params` on jobs; the UI translates
   the code.
 - Folder import, export and labelled import take a path typed by the user; the server resolves it
