@@ -46,7 +46,7 @@ export function paintClass(cell, image, classes, shaped) {
         "span",
         { class: "thumb-marks", title: said },
         stateIcon(state),
-        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true" }, icon(shaped ? "polygon" : "box"), el("span", { text: String(boxes) })),
+        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true", text: String(boxes) }),  // a count chip: the outlines on the picture say the kind
         el("span", { class: "sr-only", text: said }),
       ),
     );

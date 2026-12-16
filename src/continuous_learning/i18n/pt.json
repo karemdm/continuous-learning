@@ -485,6 +485,8 @@
   "ui.data.filter.all": "Todas",
   "ui.data.filter.unlabeled": "Sem rótulo",
   "ui.data.filter.none": "Nenhuma imagem corresponde a este filtro.",
+  "ui.data.outlines": "Contornos",
+  "ui.data.outlines.help": "Desenha as caixas e formas de cada imagem nas miniaturas, nas cores das classes",
   "ui.data.size": "Tamanho da miniatura",
   "ui.data.search": "Buscar imagem pelo nome do arquivo",
   "ui.data.search_placeholder": "Buscar pelo nome do arquivo…",

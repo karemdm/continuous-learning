@@ -82,6 +82,7 @@ async function refreshClasses(s) {
     s.classes = types.find((item) => item.id === s.project.type)?.classes ?? s.classes;
     s.project.classes = s.classes;
     s.grid.setClasses(s.classes);
+    s.outlines.setClasses(s.classes);
     s.filters.setClasses(s.classes);
   } catch (error) {
     /* the old classes stay; the next visit of the page reads them again */

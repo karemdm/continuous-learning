@@ -485,6 +485,8 @@
   "ui.data.filter.all": "All",
   "ui.data.filter.unlabeled": "Unlabeled",
   "ui.data.filter.none": "No image matches this filter.",
+  "ui.data.outlines": "Outlines",
+  "ui.data.outlines.help": "Draw the boxes and shapes of each image on the thumbnails, in the colors of their classes",
   "ui.data.size": "Thumbnail size",
   "ui.data.search": "Search images by file name",
   "ui.data.search_placeholder": "Search by file name…",

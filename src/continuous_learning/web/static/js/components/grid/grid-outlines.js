@@ -1,0 +1,197 @@
+/**
+ * The boxes, polygons and masks drawn on the thumbnails of a type of objects, in the colours of their classes, and
+ * the switch of the grid toolbar that shows or hides them (with the object count of the corner mark). The switch is
+ * remembered per project and starts on. The outlines of the tiles drawn together are read in one request
+ * (`GET .../outlines?ids=`) and kept by image and object count, so scrolling back draws them without a request.
+ * @module components/grid/grid-outlines
+ */
+
+import { ApiError, api } from "../../shell/api.js";
+import { el, svg } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { isObjectType } from "../../shell/types.js";
+
+/** The most images read in one request. */
+const BATCH_MAX = 120;
+/** The class of the grid when the outlines are hidden. */
+const HIDDEN = "hide-outlines";
+
+/**
+ * Give the name of the saved switch of a project.
+ * @param {string} projectId - the project.
+ * @returns {string} the preference name.
+ */
+export function outlinesKey(projectId) {
+  return `outlines_${projectId}`;
+}
+
+/**
+ * Create the outlines of a grid.
+ * @param {Object} options - the options.
+ * @param {string} options.projectId - the project.
+ * @param {string} options.type - the annotation type shown (nothing is drawn for a type of classes).
+ * @param {Array<{id: string, color: string}>} options.classes - the classes, for their colours.
+ * @param {HTMLElement} options.grid - the element of the grid, which hides the outlines when the switch is off.
+ * @returns {{decorate: Function, button: HTMLElement|null, refresh: Function, setClasses: Function}} what draws a
+ *   tile, the switch (null for a type of classes), a function that writes the switch again in the new language and
+ *   one that takes new classes.
+ */
+export function createOutlines({ projectId, type, classes, grid }) {
+  const o = { projectId, type, grid, cache: new Map(), waiting: new Map(), timer: 0 };
+  setClasses(o, classes);
+  o.shown = readSetting(outlinesKey(projectId), "1") !== "0";
+  o.button = isObjectType(type) ? el("button", { type: "button", class: "btn btn-secondary btn-sm outlines-toggle", "data-outlines-toggle": "", onclick: () => toggle(o) }) : null;
+  paintSwitch(o);
+  return {
+    decorate: (cell, image) => attach(o, cell, image),
+    button: o.button,
+    refresh: () => paintSwitch(o),
+    setClasses: (next) => setClasses(o, next),
+  };
+}
+
+/**
+ * Take the classes again (after an import created some), for their colours.
+ * @param {Object} o - the state of the outlines.
+ * @param {Array<{id: string, color: string}>} next - the classes.
+ */
+function setClasses(o, next) {
+  o.classes = new Map(next.map((item) => [item.id, item]));
+}
+
+/**
+ * Write the switch and hide or show the outlines of the grid.
+ * @param {Object} o - the state of the outlines.
+ */
+function paintSwitch(o) {
+  o.grid.classList.toggle(HIDDEN, !o.shown);
+  if (o.button) {
+    o.button.setAttribute("aria-pressed", String(o.shown));
+    o.button.title = t("ui.data.outlines.help");
+    o.button.replaceChildren(icon(o.shown ? "eye" : "eye_off"), el("span", { text: t("ui.data.outlines") }));
+  }
+}
+
+/**
+ * Turn the outlines on or off and remember it for the project.
+ * @param {Object} o - the state of the outlines.
+ */
+function toggle(o) {
+  o.shown = !o.shown;
+  writeSetting(outlinesKey(o.projectId), o.shown ? "1" : "0");
+  paintSwitch(o);
+}
+
+/**
+ * Give the key of the outlines of an image: they change when its objects change.
+ * @param {Object} image - the image as the grid has it.
+ * @returns {string} the key.
+ */
+function keyOf(image) {
+  return `${image.id}:${image.boxes ?? 0}:${image.masks ?? 0}`;
+}
+
+/**
+ * Draw the outlines of a tile now when they are known, else ask for them with the other tiles drawn together.
+ * @param {Object} o - the state of the outlines.
+ * @param {HTMLElement} cell - the tile.
+ * @param {Object} image - its image.
+ */
+function attach(o, cell, image) {
+  if (!isObjectType(o.type) || !image.boxes) {
+    return;
+  }
+  const key = keyOf(image);
+  if (o.cache.has(key)) {
+    draw(o, cell, image, o.cache.get(key));
+    return;
+  }
+  const tiles = o.waiting.get(key) ?? { image, cells: [] };
+  tiles.cells.push(cell);
+  o.waiting.set(key, tiles);
+  if (!o.timer) {
+    o.timer = window.setTimeout(() => flush(o), 0);
+  }
+}
+
+/**
+ * Read the outlines of the tiles that wait, a batch at a time, and draw them.
+ * @param {Object} o - the state of the outlines.
+ * @returns {Promise<void>} resolves when every batch is drawn.
+ */
+async function flush(o) {
+  o.timer = 0;
+  const batch = [...o.waiting.entries()].slice(0, BATCH_MAX);
+  for (const [key] of batch) {
+    o.waiting.delete(key);
+  }
+  if (o.waiting.size > 0) {
+    o.timer = window.setTimeout(() => flush(o), 0);
+  }
+  const ids = batch.map(([, tiles]) => tiles.image.id).join(",");
+  let data;
+  try {
+    data = await api(`/api/projects/${o.projectId}/types/${o.type}/outlines?ids=${encodeURIComponent(ids)}`, { quiet: true });
+  } catch (failure) {
+    if (failure instanceof ApiError) {
+      return;  // the tiles keep their picture and mark
+    }
+    throw failure;
+  }
+  for (const [key, tiles] of batch) {
+    const items = data.items[tiles.image.id] ?? [];
+    o.cache.set(key, items);
+    for (const cell of tiles.cells) {
+      if (cell.isConnected && cell.dataset.id === tiles.image.id) {
+        draw(o, cell, tiles.image, items);
+      }
+    }
+  }
+}
+
+/**
+ * Draw the outlines on a tile, over the picture, in the frame of the image (the picture is fitted whole).
+ * @param {Object} o - the state of the outlines.
+ * @param {HTMLElement} cell - the tile.
+ * @param {Object} image - its image, with `width` and `height`.
+ * @param {Array<Object>} items - its outlines.
+ */
+function draw(o, cell, image, items) {
+  cell.querySelector(".thumb-outlines")?.remove();
+  const { width, height } = image;
+  if (items.length === 0 || !width || !height) {
+    return;
+  }
+  const layer = svg("svg", { class: "thumb-outlines", viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true", focusable: "false" });
+  for (const item of items) {
+    const shape = shapeOf(item, width, height);
+    if (shape) {
+      const color = o.classes.get(item.class_id)?.color ?? "currentColor";
+      shape.setAttribute("stroke", color);  // presentation attributes: the page policy refuses inline styles
+      shape.setAttribute("fill", color);
+      layer.append(shape);
+    }
+  }
+  cell.querySelector(".thumb-img")?.after(layer);
+}
+
+/**
+ * Build the SVG of one outline in pixels of the image.
+ * @param {{kind: string, bbox?: number[], points?: number[][]}} item - the outline, relative to the image.
+ * @param {number} width - the width of the image.
+ * @param {number} height - the height of the image.
+ * @returns {SVGElement|null} a polygon, or a rectangle (dashed for a mask); null for nothing to draw.
+ */
+function shapeOf(item, width, height) {
+  if (item.points) {
+    const points = item.points.map(([x, y]) => `${x * width},${y * height}`).join(" ");
+    return svg("polygon", { class: "outline", points });
+  }
+  if (item.bbox) {
+    const [x, y, w, h] = item.bbox;
+    return svg("rect", { class: item.kind === "mask" ? "outline is-mask" : "outline", x: x * width, y: y * height, width: w * width, height: h * height });
+  }
+  return null;
+}
