@@ -7,7 +7,7 @@ The version of the package is read from the last git tag (`vMAJOR.MINOR.PATCH`),
 number to edit in the code. How a release is made is in [RELEASING.md](RELEASING.md).
 
 Until a release, each change is a fragment in [`changes/`](changes/README.md), one file per pull request;
-`python tools/changelog.py release X.Y.Z` moves them under the new version below.
+`python tools/dev/changelog.py release X.Y.Z` moves them under the new version below.
 
 ## Unreleased
 
