@@ -1825,6 +1825,8 @@
   "ui.models.note.intro": "Algumas palavras para distinguir esta versão, como “base”. Deixe vazio para removê-la.",
   "ui.models.note.label": "Nota",
   "ui.models.note.save": "Salvar nota",
+  "ui.models.versions.data_changed": "Rótulos mudaram",
+  "ui.models.versions.data_changed_help": "Os rótulos deste tipo mudaram depois que esta versão aprendeu. Aprenda de novo para usá-los; esta versão fica como estava.",
   "ui.models.versions.stale": "Desatualizada",
   "ui.models.versions.stale_help": "Uma versão de detecção mais nova agora é a atual. Faça uma nova versão para acompanhá-la.",
   "ui.models.versions.needs_reinstall": "Precisa reinstalar",

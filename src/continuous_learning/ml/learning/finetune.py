@@ -284,7 +284,7 @@ def write_version(run: ClassifyRun) -> JsonObject:
         warnings=run.outcome.warnings,
     )
     card["lineage"] = version_lineage(run.python, [(run.choice.component, run.choice.component_variant)])
-    write_card(run.project_dir, run.number, card, list(run.support), check_ids(run.entries))
+    write_card(run.project_dir, run.number, card, list(run.support), check_ids(run.entries), run.entries)
     shutil.rmtree(run.folder, ignore_errors=True)
     run.log.write(state="done", finished=utc_now(), model=run.number)
     return train_result(

@@ -1825,6 +1825,8 @@
   "ui.models.note.intro": "A few words to tell this version apart, such as “baseline”. Leave it empty to remove it.",
   "ui.models.note.label": "Note",
   "ui.models.note.save": "Save note",
+  "ui.models.versions.data_changed": "Labels changed",
+  "ui.models.versions.data_changed_help": "The labels of this type changed after this version learned. Learn again to use them; this version stays as it was.",
   "ui.models.versions.stale": "Out of date",
   "ui.models.versions.stale_help": "A newer detection version is now current. Make a new version to follow it.",
   "ui.models.versions.needs_reinstall": "Needs reinstall",

@@ -1,5 +1,6 @@
 """Tests of web.api.learn_api."""
 
+import json
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -274,6 +275,21 @@ def test_a_version_says_how_many_of_its_training_images_no_longer_exist(client, 
     assert gone.status_code == 200
     (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
     assert card["support"]["n"] == 6 and card["support_missing"] == 2  # ids[11] was not in the support
+
+
+def test_a_version_says_when_the_labels_changed_since_it_learned(client, project, ids, tmp_path):
+    teach(client, project, ids)
+    learn(client, project)
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["data_changed"] is False  # the suggestions it wrote are not a change
+    label(client, project, [ids[7]], "c001")
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["data_changed"] is True
+    path = tmp_path / "ws" / "projects" / project / "models" / "m1" / "card.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({key: value for key, value in old.items() if key != "data"}), encoding="utf-8")
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["data_changed"] is None  # a version made before the fingerprint was kept
 
 
 def test_a_version_made_before_the_list_was_kept_gives_none(client, project, ids, tmp_path):
