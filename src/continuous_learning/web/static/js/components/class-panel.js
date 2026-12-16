@@ -1,5 +1,5 @@
 /**
- * The classes panel of the project page: add a class (name and colour), rename it in place, recolour it,
+ * The classes panel of the project page: add a class (name and colour), rename it in place, recolour it, describe it,
  * reorder it by dragging or with the up and down buttons, and delete it after a confirmation.
  * Every change is one API call; the panel draws what the API answered, and a refused change is explained next
  * to where the person was working (or in a toast when it belongs to the whole project, like `project_busy`).
@@ -15,6 +15,7 @@ import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { describeClass } from "./class-describe.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
@@ -79,6 +80,7 @@ function createState(project, onChange) {
   s.handlers = {
     rename: (item, name) => rename(s, item, name),
     recolor: (item) => recolor(s, item),
+    describe: (item) => describeClass(s.base, item, (saved) => replaceClass(s, saved)),
     move: (item, delta) => move(s, item, delta),
     remove: (item) => remove(s, item),
   };

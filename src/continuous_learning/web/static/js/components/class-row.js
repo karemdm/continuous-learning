@@ -1,7 +1,7 @@
 /**
  * One row of the class list, 36 px high: grip to drag, colour swatch (click to change it), name (click to rename in
- * place), the number of images and the buttons move up, move down and delete. Every action has a button, so
- * nothing depends on dragging.
+ * place), its description under the name, the number of images and the buttons describe, move up, move down and
+ * delete. Every action has a button, so nothing depends on dragging.
  * @module components/class-row
  */
 
@@ -28,11 +28,30 @@ function iconButton(name, label, onClick, extra = "btn-ghost") {
 }
 
 /**
+ * Build the line under the name that shows the description of a class (nothing without one).
+ * @param {{description?: string}} item - the class.
+ * @returns {HTMLElement|string} the line, or an empty text.
+ */
+function descriptionLine(item) {
+  return item.description ? el("span", { class: "class-hint class-description", text: item.description }) : "";
+}
+
+/**
+ * Build the button that opens the description of a class.
+ * @param {{name: string}} item - the class.
+ * @param {Object} handlers - what the controls do (only `describe` is used).
+ * @returns {HTMLButtonElement} the button.
+ */
+function describeButton(item, handlers) {
+  return iconButton("info", t("ui.class.describe", { name: item.name }), () => handlers.describe(item));
+}
+
+/**
  * Build the row of the reserved class (Normal of the anomaly type): a lock instead of the grip, a name that does not
  * edit, and no move or delete buttons. The colour can still change.
  * @param {{id: string, name: string, color: string}} item - the class.
  * @param {number} images - how many images have the class.
- * @param {Object} handlers - what the controls do (only `recolor` is used).
+ * @param {Object} handlers - what the controls do (only `recolor` and `describe` are used).
  * @returns {HTMLLIElement} the row.
  */
 function reservedRow(item, images, handlers) {
@@ -52,9 +71,10 @@ function reservedRow(item, images, handlers) {
       { class: "class-name-wrap" },
       el("span", { class: "class-name class-name-fixed", text: item.name }),
       el("span", { class: "class-hint", text: hint }),
+      descriptionLine(item),
     ),
     el("span", { class: "class-images", text: images === null ? "–" : formatNumber(images) }),
-    el("div", { class: "class-actions" }),
+    el("div", { class: "class-actions" }, describeButton(item, handlers)),
   );
 }
 
@@ -68,6 +88,7 @@ function reservedRow(item, images, handlers) {
  * @param {Function} handlers.rename - `(item, name) => Promise<string|null>`: saves the name; resolves null when
  *   saved, or the translated error text when refused.
  * @param {Function} handlers.recolor - `(item) => void`: opens the colour dialog.
+ * @param {Function} handlers.describe - `(item) => void`: opens the dialog of the description.
  * @param {Function} handlers.move - `(item, delta) => void`: moves it up (-1) or down (1).
  * @param {Function} handlers.remove - `(item) => void`: opens the confirmation to delete it.
  * @param {boolean} [handlers.firstReserved] - true when the first class is reserved, so nothing moves above it.
@@ -87,7 +108,8 @@ export function classRow(item, index, total, images, handlers) {
     text: item.name,
     onclick: () => startEdit(),
   });
-  nameWrap.append(nameButton);
+  const description = descriptionLine(item);
+  nameWrap.append(nameButton, description);
 
   /** Replace the name by a field: Enter or leaving it saves, Esc gives up. */
   function startEdit() {
@@ -105,7 +127,7 @@ export function classRow(item, index, total, images, handlers) {
     /** Put the name back as text. */
     function finish() {
       finished = true;
-      nameWrap.replaceChildren(nameButton);
+      nameWrap.replaceChildren(nameButton, description);
       nameButton.focus();
     }
 
@@ -168,6 +190,7 @@ export function classRow(item, index, total, images, handlers) {
     el(
       "div",
       { class: "class-actions" },
+      describeButton(item, handlers),
       up,
       down,
       iconButton("trash", t("ui.class.delete", { name: item.name }), () => handlers.remove(item), "btn-ghost btn-ghost-danger"),
