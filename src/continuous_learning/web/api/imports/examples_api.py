@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_install import ExampleNotDownloaded
 from continuous_learning.core.errors_projects import NameTaken
-from continuous_learning.data.examples import Example, folder_of, is_ready, submit_example_download
+from continuous_learning.data.example_download import folder_of, is_ready, submit_example_download
+from continuous_learning.data.examples import Example
 from continuous_learning.data.importing.classification.labeled_folder import scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW, UNLABELED, UNLABELED_NAME
