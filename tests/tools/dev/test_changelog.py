@@ -130,5 +130,32 @@ def test_preview_without_entries_says_so(repo, capsys):
     assert "No entries" in capsys.readouterr().out
 
 
+def test_notes_print_the_section_of_a_version(repo, capsys):
+    (repo / "CHANGELOG.md").write_text(BASE + "\n## 0.2.0 - 2026-11-01\n\n- Older.\n", encoding="utf-8")
+    assert changelog.main(["notes", "0.2.1"], repo) == 0
+    assert capsys.readouterr().out == "- Old entry.\n"
+
+
+def test_notes_of_the_last_section_reach_the_end_of_the_file(repo, capsys):
+    assert changelog.main(["notes", "0.2.1"], repo) == 0
+    assert capsys.readouterr().out == "- Old entry.\n"
+
+
+def test_notes_do_not_match_a_longer_version(repo, capsys):
+    assert changelog.main(["notes", "0.2"], repo) == 1
+    assert "no section for 0.2" in capsys.readouterr().err
+
+
+def test_notes_of_an_empty_section_are_refused(repo, capsys):
+    (repo / "CHANGELOG.md").write_text("# Changelog\n\n## 0.3.0 - 2026-12-01\n\n## 0.2.1\n\n- Old.\n")
+    assert changelog.main(["notes", "0.3.0"], repo) == 1
+    assert "is empty" in capsys.readouterr().err
+
+
+def test_the_repository_changelog_has_notes_for_its_last_release(capsys):
+    assert changelog.main(["notes", "0.5.1"]) == 0
+    assert capsys.readouterr().out.startswith("- ")
+
+
 def test_the_repository_fragments_are_valid():
     assert changelog.main(["check"]) == 0

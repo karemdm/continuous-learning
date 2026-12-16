@@ -1,7 +1,8 @@
 name: release
 
-# A v* tag (vMAJOR.MINOR.PATCH, see RELEASING.md) builds the wheel and the sdist and creates a DRAFT GitHub
-# release. Nothing is public until a person reviews the draft and publishes it.
+# A v* tag (vMAJOR.MINOR.PATCH, see RELEASING.md) runs the whole CI on the tagged commit, builds the wheel and the
+# sdist and creates a DRAFT GitHub release whose notes are the section of the version in CHANGELOG.md. A red CI
+# stops it before the build. Nothing is public until a person reviews the draft and publishes it.
 on:
   push:
     tags: ["v*"]
@@ -10,7 +11,11 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -21,8 +26,10 @@ jobs:
           python-version: "3.12"
       - name: Build the wheel and the sdist
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip build twine
           python -m build
+      - name: Check the package metadata
+        run: python -m twine check --strict dist/*
       - name: The sdist and the wheel carry the version of the tag
         run: |
           test -f "dist/continuous_learning-${GITHUB_REF_NAME#v}.tar.gz"
@@ -43,6 +50,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The notes are the section of the version in CHANGELOG.md
+        run: python3 tools/dev/changelog.py notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: dist
@@ -52,4 +64,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft \
-            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

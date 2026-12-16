@@ -8,6 +8,7 @@ Usage:
     ``python tools/dev/changelog.py preview``
     ``python tools/dev/changelog.py check``
     ``python tools/dev/changelog.py release X.Y.Z [--date YYYY-MM-DD]``
+    ``python tools/dev/changelog.py notes X.Y.Z`` (the section of a released version, for the release notes)
 """
 
 import argparse
@@ -139,11 +140,36 @@ def release(root: Path, version: str, day: str) -> int:
     return len(files)
 
 
+def section(text: str, version: str) -> str:
+    """Give the entries of one released version of the changelog.
+
+    Args:
+        text: the content of CHANGELOG.md.
+        version: the version, ``X.Y.Z``.
+
+    Returns:
+        The text between the ``## X.Y.Z`` heading and the next ``## `` heading, without blank lines around.
+
+    Raises:
+        ChangelogError: when the version has no section or the section is empty.
+    """
+    lines = text.split("\n")
+    heading = re.compile(rf"^## {re.escape(version)}(?: - |$)")
+    start = next((i + 1 for i, line in enumerate(lines) if heading.match(line)), None)
+    if start is None:
+        raise ChangelogError(f"{CHANGELOG} has no section for {version}")
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+    body = "\n".join(lines[start:end]).strip()
+    if not body:
+        raise ChangelogError(f"the section of {version} in {CHANGELOG} is empty")
+    return body
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command line parser.
 
     Returns:
-        The parser with the ``preview``, ``check`` and ``release`` subcommands.
+        The parser with the ``preview``, ``check``, ``release`` and ``notes`` subcommands.
     """
     parser = argparse.ArgumentParser(description="Changelog fragments in changes/.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -152,6 +178,8 @@ def build_parser() -> argparse.ArgumentParser:
     release_parser = commands.add_parser("release", help="move the fragments into CHANGELOG.md")
     release_parser.add_argument("version", help="X.Y.Z")
     release_parser.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    notes_parser = commands.add_parser("notes", help="print the CHANGELOG.md section of a released version")
+    notes_parser.add_argument("version", help="X.Y.Z")
     return parser
 
 
@@ -172,6 +200,8 @@ def run(args: argparse.Namespace, root: Path) -> str:
         day = args.date or datetime.date.today().isoformat()
         count = release(root, args.version, day)
         return f"Released {count} entries as {args.version} - {day}."
+    if args.command == "notes":
+        return section((root / CHANGELOG).read_text(encoding="utf-8"), args.version)
     entries = [read_entry(path) for path in fragment_files(root / FRAGMENTS)]
     if args.command == "check":
         return f"{len(entries)} fragments are valid."
