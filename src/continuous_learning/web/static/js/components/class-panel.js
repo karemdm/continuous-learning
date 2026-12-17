@@ -37,6 +37,9 @@ function introKey(type) {
   return BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro";
 }
 
+/** The default `onChange`: nothing depends on the classes. */
+function ignoreChange() {}
+
 /**
  * Build the panel and keep it up to date.
  * @param {HTMLElement} root - the element to fill (it is emptied first).
@@ -45,7 +48,7 @@ function introKey(type) {
  * @param {Function} [onChange] - called with the list of classes after each change, for the page to redraw
  *   what depends on it.
  */
-export function mountClassPanel(root, project, onChange = () => {}) {
+export function mountClassPanel(root, project, onChange = ignoreChange) {
   const s = createState(project, onChange);
   s.nameInput.addEventListener("input", () => clearNameError(s));
   listenToDrag(s, (order, keep) => reorder(s, order, keep));
