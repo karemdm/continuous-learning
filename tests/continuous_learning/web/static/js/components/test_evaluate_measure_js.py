@@ -116,3 +116,25 @@ def test_the_bar_of_a_class_kept_to_measure_fills_to_the_floor_and_warns_below_i
     )
     # the scale is the floor, never the largest class
     assert shown == [["mini-bar", "20", "20", "A"], ["mini-bar is-below", "20", "10", "B"]]
+
+
+@needs_node
+def test_a_measured_classification_draws_the_confusion_matrix_and_its_toggle_changes_the_mode():
+    shown = dom_run(
+        MODULE,
+        """
+        const range = { value: 0.8, low: 0.7, high: 0.9 };
+        const classes = [{ id: "a", name: "Cat", color: "#000000" }, { id: "b", name: "Dog", color: "#ffffff" }];
+        const measure = { status: "measured", n: 40, floor: 10, macro_f1: range, accuracy: range, balanced_accuracy: range,
+          classes: [{ class: "a", n: 20, enough: true, recall: range }, { class: "b", n: 20, enough: true, recall: range }],
+          confusion: { classes: ["a", "b"], counts: [[18, 2], [4, 16]] } };
+        const view = { mode: "counts" };
+        let redrawn = 0;
+        const drawn = mod.drawMeasure({ measure }, classes, view, () => { redrawn += 1; });
+        const buttons = drawn.querySelectorAll(".segmented button");
+        const pressed = buttons.map((button) => button.getAttribute("aria-pressed"));
+        buttons[1].click();
+        return [drawn.querySelectorAll("td.matrix-cell").length, pressed, view.mode, redrawn];
+        """,
+    )
+    assert shown == [4, ["true", "false"], "rows", 1]

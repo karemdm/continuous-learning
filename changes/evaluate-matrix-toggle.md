@@ -1,0 +1,1 @@
+- Evaluate draws the confusion matrix of a classification version again, with its counts/rows toggle.
