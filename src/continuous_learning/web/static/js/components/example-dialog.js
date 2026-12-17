@@ -14,7 +14,7 @@ import { currentLanguage, t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
-import { askConsent } from "./learn-panel.js";
+import { askConsent } from "./learn-consent.js";
 
 /**
  * Give the text of an example in the language in use.

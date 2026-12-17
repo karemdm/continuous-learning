@@ -10,7 +10,7 @@
  * @module components/run-list
  */
 
-import { headName } from "./learn-panel.js";
+import { headName } from "./learn-texts.js";
 import { api, codeText } from "../shell/api.js";
 import { el, reducedMotion } from "../shell/dom.js";
 import { bestEpoch, localized } from "../shell/families.js";

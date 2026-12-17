@@ -1,0 +1,169 @@
+/**
+ * The words of learning a type: the name of the way a version learned, the result line with its measure, what
+ * learning again does, the label of the button and the title of the step that runs.
+ * @module components/learn-texts
+ */
+
+import { formatDecimal, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { similarText } from "../shell/measure.js";
+
+export const EMBED = "ml_embed";
+// what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
+const REASON_KEYS = {
+  need_normal: "ui.learn.reason.need_normal",
+  need_normal_for_suggestions: "ui.learn.reason.need_normal_for_suggestions",
+};
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip", "ano-musc": "ui.learn.head.musc", "ano-dinomaly": "ui.learn.head.dinomaly", "ano-embedding": "ui.learn.head.embedding" };
+
+/**
+ * Name the way a version learned: its head, fine-tuning, or the bank of Normal patches of the anomaly type (a card
+ * without a head).
+ * @param {Object} card - a model card.
+ * @returns {string} a key of `NAMES`.
+ */
+function headKind(card) {
+  if (card.approach === "finetune") {
+    return "finetune";
+  }
+  return card.head?.head ?? (card.family in NAMES ? card.family : "bank");
+}
+
+/**
+ * Name, in plain words, the way a version learned (its head, fine-tuning, or the bank of Normal patches): the version
+ * cards and the run cards show the same words as the sentence of the result.
+ * @param {Object} card - a model card.
+ * @returns {string} for example "boundary between the classes (ridge)".
+ */
+export function headName(card) {
+  return t(NAMES[headKind(card)] ?? "ui.learn.head.prototype");
+}
+
+/** The sentence of each single-number measure, by its key in the card's `measure`. */
+const MEASURED_TEXTS = {
+  auroc: "ui.learn.result.measured_auroc",
+  map50: "ui.learn.result.measured_mask_map",
+  miou: "ui.learn.result.measured_miou",
+};
+
+/**
+ * Word the measure of a card: image AUROC (anomaly), mask mAP50 (instances), mIoU (regions), or accuracy and
+ * macro-F1 (classification). Instance cards count their images in `n.images`.
+ * @param {Object} measure - the `measure` of a model card whose status is "measured".
+ * @returns {string} the sentence that follows the start of the result line.
+ */
+function measuredText(measure) {
+  const n = typeof measure.n === "object" ? measure.n.images : measure.n;
+  const part = (key) => ({ value: formatDecimal(measure[key].value), low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) });
+  for (const [key, text] of Object.entries(MEASURED_TEXTS)) {
+    if (measure[key]) {
+      const one = part(key);
+      return t(text, { n, [key]: one.value, low: one.low, high: one.high });
+    }
+  }
+  if (!measure.accuracy || !measure.macro_f1) {
+    return t("ui.learn.result.none");
+  }
+  const accuracy = part("accuracy");
+  const f1 = part("macro_f1");
+  return t("ui.learn.result.measured", { n, accuracy: accuracy.value, low: accuracy.low, high: accuracy.high, f1: f1.value, f1_low: f1.low, f1_high: f1.high });
+}
+
+/**
+ * Write the sentence that tells what a model measured, always with the number of images behind it.
+ * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
+ * @returns {string} for example "Model m3: learned from 60 examples (k-NN: the most similar examples); measured on
+ *   1,284 images kept to measure:
+ *   accuracy 0.93 (0.92–0.95), macro-F1 0.91 (0.89–0.93)."
+ */
+export function resultLine(card) {
+  const measure = card.measure ?? { status: "none", n: 0 };
+  const head = { model: card.number, examples: card.support.n, head: headName(card) };
+  const start = t("ui.learn.result.start", head);
+  const similar = similarText(measure);
+  const after = similar ? ` ${similar}` : "";
+  if (measure.status === "measured") {
+    return `${start}${measuredText(measure)}${after}`;
+  }
+  if (measure.status === "not_enough_data") {
+    return `${start}${t("ui.learn.result.not_enough", { n: measure.n, floor: measure.floor })}${after}`;
+  }
+  return `${start}${t("ui.learn.result.none")}`;
+}
+
+/**
+ * Write what a version learned from, short (Models).
+ * @param {Object} card - a model card (`number`, `support`, `head`).
+ * @returns {string} for example "m2 learned from 8 examples (k-NN: the most similar examples)."
+ */
+export function learnedText(card) {
+  const head = headName(card);
+  return t("ui.learn.summary.learned", { model: card.number, examples: card.support?.n ?? 0, head });
+}
+
+/**
+ * Write what learning again means: how many examples are new, which version it creates and what it does to the
+ * suggestions (labels are never touched).
+ * @param {number} newest - the number of the newest version.
+ * @param {number} fresh - examples more than the newest version learned from.
+ * @param {number|null} current - the current version, or null while none was chosen.
+ * @returns {string} for example "5 new examples since m1. Learning again creates m2 and replaces the suggestions
+ *   of the images nobody labeled; your labels are never changed."
+ */
+export function againText(newest, fresh, current) {
+  const next = newest + 1;
+  const count = fresh > 0 ? t("ui.learn.again.text", { count: fresh, model: newest }) : t("ui.learn.again.none", { model: newest });
+  const effect = current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
+  return `${count} ${effect}`;
+}
+
+/**
+ * Write the label of the button; the anomaly type says how many Normal images it learns from.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} newest - the newest model card, or null before the first learning.
+ * @param {Object|undefined} state - the learn state of the type, when it is read.
+ * @returns {string} the text of the button.
+ */
+export function learnLabel(s, newest, state) {
+  if (s.type === "anomaly" && state) {
+    const count = s.normalId === null ? 0 : (state.per_class[s.normalId] ?? 0);
+    if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
+      return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
+    }
+    return newest
+      ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
+      : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
+  }
+  return newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+}
+
+/**
+ * Give the key of the title of the step that runs.
+ * @param {Object} job - the job of the step.
+ * @returns {string} the text key.
+ */
+export function phaseKey(job) {
+  if (job.state !== "running") {
+    return "ui.learn.phase.queued";
+  }
+  const phase = job.progress?.phase;
+  if (job.progress?.unit === "bytes" || phase === "download") {
+    return "ui.learn.phase.download";
+  }
+  if (job.kind === EMBED) {
+    return "ui.learn.phase.embed";
+  }
+  // a job that names its step says it; an older one is told from its numbers
+  const suggesting = phase ? phase === "suggest" : (job.progress?.total ?? 0) > 0;
+  return suggesting ? "ui.learn.phase.suggest" : "ui.learn.phase.learn";
+}
+
+/**
+ * Say what the type still misses to learn, in its own words (the anomaly type: Normal images to learn, or to suggest).
+ * @param {Object} state - the learn state of the type (`reason`, `needed`, `min_classes`).
+ * @returns {string} the sentence, or "" when the reason has no words of its own.
+ */
+export function missingText(state) {
+  const key = REASON_KEYS[state.reason];
+  return key ? t(key, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
+}

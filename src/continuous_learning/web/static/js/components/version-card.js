@@ -6,7 +6,7 @@
  * @module components/version-card
  */
 
-import { headName } from "./learn-panel.js";
+import { headName } from "./learn-texts.js";
 import { el } from "../shell/dom.js";
 import { FINETUNE, localized } from "../shell/families.js";
 import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";

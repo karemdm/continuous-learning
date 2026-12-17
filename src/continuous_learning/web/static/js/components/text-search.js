@@ -14,7 +14,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { currentLanguage, t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { askConsent } from "./learn-panel.js";
+import { askConsent } from "./learn-consent.js";
 import { BACKBONE_KEY, QUERY_MAX, RESULT_LIMIT, answerLine, backboneName, endLine, jobLine, pickBackbone, preparationHint } from "./text-search-state.js";
 
 const POLL_MS = 600;
