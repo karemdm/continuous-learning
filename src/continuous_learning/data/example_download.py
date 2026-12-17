@@ -17,6 +17,7 @@ import zipfile
 from functools import partial
 from pathlib import Path, PurePosixPath
 
+from continuous_learning.core.download import Cancelled, DownloadCancelled, Progress, stream_download
 from continuous_learning.core.errors_install import (
     ExampleConsentRequired,
     ExampleDownloadFailed,
@@ -26,7 +27,6 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, replace_file
 from continuous_learning.data.examples import Example, ExampleError
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
-from continuous_learning.ml.catalog.weights import Cancelled, DownloadCancelled, Progress, stream_download
 from continuous_learning.projects.project_models import DETECTION
 
 EXAMPLES_FOLDER = Path("cache") / "examples"

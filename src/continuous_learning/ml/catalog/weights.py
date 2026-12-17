@@ -9,9 +9,9 @@ the way, and moved into place only when the size and the SHA-256 match; otherwis
 (``weights_check.py``); a file that no longer matches is deleted and downloaded again. A cancel stops between
 two chunks and deletes the partial file.
 
-**Guard.** The download stops before writing a byte past the expected size (a wrong or endless body fails
-as a size mismatch, with nothing larger than expected on disk). A redirect is followed only to an ``https``
-address on an allowed host (``ALLOWED_DOMAINS``: the hub and its CDN, and the hosts of
+**Guard.** The download (``core/download.py``) stops before writing a byte past the expected size (a wrong
+or endless body fails as a size mismatch, with nothing larger than expected on disk). A redirect is followed
+only to an ``https`` address on an allowed host (``ALLOWED_DOMAINS``: the hub and its CDN, and the hosts of
 ``components.DIRECT_HOSTS`` and of the examples with the storage they redirect to), or within the origin of
 the first address (a local server in tests); any other redirect fails the download.
 
@@ -25,18 +25,13 @@ Cache: ``<workspace>/cache/weights/<component>-<variant>-<sha256[:8]><suffix>`` 
 limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``.
 """
 
-import hashlib
-import os
 import urllib.error
-import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from functools import partial
-from http.client import HTTPMessage
 from pathlib import Path
-from typing import IO
-from urllib.parse import urlsplit
 
 from continuous_learning.core.disk_space import require_free_space
+from continuous_learning.core.download import Cancelled, DownloadCancelled, Progress, stream_download
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
@@ -46,29 +41,7 @@ from continuous_learning.ml.catalog.weights_check import is_intact, record
 
 WEIGHTS_FOLDER = Path("cache") / "weights"
 HUB = "https://huggingface.co"
-CHUNK = 1024 * 1024
-TIMEOUT = 60.0  # seconds without data before the download fails
 PART = ".part"
-USER_AGENT = "continuous-learning"
-ALLOWED_DOMAINS = (  # a redirect may lead to these hosts or their subdomains, over https only
-    "huggingface.co",  # the hub
-    "hf.co",  # its CDN
-    "github.com",  # the releases of ``DIRECT_HOSTS``
-    "githubusercontent.com",  # where they redirect
-    "download.pytorch.org",
-    "download-r2.pytorch.org",  # where download.pytorch.org now redirects its model files
-    "amazonaws.com",  # S3, and the storage the examples redirect to
-    "storage.googleapis.com",
-    "data.mendeley.com",
-)
-HTTPS = "https"
-
-Progress = Callable[[int, int], None]
-Cancelled = Callable[[], bool]
-
-
-class DownloadCancelled(Exception):
-    """The download stopped because the job was cancelled; the partial file was deleted."""
 
 
 def weights_path(workspace_root: Path, component: Component, variant: Variant) -> Path | None:
@@ -186,111 +159,6 @@ def require_consent(workspace_root: Path, component: Component, variant: Variant
         WeightsConsentRequired: if a download is needed and ``consent`` is false.
     """
     require_consent_all(workspace_root, [(component, variant)], consent)
-
-
-def allowed_redirect(start: str, target: str) -> bool:
-    """Tell whether a download may follow a redirect.
-
-    Args:
-        start: the first address of the download.
-        target: the address the server redirects to.
-
-    Returns:
-        True for the origin (scheme and host) of ``start``, or an ``https`` address on an allowed host.
-    """
-    first, then = urlsplit(start), urlsplit(target)
-    if (then.scheme, then.netloc) == (first.scheme, first.netloc):
-        return True
-    host = (then.hostname or "").lower()
-    on_allowed = any(host == domain or host.endswith("." + domain) for domain in ALLOWED_DOMAINS)
-    return then.scheme == HTTPS and on_allowed
-
-
-class GuardedRedirects(urllib.request.HTTPRedirectHandler):
-    """Follow only the redirects ``allowed_redirect`` accepts; any other fails the download."""
-
-    def __init__(self, start: str) -> None:
-        """Keep the first address.
-
-        Args:
-            start: the first address of the download.
-        """
-        super().__init__()
-        self.start = start
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: IO[bytes],
-        code: int,
-        msg: str,
-        headers: HTTPMessage,
-        newurl: str,
-    ) -> urllib.request.Request | None:
-        """Refuse a redirect off the allowed hosts or away from https.
-
-        Args:
-            req: the request.
-            fp: the body of the redirect.
-            code: the HTTP status.
-            msg: its reason.
-            headers: its headers.
-            newurl: the address it leads to.
-
-        Returns:
-            The request to the new address.
-
-        Raises:
-            urllib.error.HTTPError: if the redirect is not allowed.
-        """
-        if not allowed_redirect(self.start, newurl):
-            raise urllib.error.HTTPError(
-                newurl, code, f"redirect refused: {urlsplit(newurl).netloc}", headers, fp
-            )
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def stream_download(
-    url: str, part: Path, total: int, progress: Progress, cancelled: Cancelled
-) -> tuple[int, str]:
-    """Copy a download into a file, hashing it.
-
-    Args:
-        url: the address.
-        part: the partial file.
-        total: the size expected (for the progress).
-        progress: called with the bytes received and ``total``.
-        cancelled: tells whether to stop.
-
-    Returns:
-        The bytes received and their SHA-256. Past ``total`` (announced or received) it stops at once, before
-        writing the chunk that goes past it: the count is then above ``total`` and the caller refuses it.
-
-    Raises:
-        DownloadCancelled: if ``cancelled`` became true.
-        OSError: for a network or disk failure, or a redirect that is not allowed (``urllib.error.URLError``
-            is one).
-    """
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    opener = urllib.request.build_opener(GuardedRedirects(url))
-    digest = hashlib.sha256()
-    received = 0
-    with opener.open(request, timeout=TIMEOUT) as response, part.open("wb") as handle:
-        announced = response.length
-        if announced is not None and announced > total:
-            return announced, digest.hexdigest()
-        while chunk := response.read(CHUNK):
-            if cancelled():
-                raise DownloadCancelled
-            if received + len(chunk) > total:
-                return received + len(chunk), digest.hexdigest()
-            handle.write(chunk)
-            digest.update(chunk)
-            received += len(chunk)
-            progress(min(received, total), total)
-        handle.flush()
-        os.fsync(handle.fileno())
-    return received, digest.hexdigest()
 
 
 def ensure_weights(

@@ -1,0 +1,1 @@
+- The streamed, guarded download lives in the core (`core/download.py`): the weights and the example datasets share it, and the data package no longer imports the ML package for it.

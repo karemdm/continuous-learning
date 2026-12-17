@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, Thread
 import pytest
 
 from continuous_learning.core import disk_space
+from continuous_learning.core.download import CHUNK, DownloadCancelled
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.errors_projects import DiskSpaceLow
@@ -14,9 +15,6 @@ from continuous_learning.ml.catalog.code import Code, CodeFile, code_folder, cod
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import (
-    CHUNK,
-    DownloadCancelled,
-    allowed_redirect,
     ensure_code,
     ensure_weights,
     is_cached,
@@ -202,19 +200,6 @@ def test_a_redirect_off_the_allowed_hosts_fails_and_one_within_the_origin_is_fol
             tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, base + "/near"
         )
     assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
-
-
-def test_a_redirect_must_stay_on_https_and_on_an_allowed_host():
-    start = "https://huggingface.co/org/net/resolve/x/model.bin"
-    assert allowed_redirect(start, "https://us.aws.cdn.hf.co/xet-bridge-us/abc")
-    assert allowed_redirect(start, "https://release-assets.githubusercontent.com/file")
-    assert allowed_redirect(start, "https://huggingface.co/other")
-    torchvision = "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth"
-    assert allowed_redirect(torchvision, "https://download-r2.pytorch.org/models/maskrcnn.pth")
-    assert not allowed_redirect(start, "http://cdn-lfs.hf.co/abc")  # away from https
-    assert not allowed_redirect(start, "https://evil.example/model.bin")
-    assert not allowed_redirect(start, "https://hf.co.evil.example/model.bin")
-    assert allowed_redirect("http://127.0.0.1:9/a", "http://127.0.0.1:9/b")  # the origin of a local server
 
 
 CODE_FILES = {"LICENSE.md": b"non-commercial", "engine/net.py": b"class Net: pass\n"}

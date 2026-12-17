@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
@@ -29,7 +30,7 @@ from continuous_learning.data.groups import DEFAULT_THRESHOLD
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.component_types import Component, Variant
 from continuous_learning.ml.catalog.components import Components, check_installed
-from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, missing_weights
+from continuous_learning.ml.catalog.weights import ensure_weights, missing_weights
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker

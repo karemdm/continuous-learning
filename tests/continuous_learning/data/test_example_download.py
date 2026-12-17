@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors_install import (
     ExampleConsentRequired,
     ExampleDownloadFailed,
@@ -17,7 +18,6 @@ from continuous_learning.data.example_download import (
     is_ready,
     submit_example_download,
 )
-from continuous_learning.ml.catalog.weights import DownloadCancelled
 
 
 def fetch(root, example, url, consent=True, cancelled=lambda: False, seen=None):

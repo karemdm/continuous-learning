@@ -42,6 +42,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
@@ -88,7 +89,7 @@ from continuous_learning.ml.anomaly.threshold_choice import (
 )
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
+from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.run_folder import run_dir
