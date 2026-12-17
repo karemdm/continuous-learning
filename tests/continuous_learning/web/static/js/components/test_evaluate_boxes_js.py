@@ -31,7 +31,7 @@ def test_the_measure_of_boxes_places_its_interval_and_names_the_class_under_the_
 
 def test_evaluate_and_compare_use_one_metric_face_and_see_errors_is_next_to_the_version():
     boxes = read_static("js", "components", "evaluate-boxes.js")
-    compare = read_static("js", "components", "compare-panel.js")
+    compare = read_static("js", "components", "compare-verdict.js")
     page = read_static("js", "pages", "evaluate.js")
     css = read_static("css", "models.css")
     assert (

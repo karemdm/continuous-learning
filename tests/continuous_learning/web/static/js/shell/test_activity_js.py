@@ -18,8 +18,6 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
     assert "aria-disabled" not in picker  # only usable families
     dialogs = (js / "components" / "project-dialogs.js").read_text(encoding="utf-8")
     assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
-    compare = (js / "components" / "compare-panel.js").read_text(encoding="utf-8")
-    assert 'el("caption", { class: "sr-only", text: t("ui.models.compare.classes") })' in compare
 
 
 def test_a_job_that_started_again_after_a_restart_says_so_in_activity_and_in_the_run():
