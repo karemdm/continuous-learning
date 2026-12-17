@@ -340,3 +340,20 @@ export function shapeNotes(data) {
 export function onlyShapes(data) {
   return data.boxes === 0 && data.complete === 0 && (data.refused?.box_shape ?? 0) > 0;
 }
+
+/**
+ * Read the first preview of a source. A YOLO folder with only polygons would be read as images with no object, so it
+ * is read again with the polygons turned into their boxes (the person can still untick it).
+ * @param {string} projectId - the project.
+ * @param {Object} state - the source and its settings.
+ * @returns {Promise<{state: Object, data: Object}>} the settings the preview was read with and the preview.
+ * @throws {ApiError} when the server refuses the source.
+ */
+export async function readFirstPreview(projectId, state) {
+  const data = await requestPreview(projectId, state);
+  if (state.format === "yolo" && !state.polygonsAsBoxes && state.kind !== "shapes" && onlyShapes(data)) {
+    const converted = { ...state, polygonsAsBoxes: true };
+    return { state: converted, data: await requestPreview(projectId, converted) };
+  }
+  return { state, data };
+}

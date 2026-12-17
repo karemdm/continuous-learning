@@ -49,3 +49,23 @@ def test_the_flags_of_the_marks_are_counted_and_the_unreadable_files_are_named_f
     assert shown["none"] == ""
     assert shown["voc"] == shown["labelme"] == "ui.boximport.unreadable_files_note"
     assert shown["yolo"] == "ui.boximport.unreadable_note"
+
+
+@needs_node
+def test_a_yolo_folder_with_only_polygons_is_first_read_with_the_polygons_turned_into_boxes():
+    shown = dom_run(
+        MODULE,
+        """
+        const bodies = [];
+        globalThis.fetch = async (url, init) => {
+          const body = JSON.parse(init.body);
+          bodies.push(Boolean(body.polygons_as_boxes));
+          const data = body.polygons_as_boxes ? { boxes: 30, complete: 8, refused: {} } : { boxes: 0, complete: 0, refused: { box_shape: 30 } };
+          return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+        };
+        const yolo = await mod.readFirstPreview("p1", { kind: "boxes", format: "yolo", path: "x", type: "detection" });
+        const coco = await mod.readFirstPreview("p1", { kind: "boxes", format: "coco", path: "x", type: "detection" });
+        return [yolo.state.polygonsAsBoxes, yolo.data.boxes, coco.state.polygonsAsBoxes ?? false, bodies];
+        """,
+    )
+    assert shown == [True, 30, False, [False, True, False]]
