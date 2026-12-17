@@ -1,24 +1,67 @@
+# ruff: noqa: E501 (lines of JavaScript)
 """The acceptance of a non-commercial licence in the consent dialog of a download."""
 
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "licence-accept.js")
+CONSENT_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "learn-consent.js").as_uri())
 
+
+@needs_node
 def test_only_a_non_commercial_licence_adds_its_terms_a_link_and_a_box_that_must_be_ticked():
-    script = read_static("js", "components", "licence-accept.js")
-    assert "if (!params?.non_commercial) {\n    return { nodes: [], accepted: alwaysAccepted };" in script
-    assert 'href: params.licence_url, target: "_blank", rel: "noopener noreferrer"' in script
-    assert 'el("input", { type: "checkbox", id: BOX_ID, "aria-describedby": HINT_ID })' in script
-    assert "if (box.checked) {" in script and "box.focus();\n  return false;" in script
+    shown = dom_run(
+        MODULE,
+        """
+        const plain = mod.licenceAcceptance({ licence: "MIT" });
+        const strict = mod.licenceAcceptance({ non_commercial: true, licence: "CC BY-NC", licence_url: "https://x.test/l" });
+        document.body.append(...strict.nodes);
+        const box = document.querySelector("input");
+        const link = document.querySelector("a");
+        const hint = document.querySelector("#licence-accept-hint");
+        const refused = strict.accepted();
+        const out = { plain: [plain.nodes.length, plain.accepted()], refused, hint: hint.textContent,
+          focused: document.activeElement === box, link: ["href", "target", "rel"].map((name) => link.getAttribute(name)),
+          box: [box.type, box.id, box.getAttribute("aria-describedby"), hint.getAttribute("role")] };
+        box.checked = true;
+        out.ticked = [strict.accepted(), hint.textContent];
+        return out;
+        """,
+    )
+    assert shown["plain"] == [0, True]
+    assert shown["refused"] is False and shown["focused"] is True
+    assert shown["hint"] == "ui.licence_accept.needed"
+    assert shown["link"] == ["https://x.test/l", "_blank", "noopener noreferrer"]
+    assert shown["box"] == ["checkbox", "licence-accept", "licence-accept-hint", "alert"]
+    assert shown["ticked"] == [True, ""]
 
 
+@needs_node
 def test_the_consent_dialog_keeps_itself_open_until_the_licence_is_accepted():
-    panel = read_static("js", "components", "learn-consent.js")
-    assert "const licence = licenceAcceptance(params);" in panel and "...licence.nodes," in panel
-    assert "answered = licence.accepted();" in panel and "return answered ? resolve(true) : false;" in panel
+    shown = dom_run(
+        MODULE,
+        "const { askConsent } = await import("
+        + CONSENT_URL
+        + """);
+        const answer = askConsent({ non_commercial: true, licence: "x", licence_url: "https://x.test/l", component: "c", variant: "s" });
+        const dialog = document.querySelector("dialog");
+        const agree = dialog.querySelector(".dialog-foot .btn-primary");
+        agree.click();
+        await tick();
+        const kept = [dialog.open, dialog.isConnected, dialog.querySelector("#licence-accept-hint").textContent];
+        dialog.querySelector("#licence-accept").checked = true;
+        agree.click();
+        const answered = await answer;
+        await tick();
+        return { kept, answer: answered, open: dialog.open };
+        """,
+    )
+    assert shown["kept"] == [True, True, "ui.licence_accept.needed"]
+    assert shown["answer"] is True and shown["open"] is False
 
 
 def test_the_words_of_the_acceptance_exist_in_both_languages():

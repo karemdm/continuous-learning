@@ -1,31 +1,87 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json, read_static
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "project-card.js")
+CHANGE_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "change-type-dialog.js").as_uri())
 
-def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
-    # the list said 80% (240 of 300) while Overview and Data said 100% (240 of 240)
-    card = read_static("js", "components", "project-card.js")
-    assert "labelableImages(project.images ?? 0, project.references ?? 0)" in card
-    assert "labeledCount(project) / project.images" not in card
-    projects = read_static("js", "pages", "projects.js")
-    assert '"/api/project-cards"' in projects  # the route counts the references of the first type
+CARD = """
+const setAttribute = Element.prototype.setAttribute;
+Element.prototype.setAttribute = function (name, value) {
+  setAttribute.call(this, name, value);
+  if (name === "value") this.value = String(value);  // a field built with a value shows it, as in a browser
+};
+window.addEventListener = () => {};
+window.removeEventListener = () => {};
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const picked = [];
+const actions = Object.fromEntries(["open", "rename", "describe", "changeType", "saveTemplate", "exportArchive", "remove"]
+  .map((name) => [name, (project) => picked.push([name, project.id])]));
+const project = { id: "p1", name: "Cats", classes: [], images: 300, references: 60, updated: "2026-12-01T10:00:00+00:00",
+  type: "classification", typeList: [{ id: "classification", labeled: 240 }] };
+const pick = (node, label) => node.querySelectorAll('[role="menuitem"]').find((item) => item.textContent === label).click();
+"""
 
 
 @needs_node
-def test_change_type_is_in_the_project_menu_and_the_overview_and_says_what_happens_to_the_classes():
+def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
+    # the list said 80% (240 of 300) while Overview and Data said 100% (240 of 240)
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const row = mod.projectRow(project, actions);
+        return row.querySelector(".cell-labeled").textContent;
+        """,
+    )
+    assert "240" in shown and "100" in shown and "80" not in shown
+    assert '"/api/project-cards"' in read_static(
+        "js", "pages", "projects.js"
+    )  # the route counts the references of the first type
+
+
+@needs_node
+def test_change_type_is_in_the_project_menu_and_says_why_a_type_with_work_cannot_change():
     # a type chosen by mistake could only be fixed by deleting the project
-    card = read_static("js", "components", "project-card.js")
-    assert 'icon: "sliders", onSelect: () => actions.changeType(project)' in card
-    page = read_static("js", "pages", "projects.js")
-    assert "changeTypeDialog(project, project.type, () => refresh(project.id))" in page
-    summary = read_static("js", "components", "project-summary.js")
-    assert "onChange: (type) => changeTypeDialog(project, type, onTypeAdded)," in summary
-    dialog = read_static("js", "components", "change-type-dialog.js")
-    # a type that holds work says why it cannot change, and nothing can be sent
-    assert 'codeText("type_not_empty", { type: t(`ui.type.${type}.chip`) })' in dialog
-    assert 's.submit.disabled = blocked || chosen(s) === "";' in dialog
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        pick(mod.projectRow(project, actions), "ui.project.menu.change_type");
+        let own = [{ id: "classification", changeable: false }];
+        globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
+          json: async () => ({ types: String(url).startsWith("/api/projects/") ? own : [{ id: "classification", available: true }, { id: "anomaly", available: true }] }) });
+        const { changeTypeDialog } = await import("""
+        + CHANGE_URL
+        + """);
+        const open = async () => {
+          await changeTypeDialog(project, "classification", () => {});
+          return document.querySelector("dialog");
+        };
+        const blocked = await open();
+        const submit = (dialog) => dialog.querySelector(".dialog-foot .btn-primary");
+        const out = { picked, blocked: [blocked.querySelector("#ct-reason").textContent, submit(blocked).disabled, blocked.querySelector('input[name="ct-type"]').disabled] };
+        blocked.close();
+        blocked.remove();
+        own = [{ id: "classification", changeable: true }];
+        const free = await open();
+        const before = submit(free).disabled;
+        const radio = free.querySelector('input[name="ct-type"]');
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+        out.free = [before, submit(free).disabled, free.querySelector("#ct-reason").textContent, free.querySelectorAll(".ct-notes p").length];
+        return out;
+        """,
+    )
+    assert shown["picked"] == [["changeType", "p1"]]
+    assert shown["blocked"][1:] == [True, True] and shown["blocked"][0] != ""
+    assert shown["free"] == [True, False, "", 2]
     notes = node_json(
         ("components", "change-type-dialog.js"),
         "classNotes",
@@ -39,9 +95,23 @@ def test_change_type_is_in_the_project_menu_and_the_overview_and_says_what_happe
         assert "{type}" in texts(lang)["error.type_not_empty"]
 
 
-def test_a_whole_project_is_exported_from_its_menu_and_imported_from_the_header_of_the_list():
-    card = read_static("js", "components", "project-card.js")
-    assert 'icon: "download", onSelect: () => actions.exportArchive(project)' in card
+def test_the_projects_page_and_the_overview_open_change_type():
+    page = read_static("js", "pages", "projects.js")
+    assert "changeTypeDialog(project, project.type, () => refresh(project.id))" in page
+    summary = read_static("js", "components", "project-summary.js")
+    assert "onChange: (type) => changeTypeDialog(project, type, onTypeAdded)," in summary
+
+
+@needs_node
+def test_a_whole_project_is_exported_from_its_menu():
+    shown = dom_run(
+        MODULE,
+        CARD + 'pick(mod.projectCard(project, actions), "ui.project.menu.export_archive");\nreturn picked;',
+    )
+    assert shown == [["exportArchive", "p1"]]
+
+
+def test_a_whole_project_is_imported_from_the_header_of_the_list():
     page = read_static("js", "pages", "projects.js")
     assert (
         "mountArchive(root, refresh)" in page

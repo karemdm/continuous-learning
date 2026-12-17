@@ -1,18 +1,99 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_box_screen, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import (
+    STATIC_DIR,
+    needs_node,
+    node_json,
+    read_box_screen,
+    read_static,
+)
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "project-summary.js")
+URLS = {
+    name: json.dumps(STATIC_DIR.joinpath("js", *path).as_uri())
+    for name, path in {
+        "project": ("shell", "current-project.js"),
+        "filter": ("shell", "image-filter.js"),
+        "i18n": ("shell", "i18n.js"),
+        "icons": ("shell", "icons.js"),
+    }.items()
+}
+WORDS = json.dumps({key: text for key, text in texts("en").items() if key.startswith("ui.next.")})
+
+SUMMARY = (
+    """
+window.addEventListener = () => {};
+window.removeEventListener = () => {};
+globalThis.location = { hash: "" };
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+let answers = {};
+globalThis.fetch = async (url) => {
+  const path = String(url).split("?")[0];
+  const found = Object.entries(answers).find(([end]) => path.endsWith(end));
+  return { ok: true, status: 200, json: async () => (found ? found[1] : {}), headers: new Headers() };
+};
+(await import("""
+    + URLS["project"]
+    + """)).setCurrentProject({ id: "p1", name: "Cats" });
+const filters = await import("""
+    + URLS["filter"]
+    + """);
+const words = async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ("""
+    + WORDS
+    + """) });
+  await (await import("""
+    + URLS["i18n"]
+    + """)).setLanguage("en", false);
+  globalThis.fetch = real;
+};
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null } = {}) => {
+  answers = {
+    "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled }] },
+    "/labels/summary": { per_class: {}, reference: { total: references }, suggestions },
+    "/models": { models, current },
+    "/api/types": { types: [] },
+  };
+  const places = Object.fromEntries(["nextStep", "metrics", "labels", "types", "tasks", "classes"].map((name) => [name, document.createElement("section")]));
+  const project = { id: "p1", name: "Cats", type, typeList: [{ id: type, labeled, classes: [] }], classes: Array.from({ length: classes }, (_, n) => ({ id: `c${n}`, name: `c${n}`, color: "#ff0000" })) };
+  await mod.mountProjectSummary(places, project, { onAddClasses() {}, onTypeAdded() {} });
+  const band = places.nextStep;
+  const actions = band.querySelector(".next-step-actions");
+  return { title: band.querySelector("h2").textContent, text: band.querySelector("p").textContent, actions: actions.children.length,
+    href: actions.querySelector("a")?.getAttribute("href") ?? null, button: actions.textContent, icon: actions.querySelector("path")?.getAttribute("d") ?? null, result: band.querySelector(".next-step-result"),
+    metrics: places.metrics.textContent, tasks: places.tasks, all: Object.values(places).map((node) => node.textContent).join(" ") };
+};
+"""
+)
 
 
+@needs_node
 def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
-    summary = read_static("js", "components", "project-summary.js")
-    assert "pickNextStep" in summary and "ui.next.${step}.action" in summary
-    assert 'sectionHref("data", null, null, { import: "folder" })' in summary
-    assert 'sectionHref("label")' in summary
-    assert "requestTask(" in summary and "drawMetrics" in summary
-    assert "ui.type.soon" not in summary  # types that arrive later are not advertised on the page
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const steps = [await mount({ classes: 0 }), await mount({ images: 0 }), await mount({ images: 10, labeled: 0 })];
+        steps[2].tasks.querySelectorAll("button").find((node) => node.textContent === "ui.tasks.open").click();
+        return { steps: steps.map((step) => [step.button, step.href, step.actions]), metrics: steps[2].metrics,
+          soon: steps.some((step) => step.all.includes("ui.type.soon")), task: [filters.takeRequestedTask("p1"), location.hash] };
+        """,
+    )
+    assert shown["steps"] == [
+        ["ui.next.add_classes", None, 1],
+        ["ui.next.images.action", "#/p/p1/data?import=folder", 1],
+        ["ui.next.label.action", "#/p/p1/label", 1],
+    ]
+    assert "ui.next.stat.images" in shown["metrics"] and "ui.next.stat.labeled" in shown["metrics"]
+    assert shown["soon"] is False  # types that arrive later are not advertised on the page
+    assert shown["task"] == [7, "#/p/p1/data"]
 
 
 @needs_node
@@ -21,7 +102,7 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
         "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"
         ".map(([classes, images, labeled]) => pickNextStep({classes, images, labeled}))"
     )
-    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    steps = node_json(MODULE, "pickNextStep", expression)
     assert steps == ["classes", "images", "label", "keep", "done"]
 
 
@@ -32,12 +113,18 @@ def test_the_next_step_points_at_the_review_when_only_suggestions_are_left():
         f"{cases}.map(([images, labeled, toLabel, toReview]) =>"
         " pickNextStep({classes: 2, images, labeled, toLabel, toReview}))"
     )
-    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    steps = node_json(MODULE, "pickNextStep", expression)
     # suggestions wait and every image has one: review; images still to label, or none waiting: as before
     assert steps == ["review", "keep", "keep", "done", "review"]
-    summary = read_static("js", "components", "project-summary.js")
-    assert 'sectionHref("label", null, null, { segment: "review" })' in summary
-    assert "toReview: waiting?.to_review" in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const step = await mount({ images: 100, labeled: 5, suggestions: { to_review: 95, to_label: 0 } });
+        return [step.button, step.href];
+        """,
+    )
+    assert shown == ["ui.next.review.action", "#/p/p1/label?segment=review"]
 
 
 @needs_node
@@ -48,29 +135,48 @@ def test_the_next_step_points_to_the_versions_once_the_project_has_some():
         " pickNextStep({classes: 2, images: 100, labeled: 100 - references, references,"
         " versions, hasCurrent})))"
     )
-    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    steps = node_json(MODULE, "pickNextStep", expression)
     # every image that can be labeled is labeled (the references are not labeled)
     # no versions: as before; versions and none current: choose one; one current: up to date; a single
     # version that is not current: make it current, so there is something to choose among
     expected = [["done", "ready"], ["versions", "versions"], ["current", "current"], ["done", "ready"]]
     assert steps == [*expected, ["version", "version"], ["current", "current"]]
     left = "pickNextStep({classes: 2, images: 100, labeled: 50, versions: 9, hasCurrent: false})"
-    assert node_json(("components", "project-summary.js"), "pickNextStep", left) == "keep"
+    assert node_json(MODULE, "pickNextStep", left) == "keep"
     unmeasured = "{classes: 2, images: 100, labeled: 100, versions: 1, hasCurrent: true, measured: false}"
     unmeasured = f"pickNextStep({unmeasured})"
-    assert node_json(("components", "project-summary.js"), "pickNextStep", unmeasured) == "unmeasured"
+    assert node_json(MODULE, "pickNextStep", unmeasured) == "unmeasured"
 
 
+@needs_node
 def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon():
-    summary = read_static("js", "components", "project-summary.js")
-    assert "current: info.current" in summary and "versions: versions.models.length" in summary
-    assert 'modelsHref(projectId, "versions")' in summary
-    assert "firstVersion: versions.models[0]?.number" in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        await words();
+        const icons = await import("""
+        + URLS["icons"]
+        + """);
+        const drawn = (name) => icons.icon(name).querySelector("path").getAttribute("d");
+        const several = await mount({ images: 10, labeled: 10, models: [{ number: 1 }, { number: 2 }] });
+        const one = await mount({ images: 10, labeled: 10, models: [{ number: 4 }] });
+        const current = await mount({ images: 10, labeled: 10, models: [{ number: 1, measure: { status: "measured" } }, { number: 2 }], current: 1 });
+        return { several: [several.title, several.href], one: [one.button, one.href], current: current.title,
+          icon: [one.icon === drawn("models"), drawn("models") !== drawn("folder")] };
+        """,
+    )
+    english = texts("en")
+    assert shown["several"] == [
+        f"{english['ui.next.title']}: {english['ui.next.versions.title']}",
+        "#/p/p1/models/versions",
+    ]
+    assert "m4" in shown["one"][0] and shown["one"][1] == "#/p/p1/models/versions"
+    assert shown["current"] == f"{english['ui.next.title']}: {english['ui.next.current.title']}"
+    assert shown["icon"] == [True, True]
     for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "{model}" in texts["ui.next.version.text"] and texts["ui.next.version.title"]
-    icons = read_static("js", "shell", "icons.js")
-    assert "models:" in icons
+        words = texts(language)
+        assert "{model}" in words["ui.next.version.text"] and words["ui.next.version.title"]
 
 
 @needs_node
@@ -83,17 +189,24 @@ def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
         f"{cases}.map(([classes, images, labeled, references]) => "
         "pickNextStep({classes, images, labeled, references}))"
     )
-    steps = node_json(("components", "project-summary.js"), "pickNextStep", expression)
+    steps = node_json(MODULE, "pickNextStep", expression)
     assert steps == ["ready", "keep", "label", "measure", "keep", "done"]
     sums = "[labelableImages(1344, 1284), labelableImages(5), labelableImages(3, 9)]"
-    assert node_json(("components", "project-summary.js"), "labelableImages", sums) == [60, 5, 0]
+    assert node_json(MODULE, "labelableImages", sums) == [60, 5, 0]
 
 
+@needs_node
 def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_info_tab():
     """No classification or detection wording on the segmentation screens."""
-    summary = read_static("js", "components", "project-summary.js")
-    assert 'SHAPE_TYPES.has(project.type) ? "shapes"' in summary
-    assert 't("ui.next.stat.tasks")' not in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const steps = [await mount({ type: "segmentation", classes: 0 }), await mount({ type: "segmentation", images: 10, labeled: 0 })];
+        return steps.map((step) => [step.text, step.metrics.includes("ui.next.stat.tasks")]);
+        """,
+    )
+    assert shown == [["ui.next.classes.text_shapes", False], ["ui.next.label.text_shapes", False]]
     panel = read_static("js", "components", "class-panel.js")
     assert '"ui.project.classes.intro_shapes"' in panel and 't("ui.project.classes.counted"' in panel
     assert 'term: s.shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes"' in read_box_screen()
@@ -108,10 +221,14 @@ def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_i
         )
 
 
+@needs_node
 def test_every_image_labeled_with_no_version_points_to_models():
     """With all examples labeled and nothing to measure, Models is the primary next step."""
-    summary = read_static("js", "components", "project-summary.js")
-    assert 'done: { href: (projectId) => modelsHref(projectId, "train")' in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY + "const step = await mount({ images: 10, labeled: 10 });\nreturn [step.button, step.href];",
+    )
+    assert shown == ["ui.next.done.action", "#/p/p1/models/train"]
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.next.done.title"] == words["ui.next.ready.title"]
@@ -120,25 +237,53 @@ def test_every_image_labeled_with_no_version_points_to_models():
             assert "xport" not in words[f"ui.next.done.text{suffix}"]
 
 
+@needs_node
 def test_each_step_has_one_button_named_like_its_action():
     """No step offers the same three area links: one primary button says what happens."""
-    summary = read_static("js", "components", "project-summary.js")
-    assert 'el("div", { class: "next-step-actions" }, action)' in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const cases = [{ classes: 0 }, { images: 0 }, { labeled: 0 }, { labeled: 4 }, { labeled: 10 }, { labeled: 10, models: [{ number: 1 }] }];
+        const steps = [];
+        for (const counts of cases) {
+          steps.push((await mount(counts)).actions);
+        }
+        return steps;
+        """,
+    )
+    assert shown == [1] * 6
     steps = ("images", "measure", "label", "keep", "review", "ready", "done", "version", "versions")
     for lang in ("en", "pt"):
         words = texts(lang)
         assert "{review}" in words["ui.next.review.action"] and "{model}" in words["ui.next.version.action"]
         for step in (*steps, "current", "unmeasured"):
             assert words[f"ui.next.{step}.action"]
-            assert f"  {step}: {{ href:" in summary
 
 
+@needs_node
 def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
     """The make-current step shows the main metric with its interval, or that it cannot be measured yet."""
-    summary = read_static("js", "components", "project-summary.js")
-    assert 'const RESULT_STEPS = new Set(["version", "versions"])' in summary
-    assert "newest: newestVersion(versions)" in summary and "primaryOf(card.measure)" in summary
-    assert 'el("a", { href: sectionHref("evaluate"), text: t("ui.next.result.evaluate") })' in summary
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        await words();
+        const range = { value: 0.81, low: 0.7, high: 0.9 };
+        const measured = await mount({ images: 10, labeled: 10, models: [{ number: 2 }, { number: 3, measure: { status: "measured", n: 40, macro_f1: range } }] });
+        const short = await mount({ images: 10, labeled: 10, models: [{ number: 1, measure: { status: "not_enough_data", n: 2 } }] });
+        const learning = await mount({ labeled: 4 });
+        const line = (step) => [step.result.textContent, step.result.querySelector("a").getAttribute("href")];
+        return { measured: line(measured), short: line(short), learning: learning.result };
+        """,
+    )
+    english = texts("en")
+    assert "m3" in shown["measured"][0] and "0.81" in shown["measured"][0] and "40" in shown["measured"][0]
+    assert shown["measured"][1] == "#/p/p1/evaluate" and shown["measured"][0].endswith(
+        english["ui.next.result.evaluate"]
+    )
+    assert "m1" in shown["short"][0]
+    assert shown["learning"] is None
     for lang in ("en", "pt"):
         words = texts(lang)
         measured = words["ui.next.result.measured"]

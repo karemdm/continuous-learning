@@ -1,17 +1,53 @@
-from tests.continuous_learning.web.page_helpers import read_data_page, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_data_page
+
+MODULE = ("components", "lightbox.js")
+
+VIEWER = """
+globalThis.Image = class { addEventListener() {} };
+const images = [0, 1, 2].map((n) => ({ id: `i${n}`, name: `img${n}.jpg`, width: 640, height: 480 }));
+const shown = [];
+const extra = { element: document.createElement("div"), show: (image) => shown.push(image.id) };
+extra.element.append(document.createElement("input"));
+mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => images.length, loadMore: async () => {},
+  onClose() {}, extra, describe: (image) => `about ${image.id}` });
+const dialog = document.querySelector("dialog");
+const key = (target, name) => target.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: name }));
+"""
 
 
+@needs_node
 def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
-    lightbox = read_static("js", "components", "lightbox.js")
-    assert 'role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title"' in lightbox
-    assert '"aria-describedby": "lightbox-meta"' in lightbox and "describe(image)," in lightbox
-    grid = read_static("js", "components", "grid", "grid-cells.js")
-    assert "export function describeImage(image, classes, shaped)" in grid
-    library = read_data_page()
-    assert "describe: (image) => describeImage(image," in library
+    seen = dom_run(
+        MODULE,
+        VIEWER
+        + """
+        const named = ["role", "aria-modal", "aria-labelledby", "aria-describedby"].map((name) => dialog.getAttribute(name));
+        return { named, title: dialog.querySelector("#lightbox-title").textContent,
+          meta: dialog.querySelector("#lightbox-meta").textContent, open: dialog.open };
+        """,
+    )
+    assert seen["named"] == ["dialog", "true", "lightbox-title", "lightbox-meta"]
+    assert seen["title"] == "img0.jpg" and seen["open"] is True
+    assert seen["meta"].endswith("about i0")
+    assert "describe: (image) => describeImage(image," in read_data_page()
 
 
+@needs_node
 def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
-    lightbox = read_static("js", "components", "lightbox.js")
-    assert "extra?.element" in lightbox and "extra?.show(image)" in lightbox
-    assert 'event.target.closest("input, textarea")' in lightbox
+    seen = dom_run(
+        MODULE,
+        VIEWER
+        + """
+        key(extra.element.querySelector("input"), "ArrowRight");
+        await tick();
+        const inBox = dialog.querySelector("#lightbox-title").textContent;
+        key(dialog, "ArrowRight");
+        await tick();
+        return { inBox, moved: dialog.querySelector("#lightbox-title").textContent, shown,
+          inside: dialog.contains(extra.element) };
+        """,
+    )
+    assert seen["inBox"] == "img0.jpg" and seen["moved"] == "img1.jpg"
+    assert seen["shown"] == ["i0", "i1"] and seen["inside"] is True

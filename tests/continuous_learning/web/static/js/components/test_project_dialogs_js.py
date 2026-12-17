@@ -1,34 +1,149 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
+
+MODULE = ("components", "project-dialogs.js")
+
+DIALOGS = """
+const setAttribute = Element.prototype.setAttribute;
+Element.prototype.setAttribute = function (name, value) {
+  setAttribute.call(this, name, value);
+  if (name === "value") this.value = String(value);  // a field built with a value shows it, as in a browser
+};
+globalThis.HTMLInputElement = Element;
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const requests = [];
+const answers = {
+  "/api/types": { types: [{ id: "classification", available: true }, { id: "detection", available: true }, { id: "pose", available: false }] },
+  "/api/templates": { templates: [] },
+  "/api/projects": { projects: [] },
+  "/api/projects/p1/impact": { images: 12, labels: 3, references: 0, suggestions: 0, busy: null },
+};
+globalThis.fetch = async (url, init = {}) => {
+  const method = init.method ?? "GET";
+  requests.push([method, String(url), init.body ? JSON.parse(init.body) : null]);
+  const data = method === "GET" ? answers[String(url)] : { id: "p2", name: "New" };
+  return { ok: true, status: init.method === "DELETE" ? 204 : 200, json: async () => data, headers: new Headers() };
+};
+const created = [];
+const type = (input, text) => {
+  input.value = text;
+  input.dispatchEvent(new Event("input"));
+};
+const enter = (target) => target.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: "Enter" }));
+const openNew = async () => {
+  await mod.newProjectDialog((project) => created.push(project.id));
+  const dialog = document.querySelector("dialog");
+  return { dialog, name: dialog.querySelector("#np-name"), create: dialog.querySelector(".dialog-foot .btn-primary"),
+    boxes: [...dialog.querySelectorAll('input[name="np-type"]')], general: dialog.querySelectorAll('[role="alert"]').at(-1) };
+};
+"""
 
 
+@needs_node
 def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_later():
-    dialog = read_static("js", "components", "project-dialogs.js")
-    assert "types }" in dialog and "disabled: !item.available" in dialog and "soon: !item.available" in dialog
-    assert "ui.type.soon" in read_static("js", "components", "type-card.js")
-    assert "loadCatalogue" in dialog and 'codeText("type_required")' in dialog
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const { dialog, boxes } = await openNew();
+        return { boxes: boxes.map((box) => [box.value, box.disabled, box.checked]),
+          soon: [...dialog.querySelectorAll(".type-card")].map((card) => card.classList.contains("is-soon")),
+          create: dialog.querySelector(".dialog-foot .btn-primary").disabled };
+        """,
+    )
+    assert shown["boxes"] == [
+        ["classification", False, False],
+        ["detection", False, False],
+        ["pose", True, False],
+    ]
+    assert shown["soon"] == [False, False, True]
+    assert shown["create"] is True  # no name yet
 
 
+@needs_node
 def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_types():
     # Enter in the name created a classification project without the type ever being chosen
-    dialogs = read_static("js", "components", "project-dialogs.js")
-    assert "checked: first" not in dialogs
-    assert "submitOnEnter(body, () => cards.hidden || typeChosen(body, general));" in dialogs
-    chosen = dialogs[dialogs.index("function typeChosen(") : dialogs.index("function placeError(")]
-    assert 'general.textContent = codeText("type_required");' in chosen
-    assert "body.querySelector('input[name=\"np-type\"]:not(:disabled)')?.focus();" in chosen
-    create = dialogs[dialogs.index("async function create()") : dialogs.index("const dialog = openDialog(")]
-    assert "if (!cards.hidden && !typeChosen(body, general)) {" in create
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const { name, boxes, general } = await openNew();
+        type(name, "Cats");
+        enter(name);
+        await tick();
+        const refused = [general.textContent, document.activeElement === boxes[0], requests.filter(([method]) => method === "POST").length];
+        boxes[1].checked = true;
+        boxes[1].dispatchEvent(new Event("change", { bubbles: true }));
+        const cleared = general.textContent;
+        enter(name);
+        await tick();
+        await tick();
+        return { refused, cleared, sent: requests.filter(([method]) => method === "POST"), created };
+        """,
+    )
+    assert shown["refused"][1:] == [True, 0] and shown["refused"][0] != ""
+    assert shown["cleared"] == ""
+    assert shown["sent"] == [
+        ["POST", "/api/projects", {"name": "Cats", "description": "", "types": ["detection"]}]
+    ]
+    assert shown["created"] == ["p2"]
 
 
+@needs_node
 def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
-    dialog = read_static("js", "components", "project-dialogs.js")
-    assert "/impact`" in dialog and "impactList(impact)" in dialog
-    assert "ui.project.delete_type" in dialog and "!matches()" in dialog
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const deleted = [];
+        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, (project) => deleted.push(project.id));
+        const dialog = document.querySelector("dialog");
+        const button = dialog.querySelector(".btn-danger");
+        const input = dialog.querySelector("#delete-project-name");
+        const out = { impact: [...dialog.querySelectorAll("[data-impact]")].map((li) => li.dataset.impact), first: button.disabled,
+          label: dialog.querySelector('label[for="delete-project-name"]').textContent };
+        type(input, "Dogs");
+        out.wrong = button.disabled;
+        type(input, " Cats ");
+        out.right = button.disabled;
+        button.click();
+        await tick();
+        await tick();
+        out.sent = requests.at(-1);
+        out.deleted = deleted;
+        return out;
+        """,
+    )
+    assert shown["impact"] == ["images", "labels"]
+    assert shown["first"] is True and shown["wrong"] is True and shown["right"] is False
+    assert shown["label"] == "ui.project.delete_type"
+    assert shown["sent"] == ["DELETE", "/api/projects/p1", None] and shown["deleted"] == ["p1"]
 
 
-def test_the_forms_disable_the_button_while_a_field_is_wrong_and_check_consent_before_training():
-    dialogs = read_static("js", "components", "project-dialogs.js")
-    assert "watchFields" in dialogs and "nameProblem" in dialogs and "descriptionProblem" in dialogs
+@needs_node
+def test_the_forms_disable_the_button_while_a_field_is_wrong():
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const { dialog, name, create } = await openNew();
+        const out = [create.disabled];
+        type(name, "Cats");
+        out.push(create.disabled);
+        type(dialog.querySelector("#np-description"), "x".repeat(5000));
+        out.push(create.disabled, dialog.querySelector("#np-description").getAttribute("aria-invalid"));
+        type(name, "   ");
+        out.push(create.disabled, name.getAttribute("aria-invalid"));
+        return out;
+        """,
+    )
+    assert shown == [True, False, True, "true", True, "true"]
+
+
+def test_the_export_and_train_panels_check_the_path_and_the_consent_before_starting():
     export = read_static("js", "components", "export-dialog.js")
     assert (
         "isBlankPath(s.folder.value)" in export and "disabled = blank" not in export
