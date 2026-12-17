@@ -32,13 +32,13 @@ from pathlib import Path
 from typing import Any
 
 import _common
+import _dino_patches
 import _embedding
 import _gfsam
 import _mask_view
 import _matcher
 import _sam_adapters
 import _shots
-import det_matching
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
@@ -58,7 +58,7 @@ MATCHER = "sem-matching-matcher"
 Prompts = dict[int, list[tuple[Any, np.ndarray]]]
 
 
-class PrenormDino(det_matching.DinoAdapter):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
+class PrenormDino(_dino_patches.DinoAdapter):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """DINOv2 through timm, giving the patch tokens before the last norm (``x_prenorm`` upstream).
 
     Args:
@@ -160,8 +160,8 @@ class Family:
         self.sam: _sam_adapters.FakeAdapter | _sam_adapters.Sam2Adapter = (
             _sam_adapters.FakeAdapter(sam_spec) if fake else _sam_adapters.Sam2Adapter(sam_spec)
         )
-        self.dino: det_matching.FakeDino | PrenormDino = (
-            det_matching.FakeDino(spec) if fake else PrenormDino(spec)
+        self.dino: _dino_patches.FakeDino | PrenormDino = (
+            _dino_patches.FakeDino(spec) if fake else PrenormDino(spec)
         )
         self.paths: dict[str, str] = {}
         self.tokens: dict[str, np.ndarray] = {}
