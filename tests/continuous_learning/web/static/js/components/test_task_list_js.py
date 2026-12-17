@@ -1,48 +1,174 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.core.errors import texts
+from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "task-list.js")
+COMPONENTS = json.dumps(STATIC_DIR.joinpath("js", "components").as_uri() + "/")
+
+# one task of two jobs on the server; every change is answered as done
+SETUP = """
+globalThis.location = { hash: "" };
+localStorage.setItem("cl.project", "p0001");
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+const region = document.createElement("div");
+region.id = "toasts";
+document.body.append(region);
+const asked = [];
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  asked.push([init.method ?? "GET", path, init.body ? JSON.parse(init.body) : null]);
+  const job = (n, more) => ({ n, images: 5, labeled: 2, first: n * 5 - 4, last: n * 5, ...more });
+  const body = path.includes("/impact") ? { images: 5, labels: 2, busy: null }
+    : path.includes("/jobs?") ? { jobs: [job(1, { state: "in_progress", notes: 1 }), job(2, {})] }
+    : path.includes("/tasks?") ? { tasks: [{ id: 4, name: "Field", images: 10, jobs: 2, labeled: 4, created: "2026-01-01", notes: 2, incomplete: true }] }
+    : init.method === "DELETE" ? { deleted: 5 } : init.method === "PATCH" ? { ...JSON.parse(init.body), id: 4 } : {};
+  return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+};
+const list = mod.createTaskList({ project: { id: "p0001", type: "detection" }, signal: new AbortController().signal, onShow() {}, onExport() {}, onChanged() {}, onTasks() {} });
+document.body.append(list.element);
+await list.reload();
+const rows = () => [...list.element.querySelectorAll(".job-row")];
+const pick = async (row, label) => {
+  [...row.querySelectorAll(".menu-item")].find((item) => item.textContent.includes(label)).click();
+  await tick(); await tick();
+  return document.querySelector("dialog");
+};
+const sent = () => asked.filter(([method]) => method !== "GET").map(([method, path, body]) => [method, path, body]);
+"""
 
 
-def test_the_tasks_panel_lists_tasks_with_jobs_and_deletes_with_the_confirmed_count():
-    panel = read_static("js", "components", "task-list.js")
-    assert "/tasks?type=" in panel and "/jobs?type=" in panel and "ui.tasks.incomplete" in panel
-    assert "labelJob(task.id, job.n)" in panel and 'sectionHref("label", task, job)' in panel
-    dialogs = read_static("js", "components", "task-dialogs.js")
-    assert (
-        "?confirm=${impact.images}" in dialogs
-        and 'method: "DELETE"' in dialogs
-        and "ui.tasks.delete.body" in dialogs
+@needs_node
+def test_the_tasks_panel_lists_tasks_with_their_jobs_and_labels_a_job():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const task = list.element.querySelector(".task-row");
+        rows()[1].querySelector('[data-key="label-4-2"]').click();
+        return { read: asked.map(([, path]) => path), task: task.textContent, jobs: rows().map((row) => row.dataset.job), hash: location.hash };
+        """,
     )
-    assert "/impact?job=${job}" in dialogs and "ui.jobs.delete.renumber" in dialogs
-    assert "deleteJobDialog(" in panel and "ui.jobs.menu.delete" in panel
-    assert '{ method: "PATCH", body: { name: input.value }' in dialogs
+    assert shown["read"] == [
+        "/api/projects/p0001/tasks?type=detection",
+        "/api/projects/p0001/tasks/4/jobs?type=detection",
+    ]
+    assert "ui.tasks.incomplete" in shown["task"]
+    assert shown["jobs"] == ["1", "2"]
+    assert shown["hash"] == "#/p/p0001/label/4/2"
 
 
+@needs_node
+def test_deleting_a_task_or_a_job_sends_the_confirmed_count_and_renaming_sends_the_name():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const confirm = async (dialog) => {
+          const said = dialog.querySelector(".dialog-body").textContent;
+          asked.length = 0;
+          dialog.querySelector(".dialog-foot .btn-danger").click();
+          await tick();
+          return [said, sent()];
+        };
+        asked.length = 0;
+        const task = await confirm(await pick(list.element.querySelector(".task-row"), "ui.tasks.menu.delete"));
+        asked.length = 0;
+        const dialog = await pick(rows()[0], "ui.jobs.menu.delete");
+        const impact = asked.map(([, path]) => path).filter((path) => path.includes("/impact"));
+        const job = await confirm(dialog);
+        const rename = await pick(list.element.querySelector(".task-row"), "ui.tasks.menu.rename");
+        rename.querySelector("#rename-task-name").value = "Trip";
+        asked.length = 0;
+        rename.querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        return { task, impact, job, renamed: sent() };
+        """,
+    )
+    said, deleted = shown["task"]
+    assert "ui.tasks.delete.body" in said
+    assert deleted == [["DELETE", "/api/projects/p0001/tasks/4?confirm=5", None]]
+    assert shown["impact"] == ["/api/projects/p0001/tasks/4/impact?job=1"]
+    said, deleted = shown["job"]
+    assert "ui.jobs.delete.renumber" in said
+    assert deleted == [["DELETE", "/api/projects/p0001/tasks/4/jobs/1?confirm=5", None]]
+    assert shown["renamed"] == [["PATCH", "/api/projects/p0001/tasks/4", {"name": "Trip"}]]
+
+
+@needs_node
 def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name():
     # the bars had only a value text, so a screen reader said "24 of 24" with no subject
-    base = ("js", "components")
-    assert '"aria-label": name === null' in read_static(*base, "task-list.js")
-    assert '"aria-label": `${t("ui.goal.title")}: ${name}`' in read_static(*base, "goal-card.js")
-    assert 'bar.setAttribute("aria-label", t("ui.label.progress.title"))' in read_static(
-        *base, "label-progress.js"
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + "const component = (name) => import(new URL(name, "
+        + COMPONENTS
+        + """).href);
+        const named = (root) => [...root.querySelectorAll('[role="progressbar"], progress')].map((bar) => bar.getAttribute("aria-label") ?? (root.querySelector(`#${bar.getAttribute("aria-labelledby")}`) ? "labelled" : null));
+        const { drawGoalCard } = await component("goal-card.js");
+        const goal = document.createElement("section");
+        drawGoalCard(goal, { project: { id: "p1", type: "detection" }, classes: [{ id: "c1", name: "crack", color: "#f00" }], counts: { c1: 2 }, goal: 10, pace: null, unlabeled: 5 });
+        const { createLabelProgress } = await component("label-progress.js");
+        const { createTextSearch } = await component("text-search.js");
+        const search = createTextSearch({ projectId: "p1", idPrefix: "ts", signal: new AbortController().signal, onResults() {}, onClear() {} });
+        const { createImportCard } = await component("import-card.js");
+        return { tasks: named(list.element), unnamed: mod.progressBar(1, 2).getAttribute("aria-label"), goal: named(goal),
+          label: named(createLabelProgress({ classes: [] }).element), search: named(search.status), card: named(createImportCard({ onCancel() {} }).element) };
+        """,
     )
-    assert '"aria-labelledby": ts.text.id' in read_static(*base, "text-search.js")
+    assert set(shown["tasks"]) == {"ui.progress.named"} and shown["unnamed"] == "ui.label.progress.title"
+    assert "ui.goal.title: crack" in shown["goal"] and all(
+        name.startswith("ui.goal.title: ") for name in shown["goal"]
+    )
+    assert shown["label"] == ["ui.label.progress.title"]
+    assert shown["search"] == ["labelled"] and shown["card"] == ["labelled"]
     assert texts("pt")["ui.progress.named"] == "Progresso do rótulo: {name}"
-    assert '"aria-labelledby": "import-title"' in read_static(*base, "import-card.js")
 
 
+@needs_node
 def test_tasks_and_jobs_show_their_open_notes_as_a_chip():
-    tasks = read_static("js", "components", "task-list.js")
-    assert "export function notesChip(count)" in tasks and 't("ui.notes.open_count", { count })' in tasks
-    assert "notesChip(task.notes ?? 0)" in tasks and "notesChip(job.notes ?? 0)" in tasks
-    assert ".notes-chip {" in read_static("css", "data.css")
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const chip = (row) => row.querySelector(".notes-chip");
+        const one = chip(list.element.querySelector(".task-row"));
+        return [one.getAttribute("aria-label"), one.textContent, chip(rows()[0]).textContent, chip(rows()[1]), mod.notesChip(0)];
+        """,
+    )
+    assert shown == ["ui.notes.open_count", "2", "1", None, None]
 
 
+@needs_node
 def test_a_job_row_has_a_menu_of_its_state_saved_with_patch():
-    panel = read_static("js", "components", "task-list.js")
-    assert 'const JOB_STATES = ["new", "in_progress", "done"];' in panel
-    assert '/tasks/${task.id}/jobs/${job.n}`, { method: "PATCH", body: { state }' in panel
-    assert 'el("td", {}, stateSelect(s, task, job))' in panel and 't("ui.jobs.state.named"' in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const select = rows()[0].querySelector("select.job-state");
+        const options = [...select.querySelectorAll("option")].map((option) => [option.getAttribute("value"), option.hasAttribute("selected")]);
+        asked.length = 0;
+        select.value = "done";
+        select.dispatchEvent(new Event("change"));
+        await tick();
+        return [select.getAttribute("aria-label"), options, sent(), rows()[0].children.indexOf(select.parentNode)];
+        """,
+    )
+    label, options, saved, column = shown
+    assert label == "ui.jobs.state.named"
+    assert options == [["new", False], ["in_progress", True], ["done", False]]
+    assert saved == [["PATCH", "/api/projects/p0001/tasks/4/jobs/1", {"state": "done"}]]
+    assert column == 4  # the fifth cell, which the phone layout shows
+
+
+def test_the_job_states_have_their_words_and_the_phone_shows_the_state_cell():
+    # the text files and the stylesheet: no runtime equivalent in Node
     assert texts("pt")["ui.jobs.state.in_progress"] == "Em andamento"
     assert texts("en")["ui.jobs.state.done"] == "Completed"
-    assert ".tasks-table .job-row > :nth-child(5) { display: block; }" in read_static("css", "data.css")
+    css = read_static("css", "data.css")
+    assert ".tasks-table .job-row > :nth-child(5) { display: block; }" in css and ".notes-chip {" in css

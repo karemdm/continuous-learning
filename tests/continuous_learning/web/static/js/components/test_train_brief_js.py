@@ -38,10 +38,8 @@ def test_the_short_start_names_the_network_and_its_size():
     assert found == ["ui.models.train.brief.recommended", "ui.models.train.brief.text"]
 
 
-def test_the_learn_button_comes_first_and_the_chooser_opens_from_choose_another_network():
-    panel = read_static("js", "components", "train-panel.js")
-    assert "s.brief.element.after(actions)" in panel and "actions.parentElement.append(actions)" in panel
-    assert 'class="' not in read_static("js", "components", "train-brief.js")
+def test_the_short_start_hides_the_chooser_and_its_words_name_the_network():
+    # the stylesheet and the text files: no runtime equivalent in Node (test_train_panel_js runs the panel)
     css = read_static("css", "models.css")
     assert ".train-layout.is-brief > .picker { display: none; }" in css
     for lang in ("en", "pt"):

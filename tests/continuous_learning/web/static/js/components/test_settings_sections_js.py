@@ -1,11 +1,36 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.core.errors import texts
 
 SECTIONS = ("general", "shortcuts", "templates", "components", "storage")
 
+# the settings page of the template: a vertical list of tabs and one panel per section
+PAGE = """
+const page = () => {
+  const root = document.createElement("div");
+  const nav = document.createElement("div");
+  nav.className = "settings-nav";
+  root.append(nav);
+  for (const name of ["general", "shortcuts", "templates", "components", "storage"]) {
+    const tab = document.createElement("button");
+    tab.dataset.settingsTab = name;
+    const panel = document.createElement("section");
+    panel.dataset.settingsPanel = name;
+    nav.append(tab);
+    root.append(panel);
+  }
+  document.body.replaceChildren(root);
+  mod.showSettingsSections(root);
+  return root;
+};
+const shown = (root) => [[...root.querySelectorAll("[data-settings-panel]")].filter((panel) => !panel.hidden).map((panel) => panel.dataset.settingsPanel),
+  [...root.querySelectorAll("[data-settings-tab]")].map((tab) => [tab.getAttribute("aria-selected"), tab.tabIndex])];
+"""
 
-def test_app_settings_is_split_into_sections_shown_one_at_a_time(client):
+
+def test_app_settings_is_split_into_sections_in_the_page(client):
     page = client.get("/").text
     view = page[page.index('<template id="view-settings">') :].split("</template>")[0]
     assert 'role="tablist" aria-orientation="vertical"' in view
@@ -13,21 +38,55 @@ def test_app_settings_is_split_into_sections_shown_one_at_a_time(client):
         assert f'data-settings-tab="{name}"' in view and f'data-settings-panel="{name}"' in view, name
     # the components have a card of their own; the storage card keeps the caches
     assert "data-components-body" in view and "data-storage-body" in view
+
+
+@needs_node
+def test_the_sections_show_one_at_a_time_and_the_last_one_chosen_comes_back():
+    result = dom_run(
+        ("components", "settings-sections.js"),
+        PAGE
+        + """
+        const first = page();
+        const opening = shown(first);
+        first.querySelector('[data-settings-tab="storage"]').click();
+        const clicked = shown(first);
+        const kept = localStorage.getItem("cl.settings_section");
+        return { opening, clicked, kept, again: shown(page())[0] };
+        """,
+    )
+    assert result["opening"][0] == ["general"]
+    assert result["clicked"] == [["storage"], [["false", -1]] * 4 + [["true", 0]]]
+    assert result["kept"] == "storage" and result["again"] == ["storage"]
+
+
+@needs_node
+def test_the_arrow_keys_walk_the_sections():
+    result = dom_run(
+        ("components", "settings-sections.js"),
+        PAGE
+        + """
+        const root = page();
+        const press = (key) => {
+          const event = new Event("keydown", { bubbles: true, cancelable: true });
+          event.key = key;
+          document.activeElement.dispatchEvent(event);
+          return document.activeElement.dataset.settingsTab;
+        };
+        root.querySelector('[data-settings-tab="general"]').focus();
+        return [press("ArrowDown"), press("ArrowUp"), press("ArrowUp"), press("Home"), press("End"), shown(root)[0]];
+        """,
+    )
+    assert result == ["shortcuts", "general", "storage", "general", "storage", ["storage"]]
+
+
+def test_the_settings_page_starts_its_sections_and_lays_them_out_side_by_side():
+    # the start of the whole page, the stylesheet and the text files: no runtime equivalent in Node
     main = read_static("js", "main.js")
     assert (
         'showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));'
         in main
     )
     assert "showSettingsSections(page);" in main
-    code = read_static("js", "components", "settings-sections.js")
-    assert "panel.hidden = panel.dataset.settingsPanel !== name;" in code
-    assert (
-        'tab.setAttribute("aria-selected", String(chosen));' in code
-        and "writeSetting(SECTION_KEY, name);" in code
-    )
-    assert "componentsBody.replaceChildren(...sections);" in read_static(
-        "js", "components", "storage-card.js"
-    )
     css = read_static("css", "app.css")
     assert ".settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr);" in css
     for lang in ("pt", "en"):

@@ -1,12 +1,84 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 import re
 
-from tests.continuous_learning.web.page_helpers import read_static, scripts
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, scripts
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "version-actions.js")
+ENGLISH = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
 
-def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_else_does_it():
+# the English texts are loaded; the server answers what `routes` holds (a part of the path to [status, body])
+SETUP = (
+    """
+Object.defineProperty(Element.prototype, "options", { get() { return this.querySelectorAll("option"); } });
+globalThis.location = { hash: "" };
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+const toasts = document.createElement("div");
+toasts.setAttribute("id", "toasts");
+document.body.append(toasts);
+const english = JSON.parse((await import("node:fs")).readFileSync("""
+    + json.dumps(str(STATIC_DIR.parents[1] / "i18n" / "en.json"))
+    + """, "utf-8"));
+const requests = [];
+const routes = { "/api/i18n/": [200, english] };
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  if (!path.startsWith("/api/i18n/")) requests.push([init.method ?? "GET", path, init.body ? JSON.parse(init.body) : null]);
+  const found = Object.keys(routes).filter((part) => path.includes(part)).sort((a, b) => b.length - a.length)[0];
+  const value = found === undefined ? [404, { code: "not_found" }] : routes[found];
+  const [status, body] = typeof value === "function" ? value() : value;
+  return { ok: status < 300, status, headers: new Headers(), json: async () => body };
+};
+await (await import("""
+    + json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+    + """)).setLanguage("en", false);
+const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
+const ctx = { base: "/api/projects/p0001/types/detection", signal: new AbortController().signal, reload: async () => {} };
+const sent = () => requests.filter(([method]) => method !== "GET");
+const toastOf = () => { const toast = toasts.lastElementChild; return toast && [toast.className, toast.textContent]; };
+const exportTo = async (folder) => {
+  mod.openModelExport(ctx, 2);
+  const dialog = document.querySelector("dialog");
+  dialog.querySelector("#model-export-folder").value = folder;
+  dialog.querySelector(".dialog-foot .btn-primary").click();
+  await settle();
+  return { dialog, status: dialog.querySelector("#model-export-status").textContent, error: dialog.querySelector("#model-export-error").textContent };
+};
+"""
+)
+
+
+@needs_node
+def test_a_version_becomes_current_only_after_the_person_confirmed():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/current"] = [200, { job: null }];
+        const ask = async (confirm) => {
+          const answer = mod.confirmMakeCurrent({ number: 2, current: 1, answers: true });
+          const dialog = document.querySelector("dialog");
+          dialog.querySelector(confirm ? ".dialog-foot .btn-primary" : ".dialog-foot .btn-secondary").click();
+          return answer;
+        };
+        const refused = await ask(false);
+        const confirmed = await ask(true);
+        const before = sent().length;
+        await mod.makeCurrent(ctx, 2);
+        return [refused, confirmed, before, sent().map(([method, path]) => `${method} ${path}`), toastOf()[1]];
+        """,
+    )
+    assert shown[:3] == [False, True, 0]
+    assert shown[3] == ["POST /api/projects/p0001/types/detection/models/2/current"]
+    assert shown[4].endswith(ENGLISH["ui.models.current.done_none"].replace("{model}", "2"))
+
+
+def test_no_other_script_makes_a_version_current():
+    # a search of every script: no runtime equivalent in Node
     js = STATIC_DIR / "js"
     writers = [
         path.relative_to(js).as_posix()
@@ -14,10 +86,6 @@ def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_e
         if re.search(r"/models/\$\{[^}]+\}/current[`\"']\s*,\s*\{\s*method: \"POST\"", text)
     ]
     assert writers == ["components/version-actions.js"]  # the one place that makes a version current
-    lists = (js / "components" / "version-list.js").read_text(encoding="utf-8")
-    assert "confirmMakeCurrent(" in lists and lists.index("confirmMakeCurrent(") < lists.index(
-        "makeCurrent(s.ctx"
-    )
     for name in (
         "compare-panel.js",
         "compare-verdict.js",
@@ -29,45 +97,107 @@ def test_a_version_becomes_current_only_after_the_person_confirmed_and_nothing_e
     assert "makeCurrent" not in (js / "pages" / "evaluate.js").read_text(encoding="utf-8")
 
 
+@needs_node
 def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_the_field():
-    code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
-    assert "/export" in code and "errorText(failure)" in code and "quiet: true" in code
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/export"] = [422, { code: "export_not_installed", params: { missing: "onnx" } }];
+        const { dialog, error, status } = await exportTo("C:/out");
+        return [error, status, dialog.open, toasts.children.length, sent()];
+        """,
+    )
+    error, status, still_open, toasts, sent = shown
+    assert error == ENGLISH["error.export_not_installed"].replace("{missing}", "onnx") and status == ""
+    assert still_open is True and toasts == 0  # quiet: the message is under the field, not in a toast
+    assert sent == [
+        [
+            "POST",
+            "/api/projects/p0001/types/detection/models/2/export",
+            {"folder": "C:/out", "confirmed": False},
+        ]
+    ]
+
+
+def test_the_export_messages_point_to_the_guide_and_name_the_folder():
+    # the text files: no runtime equivalent in Node
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         text = texts["error.export_not_installed"]
         assert "README" in text and "pip" not in text  # the guide, never a command to run
         assert "{python}" not in text and "{missing}" in text
-
-
-def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working():
-    """The dialog shows a status while the job runs, and the message names the folder."""
-    code = (STATIC_DIR / "js" / "components" / "version-actions.js").read_text(encoding="utf-8")
-    assert (
-        'role: "status"' in code
-        and "ui.models.export.checking" in code
-        and "ui.models.export.working" in code
-    )
-    assert "ended.result?.folder" in code and "ui.models.export.checked" in code
-    for lang in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         assert "{folder}" in texts["ui.models.export.done"] and "model.onnx" in texts["ui.models.export.done"]
         assert "{model}" in texts["ui.models.export.working"]
-
-
-def test_a_version_is_deleted_from_its_card_and_its_row_menu_after_reading_what_goes():
-    actions = read_static("js", "components", "version-actions.js")
-    assert "/models/${number}/impact" in actions and 'method: "DELETE"' in actions
-    assert "impact.current" in actions and "busyText(impact)" in actions  # refused up front, in words
-    assert '.btn-danger").disabled = true' in actions
-    assert "actions.remove(card.number)" in read_static("js", "components", "version-card.js")
-    listing = read_static("js", "components", "version-list.js")
-    assert "createMenu" in listing and "remove: (number) => deleteVersionDialog(ctx, number)" in listing
-
-
-def test_a_model_export_whose_file_was_not_checked_says_so_as_a_warning():
-    code = read_static("js", "components", "version-actions.js")
-    assert '"ui.models.export.not_checked"' in code and 'check === "skipped" ? "warn" : "ok"' in code
-    for lang in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         assert "ONNX Runtime" in texts["ui.models.export.not_checked"]
         assert "{model}" in texts["error.export_check_failed"]
+
+
+@needs_node
+def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working():
+    """The dialog shows a status while the job runs, and the message names the folder."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const seen = [];
+        routes["/export"] = [200, { id: "j1" }];
+        const job = (check) => () => {
+          seen.push(document.querySelector("#model-export-status").textContent);
+          return [200, { id: "j1", state: "done", result: { folder: "C:/out/m2", check } }];
+        };
+        routes["/api/jobs/j1"] = job("passed");
+        const passed = await exportTo("C:/out");
+        const first = [passed.status, toastOf(), passed.dialog.querySelector(".dialog-foot .btn-primary")];
+        routes["/api/jobs/j1"] = job("skipped");
+        const skipped = await exportTo("C:/out");
+        return { seen, first, skipped: [skipped.status, toastOf()] };
+        """,
+    )
+    done = ENGLISH["ui.models.export.done"].replace("{model}", "2").replace("{folder}", "C:/out/m2")
+    assert shown["seen"][0] == ENGLISH["ui.models.export.working"].replace("{model}", "2")
+    status, toast, button = shown["first"]
+    assert status == f"{done} {ENGLISH['ui.models.export.checked']}" and button is None
+    assert toast[0] == "toast toast-ok" and toast[1].endswith(status)
+    # a file that was not checked: a warning
+    status, toast = shown["skipped"]
+    assert (
+        status == f"{done} {ENGLISH['ui.models.export.not_checked']}"
+        and toast[0] == "toast toast-warn"
+        and toast[1].endswith(status)
+    )
+
+
+@needs_node
+def test_a_version_is_deleted_from_its_card_after_reading_what_goes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const open = async (impact) => {
+          routes["/impact"] = [200, { examples: 3, answers: 1, suggestions: 0, busy: null, ...impact }];
+          await mod.deleteVersionDialog(ctx, 2);
+          const dialog = document.querySelector("dialog");
+          return [dialog.querySelector(".btn-danger"), dialog.querySelector(".field-error").textContent];
+        };
+        const [refused, why] = await open({ current: true });
+        const [button] = await open({ current: false });
+        routes["/models/2"] = [200, {}];
+        button.click();
+        await settle();
+        const { drawVersionCard } = await import(new URL("./version-card.js", """
+        + json.dumps(STATIC_DIR.joinpath("js", "components", "version-actions.js").as_uri())
+        + """).href);
+        const removed = [];
+        const card = drawVersionCard({ number: 2, family: "f", type: "detection", approach: "finetune", created: "2026-01-01" },
+          { families: [], classes: [], isCurrent: false, canCompare: true, view: { open: false }, actions: { remove: (number) => removed.push(number), makeCurrent() {}, compare() {} }, predicting: null });
+        [...card.querySelectorAll(".run-head .menu-item")].find((item) => item.textContent.includes(english["ui.models.delete.button"])).click();
+        return { refused: [refused.disabled, why], sent: sent().map(([method, path]) => `${method} ${path}`), removed };
+        """,
+    )
+    assert shown["refused"] == [
+        True,
+        ENGLISH["error.model_is_current"].replace("{model}", "2"),
+    ]  # refused up front, in words
+    assert shown["sent"] == ["DELETE /api/projects/p0001/types/detection/models/2"]
+    assert shown["removed"] == [2]

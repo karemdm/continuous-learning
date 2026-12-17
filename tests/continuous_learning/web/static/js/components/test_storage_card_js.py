@@ -1,24 +1,87 @@
-import json
+# ruff: noqa: E501 (lines of JavaScript)
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
-from continuous_learning.web.pages import STATIC_DIR
+MODULE = ("components", "storage-card.js")
+
+# a server with one weights file, run folders and a trash to clear; the components cannot be read
+SETUP = """
+const asked = [];
+const answers = {
+  "/api/cache": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 0, projects: [] } },
+  "/api/storage": { caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage/settings": { clear_weights_after_learning: false },
+};
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  asked.push([init.method ?? "GET", path]);
+  const body = init.method === "POST" ? {} : answers[path] ?? null;
+  return { ok: body !== null, status: body ? 200 : 404, headers: new Headers(), json: async () => body ?? { code: "not_found" } };
+};
+const region = document.createElement("div");
+region.id = "toasts";
+const card = document.createElement("section");
+const store = document.createElement("div");
+store.setAttribute("data-storage-body", "");
+const components = document.createElement("div");
+components.setAttribute("data-components-body", "");
+card.append(store);
+document.body.append(region, card, components);
+await mod.showStorage(card, components);
+const block = (kind) => store.querySelector(`[data-storage-block="${kind}"]`);
+const clearBlock = async (kind) => {
+  asked.length = 0;
+  block(kind).querySelector(".storage-head button").click();
+  const dialog = document.querySelector("dialog");
+  const said = [...dialog.querySelectorAll(".dialog-body p")].map((p) => p.textContent);
+  dialog.querySelector(".dialog-foot .btn-danger").click();
+  await tick();
+  return { said, posted: asked.filter(([method]) => method === "POST") };
+};
+"""
 
 
-def test_the_run_folders_left_by_jobs_have_a_block_to_clear_in_both_languages():
-    code = read_static("js", "components", "storage-card.js")
-    assert 'folderBlock("runs", storage.caches.runs, busy, load, storage.paths.runs)' in code
-    for lang in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for part in ("title", "help", "confirm", "what"):
-            assert texts[f"ui.storage.kind.runs.{part}"]
+@needs_node
+def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const runs = block("runs");
+        return [runs.querySelector("h4").textContent, runs.querySelector("[data-storage-path]").textContent, await clearBlock("runs")];
+        """,
+    )
+    title, path, cleared = shown
+    assert title == "ui.storage.kind.runs.title" and path == "ui.storage.path"
+    assert cleared == {
+        "said": ["ui.storage.kind.runs.what", "ui.storage.confirm.rebuilt", ""],
+        "posted": [["POST", "/api/storage/runs/clear"]],
+    }
 
 
+@needs_node
 def test_the_trash_block_empties_the_trash_and_links_to_its_page():
-    code = read_static("js", "components", "storage-card.js")
-    assert "trashBlock(storage.caches.trash, busy, load, storage.paths.trash)" in code
-    assert 'path: "/api/storage/trash/clear"' in code and 'href: "#/settings/trash"' in code
-    assert 'note: t("ui.trash.confirm.final")' in code  # not "the app makes it again"
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [block("trash").querySelector('[data-storage="open-trash"]').getAttribute("href"), await clearBlock("trash")];
+        """,
+    )
+    link, cleared = shown
+    assert link == "#/settings/trash"
+    assert cleared["said"][1] == "ui.trash.confirm.final"  # not "the app makes it again"
+    assert cleared["posted"] == [["POST", "/api/storage/trash/clear"]]
+
+
+@needs_node
+def test_the_components_get_a_card_of_their_own():
+    shown = dom_run(
+        MODULE,
+        SETUP + "return [components.children.length > 0, store.querySelectorAll('.field-error').length];",
+    )
+    assert shown == [True, 0]  # what the components say goes to their card, not to the caches
 
 
 @needs_node
@@ -34,10 +97,17 @@ def test_a_weights_line_gives_its_revision_and_the_versions_that_need_it():
     assert many == "ui.storage.weights.needed_by" and none == ""
 
 
-def test_the_weights_texts_exist_in_both_languages():
-    code = read_static("js", "components", "storage-card.js")
-    assert "line(file.network, weightsDetail(file), null," in code
-    for lang in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for part in ("revision", "needed_by", "more"):
-            assert texts[f"ui.storage.weights.{part}"]
+@needs_node
+def test_the_weights_list_shows_the_detail_of_each_file():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const row = block("weights").querySelector(".storage-row");
+        return [row.querySelector(".storage-name").textContent, row.querySelector(".storage-detail").textContent];
+        """,
+    )
+    assert shown == [
+        "RF-DETRui.storage.weights.used",
+        "ui.storage.weights.revision · ui.storage.weights.needed_by",
+    ]
