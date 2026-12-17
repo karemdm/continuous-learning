@@ -10,6 +10,7 @@ const OUTLINES = {
   i1: [{ class_id: "c1", bbox: [0.1, 0.2, 0.5, 0.25] }, { class_id: "c1", kind: "mask", bbox: [0, 0, 1, 1] },
     { class_id: "c9", points: [[0, 0], [1, 0], [1, 1]] }],
   i2: [],
+  i4: [{ class_id: "c1", kind: "box", bbox: [0, 0, 0.5, 0.5], suggested: true }],
 };
 globalThis.fetch = async (url) => {
   asked.push(decodeURIComponent(url));
@@ -44,6 +45,9 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
         outlines.decorate(one, IMAGE);
         outlines.decorate(two, { id: "i2", boxes: 1, width: 200, height: 100 });
         outlines.decorate(none, { id: "i3", boxes: 0 });
+        const guessed = { id: "i4", boxes: 0, width: 200, height: 100, suggestion: { class_id: "c1", level: "uncertain" } };
+        const four = tile(guessed);
+        outlines.decorate(four, guessed);
         await new Promise((done) => setTimeout(done, 20));
         const layer = one.querySelector(".thumb-outlines");
         const shapes = layer.children.map((n) => [n.localName, n.getAttribute("class"), n.getAttribute("stroke")]);
@@ -51,10 +55,11 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
           asked, frame: [layer.getAttribute("viewBox"), layer.getAttribute("preserveAspectRatio")],
           shapes, rect: layer.children[0].getAttribute("x") + "," + layer.children[0].getAttribute("width"),
           empty: two.querySelector(".thumb-outlines"),
+          guess: four.querySelector(".thumb-outlines rect").getAttribute("class"),
         };
         """,
     )
-    assert len(shown["asked"]) == 1 and shown["asked"][0].endswith("/types/detection/outlines?ids=i1,i2")
+    assert len(shown["asked"]) == 1 and shown["asked"][0].endswith("/types/detection/outlines?ids=i1,i2,i4")
     assert shown["frame"] == ["0 0 200 100", "xMidYMid meet"]
     assert shown["shapes"] == [
         ["rect", "outline", "#ff0000"],
@@ -63,6 +68,7 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
     ]
     assert shown["rect"] == "20,100"
     assert shown["empty"] is None
+    assert shown["guess"] == "outline is-suggested"
 
 
 @needs_node

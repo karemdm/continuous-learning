@@ -1,17 +1,22 @@
 """The outlines of the boxes, polygons and masks of many images at once, light enough to draw on thumbnails.
 
 ``GET /api/projects/{id}/types/{type}/outlines?ids=a,b`` gives, for each image of the list, its objects in
-paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon.
-Values are relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and an image keeps
-its first ``OBJECTS_MAX`` objects. An id the project does not list is left out, so a grid that has just lost
-an image still gets the others.
+paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon,
+then the guesses of a model nobody answered yet, marked ``suggested``. Values are relative to the image
+(0 to 1) and rounded; a long ring keeps every n-th vertex, and an image keeps its first ``OBJECTS_MAX``
+outlines. An id the project does not list is left out, so a grid that has just lost an image still gets the
+others.
 """
+
+from collections.abc import Iterable
+from itertools import chain, islice
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.images.images_views import parse_ids
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
@@ -30,6 +35,7 @@ class OutlineOut(BaseModel):
     kind: str
     bbox: list[float] | None = None
     points: list[list[float]] | None = None
+    suggested: bool = False
 
 
 class OutlinesOut(BaseModel):
@@ -51,11 +57,12 @@ def thin_ring(points: list[list[float]]) -> list[list[float]]:
     return [[round(float(x), DIGITS), round(float(y), DIGITS)] for x, y in points[::step]]
 
 
-def outline_of(item: dict[str, object]) -> OutlineOut | None:
-    """Give the outline of one stored object.
+def outline_of(item: dict[str, object], suggested: bool = False) -> OutlineOut | None:
+    """Give the outline of one stored object or suggestion.
 
     Args:
         item: the object as the label file keeps it (``kind``, ``class``, ``bbox`` or ``points``).
+        suggested: True for a guess of a model, which a thumbnail draws apart from the labels.
 
     Returns:
         The outline, or None for an object with nothing to draw.
@@ -64,11 +71,28 @@ def outline_of(item: dict[str, object]) -> OutlineOut | None:
     class_id = str(item.get("class", ""))
     points = item.get("points")
     if kind == "polygon" and isinstance(points, list) and len(points) >= 3:
-        return OutlineOut(class_id=class_id, kind=kind, points=thin_ring(points))
+        return OutlineOut(class_id=class_id, kind=kind, points=thin_ring(points), suggested=suggested)
     bbox = item.get("bbox")
     if isinstance(bbox, list) and len(bbox) == 4:
-        return OutlineOut(class_id=class_id, kind=kind, bbox=[round(float(value), DIGITS) for value in bbox])
+        rounded = [round(float(value), DIGITS) for value in bbox]
+        return OutlineOut(class_id=class_id, kind=kind, bbox=rounded, suggested=suggested)
     return None
+
+
+def outlines_of(objects: Iterable[JsonObject], suggestions: Iterable[JsonObject]) -> list[OutlineOut]:
+    """Give the outlines of an image: its objects, then its pending suggestions, at most ``OBJECTS_MAX``.
+
+    Args:
+        objects: the objects of the label, in paint order.
+        suggestions: the guesses of a model still waiting for an answer.
+
+    Returns:
+        The outlines to draw.
+    """
+    drawn = chain(
+        (outline_of(item) for item in objects), (outline_of(item, suggested=True) for item in suggestions)
+    )
+    return list(islice((outline for outline in drawn if outline is not None), OBJECTS_MAX))
 
 
 @router.get(TYPE_PATH + "/outlines")
@@ -96,6 +120,5 @@ def get_outlines(
             record = labels.get(project_id, image_id, annotation_type=annotation_type)
         except ImageNotFound:
             continue
-        drawn = (outline_of(item) for item in record.objects[:OBJECTS_MAX])
-        items[image_id] = [outline for outline in drawn if outline is not None]
+        items[image_id] = outlines_of(record.objects, record.suggestions)
     return OutlinesOut(items=items)

@@ -3,7 +3,13 @@
 import numpy as np
 
 from continuous_learning.labeling.shapes.mask_pixels import rle_encode
-from continuous_learning.web.api.labels.outlines_api import POINTS_MAX, outline_of, thin_ring
+from continuous_learning.web.api.labels.outlines_api import (
+    OBJECTS_MAX,
+    POINTS_MAX,
+    outline_of,
+    outlines_of,
+    thin_ring,
+)
 
 WAIT = 10
 
@@ -58,3 +64,11 @@ def test_outline_of_skips_an_object_with_nothing_to_draw():
     assert outline_of({"kind": "polygon", "class": "c1", "points": [[0, 0]]}) is None
     box = outline_of({"kind": "box", "class": "c1", "bbox": [0.123456, 0.2, 0.3, 0.4]})
     assert box is not None and box.bbox == [0.1235, 0.2, 0.3, 0.4]
+
+
+def test_outlines_of_add_the_pending_suggestions_after_the_objects_up_to_the_limit():
+    box = {"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2]}
+    guess = {"kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "level": "uncertain"}
+    drawn = outlines_of([box], [guess])
+    assert [(item.class_id, item.suggested) for item in drawn] == [("c1", False), ("c2", True)]
+    assert len(outlines_of([box] * OBJECTS_MAX, [guess])) == OBJECTS_MAX
